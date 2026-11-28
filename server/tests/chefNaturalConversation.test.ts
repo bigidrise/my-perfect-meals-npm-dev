@@ -129,7 +129,13 @@ test("catalog documents every approved destination without expanding navigation"
 });
 test("knowledge includes Academy and honest specialty-shop limits; internal evidence stays private", () => {
   const knowledge = getDevelopmentPlatformKnowledge()!;
-  expect(knowledge.featureCatalog.some(fact => fact.id === "academy")).toBe(true);
+  expect(knowledge.featureCatalog.some(fact => fact.id === "academy")).toBe(false);
+  const academy = getCornerCapabilities(["all"]).find(cap => cap.id === "academy");
+  expect(academy).toBeDefined();
+  expect(academy!.description).toContain("Platform Mastery");
+  expect(academy!.description).toContain("ProCare Certification");
+  expect(academy!.description).toContain("Start Certification Path");
+  expect(academy!.description).toContain("permission to treat clients");
   expect(JSON.stringify(knowledge.featureCatalog)).not.toMatch(/client\/src|server\/services/);
   expect(knowledge.featureCatalog.some(fact => fact.audience !== "member")).toBe(false);
   expect(getCornerCapabilities(["all"]).find(cap => cap.id === "find_meals_near_me")!.description).toContain("not verified coverage");

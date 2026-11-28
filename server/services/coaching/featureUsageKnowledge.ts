@@ -182,9 +182,9 @@ export const FEATURE_USAGE_KNOWLEDGE: Partial<Record<CoachDestinationId, Feature
  */
 const DEVELOPMENT_DRINK_SUITABILITY = {
   beverage_creator: {
-    purpose: "Create ordinary beverage recipes for enjoyment, variety or a chosen drink, including smoothies, protein shakes, coffee and low-sugar drink requests.",
+    purpose: "Create ordinary beverage recipes for enjoyment, variety or a chosen drink, including smoothies, protein shakes, milkshakes, coffee, mocktails, cocktails and low-sugar drink requests.",
     suitableNeeds: ["Ordinary homemade beverage creation or variety, with preparation intent established in context."],
-    notFor: ["Assessing impaired food or fluid tolerance, prescribing liquid nutrition, treating illness, or calculating hydration targets.", "Workout-specific formulation belongs to Athlete Beverage Creator."],
+    notFor: ["Assessing impaired food or fluid tolerance, prescribing liquid nutrition, treating illness, or calculating hydration targets.", "Athlete Beverage Creator is the specialized choice for pre-workout and performance-specific formulation; ordinary protein shakes overlap."],
     informationNeeded: ["Whether the member wants beverage preparation rather than advice, ordering or buying, only if unresolved.", "Whether a circumstance affecting intake leaves a material safety or usefulness question unresolved; a drink format alone does not settle that."],
     offerWhen: "Offer naturally when ordinary beverage creation is useful and relevant uncertainty is resolved. A useful nutrition answer may include a suitable offer; not every answer needs one.",
     deferWhen: "A shake proposed as a way to cope with difficulty eating or drinking does not by itself establish ordinary beverage creation as the next step. Address the concern and any material uncertainty or necessary care before offering a recipe tool.",
@@ -194,13 +194,13 @@ const DEVELOPMENT_DRINK_SUITABILITY = {
   },
   athlete_beverage_creator: {
     purpose: "Create performance-oriented beverage recipes for training, endurance or recovery; not an individualized hydration prescription.",
-    suitableNeeds: ["A member wants to prepare a pre-workout drink, post-workout recovery shake or other performance beverage."],
-    notFor: ["Ordinary beverage variety without a performance purpose.", "Fluid-intake tracking, personalized sweat-loss replacement, electrolyte dosing, or treatment of symptoms."],
+    suitableNeeds: ["A member wants to prepare a protein shake, smoothie, pre-workout drink, post-workout recovery shake or other performance beverage."],
+    notFor: ["Alcoholic beverage creation; use Beverage Creator for cocktails.", "Fluid-intake tracking, personalized sweat-loss replacement, electrolyte dosing, or treatment of symptoms."],
     informationNeeded: ["Whether the goal is performance beverage creation or help managing hydration around activity, only if context has not settled it.", "The destination collects drink, flavor, serving and preference details; Chef need not interview for all of them."],
-    offerWhen: "A clear recovery-shake or other performance drink creation request can receive a natural offer without a detour through Hydration Center.",
+    offerWhen: "A clear recovery-shake or other performance drink creation request can receive a natural offer without a detour through Hydration Center. Ordinary protein shakes and smoothies also fit; explain overlapping workflows when relevant.",
     deferWhen: "For difficulty staying hydrated during activity, first consider Athletic Hydration support rather than assuming a recipe request. Defer any offer while a material safety question or necessary care remains.",
     safetyBoundaries: ["Preset macro ranges and electrolyte language in the form are recipe directions, not measured individual requirements or fluid-replacement calculations.", "Current destination dietary, allergy, clinical and access safeguards still apply."],
-    relatedFeatures: ["Hydration Center's Athletic Hydration section organizes activity timing, type, optional duration and environment, and can hand off to this Creator.", "Beverage Creator handles ordinary drinks."],
+    relatedFeatures: ["Hydration Center's Athletic Hydration section organizes activity timing, type, optional duration and environment, and can hand off to this Creator.", "Beverage Creator and Athlete Beverage Creator overlap on protein shakes and smoothies. Explain the difference when both fit."],
     verifiedSources: ["client/src/pages/AthleteBeverageCreator.tsx", "client/src/components/HydrationFourDoorPanels.tsx", "server/routes/beverage-creator.ts"],
   },
   hydration_center: {
@@ -241,11 +241,11 @@ const DEVELOPMENT_FOOD_SUITABILITY = {
     verifiedSources: ["client/src/pages/MyPerfectBuffetPage.tsx", "server/routes/buffet.ts", "client/src/components/Router.tsx", "shared/coaching/navigation.ts"],
   },
   craving_creator: {
-    purpose: "Satisfy an immediate personal sweet or savory food craving, often a smaller or individually portioned choice, including chicken nuggets or a dessert treat.",
+    purpose: "Satisfy an immediate personal sweet or savory food craving, often a smaller or individually portioned choice, including chicken nuggets, dessert treats, shakes and smoothies.",
     suitableNeeds: ["A chosen personal craving to prepare, including one, two or several recipe servings."],
-    notFor: ["A complete cake or pie, an explicitly chosen family-dinner recipe, full occasion planning, restaurant discovery, sushi or beverage preparation."],
+    notFor: ["A complete cake or pie, an explicitly chosen family-dinner recipe, full occasion planning or restaurant discovery. Dedicated sushi and beverage creators provide more specialized preparation workflows."],
     informationNeeded: ["Personal craving versus a complete dessert or shared meal, only when genuinely unresolved. Do not collect exact servings to choose the feature."],
-    offerWhen: "Personal craving and preparation intent are clear. Multiple servings do not disqualify a craving; use occasion=snack for this workflow, including sweet cravings.",
+    offerWhen: "Personal craving and preparation intent are clear. Multiple servings do not disqualify a craving; use occasion=snack for this workflow, including sweet cravings and personal shake or smoothie cravings.",
     deferWhen: "A food name or generic dessert wish alone may leave intent unclear. Ask one useful distinction, then use the answer without a fixed question count.",
     safetyBoundaries: ["The current form offers 1–10 recipe servings; this is a UI range, not a routing threshold or a single-serving restriction.", "Existing dietary, allergy, clinical and physician safeguards remain authoritative. No general Chef prefill or automatic generation."],
     relatedFeatures: ["Dessert Creator makes a full dessert; Create a Dish serves a chosen dish or family meal. My Perfect Gatherings plans the full occasion, not every holiday food."],
@@ -307,9 +307,9 @@ const DEVELOPMENT_FOOD_SUITABILITY = {
     verifiedSources: ["client/src/pages/SocialFindMeals.tsx", "shared/coaching/navigation.ts"],
   },
   create_a_dish: {
-    purpose: "Create recipes for a chosen dish or full meal the member wants to prepare, rather than plan a grocery-shopping trip.",
+    purpose: "Create standalone recipes for a chosen dish, meal or beverage the member wants to prepare, without requiring a meal plan.",
     suitableNeeds: ["Preparation help for a particular dish, such as making chicken soup; the activity, not the food name, establishes fit."],
-    notFor: ["Planning what groceries to purchase for a meal, product discovery, product-label evaluation, or choosing restaurant food.", "Existing dedicated creators still own small cravings, larger desserts, sushi and drinks."],
+    notFor: ["Planning what groceries to purchase for a meal, product discovery, product-label evaluation, or choosing restaurant food.", "Dedicated creators offer specialized workflows for cravings, desserts, sushi and drinks; these are not exclusive ownership rules."],
     informationNeeded: ["Whether the goal is preparing a dish or shopping for a meal, only if unresolved in the member's words and history.", "The destination collects servings and preparation preferences; do not interview for these before offering it."],
     offerWhen: "A chosen dish and preparation intent are sufficient for a relevant offer. Do not divert a clear cooking request to Grocery Store Coach or ask a shopping question already answered.",
     deferWhen: "Clarify only a genuinely unresolved activity or destination choice, and prioritize necessary care or safety concerns.",
@@ -342,6 +342,39 @@ const DEVELOPMENT_FOOD_SUITABILITY = {
 } satisfies Partial<Record<CoachDestinationId, FeatureSuitability>>;
 
 const DEVELOPMENT_FEATURE_SUITABILITY = {
+  fridge_rescue: {
+    purpose: "Discover meals using ingredients the member already has.",
+    suitableNeeds: ["Use existing groceries, leftovers or pantry ingredients to discover something to prepare."],
+    notFor: ["A specific chosen dish, grocery purchase planning or restaurant ordering."],
+    informationNeeded: ["Whether the member wants to use food already at home or is willing to shop for additional ingredients, only when unclear. Do not collect an ingredient inventory in Ask Chef."],
+    offerWhen: "The member wants to prepare food using what is already available at home, without shopping.",
+    deferWhen: "Clarify the intended activity if the member has not established what they want to accomplish.",
+    safetyBoundaries: ["No automatic ingredient transfer, inventory updates or meal generation. Existing food safeguards apply."],
+    relatedFeatures: ["Create a Dish prepares a chosen dish. My Perfect Menu discovers personalized meal ideas without requiring existing ingredients."],
+    verifiedSources: ["client/src/pages/fridge-rescue.tsx"],
+  },
+  my_perfect_menu: {
+    purpose: "Discover personalized meal or snack ideas when the member has not decided what to eat.",
+    suitableNeeds: ["Explore personalized meal ideas before choosing a dish. Completing an idea uses the existing meal-plan placement workflow."],
+    notFor: ["Ingredient-led discovery, a specific recipe request or direct meal-board management."],
+    informationNeeded: ["Whether the member wants inspiration or direct meal planning, only when unclear."],
+    offerWhen: "The member wants personalized meal inspiration before selecting a meal.",
+    deferWhen: "Clarify whether the member wants ideas, a chosen dish or direct meal planning.",
+    safetyBoundaries: ["The destination owns builder resolution, generation and safety checks. No automatic plan changes."],
+    relatedFeatures: ["Meal Builders supports direct meal planning. Fridge Rescue uses available ingredients. Create a Dish prepares a chosen dish."],
+    verifiedSources: ["client/src/pages/MyPerfectMenu.tsx"],
+  },
+  meal_builders: {
+    purpose: "Create and organize meals directly within the member's assigned meal builder.",
+    suitableNeeds: ["Plan meals for a day or week, populate meal slots or continue an existing meal plan. Create With Chef inside the builder supports chosen dishes and beverages within meal slots."],
+    notFor: ["Selecting an unauthorized clinical builder or generating an isolated lifestyle recipe outside the meal board."],
+    informationNeeded: ["Whether the member wants direct meal planning or personalized inspiration, only when unclear."],
+    offerWhen: "The member has established an actual meal-planning goal. Do not infer meal planning from wanting to eat or prepare a single dish or shake.",
+    deferWhen: "Clarify the planning objective when genuinely unresolved.",
+    safetyBoundaries: ["Existing builder assignment, eligibility, clinical and physician safeguards remain authoritative. Chef opens the landing page only."],
+    relatedFeatures: ["My Perfect Menu provides personalized inspiration before adding a meal to the plan. Create a Dish handles standalone recipe preparation."],
+    verifiedSources: ["client/src/pages/Builders.tsx"],
+  },
   ...DEVELOPMENT_DRINK_SUITABILITY,
   ...DEVELOPMENT_FOOD_SUITABILITY,
 };

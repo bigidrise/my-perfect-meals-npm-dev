@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel, useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // 🔒 DESSERT CREATOR - RESTRUCTURED (December 9, 2025)
 // New 5-field structure: Category, Flavor Family, Specific Dessert, Serving Size, Dietary
@@ -168,6 +169,7 @@ const DESSERT_TOUR_STEPS: TourStep[] = [
 ];
 
 export default function DessertCreator() {
+  const { t: translateHeading } = useHeadingCopy();
   const navigationLabel = useBackNavigationLabel();
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
@@ -636,7 +638,7 @@ export default function DessertCreator() {
         >
           <div className="px-4 pb-3 flex items-center gap-2 flex-nowrap overflow-hidden">
             <h1 className="text-lg font-bold text-white truncate min-w-0">
-              Dessert Creator
+              {translateHeading("Dessert Creator")}
             </h1>
 
             <div className="flex-grow" />
@@ -693,7 +695,7 @@ export default function DessertCreator() {
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 flex-shrink-0 text-orange-500" />
                     <h3 className="text-sm font-semibold text-white">
-                      Chef's Dessert Studio
+                      {translateHeading("Chef's Dessert Studio")}
                     </h3>
                   </div>
                   <p className="text-xs text-white/80 ml-6">
@@ -1248,7 +1250,7 @@ export default function DessertCreator() {
                           align="start"
                         />
                         <h3 className="font-semibold text-white">
-                          Medical Safety
+                          {translateHeading("Medical Safety")}
                         </h3>
                       </div>
                       {generatedDessert.alphaGalBadge && (
@@ -1271,7 +1273,7 @@ export default function DessertCreator() {
                   {generatedDessert.ingredients?.length > 0 && (
                     <div className="mb-4">
                       <h4 className="font-semibold mb-2 text-white">
-                        Ingredients:
+                        {translateHeading("Ingredients:")}
                       </h4>
                       <ul className="text-sm text-white/80 space-y-1">
                         {generatedDessert.ingredients.map(
@@ -1292,7 +1294,7 @@ export default function DessertCreator() {
                     const visibleSteps = instructionsExpanded ? steps : steps.slice(0, 3);
                     return (
                       <div className="mb-4">
-                        <h4 className="font-semibold mb-2 text-white">Instructions:</h4>
+                        <h4 className="font-semibold mb-2 text-white">{translateHeading("Instructions:")}</h4>
                         <div className="space-y-2">
                           {visibleSteps.map((step, index) => (
                             <div key={index}

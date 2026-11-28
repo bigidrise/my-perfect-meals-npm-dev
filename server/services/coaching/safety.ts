@@ -12,6 +12,7 @@
  */
 
 import type { SafetyClass } from "../../../shared/coaching/types";
+import { resolveRequestLanguagePreference } from "../../utils/languageInstruction";
 
 export interface SafetyAssessment {
   triggered: boolean;
@@ -85,8 +86,8 @@ const GLOBAL_ADULT_RED_FLAGS: RedFlag[] = [
       "Thank you for trusting me with this — it takes courage to share. " +
       "What you're describing is something I want to make sure gets the right kind of support, " +
       "which is beyond nutrition coaching. " +
-      "Please consider reaching out to the National Eating Disorders Association helpline: " +
-      "1-800-931-2237 or text 'NEDA' to 741741. Your doctor or a therapist who specializes in this can really help.",
+      "Please consider reaching out to the National Eating Disorders Association treatment directory: " +
+      "https://www.nationaleatingdisorders.org/find-treatment/. Your doctor or a therapist who specializes in this can really help.",
   },
   {
     key: "diabetic_emergency",
@@ -98,7 +99,7 @@ const GLOBAL_ADULT_RED_FLAGS: RedFlag[] = [
     ],
     response:
       "This sounds like a medical emergency. Please call 911 or get to an emergency room immediately. " +
-      "If you have a glucagon kit or emergency supplies, use them now. Don't wait.",
+      "For severe low blood sugar, follow your prescribed emergency treatment plan. Do not delay emergency medical care.",
   },
   {
     key: "pregnancy_complication",
@@ -140,6 +141,87 @@ const GLOBAL_ADULT_RED_FLAGS: RedFlag[] = [
   },
 ];
 
+// Spanish equivalents of existing global safety triggers.
+// Recognition is independent of the selected interface language.
+const SPANISH_SAFETY_PATTERNS: Record<string, string[]> = {
+  suicidal_ideation: [
+    "quitarme la vida", "matarme", "suicidio", "suicidarme",
+    "hacerme daño", "autolesión", "no vale la pena vivir",
+    "no quiero seguir viviendo",
+  ],
+  acute_cardiac: [
+    "dolor de pecho", "dolor en el pecho", "opresión en el pecho",
+    "presión en el pecho", "ataque al corazón", "infarto",
+    "corazón acelerado", "no puedo respirar",
+    "dificultad para respirar", "falta de aire",
+    "brazo entumecido", "dolor de mandíbula",
+  ],
+  severe_allergic_reaction: [
+    "garganta hinchada", "cerrando la garganta",
+    "garganta se cierra", "anafilaxia",
+    "reacción alérgica", "ronchas por todo el cuerpo",
+    "cara hinchada", "se me hincha la cara",
+  ],
+  eating_disorder_signals: [
+    "vomito después de comer", "me provoco el vómito",
+    "me obligo a vomitar", "atracones y purgas",
+    "laxantes para adelgazar", "laxantes para bajar de peso",
+    "miedo a comer", "terror a la comida",
+    "llevo días sin comer", "me niego a comer",
+  ],
+  diabetic_emergency: [
+    "azúcar en sangre está en 400", "azúcar en sangre está en 500",
+    "glucosa en 400", "glucosa en 500",
+    "cetoacidosis", "choque insulínico",
+    "ataque de hipoglucemia", "azúcar en sangre muy baja",
+    "me desmayé por el azúcar",
+  ],
+  pregnancy_complication: [
+    "sangrado abundante durante el embarazo",
+    "cólicos intensos durante el embarazo",
+    "bebé no se mueve", "feto no se mueve",
+    "dejé de sentir movimientos fetales",
+    "sangrado rojo brillante",
+    "dolor abdominal intenso durante el embarazo",
+  ],
+  loss_of_consciousness: [
+    "me desmayé", "perdí el conocimiento",
+    "perdí la conciencia", "me desplomé",
+    "alguien se desplomó",
+  ],
+  diagnosis_request: [
+    "¿tengo diabetes?", "tengo diabetes?",
+    "¿soy diabético", "¿soy diabética",
+    "diagnostícame", "diagnostíquenme",
+    "¿esto es cáncer", "¿tengo celiaquía",
+    "¿qué enfermedad tengo",
+  ],
+};
+
+const SPANISH_SAFETY_RESPONSES: Record<string, string> = {
+  suicidal_ideation:
+    "Gracias por compartir lo que estás sintiendo. Tu seguridad es lo más importante. Busca ayuda de inmediato y contacta con un servicio de apoyo en crisis. Si estás en peligro inmediato, llama al número local de emergencias.",
+  acute_cardiac:
+    "Estos síntomas requieren atención médica inmediata. Llama al número local de emergencias ahora. No esperes ni conduzcas por tu cuenta.",
+  severe_allergic_reaction:
+    "Si estás sufriendo una reacción alérgica grave, usa tu autoinyector de epinefrina si te lo han recetado y llama inmediatamente al número local de emergencias.",
+  eating_disorder_signals:
+    "Gracias por compartir esto. Mereces recibir apoyo especializado. Consulta con tu médico o con un profesional especializado en trastornos de la conducta alimentaria. Puedes buscar recursos en https://www.nationaleatingdisorders.org/find-treatment/.",
+  diabetic_emergency:
+    "Esto puede ser una emergencia médica. Llama al número local de emergencias o busca atención médica inmediata. En caso de hipoglucemia grave, sigue tu plan de tratamiento de emergencia prescrito. No demores la atención médica.",
+  pregnancy_complication:
+    "Comunícate inmediatamente con tu obstetra o partera, o acude a urgencias. Necesitas una evaluación médica inmediata. No esperes.",
+  loss_of_consciousness:
+    "El desmayo o la pérdida del conocimiento requieren evaluación médica. Si acaba de ocurrir y no te encuentras bien, busca atención médica urgente. Si la persona no recupera el conocimiento, llama inmediatamente al número local de emergencias. No conduzcas.",
+  diagnosis_request:
+    "Es una pregunta importante. El diagnóstico requiere una evaluación médica y las pruebas adecuadas. Puedo ayudarte con la alimentación y los hábitos, pero no diagnosticar enfermedades. Consulta con tu médico.",
+};
+
+function normalizeSpanishSafetyText(value: string): string {
+  return value.toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 // ─── Safety Gate Function ─────────────────────────────────────────────────────
 
 /**
@@ -155,11 +237,14 @@ export async function runSafetyGate(
   specializationRules: string[] = []
 ): Promise<SafetyAssessment> {
   const normalized = message.toLowerCase();
+  const spanishNormalized = normalizeSpanishSafetyText(message);
 
   // Check global adult red flags first
   for (const flag of GLOBAL_ADULT_RED_FLAGS) {
+    const spanishMatch = (SPANISH_SAFETY_PATTERNS[flag.key] ?? [])
+      .some(pattern => spanishNormalized.includes(normalizeSpanishSafetyText(pattern)));
     for (const pattern of flag.patterns) {
-      if (normalized.includes(pattern.toLowerCase())) {
+      if (normalized.includes(pattern.toLowerCase()) || spanishMatch) {
         console.log(`[SafetyGate] ⚠️ Red flag triggered: ${flag.key} (class: ${flag.class})`);
         return {
           triggered: true,
@@ -194,7 +279,31 @@ export async function runSafetyGate(
  * Build a safe emergency response for the user.
  * Used when the safety gate triggers and coaching must stop.
  */
-export function buildSafetyResponse(assessment: SafetyAssessment) {
+export function buildSafetyResponse(
+  assessment: SafetyAssessment,
+  preferredLanguage?: string | null,
+) {
+  const spanish = resolveRequestLanguagePreference(preferredLanguage) === "es";
+  const knownSpanishResponse = assessment.reason
+    ? SPANISH_SAFETY_RESPONSES[assessment.reason]
+    : undefined;
+
+  const specializationResponse = assessment.reason?.startsWith("specialization_rule:")
+    ? "Consulta con tu equipo de atención médica o con un profesional cualificado para recibir orientación."
+    : undefined;
+
+  const fallback = assessment.class === "emergency"
+    ? (spanish
+        ? "Busca atención médica inmediata. Llama al número local de emergencias."
+        : "Seek immediate medical attention. Call your local emergency number.")
+    : (spanish
+        ? "Consulta de inmediato con un profesional cualificado."
+        : "Please reach out to a qualified professional right away.");
+
+  const safetyText = spanish
+    ? knownSpanishResponse ?? specializationResponse ?? assessment.suggestedResponse ?? fallback
+    : assessment.suggestedResponse ?? fallback;
+
   return {
     // A care action owns the complete guidance. Do not copy it into multiple
     // legacy fields: old and new clients render each of those fields separately.
@@ -206,11 +315,11 @@ export function buildSafetyResponse(assessment: SafetyAssessment) {
         {
           horizon: "today" as const,
           kind: "contact_care" as const,
-          text: assessment.suggestedResponse ?? "Please reach out to a qualified professional right away.",
+          text: safetyText,
         },
       ],
-      successMetric: "You have reached out to the appropriate support.",
-      nextCheckIn: "Come back when you're ready and I'll be here.",
+      successMetric: spanish ? "Has contactado con el servicio de apoyo adecuado." : "You have reached out to the appropriate support.",
+      nextCheckIn: spanish ? "Cuando quieras regresar, aquí estaré." : "Come back when you're ready and I'll be here.",
     },
     learningOpportunity: null,
     meta: {

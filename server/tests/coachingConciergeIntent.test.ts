@@ -837,3 +837,64 @@ test("Stage 1E mini fallback cannot resurrect a destination rejected for insuffi
   expect(result.meta.concierge?.rendering).toBe("mini_fallback");
   expect(mockCreate).toHaveBeenCalledTimes(4);
 });
+
+describe("Ask Chef meal discovery and overlapping creator readiness", () => {
+  const shake: ConciergeGoal = {
+    ...unknownGoal,
+    activity: "prepare",
+    occasion: "beverage",
+    specialty: "shake_smoothie",
+    dishChosen: true,
+  };
+
+  const cases: Array<[string, ConciergeGoal, boolean]> = [
+    ["beverage_creator", shake, true],
+    ["athlete_beverage_creator", shake, true],
+    ["create_a_dish", shake, true],
+    ["craving_creator", { ...shake, occasion: "snack" }, true],
+    ["meal_builders", shake, false],
+    ["beverage_creator", { ...shake, specialty: "workout" }, false],
+    ["athlete_beverage_creator", { ...shake, specialty: "workout" }, true],
+    ["beverage_creator", { ...shake, specialty: "alcoholic" }, true],
+    ["athlete_beverage_creator", { ...shake, specialty: "alcoholic" }, false],
+    ["craving_creator", { ...shake, occasion: "snack", specialty: "alcoholic" }, false],
+    ["create_a_dish", { ...shake, specialty: "workout" }, false],
+    ["my_perfect_menu", { ...unknownGoal, activity: "explore_meals", explicitFeatureId: "my_perfect_menu" }, true],
+    ["meal_builders", { ...unknownGoal, activity: "explore_meals", explicitFeatureId: "meal_builders" }, false],
+    ["meal_builders", { ...unknownGoal, activity: "plan_meals", explicitFeatureId: "meal_builders" }, true],
+    ["my_perfect_menu", { ...unknownGoal, activity: "plan_meals", explicitFeatureId: "my_perfect_menu" }, true],
+    ["my_perfect_menu", unknownGoal, false],
+  ];
+
+  test.each(cases)("validates %s with goal %j (ready=%s)", (id, goal, ready) => {
+    const result = validateConciergeGoal(
+      { mode: "food_assistance", destinationId: id, goal },
+      [{ id }],
+      ["Help me choose."]
+    );
+    expect(result?.destinationId).toBe(ready ? id : null);
+  });
+
+  test("does not automatically choose between overlapping shake creators", () => {
+    const result = validateConciergeGoal(
+      { mode: "food_assistance", destinationId: null, goal: shake },
+      [
+        { id: "beverage_creator" },
+        { id: "athlete_beverage_creator" },
+        { id: "create_a_dish" },
+      ],
+      ["I want to make a protein shake."],
+      { completeMissingDestination: true }
+    );
+    expect(result?.destinationId).toBeNull();
+  });
+
+  test("does not authorize an unavailable creator", () => {
+    const result = validateConciergeGoal(
+      { mode: "food_assistance", destinationId: "beverage_creator", goal: shake },
+      [],
+      ["I want to make a protein shake."]
+    );
+    expect(result?.destinationId).toBeNull();
+  });
+});

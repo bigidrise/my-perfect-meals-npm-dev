@@ -1,3 +1,4 @@
+import { COACH_DESTINATION_SPANISH } from "./navigationSpanish";
 /**
  * Fixed internal destinations only. The separate creatorRequest contract permits
  * reviewed Create a Dish text prefill, never arbitrary routes or generation.
@@ -54,6 +55,15 @@ export function mentionsCoachDestination(
   message: string, id: CoachDestinationId, environment?: string,
   establishedDestinationId?: CoachDestinationId,
 ): boolean {
+  const spanishName = COACH_DESTINATION_SPANISH[id]
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  if (new RegExp(
+    `(?:^|[^\\p{L}\\p{N}_])${spanishName}(?=$|[^\\p{L}\\p{N}_])`, "iu"
+  ).test(message)) {
+    return true;
+  }
+
   // Reviewed singular/plural feature names are evidence, never consent.
   // Bare "builder", pronouns and "meal prep" need semantic context instead.
   if (id === "meal_builders") {

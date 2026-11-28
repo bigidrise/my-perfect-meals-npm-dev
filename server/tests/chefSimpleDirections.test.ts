@@ -3,6 +3,7 @@ import { runConciergeConversation } from "../services/coaching/conciergeConversa
 import { getCornerCapabilities } from "../services/coaching/capabilityRegistry";
 import { getChefConversationInstructions } from "../services/coaching/conciergeInstructions";
 import { verifiedFeatureDirections, verifiedNavigationText, namedFeatureSelection, verifiedDiabeticBuilderExplanation } from "../services/coaching/verifiedNavigation";
+import { verifiedNavigationOffer } from "../../shared/coaching/navigationGuidance";
 import { COACH_NAVIGATION_GUIDANCE } from "../../shared/coaching/navigationGuidance";
 import type { CoachDestinationId } from "../../shared/coaching/navigation";
 
@@ -75,12 +76,16 @@ test.each(["Where is Fridge Rescue?"])(
     noCard(result);
   },
 );
-test.each([false, true])("a classified ingredient-use need gets directions without a permission exchange; history=%s", async earlier => {
+test.each([false, true])("a classified ingredient-use need gets a named recommendation before navigation; history=%s", async earlier => {
   const result = await reply("I have food in my refrigerator and don't know what to make.", {}, {
     history: earlier ? [{ role: "user", content: "What is fiber?" }, { role: "assistant", content: "Fiber supports digestion." }] : [],
   });
-  expect(result.presentation?.message).toBe(verifiedFeatureDirections("fridge_rescue"));
-  noCard(result);
+  expect(result.presentation?.message).toBe("Would you like me to open Fridge Rescue?");
+  expect(result.presentation?.navigation).toMatchObject({
+    state: "recommendation_pending", destinationId: "fridge_rescue",
+  });
+  expect(result.presentation?.destinationId).toBeUndefined();
+  expect(result.todayPlan.items).toEqual([]);
 });
 test.each(["beverage_creator", "athlete_beverage_creator", "dessert_creator"] as CoachDestinationId[])(
   "%s is treated as practical workflow help, not a Fridge-specific routing rule", async id => {
@@ -91,8 +96,12 @@ test.each(["beverage_creator", "athlete_beverage_creator", "dessert_creator"] as
         specialty: id === "athlete_beverage_creator" ? "workout" : "none",
       } },
     });
-    expect(result.presentation?.message).toBe(verifiedFeatureDirections(id));
-    noCard(result);
+    expect(result.presentation?.message).toBe(verifiedNavigationOffer(id));
+    expect(result.presentation?.navigation).toMatchObject({
+      state: "recommendation_pending", destinationId: id,
+    });
+    expect(result.presentation?.destinationId).toBeUndefined();
+    expect(result.todayPlan.items).toEqual([]);
   },
 );
 test("a refrigerator in an unrelated question is not a workflow router", async () => {
@@ -148,11 +157,11 @@ test("Production retains its existing permission flow", async () => {
   const result = await reply("Where is Fridge Rescue?");
   expect(result.presentation?.navigation?.state).toBe("recommendation_pending");
 });
-test("Development instructions no longer demand an opening offer for initial activity help", () => {
+test("Development instructions require a recommendation before navigation for initial activity help", () => {
   const instructions = getChefConversationInstructions("development");
-  expect(instructions).toContain("SIMPLE WORKFLOW HELP:");
-  expect(instructions).not.toContain("INITIAL ACTIVITY HELP:");
-  expect(instructions).not.toContain("Do not substitute directions alone");
+  expect(instructions).not.toContain("SIMPLE WORKFLOW HELP:");
+  expect(instructions).toContain("INITIAL ACTIVITY HELP:");
+  expect(instructions).toContain("Do not substitute directions alone");
   expect(instructions).toContain("Builder Tutorial");
   expect(instructions).toContain("EVERY approved available feature");
   expect(instructions).toContain("Questions ABOUT a feature are different");

@@ -2,7 +2,7 @@
 jest.mock("../db", () => ({ db: { execute: jest.fn(() => { throw new Error("Unexpected database access"); }) } }));
 
 import { createHash } from "node:crypto";
-import { CHEF_CONVERSATION_INSTRUCTIONS } from "../services/coaching/conciergeInstructions";
+import { CHEF_CONVERSATION_INSTRUCTIONS, getChefConversationInstructions } from "../services/coaching/conciergeInstructions";
 import { runConciergeConversation } from "../services/coaching/conciergeConversation";
 import { getCornerCapabilities } from "../services/coaching/capabilityRegistry";
 
@@ -76,7 +76,7 @@ describe("Ask Chef additive conversational style contract", () => {
       const { result, create } = await syntheticReply(question, reply);
       expect(create).toHaveBeenCalledTimes(1);
       const request = create.mock.calls[0][0];
-      expect(request.messages[0].content).toContain(instructions);
+      expect(request.messages[0].content).toContain(getChefConversationInstructions(process.env.NODE_ENV));
       expect(JSON.parse(request.messages[1].content).latestMemberMessage).toBe(question);
       expect(result.presentation?.message).toBe(reply);
       expect(result.presentation?.destinationId).toBeUndefined();

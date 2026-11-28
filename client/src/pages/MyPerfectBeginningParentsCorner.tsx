@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 /**
  * My Perfect Beginning — Parent's Corner page wrapper
  *
@@ -109,7 +110,8 @@ function buildChildContext(child: DbChild | null) {
 export default function MyPerfectBeginningParentsCornerPage() {
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
-  usePageTitle("Parent's Corner");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Parent's Corner"));
   const [activeChild, setActiveChild] = useState<DbChild | null>(null);
   const [loading, setLoading] = useState(true);
 

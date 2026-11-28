@@ -2,7 +2,7 @@ jest.mock("../db", () => ({
   db: { execute: jest.fn(() => { throw new Error("Unexpected database access"); }) },
 }));
 import { runConciergeConversation } from "../services/coaching/conciergeConversation";
-import { verifiedNavigationText } from "../../shared/coaching/navigationGuidance";
+import { verifiedNavigationText } from "../services/coaching/verifiedNavigation";
 import { getChefConversationInstructions, CHEF_CONVERSATION_INSTRUCTIONS } from "../services/coaching/conciergeInstructions";
 import { runSafetyGate } from "../services/coaching/safety";
 import type { PendingRecommendation } from "../services/coaching/conciergeNavigationState";
@@ -149,7 +149,8 @@ describe("Development practical food-decision contracts (not live model judgment
     expect(request.model).toBe("gpt-4o");
     expect(request.temperature).toBe(0.4);
     expect(request.max_tokens).toBe(2000);
-    expect(getChefConversationInstructions("production")).toBe(getChefConversationInstructions("development"));
+    expect(getChefConversationInstructions("production")).not.toContain("INITIAL ACTIVITY HELP:");
+    expect(getChefConversationInstructions("development")).toContain("INITIAL ACTIVITY HELP:");
   });
 });
 
@@ -358,7 +359,9 @@ describe("Development clarification judgment contracts (not live model judgment)
 
   it("does not apply the new clarification instructions outside Development", () => {
     for (const env of ["production", "test", undefined]) {
-      expect(getChefConversationInstructions(env)).toBe(getChefConversationInstructions("development"));
+      expect(getChefConversationInstructions(env)).not.toContain("SIMPLE WORKFLOW HELP:");
+      expect(getChefConversationInstructions(env)).not.toContain("NAMED FEATURE SELECTIONS:");
+      expect(getChefConversationInstructions(env)).toBe(getChefConversationInstructions("production"));
     }
     expect(getChefConversationInstructions("development")).not.toBe(CHEF_CONVERSATION_INSTRUCTIONS);
   });

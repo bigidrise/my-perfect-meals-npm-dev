@@ -1,3 +1,5 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel, useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // 🍣 SUSHI CREATOR — Cloned from CravingCreator (locked source)
 // DO NOT MODIFY the API pipeline, response handling, image generation, or loading states.
@@ -190,10 +192,12 @@ const CRAVING_TOUR_STEPS: TourStep[] = [
 ];
 
 export default function SushiCreator() {
+  const { t: translateHeading } = useHeadingCopy();
   const navigationLabel = useBackNavigationLabel();
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
-  usePageTitle("Sushi Creator");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Sushi Creator", { defaultValue: "Sushi Creator" }));
   const { toast } = useToast();
   const { startWalkthrough } = useCopilot();
   const quickTour = useQuickTour("sushi-creator");
@@ -785,7 +789,7 @@ export default function SushiCreator() {
           <div className="px-4 py-3 flex items-center gap-2 flex-nowrap overflow-hidden">
             {/* Title */}
             <h1 className="text-lg font-bold text-white truncate min-w-0">
-              Sushi Creator
+              {translateHeading("Sushi Creator")}
             </h1>
 
             <div className="flex-grow" />
@@ -859,7 +863,7 @@ export default function SushiCreator() {
                   <div className="flex items-center gap-2">
                     <Brain className="h-4 w-4 flex-shrink-0 text-orange-500" />
                     <h3 className="text-sm font-semibold text-white">
-                      Chef's Craving Studio
+                      {translateHeading("Chef's Craving Studio")}
                     </h3>
                   </div>
                   <p className="text-xs text-white/80 ml-6">
@@ -879,7 +883,7 @@ export default function SushiCreator() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-yellow-800">
-                      Replacing Declined Meal
+                      {translateHeading("Replacing Declined Meal")}
                     </h3>
                     <p className="text-sm text-yellow-700">
                       You declined "<strong>{declinedMealName}</strong>" on{" "}
@@ -1250,7 +1254,7 @@ export default function SushiCreator() {
             <div className="mt-8 space-y-4">
               <div className="flex items-center gap-3 mb-2">
                 <Sparkles className="h-5 w-5 text-yellow-500" />
-                <h3 className="text-lg font-bold text-white">Pick your favorite</h3>
+                <h3 className="text-lg font-bold text-white">{translateHeading("Pick your favorite")}</h3>
                 <span className="text-sm text-white/60">{mealOptions.length} options created for you</span>
               </div>
               {mealOptions.map((option, idx) => (
@@ -1520,7 +1524,7 @@ export default function SushiCreator() {
                                   )}
                                 />
                                 <h3 className="font-semibold text-white">
-                                  Medical Safety
+                                  {translateHeading("Medical Safety")}
                                 </h3>
                               </div>
                               <TrashButton
@@ -1540,7 +1544,7 @@ export default function SushiCreator() {
                       {meal.ingredients && meal.ingredients.length > 0 && (
                         <div className="mb-4">
                           <h4 className="font-semibold mb-2 text-white">
-                            Ingredients:
+                            {translateHeading("Ingredients:")}
                           </h4>
                           <ul className="text-sm text-white/80 space-y-1">
                             {meal.ingredients.map(
@@ -1578,7 +1582,7 @@ export default function SushiCreator() {
                         const visibleSteps = expanded ? steps : steps.slice(0, 3);
                         return (
                           <div className="mb-4">
-                            <h4 className="font-semibold mb-2 text-white">Instructions:</h4>
+                            <h4 className="font-semibold mb-2 text-white">{translateHeading("Instructions:")}</h4>
                             <div className="space-y-2">
                               {visibleSteps.map((step, index) => (
                                 <div key={index}

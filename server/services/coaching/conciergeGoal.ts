@@ -18,18 +18,25 @@ function goalFits(id: CoachDestinationId, goal: ConciergeGoal): boolean {
     case "product_scan": return goal.activity === "evaluate_product";
     case "grocery_create_meal": return goal.activity === "shop_for_meal";
     case "craving_creator":
-      return goal.activity === "prepare" && goal.occasion === "snack" && goal.specialty === "none";
+      return goal.activity === "prepare" && goal.occasion === "snack" &&
+        (goal.specialty === "none" || goal.specialty === "shake_smoothie");
     case "create_a_dish":
-      return goal.activity === "prepare" && goal.specialty === "none" &&
-        (goal.occasion === "meal" || (goal.dishChosen && goal.occasion === "unknown"));
+      return goal.activity === "prepare" &&
+        ((goal.specialty === "none" &&
+          (goal.occasion === "meal" ||
+           (goal.dishChosen && goal.occasion === "unknown"))) ||
+         (goal.occasion === "beverage" && goal.dishChosen &&
+          goal.specialty === "shake_smoothie"));
     case "dessert_creator":
       return goal.activity === "prepare" && goal.occasion === "dessert";
     case "sushi_creator":
       return goal.activity === "prepare" && goal.specialty === "sushi";
     case "beverage_creator":
-      return goal.activity === "prepare" && goal.occasion === "beverage" && goal.specialty !== "workout";
+      return goal.activity === "prepare" && goal.occasion === "beverage" &&
+        ["none", "shake_smoothie", "alcoholic"].includes(goal.specialty);
     case "athlete_beverage_creator":
-      return goal.activity === "prepare" && goal.occasion === "beverage" && goal.specialty === "workout";
+      return goal.activity === "prepare" && goal.occasion === "beverage" &&
+        (goal.specialty === "workout" || goal.specialty === "shake_smoothie");
     case "restaurant_guide":
       return goal.activity === "eat_out" && goal.restaurant === "chosen";
     case "find_meals_near_me":
@@ -46,6 +53,8 @@ function goalFits(id: CoachDestinationId, goal: ConciergeGoal): boolean {
     // Planning alone cannot choose between these starting pages. The existing
     // model must resolve the member's chosen approach (including natural aliases).
     case "my_perfect_menu":
+      return (goal.activity === "explore_meals" || goal.activity === "plan_meals") &&
+        goal.explicitFeatureId === id;
     case "meal_builders":
       return goal.activity === "plan_meals" && goal.explicitFeatureId === id;
   }
@@ -105,15 +114,15 @@ export const SHOPPING_GOAL_INSTRUCTIONS = [
 export const CONCIERGE_GOAL_INSTRUCTIONS = [
   "GOAL READINESS: Interpret the current goal from the latest member message and relevant history. Never select a feature from food/flavor words alone.",
   "Return goal with activity, occasion, restaurant, dishChosen, specialty, explicitFeatureId. Unknown is valid: do not invent a value to justify a destination.",
-  "activity: unknown | prepare | eat_out | use_ingredients | plan_meals | hydration | buffet | travel | gathering | calculator | child_feeding | find_product | evaluate_product | shop_for_meal.",
+  "activity: unknown | prepare | eat_out | use_ingredients | explore_meals | plan_meals | hydration | buffet | travel | gathering | calculator | child_feeding | find_product | evaluate_product | shop_for_meal.",
   SHOPPING_GOAL_INSTRUCTIONS,
-  "occasion: unknown | snack | meal | dessert | beverage. restaurant: unknown | chosen | not_chosen. specialty: none | sushi | workout. dishChosen: true only for an actual chosen dish.",
+  "occasion: unknown | snack | meal | dessert | beverage. restaurant: unknown | chosen | not_chosen. specialty: none | sushi | workout | shake_smoothie | alcoholic. dishChosen: true only for an actual chosen dish.",
   "explicitFeatureId: exact available ID only when the member explicitly asks to use/open that named feature; otherwise null. A discussion, food mention, or previous assistant recommendation is not a member request.",
   "Food preference (light, flavorful, spicy, seafood, sushi, sweet, etc.) does not by itself establish activity or occasion. Unknown critical distinctions mean clarification and destinationId=null.",
-  "A desire to prepare a small savory snack fits Craving Creator. Preparing a chosen dish or full meal fits Create a Dish. Preparing dessert, sushi, or a drink uses its dedicated creator. A food name alone does not imply preparation.",
+  "A desire to prepare a small savory snack fits Craving Creator. Preparing a chosen dish or full meal fits Create a Dish. Dedicated creators specialize in desserts, sushi and drinks, but compatible preparation capabilities can overlap. Explain relevant differences and resolve the member's preference before recommending one destination. A food name alone does not imply preparation.",
   "For eating out, chosen restaurant means Restaurant Assistant; explicitly wanting to find somewhere or having no restaurant chosen means Find Meals Near Me. If restaurant choice is unresolved, ask naturally; never assume a restaurant or that none is chosen.",
   "Use available ingredients only when that is the member's expressed goal. Weekly meal planning and clinical workflows require their verified hubs; if not available, explain that limitation with no substitute button.",
   "These are internal semantic considerations, not a checklist to collect from the member. Ask only one useful unresolved question, or offer a few practical food ideas. Flavor, protein, occasion, activity, budget, time, and ingredients matter only when relevant. Do not ask all of them or repeat answered questions.",
   "Keep food preferences, budget and practical constraints in the conversation; a change of mind replaces the earlier activity/restaurant/destination. Reassess readiness on this turn, not from a stale feature recommendation.",
-  "Act immediately once the member's actual goal fits an available feature. A sufficiently clear preparation request needs no extra recipe/open-feature question. Keep final recommendations brief, without benefit paragraphs or a 'ready to try?' question.",
+  "Act immediately once the member's actual goal fits an available feature. A sufficiently clear preparation request needs no extra recipe-input questions. Resolve meaningful feature choices, then follow the existing single-confirmation navigation contract. Keep final recommendations brief, without benefit paragraphs or a 'ready to try?' question.",
 ].join("\n");

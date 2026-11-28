@@ -9,7 +9,7 @@ import { getFeatureUsageKnowledge, FEATURE_USAGE_KNOWLEDGE } from "../services/c
 import { getChefConversationInstructions, CHEF_CONVERSATION_INSTRUCTIONS } from "../services/coaching/conciergeInstructions";
 import { getPlatformGuidanceInstructions, PLATFORM_GUIDANCE_INSTRUCTIONS } from "../services/coaching/platformKnowledge";
 import { COACH_DESTINATIONS } from "../../shared/coaching/navigation";
-import { verifiedNavigationText } from "../../shared/coaching/navigationGuidance";
+import { verifiedNavigationText } from "../services/coaching/verifiedNavigation";
 import type { ConciergeGoal } from "../../shared/coaching/schemas";
 import type { PendingRecommendation } from "../services/coaching/conciergeNavigationState";
 
@@ -193,8 +193,16 @@ describe("Development occasion/serving intent and direct-to-feature contracts", 
       .toContain("single Thanksgiving");
     expect(request.messages[0].content).toContain("not a tutorial or an interview");
     expect(request.messages[0].content).toContain("do not invent a prefill");
-    expect(getFeatureUsageKnowledge("production")).toEqual(getFeatureUsageKnowledge("development"));
-    expect(getChefConversationInstructions("production")).toBe(getChefConversationInstructions("development"));
+    const devKnowledge = getFeatureUsageKnowledge("development");
+    expect(getFeatureUsageKnowledge("production")).toEqual({
+      ...devKnowledge,
+      meal_builders: {
+        ...devKnowledge.meal_builders!,
+        controls: devKnowledge.meal_builders!.controls.filter(control => !control.startsWith("Watch Builder Tutorial")),
+      },
+    });
+    expect(getChefConversationInstructions("production")).not.toContain("INITIAL ACTIVITY HELP:");
+    expect(getChefConversationInstructions("development")).toContain("INITIAL ACTIVITY HELP:");
     expect(getPlatformGuidanceInstructions("production")).toBe(getPlatformGuidanceInstructions("development"));
     expect(request.model).toBe("gpt-4o");
     expect(request.temperature).toBe(0.4);
@@ -291,7 +299,14 @@ describe("Development context versus immediate activity (mocked judgment)", () =
     expect(wire.platformKnowledge.featureUsage.my_perfect_getaway.suitability.notFor.join(" "))
       .toContain("actual-food plate-selection");
     expect(wire.platformKnowledge.featureUsage.my_perfect_buffet.suitability.offerWhen).toContain("even when");
-    expect(getFeatureUsageKnowledge("production")).toEqual(getFeatureUsageKnowledge("development"));
+    const devKnowledge = getFeatureUsageKnowledge("development");
+    expect(getFeatureUsageKnowledge("production")).toEqual({
+      ...devKnowledge,
+      meal_builders: {
+        ...devKnowledge.meal_builders!,
+        controls: devKnowledge.meal_builders!.controls.filter(control => !control.startsWith("Watch Builder Tutorial")),
+      },
+    });
     expect(COACH_DESTINATIONS.my_perfect_getaway).toMatchObject({
       label: "My Perfect Getaway", route: "/lifestyle/my-perfect-getaway", access: "clinical",
     });

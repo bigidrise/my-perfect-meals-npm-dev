@@ -343,21 +343,23 @@ describe("initial ingredient-help response contract", () => {
   }
 
   test.each(histories.map(history => [history]))(
-    "persists directions without an offer, and honors an explicit opening request with history %#", async history => {
+    "persists a validated offer and honors an explicit opening request with history %#", async history => {
       (loadBoundedHistory as jest.Mock).mockResolvedValue({ recentMessages: history, rollingContext: null });
       expect(isNavigationFailureComplaint(input)).toBe(false);
       expect(acceptsPendingFeature(input)).toBe(false);
       expect(isUnambiguousChefClosing(input)).toBe(false);
       recommend(offer);
       const initial = await run(input);
-      expect(initial.presentation?.message).toBe(verifiedFeatureDirections("fridge_rescue"));
-      expect(initial.presentation?.message).not.toMatch(/Would you like/);
-      expect(initial.presentation?.navigation).toBeUndefined();
+      expect(initial.presentation?.message).toBe(offer);
+      expect(initial.presentation?.navigation).toMatchObject({
+        state: "recommendation_pending", destinationId: "fridge_rescue",
+      });
       expect(initial.presentation?.destinationId).toBeUndefined();
       expect(initial.todayPlan.items).toEqual([]);
       expect(html(initial)).not.toContain("<button");
-      expect(stored.presentation.navigation).toBeUndefined();
-      expect(await loadPendingRecommendation("owned-conversation", "member")).toBeUndefined();
+      expect(stored.presentation.navigation).toEqual(initial.presentation?.navigation);
+      expect(await loadPendingRecommendation("owned-conversation", "member"))
+        .toMatchObject({ state: "recommendation_pending", destinationId: "fridge_rescue" });
       const modelInput = JSON.parse(mockCreate.mock.calls[0][0].messages[1].content);
       expect(modelInput.latestMemberMessage).toBe(input);
       expect(modelInput.history).toEqual(history);
@@ -372,7 +374,7 @@ describe("initial ingredient-help response contract", () => {
         state: "direct_navigation", destinationId: "fridge_rescue",
       });
       expect(confirmed.presentation?.destinationId).toBe("fridge_rescue");
-      expect(confirmed.presentation?.message).toBe(verifiedNavigationText("fridge_rescue"));
+      expect(confirmed.presentation?.message).toBe(verifiedNavigationText("fridge_rescue", true));
       expect(confirmed.presentation?.message).not.toMatch(/^:|feel free|Would you like/i);
       expect(confirmed.todayPlan.items).toEqual([expect.objectContaining({
         kind: "use_feature", destinationId: "fridge_rescue", featureTarget: "fridge_rescue",
@@ -382,14 +384,17 @@ describe("initial ingredient-help response contract", () => {
     },
   );
 
-  test.each([explanation, filler])("gives directions only for a validated workflow despite poor wording: %s", async message => {
+  test.each([explanation, filler])("repairs a validated workflow offer despite poor wording: %s", async message => {
     recommend(message);
     const initial = await run(input);
-    expect(initial.presentation?.message).toBe(verifiedFeatureDirections("fridge_rescue"));
+    expect(initial.presentation?.message).toContain("Fridge Rescue");
+    expect(initial.presentation?.message).toMatch(/\?$/);
     expect(initial.presentation?.message).not.toMatch(/^:|feel free/i);
-    expect(initial.presentation?.navigation).toBeUndefined();
+    expect(initial.presentation?.navigation).toMatchObject({
+      state: "recommendation_pending", destinationId: "fridge_rescue",
+    });
     expect(initial.todayPlan.items).toEqual([]);
-    expect(stored.presentation.navigation).toBeUndefined();
+    expect(stored.presentation.navigation).toEqual(initial.presentation?.navigation);
   });
 
   test.each(histories.map(history => [history]))(
@@ -462,7 +467,7 @@ describe("initial ingredient-help response contract", () => {
     const substantive = "Fiber supports digestion. Feel free to ask!";
     expect(screenOrdinaryConversation(substantive).reason).toBe("generic_closing");
     expect(screenOrdinaryConversation("You're welcome. Take care!").text).toBeDefined();
-    expect(getChefConversationInstructions("development")).toContain("SIMPLE WORKFLOW HELP:");
+    expect(getChefConversationInstructions("development")).toContain("INITIAL ACTIVITY HELP:");
     expect(getChefConversationInstructions("production")).not.toContain("INITIAL ACTIVITY HELP:");
   });
 
@@ -491,7 +496,7 @@ describe("general reply quality and offer atomicity", () => {
       label: "Beverage Creator", goal: { ...unknown, activity: "prepare", occasion: "beverage" } },
   ];
   test.each(workflows.flatMap(workflow => [false, true].map(earlier => ({ ...workflow, earlier }))))(
-    "$id saves directions without a pending offer despite contradictory tags and appended filler; earlier history=$earlier", async workflow => {
+    "$id persists a validated offer despite contradictory tags and appended filler; earlier history=$earlier", async workflow => {
       const history = workflow.earlier ? [
         { role: "user", content: "What is fiber?" },
         { role: "assistant", content: "Fiber supports digestion." },
@@ -503,17 +508,19 @@ describe("general reply quality and offer atomicity", () => {
         conciergeDecision: { mode: "food_assistance", destinationId: workflow.id, goal: workflow.goal },
         careDisposition: "none" });
       const offered = await run(workflow.input);
-      expect(offered.presentation?.message).toBe(verifiedFeatureDirections(workflow.id as any));
-      expect(offered.presentation?.navigation).toBeUndefined();
+      expect(offered.presentation?.message).toBe(clean);
+      expect(offered.presentation?.navigation).toMatchObject({
+        state: "recommendation_pending", destinationId: workflow.id,
+      });
       expect(offered.presentation?.destinationId).toBeUndefined();
       expect(offered.todayPlan.items).toEqual([]);
       expect(stored.presentation).toEqual(offered.presentation);
       expect(html(offered)).not.toContain("<button");
       model({ message: closing, conversationMessage: closing, navigationIntent: "none",
         conciergeDecision: null, careDisposition: "none" });
-      const accepted = await run(`Open ${workflow.label}.`);
+      const accepted = await run("Yes.");
       expect(accepted.presentation?.destinationId).toBe(workflow.id);
-      expect(accepted.presentation?.navigation?.state).toBe("direct_navigation");
+      expect(accepted.presentation?.navigation?.state).toBe("navigation_confirmed");
       expect(accepted.presentation?.message).not.toMatch(/feel free|any more questions/i);
       expect(accepted.todayPlan.items).toEqual([expect.objectContaining({ destinationId: workflow.id })]);
       expect(html(accepted).match(/<button/g)).toHaveLength(1);
@@ -808,16 +815,6 @@ test.each(["development", "production"])(
         expect(response.presentation?.navigation).toBeUndefined();
         expect(html(response)).not.toContain("<button");
       } else if (index === 2) {
-        if (environment === "development") {
-          expect(response.presentation?.message).toBe(verifiedFeatureDirections("craving_creator"));
-          expect(response.presentation?.navigation).toBeUndefined();
-          expect(stored.presentation.navigation).toBeUndefined();
-          expect(await loadPendingRecommendation("owned-conversation", "member")).toBeUndefined();
-          expect(html(response)).not.toContain("<button");
-          history.push({ role: "user", content: turn.input },
-            { role: "assistant", content: response.presentation?.message ?? "" });
-          continue;
-        }
         expect(response.presentation?.navigation).toMatchObject({
           state: "recommendation_pending", destinationId: "craving_creator", goal: craving,
         });
@@ -826,14 +823,6 @@ test.each(["development", "production"])(
           .toMatchObject({ state: "recommendation_pending", destinationId: "craving_creator" });
         expect(html(response)).not.toContain("<button");
       } else {
-        if (environment === "development") {
-          expect(wire.pendingRecommendation).toBeNull();
-          expect(response.presentation?.destinationId).toBeUndefined();
-          expect(response.presentation?.navigation).toBeUndefined();
-          expect(response.todayPlan.items).toEqual([]);
-          expect(html(response)).not.toContain("<button");
-          continue;
-        }
         expect(wire.pendingRecommendation).toMatchObject({
           state: "recommendation_pending", destinationId: "craving_creator",
         });
@@ -842,7 +831,7 @@ test.each(["development", "production"])(
         expect(response.todayPlan.items).toEqual([expect.objectContaining({
           kind: "use_feature", destinationId: "craving_creator", featureTarget: "craving_creator",
         })]);
-        expect(response.presentation?.message).toBe(verifiedNavigationText("craving_creator"));
+        expect(response.presentation?.message).toBe(verifiedNavigationText("craving_creator", true));
         expect(html(response).match(/<button/g)).toHaveLength(1);
         expect(html(response)).toContain("Open craving_creator");
         expect(stored.presentation.navigation.state).toBe("navigation_confirmed");
@@ -859,22 +848,26 @@ test.each([
   { recommendationMessage: undefined, destinationId: "craving_creator", navigationIntent: "recommendation" },
   { recommendationMessage: null, destinationId: "craving_creator", navigationIntent: "recommendation" },
   { recommendationMessage: null, destinationId: null, navigationIntent: "recommendation" },
-])("ready structured craving goals give directions without creating consent: %j", async variant => {
+])("ready structured craving goals persist an offer and require consent: %j", async variant => {
   model({ navigationIntent: variant.navigationIntent, message: cravingQuestion,
     recommendationMessage: variant.recommendationMessage, conversationMessage: null,
     conciergeDecision: { mode: "food_assistance", destinationId: variant.destinationId, goal: craving } });
   const offer = await run("I want to make a small portion of ice cream.");
-  expect(offer.presentation?.message).toBe(verifiedFeatureDirections("craving_creator"));
-  expect(offer.presentation?.navigation).toBeUndefined();
+  expect(offer.presentation?.message).toBe(cravingQuestion);
+  expect(offer.presentation?.navigation).toMatchObject({
+    state: "recommendation_pending", destinationId: "craving_creator",
+  });
   expect(offer.presentation?.destinationId).toBeUndefined();
   expect(html(offer)).not.toContain("<button");
   model({ navigationIntent: "confirmed", conciergeDecision: null, handoffMessage: null,
     message: cravingHandoff, recommendationMessage: null });
   const confirmed = await run("yes");
-  expect(confirmed.presentation?.destinationId).toBeUndefined();
-  expect(confirmed.presentation?.navigation).toBeUndefined();
-  expect(confirmed.todayPlan.items).toEqual([]);
-  expect(html(confirmed)).not.toContain("<button");
+  expect(confirmed.presentation?.destinationId).toBe("craving_creator");
+  expect(confirmed.presentation?.navigation?.state).toBe("navigation_confirmed");
+  expect(confirmed.todayPlan.items).toEqual([
+    expect.objectContaining({ kind: "use_feature", destinationId: "craving_creator" }),
+  ]);
+  expect(html(confirmed).match(/<button/g)).toHaveLength(1);
 });
 
 test.each([undefined, null])(
@@ -931,8 +924,12 @@ test("a correction replaces pending intent rather than confirming the old destin
     conciergeDecision: { mode: "food_assistance", destinationId: "dessert_creator", goal: dessert },
     recommendationMessage: "Would you like to use Dessert Creator for that cake?" });
   const result = await run("Actually, help me make a whole cake instead.");
-  expect(result.presentation?.navigation).toBeUndefined();
-  expect(result.presentation?.message).toBe(verifiedFeatureDirections("dessert_creator"));
+  expect(result.presentation?.navigation).toMatchObject({
+    state: "recommendation_pending", destinationId: "dessert_creator",
+  });
+  expect(result.presentation?.destinationId).toBeUndefined();
+  expect(result.presentation?.message).toContain("Dessert Creator");
+  expect(result.todayPlan.items).toEqual([]);
   expect(html(result)).not.toContain("<button");
 });
 
@@ -990,7 +987,7 @@ test("a repeated recommendation pitch is replaced with verified guidance after c
 test.each(["development", "production"])(
   "%s: restaurant permission question persists atomically and one yes renders exactly one button", async environment => {
     process.env.NODE_ENV = environment;
-    const question = "I can help explore nearby restaurants. Would you like me to assist you in discovering options?";
+    const question = "Find Meals Near Me can help you explore nearby restaurants. Would you like me to guide you there?";
     const goal = { ...unknown, activity: "eat_out", restaurant: "not_chosen" };
     model({ navigationIntent: "recommendation",
       conciergeDecision: { mode: "food_assistance", destinationId: "find_meals_near_me", goal },

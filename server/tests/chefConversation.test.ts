@@ -497,10 +497,7 @@ test("chicken Caesar food choice alone cannot auto-complete an opening action", 
     null, { ...unknown, activity: "prepare", occasion: "meal", dishChosen: true },
     { navigationIntent: "recommendation", creatorRequest: { idea: "Chicken Caesar salad", memberTurns: [0, 1] } });
   const result = await run("Yeah, a chicken, that's like a chicken salad, a chicken Caesar, what do you think about that?");
-  expect(result.presentation).toEqual(runtimeEnvironment === "development" ? {
-    kind: "concierge",
-    message: verifiedFeatureDirections("create_a_dish"),
-  } : {
+  expect(result.presentation).toEqual({
     kind: "concierge", message: modelMessage,
     navigation: { state: "recommendation_pending", destinationId: "create_a_dish",
       offeredAt: expect.any(String),
@@ -1122,6 +1119,92 @@ test("preserves ordinary assistant content and does not copy it from an unused v
   const assistant = inserts.find(query => query.sql.includes("INSERT INTO coach_messages") &&
     query.sql.includes("'assistant'"))!;
   expect(assistant.params[1]).toBe(`${message}\n\n`);
+});
+
+
+test.each([
+  ["I want to eat at home.", "Would you like me to open Fridge Rescue?", "Would you prefer to use food you already have or shop for ingredients?"],
+  ["Quiero comer en casa.", "¿Quieres abrir Fridge Rescue?", "¿Prefieres usar los alimentos que tienes o comprar ingredientes?"],
+])("recovers an unsupported permission question: %s", async (request, rejected, recovered) => {
+  const ordinary = {
+    navigationIntent: "none",
+    conciergeDecision: null,
+    memberNeed: "feature_help",
+    responsePurpose: "clarify",
+    conversationMessage: null,
+    recommendationMessage: null,
+    handoffMessage: null,
+  };
+
+  reply(rejected, null, unknown, ordinary);
+  reply(recovered, null, unknown, ordinary);
+
+  const result = await run(request);
+
+  expect(result.presentation?.message).toBe(recovered);
+  expect(result.presentation?.destinationId).toBeUndefined();
+  expect(result.presentation?.navigation).toBeUndefined();
+  expect(result.todayPlan.items).toEqual([]);
+  expect(mockCreate).toHaveBeenCalledTimes(2);
+
+  const first = mockCreate.mock.calls[0][0];
+  const second = mockCreate.mock.calls[1][0];
+  expect(second.messages[1].content).toBe(first.messages[1].content);
+  expect(second.messages[0].content).toContain("CORRECTIVE RESPONSE");
+
+  const dialect = new PgDialect();
+  const inserts = (db.execute as jest.Mock).mock.calls
+    .map(([query]) => dialect.sqlToQuery(query))
+    .filter(query => query.sql.includes("INSERT INTO coach_messages") &&
+      query.sql.includes("'assistant'"));
+  expect(inserts).toHaveLength(1);
+  expect(JSON.stringify(inserts)).not.toContain(rejected);
+});
+
+
+test.each(["recommendation", "direct_request", "confirmed"])(
+  "corrective generation cannot authorize navigation: %s", async navigationIntent => {
+    reply("Would you like me to open Fridge Rescue?", null, unknown, {
+      navigationIntent: "none",
+      conciergeDecision: null,
+      memberNeed: "feature_help",
+      responsePurpose: "clarify",
+      conversationMessage: null,
+    });
+
+    reply("Open Fridge Rescue now.", "fridge_rescue",
+      { ...unknown, activity: "use_existing_food", explicitFeatureId: "fridge_rescue" }, {
+        navigationIntent,
+        memberNeed: "navigation",
+        responsePurpose: navigationIntent === "recommendation" ? "feature_only_offer" : "handoff",
+        conversationMessage: null,
+      });
+
+    const result = await run("I want to eat at home.");
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    expect(result.meta.concierge?.rendering).toBe("retry");
+    expect(result.presentation?.destinationId).toBeUndefined();
+    expect(result.presentation?.navigation).toBeUndefined();
+    expect(result.todayPlan.items).toEqual([]);
+  }
+);
+
+test("corrective generation stops after one unsuccessful recovery", async () => {
+  const ordinary = {
+    navigationIntent: "none",
+    conciergeDecision: null,
+    memberNeed: "feature_help",
+    responsePurpose: "clarify",
+    conversationMessage: null,
+  };
+  for (let i = 0; i < 2; i++) {
+    reply("Would you like me to open Fridge Rescue?", null, unknown, ordinary);
+  }
+  const result = await run("I want to eat at home.");
+  expect(mockCreate).toHaveBeenCalledTimes(2);
+  expect(result.meta.concierge?.rendering).toBe("retry");
+  expect(result.todayPlan.items).toEqual([]);
+  expect(result.presentation?.destinationId).toBeUndefined();
 });
 
 test("provider failure returns an explicit retry and keeps the turn persisted without another paid attempt", async () => {

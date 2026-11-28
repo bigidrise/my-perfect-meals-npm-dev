@@ -9,6 +9,7 @@ import MyPerfectGetaway from "@/pages/lifestyle/MyPerfectGetaway";
 import GetawayAvailabilityNotice from "@/components/away-from-home/GetawayAvailabilityNotice";
 import GetawayVenueMeals from "@/components/away-from-home/GetawayVenueMeals";
 import CoachFeatureAction from "@/components/coaching/CoachFeatureAction";
+import { ProfessionalBoundaryNotice } from "@/components/coaching/CoachBubble";
 import { consumerEnglish, consumerSpanish } from "@/i18n/consumerJourney";
 import { consumerFeatureSpanish } from "@/i18n/consumerFeatureCopy";
 
@@ -109,6 +110,13 @@ describe.each(["en", "es"])("%s actual component copy with offline dependencies"
     expect(screen.getByRole("button", { name: language === "es" ? "Recomendar comidas para este lugar" : "Recommend meals for this venue" })).toBeDisabled();
     expect(mockAPI).not.toHaveBeenCalled();
   });
+  test("Chef professional boundary notice follows the selected language", () => {
+    render(<ProfessionalBoundaryNotice />);
+    expect(screen.getByText(language === "es"
+      ? "Estas sugerencias te ayudan a tomar una decisión informada en este momento. Si trabajas con un entrenador, dietista o médico, sigue sus indicaciones y consulta con ellos cualquier inquietud o cambio en tu plan de alimentación o salud."
+      : "These are suggestions to help you make an informed choice right now. If you're working with a coach, dietitian, or physician, please follow their guidance and check with them about concerns or changes to your nutrition or health plan.")).toBeVisible();
+  });
+
   test("Chef navigation localizes the control without changing authorization or route", async () => {
     mockAPI.mockResolvedValue({ destinationId: "my_perfect_getaway", route: "/lifestyle/my-perfect-getaway" });
     render(<CoachFeatureAction destinationId="my_perfect_getaway" />);

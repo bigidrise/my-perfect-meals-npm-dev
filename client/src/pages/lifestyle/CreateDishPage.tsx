@@ -2114,7 +2114,7 @@ export default function CreateDishPage() {
                                   )}
                                 />
                                 <h3 className="font-semibold text-white">
-                                  Medical Safety
+                                  {t("mealCard.medicalSafety")}
                                 </h3>
                               </div>
                               <TrashButton

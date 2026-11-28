@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useRef, useState } from "react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
@@ -123,7 +124,8 @@ export default function CatProfileSetup() {
 
   const profileName = form.name || "your cat";
 
-  usePageTitle(isEdit ? "Edit Cat Profile" : "Add Your Cat");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(isEdit ? translatePageTitle("Edit Cat Profile") : translatePageTitle("Add Your Cat"));
 
   useEffect(() => {
     document.title = isEdit ? "Edit Cat Profile | My Perfect Meals" : "Add Your Cat | My Perfect Meals";

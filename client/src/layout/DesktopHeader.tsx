@@ -6,6 +6,7 @@ import { HubControlIcon } from "@/components/icons/HubControlIcon";
 import { useOrgBranding } from "@/hooks/useOrgBranding";
 import { getTierForLookupKey } from "@shared/planFeatures";
 import { useTranslation } from "react-i18next";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { BugReportButton } from "@/components/BugReportButton";
 import { QuickStartPopover } from "@/components/QuickStartPopover";
 
@@ -151,12 +152,19 @@ export default function DesktopHeader() {
   const { user } = useAuth();
   const contextTitle = useCurrentPageTitle();
   const { appName } = useOrgBranding();
-  const { t } = useTranslation("routeTitles");
+  const { t } = useConsumerCopy("routeTitles");
 
   function getPageTitle(loc: string): string {
-    if (loc === "/hydration") return "My Perfect Hydration Center";
-    if (loc === "/foods-i-enjoy") return "My Perfect Menu";
-    if (loc === "/business-organizations") return "Organizational Hub";
+    if (loc === "/language-preferences") return t("language.pageTitle", { ns: "translation" });
+    if (loc === "/hydration") return t("My Perfect Hydration Center");
+    if (loc === "/foods-i-enjoy") return t("My Perfect Menu");
+    if (loc === "/business-organizations") return t("Organizational Hub");
+    if (loc === "/lifestyle/my-perfect-getaway") return t("lifestyle.getawayTitle", { ns: "translation" });
+    if (loc === "/lifestyle/my-perfect-gatherings") return t("gatherings");
+    if (loc === "/lifestyle/sushi-creator" || loc === "/sushi-creator") return t("Sushi Creator");
+    if (loc === "/lifestyle/athlete-beverage-creator") return t("Athlete Beverage Creator");
+    if (loc === "/my-perfect-buffet") return t("My Perfect Buffet");
+    if (loc === "/academy" || loc.startsWith("/academy/")) return t("My Perfect Meals Academy");
     if (ROUTE_KEY_MAP[loc]) return t(ROUTE_KEY_MAP[loc]);
     for (const [route, key] of Object.entries(ROUTE_KEY_MAP)) {
       if (loc.startsWith(route + "/")) return t(key);
@@ -166,7 +174,7 @@ export default function DesktopHeader() {
     if (loc.startsWith("/pro/clients/") && loc.includes("/board/")) return t("boardView");
     if (loc.startsWith("/pro/clients/")) return t("clientDashboard");
     if (loc.startsWith("/pro/")) return t("professionalWorkspace");
-    if (loc.startsWith("/coach-corner")) return "Ask Chef";
+    if (loc.startsWith("/coach-corner")) return t("Ask Chef");
     if (loc.startsWith("/lifestyle/")) return t("lifestyle");
     if (loc.startsWith("/builder") || loc.includes("-builder")) return t("mealBuilder");
     if (loc === "/kitchens") return t("kitchenNetwork");

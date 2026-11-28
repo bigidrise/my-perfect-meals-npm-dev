@@ -1002,7 +1002,7 @@ export default function ChefsKitchenPage() {
                             typeof b === "string" ? b : b.badge || b.id || b.condition || b.label,
                           )}
                         />
-                        <h3 className="font-semibold text-white">Medical Safety</h3>
+                        <h3 className="font-semibold text-white">{t("mealCard.medicalSafety", { ns: "translation" })}</h3>
                       </div>
                     ) : null;
                   })()}
@@ -1028,7 +1028,7 @@ export default function ChefsKitchenPage() {
                     const visibleSteps = kitchenInstructionsExpanded ? steps : steps.slice(0, 3);
                     return (
                       <div>
-                        <h4 className="font-semibold mb-2 text-white">Instructions:</h4>
+                        <h4 className="font-semibold mb-2 text-white">{t("instructionsHeader")}</h4>
                         <div className="space-y-2">
                           {visibleSteps.map((step, index) => (
                             <div key={index}
@@ -1226,7 +1226,7 @@ export default function ChefsKitchenPage() {
                         <div className="space-y-4">
                           <div className="text-center py-4">
                             <Sparkles className="h-8 w-8 text-yellow-500 mx-auto mb-3" />
-                            <h3 className="text-lg font-bold text-white mb-2">Plating & Serving</h3>
+                            <h3 className="text-lg font-bold text-white mb-2">{t("platingHeader")}</h3>
                             <p className="text-sm text-white/80">
                               Divide evenly into {servings} {servings === 1 ? "portion" : "portions"}. Serve warm.
                             </p>

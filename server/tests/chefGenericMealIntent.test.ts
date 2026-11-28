@@ -214,11 +214,11 @@ test("care still overrides an explicit Grocery request", async () => {
   expect(result.presentation?.destinationId).toBeUndefined();
 });
 
-test("the correction does not change Production matching or its released prompt", () => {
+test("Production preserves Grocery matching and recommendation-first guidance", () => {
   process.env.NODE_ENV = "production";
   expect(mentionsCoachDestination(genericRequests[0], "grocery_create_meal", "production")).toBe(true);
   expect(validateConciergeGoal(decision(), tools, [genericRequests[0]])?.destinationId).toBe("grocery_create_meal");
-  expect(getChefConversationInstructions("production")).toBe(getChefConversationInstructions("development"));
+  expect(getChefConversationInstructions("production")).toContain("INITIAL ACTIVITY HELP:");
   expect(getChefConversationInstructions("production")).toContain("GROCERY MEAL INTENT:");
   expect(COACH_DESTINATIONS.grocery_create_meal).toEqual({
     label: "Grocery Coach — Create a Meal", navigationLabel: "Grocery Store Coach",

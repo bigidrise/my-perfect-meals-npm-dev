@@ -1,3 +1,4 @@
+import { verifiedNavigationText } from "../services/coaching/verifiedNavigation";
 // Injected model replies verify prompt delivery and response contracts, not live judgment.
 jest.mock("../db", () => ({ db: { execute: jest.fn(() => { throw new Error("Unexpected database access"); }) } }));
 import { runConciergeConversation } from "../services/coaching/conciergeConversation";
@@ -57,7 +58,7 @@ function noAction(result: Awaited<ReturnType<typeof reply>>["result"]) {
   expect(result.todayPlan.items).toEqual([]);
 }
 
-test("the universal rule is active in Development only and reconciles the previous unnamed preference question", () => {
+test("universal choice clarity is shared while Development-specific guidance remains isolated", () => {
   const instructions = getChefConversationInstructions("development");
   expect(instructions).toContain("UNIVERSAL CHOICE CLARITY: Whenever you present two or more meaningful choices anywhere in Ask Chef");
   expect(instructions).toContain("explicitly repeats ALL available choice names");
@@ -70,8 +71,10 @@ test("the universal rule is active in Development only and reconciles the previo
   expect(platform).toContain("End with a question explicitly naming My Perfect Menu and Meal Builder");
   expect(platform).toContain("question explicitly naming all three choices");
   expect(platform).not.toContain('Then ask "Which one would you prefer?"');
-  expect(getChefConversationInstructions("production")).toBe(CHEF_CONVERSATION_INSTRUCTIONS);
-  expect(getPlatformGuidanceInstructions("production")).toBe(PLATFORM_GUIDANCE_INSTRUCTIONS);
+  expect(getChefConversationInstructions("production")).toContain("UNIVERSAL CHOICE CLARITY");
+  expect(getChefConversationInstructions("production")).toContain("physician precedence or clinical safeguards");
+  expect(getChefConversationInstructions("production")).not.toContain("INITIAL ACTIVITY HELP:");
+  expect(getPlatformGuidanceInstructions("production")).toBe(getPlatformGuidanceInstructions("development"));
   expect(CHEF_CONVERSATION_INSTRUCTIONS).not.toContain("UNIVERSAL CHOICE CLARITY");
 });
 
@@ -118,11 +121,8 @@ test.each([
   }, [...history, { role: "user", content: answer }, { role: "assistant", content: recommendation }],
   first.result.presentation?.navigation);
   expect(second.wire.pendingRecommendation).toEqual(first.result.presentation?.navigation);
-  // Selecting the dish activity supplies no recipe text; preserve the existing
-  // honest no-transfer notice rather than treating an ordinal as a dish request.
-  expect(second.result.presentation?.message).toBe(id === "create_a_dish"
-    ? `${handoff}\n\nI couldn't verify the request text for transfer. You can enter it in Create a Dish.`
-    : handoff);
+  // Selecting a dish activity supplies no recipe text and must not trigger a transfer.
+  expect(second.result.presentation?.message).toBe(verifiedNavigationText(id, true));
   if (id === "create_a_dish") expect(second.result.presentation?.creatorRequest).toBeUndefined();
   expect(second.result.presentation?.message).not.toContain("?");
   expect(second.result.presentation?.navigation).toMatchObject({ state: "navigation_confirmed", destinationId: id });
@@ -156,7 +156,9 @@ test.each(["Yes", "No"] as const)("a single Gatherings recommendation accepts %s
   const second = await reply(answer, followup, answer === "Yes" ? {
     memberNeed: "navigation", responsePurpose: "handoff", navigationIntent: "confirmed", handoffMessage: handoff,
   } : {}, [{ role: "assistant", content: text }], first.result.presentation?.navigation);
-  expect(second.result.presentation?.message).toBe(followup);
+  expect(second.result.presentation?.message).toBe(
+    answer === "Yes" ? verifiedNavigationText("my_perfect_gatherings", true) : followup
+  );
   if (answer === "Yes") {
     expect(second.result.presentation?.navigation).toMatchObject({ state: "navigation_confirmed", destinationId: "my_perfect_gatherings" });
   } else noAction(second.result);
@@ -177,7 +179,7 @@ test("Create With Chef cannot be introduced as a standalone destination", async 
     },
   }, [{ role: "assistant", content: planning }]);
   noAction(result);
-  expect(Object.keys(COACH_DESTINATIONS)).toHaveLength(20);
+  expect(COACH_DESTINATIONS).not.toHaveProperty("create_with_chef");
 });
 
 test("a clear contextual selection cannot grant unavailable feature access", async () => {
