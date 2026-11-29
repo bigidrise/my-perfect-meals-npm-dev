@@ -2,6 +2,7 @@ import type { ProductEvidenceAdapter, SourceProductRecord } from "./productEvide
 import { canonicalGtin } from "./productEvidenceAdapters";
 import { lookupOpenFoodFactsByBarcode, offEvidenceForExactUsdaProduct, normalizeOffIdentityText } from "./openFoodFactsLookup";
 import { catalogProviderFetch, catalogFailureKind } from "./catalogProviderFetch";
+import { shoppingCatalogPreservesIntent } from "./shoppingCatalogIntent";
 
 interface UsdaSearchFood {
   fdcId: number;
@@ -56,7 +57,9 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProvider
         url.searchParams.set("api_key", process.env.USDA_FDC_API_KEY || "DEMO_KEY");
         url.searchParams.set("query", category);
         url.searchParams.set("dataType", "Branded");
-        url.searchParams.set("pageSize", String(Math.min(limit, 12)));
+        // Inspect a bounded set of public leads before spending exact-record
+        // reads on foods that merely contain the requested ingredient.
+        url.searchParams.set("pageSize", String(Math.min(limit * 3, 50)));
         const response = await fetcher(url, {
           headers: { Accept: "application/json" },
           signal: AbortSignal.timeout(10000),
@@ -70,15 +73,10 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProvider
       const retrievedAt = new Date().toISOString();
       const references = foods.foods.filter((food) =>
         Number.isInteger(food.fdcId) && food.fdcId > 0 &&
-        // USDA sometimes calls yogurt-coated fruit simply "GREEK YOGURT".
-        // Its source category distinguishes that snack from a yogurt product.
-        (!/\b(yogurt|yoghurt)\b/i.test(intent.requestedFood) ||
-          !/popcorn|snacks|candy|confection|chocolate/i.test(food.foodCategory ?? "")) &&
-        (!/\bcanned tuna\b/i.test(intent.requestedFood) || !food.foodCategory ||
-          /canned tuna/i.test(food.foodCategory)) &&
+        shoppingCatalogPreservesIntent(intent.requestedFood, { name: food.description ?? "", brand: food.brandName || food.brandOwner, category: food.foodCategory }) &&
         (intent.purpose !== "drink" ||
           !/\bmilk\b/i.test(intent.requestedFood) ||
-          /milk|dairy alternative|plant.based dairy/i.test(food.foodCategory ?? ""))).map((food) => {
+          /milk|dairy alternative|plant.based dairy/i.test(food.foodCategory ?? ""))).slice(0, Math.min(limit, 12)).map((food) => {
         const sourceRecordId = String(food.fdcId);
         const ingredients = food.ingredients?.trim();
         const servingDescription = [
@@ -117,6 +115,7 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProvider
           variant: [food.description, food.packageWeight].filter(Boolean).join(" · "),
           packageSize: food.packageWeight,
           servingDescription,
+          category: food.foodCategory,
           barcode: food.gtinUpc?.trim(),
           market: food.marketCountry?.trim(),
           exactVariantMatch: !!food.gtinUpc && !!food.description && !!food.marketCountry,

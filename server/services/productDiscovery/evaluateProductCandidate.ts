@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { productNutritionIsPlausible } from "../../../shared/productNutritionIntegrity";
 import {
   PRODUCT_CANDIDATE_CONTRACT_VERSION,
   type ProductCandidate,
@@ -176,10 +177,13 @@ export function evaluateProductCandidate(
     }]);
   }
 
-  const byId = new Map(candidate.facts.map((f) => [f.id, f]));
+  const nutritionValid = productNutritionIsPlausible(candidate.facts);
+  const byId = new Map(candidate.facts.filter(f => nutritionValid || f.kind !== "nutrition").map((f) => [f.id, f]));
   const byRequirement = new Map(assessments.map((a) => [a.requirementId, a]));
   const signature = productCandidateSignature(candidate);
   const reasons: ProductDecisionReason[] = [];
+  if (!nutritionValid) reasons.push({ code: "evidence_missing",
+    detail: "Catalog nutrition failed measurement plausibility checks." });
   let conflicted = false;
   for (const requirement of context.hardRequirements) {
     const assessment = byRequirement.get(requirement.id);

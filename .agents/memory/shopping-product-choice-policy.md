@@ -43,3 +43,18 @@ Shopping journey separately before claiming completion. Cache only short-lived
 public source data, never personal requirements or safety verdicts; refresh
 personal authority on every lookup. Retain exact identity and culinary-role
 checks rather than padding the requested three slots with unrelated products.
+
+An approved catalog can publish physically impossible nutrition even when its
+units and per-100g basis are correctly interpreted. Reject invalid evidence
+before qualification and projection; do not clamp it or reconstruct a missing
+package label from rounded serving information.
+
+**Why:** Live USDA records have contained more carbohydrate grams than total
+food grams, originating in provider serving-derived data rather than application
+scaling. Successful retrieval and correct unit mapping did not establish
+nutritional integrity.
+
+**How to apply:** Keep physical plausibility separate from clinical nutrient
+limits. Preserve original numbers and basis, do not double-normalize standardized
+USDA nutrients, and never assume volume equals mass. An invalid exact-detail
+record must not fall back to an earlier apparently valid search snapshot.

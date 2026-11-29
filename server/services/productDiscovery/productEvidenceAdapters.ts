@@ -6,6 +6,7 @@ import type {
   ProductSearchIntent,
 } from "../../../shared/productCandidateContract";
 import type { CatalogFailureKind } from "./catalogProviderFetch";
+import { assertProductNutritionPlausible } from "../../../shared/productNutritionIntegrity";
 
 export interface ProductResearchStep {
   source: "usda_branded" | "open_food_facts";
@@ -33,6 +34,7 @@ export interface SourceProductRecord {
   variant: string;
   packageSize?: string;
   servingDescription?: string;
+  category?: string;
   barcode?: string;
   /** Source-asserted match; never infer exactness from a similar title. */
   exactVariantMatch: boolean;
@@ -115,6 +117,7 @@ export function legacyBarcodeIdentityLead(lookup: {
  * Retrieval time never substitutes for an unknown formulation observation time.
  */
 export function normalizeProductEvidence(record: SourceProductRecord): ProductCandidate {
+  assertProductNutritionPlausible(record.facts);
   const source = record.source;
   if (!["usda_branded", "open_food_facts", "manufacturer", "current_package_label"].includes(source) ||
       !record.sourceRecordId.trim() || !Number.isFinite(Date.parse(record.retrievedAt))) {
@@ -151,6 +154,7 @@ export function normalizeProductEvidence(record: SourceProductRecord): ProductCa
       key, name: record.name, brand: record.brand, variant: record.variant,
       barcode, market: record.market, packageSize: record.packageSize,
       servingDescription: record.servingDescription,
+      ...(record.category ? { category: record.category } : {}),
       match: exact ? "exact_variant" : "uncertain", provenance,
     },
     facts: record.facts.map((fact, index) => {

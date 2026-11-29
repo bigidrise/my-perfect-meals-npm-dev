@@ -51,6 +51,8 @@ export interface ProductIdentity {
   packageSize?: string;
   market?: string;
   servingDescription?: string;
+  /** Original provider category; not a personal or clinical assessment. */
+  category?: string;
   match: "exact_variant" | "uncertain" | "brand_only";
   provenance: ProductEvidenceProvenance;
 }

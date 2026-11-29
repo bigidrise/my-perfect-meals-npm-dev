@@ -1671,3 +1671,17 @@ mtime_ms = 1795930476330
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/88e37eda-0a4d-4be0-96b9-78924e75024f/39e55717-c584-4a79-86c7-01cdfae40ea0"
 storage_version_token = "1795930495938604"
 content_type = "text/html"
+
+[[outputs]]
+id = "iPw7wRMZsACKn5SZiSyO_"
+uri = "file://generated-artifacts/shopping-integrity-followup.html"
+type = "html"
+title = "Shopping product integrity — follow-up report"
+description = "Verified USDA source trace, general culinary-identity correction, nutrition integrity safeguards, Spanish presentation, review-only audit, test results, live-provider results and remaining acceptance checks."
+logical_id = "4370ee96-d990-4015-8ecb-7abdfceb5712"
+content_hash = "sha256:3d115111795ecb3edbb0055d579a6ab58249bee902f72ccede4e95b59cd17dc0"
+size = 14395
+mtime_ms = 1795931772658
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/4370ee96-d990-4015-8ecb-7abdfceb5712/ab3412c8-fa10-4329-ada7-3158fe2ec46a"
+storage_version_token = "1795931784834768"
+content_type = "text/html"

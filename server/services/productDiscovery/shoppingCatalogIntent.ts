@@ -1,46 +1,47 @@
-/** Culinary relevance only. This never verifies identity, evidence or safety. */
+/** Conservative culinary identity, not a personal safety or nutrition verdict. */
 export function shoppingCatalogPreservesIntent(
-  query: string, product: { name: string; variant?: string },
+  query: string, product: { name: string; brand?: string; variant?: string; category?: string },
 ): boolean {
   const normalize = (text: string) => text.toLowerCase().normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-  const requested = normalize(query);
-  const name = normalize(product.name);
+  const aliases = (text: string) => normalize(text).replace(/\byoghurt\b/g, "yogurt")
+    .replace(/\brolled oats\b|\boatmeal\b/g, "oats").replace(/\bmarinara\b/g, "tomato sauce");
+  const requested = aliases(query);
+  const named = aliases(product.name);
+  const brand = aliases(product.brand ?? "");
+  const name = brand && named.startsWith(`${brand} `) ? named.slice(brand.length).trim() : named;
   if (!requested || !name) return false;
-  // Search indexes include foods merely containing the ingredient. An oil
-  // search must not offer buffalo sauce, mayonnaise, chips or an oil spray.
-  if (/\boil\b/.test(requested) &&
-      /\b(sauce|mayonnaise|mayo|dressing|chips|crackers|popcorn|spray)\b/.test(name)) return false;
-  if (/\boil\b/.test(requested) && /\b(oil cured|olives)\b/.test(name)) return false;
-  // A spice request must not become a prepared food merely containing it.
-  if (/^(?:ground |whole |organic )*(?:black pepper|cinnamon|turmeric|cumin|paprika)$/.test(requested)) {
-    // Positive culinary role matching avoids an endless blacklist of pepper
-    // pâté, salame, marinades, crackers, etc. Descriptors and packaging are
-    // allowed; another food is not a spice purchase.
-    const descriptors = new Set([
-      ...requested.split(" "), "ground", "whole", "organic", "fine", "finely",
-      "coarse", "coarsely", "fresh", "freshly", "cracked", "pure", "premium",
-      "natural", "all", "gourmet", "spice", "spices", "seasoning", "grinder",
-      "refill", "peppercorn", "peppercorns", "corn", "oz", "ounce", "ounces",
-      "g", "gram", "grams", "kg", "lb", "lbs", "pack", "count", "bottle",
-    ]);
-    if (name.split(" ").some(word => !descriptors.has(word) && !/^\d+$/.test(word))) return false;
-  }
-  if (/\b(oatmeal|oats)\b/.test(requested) &&
-      /\b(cookies?|bars?|granola|flour|yogurt|yoghurt)\b/.test(name)) return false;
-  if (/\b(yogurt|yoghurt)\b/.test(requested) &&
-      /\b(coated|cookies?|bars?|dressing|candy|pretzels)\b/.test(name)) return false;
-  if (/\btuna\b/.test(requested) && !/\b(salad|poke|spread|sandwich|pasta|sushi|roll)\b/.test(requested) &&
-      /\b(salad|poke|spread|sandwich|pasta|sushi|roll)\b/.test(name)) return false;
-  if (/\btomato sauce\b/.test(requested) &&
-      /\b(soup|ketchup|juice|chips)\b/.test(name)) return false;
-  const aliases = (text: string) => text.replace(/\byoghurt\b/g, "yogurt")
-    .replace(/\brolled oats\b|\boatmeal\b/g, "oats")
-    .replace(/\bseasonings\b|\bseasoned salt\b/g, "seasoning")
-    .replace(/\bmarinara\b/g, "tomato sauce");
-  const terms = aliases(requested).split(" ").filter(term =>
-    // Packaging words need not be repeated in the catalog's product name.
-    !["canned", "packaged", "brand", "branded"].includes(term));
-  const identity = new Set(aliases(name).split(" "));
-  return terms.length > 0 && terms.every(term => identity.has(term));
+  const category = normalize(product.category ?? "");
+  if (/\bcanned\b/.test(requested) &&
+      ((/frozen|fresh|raw/.test(category) && !/canned|shelf stable/.test(category)) ||
+        (!/canned|shelf stable/.test(category) && !/\bcanned\b|\bin (?:water|brine|olive oil|sunflower oil)\b/.test(name)))) return false;
+  // Category evidence can contradict an apparently exact short catalog title.
+  // These are general culinary roles, not product/brand-specific exclusions.
+  const roles = [
+    { source: /popcorn|snacks|candy|confection|chocolate|cookies|crackers/, request: /\b(popcorn|snack|snacks|candy|chocolate|cookies?|crackers?)\b/ },
+    { source: /sushi|deli salads|cold cuts|pepperoni|salami|sausages|entrees|prepared meals/, request: /\b(sushi|roll|salad|deli|pate|salami|salame|sausage|entree|sandwich|meal)\b/ },
+    { source: /beverages|drinks/, request: /\b(water|juice|milk|coffee|tea|drink|beverage|soda)\b/ },
+  ];
+  if (roles.some(role => role.source.test(category) && !role.request.test(requested))) return false;
+  const packaging = new Set(["canned", "packaged", "brand", "branded"]);
+  const terms = requested.split(" ").filter(term => !packaging.has(term));
+  const identity = new Set(name.split(" "));
+  if (!terms.length || !terms.every(term => identity.has(term))) return false;
+  // Requiring all query words is necessary but not sufficient: another food
+  // noun changes the principal ingredient/culinary use. Unknown additions fail
+  // closed rather than being accepted merely because the title contains it.
+  const descriptors = new Set([
+    ...requested.split(" "), "organic", "natural", "all", "pure", "premium", "gourmet",
+    "certified", "kosher", "non", "gmo", "fresh", "freshly", "ground", "whole",
+    "fine", "finely", "coarse", "coarsely", "cracked", "chopped", "diced", "sliced",
+    "frozen", "dried", "dry", "regular", "original", "plain", "smooth", "creamy",
+    "thick", "style", "strained", "light", "nonfat", "lowfat", "extra", "virgin",
+    "refined", "unrefined", "filtered", "unfiltered", "quick", "instant", "old",
+    "fashioned", "steel", "cut", "grinder", "refill", "oz", "ounce", "ounces",
+    "g", "gram", "grams", "kg", "lb", "lbs", "pack", "count", "bottle", "canned",
+  ]);
+  if (/\byogurt\b/.test(requested)) ["milk", "fat", "free", "percent"].forEach(t => descriptors.add(t));
+  // Packing medium is allowed for a canned ingredient, never a sauce or meal.
+  if (/\bcanned\b/.test(requested)) ["in", "water", "brine", "spring", "olive", "sunflower", "oil", "chunk", "solid", "white", "light", "albacore", "skipjack", "yellowfin"].forEach(t => descriptors.add(t));
+  return name.split(" ").every(word => descriptors.has(word) || /^\d+$/.test(word));
 }

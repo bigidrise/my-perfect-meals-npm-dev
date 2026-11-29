@@ -4,6 +4,18 @@
  * product evidence, saved values, or clinical/legal explanations.
  */
 export const foodWorkflowSpanish: Record<string, string> = {
+  "Catalog ingredient declaration": "Declaración de ingredientes del catálogo",
+  "Catalog nutrition": "Información nutricional del catálogo",
+  "Energy": "Energía",
+  "Total fat": "Grasas totales",
+  "Sodium": "Sodio",
+  "Carbohydrates": "Carbohidratos",
+  "Carbohydrate, by difference": "Carbohidratos, por diferencia",
+  "USDA exact record": "Registro exacto del USDA",
+  "USDA record": "Registro del USDA",
+  "OFF record": "Registro de OFF",
+  "per": "por",
+  "Retailer availability is not verified. Search for this exact brand and product.": "La disponibilidad en tiendas no está verificada. Busca esta marca y este producto exactos.",
   "The product catalog timed out. Please try again. Your ingredient and saved choice are unchanged.": "Se agotó el tiempo de espera del catálogo de productos. Inténtalo de nuevo. Tu ingrediente y tu selección guardada no han cambiado.",
   "No matching catalog products were found. Your ingredient and saved choice are unchanged.": "No se encontraron productos del catálogo que coincidan. Tu ingrediente y tu selección guardada no han cambiado.",
   "Catalog products were found, but their identity or required product details could not be verified. Your ingredient and saved choice are unchanged.": "Se encontraron productos del catálogo, pero no se pudo verificar su identidad o los datos requeridos del producto. Tu ingrediente y tu selección guardada no han cambiado.",

@@ -134,6 +134,7 @@ export function createOpenFoodFactsSearchAdapter(
         sourceVersion: Number.isFinite(lookup.product.last_modified_t)
           ? String(lookup.product.last_modified_t) : undefined,
         servingDescription: lookup.product.serving_size,
+        category: lookup.product.categories_tags?.join(", "),
         facts,
         research: [
           ...(lead.research ?? []),

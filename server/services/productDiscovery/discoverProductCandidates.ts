@@ -14,6 +14,7 @@ import {
   normalizeProductEvidence,
   type ProductEvidenceAdapter,
 } from "./productEvidenceAdapters";
+import { InvalidProductNutritionError } from "../../../shared/productNutritionIntegrity";
 import { catalogFailureKind, type CatalogFailureKind } from "./catalogProviderFetch";
 import {
   resolveProductRulePolicy,
@@ -183,7 +184,16 @@ export async function discoverProductCandidates(input: {
         if (record.source !== reference.source || record.sourceRecordId !== reference.sourceRecordId) {
           throw new Error("Evidence provider returned a different source record.");
         }
-        let candidate = normalizeProductEvidence(record);
+        let candidate: ProductCandidate;
+        try {
+          candidate = normalizeProductEvidence(record);
+        } catch (error) {
+          if (!(error instanceof InvalidProductNutritionError)) throw error;
+          result.diagnostics.verificationRejected++;
+          result.sourceFailures.push({ source: adapter.source, stage: "exact",
+            kind: "invalid_response", reason: error.message });
+          continue;
+        }
         if (input.acceptCandidate && !input.acceptCandidate(candidate)) { result.diagnostics.relevanceExcluded++; continue; }
         // Never combine facts from separate source versions or conflicting
         // variants merely because the barcode or display name is similar.
@@ -209,6 +219,12 @@ export async function discoverProductCandidates(input: {
             record = enriched;
             candidate = normalizeProductEvidence(record);
           } catch (error) {
+            if (error instanceof InvalidProductNutritionError) {
+              result.diagnostics.verificationRejected++;
+              result.sourceFailures.push({ source: adapter.source, stage: "enrichment",
+                kind: "invalid_response", reason: error.message });
+              continue; // Invalid exact nutrition must never fall back to a valid search snapshot.
+            }
             metrics.failures++;
             result.sourceFailures.push({
               source: adapter.source, sourceRecordId: reference.sourceRecordId,

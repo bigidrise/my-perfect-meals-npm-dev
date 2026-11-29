@@ -8,6 +8,7 @@ interface OffProduct {
   product_name_en?: string;
   brands?: string;
   countries_tags?: string[];
+  categories_tags?: string[];
   ingredients_text?: string;
   traces_tags?: string[];
   allergens_tags?: string[];
@@ -36,7 +37,7 @@ export async function lookupOpenFoodFactsByBarcode(
   try {
     const url = new URL(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`);
     url.searchParams.set("fields", [
-      "code", "product_name", "product_name_en", "brands", "countries_tags",
+      "code", "product_name", "product_name_en", "brands", "countries_tags", "categories_tags",
       "ingredients_text", "traces_tags", "allergens_tags", "labels_tags",
       "quantity", "serving_size", "nutrition_data_per", "nutriments", "last_modified_t",
     ].join(","));

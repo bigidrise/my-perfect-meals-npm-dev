@@ -8,7 +8,7 @@ import { post } from "@/lib/api";
 import ShoppingProductPicker from "@/components/shopping/ShoppingProductPicker";
 import SmartShoppingProductChoice from "@/components/shopping/SmartShoppingProductChoice";
 import { BetterAlternativesSection } from "@/components/biometrics/IngredientIntelligenceSheet";
-import { parseShoppingProductReference } from "@shared/shoppingProductSelection";
+import { parseShoppingProductReference, parseShoppingProductSelection } from "@shared/shoppingProductSelection";
 import * as actionsGate from "@/lib/shoppingProductActionsGate";
 import type { ShoppingIngredientRequest, ShoppingProductReference, ShoppingProductSelection } from "@shared/shoppingProductSelection";
 
@@ -123,6 +123,22 @@ function makeShoppingReference(
     },
   });
 }
+
+test("review-only intent cannot carry impossible source nutrition or be promoted into a verified selection", () => {
+  const reference = makeShoppingReference();
+  expect(reference.product.assessment.status).toBe("review_required");
+  expect(() => parseShoppingProductSelection(reference)).toThrow(/complete evidence-supported/);
+  const bad = { kind: "nutrition", target: "carbs_g_per_100g", statement: "166.67 g per 100g",
+    measurement: { value: 166.67, unit: "g", basis: "per_100g" }, provenance: reference.product.evidence[0].provenance };
+  expect(() => parseShoppingProductReference({
+    ...reference, product: { ...reference.product, evidence: [...reference.product.evidence, bad] },
+  })).toThrow(/plausibility/);
+  const snapshot = JSON.parse(reference.product.sourcePayloadJson ?? "{}");
+  snapshot.facts = [{ ...bad, nutritionMeasurement: bad.measurement }];
+  expect(() => parseShoppingProductReference({
+    ...reference, product: { ...reference.product, sourcePayloadJson: JSON.stringify(snapshot) },
+  })).toThrow(/plausibility/);
+});
 
 function referenceResponse(options: {
   reference?: ShoppingProductReference;
