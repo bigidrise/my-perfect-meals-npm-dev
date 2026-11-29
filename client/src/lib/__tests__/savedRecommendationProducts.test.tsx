@@ -29,6 +29,10 @@ jest.mock("@/stores/shoppingListStore", () => ({ useShoppingListStore: jest.fn()
 jest.mock("react-i18next", () => ({ useTranslation: () => ({
   i18n: { get resolvedLanguage() { return mockAnalysisLanguage; } },
   t: (key: string, values?: any) => {
+    if (mockAnalysisLanguage === "es") {
+      const { consumerSpanish } = jest.requireActual("@/i18n/consumerJourney");
+      if (typeof consumerSpanish[key] === "string") return consumerSpanish[key];
+    }
     const labels: Record<string, string> = {
       "ingredientSheet.saveToGroceries": "Save to Groceries",
       "ingredientSheet.savedToGroceries": "Saved to Groceries",
@@ -81,6 +85,47 @@ function recommendations() {
   return wrap(<BetterAlternativesSection alternatives={alternatives} query="Juice"
     educationalFooter={warning} onAddToList={add} />);
 }
+
+test.each([
+  ["en", "eligible", "Catalog checks only"],
+  ["es", "eligible", "Solo verificaciones del catálogo"],
+  ["en", "needs_verification", "Product details not fully verified."],
+  ["es", "needs_verification", "Los detalles del producto no están completamente verificados."],
+])("fallback %s/%s distinguishes catalog checks from personalized alignment", (language, evidenceStatus, label) => {
+  mockAnalysisLanguage = language;
+  const view = render(wrap(<BetterAlternativesSection
+    alternatives={[{ category: "Fixture Peanut Butter", evidenceStatus: evidenceStatus as any,
+      whyBetter: ["Catalog ingredient declaration (USDA FoodData Central): Peanuts."],
+      targetCriteria: "Product details not fully verified. Compatibility is not confirmed." }]}
+    query="Peanut butter" educationalFooter={warning} verdictLevel="caution"
+    personalizedAnalysisAvailable={false} renderAction={() => null} />));
+  // Existing uncertainty has priority over an eligible-catalog-only label.
+  expect(view.container).toHaveTextContent(label);
+  expect(view.container).not.toHaveTextContent("ingredientSheet.alternatives.profileMatched");
+  expect(view.container).not.toHaveTextContent("Profile-Matched");
+  expect(view.container.querySelector("details")).not.toBeNull();
+});
+
+test.each([
+  ["en", "Personalized analysis unavailable",
+    "Catalog options, when available, are separate from personalized nutritional analysis."],
+  ["es", "Análisis personalizado no disponible",
+    "Las opciones del catálogo, cuando están disponibles, son independientes del análisis nutricional personalizado."],
+])("typed-name fallback in %s does not suggest an unreadable image", async (language, title, body) => {
+  mockAnalysisLanguage = language;
+  const scan = { ...existingPrintout("Peanut butter"), fallbackUsed: true, gradeUnavailable: true,
+    ocrConfidenceLow: false, catalogBackedAlternatives: true, betterAlternatives: [{
+      category: "Fixture Peanut Butter", evidenceStatus: "eligible" as const,
+      whyBetter: ["Catalog ingredient declaration (USDA FoodData Central): Peanuts."], targetCriteria: "",
+    }] };
+  render(wrap(<IngredientIntelligenceSheet open result={scan} onClose={jest.fn()} />));
+  expect(await screen.findByText(title)).toBeInTheDocument();
+  expect(screen.getByText(body)).toBeInTheDocument();
+  expect(screen.queryByText("ingredientSheet.incomplete.lowImage")).not.toBeInTheDocument();
+  expect(screen.queryByText("ingredientSheet.incomplete.needMore")).not.toBeInTheDocument();
+  expect(screen.queryByText("ingredientSheet.alternatives.profileMatched")).not.toBeInTheDocument();
+});
+
 function saveButton(index = 1) {
   return screen.getByRole("button", { name: `Save to Groceries: ${alternatives[index].category}` });
 }

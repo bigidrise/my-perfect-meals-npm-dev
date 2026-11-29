@@ -33,9 +33,11 @@ Product records must preserve original statements, serving basis, market/variant
 
 A supported A–D nutritional alignment grade must not imply allergy, medical or current-package compatibility. Category alternatives do not establish a grade for the category. By-name grading needs evidence for the actual named product, not a different matching ingredient or brand.
 
-**Why:** The founder explicitly requested restoration of useful Product Scan grades while preserving unknown compatibility and all known conflicts.
+Useful personalized category guidance is a successful analysis without an A–D grade. Independent catalog checks can succeed when personalized analysis fails; that fallback must not imply that personalized nutritional alignment was established.
 
-**How to apply:** Assess nutritional evidence and compatibility separately, retain explicit uncertainty, and preserve the facts supplied to the assessment. Do not manufacture a grade when evidence is absent or changes.
+**Why:** The founder explicitly requested useful Product Scan grades while preserving unknown compatibility and all known conflicts, then distinguished reliable category guidance from both grades and successful catalog fallback.
+
+**How to apply:** Assess nutritional evidence and compatibility separately, retain explicit uncertainty, and preserve the facts supplied to the assessment. Do not manufacture a grade when evidence is absent or changes. Do not discard validated category guidance solely because exact-product evidence is unavailable. Use catalog-check wording, not a personalized alignment claim, when personalized analysis is unavailable.
 
 ## Category discovery does not prove named-product retrieval
 

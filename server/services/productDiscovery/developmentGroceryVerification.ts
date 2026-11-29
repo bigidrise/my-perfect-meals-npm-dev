@@ -115,6 +115,15 @@ export async function verifyDevelopmentScanResult(
   if (result.fallbackUsed && alternatives.length && !conflict) {
     notice = "Personalized analysis is unavailable. Catalog product checks are not a nutritional grade.";
   }
+  const keepCategoryGuidance = result.categoryGuidance === true && !result.fallbackUsed &&
+    currentProfileChecked && !conflict;
+  const keepNutritionGuidance = nutritionGradeSupported || keepCategoryGuidance;
+  const neutralScoreCards: IngredientScanResult["scoreCards"] = {
+    kids: { verdict: "neutral", reason: "Compatibility has not been confirmed." },
+    adults: { verdict: "neutral", reason: "Compatibility has not been confirmed." },
+    diet: { verdict: "neutral", reason: "Compatibility has not been confirmed." },
+    fitnessGoal: { verdict: "neutral", reason: "Compatibility has not been confirmed." },
+  };
   return {
     ...result, betterAlternatives: alternatives,
     catalogBackedAlternatives: alternatives.length > 0,
@@ -125,18 +134,17 @@ export async function verifyDevelopmentScanResult(
       verdictLevel: conflict ? "skip" as const : "caution" as const,
       verdict: conflict ? "Available information shows a conflict with your food requirements." : notice,
       overallSummary: conflict ? "This product conflicts with your food requirements."
-        : nutritionGradeSupported ? result.overallSummary : notice,
-      ...(!conflict && nutritionGradeSupported ? {
+        : keepNutritionGuidance ? result.overallSummary : notice,
+      ...(!conflict && keepNutritionGuidance ? {
+        // Preserve useful category education, not package-compatibility badges.
+        ...(keepCategoryGuidance ? { scoreCards: neutralScoreCards, outcomeCards: [], betterFor: [] } : {}),
         // A nutrition grade is not a compatibility decision. Keep the separate warning visible.
         ingredientConsiderations: [notice, ...result.ingredientConsiderations],
-        educationalFooter: "A nutritional alignment grade is not allergy, medical or current-package clearance.",
+        educationalFooter: keepCategoryGuidance
+          ? "Personalized category guidance is not allergy, medical or current-package clearance."
+          : "A nutritional alignment grade is not allergy, medical or current-package clearance.",
       } : {
-        scoreCards: {
-          kids: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
-          adults: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
-          diet: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
-          fitnessGoal: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
-        },
+        scoreCards: neutralScoreCards,
         outcomeCards: [], betterFor: [], profileFactorsUsed: [],
         ingredientConsiderations: [conflict
           ? "Do not use this product while the identified conflict applies." : notice],

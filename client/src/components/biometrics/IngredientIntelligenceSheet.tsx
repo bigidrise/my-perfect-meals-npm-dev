@@ -250,6 +250,7 @@ export function BetterAlternativesSection({
   badgeLabel,
   cardTestId,
   highlightAvailability = false,
+  personalizedAnalysisAvailable = true,
 }: {
   alternatives: BetterAlternative[];
   branded?: boolean;
@@ -268,6 +269,8 @@ export function BetterAlternativesSection({
   cardTestId?: (alternative: BetterAlternative, index: number) => string;
   /** Shopping-only contrast correction; other scan/Coach callers stay unchanged. */
   highlightAvailability?: boolean;
+  /** Catalog checks may succeed independently of personalized AI analysis. */
+  personalizedAnalysisAvailable?: boolean;
 }) {
   const { t: consumerT } = useConsumerCopy();
   const { user } = useAuth();
@@ -277,7 +280,7 @@ export function BetterAlternativesSection({
   if (!alternatives || alternatives.length === 0) return null;
 
   const unverifiedCatalog = alternatives.some(alternative => alternative.evidenceStatus === "needs_verification");
-  const headingText = unverifiedCatalog ? consumerT("Catalog Product Options") : verdictLevel === 'buy'
+  const headingText = unverifiedCatalog || !personalizedAnalysisAvailable ? consumerT("Catalog Product Options") : verdictLevel === 'buy'
     ? (branded ? `🏆 ${t('ingredientSheet.alternatives.alsoWorthKnowing')}` : `🏆 ${t('ingredientSheet.alternatives.evenBetter')}`)
     : `🛒 ${t('ingredientSheet.alternatives.betterOptions')}`;
 
@@ -292,9 +295,11 @@ export function BetterAlternativesSection({
     <div className="mb-5">
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm font-bold text-white/80">{headingText}</p>
-        {(verdictLevel !== 'buy' || unverifiedCatalog) && (
+        {(verdictLevel !== 'buy' || unverifiedCatalog || !personalizedAnalysisAvailable) && (
           <span className="text-[10px] font-semibold text-orange-400 bg-orange-500/15 border border-orange-500/25 rounded-full px-2 py-0.5 uppercase tracking-wide">
-            {unverifiedCatalog ? consumerT("Product details not fully verified.") : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
+            {unverifiedCatalog ? consumerT("Product details not fully verified.")
+              : !personalizedAnalysisAvailable ? consumerT("Catalog checks only")
+              : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
           </span>
         )}
       </div>
@@ -885,9 +890,12 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     <div className="rounded-2xl border border-white/15 bg-white/5 p-4 mb-3 flex items-start gap-3">
                       <div className="text-2xl shrink-0">🔍</div>
                       <div>
-                        <p className="font-bold text-sm text-white/80">{t('ingredientSheet.incomplete.title')}</p>
+                        <p className="font-bold text-sm text-white/80">{activeResult.analysisMethod === "by_name"
+                          ? t("Personalized analysis unavailable") : t('ingredientSheet.incomplete.title')}</p>
                         <p className="text-xs text-white/45 mt-1 leading-snug">
-                          {activeResult.ocrConfidenceLow
+                          {activeResult.analysisMethod === "by_name"
+                            ? t("Catalog options, when available, are separate from personalized nutritional analysis.")
+                            : activeResult.ocrConfidenceLow
                             ? t('ingredientSheet.incomplete.lowImage')
                             : t('ingredientSheet.incomplete.needMore')}
                         </p>
@@ -943,6 +951,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     showEvidenceNote={false}
                     branded={isByName || activeResult.analysisMethod === 'full_product_advisor'}
                     verdictLevel={activeResult.verdictLevel}
+                    personalizedAnalysisAvailable={!activeResult.fallbackUsed}
                     onAddToList={onAddProduct ? handleAddProduct : undefined}
                   />
 

@@ -1,5 +1,9 @@
 /** Exact application-owned verification messages; never rewrite catalog evidence. */
 export const productVerificationSpanish: Record<string, string> = {
+  "Catalog checks only": "Solo verificaciones del catálogo",
+  "Personalized analysis unavailable": "Análisis personalizado no disponible",
+  "Catalog options, when available, are separate from personalized nutritional analysis.": "Las opciones del catálogo, cuando están disponibles, son independientes del análisis nutricional personalizado.",
+  "Personalized category guidance is not allergy, medical or current-package clearance.": "La orientación personalizada sobre una categoría no confirma la seguridad para alergias, condiciones médicas ni la composición actual del envase.",
   "An exact catalog product with ingredient and nutrition information is available for comparison.": "Hay un producto exacto del catálogo con información de ingredientes y nutrición disponible para comparar.",
   "A nutritional alignment grade is not allergy, medical or current-package clearance.": "Una calificación de adecuación nutricional no confirma la seguridad para alergias, condiciones médicas ni la composición actual del envase.",
   "Product details could not be verified. Compatibility is unknown.": "No se pudieron verificar los detalles del producto. Se desconoce su compatibilidad.",

@@ -1699,3 +1699,17 @@ mtime_ms = 1795991905915
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e60274e8-49f3-4277-9a5f-687aa514c537/19476e51-dae6-423f-871f-9a866a01663c"
 storage_version_token = "1795991914442962"
 content_type = "text/html"
+
+[[outputs]]
+id = "e_HBEJPO4iVTPIbSTNVh_"
+uri = "file://generated-artifacts/assignment-1-personalized-analysis-report.html"
+type = "html"
+title = "Assignment 1 — Personalized Analysis Completion Report"
+description = "Runtime evidence, exact changed files, 60-search provider matrix, English/Spanish verification, latency, remaining limitations and Git status."
+logical_id = "08346c0f-565a-4f40-99e8-b030b754b8b4"
+content_hash = "sha256:35c38f341bc97f9d7746ee6e7b999eb6a142802baddfaa8b2eed0cc702b472ab"
+size = 19019
+mtime_ms = 1795993575947
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/08346c0f-565a-4f40-99e8-b030b754b8b4/f2ff2e71-31a3-48cc-8b2c-2d65c90ad1a6"
+storage_version_token = "1795993597935095"
+content_type = "text/html"

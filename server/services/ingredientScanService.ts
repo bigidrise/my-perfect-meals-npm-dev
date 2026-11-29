@@ -3,6 +3,7 @@ import { loadUserProtocolEnvelope, UserProtocolEnvelope } from './protocolEnvelo
 import { scanTextForHighRiskIngredients } from './ingredientIntelligence';
 import { requiresVerifiedIngredientEvidence } from './foodCompositionEvidence';
 import { assertSupportedProductMedicalClaims } from './productMedicalClaimPolicy';
+import { PRODUCT_NUTRITION_GUIDANCE_PROMPT } from "./productNutritionGuidancePrompt";
 import { classifyProductLookupFailure, type ProductLookupFailure } from './productLookupFailure';
 import { developmentGroceryChoiceStore, groceryChoiceKey, groceryMemoryPrompt, orderRememberedChoices, type GroceryChoiceStore } from "./groceryChoiceMemory";
 import type { ShoppingIngredientRequest } from "../../shared/shoppingProductSelection";
@@ -86,6 +87,9 @@ export interface IngredientScanResult {
   /** Server-bound exact catalog evidence supplied to the grading request, never a safety approval. */
   nutritionEvidenceProductKey?: string;
   nutritionEvidenceFingerprint?: string;
+  /** Server-established educational scope; not product eligibility or a category grade. */
+  categoryGuidance?: boolean;
+  analysisAttempts?: number;
   failureReason?: ProductLookupFailure;
   productName: string;
   isFrontLabel: boolean;
@@ -163,6 +167,7 @@ export async function analyzeProductByName(...args: Parameters<typeof analyzePro
     const verified = await verifyScanInDevelopment(args[1], result);
     console.info("[GroceryScan/Development]", {
       durationMs: Date.now() - started, analysisFallback: result.fallbackUsed,
+      analysisAttempts: result.analysisAttempts ?? 0,
       failureReason: result.failureReason ?? null, catalogOptions: verified.betterAlternatives.length,
       gradeAvailable: !verified.gradeUnavailable,
     });
@@ -740,7 +745,7 @@ function makeFrontLabelResult(productName: string): IngredientScanResult {
 // Used when the user scans the front label and taps "Analyze This Product."
 // Explicitly allows named brand alternatives. Always includes an accuracy note.
 
-const BY_NAME_SYSTEM_PROMPT = (knowledgeOnly = false) => `You are a food product expert and personalized nutrition advisor integrated into the MyPerfectMeals app. You have encyclopedic knowledge of branded grocery products — their exact ingredient lists, typical nutrition panel values, manufacturing practices, and how they compare within their category.
+const BY_NAME_SYSTEM_PROMPT = (knowledgeOnly = false) => knowledgeOnly ? PRODUCT_NUTRITION_GUIDANCE_PROMPT : `You are a food product expert and personalized nutrition advisor integrated into the MyPerfectMeals app. You have encyclopedic knowledge of branded grocery products — their exact ingredient lists, typical nutrition panel values, manufacturing practices, and how they compare within their category.
 When the supplied current profile has active GLP-1 guidance, apply the following cheese interpretation; this does not activate GLP-1:
 ${GLP1_CHEESE_PRODUCT_GUIDANCE}
 
@@ -1113,8 +1118,8 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
 - For category searches or insufficient product evidence, return an empty alignmentGrade rather than inventing a grade.
 - These evidence requirements take precedence over examples and specificity requirements elsewhere in the prompt.`;
 
+  let attempts = 0;
   try {
-    let attempts = 0;
     const generateAlignment = async (correction = '') => {
       const remainingMs = deadline - Date.now();
       if (remainingMs <= 0) throw new Error("Product analysis timeout budget exhausted.");
@@ -1187,8 +1192,10 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,
+      analysisAttempts: attempts,
       gradeUnavailable: (options.catalogProducts !== undefined && !exact) ||
         !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      ...(options.catalogProducts !== undefined && !exact ? { categoryGuidance: true } : {}),
       ...(exact ? {
         nutritionEvidenceProductKey: exact.productKey,
         nutritionEvidenceFingerprint: nutritionalEvidenceFingerprint(exact),
@@ -1243,6 +1250,7 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
       fallbackUsed: true,
       gradeUnavailable: true,
       failureReason,
+      analysisAttempts: attempts,
     };
   }
 }
