@@ -28,6 +28,7 @@ import {
   PackageSearch,
 } from "lucide-react";
 import { useConsumerCopy as useTranslation, useFoodCategoryLabels } from "@/i18n/useConsumerCopy";
+import { isProductVerificationCopy } from "@/i18n/productVerificationCopy";
 import MealRefinementSheet from "@/components/MealRefinementSheet";
 import VoiceInputButton from "@/components/voice/VoiceInputButton";
 import { useLocation } from "wouter";
@@ -611,7 +612,12 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
         ...(findNewOptions ? { findNewOptions: true } : {}) });
       if (sessionGenRef.current !== gen) return; // identity changed — discard
       if (data?.error) throw new Error(data.error);
-      if (data?.ok && data?.result?.analysisMethod === "by_name" && !data.result.fallbackUsed) {
+      if (data?.ok && data?.result?.analysisMethod === "by_name" &&
+          (!data.result.fallbackUsed ||
+            (data.result.catalogBackedAlternatives === true &&
+              data.result.gradeUnavailable === true &&
+              Array.isArray(data.result.betterAlternatives) &&
+              data.result.betterAlternatives.length > 0))) {
         setProductSearch({ query, analysis: data.result, advice: { advice: [], profileUsed: [] }, savedAt: Date.now() });
         setProductSearchOwnerKey(PRODUCT_SESSION_KEY); // stamp ownership so persist effect may write
         setProductPhase("result");
@@ -2069,7 +2075,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
             </div>
             {productError && (
               <div role="alert" style={{ marginTop: 12, maxHeight: "15dvh", overflowY: "auto", padding: "12px 14px", borderRadius: 12, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#f87171", fontSize: 13, lineHeight: 1.45 }}>
-                {productError}
+                {isProductVerificationCopy(productError) ? t(productError) : productError}
               </div>
             )}
           </div>

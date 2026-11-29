@@ -1,3 +1,4 @@
+import { formatCatalogProductName } from "@/lib/shoppingCatalogPresentation";
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { useState, useEffect, useRef } from 'react';
@@ -16,7 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { PillButton } from '@/components/ui/pill-button';
 import { distinctAnalysisText, primaryAnalysisPoints, visibleAnalysisRestrictions } from '@/lib/ingredientAnalysisPresentation';
 import { useConsumerCopy } from '@/i18n/useConsumerCopy';
-import { IngredientAnalysisTranslation, IngredientAnalysisText, IngredientAnalysisTranslationStatus } from './IngredientAnalysisTranslation';
+import { IngredientAnalysisTranslation, IngredientAnalysisText, IngredientAnalysisTranslationStatus, useIngredientAnalysisTranslationContext } from './IngredientAnalysisTranslation';
 
 interface Props {
   /** Original human recommendation reasons; undefined preserves other presentations. */
@@ -268,12 +269,15 @@ export function BetterAlternativesSection({
   /** Shopping-only contrast correction; other scan/Coach callers stay unchanged. */
   highlightAvailability?: boolean;
 }) {
+  const { t: consumerT } = useConsumerCopy();
+  const { user } = useAuth();
+  const translationContext = useIngredientAnalysisTranslationContext();
   const { t } = useTranslation();
   const [addedIndex, setAddedIndex] = useState<number | null>(null);
   if (!alternatives || alternatives.length === 0) return null;
 
   const unverifiedCatalog = alternatives.some(alternative => alternative.evidenceStatus === "needs_verification");
-  const headingText = unverifiedCatalog ? "Catalog Product Options" : verdictLevel === 'buy'
+  const headingText = unverifiedCatalog ? consumerT("Catalog Product Options") : verdictLevel === 'buy'
     ? (branded ? `🏆 ${t('ingredientSheet.alternatives.alsoWorthKnowing')}` : `🏆 ${t('ingredientSheet.alternatives.evenBetter')}`)
     : `🛒 ${t('ingredientSheet.alternatives.betterOptions')}`;
 
@@ -284,13 +288,13 @@ export function BetterAlternativesSection({
     setTimeout(() => setAddedIndex(null), 2000);
   }
 
-  return (
+  const content = (
     <div className="mb-5">
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm font-bold text-white/80">{headingText}</p>
         {(verdictLevel !== 'buy' || unverifiedCatalog) && (
           <span className="text-[10px] font-semibold text-orange-400 bg-orange-500/15 border border-orange-500/25 rounded-full px-2 py-0.5 uppercase tracking-wide">
-            {unverifiedCatalog ? "Product details not fully verified." : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
+            {unverifiedCatalog ? consumerT("Product details not fully verified.") : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
           </span>
         )}
       </div>
@@ -298,7 +302,7 @@ export function BetterAlternativesSection({
         {alternatives.map((alt, i) => (
           <article key={cardTestId?.(alt, i) ?? recommendationProductKey(recommendationIdentity(alt))} data-testid={cardTestId?.(alt, i)} className="rounded-xl border border-orange-500/25 bg-orange-500/8 p-3.5">
             <div className="flex items-start justify-between gap-2 mb-2">
-              <p className="text-sm font-semibold text-white flex-1">{groceryProductLabel(recommendationIdentity(alt))}</p>
+              <p className="text-sm font-semibold text-white flex-1">{formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))}</p>
               {!renderAction && onAddToList && (
                 <button
                   onClick={() => handleAdd(groceryProductLabel(recommendationIdentity(alt)), i)}
@@ -328,6 +332,23 @@ export function BetterAlternativesSection({
           : t('ingredientSheet.alternatives.categoryNote')}
       </p>}
     </div>
+  );
+
+  if (translationContext.provided) return content;
+
+  return (
+    <IngredientAnalysisTranslation
+      open={true}
+      owner={user?.id ?? null}
+      result={null}
+      extra={alternatives.flatMap(alt => [...alt.whyBetter, alt.targetCriteria])}
+      extraNames={alternatives.flatMap(alt =>
+        [alt.category, alt.productName, alt.brand].filter((name): name is string => !!name)
+      )}
+    >
+      <IngredientAnalysisTranslationStatus />
+      {content}
+    </IngredientAnalysisTranslation>
   );
 }
 

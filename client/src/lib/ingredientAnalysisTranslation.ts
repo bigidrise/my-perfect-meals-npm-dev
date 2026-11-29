@@ -1,11 +1,12 @@
 import type { IngredientScanResult } from "./photoIngredientCapture";
 import { visibleAnalysisRestrictions } from "./ingredientAnalysisPresentation";
 import { isBuiltInAnalysisLabel } from "@/i18n/ingredientAnalysisLabels";
+import { isProductVerificationCopy } from "@/i18n/productVerificationCopy";
 
 /** An explicit presentation allowlist; never send the analysis object for translation. */
-export function ingredientAnalysisCopy(result: IngredientScanResult | null, extra: string[] = []) {
+export function ingredientAnalysisCopy(result: IngredientScanResult | null, extra: string[] = [], extraNames: string[] = []) {
   const texts: string[] = [...extra];
-  const names = new Set<string>();
+  const names = new Set<string>(extraNames.filter(Boolean));
   const add = (...values: unknown[]) => {
     values.flat().forEach(value => {
       if (typeof value === "string" && value.trim()) texts.push(value);
@@ -27,7 +28,7 @@ export function ingredientAnalysisCopy(result: IngredientScanResult | null, extr
       add(alt.whyBetter, alt.targetCriteria);
     });
   }
-  return { texts: [...new Set(texts.filter(text => typeof text === "string" && text.trim() && !isBuiltInAnalysisLabel(text)))], names: [...names] };
+  return { texts: [...new Set(texts.filter(text => typeof text === "string" && text.trim() && !isBuiltInAnalysisLabel(text) && !isProductVerificationCopy(text)))], names: [...names] };
 }
 
 type TranslateRequest = (content: Record<string, string>) => Promise<unknown>;
@@ -45,7 +46,13 @@ export async function translateIngredientAnalysisCopy(
   const pattern = new RegExp(`${namePattern ? `${namePattern}|` : ""}${numericFacts.source}`, "gi");
   const entries = texts.map((source, index) => {
     if (source.includes("__MPM_KEEP_") || source.length > 2400) throw new Error("Unsupported translation input");
-    const masked = source.replace(pattern, fact => {
+    // Catalog declarations are translated for display only.
+    // Preserve numeric facts and retain the original declaration.
+    const declaration = /^Catalog ingredient declaration \(/.test(source);
+    const activePattern = declaration
+      ? new RegExp(numericFacts.source, "gi")
+      : pattern;
+    const masked = source.replace(activePattern, fact => {
       const token = `__MPM_KEEP_${facts.size}__`;
       facts.set(token, fact);
       return token;

@@ -194,3 +194,37 @@ test.each([
   expect(decision.reasons[0].code).toBe(code);
   expect(shoppingRejectionExplanation(decision, subject(), [])).toMatch(message as RegExp);
 });
+
+test("failed personalized analysis cannot retain a grade despite an eligible catalog match", async () => {
+  const input = {
+    ...scan(),
+    alignmentGrade: "B" as const,
+    fallbackUsed: true,
+    gradeUnavailable: false,
+  };
+  const result = await verifyDevelopmentScanResult(
+    "synthetic", input,
+    { userId: "synthetic" } as any,
+    lookup([product(true)])
+  );
+  expect(result.fallbackUsed).toBe(true);
+  expect(result.gradeUnavailable).toBe(true);
+  expect(result.catalogBackedAlternatives).toBe(true);
+  expect(result.verdictLevel).toBe("caution");
+  expect(result.overallSummary).toContain("Personalized analysis is unavailable");
+  expect(result.betterAlternatives).toHaveLength(1);
+  expect(result.betterFor).toEqual([]);
+  expect(result.outcomeCards).toEqual([]);
+});
+
+test("failed analysis without catalog evidence cannot claim catalog recovery", async () => {
+  const result = await verifyDevelopmentScanResult(
+    "synthetic",
+    { ...scan(), fallbackUsed: true },
+    { userId: "synthetic" } as any,
+    lookup([])
+  );
+  expect(result.catalogBackedAlternatives).toBe(false);
+  expect(result.gradeUnavailable).toBe(true);
+  expect(result.betterAlternatives).toEqual([]);
+});

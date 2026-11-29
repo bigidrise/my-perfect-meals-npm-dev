@@ -31,7 +31,6 @@ import { useLocation } from "wouter";
 import { initNativeDemoMode } from "@/lib/auth";
 import { RootViewport } from "./layouts/RootViewport";
 import { setupNotificationListeners } from "@/services/mealReminderService";
-import DevBadge from "./components/DevBadge";
 import DevNavigator from "./components/DevNavigator";
 import { Capacitor } from "@capacitor/core";
 import { VoiceProvider } from "@/voice/VoiceProvider";
@@ -198,7 +197,6 @@ export default function App() {
   return (
     <ErrorBoundary>
       <UpdateProvider>
-      <DevBadge />
       <DevNavigator />
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>

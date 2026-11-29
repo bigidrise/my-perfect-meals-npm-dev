@@ -1,6 +1,7 @@
 import { trainingScheduleSpanish } from "./trainingScheduleCopy";
 import { savedGroceriesSpanish } from "./savedGroceriesCopy";
 import { ingredientAnalysisLabelsSpanish } from "./ingredientAnalysisLabels";
+import { productVerificationSpanish } from "./productVerificationCopy";
 import { biometricsSpanish } from "./biometricsCopy";
 import { biometricsClinicalSpanish } from "./biometricsClinicalCopy";
 
@@ -465,6 +466,7 @@ export const consumerFeatureSpanish: Record<string, string> = {
   "Max": "Máx.",
   ...savedGroceriesSpanish,
   ...ingredientAnalysisLabelsSpanish,
+  ...productVerificationSpanish,
   ...biometricsSpanish,
   ...biometricsClinicalSpanish,
   "Active Protocol:": "Protocolo activo:",

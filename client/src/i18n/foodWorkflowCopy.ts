@@ -4,8 +4,11 @@
  * product evidence, saved values, or clinical/legal explanations.
  */
 export const foodWorkflowSpanish: Record<string, string> = {
+  "Product Details": "Detalles del producto",
   "Catalog ingredient declaration": "Declaración de ingredientes del catálogo",
   "Catalog nutrition": "Información nutricional del catálogo",
+  "Catalog Product Options": "Opciones de productos del catálogo",
+  "Original catalog declaration:": "Declaración original del catálogo:",
   "Energy": "Energía",
   "Total fat": "Grasas totales",
   "Sodium": "Sodio",

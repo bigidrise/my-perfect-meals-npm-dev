@@ -82,6 +82,7 @@ export interface IngredientScanResult {
   highRiskFindings: HighRiskFlag[];
   ocrConfidenceLow: boolean;
   fallbackUsed: boolean;
+  catalogBackedAlternatives?: boolean;
   failureReason?: ProductLookupFailure;
   productName: string;
   isFrontLabel: boolean;

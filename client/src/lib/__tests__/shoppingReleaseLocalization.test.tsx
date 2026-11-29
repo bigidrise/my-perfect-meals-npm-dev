@@ -31,6 +31,10 @@ jest.mock("react-i18next", () => {
 });
 jest.mock("@/components/biometrics/IngredientAnalysisTranslation", () => ({
   IngredientAnalysisText: ({ text }: { text: string }) => <span>{text}</span>,
+  useIngredientAnalysisTranslationContext: () => ({
+    provided: true,
+    text: (source: string) => source,
+  }),
 }));
 
 const phrases = [

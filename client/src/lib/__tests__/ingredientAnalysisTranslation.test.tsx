@@ -160,3 +160,63 @@ test("a previous owner's late translation cannot appear after account switching"
   expect(screen.getByTestId("verdict")).toHaveTextContent("Revisa la etiqueta actual.");
   expect(screen.queryByText(spanish)).not.toBeInTheDocument();
 });
+
+test("catalog declarations allow ingredient translation while preserving numeric facts", async () => {
+  const declaration = "Catalog ingredient declaration (USDA): HONEY, 100g";
+  const identity = "FIRST STREET HONEY";
+  const result = await translateIngredientAnalysisCopy(
+    [declaration, identity],
+    ["HONEY", identity],
+    async content => ({
+      text0: content.text0.replace("HONEY", "MIEL"),
+      text1: content.text1,
+      translationStatus: "Traducción completa",
+    })
+  );
+  expect(result[declaration]).toContain("MIEL");
+  expect(result[declaration]).toContain("100g");
+  expect(result[identity]).toBe(identity);
+});
+
+test("non-catalog analysis retains existing ingredient protections", async () => {
+  const source = "Avoid HONEY.";
+  const result = await translateIngredientAnalysisCopy(
+    [source],
+    ["HONEY"],
+    async content => ({
+      text0: content.text0.replace("Avoid", "Evitar"),
+      translationStatus: "Traducción completa",
+    })
+  );
+  expect(result[source]).toBe("Evitar HONEY.");
+});
+
+test("fixed product verification messages translate without AI requests", async () => {
+  const { productVerificationSpanish } = await import("@/i18n/productVerificationCopy");
+  const messages = Object.keys(productVerificationSpanish);
+  const rendered = render(
+    <IngredientAnalysisTranslation open owner="fixture-owner" result={null} extra={messages}>
+      {messages.map(text => <IngredientAnalysisText key={text} text={text} />)}
+    </IngredientAnalysisTranslation>
+  );
+
+  expect(messages).toHaveLength(12);
+  for (const text of messages) {
+    expect(rendered.container).toHaveTextContent(productVerificationSpanish[text]);
+  }
+  expect(ingredientAnalysisCopy(null, messages).texts).toEqual([]);
+  expect(apiRequest).not.toHaveBeenCalled();
+
+  await act(async () => { await i18n.changeLanguage("en"); });
+
+  for (const text of messages) {
+    expect(rendered.container).toHaveTextContent(text);
+  }
+  expect(apiRequest).not.toHaveBeenCalled();
+});
+
+test("fixed verification messages translate outside the analysis provider", () => {
+  render(<IngredientAnalysisText text="Applicable product verification rules aren't available. Compatibility is unknown." />);
+  expect(screen.getByText("Las reglas de verificación aplicables al producto no están disponibles. Se desconoce su compatibilidad.")).toBeInTheDocument();
+  expect(apiRequest).not.toHaveBeenCalled();
+});

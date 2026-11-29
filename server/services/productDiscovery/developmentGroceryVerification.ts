@@ -24,7 +24,7 @@ export async function verifiedGroceryCatalog(
       category: product.name.toLowerCase().startsWith(product.brand.toLowerCase())
         ? product.name : `${product.brand} ${product.name}`,
       whyBetter: [
-        ...(product.ingredients ? [`Catalog ingredients (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
+        ...(product.ingredients ? [`Catalog ingredient declaration (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
         ...product.nutrition.slice(0, 2).map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),
       ],
       targetCriteria: compatible
@@ -73,9 +73,13 @@ export async function verifyDevelopmentScanResult(
     alternatives = [];
     compatible = false;
   }
+  if (result.fallbackUsed && compatible && !conflict) {
+    notice = "Personalized analysis is unavailable. Catalog product checks are not a nutritional grade.";
+  }
   return {
     ...result, betterAlternatives: alternatives,
-    ...(!compatible || conflict ? {
+    catalogBackedAlternatives: alternatives.length > 0,
+    ...(result.fallbackUsed || !compatible || conflict ? {
       gradeUnavailable: true,
       verdictLevel: conflict ? "skip" as const : "caution" as const,
       verdict: conflict ? "Available information shows a conflict with your food requirements." : notice,

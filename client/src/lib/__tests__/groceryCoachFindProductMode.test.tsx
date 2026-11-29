@@ -39,7 +39,18 @@ jest.mock('@/lib/queryClient', () => ({
   queryClient: { invalidateQueries: jest.fn() },
 }));
 jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: { items: [] } }) }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+let mockProductLanguage = "en";
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => mockProductLanguage === "es"
+      ? require("@/i18n/productVerificationCopy").productVerificationSpanish[key] ?? key
+      : key,
+    i18n: {
+      resolvedLanguage: mockProductLanguage,
+      language: mockProductLanguage,
+    },
+  }),
+}));
 jest.mock('@/components/voice/VoiceInputButton', () => ({
   __esModule: true,
   default: ({ onChange }: any) => <button onClick={() => onChange("I'm looking for spaghetti sauce.")}>Dictate product</button>,
@@ -306,4 +317,71 @@ describe('Find a Product mode navigation', () => {
     await waitFor(() => expect(screen.getByText('findProduct.verificationRequired')).toBeInTheDocument());
     expect(screen.queryByText(/API 422|PRODUCT_INGREDIENTS_UNVERIFIED/)).not.toBeInTheDocument();
   });
+});
+
+test("catalog options remain visible after an unsuccessful initial analysis", async () => {
+  (post as jest.Mock).mockResolvedValue({
+    ok: true,
+    result: {
+      ...PRODUCT_RESULT.result,
+      fallbackUsed: true,
+      catalogBackedAlternatives: true,
+      gradeUnavailable: true,
+      verdictLevel: "caution",
+      verdict: "Compatibility is not confirmed.",
+      overallSummary: "Applicable product verification rules aren't available. Compatibility is unknown.",
+      betterAlternatives: [{
+        category: "Synthetic Dijon Mustard",
+        productKey: "synthetic-dijon",
+        evidenceStatus: "needs_verification",
+        whyBetter: ["Catalog ingredients (Open Food Facts): Water, mustard seed, vinegar."],
+        targetCriteria: "Compatibility is not confirmed.",
+      }],
+      betterFor: [],
+      profileFactorsUsed: [],
+      outcomeCards: [],
+    },
+  });
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  fireEvent.change(screen.getByTestId("input-find-product"), {
+    target: { value: "dijon mustard" },
+  });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  expect(await screen.findByText("Synthetic Dijon Mustard")).toBeInTheDocument();
+  expect(screen.queryByText("B")).not.toBeInTheDocument();
+  expect(screen.getByText("Product details not fully verified.")).toBeInTheDocument();
+});
+
+test.each([
+  ["en", "Applicable product verification rules aren't available. Compatibility is unknown."],
+  ["es", "Las reglas de verificación aplicables al producto no están disponibles. Se desconoce su compatibilidad."],
+])("displays the verification error in %s without inventing recommendations", async (language, expected) => {
+  mockProductLanguage = language;
+  try {
+    (post as jest.Mock).mockResolvedValue({
+      ok: true,
+      result: {
+        ...PRODUCT_RESULT.result,
+        fallbackUsed: true,
+        catalogBackedAlternatives: false,
+        gradeUnavailable: true,
+        overallSummary: "Applicable product verification rules aren't available. Compatibility is unknown.",
+        betterAlternatives: [],
+      },
+    });
+
+    render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+    fireEvent.click(screen.getByTestId("tab-find-product"));
+    fireEvent.change(screen.getByTestId("input-find-product"), {
+      target: { value: "dijon mustard" },
+    });
+    fireEvent.click(screen.getByTestId("button-product-search"));
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText("B")).not.toBeInTheDocument();
+    expect(screen.queryByText("Synthetic Dijon Mustard")).not.toBeInTheDocument();
+  } finally {
+    mockProductLanguage = "en";
+  }
 });

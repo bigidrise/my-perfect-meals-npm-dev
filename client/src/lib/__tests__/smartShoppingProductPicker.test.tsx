@@ -321,14 +321,14 @@ test("Primal Kitchen Avocado Oil can never select a buffalo sauce catalog record
   expect(screen.queryByText(/Review the actual catalog product/)).not.toBeInTheDocument();
 });
 
-test("Shopping availability uses gold text and a larger matching pin without changing its wording or green reasons", async () => {
+test("Shopping availability uses gold text and a larger matching pin without changing its wording or visible reasons", async () => {
   const response = sharedResponse();
   (post as jest.Mock).mockResolvedValue(response);
   renderPicker({ open: true, ingredient: { originalName: "olive oil", requirements: [] } });
   const availability = await screen.findByText(response.recommendations[0].targetCriteria);
   expect(availability.closest("p")).toHaveClass("font-medium", "text-[#FACC15]");
   expect(availability.closest("p")!.querySelector("svg")).toHaveClass("h-3.5", "w-3.5", "text-[#FACC15]");
-  expect(screen.getByText(response.recommendations[0].whyBetter[0]).closest("span.inline-flex")).toHaveClass("text-emerald-300");
+  expect(screen.getByText(response.recommendations[0].whyBetter[0]).closest("p")).toHaveClass("text-sm", "leading-snug");
 });
 
 test.each(["different exact product", "known conflict", "unverified catalog identity"])(
@@ -958,7 +958,7 @@ test("catalog fallback reuses Product Scan cards without exposing raw catalog fa
   expect(post).toHaveBeenCalledTimes(1);
 });
 
-test("catalog fallback preserves supplied recommendation reasons in Product Scan's green pills", async () => {
+test("catalog fallback preserves supplied recommendation reasons in the simplified presentation", async () => {
   (post as jest.Mock).mockResolvedValue({
     catalogMatches: [{
       ...supported,
@@ -971,7 +971,7 @@ test("catalog fallback preserves supplied recommendation reasons in Product Scan
   renderPicker({ open: true });
   const card = await screen.findByTestId("catalog-choice-milk-a");
   const reason = within(card).getByText("Existing supported recommendation reason");
-  expect(reason.closest("span.inline-flex")).toHaveClass("text-emerald-300", "rounded-full");
+  expect(reason.closest("p")).toHaveClass("text-sm", "leading-snug");
   expect(within(card).getByText(/Existing availability guidance/)).toBeInTheDocument();
   expect(within(card).queryByText(/Ingredients:|Catalog serving:/)).not.toBeInTheDocument();
 });

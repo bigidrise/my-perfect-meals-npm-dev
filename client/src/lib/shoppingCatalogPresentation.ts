@@ -1,3 +1,11 @@
+/** Display-only nutrient rounding; source values remain unchanged. */
+export function formatCatalogNutrient(raw: string): string {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) return raw;
+  if (value > 0 && value < 0.01) return raw;
+  return String(Number(value.toFixed(value >= 10 ? 0 : 2)));
+}
+
 /**
  * Translate only the application's catalog wrapper/known nutrient labels.
  * Product names, declarations, numeric strings and record evidence stay intact.
@@ -5,7 +13,7 @@
  */
 export function shoppingCatalogPresentation(source: string, t: (key: string) => string): string | null {
   if (source === "Retailer availability is not verified. Search for this exact brand and product.") return t(source);
-  const wrapper = source.match(/^Catalog (ingredient declaration|nutrition) \((usda_branded|open_food_facts)\): ([\s\S]*)$/);
+  const wrapper = source.match(/^Catalog (ingredient declaration|nutrition) \((usda_branded|open_food_facts|USDA|USDA Branded|USDA FoodData Central|Open Food Facts)\): ([\s\S]*)$/);
   if (!wrapper) return null;
   let evidence = wrapper[3];
   if (wrapper[1] === "nutrition") {
@@ -18,8 +26,17 @@ export function shoppingCatalogPresentation(source: string, t: (key: string) => 
         "Sodium, Na": "Sodium", "sodium": "Sodium", "sodium_100g": "Sodium",
       };
       // Only recognized application-owned renderings receive translated labels.
-      if (names[nutrient[1]]) evidence = `${t(names[nutrient[1]])}: ${nutrient[2]} ${nutrient[3]} ${t("per")} ${nutrient[4]} (${t(nutrient[5])})`;
+      if (names[nutrient[1]]) evidence = `${t(names[nutrient[1]])}: ${formatCatalogNutrient(nutrient[2])} ${nutrient[3]} ${t("per")} ${nutrient[4]} (${t(nutrient[5])})`;
     }
   }
   return `${t(wrapper[1] === "nutrition" ? "Catalog nutrition" : "Catalog ingredient declaration")} (${wrapper[2]}): ${evidence}`;
+}
+
+/** Normalize uppercase catalog titles for display only. */
+export function formatCatalogProductName(name: string): string {
+  if (name !== name.toUpperCase()) return name;
+  return name.toLowerCase().replace(
+    /\b[a-z]/g,
+    letter => letter.toUpperCase()
+  );
 }

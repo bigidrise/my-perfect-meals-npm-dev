@@ -61,6 +61,7 @@ export interface IngredientScanResult {
   }>;
   ocrConfidenceLow: boolean;
   fallbackUsed: boolean;
+  catalogBackedAlternatives?: boolean;
   productName: string;
   isFrontLabel: boolean;
   productNameMissing: boolean;
