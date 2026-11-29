@@ -195,6 +195,7 @@ export default function DesktopHeader() {
       </div>
 
       <div className="flex items-center gap-3">
+        <span id="desktop-dev-navigator-slot" className="contents" />
         {location === "/dashboard" && <QuickStartPopover />}
         {user && (
           <span className={`px-2.5 py-1 text-xs font-medium rounded-full ${BADGE_CLASSES[planBadge.variant]}`}>
