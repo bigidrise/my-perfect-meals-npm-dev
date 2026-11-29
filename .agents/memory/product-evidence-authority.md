@@ -28,3 +28,19 @@ description: Authority boundary for internal packaged-product discovery before c
 **How to apply:** Reject known conflicts and distinguish missing customer authority, missing product evidence and missing applicable rules. Never claim allergen absence, current-package clearance or daily low-carb compliance from catalog facts. A saved shopping identity and historical assessment are not current compatibility; retain identity, quantities, recipe provenance and original evidence when reassessment is needed. Do not use per-request generation identifiers to invalidate an unchanged safety context.
 
 Product records must preserve original statements, serving basis, market/variant, source, observation and retrieval dates; AI suggestions and the legacy barcode `verified` boolean do not count as proof. For Open Food Facts fallback, filter index hits against the requested food and US market, then fetch the exact barcode and recheck identity before using any fact. Keep catalog interpretation fact-cited, bound to the exact subject decision, and non-decisional; never pass catalog text as a verified scanned label. Search past rejected or unverifiable candidates within a bounded budget, and never call an unresolved case eligible.
+
+## Nutritional grading is separate from product clearance
+
+A supported A–D nutritional alignment grade must not imply allergy, medical or current-package compatibility. Category alternatives do not establish a grade for the category. By-name grading needs evidence for the actual named product, not a different matching ingredient or brand.
+
+**Why:** The founder explicitly requested restoration of useful Product Scan grades while preserving unknown compatibility and all known conflicts.
+
+**How to apply:** Assess nutritional evidence and compatibility separately, retain explicit uncertainty, and preserve the facts supplied to the assessment. Do not manufacture a grade when evidence is absent or changes.
+
+## Category discovery does not prove named-product retrieval
+
+Public catalog search may return a product for a generic category yet fail to return that same product when its displayed brand and name are searched.
+
+**Why:** Real-provider checks exposed this difference even when category discovery returned useful options. Provider search ranking and brand/name representation are not exact-identity lookups.
+
+**How to apply:** Verify named-product retrieval independently. Preserve full requested identity during relevance checks, treat search leads as non-authoritative, and report unresolved retrieval rather than broadening eligibility or inventing a grade.

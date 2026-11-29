@@ -6,9 +6,13 @@ export function shoppingCatalogPreservesIntent(
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const aliases = (text: string) => normalize(text).replace(/\byoghurt\b/g, "yogurt")
     .replace(/\brolled oats\b|\boatmeal\b/g, "oats").replace(/\bmarinara\b/g, "tomato sauce");
-  const requested = aliases(query);
+  const queryName = aliases(query);
   const named = aliases(product.name);
   const brand = aliases(product.brand ?? "");
+  // A specific brand is identity, not an extra food ingredient. Remove only
+  // this record's exact brand prefix on both sides; another brand still fails.
+  const requested = brand && queryName.startsWith(`${brand} `)
+    ? queryName.slice(brand.length).trim() : queryName;
   const name = brand && named.startsWith(`${brand} `) ? named.slice(brand.length).trim() : named;
   if (!requested || !name) return false;
   const category = normalize(product.category ?? "");

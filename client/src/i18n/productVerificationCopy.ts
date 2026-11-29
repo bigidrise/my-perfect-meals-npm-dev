@@ -1,5 +1,7 @@
 /** Exact application-owned verification messages; never rewrite catalog evidence. */
 export const productVerificationSpanish: Record<string, string> = {
+  "An exact catalog product with ingredient and nutrition information is available for comparison.": "Hay un producto exacto del catálogo con información de ingredientes y nutrición disponible para comparar.",
+  "A nutritional alignment grade is not allergy, medical or current-package clearance.": "Una calificación de adecuación nutricional no confirma la seguridad para alergias, condiciones médicas ni la composición actual del envase.",
   "Product details could not be verified. Compatibility is unknown.": "No se pudieron verificar los detalles del producto. Se desconoce su compatibilidad.",
   "Your current food profile could not be confirmed. Compatibility is unknown.": "No se pudo confirmar tu perfil alimentario actual. Se desconoce la compatibilidad.",
   "Applicable product verification rules aren't available. Compatibility is unknown.": "Las reglas de verificación aplicables al producto no están disponibles. Se desconoce su compatibilidad.",

@@ -1,11 +1,30 @@
 import type { IngredientScanResult, BetterAlternative } from "../ingredientScanService";
 import type { UserProtocolEnvelope } from "../protocolEnvelope";
 import type { catalogShoppingOptionsDevelopment } from "./catalogShoppingOptionsDevelopment";
+import { createHash } from "node:crypto";
 
 export const developmentGroceryVerificationEnabled = () =>
   process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT;
 
 type Lookup = typeof catalogShoppingOptionsDevelopment;
+export type GroceryCatalog = Awaited<ReturnType<typeof verifiedGroceryCatalog>>;
+
+export function nutritionalEvidenceFingerprint(product: GroceryCatalog["products"][number]) {
+  return createHash("sha256").update(JSON.stringify({
+    key: product.productKey, name: product.name, brand: product.brand, source: product.source,
+    ingredients: product.ingredients, nutrition: product.nutrition, serving: product.serving,
+  })).digest("hex");
+}
+
+/** Exact names only: a category's alternatives cannot supply the category a grade. */
+export function exactNutritionalProduct(query: string, products: GroceryCatalog["products"]) {
+  const normalize = (value: string) => value.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return products.find(product =>
+    !!normalize(product.brand) &&
+    ` ${normalize(query)} `.includes(` ${normalize(product.brand)} `) &&
+    [product.name, `${product.brand} ${product.name}`].some(name => normalize(name) === normalize(query)) &&
+    !!product.ingredients?.trim() && product.nutrition.length > 0);
+}
 
 /** One exact-catalog path for every Development grocery recommendation caller. */
 export async function verifiedGroceryCatalog(
@@ -23,7 +42,10 @@ export async function verifiedGroceryCatalog(
     return {
       category: product.name.toLowerCase().startsWith(product.brand.toLowerCase())
         ? product.name : `${product.brand} ${product.name}`,
+      // The shared renderer collapses the original evidence under Product Details.
+      // A declaration is not a comparative advantage.
       whyBetter: [
+        "An exact catalog product with ingredient and nutrition information is available for comparison.",
         ...(product.ingredients ? [`Catalog ingredient declaration (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
         ...product.nutrition.slice(0, 2).map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),
       ],
@@ -44,18 +66,30 @@ export async function verifyDevelopmentScanResult(
 ): Promise<IngredientScanResult> {
   let alternatives: BetterAlternative[] = [];
   let compatible = false;
+  const hasGeneratedGrade = !result.fallbackUsed && !result.gradeUnavailable &&
+    ["A", "B", "C", "D"].includes(result.alignmentGrade);
+  let nutritionGradeSupported = hasGeneratedGrade && result.analysisMethod !== "by_name" &&
+    !result.ocrConfidenceLow && !result.isFrontLabel && !result.productNameMissing &&
+    !!result.productName.trim() && result.extractedIngredients.length > 0;
   let conflict = result.verdictLevel === "skip";
+  let currentProfileChecked = false;
   let notice = "Product details could not be verified. Compatibility is unknown.";
   try {
     if (!envelope || envelope.userId === "guest") {
+      nutritionGradeSupported = false;
       notice = "Your current food profile could not be confirmed. Compatibility is unknown.";
     } else {
       const { scanGeneratedOutput } = await import("../protocolEnvelope");
       conflict ||= !scanGeneratedOutput({
         name: result.productName, ingredients: result.extractedIngredients,
       }, envelope, { generatorName: "grocery_product_advisor" }).passed;
+      currentProfileChecked = true;
       const catalog = await verifiedGroceryCatalog(userId, result.productName, lookup);
       alternatives = catalog.alternatives;
+      const exact = exactNutritionalProduct(result.productName, catalog.products);
+      nutritionGradeSupported ||= hasGeneratedGrade && result.analysisMethod === "by_name" &&
+        !!exact && result.nutritionEvidenceProductKey === exact.productKey &&
+        result.nutritionEvidenceFingerprint === nutritionalEvidenceFingerprint(exact);
       const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       compatible = catalog.products.some(product =>
         [product.name, `${product.brand} ${product.name}`].some(name =>
@@ -72,28 +106,42 @@ export async function verifyDevelopmentScanResult(
     // No raw model alternatives survive a failed verification request.
     alternatives = [];
     compatible = false;
+    // Without current subject authority, even a past nutrition assessment is not current guidance.
+    if (!currentProfileChecked ||
+        (error instanceof Error && error.name === "ProductSubjectContextUnavailableError")) {
+      nutritionGradeSupported = false;
+    }
   }
-  if (result.fallbackUsed && compatible && !conflict) {
+  if (result.fallbackUsed && alternatives.length && !conflict) {
     notice = "Personalized analysis is unavailable. Catalog product checks are not a nutritional grade.";
   }
   return {
     ...result, betterAlternatives: alternatives,
     catalogBackedAlternatives: alternatives.length > 0,
     ...(result.fallbackUsed || !compatible || conflict ? {
-      gradeUnavailable: true,
+      gradeUnavailable: !nutritionGradeSupported || conflict,
+      ocrConfidenceLow: result.analysisMethod === "by_name" && alternatives.length
+        ? false : result.ocrConfidenceLow,
       verdictLevel: conflict ? "skip" as const : "caution" as const,
       verdict: conflict ? "Available information shows a conflict with your food requirements." : notice,
-      overallSummary: conflict ? "This product conflicts with your food requirements." : notice,
-      scoreCards: {
-        kids: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
-        adults: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
-        diet: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
-        fitnessGoal: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
-      },
-      outcomeCards: [], betterFor: [], profileFactorsUsed: [],
-      ingredientConsiderations: [conflict
-        ? "Do not use this product while the identified conflict applies." : notice],
-      educationalFooter: "Catalog information is not permanent medical or current-package approval.",
+      overallSummary: conflict ? "This product conflicts with your food requirements."
+        : nutritionGradeSupported ? result.overallSummary : notice,
+      ...(!conflict && nutritionGradeSupported ? {
+        // A nutrition grade is not a compatibility decision. Keep the separate warning visible.
+        ingredientConsiderations: [notice, ...result.ingredientConsiderations],
+        educationalFooter: "A nutritional alignment grade is not allergy, medical or current-package clearance.",
+      } : {
+        scoreCards: {
+          kids: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
+          adults: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
+          diet: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
+          fitnessGoal: { verdict: "neutral" as const, reason: "Compatibility has not been confirmed." },
+        },
+        outcomeCards: [], betterFor: [], profileFactorsUsed: [],
+        ingredientConsiderations: [conflict
+          ? "Do not use this product while the identified conflict applies." : notice],
+        educationalFooter: "Catalog information is not permanent medical or current-package approval.",
+      }),
     } : {}),
   };
 }

@@ -1685,3 +1685,17 @@ mtime_ms = 1795931772658
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/4370ee96-d990-4015-8ecb-7abdfceb5712/ab3412c8-fa10-4329-ada7-3158fe2ec46a"
 storage_version_token = "1795931784834768"
 content_type = "text/html"
+
+[[outputs]]
+id = "dCdvt0Zu0jM-rProqwQ-3"
+uri = "file://generated-artifacts/phase-c2-shopping-reliability-report.html"
+type = "html"
+title = "Phase C2 — Shopping reliability checkpoint"
+description = "Root causes, exact corrections, test and real-provider results, latency, English/Spanish coverage, Git status, and unresolved named-product/browser acceptance limits."
+logical_id = "e60274e8-49f3-4277-9a5f-687aa514c537"
+content_hash = "sha256:ee7d7e2b01895c9237fd3fd87a1303bf87ef45632dfe2debc78ada8f72378fd4"
+size = 18395
+mtime_ms = 1795991905915
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e60274e8-49f3-4277-9a5f-687aa514c537/19476e51-dae6-423f-871f-9a866a01663c"
+storage_version_token = "1795991914442962"
+content_type = "text/html"

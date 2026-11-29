@@ -80,7 +80,7 @@ test.each([
   [new Error("secret provider prompt"), "provider_unavailable"],
 ] as const)("lookup failure is classified without logging sensitive payloads", async (error, reason) => {
   const log = jest.spyOn(console, "warn").mockImplementation(() => {});
-  (chatJson as jest.Mock).mockRejectedValueOnce(error);
+  (chatJson as jest.Mock).mockRejectedValue(error);
   const memory = store();
   const result = await analyzeProductByName("olive oil", "owner-a", { memoryStore: memory });
   expect(result.fallbackUsed).toBe(true);
@@ -93,8 +93,12 @@ test.each([
 });
 
 test("unsupported claims still fail the new result instead of being stripped or approved", async () => {
-  (chatJson as jest.Mock).mockResolvedValueOnce({ ...response(), verdict: "Avoid soy during testosterone therapy." });
-  const result = await analyzeProductByName("olive oil", "owner-a", { memoryStore: store() });
+  (chatJson as jest.Mock).mockResolvedValue({ ...response(), verdict: "Avoid soy during testosterone therapy." });
+  const memory = store();
+  const result = await analyzeProductByName("olive oil", "owner-a", { memoryStore: memory });
+  expect(chatJson).toHaveBeenCalledTimes(2);
   expect(result.fallbackUsed).toBe(true);
   expect(result.failureReason).toBe("unsupported_medical_claim");
+  expect(memory.observe).not.toHaveBeenCalled();
+  expect(result.betterAlternatives).toEqual([]);
 });

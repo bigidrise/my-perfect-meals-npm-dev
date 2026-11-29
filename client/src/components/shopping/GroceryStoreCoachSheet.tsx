@@ -623,7 +623,8 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
         setProductPhase("result");
       } else {
         setProductError(data?.result?.fallbackUsed
-          ? data.result.overallSummary || t("findProduct.errorGeneric")
+          ? isProductVerificationCopy(data.result.overallSummary)
+            ? data.result.overallSummary : t("findProduct.errorGeneric")
           : t("findProduct.noResults"));
         setProductPhase("idle");
       }

@@ -200,7 +200,7 @@ test("fixed product verification messages translate without AI requests", async 
     </IngredientAnalysisTranslation>
   );
 
-  expect(messages).toHaveLength(12);
+  expect(messages).toHaveLength(14);
   for (const text of messages) {
     expect(rendered.container).toHaveTextContent(productVerificationSpanish[text]);
   }
