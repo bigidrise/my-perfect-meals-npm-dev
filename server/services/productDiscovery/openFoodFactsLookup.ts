@@ -1,5 +1,6 @@
 import type { SourceProductRecord } from "./productEvidenceAdapters";
 import { canonicalGtin } from "./productEvidenceAdapters";
+import { catalogFailureKind, type CatalogFailureKind } from "./catalogProviderFetch";
 
 interface OffProduct {
   code?: string;
@@ -22,6 +23,8 @@ export interface OffBarcodeLookup {
   status: "matched" | "not_found" | "unavailable";
   product?: OffProduct;
   barcode?: string;
+  failureKind?: CatalogFailureKind;
+  httpStatus?: number;
 }
 
 /** Shared barcode identity lookup: Scan may use the name; discovery uses facts. */
@@ -41,14 +44,14 @@ export async function lookupOpenFoodFactsByBarcode(
       signal: AbortSignal.timeout(6000),
       headers: { "User-Agent": "MyPerfectMeals/1.0 (https://myperfectmeals.com)", Accept: "application/json" },
     });
-    if (!response.ok) return { status: "unavailable" };
+    if (!response.ok) return { status: "unavailable", failureKind: response.status === 429 ? "rate_limited" : "unavailable", httpStatus: response.status };
     const data = await response.json() as { status?: number; code?: string; product?: OffProduct };
     if (data.status !== 1 || !data.product) return { status: "not_found" };
     const code = data.product.code || data.code || "";
     if (canonicalGtin(code) !== gtin) return { status: "not_found" };
     return { status: "matched", product: data.product, barcode: code };
-  } catch {
-    return { status: "unavailable" };
+  } catch (error) {
+    return { status: "unavailable", failureKind: catalogFailureKind(error) };
   }
 }
 

@@ -17,6 +17,7 @@ import { shoppingRecommendationIdentityMatches } from "./shoppingRecommendationI
 import { shoppingReferenceBridge } from "./shoppingReferenceBridge";
 import { shoppingRecommendationNamesProduct } from "../../../shared/shoppingRecommendationName";
 import { shoppingCatalogPreservesIntent } from "./shoppingCatalogIntent";
+import { catalogProviderFetch } from "./catalogProviderFetch";
 import type { ShoppingProductReference } from "../../../shared/shoppingProductSelection";
 
 export interface DevelopmentProductMatch {
@@ -312,6 +313,8 @@ export async function findProductDevelopment(
   unresolved: string[];
   profileUsed: string[];
   shoppingTip?: string;
+  discoveryDiagnostics: Awaited<ReturnType<typeof discoverProductCandidates>>["diagnostics"];
+  providerFailures: Awaited<ReturnType<typeof discoverProductCandidates>>["sourceFailures"];
 }> {
   if (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test" &&
       !options.shoppingIngredient) {
@@ -372,7 +375,7 @@ export async function findProductDevelopment(
   const adapters = options.adapter
     ? [options.adapter, ...(options.fallbackAdapter ? [options.fallbackAdapter] : [])]
     : [
-      createOpenFoodFactsSearchAdapter(fetch, options.recommendationLeads ? 1 : catalogFirstShopping ? 2 : intent.searchCategories.length === 1 ? 4 : 1,
+      createOpenFoodFactsSearchAdapter(catalogProviderFetch, options.recommendationLeads ? 1 : catalogFirstShopping ? 2 : intent.searchCategories.length === 1 ? 4 : 1,
         options.recommendationLeads ? 3 : 8),
       createUsdaBrandedAdapter(),
     ];
@@ -571,7 +574,12 @@ export async function findProductDevelopment(
     rejected: evaluated.rejectedCount,
     excludedReasons: evaluated.knownConflicts.map((conflict) => conflict.reason),
     sourceFailures: evaluated.sourceFailures.map((failure) => failure.reason),
-    catalogSearchAvailable: evaluated.successfulSearchPages > 0,
+    providerFailures: evaluated.sourceFailures,
+    discoveryDiagnostics: evaluated.diagnostics,
+    catalogSearchAvailable: evaluated.successfulSearchPages > 0 &&
+      (evaluated.diagnostics.references === 0 || evaluated.diagnostics.retrieved > 0 ||
+        !evaluated.sourceFailures.some(failure => failure.stage === "exact" &&
+          ["timeout", "rate_limited", "unavailable", "invalid_response"].includes(failure.kind ?? ""))),
     unresolved: evaluated.unresolved.map((issue) => issue.id),
      profileUsed: [
        ...evaluated.subject.profileFactors,

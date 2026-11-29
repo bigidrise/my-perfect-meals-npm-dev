@@ -732,12 +732,22 @@ export async function runConciergeConversation(params: {
     if (developmentPurpose) { selectedField = "retry"; diagnostic("response_rejected", error instanceof DecisionFailure ? error.reason : undefined); }
     if (!recoveryAttempt &&
       error instanceof DecisionFailure &&
-      error.reason === "unusable_conversational_response" &&
-      contract?.navigationIntent === "none" &&
-      !contract.decisionPresent &&
+      stage === "decision" &&
       !params.pendingRecommendation &&
       !params.navigationContext &&
-      screening?.message === "permission_question") {
+      (
+        (
+          error.reason === "unusable_conversational_response" &&
+          contract?.navigationIntent === "none" &&
+          !contract.decisionPresent &&
+          screening?.message === "permission_question"
+        ) ||
+        (
+          error.reason === "goal_not_ready" &&
+          contract?.navigationIntent === "recommendation" &&
+          contract.decisionPresent
+        )
+      )) {
       diagnostic("corrective_attempt_started", error.reason);
       return runConciergeConversation(params, true);
     }

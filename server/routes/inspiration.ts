@@ -245,6 +245,9 @@ router.post(
         return {
           ...meal,
           title: mealTitle,
+          // Preserve the yield actually submitted to generation, even when the
+          // generated response omits its optional servings field.
+          shoppingRecipeYield: meal.shoppingRecipeYield ?? meal.recipeYield ?? meal.servings ?? validatedServings,
           imageUrl,
           _inspiration: {
             inputType,

@@ -1,3 +1,4 @@
+import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel, useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // 🔒 DESSERT CREATOR - RESTRUCTURED (December 9, 2025)
@@ -1017,9 +1018,7 @@ export default function DessertCreator() {
 
               {/* Meal Safety Section */}
               <div className="mb-4 py-2 px-3 bg-black/30 rounded-lg border border-white/10 space-y-2">
-                <span className="text-xs text-white/60 block mb-2">
-                  Meal Safety
-                </span>
+                <MealSafetyHeading />
                 <SafetyGuardToggle
                   safetyEnabled={safetyEnabled}
                   onSafetyChange={handleSafetyOverride}

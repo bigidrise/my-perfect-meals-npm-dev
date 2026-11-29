@@ -63,6 +63,64 @@ describe("shared safety preflight browser identity", () => {
     }));
   });
 
+  it.each([
+    {
+      message: "Your request conflicts with your keto diet",
+      diet: "keto",
+      expected: "keto",
+    },
+    {
+      message: "Tu solicitud no es compatible con tu dieta cetogénica",
+      diet: "keto",
+      expected: "keto",
+    },
+    {
+      message: "Your request conflicts with your vegan diet",
+      diet: "vegetarian",
+      expected: "vegetarian",
+    },
+    {
+      message: "Your request conflicts with your no red meat diet",
+      diet: undefined,
+      expected: "no red meat",
+    },
+    {
+      message: "Tu solicitud no es compatible con tu dieta",
+      diet: undefined,
+      expected: "",
+    },
+  ])("preserves dietary identity independently of display language: $message", async ({
+    message,
+    diet,
+    expected,
+  }) => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        result: "DIET_ADAPT",
+        blockedTerms: ["beef"],
+        blockedCategories: [],
+        ambiguousTerms: [],
+        message,
+        diet,
+      }),
+    });
+
+    const { result } = renderHook(() => useSafetyGuardPrecheck());
+
+    await act(async () => {
+      expect(await result.current.checkSafety("beef", "beverage")).toBe(true);
+    });
+
+    expect(result.current.dietAdaptPayload.current).toMatchObject({
+      diet: expected,
+      message,
+      matchedTerms: ["beef"],
+    });
+    expect(result.current.alert.show).toBe(false);
+  });
+
   it("keeps a native bearer without the browser-only intent header", async () => {
     nativePlatform.mockReturnValue(true);
     authHeaders.mockReturnValue({ "x-auth-token": "native-token" });

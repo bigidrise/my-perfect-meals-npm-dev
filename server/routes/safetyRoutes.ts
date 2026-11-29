@@ -23,6 +23,7 @@ import {
   issueAdvisoryOverrideToken,
 } from "../services/safetyPinService";
 import { enforceSafetyProfile } from "../services/safetyProfileService";
+import { safetyDisplayCopy } from "../utils/safetyDisplayCopy";
 
 const router = Router();
 
@@ -234,19 +235,25 @@ router.post("/safety-check", resolvePreflightIdentity, async (req: any, res) => 
           },
         }).catch(error => console.error("[FoodGovernance] Conflict event failed:", error));
       }
+      const display = safetyDisplayCopy(
+        safetyCheck,
+        req.authUser?.preferredLanguage ?? "auto"
+      );
+
       return res.json({
         result: safetyCheck.result,
         blockedTerms: safetyCheck.blockedTerms,
         blockedCategories: safetyCheck.blockedCategories,
         ambiguousTerms: safetyCheck.ambiguousTerms,
-        message: safetyCheck.message,
-        suggestion: safetyCheck.suggestion,
+        message: display.message,
+        suggestion: display.suggestion,
+        diet: safetyCheck.diet,
         allergyConflict: safetyCheck.allergyConflict ?? null,
         reasonCode: safetyCheck.reasonCode,
         enforcementLevel: safetyCheck.enforcementLevel,
         overrideAllowed: safetyCheck.overrideAllowed,
         requestedFood: safetyCheck.requestedFood,
-        recommendedAlternative: safetyCheck.recommendedAlternative,
+        recommendedAlternative: display.recommendedAlternative,
       });
     }
 
@@ -261,13 +268,19 @@ router.post("/safety-check", resolvePreflightIdentity, async (req: any, res) => 
         avoidIngredients: [],
       };
       const safetyCheck = enforceSafetyProfileSync(guestProfile, { kind: "food_intent", requestedDish: input });
+      const display = safetyDisplayCopy(
+        safetyCheck,
+        req.authUser?.preferredLanguage ?? "auto"
+      );
+
       return res.json({
         result: safetyCheck.result,
         blockedTerms: safetyCheck.blockedTerms,
         blockedCategories: safetyCheck.blockedCategories,
         ambiguousTerms: safetyCheck.ambiguousTerms,
-        message: safetyCheck.message,
-        suggestion: safetyCheck.suggestion,
+        message: display.message,
+        suggestion: display.suggestion,
+        diet: safetyCheck.diet,
         allergyConflict: safetyCheck.allergyConflict ?? null,
       });
     }

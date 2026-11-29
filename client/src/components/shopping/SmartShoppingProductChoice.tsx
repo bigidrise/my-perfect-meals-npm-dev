@@ -43,10 +43,10 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, o
 
   if (shoppingProductActionsDevelopmentEnabled && product) return <div className="shopping-product-choice mt-1">
     <div className="flex items-center gap-2 text-xs">
-      {enabled && <button type="button" onClick={beginChoose} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">Change</button>}
-      {enabled && <button type="button" disabled={clearing} onClick={() => void clearChoice()} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">{clearing ? "Clearing…" : "Clear"}</button>}
+      {enabled && <button type="button" onClick={beginChoose} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">{t("Change")}</button>}
+      {enabled && <button type="button" disabled={clearing} onClick={() => void clearChoice()} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">{clearing ? t("Clearing…") : t("Clear")}</button>}
     </div>
-    {error && <p role="alert" className="mt-1 text-xs text-red-200">{error}</p>}
+    {error && <p role="alert" className="mt-1 text-xs text-red-200">{t("Could not confirm the complete clear. Some source rows may already be cleared; refresh before retrying.")}</p>}
   </div>;
 
   return (
@@ -68,18 +68,18 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, o
           {isShoppingReference && <>
             <span className="basis-full text-amber-100/75">Not medical or restricted-diet clearance.</span>
             {product.assessment.unresolvedRequirements.map((warning, index) =>
-              <span key={`${index}-${warning}`} className="basis-full text-amber-100/75">Unresolved: {warning}</span>)}
+              <span key={`${index}-${warning}`} className="basis-full text-amber-100/75">{t("Unresolved:")} {warning}</span>)}
           </>}
           <span className="text-white/40">Historical shopping choice; not a current safety assessment</span>
-          {enabled && <button type="button" onClick={beginChoose} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10">Change</button>}
-          {enabled && <button type="button" disabled={clearing} onClick={() => void clearChoice()} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10 disabled:opacity-50">{clearing ? "Clearing…" : "Clear"}</button>}
+          {enabled && <button type="button" onClick={beginChoose} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10">{t("Change")}</button>}
+          {enabled && <button type="button" disabled={clearing} onClick={() => void clearChoice()} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10 disabled:opacity-50">{clearing ? t("Clearing…") : t("Clear")}</button>}
         </div>
       ) : (
         <button type="button" onClick={beginChoose} className="shopping-product-options-button rounded-md border border-orange-200/25 bg-orange-200/[0.06] px-2 py-1 text-[11px] font-medium text-orange-100/90 hover:bg-orange-200/10">
-          See Product Options
+          {t("See Product Options")}
         </button>
       )}
-      {error && <p role="alert" className="mt-1 text-xs text-red-200">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-xs text-red-200">{t("Could not confirm the complete clear. Some source rows may already be cleared; refresh before retrying.")}</p>}
     </div>
   );
 }

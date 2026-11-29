@@ -85,6 +85,32 @@ test("saved card uses creator action order and an independent top trash control"
   expect(remove).toHaveBeenCalledWith(row);
   expect(screen.getByRole("button", { expanded: true })).toHaveAttribute("aria-expanded", "true");
 });
+test("an older saved recipe can confirm its missing yield without changing ingredient amounts", async () => {
+  const row = savedRow();
+  delete (row.mealData as any).servings;
+  render(<SavedMealRow row={row} sourceLabel={() => "Recipe Maker"}
+    onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Shopping: Chicken" })).toBeDisabled());
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("spinbutton", { name: "How many servings does the original recipe make?" }),
+    { target: { value: "12" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm recipe yield" }));
+  fireEvent.click(await shoppingButton());
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/shopping-list-v2?from=saved-meals"));
+  const selection = JSON.parse(post.mock.calls[0][1].body).selections[0];
+  expect(selection).toMatchObject({ recipeYield: 12, shoppingServings: 12 });
+  expect(prepareShoppingSelection(selection)[0].quantity).toBe(2);
+  expect(row.mealData).not.toHaveProperty("shoppingRecipeYield");
+});
+
+test.each(["recipeServings", "servingCount", "totalSlices"])("stored %s preserves original shopping quantities", field => {
+  const { servings, ...original } = recipe();
+  const selection = selectionForRecipe({ ...original, [field]: 12 }, "my-inspiration").selection!;
+  expect(selection.recipeYield).toBe(12);
+  expect(selection.shoppingServings).toBe(12);
+  expect(prepareShoppingSelection(selection)[0].quantity).toBe(2);
+});
+
 test("saved card Shopping sends canonical recipe quantities and waits for acknowledgement", async () => {
   const row = savedRow();
   render(<SavedMealRow row={row} sourceLabel={() => "Create a Dish"}

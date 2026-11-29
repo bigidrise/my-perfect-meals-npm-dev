@@ -14,6 +14,7 @@ import {
   normalizeProductEvidence,
   type ProductEvidenceAdapter,
 } from "./productEvidenceAdapters";
+import { catalogFailureKind, type CatalogFailureKind } from "./catalogProviderFetch";
 import {
   resolveProductRulePolicy,
   type ProductRuleEvidenceRegistry,
@@ -54,7 +55,12 @@ export interface ProductDiscoveryResult {
   evaluatedCandidates: { candidate: ProductCandidate; decision: ProductEligibilityDecision }[];
   rejectedCount: number;
   inspectedCount: number;
-  sourceFailures: { source: string; sourceRecordId?: string; reason: string }[];
+  sourceFailures: { source: string; sourceRecordId?: string; reason: string; kind?: CatalogFailureKind; stage?: "search" | "exact" | "enrichment" }[];
+  diagnostics: {
+    references: number; retrieved: number; exactIdentitiesVerified: number; relevanceExcluded: number;
+    duplicates: number; knownConflicts: number; verificationRejected: number;
+    providers: Record<string, { pages: number; references: number; retrieved: number; failures: number }>;
+  };
   successfulSearchPages: number;
   knownConflicts: { productKey: string; reason: string }[];
   subject?: ProductSubjectSnapshot;
@@ -105,6 +111,8 @@ export async function discoverProductCandidates(input: {
     rejectedCount: 0,
     inspectedCount: 0,
     sourceFailures: [],
+    diagnostics: { references: 0, retrieved: 0, exactIdentitiesVerified: 0, relevanceExcluded: 0, duplicates: 0,
+      knownConflicts: 0, verificationRejected: 0, providers: {} },
     successfulSearchPages: 0,
     knownConflicts: [],
     subject,
@@ -119,6 +127,7 @@ export async function discoverProductCandidates(input: {
   const seen = new Set<string>();
   let pages = 0;
   outer: for (const adapter of input.adapters) {
+    const metrics = result.diagnostics.providers[adapter.source] = { pages: 0, references: 0, retrieved: 0, failures: 0 };
     let cursor: string | null = null;
     const visitedCursors = new Set<string>();
     do {
@@ -135,14 +144,19 @@ export async function discoverProductCandidates(input: {
         page = await adapter.search(input.intent, cursor, Math.min(
           maxCandidates - result.inspectedCount, 25,
         ));
-      } catch {
+      } catch (error) {
+        metrics.failures++;
         result.sourceFailures.push({
           source: adapter.source, reason: "Product source search was unavailable.",
+          kind: catalogFailureKind(error), stage: "search",
         });
         break;
       }
       pages++;
       result.successfulSearchPages++;
+      metrics.pages++;
+      metrics.references += page.references.length;
+      result.diagnostics.references += page.references.length;
       if (page.references.length > 25) throw new Error("Evidence provider exceeded the requested page size.");
       for (const reference of page.references) {
         if (result.inspectedCount >= maxCandidates || result.qualified.length >= targetCount ||
@@ -155,26 +169,31 @@ export async function discoverProductCandidates(input: {
         let record;
         try {
           record = await adapter.read(reference);
-        } catch {
+        } catch (error) {
+          metrics.failures++;
           result.sourceFailures.push({
             source: adapter.source, sourceRecordId: reference.sourceRecordId,
             reason: "Exact source product record could not be retrieved.",
+            kind: catalogFailureKind(error), stage: "exact",
           });
           continue;
         }
+        metrics.retrieved++;
+        result.diagnostics.retrieved++;
         if (record.source !== reference.source || record.sourceRecordId !== reference.sourceRecordId) {
           throw new Error("Evidence provider returned a different source record.");
         }
         let candidate = normalizeProductEvidence(record);
-        if (input.acceptCandidate && !input.acceptCandidate(candidate)) continue;
+        if (input.acceptCandidate && !input.acceptCandidate(candidate)) { result.diagnostics.relevanceExcluded++; continue; }
         // Never combine facts from separate source versions or conflicting
         // variants merely because the barcode or display name is similar.
         const signature = productCandidateSignature(candidate);
-        if (seen.has(signature)) continue;
+        if (seen.has(signature)) { result.diagnostics.duplicates++; continue; }
         seen.add(signature);
         const conflict = input.knownConflict?.(candidate, subject);
         if (conflict) {
           result.rejectedCount++;
+          result.diagnostics.knownConflicts++;
           result.knownConflicts.push({ productKey: candidate.identity.key, reason: conflict });
           continue;
         }
@@ -189,16 +208,31 @@ export async function discoverProductCandidates(input: {
             }
             record = enriched;
             candidate = normalizeProductEvidence(record);
-          } catch {
+          } catch (error) {
+            metrics.failures++;
             result.sourceFailures.push({
               source: adapter.source, sourceRecordId: reference.sourceRecordId,
               reason: "Exact product research failed; catalog facts were retained.",
+              kind: catalogFailureKind(error), stage: "enrichment",
             });
           }
+        }
+        if (record.identityObservedAt && record.research?.some(step =>
+          step.result === "matched" && (step.phase === "detail" || step.phase === "barcode_lookup"))) {
+          result.diagnostics.exactIdentitiesVerified++;
+        }
+        for (const step of record.research ?? []) {
+          if (step.result !== "unavailable" || !step.failureKind) continue;
+          metrics.failures++;
+          result.sourceFailures.push({
+            source: step.source, stage: "enrichment", kind: step.failureKind,
+            reason: "Exact product research failed; catalog facts were retained.",
+          });
         }
         const enrichedConflict = input.knownConflict?.(candidate, subject);
         if (enrichedConflict) {
           result.rejectedCount++;
+          result.diagnostics.knownConflicts++;
           result.knownConflicts.push({ productKey: candidate.identity.key, reason: enrichedConflict });
           continue;
         }
@@ -234,7 +268,11 @@ export async function discoverProductCandidates(input: {
         result.evaluatedCandidates.push({ candidate, decision });
         if (decision.status === "eligible") result.qualified.push(decision);
         else if (decision.status === "needs_verification") result.needsVerification.push(decision);
-        else result.rejectedCount++;
+        else {
+          result.rejectedCount++;
+          if (decision.reasons.some(reason => reason.code === "hard_conflict")) result.diagnostics.knownConflicts++;
+          else result.diagnostics.verificationRejected++;
+        }
       }
       cursor = page.nextCursor;
     } while (cursor !== null);

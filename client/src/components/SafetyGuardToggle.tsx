@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { X, Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -23,6 +24,7 @@ export function SafetyGuardToggle({
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (!showPinEntry) {
@@ -43,7 +45,7 @@ export function SafetyGuardToggle({
 
   const handlePinSubmit = async () => {
     if (pin.length < 4) {
-      setError("PIN must be at least 4 digits");
+      setError(t("safetyGuard.pinMinimum"));
       return;
     }
 
@@ -72,23 +74,33 @@ export function SafetyGuardToggle({
       });
 
       toast({
-        title: "Safety Override Activated",
-        description: "Allergy protection disabled for this meal only.",
+        title: t("safetyGuard.overrideActivated"),
+        description: t("safetyGuard.overrideDescription"),
         variant: "default",
       });
       setShowPinEntry(false);
       setPin("");
       onSafetyChange(false, data.overrideToken);
     } catch (err: any) {
-      const msg = err?.message || "";
-      if (msg.includes("attempts remaining")) {
-        setError(msg.split(": ").pop() || "Incorrect PIN");
+      const msg = typeof err?.message === "string" ? err.message : "";
+      const lockoutSeconds = msg.match(/wait\s+(\d+)\s+seconds/i);
+      const attempts = msg.match(/(\d+)\s+attempts? remaining|attempts? remaining\s*:\s*(\d+)/i);
+      if (lockoutSeconds) {
+        setError(t("safetyGuard.lockedSeconds", {
+          seconds: Number(lockoutSeconds[1]),
+        }));
+      } else if (attempts) {
+        setError(t("safetyGuard.attemptsRemaining", {
+          count: Number(attempts[1] ?? attempts[2]),
+        }));
       } else if (msg.includes("locked") || msg.includes("Too many")) {
-        setError("Too many attempts. Try again later.");
+        setError(t("safetyGuard.locked"));
+      } else if (msg.includes("No Safety PIN set")) {
+        setError(t("safetyGuard.noPin"));
       } else if (msg.includes("Incorrect")) {
-        setError("Incorrect PIN");
+        setError(t("safetyGuard.incorrectPin"));
       } else {
-        setError("Failed to verify PIN");
+        setError(t("safetyGuard.verifyFailed"));
       }
     } finally {
       setIsVerifying(false);
@@ -114,7 +126,7 @@ export function SafetyGuardToggle({
         <div className="flex items-center gap-1.5">
           <Shield className="w-3.5 h-3.5 text-green-400" />
           <span className="text-xs text-white/70 font-medium">
-            <span className="text-green-400/80">Allergy Protection</span>
+            <span className="text-green-400/80">{t("safetyGuard.allergyProtection")}</span>
           </span>
         </div>
         
@@ -123,9 +135,9 @@ export function SafetyGuardToggle({
           disabled={disabled}
           onClick={handleToggleClick}
           active={safetyEnabled}
-          aria-label={safetyEnabled ? "Allergy Protection active — click to override with PIN" : "Allergy Protection overridden — click to re-enable"}
+          aria-label={safetyEnabled ? t("safetyGuard.activeAria") : t("safetyGuard.overriddenAria")}
         >
-          {safetyEnabled ? "Override Allergy Protection" : "Protection Overridden"}
+          {safetyEnabled ? t("safetyGuard.overrideProtection") : t("safetyGuard.protectionOverridden")}
         </PillButton>
       </div>
 
@@ -135,7 +147,7 @@ export function SafetyGuardToggle({
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-orange-400" />
-                <h3 className="text-lg font-semibold text-white">Override Allergy Protection</h3>
+                <h3 className="text-lg font-semibold text-white">{t("safetyGuard.overrideProtection")}</h3>
               </div>
               <button
                 onClick={() => setShowPinEntry(false)}
@@ -146,7 +158,7 @@ export function SafetyGuardToggle({
             </div>
 
             <p className="text-sm text-white/70 mb-4">
-              Enter your 4-digit PIN to disable Allergy Protection for this meal only.
+              {t("safetyGuard.enterOverridePin")}
             </p>
 
             <div className="flex justify-center gap-2 mb-4">
@@ -190,7 +202,7 @@ export function SafetyGuardToggle({
               disabled={pin.length < 4 || isVerifying}
               className="w-full py-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isVerifying ? "Verifying..." : "Confirm Override"}
+              {isVerifying ? t("safetyGuard.verifying") : t("safetyGuard.confirmOverride")}
             </button>
           </div>
         </div>

@@ -5,11 +5,13 @@ import type {
   ProductFactKind,
   ProductSearchIntent,
 } from "../../../shared/productCandidateContract";
+import type { CatalogFailureKind } from "./catalogProviderFetch";
 
 export interface ProductResearchStep {
   source: "usda_branded" | "open_food_facts";
   result: "matched" | "unavailable" | "not_found" | "identity_mismatch" | "evidence_conflict" | "skipped";
   phase?: "search" | "detail" | "barcode_lookup";
+  failureKind?: CatalogFailureKind;
 }
 
 /**

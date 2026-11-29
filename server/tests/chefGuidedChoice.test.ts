@@ -89,7 +89,7 @@ test("general planning receives two brief descriptions and a short preference qu
   expect(paragraphs.at(-1)).toBe("Which would you prefer: My Perfect Menu or Meal Builder?");
   expect((result.presentation!.message.match(/\?/g) ?? [])).toHaveLength(1);
   const instructions = request.messages[0].content;
-  expect(instructions).toContain("End with a question explicitly naming My Perfect Menu and Meal Builder");
+  expect(instructions).toContain("Ask which approach the member prefers without repeating the explanations.");
   expect(instructions).toContain("These are contextual examples, not keyword routing or unsupported navigation commands");
   expect(instructions).toContain("A member selecting a method has resolved the choice, not yet accepted a navigation offer");
   expect(instructions).toContain("Do not repeat the two-option choice after selection");

@@ -1,5 +1,6 @@
 import type { ProductEvidenceAdapter, SourceProductRecord } from "./productEvidenceAdapters";
 import { canonicalGtin } from "./productEvidenceAdapters";
+import { catalogProviderFetch, CatalogProviderError } from "./catalogProviderFetch";
 import {
   lookupOpenFoodFactsByBarcode,
   normalizeOffIdentityText,
@@ -14,6 +15,8 @@ interface OffSearchHit {
   brands?: string[] | string;
   countries_tags?: string[];
   categories_tags?: string[];
+  countries?: string[];
+  categories?: string[];
   quantity?: string;
 }
 
@@ -22,7 +25,7 @@ interface OffSearchHit {
  * provide identity leads only; read() must fetch the exact barcode record.
  */
 export function createOpenFoodFactsSearchAdapter(
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = catalogProviderFetch,
   pagesPerCategory = 1,
   maxReferencesPerPage = 25,
 ): ProductEvidenceAdapter {
@@ -40,9 +43,13 @@ export function createOpenFoodFactsSearchAdapter(
       const category = intent.searchCategories[index].category.trim().slice(0, 80);
       if (!category) throw new Error("Product category is required.");
       const url = new URL("https://search.openfoodfacts.org/search");
-      url.searchParams.set("q", category);
+      // The exact record still verifies market; this avoids exhausting the
+      // bounded search on overseas products before reaching US records.
+      const escaped = category.replace(/[+\-!(){}\[\]^"~*?:\\/|&]/g, " ");
+      url.searchParams.set("q", `(${escaped}) AND countries:"en:united-states"`);
       url.searchParams.set("page_size", "25");
       url.searchParams.set("page", String(pass));
+      url.searchParams.set("fields", "code,product_name,product_name_en,brands,countries,countries_tags,categories,categories_tags,quantity");
       const response = await fetcher(url, {
         headers: {
           Accept: "application/json",
@@ -62,14 +69,20 @@ export function createOpenFoodFactsSearchAdapter(
         const code = hit.code?.trim() ?? "";
         const name = (hit.product_name_en || hit.product_name || "").trim();
         const brands = Array.isArray(hit.brands) ? hit.brands : (hit.brands || "").split(",");
-        const brand = brands[0]?.trim() ?? "";
+        // Search-a-licious brands are taxonomy tags, not label strings.
+        // Remove only their namespace; do not fuzzy-match different brands.
+        const brand = brands[0]?.trim().replace(/^[a-z]{2}:/i, "") ?? "";
+        // Search-a-licious returns countries/categories; legacy search fixtures
+        // and older endpoints use *_tags. Exact-record reads still verify market.
+        const countries = hit.countries_tags ?? hit.countries ?? [];
+        const categories = hit.categories_tags ?? hit.categories ?? [];
         const productAndCategories = normalizeOffIdentityText([
-          name, ...(hit.categories_tags ?? []),
+          name, ...categories,
         ].join(" "));
-        const categoryTags = (hit.categories_tags ?? []).join(" ").toLowerCase();
+        const categoryTags = categories.join(" ").toLowerCase();
         const brandText = normalizeOffIdentityText(brands.join(" "));
-        if (!canonicalGtin(code) || !name || !brand ||
-            !hit.countries_tags?.includes("en:united-states") ||
+        if (!canonicalGtin(code) || !name ||
+            !countries.includes("en:united-states") ||
             !terms.every((term) => productAndCategories.includes(term) ||
               (terms.length > 1 && brandText.includes(term)))) continue;
         if (intent.purpose === "drink" &&
@@ -100,8 +113,13 @@ export function createOpenFoodFactsSearchAdapter(
       const lead = leads.get(reference.sourceRecordId);
       if (!lead || reference.source !== "open_food_facts") throw new Error("OFF lead not in search snapshot.");
       const lookup = await lookupOpenFoodFactsByBarcode(lead.barcode!, fetcher);
-      if (!offIdentityMatches(lookup, lead) || !lookup.product || !lookup.barcode) {
-        throw new Error("OFF exact barcode lookup unavailable or mismatched.");
+      if (lookup.status === "unavailable") throw new CatalogProviderError(lookup.failureKind ?? "unavailable", lookup.httpStatus);
+      if (lookup.status === "not_found") throw new CatalogProviderError("not_found");
+      // A missing search-index brand may be supplied by the exact barcode
+      // record, but a contradictory search brand is never overwritten.
+      const exactBrand = lookup.product?.brands?.split(",")[0]?.trim() ?? "";
+      if (!exactBrand || !offIdentityMatches(lookup, { ...lead, brand: lead.brand || exactBrand }) || !lookup.product || !lookup.barcode) {
+        throw new CatalogProviderError("identity_mismatch");
       }
       const retrievedAt = new Date().toISOString();
       // In primary-OFF mode these are source facts, not USDA supplements.
@@ -110,6 +128,8 @@ export function createOpenFoodFactsSearchAdapter(
       );
       return {
         ...lead, retrievedAt,
+        name: lookup.product.product_name_en || lookup.product.product_name || lead.name,
+        brand: exactBrand,
         identityObservedAt: retrievedAt,
         sourceVersion: Number.isFinite(lookup.product.last_modified_t)
           ? String(lookup.product.last_modified_t) : undefined,

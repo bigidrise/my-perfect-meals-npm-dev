@@ -2,6 +2,7 @@ import express from "express";
 import session from "express-session";
 import request from "supertest";
 import safetyRouter from "../routes/safetyRoutes";
+import { requestLanguageContext } from "../utils/languageInstruction";
 import { db } from "../db";
 import { findUserByValidAuthToken } from "../services/authTokenService";
 import { enforceSafetyProfile, enforceSafetyProfileSync } from "../services/safetyProfileService";
@@ -73,6 +74,7 @@ function makeApp() {
     if (req.body.lastActiveAt) (req.session as any).lastActiveAt = req.body.lastActiveAt;
     res.json({ ok: true });
   });
+  app.use("/api", requestLanguageContext);
   app.use("/api", safetyRouter);
   return app;
 }
@@ -128,6 +130,81 @@ describe("shared safety preflight identity", () => {
       expect(tokenLookup).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    ["en", "en", false],
+    ["en", "es", false],
+    ["es", "en", true],
+    ["es", "es", true],
+    ["auto", "es", true],
+    ["auto", "en", false],
+  ] as const)(
+    "preserves safety enforcement with preference %s and request language %s",
+    async (preference, language, expectSpanish) => {
+      tokenLookup.mockResolvedValue({
+        ...user,
+        preferredLanguage: preference,
+      } as any);
+
+      const assessment = {
+        result: "BLOCKED",
+        blockedTerms: ["shrimp"],
+        blockedCategories: ["shellfish"],
+        ambiguousTerms: [],
+        message: "Original English allergy warning",
+        reasonCode: "allergy:shellfish",
+        enforcementLevel: "hard_block",
+        overrideAllowed: false,
+        requestedFood: "shrimp",
+      } as const;
+
+      safetyCheck.mockResolvedValue(assessment as any);
+
+      const response = await request(makeApp())
+        .post("/api/safety-check")
+        .set("x-auth-token", "valid-native-token")
+        .set("x-mpm-ui-language", language)
+        .send({ input: "shrimp" })
+        .expect(200);
+
+      expect(response.body.message).toBe(
+        expectSpanish
+          ? 'Alerta de seguridad: tu solicitud incluye "shrimp", que entra en conflicto con tu restricción de Mariscos. Por tu seguridad, no se puede generar esta comida.'
+          : assessment.message
+      );
+
+      expect(response.body).toMatchObject({
+        result: assessment.result,
+        blockedTerms: assessment.blockedTerms,
+        blockedCategories: assessment.blockedCategories,
+        reasonCode: assessment.reasonCode,
+        enforcementLevel: assessment.enforcementLevel,
+        overrideAllowed: false,
+        requestedFood: assessment.requestedFood,
+      });
+
+      expect(assessment.message).toBe("Original English allergy warning");
+      expect(guestCheck).not.toHaveBeenCalled();
+    }
+  );
+
+  it("localizes guest allergy warnings without changing the hard block", async () => {
+    const response = await request(makeApp())
+      .post("/api/safety-check")
+      .set("x-mpm-ui-language", "es")
+      .send({
+        input: "shrimp gumbo",
+        guestAllergies: ["shellfish"],
+      })
+      .expect(200);
+
+    expect(response.body.message).toContain("Alerta de seguridad");
+    expect(response.body.message).toContain("Mariscos");
+    expect(response.body.result).toBe("BLOCKED");
+    expect(response.body.blockedTerms).toEqual(["shrimp"]);
+    expect(response.body.blockedCategories).toEqual(["shellfish"]);
+    expect(safetyCheck).not.toHaveBeenCalled();
+  });
 
   it("uses a valid native bearer when no session exists", async () => {
     tokenLookup.mockResolvedValue(user as any);

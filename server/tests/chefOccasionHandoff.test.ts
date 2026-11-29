@@ -233,7 +233,7 @@ describe("Development context versus immediate activity (mocked judgment)", () =
     expect(result.presentation?.navigation).toMatchObject({ state: "recommendation_pending", destinationId: id });
     expect(result.presentation?.destinationId).toBeUndefined();
     expect(result.todayPlan.items).toEqual([]);
-    expect(request.messages[0].content).toContain("Broader circumstances provide context, but the immediate activity");
+    expect(request.messages[0].content).toContain("identify the immediate intended outcome rather than routing from food words or circumstances alone");
   });
 
   it("preserves one useful activity clarification without treating a cruise mention as consent", async () => {

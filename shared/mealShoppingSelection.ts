@@ -86,7 +86,8 @@ export function selectionForRecipe(
 ): { selection?: ShoppingSelection; reason?: string } {
   if (!recipe) return { reason: "A finalized recipe is required." };
   const id = recipe.shoppingSelectionId || recipe.shoppingOriginId || recipe.id || recipe.mealId;
-  const recipeYield = Number(recipe.shoppingRecipeYield ?? recipe.recipeYield ?? recipe.servings ?? options.recipeYield);
+  const recipeYield = Number(recipe.shoppingRecipeYield ?? recipe.recipeYield ?? recipe.servings
+    ?? recipe.recipeServings ?? recipe.servingCount ?? recipe.totalSlices ?? options.recipeYield);
   const shoppingServings = Number(options.shoppingServings ?? recipe.shoppingServings ?? recipeYield);
   if (!id) return { reason: "This recipe needs a saved, stable recipe identity before Shopping." };
   if (!Number.isFinite(recipeYield) || recipeYield <= 0) return { reason: "Confirm this recipe's original yield before Shopping." };

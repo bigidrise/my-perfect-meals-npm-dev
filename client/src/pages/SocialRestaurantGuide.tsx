@@ -1,3 +1,4 @@
+import { getSafetyDietDisplay } from "@/lib/safetyDietDisplay";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { isCustomerLanguage } from "@/i18n/languagePreference";
@@ -1094,8 +1095,12 @@ export default function RestaurantGuidePage() {
                     }}
                     alignedActionLabel={
                       safetyAlert.reasonCode?.startsWith("dietary_identity:")
-                        ? `Use My ${safetyAlert.reasonCode.slice("dietary_identity:".length).replace(/^./, (letter) => letter.toUpperCase())} Plan`
-                        : "Use My Saved Preference"
+                        ? t("safetyGuard.useDietPlan", {
+                            diet: getSafetyDietDisplay(
+                              safetyAlert.reasonCode.slice("dietary_identity:".length), t
+                            ),
+                          })
+                        : t("safetyGuard.useSavedPreference")
                     }
                     onContinueAnyway={handleContinueWithRequest}
                     continuingAnyway={continuingWithRequest || safetyChecking}

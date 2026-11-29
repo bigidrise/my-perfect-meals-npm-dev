@@ -151,7 +151,7 @@ describe("Development-only drink suitability contracts (not live model judgment)
   // each scenario. They do NOT claim a mock can evaluate semantic selection.
   it.each([
     ["I want a strawberry protein shake.", "beverage_creator", "purpose", "ordinary beverage recipes"],
-    ["I'm tired of drinking the same smoothies.", "beverage_creator", "suitableNeeds", "variety"],
+    ["I'm tired of drinking the same smoothies.", "beverage_creator", "suitableNeeds", "Prefer Beverage Creator for ordinary drinks"],
     ["I want a sugar-free iced coffee.", "beverage_creator", "safetyBoundaries", "do not guarantee sugar-free"],
     ["I'm nauseous and struggling to eat.", "beverage_creator", "deferWhen", "difficulty eating or drinking"],
     ["I'm pregnant and having trouble drinking enough fluids.", "hydration_center", "safetyBoundaries", "pregnancy-specific"],
@@ -159,7 +159,7 @@ describe("Development-only drink suitability contracts (not live model judgment)
     ["I need help staying hydrated during long workouts.", "hydration_center", "offerWhen", "initial fit"],
     ["I want a post-workout recovery shake.", "athlete_beverage_creator", "offerWhen", "without a detour"],
     ["I'm sick and having trouble keeping fluids down.", "hydration_center", "safetyBoundaries", "Necessary care is never delayed"],
-    ["I just want something different to drink with dinner.", "beverage_creator", "informationNeeded", "ordering or buying"],
+    ["I just want something different to drink with dinner.", "beverage_creator", "informationNeeded", "existing menu ordering or product discovery"],
   ])("supplies grounded contrasting guidance for %s", async (userMessage, id, field, evidence) => {
     const { create, wire } = await turn({}, { userMessage });
     expect(wire.latestMemberMessage).toBe(userMessage);

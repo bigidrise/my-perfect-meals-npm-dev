@@ -1,4 +1,5 @@
 import { Activity } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { PillButton } from "@/components/ui/pill-button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,18 +29,6 @@ function classifyGlucose(valueMgdl: number, ageMinutes: number): GlucoseState {
   return "high-risk";
 }
 
-function getStateLabel(state: GlucoseState): string {
-  switch (state) {
-    case "low": return "Low";
-    case "low-normal": return "Low-Normal";
-    case "in-range": return "In Range";
-    case "elevated": return "Elevated";
-    case "high-risk": return "High";
-    case "stale": return "Stale";
-    case "none": return "No Reading";
-  }
-}
-
 function getStateColor(state: GlucoseState): string {
   switch (state) {
     case "low": return "text-rose-400";
@@ -57,6 +46,7 @@ export function GlucoseGuardToggle({
   disabled = false,
   className = "",
 }: GlucoseGuardToggleProps) {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const userId = user?.id?.toString();
@@ -91,9 +81,9 @@ export function GlucoseGuardToggle({
         <div className="flex items-center gap-1.5">
           <Activity className="w-3.5 h-3.5 text-amber-400" />
           <span className="text-xs text-white/70 font-medium">
-            Glucose Guard <span className="text-white/50">—</span>{" "}
+            {t("glucoseGuard.title")} <span className="text-white/50">—</span>{" "}
             <span className={getStateColor(state)}>
-              {bgl ? `${bgl} mg/dL` : "Log Reading"}
+              {bgl ? `${bgl} mg/dL` : t("glucoseGuard.logReading")}
             </span>
           </span>
         </div>
@@ -103,15 +93,17 @@ export function GlucoseGuardToggle({
           onClick={handleClick}
           active={isActive}
           variant="amber"
-          aria-label={isActive ? `Glucose Guard Active: ${getStateLabel(state)}` : "Log glucose reading"}
+          aria-label={isActive ? t("glucoseGuard.activeAria", { state: t(`glucoseGuard.states.${state}`) }) : t("glucoseGuard.logReadingAria")}
         >
-          {isActive ? getStateLabel(state) : "Log"}
+          {isActive ? t(`glucoseGuard.states.${state}`) : t("glucoseGuard.log")}
         </PillButton>
       </div>
       
       {isActive && ageMinutes > 0 && (
         <div className="text-[10px] text-white/40 mt-0.5 ml-5">
-          Logged {ageMinutes < 60 ? `${ageMinutes}m` : `${Math.floor(ageMinutes / 60)}h ${ageMinutes % 60}m`} ago
+          {ageMinutes < 60
+            ? t("glucoseGuard.loggedMinutesAgo", { minutes: ageMinutes })
+            : t("glucoseGuard.loggedHoursAgo", { hours: Math.floor(ageMinutes / 60), minutes: ageMinutes % 60 })}
         </div>
       )}
     </div>

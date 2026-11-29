@@ -1657,3 +1657,17 @@ mtime_ms = 1795489298922
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/b5c4b85c-ef19-4e4a-8489-6a000d6c71ad/370a7ad6-b3b4-498b-947b-4233719aaf2b"
 storage_version_token = "1795489312956335"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "kIUEONeDCB7-A0CTefR3c"
+uri = "file://generated-artifacts/shopping-discovery-investigation.html"
+type = "html"
+title = "Shopping discovery investigation — verification pending"
+description = "Full root-cause report, source changes, history, test results, live results by ingredient, timing, and remaining sign-in blocker."
+logical_id = "88e37eda-0a4d-4be0-96b9-78924e75024f"
+content_hash = "sha256:3ca97fdf7d86eb7d3c2684f86abdae6352a836e61ac537024b063fe8f9f6649d"
+size = 20972
+mtime_ms = 1795930476330
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/88e37eda-0a4d-4be0-96b9-78924e75024f/39e55717-c584-4a79-86c7-01cdfae40ea0"
+storage_version_token = "1795930495938604"
+content_type = "text/html"

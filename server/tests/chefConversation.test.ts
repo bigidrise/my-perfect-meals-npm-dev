@@ -1173,12 +1173,15 @@ test.each(["recommendation", "direct_request", "confirmed"])(
     });
 
     reply("Open Fridge Rescue now.", "fridge_rescue",
-      { ...unknown, activity: "use_existing_food", explicitFeatureId: "fridge_rescue" }, {
+      { ...unknown, activity: "use_ingredients", explicitFeatureId: "fridge_rescue" }, {
         navigationIntent,
         memberNeed: "navigation",
         responsePurpose: navigationIntent === "recommendation" ? "feature_only_offer" : "handoff",
         conversationMessage: null,
       });
+
+    // Prevent the legacy reply helper from seeding pending authorization.
+    (db.execute as jest.Mock).mockResolvedValue({ rows: [{ id: "fixture-row" }] });
 
     const result = await run("I want to eat at home.");
     expect(mockCreate).toHaveBeenCalledTimes(2);
@@ -1188,6 +1191,59 @@ test.each(["recommendation", "direct_request", "confirmed"])(
     expect(result.todayPlan.items).toEqual([]);
   }
 );
+
+
+test.each([
+  ["I want to eat.", "Would you like to use My Perfect Menu?", "Are you eating at home or going out to eat?"],
+  ["Quiero comer.", "¿Quieres abrir My Perfect Menu?", "¿Vas a comer en casa o fuera?"],
+])("recovers a premature recommendation without navigation: %s", async (request, rejected, recovered) => {
+  reply(rejected, "my_perfect_menu", unknown, {
+    navigationIntent: "recommendation",
+    memberNeed: "feature_help",
+    responsePurpose: "feature_only_offer",
+    conversationMessage: null,
+    handoffMessage: null,
+  });
+
+  reply(recovered, null, unknown, {
+    navigationIntent: "none",
+    conciergeDecision: null,
+    memberNeed: "feature_help",
+    responsePurpose: "clarify",
+    conversationMessage: null,
+    recommendationMessage: null,
+    handoffMessage: null,
+  });
+
+  const result = await run(request);
+  expect(mockCreate).toHaveBeenCalledTimes(2);
+  expect(mockCreate.mock.calls[1][0].messages[0].content).toContain("CORRECTIVE RESPONSE");
+  expect(mockCreate.mock.calls[1][0].messages[1].content)
+    .toBe(mockCreate.mock.calls[0][0].messages[1].content);
+  expect(result.presentation?.message).toBe(recovered);
+  expect(result.presentation?.destinationId).toBeUndefined();
+  expect(result.presentation?.navigation).toBeUndefined();
+  expect(result.todayPlan.items).toEqual([]);
+});
+
+test("repeated premature recommendations cannot trigger unlimited recovery", async () => {
+  for (let i = 0; i < 2; i++) {
+    reply("Would you like to use My Perfect Menu?", "my_perfect_menu", unknown, {
+      navigationIntent: "recommendation",
+      memberNeed: "feature_help",
+      responsePurpose: "feature_only_offer",
+      conversationMessage: null,
+      handoffMessage: null,
+    });
+  }
+
+  const result = await run("I want to eat.");
+  expect(mockCreate).toHaveBeenCalledTimes(2);
+  expect(result.meta.concierge?.rendering).toBe("retry");
+  expect(result.presentation?.destinationId).toBeUndefined();
+  expect(result.presentation?.navigation).toBeUndefined();
+  expect(result.todayPlan.items).toEqual([]);
+});
 
 test("corrective generation stops after one unsuccessful recovery", async () => {
   const ordinary = {

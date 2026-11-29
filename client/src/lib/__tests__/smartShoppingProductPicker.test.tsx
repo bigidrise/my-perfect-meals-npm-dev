@@ -19,7 +19,11 @@ jest.mock("@/components/shopping/RecommendedProductActions", () => ({
   default: jest.fn(({ label }) => <button>{label || "Coach Save recommendation"}</button>),
 }));
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key === "common.cancel" ? "Cancel" : key === "common.tryAgain" ? "Try again" : key }),
+  useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => {
+    const text = key === "common.cancel" ? "Cancel" : key === "common.tryAgain" ? "Try again" : key;
+    return text.replace(/\{\{(\w+)\}\}/g, (match, name) =>
+      options?.[name] === undefined ? match : String(options[name]));
+  } }),
 }));
 jest.mock("@/components/ui/universal-modal", () => ({
   PickerModal: ({ open, title, description, children, footer }: any) => open

@@ -1,6 +1,7 @@
 import type { ProductEvidenceAdapter, SourceProductRecord } from "./productEvidenceAdapters";
 import { canonicalGtin } from "./productEvidenceAdapters";
-import { lookupOpenFoodFactsByBarcode, offEvidenceForExactUsdaProduct } from "./openFoodFactsLookup";
+import { lookupOpenFoodFactsByBarcode, offEvidenceForExactUsdaProduct, normalizeOffIdentityText } from "./openFoodFactsLookup";
+import { catalogProviderFetch, catalogFailureKind } from "./catalogProviderFetch";
 
 interface UsdaSearchFood {
   fdcId: number;
@@ -34,7 +35,7 @@ export const USDA_NUTRIENT_FIELDS: Record<number, { target: string; unit: string
 const NUTRIENTS = USDA_NUTRIENT_FIELDS;
 
 /** USDA DEMO_KEY is public and rate-limited; this provider is Development-only. */
-export function createUsdaBrandedAdapter(fetcher: typeof fetch = fetch): ProductEvidenceAdapter {
+export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProviderFetch): ProductEvidenceAdapter {
   const records = new Map<string, SourceProductRecord>();
   const cache = new Map<string, { expiresAt: number; foods: UsdaSearchFood[] }>();
   let detailsRateLimited = false;
@@ -52,7 +53,7 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = fetch): Product
       let foods = cache.get(cacheKey);
       if (!foods || foods.expiresAt < Date.now()) {
         const url = new URL("https://api.nal.usda.gov/fdc/v1/foods/search");
-        url.searchParams.set("api_key", "DEMO_KEY");
+        url.searchParams.set("api_key", process.env.USDA_FDC_API_KEY || "DEMO_KEY");
         url.searchParams.set("query", category);
         url.searchParams.set("dataType", "Branded");
         url.searchParams.set("pageSize", String(Math.min(limit, 12)));
@@ -69,6 +70,12 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = fetch): Product
       const retrievedAt = new Date().toISOString();
       const references = foods.foods.filter((food) =>
         Number.isInteger(food.fdcId) && food.fdcId > 0 &&
+        // USDA sometimes calls yogurt-coated fruit simply "GREEK YOGURT".
+        // Its source category distinguishes that snack from a yogurt product.
+        (!/\b(yogurt|yoghurt)\b/i.test(intent.requestedFood) ||
+          !/popcorn|snacks|candy|confection|chocolate/i.test(food.foodCategory ?? "")) &&
+        (!/\bcanned tuna\b/i.test(intent.requestedFood) || !food.foodCategory ||
+          /canned tuna/i.test(food.foodCategory)) &&
         (intent.purpose !== "drink" ||
           !/\bmilk\b/i.test(intent.requestedFood) ||
           /milk|dairy alternative|plant.based dairy/i.test(food.foodCategory ?? ""))).map((food) => {
@@ -139,7 +146,7 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = fetch): Product
       if (!detailsRateLimited) {
         try {
           const url = new URL(`https://api.nal.usda.gov/fdc/v1/food/${encodeURIComponent(reference.sourceRecordId)}`);
-          url.searchParams.set("api_key", "DEMO_KEY");
+          url.searchParams.set("api_key", process.env.USDA_FDC_API_KEY || "DEMO_KEY");
           const response = await fetcher(url, {
             headers: { Accept: "application/json" }, signal: AbortSignal.timeout(7000),
           });
@@ -147,10 +154,15 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = fetch): Product
           if (!response.ok) throw new Error(`USDA detail ${response.status}`);
           const detail = await response.json() as {
             fdcId?: number; gtinUpc?: string; ingredients?: string;
+            description?: string; brandName?: string; brandOwner?: string; marketCountry?: string;
             foodNutrients?: { nutrient?: { id?: number; name?: string; unitName?: string }; amount?: number }[];
           };
           if (String(detail.fdcId) !== reference.sourceRecordId ||
-              canonicalGtin(detail.gtinUpc ?? "") !== canonicalGtin(initial.barcode ?? "")) {
+              canonicalGtin(detail.gtinUpc ?? "") !== canonicalGtin(initial.barcode ?? "") ||
+              detail.description && normalizeOffIdentityText(detail.description) !== normalizeOffIdentityText(initial.name) ||
+              (detail.brandName || detail.brandOwner) &&
+                normalizeOffIdentityText(detail.brandName || detail.brandOwner || "") !== normalizeOffIdentityText(initial.brand) ||
+              detail.marketCountry && detail.marketCountry !== initial.market) {
             research.push({ source: "usda_branded", result: "identity_mismatch", phase: "detail" });
           } else {
             const detailedFacts: SourceProductRecord["facts"][number][] = [];
@@ -174,6 +186,14 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = fetch): Product
             // the exact detail facts for each kind when present.
             record = {
               ...record,
+              // A current exact USDA read can establish identity freshness on
+              // its own only when every identity field agrees. This does NOT
+              // date the formulation or clear missing allergy/clinical facts.
+              ...(detail.description && (detail.brandName || detail.brandOwner) &&
+                detail.marketCountry === "United States" &&
+                normalizeOffIdentityText(detail.description) === normalizeOffIdentityText(initial.name) &&
+                normalizeOffIdentityText(detail.brandName || detail.brandOwner || "") === normalizeOffIdentityText(initial.brand)
+                ? { identityObservedAt: new Date().toISOString() } : {}),
               facts: [
                 ...initial.facts.filter((fact) =>
                   fact.kind !== "ingredients" || !detailedFacts.some((d) => d.kind === "ingredients"))
@@ -184,16 +204,17 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = fetch): Product
             };
             research.push({ source: "usda_branded", result: "matched", phase: "detail" });
           }
-        } catch {
-          research.push({ source: "usda_branded", result: "unavailable", phase: "detail" });
+        } catch (error) {
+          research.push({ source: "usda_branded", result: "unavailable", phase: "detail", failureKind: catalogFailureKind(error) });
         }
       } else {
-        research.push({ source: "usda_branded", result: "unavailable", phase: "detail" });
+        research.push({ source: "usda_branded", result: "unavailable", phase: "detail", failureKind: "rate_limited" });
       }
       if (record.barcode) {
         const off = await lookupOpenFoodFactsByBarcode(record.barcode, fetcher);
         const supplement = offEvidenceForExactUsdaProduct(off, record, new Date().toISOString());
-        research.push({ source: "open_food_facts", result: supplement.result, phase: "barcode_lookup" });
+        research.push({ source: "open_food_facts", result: supplement.result, phase: "barcode_lookup",
+          ...(off.failureKind ? { failureKind: off.failureKind } : {}) });
         if (supplement.result === "matched") {
           record = {
             ...record,

@@ -6,8 +6,8 @@
       "proposedKey": "academylandingpage.clinical_deep_dives",
       "text": "Clinical Deep Dives",
       "disposition": "retired",
-      "sourceSha256": "9f8efb97144168360374bb3496de0e9ed0168b0d41143b8b25c4862858b86e96",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement.",
+      "sourceSha256": "130db594af14c58ef48dff94a8195244408f8330800f95550b0e28f65d98dadd",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -15,8 +15,8 @@
       "proposedKey": "academylandingpage.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "9f8efb97144168360374bb3496de0e9ed0168b0d41143b8b25c4862858b86e96",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement.",
+      "sourceSha256": "130db594af14c58ef48dff94a8195244408f8330800f95550b0e28f65d98dadd",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -24,8 +24,8 @@
       "proposedKey": "academylandingpage.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "9f8efb97144168360374bb3496de0e9ed0168b0d41143b8b25c4862858b86e96",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement.",
+      "sourceSha256": "130db594af14c58ef48dff94a8195244408f8330800f95550b0e28f65d98dadd",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -33,8 +33,8 @@
       "proposedKey": "academyhome.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "78d51b92575422d6affc8d6c7127cdd017f2c142e5f45b83678ada0ade5e4582",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement.",
+      "sourceSha256": "a5f30006a479632e1db801b5255f228e5dc58257ee3522e34ce4367c0cd55e4b",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -42,8 +42,8 @@
       "proposedKey": "academyhome.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "78d51b92575422d6affc8d6c7127cdd017f2c142e5f45b83678ada0ade5e4582",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement.",
+      "sourceSha256": "a5f30006a479632e1db801b5255f228e5dc58257ee3522e34ce4367c0cd55e4b",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {

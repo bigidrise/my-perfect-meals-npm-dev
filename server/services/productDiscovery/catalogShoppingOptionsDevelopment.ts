@@ -1,6 +1,8 @@
 import type { ShoppingIngredientRequest } from "../../../shared/shoppingProductSelection";
 import type { ShoppingRecommendationVerification } from "../../../shared/shoppingRecommendationVerification";
 import { findProductDevelopment } from "./findProductDevelopment";
+import { shoppingDiscoveryOutcome, shoppingDiscoveryNotice } from "./shoppingDiscoveryOutcome";
+import { catalogProviderTransport } from "./catalogProviderFetch";
 
 type DiscoveryOptions = Pick<NonNullable<Parameters<typeof findProductDevelopment>[2]>,
   "sources" | "adapter" | "fallbackAdapter">;
@@ -9,6 +11,7 @@ type DiscoveryOptions = Pick<NonNullable<Parameters<typeof findProductDevelopmen
 export async function catalogShoppingOptionsDevelopment(
   userId: string, ingredient: ShoppingIngredientRequest, options?: DiscoveryOptions,
 ) {
+  const started = performance.now();
   const result = await findProductDevelopment(userId, ingredient.originalName, {
     ...options, shoppingIngredient: ingredient, catalogFirstShopping: true,
   });
@@ -48,15 +51,29 @@ export async function catalogShoppingOptionsDevelopment(
       catalogProductKey: match.productKey, reference: match.shoppingReference,
       reason: "Product details not fully verified.",
     });
+  const lookupOutcome = shoppingDiscoveryOutcome({
+    ...result, eligible: recommendationChecks.filter(check => check.status === "eligible").length,
+    reviewOnly: recommendationChecks.filter(check => check.status === "review_only").length,
+  });
+  // Counts and fixed categories only: no query, account, requirements, evidence,
+  // token-bearing URL, product identity or private health context.
+  console.info("[ShoppingProductDiscovery]", JSON.stringify({
+    outcome: lookupOutcome, durationMs: Math.round(performance.now() - started),
+    ...result.discoveryDiagnostics,
+    failures: result.providerFailures?.map(failure => ({
+      source: failure.source, stage: failure.stage, kind: failure.kind,
+    })),
+    cache: { ...catalogProviderTransport.stats },
+    eligible: recommendationChecks.filter(check => check.status === "eligible").length,
+    reviewOnly: recommendationChecks.filter(check => check.status === "review_only").length,
+  }));
   return {
-    ...result, catalogMatches, recommendations, recommendationChecks,
+    ...result, catalogMatches, recommendations, recommendationChecks, lookupOutcome,
     recommendationCount: recommendations.length,
     recommendationContext: {
       query: ingredient.originalName, verdictLevel: "caution",
       educationalFooter: "Catalog information is not medical approval. Check the current package label.",
     },
-    recommendationNotice: recommendations.length ? "" : result.catalogSearchAvailable
-      ? "No identifiable product with a supported shopping action was found. Your ingredient and saved choice are unchanged."
-      : "The product catalog is temporarily unavailable. Your ingredient and saved choice are unchanged.",
+    recommendationNotice: shoppingDiscoveryNotice[lookupOutcome],
   };
 }

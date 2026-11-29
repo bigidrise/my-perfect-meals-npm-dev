@@ -8,6 +8,7 @@ import { useLocation } from "wouter";
 import { sendSavedMealToShopping } from "@/lib/savedMealShopping";
 import { shoppingMetadataEnabled } from "@/lib/shoppingMetadataGate";
 import { useToast } from "@/hooks/use-toast";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 
 export default function MealShoppingAction({ recipe, source, options, addAndView = false }: {
   recipe: any; source: string;
@@ -15,14 +16,21 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
   addAndView?: boolean;
 }) {
   const transfer = useMealShopping();
+  const { t } = useConsumerCopy();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
   const savedSignature = useRef("");
-  const canonical = canonicalShoppingRecipe(recipe, options?.recipeYield);
-  const { selection, reason } = selectionForRecipe(canonical, source, options);
+  const [yieldDraft, setYieldDraft] = useState("");
+  const [confirmedYield, setConfirmedYield] = useState<{ identity: string; value: number } | null>(null);
+  const recipeIdentity = String(recipe?.shoppingSelectionId || recipe?.shoppingOriginId || recipe?.id || recipe?.mealId || "");
+  const yieldOptions = confirmedYield?.identity === recipeIdentity
+    ? { ...options, recipeYield: confirmedYield.value } : options;
+  const canonical = canonicalShoppingRecipe(recipe, yieldOptions?.recipeYield);
+  const { selection, reason } = selectionForRecipe(canonical, source, yieldOptions);
+  const needsYield = reason === "Confirm this recipe's original yield before Shopping.";
   const signature = stableShoppingJson(selection);
   const lastSent = useRef("");
   const lastResultCurrent = lastSent.current === signature;
@@ -47,9 +55,9 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
         alreadyAdded = (await sendSavedMealToShopping(selection, shoppingMetadataEnabled)).alreadyAdded;
       }
       savedSignature.current = signature;
-      toast({ title: alreadyAdded ? "Already on Shopping List" : "Saved to Shopping List",
-        description: alreadyAdded ? `${selection.recipeName} is already included; quantities were not added again.`
-          : `${selection.recipeName} ingredients were added.` });
+      toast({ title: t(alreadyAdded ? "Already on Shopping List" : "Saved to Shopping List"),
+        description: alreadyAdded ? t("{{recipe}} is already included; quantities were not added again.", { recipe: selection.recipeName })
+          : t("{{recipe}} ingredients were added.", { recipe: selection.recipeName }) });
       setLocation("/shopping-list-v2?from=saved-meals");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Shopping was not saved. Please try again.");
@@ -59,14 +67,30 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
   }
   return <div data-meal-action="shopping" className="min-w-0">
     <Button type="button" className="w-full min-h-[44px]" disabled={pending || !available || !selection || addAndView && savedSignature.current === signature}
-      aria-label={`${label}: ${recipe?.name || recipe?.recipeName || recipe?.title || "recipe"}`}
-      title={reason || availabilityReason}
+      aria-label={`${t(label)}: ${recipe?.name || recipe?.recipeName || recipe?.title || t("recipe")}`}
+      title={reason || availabilityReason ? t(reason || availabilityReason!) : undefined}
       onClick={onShopping}>
-      <ShoppingCart className="h-4 w-4 mr-1 shrink-0" />{label}
+      <ShoppingCart className="h-4 w-4 mr-1 shrink-0" />{t(label)}
     </Button>
+    {addAndView && needsYield && <form className="mt-2 space-y-2" onSubmit={event => {
+      event.preventDefault();
+      const value = Number(yieldDraft);
+      if (recipeIdentity && Number.isFinite(value) && value > 0 && value <= 10000) {
+        setConfirmedYield({ identity: recipeIdentity, value });
+      }
+    }}>
+      <label className="block text-xs text-white/80">
+        {t("How many servings does the original recipe make?")}
+        <input type="number" min="0.01" max="10000" step="any" required value={yieldDraft}
+          onChange={event => setYieldDraft(event.target.value)}
+          className="mt-1 w-full rounded border border-white/25 bg-black/30 px-3 py-2 text-white" />
+      </label>
+      <p className="text-xs text-white/70">{t("Confirm the original recipe yield. Shopping will use the listed ingredient amounts unchanged.")}</p>
+      <Button type="submit" variant="outline" className="min-h-11 w-full">{t("Confirm recipe yield")}</Button>
+    </form>}
     {(reason || error || !available && transfer.checked && availabilityReason || lastResultCurrent && transfer.message) &&
       <p role="status" className="mt-1 text-xs text-white/70 break-words">
-        {reason || error || !available && availabilityReason || (lastResultCurrent ? transfer.message : "")}
+        {t(reason || error || !available && availabilityReason || (lastResultCurrent ? transfer.message : "") || "")}
       </p>}
   </div>;
 }
