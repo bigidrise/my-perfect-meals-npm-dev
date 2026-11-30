@@ -1527,7 +1527,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
 function isCravingDessert(input: string): boolean {
   // Note: "sweet" and broad flavor words are intentionally excluded — they match savory dishes
   // (e.g. "sweet and savory Huli Huli Chicken"). Only actual dessert dish names trigger this.
-  const dessertTerms = /cheesecake|cake|cookie|brownie|tart|pie|pudding|mousse|parfait|custard|ice.?cream|gelato|sorbet|frozen.?yogurt|froyo|fudge|truffle|macaron|crepe|waffle|muffin|donut|sundae|tiramisu|cannoli|panna.?cotta|cobbler|crisp|bread.?pudding|eclair|profiterole|\bdessert\b|chocolate.*(cake|cookie|mousse|brownie)|vanilla.*(cake|pudding|custard)|caramel.*(cake|flan|tart)|strawberry.*cake|lemon.*bar|banana.*bread/i;
+  const dessertTerms = /cheesecake|cake|cookie|brownie|\btarts?\b|\bpies?\b|pudding|mousse|parfait|custard|ice.?cream|gelato|sorbet|frozen.?yogurt|froyo|fudge|truffle|macaron|crepe|waffle|muffin|donut|sundae|tiramisu|cannoli|panna.?cotta|cobbler|crisp|bread.?pudding|eclair|profiterole|\bdessert\b|chocolate.*(cake|cookie|mousse|brownie)|vanilla.*(cake|pudding|custard)|caramel.*(cake|flan|tart)|strawberry.*cake|lemon.*bar|banana.*bread/i;
   return dessertTerms.test(input);
 }
 
@@ -1558,7 +1558,11 @@ function extractDishFamily(input: string): string {
   // Key dish-type nouns to lock onto
   const dishNouns = ['cheesecake','cake','pie','tart','brownie','cookie','pudding','mousse','parfait','smoothie','shake','bowl','soup','salad','sandwich','wrap','steak','burger','pasta','pizza','taco','burrito','curry','stir-fry','risotto','omelette','pancake','waffle','muffin','scone','crepe','ice cream','gelato','frozen yogurt','froyo'];
   for (const noun of dishNouns) {
-    if (input.toLowerCase().includes(noun)) return noun;
+    // Photo descriptions contain prose such as "a nutritious start to your
+    // day". Substrings turned that taco request into a mandatory "tart",
+    // rejecting every correctly generated taco. Match food words, not pieces
+    // of unrelated words; retain the existing noun priority and plurals.
+    if (new RegExp(`\\b${noun}(?:s|es)?\\b`, "i").test(input)) return noun;
   }
   // fallback: last meaningful word
   return words[words.length - 1] || input;
@@ -1656,7 +1660,7 @@ export function filterExcludedMealNames(
 // Exported for unit testing — do not use in application code outside this module
 export const __varietyTestables = {
   validateVarietyOption, filterExcludedMealNames, normalizeForExclusion,
-  extractDishFamily, buildVarietyPrompt, buildRecipeVarietyPrompt, buildCuisineGroundingBlock,
+  extractDishFamily, inferCravingCategory, buildVarietyPrompt, buildRecipeVarietyPrompt, buildCuisineGroundingBlock,
 };
 
 // ── Kosher category intent detection ─────────────────────────────────────────

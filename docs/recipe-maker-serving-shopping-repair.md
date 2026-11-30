@@ -101,3 +101,55 @@ Production release**. Required before Production: authorized signed-in end-to-en
 verification on isolated records, responsive card review, native iOS review,
 and the existing release gates. Older unquantified ingredients are not guessed
 or silently accepted; this repair does not regenerate or alter historical meals.
+
+## Follow-up: breakfast taco photo rejected during generation
+
+Both reported Development requests reached the variety engine with two servings.
+Before and after Anti-Inflammatory was switched off, the engine logged
+`category=meal; dish=tart`, then returned zero accepted options and HTTP 422.
+The extracted photo descriptions contained breakfast tacos and the phrase
+“start to your day.” The dish-family extractor used substring matching, so
+`tart` inside `start` won before `taco`. Its existing identity check then required
+the wrong dish family. This failure was upstream of recipe-total formatting.
+Raw provider candidates were not logged, so this establishes a deterministic
+classification defect, not proof that every candidate passed every other check.
+
+Changes:
+- `server/services/unifiedMealPipeline.ts`: match complete dish nouns and their
+  regular plurals, not fragments inside other words; similarly bound tart/pie
+  dessert detection. Keep noun priority, genuine dish identity validation,
+  clinical/allergy/diet validation, retry budgets and provider calls unchanged.
+- `server/tests/craving-creator-dish-identity.test.ts`: add photo-description,
+  plural, category, wrong-dish and vegan rejection regression cases.
+- This existing report records the follow-up without duplicating impact reports.
+
+Verification:
+- 124 tests passed across five suites: dish identity (38), Recipe Maker
+  corrections (34), serving continuity (14), capture/save routing (23), and
+  Try 3 More restoration (15).
+- Tests ran with no database/provider credentials, and mocked storage, database,
+  image and provider boundaries where imported. Capture/save routing is fixture
+  HTTP verification, not a live account or live model generation.
+- Initial new tests required exposing the category helper through the existing
+  test-only exports. One test invocation also included a nonexistent server path
+  for the client Try 3 More suite; that suite was located and run successfully
+  at its actual client path. Neither setup failure was counted as a pass.
+- Production server bundle compiled successfully to temporary output; no
+  published runtime was modified or executed.
+- Full-root TypeScript still reports 103 existing diagnostics (compiler exit 2).
+  Compared with the preceding serving-repair check, the diagnostic multiset
+  is unchanged after removing source positions. No compiler configuration,
+  baseline or acceptance gate was changed; this is not a clean type-check pass.
+- Development restarted using its unchanged safe-start command; health HTTP 200.
+  A narrow mobile screenshot reached the loading splash only, not Recipe Maker.
+  Authenticated live generation, signed-in click-through, responsive recipe
+  review and native iOS remain unverified.
+
+Platform assessment from the preceding table still applies. This follow-up
+changes backend dish classification only: no UI, routes, navigation, settings,
+entitlements, translations, curriculum, notifications, or assistant knowledge
+changed. Clinical/dietary safeguards are applicable and preserved; new negative
+tests exercise existing wrong-dish and vegan rejection. Safe-area and scroll
+ownership are unchanged. Production readiness remains **not approved** pending
+the existing live verification and release gates. No account settings or saved
+recipes were changed, and no additional AI calls were introduced.
