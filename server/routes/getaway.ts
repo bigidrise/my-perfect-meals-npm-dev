@@ -340,7 +340,7 @@ Based on where this person is right now, give them their best food guidance.`;
           ...(reliable ? { preparationEvidence: "unknown" as const } : {}),
         };
         const rawScan = scanGeneratedOutput(candidate, protocolEnvelope, { generatorName: "getaway_coach" });
-        const dining = reliable ? getawayDiningScan(rawScan, protocolEnvelope.personalAntiInflammatorySupport === true)
+        const dining = reliable ? getawayDiningScan(rawScan, (protocolEnvelope.antiInflammatoryAuthorityActive ?? protocolEnvelope.personalAntiInflammatorySupport) === true)
           : { scan: rawScan, cautions: [] };
         const protocolScan = dining.scan;
         if (reliable) {

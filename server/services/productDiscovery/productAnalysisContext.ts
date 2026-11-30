@@ -10,7 +10,7 @@ export function activeProductProtocols(envelope: UserProtocolEnvelope): Set<stri
     normalizeClinicalProtocols([...envelope.medicalHardLimits, ...envelope.medicalOptimization]);
   return new Set([...ids,
     ...(envelope.hasDiabetes ? ["diabetes"] : []),
-    ...(envelope.personalAntiInflammatorySupport ? ["anti-inflammatory"] : []),
+    ...((envelope.antiInflammatoryAuthorityActive ?? envelope.personalAntiInflammatorySupport) ? ["anti-inflammatory"] : []),
     ...(envelope.thyroidSupport ? ["thyroid-support"] : []),
     ...(envelope.hormoneOptimization ? ["hormone-optimization"] : []),
     ...(envelope.performanceNutrition ? ["performance-nutrition"] : []),

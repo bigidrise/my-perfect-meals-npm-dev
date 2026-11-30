@@ -266,7 +266,7 @@ export function validateHumanFoodCandidate(
     });
   }
 
-  for (const message of optionalAntiInflammatoryViolations(candidate, context.safety.personalAntiInflammatorySupport === true)) {
+  for (const message of optionalAntiInflammatoryViolations(candidate, (context.safety.antiInflammatoryAuthorityActive ?? context.safety.personalAntiInflammatorySupport) === true)) {
     add(findings, {
       dimension: "whole_food", outcome: "repairable", code: "anti_inflammatory_support",
       message, assurance: "deterministic",

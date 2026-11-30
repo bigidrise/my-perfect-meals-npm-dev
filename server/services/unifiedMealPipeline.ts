@@ -5743,7 +5743,7 @@ export async function generateMealUnified(
   if (request.userId && result.success) {
     const finalEnvelope = request.protocolEnvelope ??
       await loadGenerationProtocolEnvelope(request.userId, diabetesAttempt);
-    if (finalEnvelope.personalAntiInflammatorySupport) {
+    if (finalEnvelope.antiInflammatoryAuthorityActive ?? finalEnvelope.personalAntiInflammatorySupport) {
       const returned = result.meals?.length ? result.meals : result.meal ? [result.meal] : [];
       const accepted = filterMealsByProtocol(returned, finalEnvelope, {
         generatorName: "optional_anti_inflammatory_final",
