@@ -1,6 +1,5 @@
 import { ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PillButton } from "@/components/ui/pill-button";
 import { useMealShopping } from "@/hooks/useMealShopping";
 import { canonicalShoppingRecipe, shoppingAccount } from "@/lib/mealShoppingApi";
 import { selectionForRecipe, stableShoppingJson } from "@shared/mealShoppingSelection";
@@ -24,14 +23,8 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
   const [error, setError] = useState("");
   const lock = useRef(false);
   const savedSignature = useRef("");
-  const [yieldDraft, setYieldDraft] = useState("");
-  const [confirmedYield, setConfirmedYield] = useState<{ identity: string; value: number } | null>(null);
-  const recipeIdentity = String(recipe?.shoppingSelectionId || recipe?.shoppingOriginId || recipe?.id || recipe?.mealId || "");
-  const yieldOptions = confirmedYield?.identity === recipeIdentity
-    ? { ...options, recipeYield: confirmedYield.value } : options;
-  const canonical = canonicalShoppingRecipe(recipe, yieldOptions?.recipeYield);
-  const { selection, reason } = selectionForRecipe(canonical, source, yieldOptions);
-  const needsYield = reason === "Confirm this recipe's original yield before Shopping.";
+  const canonical = canonicalShoppingRecipe(recipe, options?.recipeYield);
+  const { selection, reason } = selectionForRecipe(canonical, source, { ...options, asListed: addAndView });
   const signature = stableShoppingJson(selection);
   const lastSent = useRef("");
   const lastResultCurrent = lastSent.current === signature;
@@ -73,24 +66,6 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
       onClick={onShopping}>
       <ShoppingCart className="h-4 w-4 mr-1 shrink-0" />{t(label)}
     </Button>
-    {addAndView && needsYield && <form className="mt-2 space-y-2" onSubmit={event => {
-      event.preventDefault();
-      const value = Number(yieldDraft);
-      if (recipeIdentity && Number.isFinite(value) && value > 0 && value <= 10000) {
-        setConfirmedYield({ identity: recipeIdentity, value });
-      }
-    }}>
-      <label className="block text-sm font-medium text-white">
-        {t("How many servings does the original recipe make?")}
-        <input type="number" min="0.01" max="10000" step="any" required value={yieldDraft}
-          onChange={event => setYieldDraft(event.target.value)}
-          className="mt-1 w-full rounded border border-white/25 bg-black/30 px-3 py-2 text-white" />
-      </label>
-      <p className="text-sm text-gray-300">{t("Confirm the original recipe yield. Shopping will use the listed ingredient amounts unchanged.")}</p>
-      <PillButton type="submit" className="!min-h-[44px] w-full whitespace-normal bg-orange-600 border-orange-300 text-sm normal-case tracking-normal text-white">
-        {t("Confirm recipe yield")}
-      </PillButton>
-    </form>}
     {(reason || error || !available && transfer.checked && availabilityReason || lastResultCurrent && transfer.message) &&
       <p role="status" className="mt-2 text-sm text-gray-300 break-words">
         {t(reason || error || !available && availabilityReason || (lastResultCurrent ? transfer.message : "") || "")}

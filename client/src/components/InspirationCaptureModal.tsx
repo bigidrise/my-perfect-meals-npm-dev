@@ -1,4 +1,6 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
+import { recipeMakerCustomization } from "@shared/recipeMakerCustomization";
+import { resolveRecipeYield } from "@shared/recipeServingContract";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
@@ -214,6 +216,15 @@ export default function InspirationCaptureModal({
             ? { ...parsed, mealData: normalizeSingleMeal(parsed.mealData) }
             : parsed;
         setResult(normalizedParsed);
+        const restored = recipeMakerCustomization(normalizedParsed);
+        if (restored.servings !== undefined) setServings(restored.servings);
+        if (restored.healthMode !== undefined) setHealthMode(restored.healthMode);
+        if (restored.proteinPriority !== undefined) setProteinPriority(restored.proteinPriority);
+        if (restored.prepStyle !== undefined) setPrepStyle(restored.prepStyle);
+        if (restored.cuisineOverride !== undefined) {
+          setCuisineOverrideEnabled(Boolean(restored.cuisineOverride));
+          setCuisineOverrideValue(restored.cuisineOverride);
+        }
         setPhase("preview");
         if (Array.isArray(normalizedParsed.options)) {
           hydrateImages(normalizedParsed.options);
@@ -1265,17 +1276,31 @@ export default function InspirationCaptureModal({
                               {opt.description}
                             </p>
                           )}
+                          {resolveRecipeYield(opt) != null && (
+                            <p className="mt-1.5 text-xs leading-snug text-white/80">
+                              {resolveRecipeYield(opt) === 1
+                                ? foodCopy("Total recipe yield: 1 serving")
+                                : foodCopy("Total recipe yield: {{count}} servings", {
+                                    count: resolveRecipeYield(opt),
+                                  })}
+                            </p>
+                          )}
                           {opt.nutrition && (
-                            <div className="flex gap-3 mt-2">
-                              <span className="text-orange-400 text-xs font-bold">
-                                {t("inspiration.calValue", { value: opt.nutrition.calories })}
-                              </span>
-                              <span className="text-white/50 text-xs">
-                                {t("inspiration.proteinValue", { value: opt.nutrition.protein })}
-                              </span>
-                              <span className="text-white/50 text-xs">
-                                {t("inspiration.carbsValue", { value: opt.nutrition.carbs })}
-                              </span>
+                            <div className="mt-1.5">
+                              <p className="text-white/80 text-[11px] leading-snug">
+                                {foodCopy("Whole-recipe nutrition totals")}
+                              </p>
+                              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                                <span className="text-orange-300 text-xs font-bold">
+                                  {t("inspiration.calValue", { value: opt.nutrition.calories })}
+                                </span>
+                                <span className="text-white/80 text-xs">
+                                  {t("inspiration.proteinValue", { value: opt.nutrition.protein })}
+                                </span>
+                                <span className="text-white/80 text-xs">
+                                  {t("inspiration.carbsValue", { value: opt.nutrition.carbs })}
+                                </span>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -1399,27 +1424,41 @@ export default function InspirationCaptureModal({
                     <h3 className="font-bold text-white text-lg leading-tight">
                       {mealData.title || mealData.name}
                     </h3>
+                    {resolveRecipeYield(mealData) != null && (
+                      <p className="text-white/80 text-sm leading-snug">
+                        {resolveRecipeYield(mealData) === 1
+                          ? foodCopy("Total recipe yield: 1 serving")
+                          : foodCopy("Total recipe yield: {{count}} servings", {
+                              count: resolveRecipeYield(mealData),
+                            })}
+                      </p>
+                    )}
                     {mealData.description && (
                       <p className="text-white/70 text-sm leading-relaxed">
                         {mealData.description}
                       </p>
                     )}
                     {mealData.nutrition && (
-                      <div className="grid grid-cols-4 gap-2">
-                        {[
-                          { label: t("inspiration.macroCal"), value: mealData.nutrition.calories },
-                          { label: t("inspiration.macroProtein"), value: `${mealData.nutrition.protein}g` },
-                          { label: t("inspiration.macroCarbs"), value: `${mealData.nutrition.carbs}g` },
-                          { label: t("inspiration.macroFat"), value: `${mealData.nutrition.fat}g` },
-                        ].map((m) => (
-                          <div
-                            key={m.label}
-                            className="bg-black/40 rounded-lg p-2 text-center border border-white/5"
-                          >
-                            <p className="text-orange-400 font-bold text-sm">{m.value}</p>
-                            <p className="text-white/50 text-xs">{m.label}</p>
-                          </div>
-                        ))}
+                      <div>
+                        <p className="mb-2 text-white/80 text-xs leading-snug">
+                          {foodCopy("Whole-recipe nutrition totals")}
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          {[
+                            { label: t("inspiration.macroCal"), value: mealData.nutrition.calories },
+                            { label: t("inspiration.macroProtein"), value: `${mealData.nutrition.protein}g` },
+                            { label: t("inspiration.macroCarbs"), value: `${mealData.nutrition.carbs}g` },
+                            { label: t("inspiration.macroFat"), value: `${mealData.nutrition.fat}g` },
+                          ].map((m) => (
+                            <div
+                              key={m.label}
+                              className="bg-black/40 rounded-lg p-2 text-center border border-white/10"
+                            >
+                              <p className="text-orange-300 font-bold text-sm">{m.value}</p>
+                              <p className="text-white/80 text-xs">{m.label}</p>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                     {mealData.protocolTags?.length > 0 && (

@@ -543,5 +543,9 @@ export const foodWorkflowSpanish: Record<string, string> = {
   "Catalog serving: {{serving}} (not the recipe quantity)": "Porción del catálogo: {{serving}} (no es la cantidad de la receta)",
   "Choose for shopping — label review needed": "Elegir para la compra — requiere revisar la etiqueta",
   "Choose for shopping": "Elegir para la compra",
+  "Total recipe yield: 1 serving": "Rendimiento total de la receta: 1 porción",
+  "Total recipe yield: {{count}} servings": "Rendimiento total de la receta: {{count}} porciones",
+  "Whole-recipe nutrition totals": "Totales nutricionales de toda la receta",
+  "Ingredient amounts for the full recipe": "Cantidades de ingredientes para toda la receta",
   "Could not confirm the complete clear. Some source rows may already be cleared; refresh before retrying.": "No se pudo confirmar que se borrara toda la selección. Es posible que algunos registros de origen ya se hayan borrado; actualiza la lista antes de volver a intentarlo.",
 };

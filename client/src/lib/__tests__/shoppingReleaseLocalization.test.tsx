@@ -48,6 +48,9 @@ const phrases = [
   ["Why Find a Product suggested it · knowledge-based guidance", "Por qué Buscar un producto lo sugirió · orientación basada en conocimientos"],
   ["Shopping", "Compras"],
   ["Confirm recipe yield", "Confirmar rendimiento"],
+  ["Total recipe yield: 1 serving", "Rendimiento total de la receta: 1 porción"],
+  ["Whole-recipe nutrition totals", "Totales nutricionales de toda la receta"],
+  ["Ingredient amounts for the full recipe", "Cantidades de ingredientes para toda la receta"],
   ["How many servings does the original recipe make?", "¿Cuántas porciones rinde la receta original?"],
   ["These are shopping references, not medical approval. Check the package label before you buy.", "Estas son referencias de compra, no una aprobación médica. Revisa la etiqueta del envase antes de comprar."],
   ["No identifiable product with a supported shopping action was found. Your ingredient and saved choice are unchanged.", "No se encontró ningún producto identificable con una opción de compra disponible. Tu ingrediente y tu selección guardada no han cambiado."],
@@ -55,6 +58,10 @@ const phrases = [
 function CopyProbe() {
   const { t } = useConsumerCopy();
   return <>{phrases.map(([english]) => <p key={english}>{t(english)}</p>)}</>;
+}
+function RecipeYieldProbe() {
+  const { t } = useConsumerCopy();
+  return <p>{t("Total recipe yield: {{count}} servings", { count: 3 })}</p>;
 }
 beforeEach(() => { mockLanguage = "en"; mockDevelopmentActions = false; });
 
@@ -67,6 +74,14 @@ test("all eight source-owned connections preserve English and resolve Spanish wi
     expect(screen.getByText(spanish)).toBeInTheDocument();
     expect(screen.queryByText(english)).not.toBeInTheDocument();
   }
+});
+
+test("the recipe serving label interpolates the same authoritative count in English and Spanish", () => {
+  const view = render(<RecipeYieldProbe />);
+  expect(screen.getByText("Total recipe yield: 3 servings")).toBeVisible();
+  mockLanguage = "es";
+  view.rerender(<RecipeYieldProbe />);
+  expect(screen.getByText("Rendimiento total de la receta: 3 porciones")).toBeVisible();
 });
 
 test("Spanish catalog explanation preserves product evidence and the exact selected object", () => {

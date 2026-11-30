@@ -1,0 +1,103 @@
+# Recipe Maker serving and Favorites Shopping repair
+
+## Scope and behavior
+
+- Requested servings are carried as numeric recipe yield, with recipe-total
+  ingredient and nutrition bases. The existing creator scaling is applied once.
+- Recipe Maker previews label yield and whole-recipe nutrition. Favorites show
+  known yield, per-serving nutrition, and full-recipe ingredient amounts.
+- Recipe Maker capture/save snapshots preserve customization and serving data.
+  Save signatures include recipe content/yield so an older Favorite lacking
+  metadata is not silently returned in place of a newly generated recipe.
+- Reopening persisted results restores servings, adaptation, protein, preparation,
+  and cuisine choices for subsequent requests.
+- Removed the extra serving-count input and confirmation button from Shopping.
+  Historical saved recipes can use the explicit `as_listed` transfer basis,
+  which stores no invented yield and applies no scaling. Unknown ingredient
+  quantities remain blocked; explicit scaling still requires a known yield.
+- Existing structured-transfer activation, aggregate-endpoint fallback,
+  acknowledgements, ownership, receipts, rollback, and repeat protection remain.
+- No migration, real-member mutation, paid-provider request, publication,
+  commit, push, or merge was performed. Only the main Development workflow was
+  restarted with its existing safe-restart and account-maintenance flags.
+
+## Changed files
+
+Runtime:
+- `client/src/components/InspirationCaptureModal.tsx`
+- `client/src/components/MealShoppingAction.tsx`
+- `client/src/components/SavedMealRow.tsx`
+- `client/src/i18n/foodWorkflowCopy.ts`
+- `client/src/lib/mealMacroSnapshot.ts`
+- `shared/mealShoppingSelection.ts`
+- `shared/recipeMakerCustomization.ts`
+- `server/routes.ts`
+- `server/routes/inspiration.ts`
+- `server/services/formatCreatorRecipe.ts`
+- `server/services/servingScaling.ts`
+
+Verification:
+- `client/src/lib/__tests__/mealShoppingFlow.test.tsx`
+- `client/src/lib/__tests__/shoppingReleaseLocalization.test.tsx`
+- `scripts/tests/meal-shopping-transfers.isolated.mjs`
+- `server/tests/inspirationCaptureExtractedDescription.test.ts`
+- `server/tests/recipeMakerCorrections.test.ts`
+- `server/tests/recipeMakerServingContinuity.test.ts`
+- `server/tests/servingScaling.test.ts`
+
+This report and the existing meal-card shopping policy memory were also updated.
+
+## Verification and limits
+
+- **182 tests across 10 targeted Jest suites passed**, counting the latest result
+  per suite, not repeat executions. Includes counts 1/2/3/4/6, mocked capture/save,
+  JSON restoration, canonical macro handoffs, structured and aggregate Shopping,
+  missing-yield legacy cards, and real English/Spanish translation interpolation.
+- **31 isolated PostgreSQL/WASM checks passed**, including real SQL persistence,
+  durable repeat receipts, rollback, owner separation, no double scaling, and
+  the compiled production-mode Shopping router. The application database was
+  not used for these checks.
+- Strict root TypeScript: **103 diagnostics before and 103 after**, with no new
+  diagnostic messages. The compiler and reviewed baseline were not weakened or
+  refreshed. This is not a clean type check or a passing release-baseline claim.
+- Production-mode Vite client and esbuild server builds passed using temporary
+  output directories. The client check did not copy the public asset directory.
+  No production server was launched.
+- Development startup safety tests passed. The restarted application served
+  `/api/health` and `/saved-meals` with HTTP 200 on port 5000.
+- Actual Favorites click handlers were exercised in React tests with mocked
+  network and navigation. Authenticated live generation/save/reload/navigation
+  on the shared database was **not** exercised. No new AI calls were introduced.
+- Desktop/tablet/mobile wrapping and unchanged inset/scroll ownership were
+  inspected, not interactively verified on signed-in pages. The screenshot
+  browser did not reach an authenticated card. Native iOS remains **unverified**.
+  Recipe Maker retains its existing dialog scroll container and inner safe-area
+  padding; Saved Meals retains page-owned header insets. No inset/container added.
+- Existing Jest React `act` and ts-jest configuration deprecation warnings remain.
+
+## Platform impact assessment
+
+| Area | Status | Assessment |
+| --- | --- | --- |
+| Backend/core | Applicable | Serving serialization and existing transfer validation changed; no new endpoints or migrations. |
+| Copilot | Not applicable | Paused; no knowledge or action activation. |
+| Ask Chef | Not applicable | Existing feature correction; no new navigation or handoff. |
+| App Library | Not applicable | Existing feature and routes retained. |
+| Academy/certification | Not applicable | No new learning workflow or professional authority. |
+| Onboarding/first use | Not applicable | Existing pre-generation choices retained, not replaced. |
+| Dashboard shortcuts | Not applicable | Existing Recipe Maker entry retained. |
+| Profile/settings | Not applicable | No preferences or saved profile targets changed. |
+| Entitlements | Applicable | Existing authentication/access and activation checks preserved; isolated checks cover denial. |
+| Navigation/deep links | Applicable | Existing Favorites-to-Shopping path tested with mocked navigation; signed-in click-through outstanding. |
+| Notifications/reminders | Not applicable | No behavior changed. |
+| Help/errors/translations | Applicable | Serving/basis labels translated in English/Spanish; unwanted yield-entry controls removed. |
+| Clinical/diet/ownership | Applicable | No governance or clinical calculations changed; canonical evidence, ownership and fail-closed quantities preserved. |
+| Release notes/pro tips | Requires follow-up | No customer release or automatic educational prompt was activated; assess only with release approval. |
+
+## Production readiness
+
+Implemented and automatically verified in Development, **not approved for
+Production release**. Required before Production: authorized signed-in end-to-end
+verification on isolated records, responsive card review, native iOS review,
+and the existing release gates. Older unquantified ingredients are not guessed
+or silently accepted; this repair does not regenerate or alter historical meals.

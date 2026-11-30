@@ -85,25 +85,66 @@ test("saved card uses creator action order and an independent top trash control"
   expect(remove).toHaveBeenCalledWith(row);
   expect(screen.getByRole("button", { expanded: true })).toHaveAttribute("aria-expanded", "true");
 });
-test.each(["my-inspiration", "grocery-coach"])("an older %s recipe can visibly confirm its missing yield without changing ingredient amounts", async sourceType => {
+test.each(["my-inspiration", "grocery-coach"])("an older %s recipe shops listed amounts without an extra serving question", async sourceType => {
   const row = savedRow();
   row.sourceType = sourceType;
   delete (row.mealData as any).servings;
   render(<SavedMealRow row={row} sourceLabel={() => "Recipe Maker"}
     onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
-  await waitFor(() => expect(screen.getByRole("button", { name: "Shopping: Chicken" })).toBeDisabled());
+  await shoppingButton();
   expect(post).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByRole("spinbutton", { name: "How many servings does the original recipe make?" }),
-    { target: { value: "12" } });
-  const confirm = screen.getByRole("button", { name: "Confirm recipe yield" });
-  expect(confirm).toHaveClass("bg-orange-600", "text-white", "!min-h-[44px]", "whitespace-normal");
-  fireEvent.click(confirm);
+  expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Confirm recipe yield" })).not.toBeInTheDocument();
+  expect(screen.getByText(/0 Cal \/ recipe/)).toBeVisible();
   fireEvent.click(await shoppingButton());
   await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/shopping-list-v2?from=saved-meals"));
   const selection = JSON.parse(post.mock.calls[0][1].body).selections[0];
-  expect(selection).toMatchObject({ recipeYield: 12, shoppingServings: 12 });
+  expect(selection).toMatchObject({ quantityBasis: "as_listed" });
+  expect(selection).not.toHaveProperty("recipeYield");
+  expect(selection).not.toHaveProperty("shoppingServings");
   expect(prepareShoppingSelection(selection)[0].quantity).toBe(2);
   expect(row.mealData).not.toHaveProperty("shoppingRecipeYield");
+});
+
+test("a legacy Favorite uses unchanged quantities through the existing aggregate endpoint when structured transfers are inactive", async () => {
+  const row = savedRow();
+  delete (row.mealData as any).servings;
+  (apiRequest as jest.Mock).mockImplementation(async (url: string, init?: any) => {
+    if (url.endsWith("/capabilities")) return { available: false };
+    if (url === "/api/shopping-list-v2/") return { items: [] };
+    if (url === "/api/shopping-list" && init?.method === "POST") return {
+      ok: true, added: 1, items: [{ id: "legacy-shopping-row" }],
+    };
+    throw new Error(`Unexpected offline request: ${url}`);
+  });
+  render(<SavedMealRow row={row} sourceLabel={() => "Recipe Maker"}
+    onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
+  fireEvent.click(await shoppingButton());
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/shopping-list-v2?from=saved-meals"));
+  const call = (apiRequest as jest.Mock).mock.calls.find(([url, init]) => url === "/api/shopping-list" && init?.method === "POST")!;
+  expect(JSON.parse(call[1].body).items[0]).toMatchObject({ name: "chicken", quantity: 2, unit: "lb" });
+  expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+});
+
+test("a three-serving Recipe Maker Favorite displays its yield and shops the recipe only once", async () => {
+  const row = savedRow();
+  row.sourceType = "my-inspiration";
+  row.mealData = { ...row.mealData, servings: 3, shoppingRecipeYield: 3,
+    nutrition: { calories: 1500, protein: 90, carbs: 120, fat: 50 },
+    ingredients: [{ name: "chicken", quantity: 6, unit: "oz" }] } as any;
+  const view = render(<SavedMealRow row={row} sourceLabel={() => "Recipe Maker"}
+    onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
+  expect(screen.getByText(/500.*Cal/)).toBeVisible();
+  fireEvent.click(await shoppingButton());
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+  const selection = JSON.parse(post.mock.calls[0][1].body).selections[0];
+  expect(selection).toMatchObject({ recipeYield: 3, shoppingServings: 3 });
+  expect(prepareShoppingSelection(selection)[0].quantity).toBe(6);
+  view.unmount();
+  render(<SavedMealRow row={JSON.parse(JSON.stringify(row))} sourceLabel={() => "Recipe Maker"}
+    onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
+  // Reload is simulated from the saved payload; the server remains mocked.
+  expect(screen.getByText(/500.*Cal/)).toBeVisible();
 });
 
 test.each(["recipeServings", "servingCount", "totalSlices"])("stored %s preserves original shopping quantities", field => {

@@ -12,6 +12,7 @@ import { computeAlphaGalBadge } from "../services/medicalBadges";
 import { processMealImageForSave } from "../services/imageLifecycle";
 import { generateMealImageUnified } from "../services/mealImageGenerator";
 import { resolveRecipeMakerIntent, recipeMakerFailure, RecipeMakerIntentError } from "../services/recipeMakerIntent";
+import { stableShoppingJson } from "../../shared/mealShoppingSelection";
 
 const router = Router();
 
@@ -21,10 +22,18 @@ const INTERNAL_API_BASE =
 function mealSignature(
   title: string,
   sourceType: string,
-  macros?: { calories?: number; protein?: number; carbs?: number; fat?: number }
+  macros?: { calories?: number; protein?: number; carbs?: number; fat?: number },
+  recipe?: any,
 ): string {
   const raw = `${title.trim().toLowerCase()}|${sourceType}|${macros?.calories ?? 0}|${macros?.protein ?? 0}|${macros?.carbs ?? 0}|${macros?.fat ?? 0}`;
-  return crypto.createHash("sha256").update(raw).digest("hex").slice(0, 64);
+  // A previous Favorite with the same name/macros may have different ingredients
+  // or missing yield. Never return it in place of this complete recipe snapshot.
+  const snapshot = stableShoppingJson({
+    ingredients: recipe?.ingredients, instructions: recipe?.instructions,
+    servings: recipe?.servings, recipeYield: recipe?.recipeYield,
+    shoppingRecipeYield: recipe?.shoppingRecipeYield, nutritionBasis: recipe?.nutritionBasis,
+  });
+  return crypto.createHash("sha256").update(`${raw}|${snapshot}`).digest("hex").slice(0, 64);
 }
 
 function buildEnrichedCravingInput(
@@ -136,6 +145,10 @@ router.post(
         1,
         Math.min(10, parseInt(String(servings)) || 2)
       );
+      const recipeCustomization = {
+        servings: validatedServings, healthMode, proteinPriority, prepStyle,
+        cuisineOverride: typeof cuisineOverride === "string" ? cuisineOverride.trim() : "",
+      };
       const enrichedInput = buildEnrichedCravingInput(mealDescription, {
         healthMode: String(healthMode),
         proteinPriority: String(proteinPriority),
@@ -247,12 +260,17 @@ router.post(
           title: mealTitle,
           // Preserve the yield actually submitted to generation, even when the
           // generated response omits its optional servings field.
-          shoppingRecipeYield: meal.shoppingRecipeYield ?? meal.recipeYield ?? meal.servings ?? validatedServings,
+          servings: validatedServings,
+          recipeYield: validatedServings,
+          shoppingRecipeYield: validatedServings,
+          nutritionBasis: "recipe-total",
+          shoppingQuantityBasis: "recipe_total",
           imageUrl,
           _inspiration: {
             inputType,
             originalDescription: mealDescription,
             capturedAt: new Date().toISOString(),
+            customization: recipeCustomization,
           },
         };
       });
@@ -300,6 +318,7 @@ router.post(
         options: mealOptions, // all personalized options for the 3-card selector
         extractedDescription: mealDescription,
         foodCategory: recipeIntent.foodCategory,
+        recipeCustomization,
         ...(ndeSummary && { ndeSummary }),
       });
     } catch (error: any) {
@@ -336,7 +355,7 @@ router.post(
         "My Personalized Meal"
       ).trim();
       const macros = mealData.nutrition || {};
-      const hash = mealSignature(title, "my-inspiration", macros);
+      const hash = mealSignature(title, "my-inspiration", macros, mealData);
 
       const existing = await db
         .select()
