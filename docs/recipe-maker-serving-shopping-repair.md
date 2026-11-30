@@ -153,3 +153,88 @@ tests exercise existing wrong-dish and vegan rejection. Safe-area and scroll
 ownership are unchanged. Production readiness remains **not approved** pending
 the existing live verification and release gates. No account settings or saved
 recipes were changed, and no additional AI calls were introduced.
+
+## Follow-up: correctly recognized tacos and muffins still rejected
+
+The subsequent Development logs showed `dish=taco` and `dish=muffin`, each
+returning zero accepted candidates before serving formatting. The preceding
+classifier fix was present, but was not sufficient for successful generation.
+Those member requests did not log individual preflight reasons, so their exact
+provider payloads cannot be reconstructed.
+
+### Reproduced cause and correction
+
+No-save, real-model diagnostics used synthetic dish descriptions, the actual
+prompt builders, and the unchanged measurement/sanity/preparation validators.
+No account context, database, image provider, save endpoint or member recipe was
+used. Both categories reproduced rejection:
+
+- Taco candidates used `each` for tortillas and unsized `eggs`. Tortilla counts
+  are unsupported by the existing generated-measurement validator; counted
+  fresh eggs require a named size.
+- Muffins also supplied batch-sized flour/sugar quantities while the generation
+  stage expects one serving. Those quantities failed existing sanity limits.
+- The shared measurement examples used unsized eggs, while another creator
+  instruction prohibited `each` altogether. A generic retry repeated the
+  incomplete guidance instead of identifying failed ingredient rows.
+
+The correction is specific to the two variety prompt builders. It preserves
+shared unit guidance, lean-cut defaults and the supplement scoop exception, but
+aligns egg examples with required size evidence, asks for measured mass/volume
+for non-egg counts, and explicitly keeps ingredients **and** nutrition at one
+serving until the server scales the selected yield. The existing retry receives
+bounded, row-specific measurement feedback. No quantities are repaired after
+generation; invalid outputs remain rejected. No validator, clinical rule,
+allergen rule, model, token limit, retry count or runtime provider call was added
+or relaxed.
+
+Candidate preflight now logs aggregate stage counts and reason codes only:
+invalid generated measurements, implausible individual-serving quantities, or
+preparation inconsistency. The new diagnostic does not log photo text, ingredient
+rows, profile information or account identifiers.
+
+### Files and verification
+
+Changed in this follow-up:
+- `server/services/unifiedMealPipeline.ts`
+- `server/tests/recipeMakerMeasurementRecovery.test.ts`
+- `.agents/memory/recipe-maker-product-expectation.md`
+- This existing report.
+
+307 unique tests passed across ten suites, using credential-free child test
+environments and a synthetic OpenAI key for the mocked client. Coverage includes
+real generator/retry/normalization logic, observed invalid measurements, recovery
+to verified measurements, three-serving serialization, valid-candidate survival
+alongside malformed output, fail-closed exhaustion, existing GLP-1 rejection, ingredient integrity,
+preparation consumers, dish identity and capture/save routing. Tests do not
+replace authenticated live account verification. An initial assertion assumed a
+metric-only explanatory sentence existed in the imperial source; it was corrected
+to assert the actual shared contract; the final recovery suite has eight passing tests.
+
+Six explicit real-provider diagnostic calls were made in total during this
+investigation, separate from automated tests and normal runtime requests. The
+final source-extracted generation attempt returned three taco candidates and
+three muffin candidates, each passing the unchanged measurement, quantity
+sanity, and preparation checks on the initial attempt. These synthetic checks
+did **not** exercise the founder's complete clinical profile, the photo scanner,
+Favorites persistence, or signed-in browser controls. They are evidence of
+ingredient-contract recovery, not final personalized clinical clearance.
+
+The production-mode server bundle compiled to temporary output. The full-root
+TypeScript comparison during this repair reported the same 103 pre-existing
+diagnostics (compiler exit 2), unchanged after source-position normalization.
+No baseline or compiler gates were changed. A final short-circuit guard preserving
+malformed-candidate rejection was additionally checked by the recovery/consumer
+suites and the final production bundle; the full-root compiler was not repeated
+after that guard. Development was safely restarted with the final source using
+its unchanged safe-start command; health returned HTTP 200. The narrow dashboard
+screenshot showed the loading splash, not an authenticated Recipe Maker.
+
+The previous platform-impact assessment remains applicable: backend/core and
+clinical/dietary safeguards are applicable; no public UI, navigation, settings,
+entitlements, notifications, translations, assistant knowledge, Academy or
+onboarding changes were made. Existing modal safe-area and scroll ownership are
+unchanged. Signed-in navigation, responsive recipe rendering and native iOS
+remain unverified. Production readiness remains **not approved**. No real member
+recipes or account settings were changed, and nothing was committed, pushed,
+merged, published or deployed.

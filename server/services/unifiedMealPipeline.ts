@@ -1661,6 +1661,7 @@ export function filterExcludedMealNames(
 export const __varietyTestables = {
   validateVarietyOption, filterExcludedMealNames, normalizeForExclusion,
   extractDishFamily, inferCravingCategory, buildVarietyPrompt, buildRecipeVarietyPrompt, buildCuisineGroundingBlock,
+  buildVarietyMeasurementPrompt,
 };
 
 // ── Kosher category intent detection ─────────────────────────────────────────
@@ -1933,6 +1934,29 @@ DISH NAMING COMMITMENT RULE: When the generated meal clearly corresponds to a kn
 ALL 3 options must be authentically ${cuisine} preparations, with culturally correct formats, ingredients, AND flavor systems.\n`;
 }
 
+/** Creator-specific contract; do not change other generators' measurement rules. */
+function buildVarietyMeasurementPrompt(system: MeasurementSystem): string {
+  const shared = getMeasurementPromptBlock(system)
+    .replace(/- Eggs[^\n]*/g,
+      '- Fresh eggs may use "each" ONLY with an explicit size in the name (for example "large eggs" or "large egg whites").')
+    .replace(/"name": "eggs"/g, '"name": "large eggs"')
+    .replace("- Scale output for the requested servings exactly",
+      "- Output ingredients and nutrition for exactly ONE individual serving; the server scales the requested recipe yield.");
+  return `${shared}
+
+CREATOR INGREDIENT CONTRACT — applies to EVERY option and every retry:
+- ALL ingredient quantities AND nutrition describe exactly ONE customary individual serving, not a whole batch. For muffins, do not list a dozen-muffin batch and report one muffin's nutrition. The server alone multiplies ingredients and nutrition for the selected number of people.
+- Supply a positive numeric quantity and a supported unit for EVERY ingredient, including salt, spices and toppings. Never use "to taste", pinch, dash, handful, serving, piece, or unit.
+- "each" is ONLY for fresh eggs with their size explicitly included in the ingredient NAME, including egg whites/yolks. Do not omit the size or hide it only in preparation notes. Alternatively use a supported mass or volume for eggs.
+- Tortillas, bread slices, fruit and other non-egg foods need measured mass or volume in the selected measurement system, NOT "each", count, or pieces. Preserve their real identity; do not rename an ingredient to evade validation.
+- Measurement-only examples, not mandatory ingredients: ${system === "metric"
+    ? '{"name":"low-carb tortilla","quantity":"28","unit":"g"}'
+    : '{"name":"low-carb tortilla","quantity":"1","unit":"oz"}'}; {"name":"large eggs","quantity":"1","unit":"each"}. Never output {"name":"tortilla","quantity":"1","unit":"each"} or {"name":"eggs","quantity":"1","unit":"each"}.
+- Use quantity OR amount consistently. If both appear, they must describe the same numeric quantity.
+- Keep ingredient ratios, cooking instructions, and nutrition consistent for that one serving. Preserve the requested dish and every allergy, dietary and clinical protection. Do not invent a conversion for an unknown source quantity.
+- Protein/supplement powders retain their scoop exception above.`;
+}
+
 function buildVarietyPrompt(
   cravingInput: string,
   validMealType: string,
@@ -2063,8 +2087,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
   ]
 }
 
-${getMeasurementPromptBlock(measurementSystem)}
-NEVER use "each", "piece", "serving", "handful", "unit", "units", "medium", "large", "small" as units.
+${buildVarietyMeasurementPrompt(measurementSystem)}
 MEAL TYPE context: ${validMealType}
  EVIDENCE RULE: Report only what the finished recipe actually demonstrates. Never copy a requested cuisine or flavor into evidence unless the ingredients, preparation, and resulting dish support it. Use null when unsupported.
 ${strictMode ? `\n${buildStrictModeBlock(cravingInput)}` : ""}`;
@@ -2158,8 +2181,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
   ]
 }
 
-${getMeasurementPromptBlock(measurementSystem)}
-NEVER use "each", "piece", "serving", "handful", "unit", "units", "medium", "large", "small" as units.
+${buildVarietyMeasurementPrompt(measurementSystem)}
 CRITICAL SANITY CHECK: Before outputting, verify your ingredient counts are physically realistic for ${cravingInput}. A dozen rolls does not require 5 dozen eggs.
 MEAL TYPE context: ${validMealType}
  EVIDENCE RULE: Report only what the finished recipe actually demonstrates. Never copy a requested cuisine or flavor into evidence unless the ingredients, preparation, and resulting dish support it. Use null when unsupported.
@@ -2597,21 +2619,48 @@ export async function generateCravingMealOptions(
     if (!content) throw new Error("Empty AI response from variety engine");
     const parsed = parseVarietyContent(content);
     preparationIssues = [];
+    const rejections: Record<string, number> = {};
     const prepared = parsed.filter(candidate => {
-      if (
-        !validateGeneratedIngredientMeasurements(candidate?.ingredients) ||
-        !checkIngredientSanity([candidate], 1, cravingInput)
-      ) {
+      const measured = validateGeneratedIngredientMeasurements(candidate?.ingredients);
+      const plausible = measured && checkIngredientSanity([candidate], 1, cravingInput);
+      if (!measured || !plausible) {
+        const reason = !measured ? "generated_measurements_invalid" : "individual_serving_quantities_implausible";
+        rejections[reason] = (rejections[reason] ?? 0) + 1;
         preparationIssues.push(
-          "Provide explicit positive ingredient quantities and supported measurement units. " +
+          "Rebuild ingredient quantities AND nutrition for exactly ONE individual serving, not a full batch. " +
+          "Use explicit positive quantities and supported mass/volume units for tortillas and other non-egg foods; " +
+          'only fresh eggs with a named size (for example "large eggs") may use "each". ' +
+          "Do not use to taste, pinch, dash, count or pieces. " +
           "Preserve the requested dish and all active dietary and clinical protections."
         );
+        if (Array.isArray(candidate?.ingredients)) {
+          candidate.ingredients.forEach((row: any, index: number) => {
+            if (!validateGeneratedIngredientMeasurements([row])) {
+              preparationIssues.push(
+                `Ingredient row ${index + 1}, ${JSON.stringify(String(row?.name ?? "").slice(0, 80))}, ` +
+                `failed with quantity ${JSON.stringify(String(row?.quantity ?? row?.amount ?? "").slice(0, 24))} ` +
+                `and unit ${JSON.stringify(String(row?.unit ?? "").slice(0, 24))}. ` +
+                'Regenerate a positive measured mass/volume in the chosen units; for fresh eggs counted as "each", explicitly name their size. ' +
+                "Do not omit the ingredient or alter its identity to evade the check."
+              );
+            }
+          });
+        }
         return false;
       }
       const check = validateRecipePreparation(candidate, { strictIngredientForms: true });
       preparationIssues.push(...check.errors);
+      if (!check.isValid) rejections.recipe_preparation_inconsistent =
+        (rejections.recipe_preparation_inconsistent ?? 0) + 1;
       return check.isValid;
     });
+    if (Object.keys(rejections).length) {
+      // Aggregate reason codes only: never log photo text, ingredients, or profile data.
+      console.warn("[VARIETY ENGINE] Candidate preflight", {
+        attempt: stricterMode ? "strict" : "initial",
+        received: parsed.length, accepted: prepared.length, rejections,
+      });
+    }
     // Keep valid candidates; existing bounded strict/refill attempts handle a
     // short set. No extra retry loop or provider call is introduced here.
     return cravingSelection

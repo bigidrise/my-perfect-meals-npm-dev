@@ -1,0 +1,110 @@
+// Real candidate filtering, bounded retries and serving serialization; only
+// providers/storage are replaced. Never read or write an application account.
+const mockCreate = jest.fn();
+jest.mock("openai", () => ({
+  __esModule: true,
+  default: jest.fn(() => ({ chat: { completions: { create: mockCreate } } })),
+}));
+jest.mock("../db", () => ({
+  db: new Proxy({}, { get: () => () => { throw new Error("Account DB forbidden"); } }),
+  pool: { on: jest.fn(), query: () => { throw new Error("Account DB forbidden"); } },
+}));
+jest.mock("../storage", () => ({ storage: {} }));
+jest.mock("../services/mealImageGenerator", () => ({
+  generateMealImageUnified: () => { throw new Error("Image provider forbidden"); },
+}));
+
+import { generateCravingMealOptions, __varietyTestables } from "../services/unifiedMealPipeline";
+import { validateGeneratedIngredientMeasurements, checkIngredientSanity } from "../services/calorieEstimator";
+import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
+
+const response = (options: unknown[]) => ({
+  choices: [{ message: { content: JSON.stringify({ options }) } }],
+});
+function options(family: string, invalid: boolean) {
+  return ["Classic", "Herbed", "Spiced"].map(flavor => ({
+    name: `${flavor} ${family === "taco" ? "Breakfast Taco" : "Cinnamon Swirl Muffin"}`,
+    description: `A recognizable ${family} with measured ingredients.`,
+    ingredients: family === "taco" ? [
+      // Exact measurement failures observed in no-save real-model diagnostics.
+      { name: "low-carb tortillas", amount: invalid ? "2" : "1", unit: invalid ? "each" : "oz" },
+      { name: invalid ? "eggs" : "large eggs", amount: "1", unit: "each" },
+      { name: "spinach", amount: "1", unit: "oz" },
+      { name: "feta cheese", amount: "0.25", unit: "oz" },
+    ] : [
+      { name: "all-purpose flour", quantity: invalid ? "2" : "0.25", unit: "cup" },
+      { name: "sugar", quantity: invalid ? "1" : "1", unit: invalid ? "cup" : "tsp" },
+      { name: invalid ? "eggs" : "large eggs", quantity: "0.25", unit: "each" },
+      { name: "cream cheese", quantity: "0.25", unit: "oz" },
+      { name: "cinnamon", quantity: "0.25", unit: "tsp" },
+    ],
+    instructions: family === "taco"
+      ? ["Scramble the eggs with spinach until set. Fill the warmed tortillas and add feta."]
+      : ["Mix the batter and swirl in cinnamon and cream cheese. Bake at 350 F for 20 minutes until set."],
+    calories: 250, protein: 12, carbs: 25, starchyCarbs: 20, fibrousCarbs: 5,
+    fat: 10, cookingTime: "20 minutes",
+  }));
+}
+
+beforeEach(() => mockCreate.mockReset());
+
+describe("Recipe Maker measured single-serving generation contract", () => {
+  it.each(["imperial", "metric"] as const)("uses consistent egg guidance for %s", system => {
+    const prompt = __varietyTestables.buildVarietyMeasurementPrompt(system);
+    expect(prompt).toContain('"name": "large eggs"');
+    expect(prompt).not.toContain('"name": "eggs"');
+    expect(prompt).toContain('size explicitly included in the ingredient NAME');
+    expect(prompt).toContain('NOT "each", count, or pieces');
+    expect(prompt).toContain("exactly ONE");
+    expect(prompt).toContain("scoop");
+  });
+
+  it.each(["taco", "muffin"])("rejects observed invalid %s output, then recovers without weakening validators", async family => {
+    const bad = options(family, true);
+    expect(bad.every(c => !validateGeneratedIngredientMeasurements(c.ingredients))).toBe(true);
+    mockCreate.mockResolvedValueOnce(response(bad)).mockResolvedValueOnce(response(options(family, false)));
+    const meals = await generateCravingMealOptions(
+      family === "taco" ? "Breakfast tacos" : "Cinnamon swirl muffins",
+      "breakfast", undefined, [], undefined, false, "meal",
+    );
+    expect(meals).toHaveLength(3);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    const retry = mockCreate.mock.calls[1][0].messages[0].content;
+    expect(retry).toContain("Rebuild ingredient quantities AND nutrition for exactly ONE");
+    expect(retry).toContain('"large eggs"');
+    expect(retry).toContain("all active dietary and clinical protections");
+    for (const meal of meals) {
+      expect(validateGeneratedIngredientMeasurements(meal.ingredients)).toBe(true);
+      expect(checkIngredientSanity([meal], 1, family)).toBe(true);
+      const recipe = formatCreatorRecipe(meal, 3);
+      expect(recipe.servings).toBe(3);
+      expect(recipe.shoppingRecipeYield).toBe(3);
+      expect(recipe.nutrition.calories).toBe(meal.calories * 3);
+    }
+  });
+
+  it.each(["taco", "muffin"])("still rejects %s if both bounded attempts have invalid measurements", async family => {
+    mockCreate.mockResolvedValue(response(options(family, true)));
+    expect(await generateCravingMealOptions(
+      family === "taco" ? "Breakfast tacos" : "Cinnamon swirl muffins",
+      "breakfast", undefined, [], undefined, false, "meal",
+    )).toEqual([]);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps an independently valid candidate when other candidates have invalid measurements", async () => {
+    const good = options("taco", false)[0];
+    mockCreate.mockResolvedValue(response([good, ...options("taco", true).slice(0, 2)]));
+    const meals = await generateCravingMealOptions("Breakfast tacos", "breakfast", undefined, [], undefined, false, "meal");
+    expect(meals).toHaveLength(1);
+    expect(meals[0].name).toBe(good.name);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it("discards malformed candidates without losing valid recipes or adding a retry", async () => {
+    mockCreate.mockResolvedValue(response([null, ...options("taco", false).slice(0, 2)]));
+    const meals = await generateCravingMealOptions("Breakfast tacos", "breakfast", undefined, [], undefined, false, "meal");
+    expect(meals).toHaveLength(2);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+});
