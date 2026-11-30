@@ -85,8 +85,9 @@ test("saved card uses creator action order and an independent top trash control"
   expect(remove).toHaveBeenCalledWith(row);
   expect(screen.getByRole("button", { expanded: true })).toHaveAttribute("aria-expanded", "true");
 });
-test("an older saved recipe can confirm its missing yield without changing ingredient amounts", async () => {
+test.each(["my-inspiration", "grocery-coach"])("an older %s recipe can visibly confirm its missing yield without changing ingredient amounts", async sourceType => {
   const row = savedRow();
+  row.sourceType = sourceType;
   delete (row.mealData as any).servings;
   render(<SavedMealRow row={row} sourceLabel={() => "Recipe Maker"}
     onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
@@ -94,7 +95,9 @@ test("an older saved recipe can confirm its missing yield without changing ingre
   expect(post).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole("spinbutton", { name: "How many servings does the original recipe make?" }),
     { target: { value: "12" } });
-  fireEvent.click(screen.getByRole("button", { name: "Confirm recipe yield" }));
+  const confirm = screen.getByRole("button", { name: "Confirm recipe yield" });
+  expect(confirm).toHaveClass("bg-orange-600", "text-white", "!min-h-[44px]", "whitespace-normal");
+  fireEvent.click(confirm);
   fireEvent.click(await shoppingButton());
   await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/shopping-list-v2?from=saved-meals"));
   const selection = JSON.parse(post.mock.calls[0][1].body).selections[0];

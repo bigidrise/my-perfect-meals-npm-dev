@@ -1,5 +1,6 @@
 import { ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PillButton } from "@/components/ui/pill-button";
 import { useMealShopping } from "@/hooks/useMealShopping";
 import { canonicalShoppingRecipe, shoppingAccount } from "@/lib/mealShoppingApi";
 import { selectionForRecipe, stableShoppingJson } from "@shared/mealShoppingSelection";
@@ -79,17 +80,19 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
         setConfirmedYield({ identity: recipeIdentity, value });
       }
     }}>
-      <label className="block text-xs text-white/80">
+      <label className="block text-sm font-medium text-white">
         {t("How many servings does the original recipe make?")}
         <input type="number" min="0.01" max="10000" step="any" required value={yieldDraft}
           onChange={event => setYieldDraft(event.target.value)}
           className="mt-1 w-full rounded border border-white/25 bg-black/30 px-3 py-2 text-white" />
       </label>
-      <p className="text-xs text-white/70">{t("Confirm the original recipe yield. Shopping will use the listed ingredient amounts unchanged.")}</p>
-      <Button type="submit" variant="outline" className="min-h-11 w-full">{t("Confirm recipe yield")}</Button>
+      <p className="text-sm text-gray-300">{t("Confirm the original recipe yield. Shopping will use the listed ingredient amounts unchanged.")}</p>
+      <PillButton type="submit" className="!min-h-[44px] w-full whitespace-normal bg-orange-600 border-orange-300 text-sm normal-case tracking-normal text-white">
+        {t("Confirm recipe yield")}
+      </PillButton>
     </form>}
     {(reason || error || !available && transfer.checked && availabilityReason || lastResultCurrent && transfer.message) &&
-      <p role="status" className="mt-1 text-xs text-white/70 break-words">
+      <p role="status" className="mt-2 text-sm text-gray-300 break-words">
         {t(reason || error || !available && availabilityReason || (lastResultCurrent ? transfer.message : "") || "")}
       </p>}
   </div>;

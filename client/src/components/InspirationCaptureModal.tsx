@@ -1341,12 +1341,12 @@ export default function InspirationCaptureModal({
                     </div>
                   )}
                   {savedIndices.length > 0 && (
-                    <button
+                    <PillButton
                       onClick={() => { onOpenChange(false); setLocation("/saved-meals"); }}
-                      className="w-full py-2 text-center text-xs text-green-400/70 hover:text-green-300 transition-colors"
+                      className="!min-h-[44px] h-auto w-full whitespace-normal px-4 py-2.5 text-center text-sm font-semibold normal-case leading-snug tracking-normal text-white bg-emerald-700/90 border border-emerald-400/70 shadow-none animate-none hover:bg-emerald-600/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
                     >
                       {t("inspiration.viewSavedMeals")}
-                    </button>
+                    </PillButton>
                   )}
                 </div>
               </div>
@@ -1474,12 +1474,12 @@ export default function InspirationCaptureModal({
                       </button>
                     </div>
                     {savedIndices.includes(0) && (
-                      <button
+                      <PillButton
                         onClick={() => { onOpenChange(false); setLocation("/saved-meals"); }}
-                        className="w-full py-2 text-center text-xs text-green-400/70 hover:text-green-300 transition-colors"
+                        className="!min-h-[44px] h-auto w-full whitespace-normal px-4 py-2.5 text-center text-sm font-semibold normal-case leading-snug tracking-normal text-white bg-emerald-700/90 border border-emerald-400/70 shadow-none animate-none hover:bg-emerald-600/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300"
                       >
                         {t("inspiration.viewInFavorites")}
-                      </button>
+                      </PillButton>
                     )}
                   </div>
                 </div>
