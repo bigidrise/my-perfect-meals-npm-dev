@@ -54,3 +54,11 @@ My Perfect Meals is baseline nutritional guidance, not an exhaustive search for 
 **Why:** The founder explicitly distinguished strict requirements from supported optimization and personal preferences. Added sugar is not an automatic prohibition; a condition name alone cannot establish a nutrient cutoff. Catalog retrieval is not a Profile-Matched nutritional advantage.
 
 **How to apply:** Reuse existing subject, protocol and evidence checks. Compare available like-for-like evidence against actual supported guidance before soft preferences and brand variety. Preserve unknown certification and compatibility, original manufacturer values, concise cards and expandable Product Details. Do not add grading or detailed explanations as part of selection corrections.
+
+## Nutritional benefit labels
+
+Concise nutritional benefits are authorized separately from product grading. They must be deterministic, relevant to resolved existing guidance, and supported by exact-product measurements and a compatible named reference. Ranking advantages from taste, ingredient penalties, completeness or brand variety are not nutritional benefits.
+
+**Why:** The founder requested up to two bilingual benefits beneath each branded name without another AI call, a new clinical engine, or an implication of allergy/medical clearance. Individual-product grading remains a separate assignment.
+
+**How to apply:** Omit unsupported, negligible, conflicting or paused-context benefits. Keep missing micronutrients unknown, preserve ALA/EPA/DHA identities and source units, and never infer “No added sugar” from an absent or rounded-zero field. Retain existing safety warnings, current-label review and collapsed original Product Details.

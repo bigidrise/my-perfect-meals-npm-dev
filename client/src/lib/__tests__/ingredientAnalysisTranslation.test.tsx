@@ -23,6 +23,19 @@ const fixture = {
   scoreCards: {}, outcomeCards: [], ingredientDecoder: [], extractedIngredients: [],
   highRiskFindings: [], ingredientConsiderations: [], whatMattersMost: [source],
 } as unknown as IngredientScanResult;
+test("nutritional benefit metadata adds no text or requests to inference translation", () => {
+  const original = ingredientAnalysisCopy(fixture);
+  const enriched = ingredientAnalysisCopy({ ...fixture, betterAlternatives: fixture.betterAlternatives.map(alt => ({
+    ...alt, nutritionalBenefits: [{ version: "product-benefit.v1", nutrient: "sodium", direction: "lower",
+      productKey: "exact", priority: { subjectFingerprint: "private-fingerprint", guidance: "Lower sodium" },
+      evidence: { factIds: ["fact"], provenance: [] }, comparison: {
+        productKey: "reference", productName: "Reference name", factIds: ["reference-fact"], provenance: [],
+        basis: "per_100g", unit: "mg", value: 100, referenceValue: 300,
+      } }],
+  })) });
+  expect(enriched).toEqual(original);
+  expect(enriched.texts.join(" ")).not.toMatch(/Lower sodium|private-fingerprint|Reference name/);
+});
 function translation(content: Record<string, string>) {
   return Object.fromEntries(Object.entries(content).map(([key, value]) => [key,
     key === "translationStatus" ? "Traducción completa"

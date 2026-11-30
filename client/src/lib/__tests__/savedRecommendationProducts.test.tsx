@@ -57,6 +57,9 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { get, post } from "@/lib/api";
 import { BetterAlternativesSection, IngredientIntelligenceSheet } from "@/components/biometrics/IngredientIntelligenceSheet";
 import RecommendedProductActions from "@/components/shopping/RecommendedProductActions";
+import ProductCatalogChoices from "@/components/shopping/ProductCatalogChoices";
+import { PRODUCT_BENEFIT_LABELS } from "@shared/productNutritionalBenefits";
+import { productBenefitSpanish } from "@/i18n/productBenefitCopy";
 import ShoppingProductPicker from "@/components/shopping/ShoppingProductPicker";
 import SavedGroceriesSheet, { buildResultFromSavedItem } from "@/components/shopping/SavedGroceriesSheet";
 import {
@@ -70,6 +73,60 @@ const alternatives = [
   { category: "Simply Orange Pulp Free", whyBetter: ["Fixture reason two"], targetCriteria: "Check serving size and ingredients" },
   { category: "Lakewood Organic Pure Orange Juice", whyBetter: ["Fixture reason three"], targetCriteria: "Check the current package" },
 ];
+test.each(["en", "es"])("all three surfaces and both catalog layouts preserve deterministic benefits and actions in %s", language => {
+  mockAnalysisLanguage = language;
+  const benefit = (nutrient: string, direction = "lower") => ({
+    version: "product-benefit.v1", productKey: "benefit-product", nutrient, direction,
+    priority: { subjectFingerprint: "profile", guidance: "Resolved guidance" },
+    evidence: { factIds: ["source-fact"], provenance: [] },
+    comparison: { productKey: "reference", productName: "Reference Brand Product",
+      factIds: ["reference-fact"], provenance: [], basis: "per_100g", unit: "mg", value: 10, referenceValue: 100 },
+  });
+  const product: any = { productKey: "benefit-product", name: "Original Product", brand: "Original Brand",
+    ingredients: "TOMATOES, OLIVE OIL", nutrition: [], verificationMessage: "Original safety warning",
+    evidenceStatus: "eligible", recommendationStatus: "review", shoppingDisplay: "selectable",
+    shoppingSelection: { eligible: true, selection: {} },
+    nutritionalBenefits: [benefit("sodium"), benefit("protein", "higher"), benefit("fiber", "higher")],
+    recommendationExplanation: { whyBetter: [
+      "Catalog ingredient declaration (USDA FoodData Central): TOMATOES, OLIVE OIL",
+      "An exact catalog product with ingredient and nutrition information is available for comparison.",
+    ], targetCriteria: "Original retailer information" } };
+  const select = jest.fn();
+  for (const surface of ["coach", "scanner", "compact", "noncompact"]) {
+    const view = render(wrap(surface === "compact" || surface === "noncompact"
+      ? <ProductCatalogChoices products={[product]} compactShopping={surface === "compact"} onSelect={select} />
+      : <BetterAlternativesSection alternatives={[{ category: "Original Brand Original Product", productKey: product.productKey,
+        nutritionalBenefits: product.nutritionalBenefits, ...product.recommendationExplanation }]}
+        source={surface === "coach" ? "grocery-coach" : "scanner"} query="Pasta sauce" educationalFooter=""
+        renderAction={() => <button onClick={() => select(product)}>Existing Choose Action</button>} />));
+    const label = language === "es" ? "Menos sodio" : "Lower sodium";
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText(language === "es" ? "Más proteína" : "Higher protein")).toBeInTheDocument();
+    expect(screen.queryByText(language === "es" ? "Más fibra" : "Higher fiber")).not.toBeInTheDocument();
+    const title = screen.getByText("Original Brand Original Product");
+    const labels = screen.getByTestId("product-nutritional-benefits");
+    expect(title.parentElement?.contains(labels)).toBe(true);
+    expect(title.compareDocumentPosition(labels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const detail = view.container.querySelector("details");
+    expect(detail).not.toHaveAttribute("open");
+    expect(view.container).toHaveTextContent("TOMATOES, OLIVE OIL");
+    expect(view.container).not.toHaveTextContent("An exact catalog product with ingredient and nutrition information is available for comparison.");
+    fireEvent.click(screen.getAllByRole("button").find(button => button.textContent?.includes("Choose") ||
+      button.textContent?.includes("Elegir"))!);
+    expect(select).toHaveBeenLastCalledWith(product);
+    view.unmount();
+  }
+});
+test("every new benefit key has deterministic Spanish copy; absent or wrong-product benefits render no badge", () => {
+  for (const labels of Object.values(PRODUCT_BENEFIT_LABELS)) for (const key of labels) {
+    expect(productBenefitSpanish[key]).toBeTruthy();
+    expect(productBenefitSpanish[key]).not.toBe(key);
+  }
+  const view = render(wrap(<BetterAlternativesSection alternatives={[{ category: "Ordinary Product",
+    productKey: "ordinary", whyBetter: [], targetCriteria: "" }]} query="Food" educationalFooter="" />));
+  expect(screen.queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
+  view.unmount();
+});
 const warning = "Knowledge-based suggestion. Check the current label; formulas can change.";
 let owner: string | null;
 let rows: Record<string, any[]>;

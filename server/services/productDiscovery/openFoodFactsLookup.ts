@@ -153,6 +153,23 @@ export function offFactsFromExactLookup(
     ["saturated-fat", "saturated_fat", "g"],
     ["fiber", "fiber", "g"],
     ["added-sugars", "added_sugars", "g"],
+    // OFF normalized mass fields are in grams, independently of the
+    // corresponding entry/display _unit. Preserve this source basis.
+    ["sugars", "total_sugars", "g"],
+    ["monounsaturated-fat", "monounsaturated_fat", "g"],
+    ["polyunsaturated-fat", "polyunsaturated_fat", "g"],
+    ["potassium", "potassium", "g"],
+    ["phosphorus", "phosphorus", "g"],
+    ["calcium", "calcium", "g"],
+    ["iron", "iron", "g"],
+    ["magnesium", "magnesium", "g"],
+    ["zinc", "zinc", "g"],
+    ["folates", "folate", "g"],
+    ["vitamin-d", "vitamin_d", "g"],
+    ["omega-3-fat", "omega3", "g"],
+    ["alpha-linolenic-acid", "ala", "g"],
+    ["eicosapentaenoic-acid", "epa", "g"],
+    ["docosahexaenoic-acid", "dha", "g"],
   ] as const;
   for (const [offKey, target, unit] of nutrients) {
     const value = off.nutriments?.[`${offKey}_${basis === "per_100ml" ? "100ml" : "100g"}`];

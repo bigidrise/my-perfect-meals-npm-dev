@@ -1,4 +1,6 @@
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
+import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
+import { ProductRecommendationExplanation } from "./ProductRecommendationExplanation";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { createPortal } from "react-dom";
@@ -126,6 +128,7 @@ interface ProductAdviceResult {
   store?: string;
   catalogNotice?: string;
   catalogMatches?: {
+    nutritionalBenefits?: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit[];
     productKey: string;
     name: string;
     brand: string;
@@ -1264,12 +1267,15 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                         <div key={product.productKey} data-testid="catalog-product-match"
                           style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)" }}>
                           <div style={{ color: "white", fontWeight: 700, fontSize: 14 }}>{product.brand} · {product.name}</div>
+                          <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
                            <div style={{ color: product.recommendationStatus === "profile_matched_pick" ? "#86efac" : "#fb923c", fontSize: 11, fontWeight: 700, marginTop: 5 }}>
                              {product.recommendationStatus === "profile_matched_pick" ? "Profile-Matched Pick · check current label"
                                : product.needsProfileReview ? "Needs profile review"
                               : product.policyUnresolved ? "Profile-guided option · product rule not cleared"
                               : "Check Current Label"}
                           </div>
+                          <details className="mt-2 rounded-lg border border-white/10 p-2">
+                          <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
                           <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 12, marginTop: 7, lineHeight: 1.45 }}>
                             {product.ingredients ? <>{t("Catalog ingredients:")} {product.ingredients}</> : t("Ingredient declaration unavailable.")}
                           </div>
@@ -1304,6 +1310,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                             {product.source} #{product.sourceRecordId}
                             {product.catalogDate ? t(" · Source identity date (not formulation date): {{date}}", { date: product.catalogDate }) : ""}
                           </div>
+                          </details>
                           <div style={{ color: "#fdba74", fontSize: 11, marginTop: 8, lineHeight: 1.4 }}>{product.verificationMessage}</div>
                           <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
                             <PillButton
@@ -1398,7 +1405,10 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                 </span>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, flexWrap: "wrap" }}>
-                                    <span style={{ color: "white", fontWeight: 600, fontSize: 14 }}>{brand.brand}</span>
+                                    <div>
+                                      <span style={{ color: "white", fontWeight: 600, fontSize: 14 }}>{brand.brand}</span>
+                                      <ProductNutritionalBenefitLabels benefits={brand.catalogProduct?.nutritionalBenefits} productKey={brand.catalogProduct?.productKey} />
+                                    </div>
                                     <span style={{
                                       padding: "1px 7px", borderRadius: 999, fontSize: 11, fontWeight: 700,
                                       background: brand.evidenceStatus === "unverified"
@@ -1414,9 +1424,14 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                       {brand.evidenceStatus === "unverified" ? t("Scan to verify") : brand.grade}
                                     </span>
                                   </div>
-                                  <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.4, marginBottom: 8 }}>
-                                    {brand.reason}
-                                  </div>
+                                  {brand.catalogProduct
+                                    ? <ProductRecommendationExplanation whyBetter={[
+                                      ...(brand.catalogProduct.ingredients ? [`Catalog ingredient declaration (${brand.catalogProduct.source}): ${brand.catalogProduct.ingredients}`] : []),
+                                      ...(brand.catalogProduct.nutrition ?? []).map(f => `Catalog nutrition (${brand.catalogProduct!.source}): ${f.statement}`),
+                                    ]} targetCriteria="" />
+                                    : <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.4, marginBottom: 8 }}>
+                                      {brand.reason}
+                                    </div>}
                                   {brand.wholeFoodNote && (
                                     <div style={{ color: "rgba(251,191,36,0.8)", fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>
                                       {brand.wholeFoodNote}

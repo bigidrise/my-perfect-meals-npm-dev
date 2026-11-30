@@ -135,7 +135,8 @@ test("known profile conflict overrides a supported grade and cannot become a buy
 test("catalog references provide concise reasons without raw declarations or invented advantages", async () => {
   const result = await verifiedGroceryCatalog("synthetic-c2", "salad dressing", lookup);
   const reasons = result.alternatives[0].whyBetter.filter(text => !text.startsWith("Catalog "));
-  expect(reasons).toHaveLength(1);
+  // No generic catalog-availability filler, and no invented benefit.
+  expect(reasons).toHaveLength(0);
   expect(reasons.join(" ")).not.toMatch(/Oil, vinegar|100 mg|lower|better than/);
   // The existing renderer puts these original declarations inside Product Details.
   expect(result.alternatives[0].whyBetter).toContain(`Catalog ingredient declaration (${product.source}): ${product.ingredients}`);

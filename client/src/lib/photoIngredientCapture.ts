@@ -26,6 +26,7 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  nutritionalBenefits?: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit[];
   category: string;
   /** Optional explicit identity; legacy responses use category as the full name. */
   productName?: string;

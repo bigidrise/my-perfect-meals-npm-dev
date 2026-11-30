@@ -20,8 +20,11 @@ import { shoppingCatalogPreservesIntent } from "./shoppingCatalogIntent";
 import { catalogProviderFetch } from "./catalogProviderFetch";
 import type { ShoppingProductReference } from "../../../shared/shoppingProductSelection";
 import { practicalSelectionEnabled, catalogSearchVocabulary, catalogDeclarationContradictsFood, compareProductOptimization } from "./practicalProductSelection";
+import { buildProductNutritionalBenefits } from "./productNutritionalBenefits";
+import type { ProductNutritionalBenefit } from "../../../shared/productNutritionalBenefits";
 
 export interface DevelopmentProductMatch {
+  nutritionalBenefits?: ProductNutritionalBenefit[];
   shoppingSelection?: ShoppingCatalogDecision;
   shoppingDisplay?: "selectable" | "label_review" | "hidden";
   shoppingCaution?: string;
@@ -547,6 +550,8 @@ export async function findProductDevelopment(
     }
     return {
       productKey: candidate.identity.key,
+      nutritionalBenefits: buildProductNutritionalBenefits(candidate,
+        presentationCandidates.map(other => other.candidate), evaluated.subject!, query),
       ...(options.recommendationLeads ? {
         recommendationLead, recommendationIdentityVerified,
         variant: candidate.identity.variant, packageSize: candidate.identity.packageSize,

@@ -35,8 +35,26 @@ export const USDA_NUTRIENT_FIELDS: Record<number, { target: string; unit: string
   1258: { target: "saturated_fat_g_per_100g", unit: "g" },
   1079: { target: "fiber_g_per_100g", unit: "g" },
   1235: { target: "added_sugars_g_per_100g", unit: "g" },
+  // USDA nutrient identifiers, not legacy nutrient numbers. No IU/DFE or
+  // undifferentiated 18:3 -> ALA conversion.
+  2000: { target: "total_sugars_g_per_100g", unit: "g" },
+  1292: { target: "monounsaturated_fat_g_per_100g", unit: "g" },
+  1293: { target: "polyunsaturated_fat_g_per_100g", unit: "g" },
+  1092: { target: "potassium_mg_per_100g", unit: "mg" },
+  1091: { target: "phosphorus_mg_per_100g", unit: "mg" },
+  1087: { target: "calcium_mg_per_100g", unit: "mg" },
+  1089: { target: "iron_mg_per_100g", unit: "mg" },
+  1090: { target: "magnesium_mg_per_100g", unit: "mg" },
+  1095: { target: "zinc_mg_per_100g", unit: "mg" },
+  1177: { target: "folate_ug_per_100g", unit: "ug" },
+  1114: { target: "vitamin_d_ug_per_100g", unit: "ug" },
+  1404: { target: "ala_g_per_100g", unit: "g" },
+  1278: { target: "epa_g_per_100g", unit: "g" },
+  1272: { target: "dha_g_per_100g", unit: "g" },
 };
 const NUTRIENTS = USDA_NUTRIENT_FIELDS;
+const canonicalUnit = (unit: unknown) => typeof unit === "string"
+  ? unit.toLowerCase().replace(/[µμ]/g, "u") : "";
 
 /** USDA DEMO_KEY is public and rate-limited; this provider is Development-only. */
 export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProviderFetch): ProductEvidenceAdapter {
@@ -97,7 +115,7 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProvider
         for (const nutrient of food.foodNutrients ?? []) {
           const match = NUTRIENTS[nutrient.nutrientId];
           if (!match || !Number.isFinite(nutrient.value) ||
-              nutrient.unitName.toLowerCase() !== match.unit) continue;
+              canonicalUnit(nutrient.unitName) !== match.unit) continue;
           facts.push({
             kind: "nutrition", target: match.target,
             originalStatement: `${nutrient.nutrientName}: ${nutrient.value} ${match.unit} per 100g (USDA record)`,
@@ -174,9 +192,9 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProvider
             });
             for (const nutrient of detail.foodNutrients ?? []) {
               const match = NUTRIENTS[nutrient.nutrient?.id ?? -1];
-              if (!match || typeof nutrient.amount !== "number" ||
+              if (!match || !nutrient.nutrient || typeof nutrient.amount !== "number" ||
                   !Number.isFinite(nutrient.amount) ||
-                  nutrient.nutrient?.unitName?.toLowerCase() !== match.unit) continue;
+                  canonicalUnit(nutrient.nutrient?.unitName ?? "") !== match.unit) continue;
               detailedFacts.push({
                 kind: "nutrition", target: match.target,
                 originalStatement: `${nutrient.nutrient.name}: ${nutrient.amount} ${match.unit} per 100g (USDA exact record)`,

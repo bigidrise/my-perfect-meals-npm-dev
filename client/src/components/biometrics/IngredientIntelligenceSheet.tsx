@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import RecommendedProductActions from '@/components/shopping/RecommendedProductActions';
 import { ProductRecommendationExplanation } from '@/components/shopping/ProductRecommendationExplanation';
+import { ProductNutritionalBenefitLabels } from '@/components/shopping/ProductNutritionalBenefitLabels';
 import { groceryProductLabel, recommendationIdentity, recommendationProductKey } from '@/lib/savedGroceryRecommendation';
 import { scanSavePayload, restoreSavedAnalysis, type SavedAnalysisKind } from '@/lib/savedGroceryAnalysis';
 import { isCompleteIngredientAnalysis } from '@shared/ingredientAnalysisSnapshot';
@@ -300,7 +301,7 @@ export function BetterAlternativesSection({
           <span className="text-[10px] font-semibold text-orange-400 bg-orange-500/15 border border-orange-500/25 rounded-full px-2 py-0.5 uppercase tracking-wide">
             {unverifiedCatalog ? consumerT("Product details not fully verified.")
               : catalogBacked || !personalizedAnalysisAvailable
-                ? consumerT("Catalog checks only")
+                ? badgeLabel ?? consumerT("Catalog checks only")
                 : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
           </span>
         )}
@@ -309,7 +310,10 @@ export function BetterAlternativesSection({
         {alternatives.map((alt, i) => (
           <article key={cardTestId?.(alt, i) ?? recommendationProductKey(recommendationIdentity(alt))} data-testid={cardTestId?.(alt, i)} className="rounded-xl border border-orange-500/25 bg-orange-500/8 p-3.5">
             <div className="flex items-start justify-between gap-2 mb-2">
-              <p className="text-sm font-semibold text-white flex-1">{formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))}</p>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-white">{formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))}</p>
+                <ProductNutritionalBenefitLabels benefits={alt.nutritionalBenefits} productKey={alt.productKey} />
+              </div>
               {!renderAction && onAddToList && (
                 <button
                   onClick={() => handleAdd(groceryProductLabel(recommendationIdentity(alt)), i)}

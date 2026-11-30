@@ -45,7 +45,6 @@ export async function verifiedGroceryCatalog(
       // The shared renderer collapses the original evidence under Product Details.
       // A declaration is not a comparative advantage.
       whyBetter: [
-        "An exact catalog product with ingredient and nutrition information is available for comparison.",
         ...(product.ingredients ? [`Catalog ingredient declaration (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
         ...product.nutrition.slice(0, 2).map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),
       ],
@@ -54,6 +53,7 @@ export async function verifiedGroceryCatalog(
         : "Product details not fully verified. Compatibility is not confirmed.",
       evidenceStatus: compatible ? "eligible" : "needs_verification",
       productKey: product.productKey,
+      nutritionalBenefits: product.nutritionalBenefits,
     };
   });
   return { ...result, products, alternatives };

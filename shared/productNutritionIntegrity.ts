@@ -29,12 +29,13 @@ export function productNutritionIsPlausible(facts: readonly Fact[]): boolean {
     const comparableBasis = m.basis === "per_serving" || m.basis === "per_package"
       ? `${m.basis}:${m.servingSize}` : m.basis;
     const groupMeasurements = measurements.get(comparableBasis) ?? new Map<string, number>();
-    const nutrient = fact.target?.match(/^(.+)_(?:g|mg|kcal)_per_/)?.[1];
-    if (nutrient && ["g", "mg", "kcal"].includes(unit)) {
-      groupMeasurements.set(nutrient, unit === "mg" ? m.value / 1000 : m.value);
+    const nutrient = fact.target?.match(/^(.+)_(?:g|mg|ug|kcal)_per_/)?.[1];
+    if (nutrient && ["g", "mg", "ug", "kcal"].includes(unit)) {
+      const normalized = unit === "mg" ? m.value / 1000 : unit === "ug" ? m.value / 1_000_000 : m.value;
+      groupMeasurements.set(nutrient, normalized);
       measurements.set(comparableBasis, groupMeasurements);
     }
-    const expectedUnit = fact.target?.match(/_(g|mg|kcal)_per_/)?.[1];
+    const expectedUnit = fact.target?.match(/_(g|mg|ug|kcal)_per_/)?.[1];
     if (expectedUnit && unit !== expectedUnit) return false;
     const expectedBasis = fact.target?.match(/_per_(100g|100ml|serving|package)$/)?.[1];
     if (expectedBasis && m.basis !== `per_${expectedBasis}`) return false;
@@ -44,7 +45,7 @@ export function productNutritionIsPlausible(facts: readonly Fact[]): boolean {
     if (!(mass > 0)) return false;
     // Conservative gross-food-energy ceiling, not a dietary calorie target.
     if (unit === "kcal" && m.value > mass * 10 + 1e-6) return false;
-    const grams = unit === "g" ? m.value : unit === "mg" ? m.value / 1000 : null;
+    const grams = unit === "g" ? m.value : unit === "mg" ? m.value / 1000 : unit === "ug" ? m.value / 1_000_000 : null;
     if (grams !== null && grams > mass + 1e-6) return false;
     // Fiber/sugars/saturated fat are subsets, not additional macro mass.
     const macro = fact.target?.match(/^(protein|fat|carbs|carbohydrates)_g_per_/)?.[1];
@@ -59,7 +60,11 @@ export function productNutritionIsPlausible(facts: readonly Fact[]): boolean {
   }
   for (const group of measurements.values()) {
     // Subsets cannot exceed their parent macronutrient on the same basis.
-    for (const [child, parent] of [["saturated_fat", "fat"], ["added_sugars", "carbs"]]) {
+    for (const [child, parent] of [
+      ["saturated_fat", "fat"], ["monounsaturated_fat", "fat"], ["polyunsaturated_fat", "fat"],
+      ["ala", "fat"], ["epa", "fat"], ["dha", "fat"], ["omega3", "fat"],
+      ["added_sugars", "carbs"], ["total_sugars", "carbs"], ["added_sugars", "total_sugars"],
+    ]) {
       if (group.has(child) && group.has(parent) && group.get(child)! > group.get(parent)! + 1e-6) return false;
     }
   }

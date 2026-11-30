@@ -3,6 +3,7 @@ import type { CatalogProductMatch } from "./GroceryStoreCoachSheet";
 import { BetterAlternativesSection } from "@/components/biometrics/IngredientIntelligenceSheet";
 import type { ReactNode } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
 
 interface Props {
   products: CatalogProductMatch[];
@@ -35,6 +36,8 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
     return <BetterAlternativesSection
       alternatives={visible.map(product => ({
         category: catalogProductLabel(product),
+        productKey: product.productKey,
+        nutritionalBenefits: product.nutritionalBenefits,
         whyBetter: product.recommendationExplanation?.whyBetter ?? [],
         targetCriteria: product.recommendationExplanation?.targetCriteria ?? "",
       }))}
@@ -72,6 +75,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-white">{label}</h3>
+                <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
                 <p className="mt-1 text-xs text-emerald-200/80">
                   {shoppingOnly
                     ? t("Evidence-supported catalog option")
@@ -83,11 +87,14 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
             <p className="mt-2 text-xs leading-relaxed">{product.verificationMessage}</p>
             <p className="mt-1 text-xs text-white/55">{product.evidenceStatus === "eligible" ? t("Supporting catalog evidence available") : t("Further label verification required")}</p>
             {product.profileInsight && <p className="mt-2 text-xs text-orange-100/80">{product.profileInsight}</p>}
+            <details className="mt-2 rounded-lg border border-white/10 p-2">
+            <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
             <p className="mt-2 text-[11px] text-white/50">{t("Source:")} {product.source} · {t("Record:")} {product.sourceRecordId}</p>
             {product.ingredients && <p className="mt-2 text-xs"><span className="text-white/50">{t("Ingredients:")} </span>{product.ingredients}</p>}
             {!!product.nutrition?.length && <ul className="mt-2 space-y-1 text-xs">{product.nutrition.map((fact, index) => <li key={`${fact.source}-${index}`}>{fact.statement} <span className="text-white/45">({fact.source})</span></li>)}</ul>}
             {!!product.allergenInformation?.length && <ul className="mt-2 space-y-1 text-xs">{product.allergenInformation.map((fact, index) => <li key={`${fact.source}-${index}`}>{fact.statement} <span className="text-white/45">({fact.source})</span></li>)}</ul>}
             {product.serving && <p className="mt-2 text-xs text-white/55">{t("Catalog serving: {{serving}} (not the recipe quantity)", { serving: product.serving })}</p>}
+            </details>
             {onSelect && <button type="button" disabled={disabled} className="mt-3 rounded-lg border border-orange-200/30 bg-orange-300/10 px-3 py-2 text-xs font-semibold text-orange-100 hover:bg-orange-300/20 disabled:opacity-50" onClick={() => onSelect(product)}>
               {selectedLabel === label ? t("Selected for shopping") : !shoppingOnly && product.recommendationStatus === "review" ? t("Choose for shopping — label review needed") : t("Choose for shopping")}
             </button>}

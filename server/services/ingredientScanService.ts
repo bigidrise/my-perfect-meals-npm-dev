@@ -56,6 +56,7 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  nutritionalBenefits?: import("../../shared/productNutritionalBenefits").ProductNutritionalBenefit[];
   category: string;
   whyBetter: string[];
   targetCriteria: string;

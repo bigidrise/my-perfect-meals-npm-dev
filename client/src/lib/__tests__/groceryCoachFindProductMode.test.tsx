@@ -353,6 +353,31 @@ test("catalog options remain visible after an unsuccessful initial analysis", as
   expect(screen.getByText("Product details not fully verified.")).toBeInTheDocument();
 });
 
+test("Find a Product renders evidence-backed benefits from its normal by-name response without another request", async () => {
+  const benefit = {
+    version: "product-benefit.v1", productKey: "sauce-benefit", nutrient: "sodium", direction: "lower",
+    priority: { subjectFingerprint: "subject", guidance: "Reduce sodium" },
+    evidence: { factIds: ["sodium-fact"], provenance: [] },
+    comparison: { productKey: "other-sauce", productName: "Reference Sauce", factIds: ["other-fact"],
+      provenance: [], basis: "per_100g", unit: "mg", value: 100, referenceValue: 300 },
+  };
+  (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result,
+    betterAlternatives: [{ category: "Original Brand Sauce", productKey: "sauce-benefit",
+      nutritionalBenefits: [benefit], whyBetter: [
+        "Catalog ingredient declaration (USDA FoodData Central): TOMATOES, OLIVE OIL",
+      ], targetCriteria: "Current label review required." }],
+  } });
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  expect(await screen.findByText("Lower sodium")).toBeInTheDocument();
+  expect(screen.getByText("Original Brand Sauce").parentElement?.contains(
+    screen.getByTestId("product-nutritional-benefits"))).toBe(true);
+  expect(screen.getByText(/TOMATOES, OLIVE OIL/).closest("details")).not.toHaveAttribute("open");
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
 test.each([
   ["en", "Applicable product verification rules aren't available. Compatibility is unknown."],
   ["es", "Las reglas de verificación aplicables al producto no están disponibles. Se desconoce su compatibilidad."],
