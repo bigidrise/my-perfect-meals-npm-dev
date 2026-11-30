@@ -89,7 +89,10 @@ test("scan alternatives discard model praise and use the same catalog evidence",
   const result = await verifyDevelopmentScanResult("synthetic", scan(), { userId: "synthetic" } as any, lookup());
   expect(result.betterAlternatives.map(option => option.category)).toEqual(["Alpha Olive Oil"]);
   expect(result.verdictLevel).toBe("caution");
-  expect(result.gradeUnavailable).toBe(true);
+  // The supplied scanned declaration supports a qualitative nutrition grade;
+  // unresolved package compatibility still independently prevents buy.
+  expect(result.gradeUnavailable).toBe(false);
+  expect(result.alignmentGrade).toBe("A");
   expect(result.betterFor).toEqual([]);
   expect(result.verdict).toMatch(/rules.*unknown/i);
 });

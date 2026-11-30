@@ -9,6 +9,7 @@ import { developmentGroceryChoiceStore, groceryChoiceKey, groceryMemoryPrompt, o
 import type { ShoppingIngredientRequest } from "../../shared/shoppingProductSelection";
 import { GLP1_CHEESE_PRODUCT_GUIDANCE } from "../../shared/glp1CheesePolicy";
 import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels } from "./productDiscovery/productAnalysisContext";
+import { assertAuthorizedProductContext, conciseGradeReason } from "./productDiscovery/productScanAssessment";
 import {
   appendWholeFoodStandardPrompt,
   evaluateWholeFoodCandidate,
@@ -68,6 +69,7 @@ export interface BetterAlternative {
 export interface IngredientScanResult {
   alignmentGrade: 'A' | 'B' | 'C' | 'D';
   gradeUnavailable?: boolean;
+  gradeReason?: string;
   overallSummary: string;
   verdict: string;
   verdictLevel: 'buy' | 'caution' | 'skip';
@@ -129,7 +131,9 @@ function enforceWholeFoodProductVerdict(
   }
   if (decision.classification === 'uncertain' && modelVerdictLevel === 'buy') {
     return {
-      alignmentGrade: modelGrade === 'A' ? 'B' : modelGrade,
+      // Processing uncertainty changes the purchase verdict, not an otherwise
+      // supported nutritional grade. Known Whole-Food conflicts still block.
+      alignmentGrade: modelGrade,
       verdictLevel: 'caution',
       verdict: `${typeof alignment.verdict === 'string' ? alignment.verdict : ''} Processing classification remains uncertain without a verified complete label.`.trim(),
       overallSummary: typeof alignment.overallSummary === 'string' ? alignment.overallSummary : 'Analysis complete.',
@@ -952,7 +956,10 @@ Analyze how this product aligns with this specific user's health profile.`;
       temperature: 0.2,
     });
 
-    if (!isCompanionScan) assertSupportedProductMedicalClaims(alignment);
+    if (!isCompanionScan) {
+      assertSupportedProductMedicalClaims(alignment);
+      assertAuthorizedProductContext(alignment, envelope);
+    }
     const rawDecoder = Array.isArray(alignment.ingredientDecoder) ? alignment.ingredientDecoder : [];
     const ingredientDecoder = rawDecoder
       .filter((d: any) => d && typeof d.name === 'string' && typeof d.plain === 'string')
@@ -974,6 +981,8 @@ Analyze how this product aligns with this specific user's health profile.`;
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,
+      gradeUnavailable: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
       overallSummary: enforcedVerdict.overallSummary,
       verdict: enforcedVerdict.verdict,
       verdictLevel: enforcedVerdict.verdictLevel,
@@ -1115,6 +1124,7 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
           throw new Error('Product analysis was empty.');
         }
         assertSupportedProductMedicalClaims(candidate);
+        assertAuthorizedProductContext(candidate, envelope);
         return candidate;
       } finally {
         if (process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT)
@@ -1169,6 +1179,7 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,
+      gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
       analysisAttempts: attempts,
       gradeUnavailable: (options.catalogProducts !== undefined && !exact) ||
         !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
@@ -1256,17 +1267,18 @@ PRODUCT: ${productName}
 VERIFIED INGREDIENTS FROM LABEL (scanned directly — trust this over general knowledge):
 ${ingredients}
 
-You have TWO sources of information: your product knowledge AND verified label data above. Where the label confirms your knowledge, state values with full confidence. Where they differ, trust the label. This is the highest-confidence analysis mode — cite specific ingredient names from the label and specific values you can derive or know. Name 3–4 competing products with numerical advantages tied to this user's specific conditions. Do NOT give generic advice.`;
+Use the supplied label as evidence, not your training knowledge of a product's measurements. Preserve the label's units and basis. Do not invent nutrition quantities, comparisons, missing ingredients, clinical limits or alternatives. Give a qualitative grade only for an identified product with sufficient supplied evidence; otherwise leave alignmentGrade empty. Assess only the explicitly resolved protocols. Kids and Adults are general nutritional observations, not individual safety assurances.`;
 
   try {
     const alignment = await chatJson({
-      system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(), { recommendationSurface: "full_product_scan" }),
+      system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "full_product_scan" }),
       user: userMessage,
       model: 'gpt-4o',
       temperature: 0.3,
     });
 
     assertSupportedProductMedicalClaims(alignment);
+    assertAuthorizedProductContext(alignment, envelope);
     const rawDecoder = Array.isArray(alignment.ingredientDecoder) ? alignment.ingredientDecoder : [];
     const ingredientDecoder = rawDecoder
       .filter((d: any) => d && typeof d.name === 'string' && typeof d.plain === 'string')
@@ -1296,6 +1308,8 @@ You have TWO sources of information: your product knowledge AND verified label d
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,
+      gradeUnavailable: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
       overallSummary: enforcedVerdict.overallSummary,
       verdict: enforcedVerdict.verdict,
       verdictLevel: enforcedVerdict.verdictLevel,

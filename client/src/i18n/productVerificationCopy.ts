@@ -1,5 +1,16 @@
 /** Exact application-owned verification messages; never rewrite catalog evidence. */
 export const productVerificationSpanish: Record<string, string> = {
+  "Personalized category guidance; individual package compatibility still needs verification.": "Orientación personalizada sobre la categoría; aún debes verificar la compatibilidad del envase concreto.",
+  "Category guidance does not verify an individual package. Check its current label and your restrictions.": "La orientación sobre una categoría no verifica un envase concreto. Revisa su etiqueta actual y tus restricciones.",
+  "Compare added sugar and portion size; children's needs vary.": "Compara el azúcar añadido y las porciones; las necesidades infantiles varían.",
+  "Compare sodium, fiber and protein on the same serving basis.": "Compara el sodio, la fibra y la proteína con la misma base de porción.",
+  "A known conflict with your food requirements was found.": "Se detectó un conflicto con tus requisitos alimentarios.",
+  "Check the complete ingredient declaration against your saved dietary requirements.": "Comprueba la lista completa de ingredientes según tus requisitos alimentarios guardados.",
+  "No specific dietary pattern is recorded; package ingredients still need review.": "No hay un patrón alimentario específico registrado; aún debes revisar los ingredientes del envase.",
+  "Consider energy and portion size within your weight-loss goal.": "Considera la energía y las porciones según tu objetivo de pérdida de peso.",
+  "Consider protein and energy within your muscle-gain goal.": "Considera la proteína y la energía según tu objetivo de ganancia muscular.",
+  "Consider portions and meal balance within your maintenance goal.": "Considera las porciones y el equilibrio de las comidas según tu objetivo de mantenimiento.",
+  "A nutritional goal is needed for an individual goal assessment.": "Se necesita un objetivo nutricional para realizar una evaluación individual.",
   "Catalog checks only": "Solo verificaciones del catálogo",
   "Personalized analysis unavailable": "Análisis personalizado no disponible",
   "Catalog options, when available, are separate from personalized nutritional analysis.": "Las opciones del catálogo, cuando están disponibles, son independientes del análisis nutricional personalizado.",

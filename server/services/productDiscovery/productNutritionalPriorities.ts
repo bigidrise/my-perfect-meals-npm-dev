@@ -1,10 +1,11 @@
-import { PRODUCT_BENEFIT_NUTRIENTS, type ProductBenefitNutrient } from "../../../shared/productNutritionalBenefits";
+import { PRODUCT_BENEFIT_NUTRIENTS, type ProductBenefitNutrient, type ProductBenefitOrigin } from "../../../shared/productNutritionalBenefits";
 import type { ProductSubjectSnapshot } from "./subjectAuthority";
 import { PREGNANCY_CUSTOMER_AVAILABLE } from "../../../shared/pregnancyAvailability";
 
 export interface ShoppingPrioritySource {
   authority: "provider" | "clinical" | "general";
   guidance: string;
+  origins?: ProductBenefitOrigin[];
 }
 const aliases: Record<ProductBenefitNutrient, string> = {
   sodium: "sodium", saturated_fat: "saturated fats?", added_sugars: "added sugars?",
@@ -28,12 +29,14 @@ export function resolveProductNutritionalPriorities(subject: ProductSubjectSnaps
     ? [...subject.shoppingPrioritySources]
     : (subject.shoppingGuidance ?? []).map(guidance => ({ authority: "general", guidance }));
   if (subject.dietaryIdentity.some(d => /^(?:low[ _-]?carb|keto)$/i.test(d)))
-    sources.push({ authority: "general", guidance: "Lower carbohydrates (stored dietary identity)." });
-  const output: { nutrient: ProductBenefitNutrient; direction: "lower" | "higher"; guidance: string; authorityRank: number }[] = [];
+    sources.push({ authority: "general", guidance: "Lower carbohydrates (stored dietary identity).",
+      origins: [{ kind: "goal", id: "low-carb-diet", label: "Low-carbohydrate diet" }] });
+  const output: { nutrient: ProductBenefitNutrient; direction: "lower" | "higher"; guidance: string; authorityRank: number; origins: ProductBenefitOrigin[] }[] = [];
   for (const nutrient of Object.keys(PRODUCT_BENEFIT_NUTRIENTS) as ProductBenefitNutrient[]) {
     const mentions = new RegExp(`\\b${aliases[nutrient]}\\b`);
     let highest = 0, uncertain = false;
     const directions = new Set<"lower" | "higher">(), evidence = new Set<string>();
+    const origins = new Map<string, ProductBenefitOrigin>();
     for (const source of sources) {
       // A competition phase is not an everyday shopping objective, even when
       // subsequent bullet lines omit the phase name.
@@ -53,6 +56,10 @@ export function resolveProductNutritionalPriorities(subject: ProductSubjectSnaps
           let inherited: ("lower" | "higher")[] = [];
           let inheritedAmbiguity = false;
           for (const clause of text.split(/\band\b|,/)) {
+            // Fat composition is not a quantity objective, even in a sentence
+            // saying "increase healthy fats". Keep explicit total-fat goals.
+            if (nutrient === "fat" && /\b(?:healthy|unsaturated|quality)\b/.test(clause) &&
+                !/\b(?:total|dietary) fats?\b/.test(clause)) continue;
             if ((nutrient === "carbs" && /\b(?:complex|whole grain|glycemic|quality)\b/.test(clause) ||
                  nutrient === "fat" && /\b(?:healthy|unsaturated|quality)\b/.test(clause)) &&
                 !/\b(?:increase|reduce|lower|limit|minimum|at least|floor)\b/.test(clause)) continue;
@@ -67,15 +74,19 @@ export function resolveProductNutritionalPriorities(subject: ProductSubjectSnaps
             if (!mentions.test(clause) || (!inherited.length && !ambiguous && !inheritedAmbiguity)) continue;
             const authority = rank[source.authority];
             if (authority < highest) continue;
-            if (authority > highest) { highest = authority; directions.clear(); evidence.clear(); uncertain = false; }
+            if (authority > highest) { highest = authority; directions.clear(); evidence.clear(); origins.clear(); uncertain = false; }
             if (ambiguous || inheritedAmbiguity || /\b(?:but|while|whereas)\b/.test(clause)) uncertain = true;
-            else for (const direction of inherited) { directions.add(direction); evidence.add(sentence.trim()); }
+            else for (const direction of inherited) {
+              directions.add(direction); evidence.add(sentence.trim());
+              for (const origin of source.origins ?? []) origins.set(`${origin.kind}:${origin.id}`, origin);
+            }
           }
         }
       }
     }
     if (!uncertain && directions.size === 1)
-      output.push({ nutrient, direction: [...directions][0], guidance: [...evidence].join("; "), authorityRank: highest });
+      output.push({ nutrient, direction: [...directions][0], guidance: [...evidence].join("; "), authorityRank: highest,
+        origins: [...origins.values()] });
   }
   return output.sort((a, b) => b.authorityRank - a.authorityRank);
 }

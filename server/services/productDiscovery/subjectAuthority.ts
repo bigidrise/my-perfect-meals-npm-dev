@@ -4,6 +4,7 @@ import type { UserProtocolEnvelope } from "../protocolEnvelope";
 import { buildAnalysisProfile } from "../ingredientScanService";
 import type { ShoppingPrioritySource } from "./productNutritionalPriorities";
 import { FOOD_INCLUSION_PRIORITY_REGISTRY, type FoodInclusionPriorityId } from "../../../shared/nutritionPriorities";
+import { productGuidanceOrigins } from "./productPriorityAttribution";
 
 export interface ProductSubjectRequest {
   actorUserId: string;
@@ -182,16 +183,25 @@ export async function resolveProductSubjectAuthority(
       shoppingPrioritySources: [
         ...envelope.medicalHardLimits.map(guidance => ({ authority: "clinical" as const, guidance })),
         ...envelope.medicalOptimization.map(guidance => ({ authority: "general" as const, guidance })),
-        ...(envelope.conditionGuidanceBlocks ?? []).map(guidance => ({ authority: "clinical" as const, guidance })),
-        ...(envelope.providerProductGuidance?.hardLimits ?? []).map(guidance => ({ authority: "provider" as const, guidance })),
-        ...(envelope.providerProductGuidance?.optimization ?? []).map(guidance => ({ authority: "provider" as const, guidance })),
+        ...(envelope.conditionGuidanceBlocks ?? []).map(guidance => ({
+          authority: "clinical" as const, guidance, origins: productGuidanceOrigins(guidance, envelope),
+        })),
+        ...(envelope.providerProductGuidance?.hardLimits ?? []).map(guidance => ({
+          authority: "provider" as const, guidance,
+          origins: [{ kind: "professional" as const, id: "authorized-professional", label: "Authorized professional guidance" }],
+        })),
+        ...(envelope.providerProductGuidance?.optimization ?? []).map(guidance => ({
+          authority: "provider" as const, guidance,
+          origins: [{ kind: "professional" as const, id: "authorized-professional", label: "Authorized professional guidance" }],
+        })),
         ...selectedPriorities.flatMap(id => {
           const nutrients: Partial<Record<FoodInclusionPriorityId, string>> = {
             fiber_rich_foods: "fiber", protein_rich_foods: "protein", iron_rich_foods: "iron",
             calcium_rich_foods: "calcium", magnesium_rich_foods: "magnesium", omega_3_food_sources: "omega 3",
           };
           return nutrients[id] && FOOD_INCLUSION_PRIORITY_REGISTRY[id]?.status === "active"
-            ? [{ authority: "general" as const, guidance: `Prioritize ${nutrients[id]} (${FOOD_INCLUSION_PRIORITY_REGISTRY[id].label}).` }] : [];
+            ? [{ authority: "general" as const, guidance: `Prioritize ${nutrients[id]} (${FOOD_INCLUSION_PRIORITY_REGISTRY[id].label}).`,
+              origins: [{ kind: "selected_priority" as const, id, label: FOOD_INCLUSION_PRIORITY_REGISTRY[id].label }] }] : [];
         }),
       ],
     } : {}),

@@ -42,6 +42,7 @@ export interface IngredientScanResult {
   commercialProductNames?: string[];
   alignmentGrade: 'A' | 'B' | 'C' | 'D';
   gradeUnavailable?: boolean;
+  gradeReason?: string;
   overallSummary: string;
   verdict: string;
   verdictLevel: 'buy' | 'caution' | 'skip';

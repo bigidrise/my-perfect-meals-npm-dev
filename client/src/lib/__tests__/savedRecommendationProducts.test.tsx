@@ -39,6 +39,7 @@ jest.mock("react-i18next", () => ({ useTranslation: () => ({
       "ingredientSheet.add": "Add",
       "ingredientSheet.addNamedToList": `Add ${values?.name} to List`,
       "ingredientSheet.grade.c": "Some Considerations",
+      "ingredientSheet.verdict.caution": "Chef says: Just a heads up...",
       "ingredientSheet.incomplete.title": "Analysis incomplete",
     };
     const copy = labels[key] ?? values?.defaultValue ?? key;
@@ -78,9 +79,14 @@ test.each(["en", "es"])("all three surfaces and both catalog layouts preserve de
   const benefit = (nutrient: string, direction = "lower") => ({
     version: "product-benefit.v1", productKey: "benefit-product", nutrient, direction,
     priority: { subjectFingerprint: "profile", guidance: "Resolved guidance" },
-    evidence: { factIds: ["source-fact"], provenance: [] },
+    evidence: { factIds: ["source-fact"], provenance: [{
+      source: "usda_branded", sourceRecordId: "source", identityKey: "benefit-product", exactVariantMatch: true,
+    }] },
     comparison: { productKey: "reference", productName: "Reference Brand Product",
-      factIds: ["reference-fact"], provenance: [], basis: "per_100g", unit: "mg", value: 10, referenceValue: 100 },
+      factIds: ["reference-fact"], provenance: [{
+        source: "usda_branded", sourceRecordId: "reference", identityKey: "reference", exactVariantMatch: true,
+      }], basis: "per_100g", unit: nutrient === "sodium" ? "mg" : "g",
+      value: direction === "higher" ? 100 : 10, referenceValue: direction === "higher" ? 10 : 100 },
   });
   const product: any = { productKey: "benefit-product", name: "Original Product", brand: "Original Brand",
     ingredients: "TOMATOES, OLIVE OIL", nutrition: [], verificationMessage: "Original safety warning",
@@ -683,9 +689,9 @@ test.each([
     ingredientConsiderations: ["Avoid peanuts because of your allergy."], educationalFooter: "Original source notice" };
   const view = render(wrap(<IngredientIntelligenceSheet open result={result} onClose={jest.fn()} {...props as any} />));
   expect(screen.getByText("Some Considerations")).toBeInTheDocument();
-  expect(screen.getByText("Chef's Heads Up")).toBeInTheDocument();
-  expect(screen.getByText("What Matters for You")).toBeInTheDocument();
-  expect(screen.getByText("Own useful point")).toBeInTheDocument();
+  expect(screen.getByText("Chef says: Just a heads up...")).toBeInTheDocument();
+  expect(screen.queryByText("What Matters for You")).not.toBeInTheDocument();
+  expect(screen.queryByText("Own useful point")).not.toBeInTheDocument();
   expect(screen.queryByText("Own useful point!")).not.toBeInTheDocument();
   expect(screen.queryByText("Detail-only point")).not.toBeInTheDocument();
   expect(screen.getByText("Avoid peanuts because of your allergy.")).toBeInTheDocument();
@@ -798,6 +804,7 @@ test("Spanish analysis renders translated explanations but Add and Save retain o
   const onAddProduct = jest.fn();
   render(wrap(<IngredientIntelligenceSheet open result={scan} onClose={jest.fn()} onAddProduct={onAddProduct} />));
   await screen.findByText("Evítalo en las comidas de recuperación.");
+  fireEvent.click(document.querySelector("button[aria-controls='ingredient-analysis-details']")!);
   expect(screen.getByText("Vigila los azúcares añadidos.")).toBeInTheDocument();
   expect(screen.getByText("Solo 100mg por porción.")).toBeInTheDocument();
   expect(screen.getByText(/Disponible en Walmart/)).toBeInTheDocument();

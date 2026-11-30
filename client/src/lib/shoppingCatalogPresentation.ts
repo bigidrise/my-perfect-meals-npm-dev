@@ -36,7 +36,14 @@ export function shoppingCatalogPresentation(source: string, t: (key: string) => 
 export function formatCatalogProductName(name: string): string {
   if (name !== name.toUpperCase()) return name;
   return name.toLowerCase().replace(
-    /\b[a-z]/g,
-    letter => letter.toUpperCase()
+    /(^|[\s-])([a-z])/g,
+    (_match, separator: string, letter: string) => `${separator}${letter.toUpperCase()}`
   );
+}
+
+/** Sentence punctuation is not part of an explicitly generic shopping name.
+ * Callers must not apply this to commercial product identities or declarations.
+ */
+export function genericShoppingActionName(name: string, categoryGuidance = false): string {
+  return categoryGuidance ? name.trim().replace(/[.!?;:]+$/u, "").trim() : name;
 }

@@ -33,6 +33,12 @@ Product records must preserve original statements, serving basis, market/variant
 
 A supported A–D nutritional alignment grade must not imply allergy, medical or current-package compatibility. Category alternatives do not establish a grade for the category. By-name grading needs evidence for the actual named product, not a different matching ingredient or brand.
 
+**Presentation rule:** The founder requires the original compact A–D grade, differentiated Chef verdict and four visible Kids/Adults/Your Diet/Your Goal cards. Cards may give useful nutritional education without asserting package or household safety. Supporting detail remains collapsed; safety restrictions remain visible.
+
+**Why:** The founder requested restoration of useful historical assessments, not repeated insufficient-evidence messages or the historical unsupported product facts.
+
+**How to apply:** Keep a concise supported grade reason distinct from the purchase verdict. Quantify benefits against their actual named reference and attribute only to resolved originating guidance. Healthy-fat composition is not authority to increase total fat. Document clinical-significance policy questions rather than inventing new thresholds.
+
 Useful personalized category guidance is a successful analysis without an A–D grade. Independent catalog checks can succeed when personalized analysis fails; that fallback must not imply that personalized nutritional alignment was established.
 
 **Why:** The founder explicitly requested useful Product Scan grades while preserving unknown compatibility and all known conflicts, then distinguished reliable category guidance from both grades and successful catalog fallback.

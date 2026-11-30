@@ -10,13 +10,19 @@ export const PRODUCT_BENEFIT_NUTRIENTS = {
   omega3: "g", ala: "g", epa: "g", dha: "g",
 } as const;
 export type ProductBenefitNutrient = keyof typeof PRODUCT_BENEFIT_NUTRIENTS;
+/** Presentation provenance from existing resolved authority, never a diagnosis. */
+export interface ProductBenefitOrigin {
+  kind: "protocol" | "selected_priority" | "professional" | "goal";
+  id: string;
+  label: string;
+}
 export interface ProductNutritionalBenefit {
   version: "product-benefit.v1";
   productKey: string;
   nutrient: ProductBenefitNutrient;
   direction: "lower" | "higher";
   /** Exact authoritative guidance used; not a condition-name inference. */
-  priority: { subjectFingerprint: string; guidance: string };
+  priority: { subjectFingerprint: string; guidance: string; origins?: ProductBenefitOrigin[] };
   evidence: { factIds: string[]; provenance: ProductEvidenceProvenance[] };
   comparison: {
     productKey: string;

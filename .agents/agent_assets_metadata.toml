@@ -1755,3 +1755,17 @@ mtime_ms = 1796009196106
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e69daa1b-c812-4983-be46-8e4c98adfb2b/2c19bbba-4c17-48ab-b625-b015b8eb347d"
 storage_version_token = "1796009248575934"
 content_type = "text/html"
+
+[[outputs]]
+id = "TvcFoN-Wmb4AsB3ISxs3h"
+uri = "file://generated-artifacts/phase-h-ingredient-intelligence-report.html"
+type = "html"
+title = "Phase H — Implementation and Verification Report"
+description = "Restoration details, changed files, baseline comparison, real catalog and grading evidence, English/Spanish checks, limitations, and the Development acceptance boundary."
+logical_id = "18505945-f8a0-422e-8096-8f1471cee67d"
+content_hash = "sha256:3132feff9184239b3f9b87960b4387859cd0657e9bc0393dd89a9104380014cc"
+size = 22458
+mtime_ms = 1796013075910
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/18505945-f8a0-422e-8096-8f1471cee67d/b6a2465d-a03d-4dfb-ab72-400d4efa3646"
+storage_version_token = "1796013093277314"
+content_type = "text/html"

@@ -1,0 +1,65 @@
+/** @jest-environment jsdom */
+import React from "react";
+import { cleanup, render, screen } from "@testing-library/react";
+import i18n from "@/i18n";
+import { IngredientIntelligenceSheet } from "@/components/biometrics/IngredientIntelligenceSheet";
+import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
+jest.mock("@/lib/queryClient", () => ({ apiRequest: jest.fn(), queryClient: { invalidateQueries: jest.fn() } }));
+jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { items: [] } }) }));
+jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null }) }));
+jest.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: jest.fn() }) }));
+jest.mock("@/lib/ingredientAnalysisTranslationGate", () => ({ ingredientAnalysisTranslationEnabled: false }));
+jest.mock("@/components/shopping/RecommendedProductActions", () => ({ __esModule: true, default: () => null }));
+
+const fixture = (extra: Partial<IngredientScanResult> = {}): IngredientScanResult => ({
+  alignmentGrade: "A", gradeReason: "Supplied sodium supports your current nutrition guidance.",
+  gradeUnavailable: false, productName: "Example Sauce", overallSummary: "Supporting educational analysis.",
+  verdict: "Compare portions for your next meal.", verdictLevel: "buy",
+  scoreCards: {
+    kids: { verdict: "neutral", reason: "Children's portion needs vary." },
+    adults: { verdict: "thumbsUp", reason: "The measured sodium supports meal planning." },
+    diet: { verdict: "neutral", reason: "Review the complete declaration." },
+    fitnessGoal: { verdict: "neutral", reason: "Consider portions for maintenance." },
+  }, outcomeCards: [], analysisProfile: [], betterAlternatives: [], ingredientDecoder: [],
+  ingredientConsiderations: ["Check the current label for allergens."], mayNotAlignWith: [], betterFor: [],
+  householdNotes: [], educationalFooter: "Educational information, not medical clearance.",
+  extractedIngredients: [], highRiskFindings: [], ocrConfidenceLow: false, fallbackUsed: false,
+  isFrontLabel: false, productNameMissing: false, analysisMethod: "by_name",
+  profileFactorsUsed: [], whatMattersMost: [], ...extra,
+});
+afterEach(cleanup);
+beforeEach(async () => { await i18n.changeLanguage("en"); });
+test.each(["A", "B", "C", "D"] as const)("shows the original %s banner and four cards without expanding details", grade => {
+  const { container } = render(<IngredientIntelligenceSheet open embedded result={fixture({ alignmentGrade: grade })} onClose={() => {}} />);
+  expect(screen.getByText(grade)).toBeTruthy();
+  expect(screen.getByText(/\bKids$/)).toBeTruthy();
+  expect(screen.getByText(/\bAdults$/)).toBeTruthy();
+  expect(screen.getByText(/\bYour Diet$/)).toBeTruthy();
+  expect(screen.getByText(/\bYour Goal$/)).toBeTruthy();
+  expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
+  expect(container.querySelector("#ingredient-analysis-details")).toBeNull();
+});
+test.each([
+  ["buy", "Chef says: Go for it!"], ["caution", "Chef says: Just a heads up..."],
+  ["skip", "Chef says: Maybe think twice"],
+] as const)("restores the %s Chef heading", (verdictLevel, heading) => {
+  render(<IngredientIntelligenceSheet open embedded result={fixture({ verdictLevel })} onClose={() => {}} />);
+  expect(screen.getByText(heading)).toBeTruthy();
+});
+test.each([
+  { categoryGuidance: true }, { gradeUnavailable: true }, { productNameMissing: true },
+])("never fabricates a visible category/unknown grade: %j", extra => {
+  render(<IngredientIntelligenceSheet open embedded result={fixture(extra)} onClose={() => {}} />);
+  expect(screen.queryByText("A")).toBeNull();
+});
+test("saved recommendations do not acquire a scan grade or invented historical cards", () => {
+  render(<IngredientIntelligenceSheet open embedded savedAnalysisKind="recommendation" hideLegacyScoreCards result={fixture()} onClose={() => {}} />);
+  expect(screen.queryByText("A")).toBeNull();
+  expect(screen.queryByText(/\bKids$/)).toBeNull();
+});
+test("original grade and Chef copy localizes into Spanish", async () => {
+  await i18n.changeLanguage("es");
+  render(<IngredientIntelligenceSheet open embedded result={fixture()} onClose={() => {}} />);
+  expect(screen.getByText("Excelente alineación")).toBeTruthy();
+  expect(screen.getByText("El chef dice: ¡Adelante!")).toBeTruthy();
+});

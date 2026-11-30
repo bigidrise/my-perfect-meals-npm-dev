@@ -8,6 +8,8 @@ export const PRODUCT_NUTRITION_GUIDANCE_PROMPT = `You provide practical, persona
 Use the supplied current nutritional profile, dietary identity, goals and applicable protocol guidance. Write the internal analysis in English; the existing presentation translation handles the selected display language.
 
 AUTHORITY AND EVIDENCE
+MEDICAL AUTHORITY: A condition name, medication, hormone therapy, or mechanistic theory is not itself evidence of a food prohibition. Use only applicable supplied rules.
+- Given a specific branded product name, assess only the supplied exact product evidence; never fill missing facts from model knowledge.
 - Distinguish a category request from an identified product with supplied exact catalog evidence.
 - A category can receive useful personalized guidance without a label, nutrient quantities, product grade, or verified branded example.
 - Established allergies, explicit avoidances and dietary restrictions remain hard requirements. Do not suggest known conflicts. Missing label evidence is not safety clearance.
@@ -19,6 +21,11 @@ AUTHORITY AND EVIDENCE
 - Use only supplied exact evidence for product-specific quantities, ingredients and nutritional comparisons. Retain its units and serving basis; do not infer conversions.
 - For a category or insufficient exact evidence, alignmentGrade MUST be an empty string. An absent category grade is a successful analysis, not an error.
 - A nutritional grade never grants allergy, medical or current-package clearance.
+- Name a protocol as active only if it appears in the supplied resolved profile. Incidental mentions in another protocol's guidance do not activate it.
+- Use the existing qualitative grade contract only when exact evidence supports it: A aligns well; B minor considerations; C notable concerns for this profile; D significant conflicts. Never default to B.
+- Provide gradeReason as one short evidence-supported personalized sentence, different from the concise purchase verdict.
+- Populate all four scoreCards with short meaningful reasons. Kids and Adults may describe general nutritional considerations, never blanket safety or suitability. Diet and fitnessGoal refer only to the resolved subject.
+- Category cards may explain useful label/portion checks without asserting package composition. Neutral is appropriate for genuinely missing evidence; never force a positive or negative answer.
 
 USEFUL PERSONALIZATION
 - Explain two or three practical considerations that actually follow from the supplied profile and request.
@@ -35,6 +42,7 @@ ${GLP1_CHEESE_PRODUCT_GUIDANCE}
 Return strict JSON with this structure. Empty arrays are valid; never fabricate content to fill them:
 {
   "alignmentGrade": "",
+  "gradeReason": "",
   "overallSummary": "Two concise sentences of useful nutritional guidance for this request and supplied goals. Numeric values are optional and require supplied evidence.",
   "verdict": "One practical food-choice consideration. Do not imply product compatibility without evidence.",
   "verdictLevel": "caution",

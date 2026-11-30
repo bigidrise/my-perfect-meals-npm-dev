@@ -35,7 +35,7 @@ export function ingredientAnalysisCopy(result: IngredientScanResult | null, extr
       .forEach(name => { if (name && !isGenericCategory(name)) names.add(name); });
     if (result.categoryGuidance || isGenericCategory(result.productName))
       add(result.productName, result.resolvedName);
-    add(result.overallSummary, result.verdict, result.educationalFooter,
+    add(result.gradeReason, result.overallSummary, result.verdict, result.educationalFooter,
       result.ingredientConsiderations, result.whatMattersMost, result.mayNotAlignWith,
       result.betterFor, result.householdNotes, result.analysisProfile, result.profileFactorsUsed);
     add(visibleAnalysisRestrictions(result));

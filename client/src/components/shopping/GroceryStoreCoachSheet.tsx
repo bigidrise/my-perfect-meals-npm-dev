@@ -1,5 +1,7 @@
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
 import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
+import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
+import { genericShoppingActionName } from "@/lib/shoppingCatalogPresentation";
 import { ProductRecommendationExplanation } from "./ProductRecommendationExplanation";
 import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -668,6 +670,8 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
   }, [PRODUCT_SESSION_KEY]);
 
   const handleProductAddToList = useCallback((brand: string, ingredient: string) => {
+    brand = genericShoppingActionName(brand,
+      productSearch?.analysis?.categoryGuidance === true && brand === productSearch.analysis.productName);
     const key = computeClientProductKey(brand, ingredient);
     if (productAddedKeys.has(key)) return;
     addItems([{
@@ -1278,12 +1282,13 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                           <details className="mt-2 rounded-lg border border-white/10 p-2">
                           <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
                           <CatalogClassificationAttribution />
+                          <ProductNutritionalBenefitDetails benefits={product.nutritionalBenefits} productKey={product.productKey} />
                           <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 12, marginTop: 7, lineHeight: 1.45 }}>
                             {product.ingredients ? <>{t("Catalog ingredients:")} {product.ingredients}</> : t("Ingredient declaration unavailable.")}
                           </div>
                           {product.nutrition?.length ? (
                             <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 11, marginTop: 7, lineHeight: 1.45 }}>
-                              {t("Source nutrition:")} {product.nutrition.slice(0, 5).map((fact) => fact.statement).join(" · ")}
+                              {t("Source nutrition:")} {product.nutrition.map((fact) => fact.statement).join(" · ")}
                             </div>
                           ) : null}
                           {product.allergenInformation?.length ? (
@@ -1430,7 +1435,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                     ? <ProductRecommendationExplanation whyBetter={[
                                       ...(brand.catalogProduct.ingredients ? [`Catalog ingredient declaration (${brand.catalogProduct.source}): ${brand.catalogProduct.ingredients}`] : []),
                                       ...(brand.catalogProduct.nutrition ?? []).map(f => `Catalog nutrition (${brand.catalogProduct!.source}): ${f.statement}`),
-                                    ]} targetCriteria="" />
+                                    ]} targetCriteria="" nutritionalBenefits={brand.catalogProduct.nutritionalBenefits} productKey={brand.catalogProduct.productKey} />
                                     : <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.4, marginBottom: 8 }}>
                                       {brand.reason}
                                     </div>}

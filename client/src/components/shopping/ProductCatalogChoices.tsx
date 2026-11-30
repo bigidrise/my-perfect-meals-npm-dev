@@ -5,6 +5,7 @@ import { BetterAlternativesSection } from "@/components/biometrics/IngredientInt
 import type { ReactNode } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
+import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
 
 interface Props {
   products: CatalogProductMatch[];
@@ -91,6 +92,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
             <details className="mt-2 rounded-lg border border-white/10 p-2">
             <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
             <CatalogClassificationAttribution />
+            <ProductNutritionalBenefitDetails benefits={product.nutritionalBenefits} productKey={product.productKey} />
             <p className="mt-2 text-[11px] text-white/50">{t("Source:")} {product.source} · {t("Record:")} {product.sourceRecordId}</p>
             {product.ingredients && <p className="mt-2 text-xs"><span className="text-white/50">{t("Ingredients:")} </span>{product.ingredients}</p>}
             {!!product.nutrition?.length && <ul className="mt-2 space-y-1 text-xs">{product.nutrition.map((fact, index) => <li key={`${fact.source}-${index}`}>{fact.statement} <span className="text-white/45">({fact.source})</span></li>)}</ul>}

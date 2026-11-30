@@ -33,7 +33,7 @@ export function buildProductNutritionalBenefits(
         benefits.push({
           version: "product-benefit.v1", productKey: candidate.identity.key,
           nutrient: priority.nutrient, direction: priority.direction,
-          priority: { subjectFingerprint: subject.fingerprint, guidance: priority.guidance },
+          priority: { subjectFingerprint: subject.fingerprint, guidance: priority.guidance, origins: priority.origins },
           evidence: { factIds: a.facts.map(f => f.id), provenance: a.facts.map(f => f.provenance) },
           comparison: { productKey: reference.identity.key,
             productName: `${reference.identity.brand} ${reference.identity.name}`,

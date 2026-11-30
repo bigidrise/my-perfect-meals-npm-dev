@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { catalogFoodCategory, normalizeCatalogFoodText } from "../../../shared/catalogFoodCategories";
 import { catalogSearchVocabulary } from "./practicalProductSelection";
 import type { DevelopmentProductMatch } from "./findProductDevelopment";
+import { educationalScanCards } from "./productScanAssessment";
 
 /** Search intent only. Never rename/verify the commercial scanned identity. */
 export function scannedAlternativeCategory(name: string) {
@@ -58,7 +59,7 @@ export async function verifiedGroceryCatalog(
       // A declaration is not a comparative advantage.
       whyBetter: [
         ...(product.ingredients ? [`Catalog ingredient declaration (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
-        ...product.nutrition.slice(0, 2).map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),
+        ...product.nutrition.map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),
       ],
       targetCriteria: compatible
         ? "Passed the current product checks. Check the current package for changes."
@@ -134,12 +135,8 @@ export async function verifyDevelopmentScanResult(
   const keepCategoryGuidance = result.categoryGuidance === true && !result.fallbackUsed &&
     currentProfileChecked && !conflict;
   const keepNutritionGuidance = nutritionGradeSupported || keepCategoryGuidance;
-  const neutralScoreCards: IngredientScanResult["scoreCards"] = {
-    kids: { verdict: "neutral", reason: "Compatibility has not been confirmed." },
-    adults: { verdict: "neutral", reason: "Compatibility has not been confirmed." },
-    diet: { verdict: "neutral", reason: "Compatibility has not been confirmed." },
-    fitnessGoal: { verdict: "neutral", reason: "Compatibility has not been confirmed." },
-  };
+  const cards = educationalScanCards(result, currentProfileChecked ? envelope : null, conflict,
+    currentProfileChecked && !result.fallbackUsed && keepNutritionGuidance && !conflict);
   return {
     ...result, betterAlternatives: alternatives,
     commercialProductNames: [...new Set([
@@ -155,19 +152,28 @@ export async function verifyDevelopmentScanResult(
       ocrConfidenceLow: result.analysisMethod === "by_name" && alternatives.length
         ? false : result.ocrConfidenceLow,
       verdictLevel: conflict ? "skip" as const : "caution" as const,
-      verdict: conflict ? "Available information shows a conflict with your food requirements." : notice,
+      verdict: conflict ? "Available information shows a conflict with your food requirements."
+        : keepCategoryGuidance ? "Personalized category guidance; individual package compatibility still needs verification."
+        : notice,
       overallSummary: conflict ? "This product conflicts with your food requirements."
         : keepNutritionGuidance ? result.overallSummary : notice,
       ...(!conflict && keepNutritionGuidance ? {
         // Preserve useful category education, not package-compatibility badges.
-        ...(keepCategoryGuidance ? { scoreCards: neutralScoreCards, outcomeCards: [], betterFor: [] } : {}),
+        scoreCards: cards,
+        betterFor: [],
+        ...(keepCategoryGuidance ? { outcomeCards: [], betterFor: [] } : {}),
         // A nutrition grade is not a compatibility decision. Keep the separate warning visible.
-        ingredientConsiderations: [notice, ...result.ingredientConsiderations],
+        ingredientConsiderations: [...new Set([
+          keepCategoryGuidance
+            ? "Category guidance does not verify an individual package. Check its current label and your restrictions."
+            : notice,
+          ...(result.ingredientConsiderations ?? []),
+        ])],
         educationalFooter: keepCategoryGuidance
           ? "Personalized category guidance is not allergy, medical or current-package clearance."
           : "A nutritional alignment grade is not allergy, medical or current-package clearance.",
       } : {
-        scoreCards: neutralScoreCards,
+        scoreCards: cards,
         outcomeCards: [], betterFor: [], profileFactorsUsed: [],
         ingredientConsiderations: [conflict
           ? "Do not use this product while the identified conflict applies." : notice],

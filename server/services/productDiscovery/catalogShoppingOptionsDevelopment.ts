@@ -38,7 +38,7 @@ export async function catalogShoppingOptionsDevelopment(
     productKey: match.productKey, nutritionalBenefits: match.nutritionalBenefits,
     whyBetter: [
       ...(match.ingredients ? [`Catalog ingredient declaration (${match.source}): ${match.ingredients.slice(0, 500)}`] : []),
-      ...match.nutrition.slice(0, 2).map(fact => `Catalog nutrition (${match.source}): ${fact.statement}`),
+      ...match.nutrition.map(fact => `Catalog nutrition (${match.source}): ${fact.statement}`),
     ],
     targetCriteria: "Retailer availability is not verified. Search for this exact brand and product.",
   }));

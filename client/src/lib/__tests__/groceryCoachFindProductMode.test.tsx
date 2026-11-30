@@ -357,9 +357,13 @@ test("Find a Product renders evidence-backed benefits from its normal by-name re
   const benefit = {
     version: "product-benefit.v1", productKey: "sauce-benefit", nutrient: "sodium", direction: "lower",
     priority: { subjectFingerprint: "subject", guidance: "Reduce sodium" },
-    evidence: { factIds: ["sodium-fact"], provenance: [] },
+    evidence: { factIds: ["sodium-fact"], provenance: [{
+      source: "usda_branded", sourceRecordId: "sauce", identityKey: "sauce-benefit", exactVariantMatch: true,
+    }] },
     comparison: { productKey: "other-sauce", productName: "Reference Sauce", factIds: ["other-fact"],
-      provenance: [], basis: "per_100g", unit: "mg", value: 100, referenceValue: 300 },
+      provenance: [{
+        source: "usda_branded", sourceRecordId: "other", identityKey: "other-sauce", exactVariantMatch: true,
+      }], basis: "per_100g", unit: "mg", value: 100, referenceValue: 300 },
   };
   (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result,
     betterAlternatives: [{ category: "Original Brand Sauce", productKey: "sauce-benefit",

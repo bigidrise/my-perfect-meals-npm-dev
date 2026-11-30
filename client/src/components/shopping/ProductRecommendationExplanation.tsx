@@ -3,13 +3,17 @@ import { MapPin } from "lucide-react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { shoppingCatalogPresentation } from "@/lib/shoppingCatalogPresentation";
 import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
+import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
+import type { ProductNutritionalBenefit } from "@shared/productNutritionalBenefits";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
-export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false }: {
+export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, nutritionalBenefits, productKey }: {
   whyBetter: readonly string[];
   targetCriteria: string;
   marker?: string;
   highlightAvailability?: boolean;
+  nutritionalBenefits?: readonly ProductNutritionalBenefit[];
+  productKey?: string;
 }) {
   const { t } = useConsumerCopy();
   const translation = useIngredientAnalysisTranslationContext();
@@ -45,13 +49,14 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
         ))}
       </div>
     )}
-    {evidence.length > 0 && (
+    {(evidence.length > 0 || !!nutritionalBenefits?.length) && (
       <details className="mb-2 rounded-lg border border-white/10 p-2">
         <summary className="cursor-pointer text-xs font-medium text-orange-300">
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
           <CatalogClassificationAttribution />
+          <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
           {evidence.map((fact, index) => (
             <p key={`${index}-${fact}`} className="text-xs text-white/70 leading-relaxed break-words">
               {explanation(fact)}

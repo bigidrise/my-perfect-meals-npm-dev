@@ -1,4 +1,4 @@
-import { formatCatalogProductName } from "@/lib/shoppingCatalogPresentation";
+import { formatCatalogProductName, genericShoppingActionName } from "@/lib/shoppingCatalogPresentation";
 import { commercialAlternativeNames } from "@/lib/ingredientAnalysisTranslation";
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ReactNode } from 'react';
@@ -333,7 +333,14 @@ export function BetterAlternativesSection({
                 </button>
               )}
             </div>
-            <ProductRecommendationExplanation whyBetter={alt.whyBetter} targetCriteria={alt.targetCriteria} marker="📍 " highlightAvailability={highlightAvailability} />
+            <ProductRecommendationExplanation
+              whyBetter={alt.whyBetter}
+              targetCriteria={alt.targetCriteria}
+              marker="📍 "
+              highlightAvailability={highlightAvailability}
+              nutritionalBenefits={alt.nutritionalBenefits}
+              productKey={alt.productKey}
+            />
             {renderAction
               ? renderAction(alt, i)
               : <RecommendedProductActions alternative={alt} query={query} educationalFooter={educationalFooter} source={source} subjectKind={subjectKind} />}
@@ -702,12 +709,15 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
 
   async function handleAddProduct(name: string) {
     if (!onAddProduct) return;
-    if (await onAddProduct(name) === false) return;
-    toast({ title: t('ingredientSheet.toast.addedToList'), description: name });
+    const displayName = genericShoppingActionName(name,
+      activeResult?.categoryGuidance && name === activeResult.productName);
+    if (await onAddProduct(displayName) === false) return;
+    toast({ title: t('ingredientSheet.toast.addedToList'), description: displayName });
   }
 
   const activeResult = byNameResult ?? result;
-  const grade = activeResult && !activeResult.gradeUnavailable && savedAnalysisKind !== "recommendation"
+  const grade = activeResult && !activeResult.gradeUnavailable && !activeResult.categoryGuidance &&
+    !activeResult.productNameMissing && savedAnalysisKind !== "recommendation"
     ? GRADE_CONFIG[activeResult.alignmentGrade] ?? null : null;
   const verdictCfg = activeResult ? VERDICT_CONFIG[activeResult.verdictLevel ?? 'caution'] : null;
   const hasOutcomeCards = !!(activeResult?.outcomeCards && activeResult.outcomeCards.length > 0);
@@ -914,11 +924,10 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       <div className={`text-6xl font-black leading-none ${grade.color}`}>{activeResult.alignmentGrade}</div>
                       <div>
                         <p className={`font-bold text-base ${grade.color}`}>{t(grade.descKey)}</p>
-                        <p className="text-xs text-white/45 mt-0.5">
-                          {activeResult.profileFactorsUsed && activeResult.profileFactorsUsed.length > 0
-                            ? t('ingredientSheet.personalized')
-                            : t('ingredientSheet.generalAnalysis')}
-                        </p>
+                        {(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason?.trim() &&
+                          <p className="text-xs text-white/55 mt-0.5 leading-snug">
+                            <IngredientAnalysisText text={(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason!} />
+                          </p>}
                       </div>
                     </div>
                   ) : (!savedAnalysisKind || savedAnalysisKind === "full") && !activeResult.fallbackUsed ? (
@@ -930,7 +939,9 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     <div className={`rounded-xl border p-3.5 mb-4 flex items-start gap-3 ${verdictCfg.bg}`}>
                       <img src="/icons/ChefMascotLogo.png" alt="" className="w-7 h-7 rounded-full shrink-0 mt-0.5 border border-orange-500/30" />
                       <div>
-                        <p className={`text-xs font-bold uppercase tracking-wide mb-0.5 ${verdictCfg.color}`}>{t('ingredientSheet.simple.chef', { defaultValue: "Chef's Heads Up" })}</p>
+                        <p className={`text-xs font-bold uppercase tracking-wide mb-0.5 ${verdictCfg.color}`}>
+                          {t(verdictCfg.labelKey)}
+                        </p>
                         <p className="text-sm text-white/85 leading-snug"><IngredientAnalysisText text={activeResult.verdict} /></p>
                       </div>
                     </div>
@@ -941,13 +952,16 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   )}
                   {!isSavedRecommendation && savedAnalysisAction}
 
-                  {/* What Matters Most For You — condition-tied, 3 bullets max */}
-                  <WhatMattersMostSection items={primaryAnalysisPoints(activeResult)} />
+                  {/* Hard restrictions remain visible even when supporting analysis is collapsed. */}
                   <Section title={t('ingredientSheet.simple.restrictions', { defaultValue: "Important for You" })}
                     items={visibleAnalysisRestrictions(isSavedRecommendation
                       ? { ...activeResult, ingredientConsiderations: savedRecommendationReasons }
                       : activeResult)} icon="!" />
                   {savedRestriction && <p className="text-sm text-amber-200 mb-4"><IngredientAnalysisText text={savedRestriction} /></p>}
+
+                  {/* Four existing, differentiated assessments stay visible above alternatives. */}
+                  {!hideLegacyScoreCards && activeResult.scoreCards &&
+                    <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} />}
 
                   {/* Better Product Options — always shown immediately after verdict */}
                   <BetterAlternativesSection
@@ -971,20 +985,18 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   {activeResult.resolvedFromDb !== undefined && <BarcodeDatabaseBadge resolvedFromDb={activeResult.resolvedFromDb} resolvedName={activeResult.resolvedName} />}
                   {/* Original expanded information stays intact and optional. */}
                   <ProfileFactorsSection factors={activeResult.profileFactorsUsed ?? []} />
+                  <WhatMattersMostSection items={primaryAnalysisPoints(activeResult)} />
 
                   {/* Overall coach summary */}
-                  <div className="rounded-xl border border-white/10 bg-white/5 p-4 mb-4">
+                  {!primaryAnalysisPoints(activeResult).includes(activeResult.overallSummary) && <div className="rounded-xl border border-white/10 bg-white/5 p-4 mb-4">
                     <p className="text-sm text-white/85 leading-relaxed"><IngredientAnalysisText text={activeResult.overallSummary} /></p>
-                  </div>
+                  </div>}
 
                   {/* Protocol Impact summary */}
                   {hasOutcomeCards && <ProtocolImpactSummary cards={activeResult.outcomeCards} />}
 
                   {/* Protocol Outcome Cards grid */}
                   {hasOutcomeCards && <OutcomeCardsGrid cards={activeResult.outcomeCards} />}
-
-                  {/* Legacy scoreCards */}
-                  {!hideLegacyScoreCards && activeResult.scoreCards && <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} />}
 
                   {/* Analysis profile — moved to bottom as reference info */}
                   <AnalysisProfileSection items={activeResult.analysisProfile ?? []} />
@@ -997,7 +1009,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   <Section title={t('ingredientSheet.sections.mayNotAlign')} items={activeResult.mayNotAlignWith} icon="⚠️" />
                   <Section title={t('ingredientSheet.sections.worksWellFor')} items={activeResult.betterFor} icon="✓" />
                   <Section title={t('ingredientSheet.sections.familyNotes')} items={activeResult.householdNotes} icon="🏠" />
-                  <Section title={t('ingredientSheet.simple.allPoints', { defaultValue: "Original personalized points" })} items={activeResult.whatMattersMost ?? []} icon="" />
+                  <Section title={t('ingredientSheet.simple.allPoints', { defaultValue: "Original personalized points" })} items={distinctAnalysisText(activeResult.whatMattersMost ?? [], primaryAnalysisPoints(activeResult))} icon="" />
                   {activeResult.educationalFooter && <p className="text-xs text-white/65 mt-3"><IngredientAnalysisText text={activeResult.educationalFooter} /></p>}
                   {savedContext}
 
