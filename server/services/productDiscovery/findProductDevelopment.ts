@@ -1,5 +1,5 @@
 import type { ProductCandidate, ProductSearchIntent } from "../../../shared/productCandidateContract";
-import { scanMealsForAllergenViolations } from "../allergyGuardrails";
+import { scanMealsForAllergenViolations, buildSafetyGuardrails, scanForViolations } from "../allergyGuardrails";
 import { findForbiddenIdentityTerm, type SavedGroceryItemSlim } from "../savedGroceryCompliance";
 import { discoverProductCandidates } from "./discoverProductCandidates";
 import type { ProductEvidenceAdapter } from "./productEvidenceAdapters";
@@ -19,6 +19,7 @@ import { shoppingRecommendationNamesProduct } from "../../../shared/shoppingReco
 import { shoppingCatalogPreservesIntent } from "./shoppingCatalogIntent";
 import { catalogProviderFetch } from "./catalogProviderFetch";
 import type { ShoppingProductReference } from "../../../shared/shoppingProductSelection";
+import { practicalSelectionEnabled, catalogSearchVocabulary, catalogDeclarationContradictsFood, compareProductOptimization } from "./practicalProductSelection";
 
 export interface DevelopmentProductMatch {
   shoppingSelection?: ShoppingCatalogDecision;
@@ -36,6 +37,8 @@ export interface DevelopmentProductMatch {
   evidenceStatus: "eligible" | "needs_verification";
   /** A Development-only catalog recommendation, not the shared engine's eligibility verdict. */
   recommendationStatus: "profile_matched_pick" | "review";
+  /** Relative source-backed preference, separate from eligibility and health grades. */
+  nutritionalAdvantageObserved?: boolean;
   verificationMessage: string;
   needsProfileReview: boolean;
   policyUnresolved: boolean;
@@ -78,8 +81,9 @@ function recommendationStatus(
   unresolved: readonly { id: string; classification: string }[],
 ): DevelopmentProductMatch["recommendationStatus"] {
   const { candidate, decision } = item;
-  if (process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT &&
-      decision.status !== "eligible") return "review";
+  // Eligibility is not proof of a nutritional advantage over other products.
+  // Assignment 2 does not promote catalog retrieval into personalized praise.
+  if (practicalSelectionEnabled()) return "review";
   const identity = candidate.identity;
   const source = identity.provenance;
   const observed = Date.parse(source.observedAt);
@@ -140,6 +144,28 @@ function selectDistinctProducts(
   const chosen: EvaluatedProduct[] = [];
   const seenBrands = new Set<string>();
   const lowCarb = subject.dietaryIdentity.some((diet) => /low.?carb|keto/i.test(diet));
+  if (practicalSelectionEnabled()) {
+    const pool = products.map(item => ({
+      item,
+      completeness: Number(item.candidate.facts.some(f => f.kind === "ingredients")) +
+        Number(item.candidate.facts.some(f => f.kind === "nutrition")),
+      // A fixed request-local score avoids non-transitive pairwise sorting.
+      preference: products.reduce((sum, other) =>
+        sum + compareProductOptimization(item.candidate, other.candidate, subject), 0),
+    }));
+    while (pool.length && chosen.length < 3) {
+      pool.sort((a, b) => b.completeness - a.completeness || a.preference - b.preference ||
+        Number(!brandKey(a.item.candidate.identity.brand, a.item.candidate.identity.name) ||
+          seenBrands.has(brandKey(a.item.candidate.identity.brand, a.item.candidate.identity.name)!)) -
+        Number(!brandKey(b.item.candidate.identity.brand, b.item.candidate.identity.name) ||
+          seenBrands.has(brandKey(b.item.candidate.identity.brand, b.item.candidate.identity.name)!)));
+      const next = pool.shift()!.item;
+      chosen.push(next);
+      const key = brandKey(next.candidate.identity.brand, next.candidate.identity.name);
+      if (key) seenBrands.add(key);
+    }
+    return chosen;
+  }
   for (const distinct of [true, false]) {
     for (const status of ["profile_matched_pick", "review"] as const) {
       const sameStatus = products.filter((item) =>
@@ -191,6 +217,7 @@ function explainCatalogChoice(
       : "the catalog lacks enough ingredients and nutrition to compare";
   const dailyFit = lowCarb
     ? "Serving and today's meals still determine low-carb fit. " : "";
+  if (practicalSelectionEnabled()) return `For ${context}, ${fact}. ${dailyFit}This is a profile-guided comparison, not an allergen or product-policy clearance; check the current label.`;
   return status === "profile_matched_pick"
     ? `For ${context}, ${fact}. ${dailyFit}Based on the available product information, this is a profile-matched pick; check the current label for allergens and ingredient changes.`
     : `For ${context}, ${fact}. ${dailyFit}This is a profile-guided comparison, not an allergen or product-policy clearance; see the review note below.`;
@@ -211,7 +238,7 @@ function unresolvedReason(id: string, reason: string): string {
 
 function buildIntent(query: string, subject: ProductSubjectSnapshot): ProductSearchIntent {
   const food = query.trim();
-  const categories = [food];
+  const categories = [practicalSelectionEnabled() ? catalogSearchVocabulary(food) : food];
   const milkRequest = /^(?:dairy\s+)?milk$/i.test(food);
   const dairyConflict = subject.dietaryIdentity.some((diet) =>
     /vegan|dairy.free|lactose.free/i.test(diet)) ||
@@ -243,6 +270,9 @@ function knownIngredientConflict(
   candidate: ProductCandidate,
   subject: ProductSubjectSnapshot,
 ): string | null {
+  if (practicalSelectionEnabled() && catalogDeclarationContradictsFood(candidate)) {
+    return "The catalog ingredient declaration describes a different food than the product title.";
+  }
   const ingredients = candidate.facts
     .filter((fact) => fact.kind === "ingredients").map((fact) => fact.statement).join(", ");
   const declaredAllergens = candidate.facts
@@ -266,6 +296,11 @@ function knownIngredientConflict(
       // established dairy-free evidence rule for this positive dairy conflict.
       (/vegan/i.test(identity) ? findForbiddenIdentityTerm(item, "dairy-free") : null);
     if (forbidden) return `Contains ${forbidden}, conflicting with ${identity}.`;
+    if (practicalSelectionEnabled() && /^(?:halal|kosher)$/i.test(identity.trim())) {
+      const existing = buildSafetyGuardrails({ allergies: [], dietaryRestrictions: [identity] });
+      const violations = scanForViolations({ ingredients: positiveDeclarations }, existing.forbiddenIngredients);
+      if (violations.length) return `Contains ${violations[0]}, conflicting with ${identity}.`;
+    }
   }
   const allergen = scanMealsForAllergenViolations(
     [{ name: "", ingredients: [...positiveDeclarations, declaredTraces].filter(Boolean) }], subject.allergies,
@@ -350,7 +385,7 @@ export async function findProductDevelopment(
   const initial = await resolveProductSubjectAuthority({
     actorUserId: userId, subjectUserId: userId, subjectKind: "account",
     dateISO,
-    ...(shoppingIngredient ? { includeShoppingGuidance: true } : {}),
+    ...((shoppingIngredient || practicalSelectionEnabled()) ? { includeShoppingGuidance: true } : {}),
   }, sources);
   options.onStageTiming?.("profile", performance.now() - profileStarted);
   if (initial.status !== "resolved") {
@@ -386,7 +421,7 @@ export async function findProductDevelopment(
     subject: {
       actorUserId: userId, subjectUserId: userId, subjectKind: "account",
       dateISO: initial.dateISO,
-      ...(shoppingIngredient ? { includeShoppingGuidance: true } : {}),
+      ...((shoppingIngredient || practicalSelectionEnabled()) ? { includeShoppingGuidance: true } : {}),
     },
     sources,
     intent,
@@ -398,7 +433,11 @@ export async function findProductDevelopment(
     maxCandidates: options.recommendationLeads ? 18 : 40, maxPages: 6,
     targetCount: options.recommendationLeads ? 3 : 9,
     maxEvaluatedCandidates: options.recommendationLeads ? 18 : 24,
-    acceptCandidate: catalogFirstShopping
+    acceptCandidate: practicalSelectionEnabled() && !options.recommendationLeads
+      ? candidate => !catalogDeclarationContradictsFood(candidate) &&
+        (!catalogFirstShopping || intent.searchCategories.some(category =>
+          shoppingCatalogPreservesIntent(category.category, candidate.identity)))
+      : catalogFirstShopping
       ? candidate => intent.searchCategories.some(category =>
         shoppingCatalogPreservesIntent(category.category, candidate.identity))
       : options.recommendationLeads
@@ -456,7 +495,7 @@ export async function findProductDevelopment(
   });
   // Smart Grocery must not surface rejected records as review-only choices.
   // The existing Grocery Coach ordering and behavior remain unchanged.
-  let presentationCandidates = shoppingIngredient
+  let presentationCandidates = shoppingIngredient || practicalSelectionEnabled()
     ? evaluated.evaluatedCandidates.filter(item => item.decision.status !== "rejected")
     : evaluated.evaluatedCandidates;
   // A hidden record must never consume one of the three visible result slots.
@@ -536,6 +575,10 @@ export async function findProductDevelopment(
       sourceRecordId: candidate.identity.provenance.sourceRecordId,
       evidenceStatus: decision.status === "eligible" ? "eligible" : "needs_verification",
        recommendationStatus: recommendation,
+       ...(practicalSelectionEnabled() ? {
+         nutritionalAdvantageObserved: presentationCandidates.some(other => other !== item &&
+           compareProductOptimization(candidate, other.candidate, evaluated.subject!, false) < 0),
+       } : {}),
        needsProfileReview: evaluated.subject!.status !== "resolved",
        policyUnresolved: decision.status !== "eligible" && unresolvedHard.length > 0,
       research: candidate.research ?? [],
@@ -550,7 +593,8 @@ export async function findProductDevelopment(
         : unresolvedHard.length
            ? `Product eligibility is not cleared: ${unresolvedHard.map((issue) =>
              unresolvedReason(issue.id, issue.reason)).join(" ")} Your saved profile was resolved; this is a product-policy gap. A package label alone may not resolve it.`
-          : decision.reasons.map((reason) => reason.detail).join(" "),
+          : decision.reasons.map((reason) => reason.detail).join(" ") ||
+            "This exact catalog product passed the existing Shopping selection checks. This is not verification of the physical package or a guarantee of allergen or medical safety.",
         ...(shoppingIngredient && shoppingSelection ? {
           shoppingSelection,
           ...shoppingCatalogPresentation(candidate, decision, shoppingSelection, shoppingIngredient),

@@ -150,6 +150,9 @@ export function offFactsFromExactLookup(
     ["fat", "fat", "g"],
     ["energy-kcal", "calories", "kcal"],
     ["sodium", "sodium", "g"],
+    ["saturated-fat", "saturated_fat", "g"],
+    ["fiber", "fiber", "g"],
+    ["added-sugars", "added_sugars", "g"],
   ] as const;
   for (const [offKey, target, unit] of nutrients) {
     const value = off.nutriments?.[`${offKey}_${basis === "per_100ml" ? "100ml" : "100g"}`];

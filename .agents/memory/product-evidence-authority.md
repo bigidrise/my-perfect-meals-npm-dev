@@ -46,3 +46,11 @@ Public catalog search may return a product for a generic category yet fail to re
 **Why:** Real-provider checks exposed this difference even when category discovery returned useful options. Provider search ranking and brand/name representation are not exact-identity lookups.
 
 **How to apply:** Verify named-product retrieval independently. Preserve full requested identity during relevance checks, treat search leads as non-authoritative, and report unresolved retrieval rather than broadening eligibility or inventing a grade.
+
+## Practical recommendation priorities
+
+My Perfect Meals is baseline nutritional guidance, not an exhaustive search for the healthiest product. Be strict about safety and explicit dietary requirements, flexible about nutritional optimization, and practical about everyday choices. One or two reasonable branded options are enough; never force three.
+
+**Why:** The founder explicitly distinguished strict requirements from supported optimization and personal preferences. Added sugar is not an automatic prohibition; a condition name alone cannot establish a nutrient cutoff. Catalog retrieval is not a Profile-Matched nutritional advantage.
+
+**How to apply:** Reuse existing subject, protocol and evidence checks. Compare available like-for-like evidence against actual supported guidance before soft preferences and brand variety. Preserve unknown certification and compatibility, original manufacturer values, concise cards and expandable Product Details. Do not add grading or detailed explanations as part of selection corrections.

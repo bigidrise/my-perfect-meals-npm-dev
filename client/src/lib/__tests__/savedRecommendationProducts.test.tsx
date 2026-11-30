@@ -87,6 +87,23 @@ function recommendations() {
 }
 
 test.each([
+  ["en", "Catalog checks only", "Catalog Product Options"],
+  ["es", "Solo verificaciones del catálogo", "Opciones de productos del catálogo"],
+])("successful category education in %s does not turn exact catalog retrieval into Profile-Matched praise", (language, label, heading) => {
+  mockAnalysisLanguage = language;
+  const view = render(wrap(<BetterAlternativesSection alternatives={[{
+    category: "Fixture Peanut Butter", evidenceStatus: "eligible", productKey: "fixture-exact",
+    whyBetter: ["Catalog ingredient declaration (USDA FoodData Central): Peanuts."],
+    targetCriteria: "Passed the current product checks.",
+  }]} query="Peanut butter" educationalFooter={warning} verdictLevel="buy"
+    personalizedAnalysisAvailable={true} renderAction={() => null} />));
+  expect(view.container).toHaveTextContent(label);
+  expect(view.container).toHaveTextContent(heading);
+  expect(view.container).not.toHaveTextContent("ingredientSheet.alternatives.profileMatched");
+  expect(view.container).not.toHaveTextContent("ingredientSheet.alternatives.evenBetter");
+});
+
+test.each([
   ["en", "eligible", "Catalog checks only"],
   ["es", "eligible", "Solo verificaciones del catálogo"],
   ["en", "needs_verification", "Product details not fully verified."],

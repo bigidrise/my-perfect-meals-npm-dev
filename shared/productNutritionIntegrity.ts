@@ -20,11 +20,20 @@ function servingMass(text: string): number | null {
 }
 export function productNutritionIsPlausible(facts: readonly Fact[]): boolean {
   const macros = new Map<string, Map<string, number>>();
+  const measurements = new Map<string, Map<string, number>>();
   for (const fact of facts) {
     const m = fact.nutritionMeasurement;
     if (!m) continue;
     if (!Number.isFinite(m.value) || m.value < 0) return false;
     const unit = unitName(m.unit);
+    const comparableBasis = m.basis === "per_serving" || m.basis === "per_package"
+      ? `${m.basis}:${m.servingSize}` : m.basis;
+    const groupMeasurements = measurements.get(comparableBasis) ?? new Map<string, number>();
+    const nutrient = fact.target?.match(/^(.+)_(?:g|mg|kcal)_per_/)?.[1];
+    if (nutrient && ["g", "mg", "kcal"].includes(unit)) {
+      groupMeasurements.set(nutrient, unit === "mg" ? m.value / 1000 : m.value);
+      measurements.set(comparableBasis, groupMeasurements);
+    }
     const expectedUnit = fact.target?.match(/_(g|mg|kcal)_per_/)?.[1];
     if (expectedUnit && unit !== expectedUnit) return false;
     const expectedBasis = fact.target?.match(/_per_(100g|100ml|serving|package)$/)?.[1];
@@ -46,6 +55,12 @@ export function productNutritionIsPlausible(facts: readonly Fact[]): boolean {
       group.set(canonical, Math.max(group.get(canonical) ?? 0, m.value));
       macros.set(key, group);
       if ([...group.values()].reduce((sum, value) => sum + value, 0) > mass + 1e-6) return false;
+    }
+  }
+  for (const group of measurements.values()) {
+    // Subsets cannot exceed their parent macronutrient on the same basis.
+    for (const [child, parent] of [["saturated_fat", "fat"], ["added_sugars", "carbs"]]) {
+      if (group.has(child) && group.has(parent) && group.get(child)! > group.get(parent)! + 1e-6) return false;
     }
   }
   return true;

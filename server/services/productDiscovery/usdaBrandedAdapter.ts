@@ -32,6 +32,9 @@ export const USDA_NUTRIENT_FIELDS: Record<number, { target: string; unit: string
   1004: { target: "fat_g_per_100g", unit: "g" },
   1005: { target: "carbs_g_per_100g", unit: "g" },
   1093: { target: "sodium_mg_per_100g", unit: "mg" },
+  1258: { target: "saturated_fat_g_per_100g", unit: "g" },
+  1079: { target: "fiber_g_per_100g", unit: "g" },
+  1235: { target: "added_sugars_g_per_100g", unit: "g" },
 };
 const NUTRIENTS = USDA_NUTRIENT_FIELDS;
 
@@ -73,7 +76,7 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProvider
       const retrievedAt = new Date().toISOString();
       const references = foods.foods.filter((food) =>
         Number.isInteger(food.fdcId) && food.fdcId > 0 &&
-        shoppingCatalogPreservesIntent(intent.requestedFood, { name: food.description ?? "", brand: food.brandName || food.brandOwner, category: food.foodCategory }) &&
+        shoppingCatalogPreservesIntent(category, { name: food.description ?? "", brand: food.brandName || food.brandOwner, category: food.foodCategory }) &&
         (intent.purpose !== "drink" ||
           !/\bmilk\b/i.test(intent.requestedFood) ||
           /milk|dairy alternative|plant.based dairy/i.test(food.foodCategory ?? ""))).slice(0, Math.min(limit, 12)).map((food) => {

@@ -280,7 +280,8 @@ export function BetterAlternativesSection({
   if (!alternatives || alternatives.length === 0) return null;
 
   const unverifiedCatalog = alternatives.some(alternative => alternative.evidenceStatus === "needs_verification");
-  const headingText = unverifiedCatalog || !personalizedAnalysisAvailable ? consumerT("Catalog Product Options") : verdictLevel === 'buy'
+  const catalogBacked = alternatives.every(alternative => !!alternative.productKey);
+  const headingText = catalogBacked || unverifiedCatalog || !personalizedAnalysisAvailable ? consumerT("Catalog Product Options") : verdictLevel === 'buy'
     ? (branded ? `🏆 ${t('ingredientSheet.alternatives.alsoWorthKnowing')}` : `🏆 ${t('ingredientSheet.alternatives.evenBetter')}`)
     : `🛒 ${t('ingredientSheet.alternatives.betterOptions')}`;
 
@@ -295,11 +296,12 @@ export function BetterAlternativesSection({
     <div className="mb-5">
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm font-bold text-white/80">{headingText}</p>
-        {(verdictLevel !== 'buy' || unverifiedCatalog || !personalizedAnalysisAvailable) && (
+        {(catalogBacked || verdictLevel !== 'buy' || unverifiedCatalog || !personalizedAnalysisAvailable) && (
           <span className="text-[10px] font-semibold text-orange-400 bg-orange-500/15 border border-orange-500/25 rounded-full px-2 py-0.5 uppercase tracking-wide">
             {unverifiedCatalog ? consumerT("Product details not fully verified.")
-              : !personalizedAnalysisAvailable ? consumerT("Catalog checks only")
-              : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
+              : catalogBacked || !personalizedAnalysisAvailable
+                ? consumerT("Catalog checks only")
+                : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
           </span>
         )}
       </div>

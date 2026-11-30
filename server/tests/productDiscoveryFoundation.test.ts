@@ -1,3 +1,4 @@
+jest.mock("../db", () => ({ db: new Proxy({}, { get() { throw new Error("Shared database forbidden in foundation tests"); } }) }));
 import type { HumanFoodContext } from "../../shared/humanFoodContext";
 import type { ProductSearchIntent } from "../../shared/productCandidateContract";
 import type { UserProtocolEnvelope } from "../services/protocolEnvelope";
@@ -366,7 +367,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       kind: "nutrition", target: "sodium_mg_per_serving",
       originalStatement: "Sodium 200mg per 100g", completeness: "complete",
       nutritionMeasurement: { value: 200, unit: "mg", basis: "per_100g" },
-    }] }))).toThrow("serving basis");
+    }] }))).toThrow("measurement plausibility");
   });
   test("missing real serving size cannot substantiate per-serving nutrition", () => {
     expect(() => normalizeProductEvidence(record({ facts: [{
@@ -457,6 +458,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     expect(result.sourceFailures).toEqual([{
       source: "usda_branded", sourceRecordId: "missing",
       reason: "Exact source product record could not be retrieved.",
+      kind: "unavailable", stage: "exact",
     }]);
     expect(result.qualified).toHaveLength(1);
     expect(result.inspectedCount).toBe(2);
@@ -468,6 +470,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     expect(result.qualified).toHaveLength(0);
     expect(result.sourceFailures).toEqual([{
       source: "usda_branded", reason: "Product source search was unavailable.",
+      kind: "unavailable", stage: "search",
     }]);
   });
   test("bad identity cannot be made eligible even without hard requirements", async () => {
@@ -557,7 +560,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       .toEqual(["eligible", "needs_verification"]);
     expect(result.catalogMatches[0].verificationMessage)
       .toContain("not verification of the physical package");
-    expect(result.catalogMatches[0].recommendationStatus).toBe("profile_matched_pick");
+    expect(result.catalogMatches[0].recommendationStatus).toBe("review");
     expect(result.catalogMatches[1].verificationMessage)
       .toContain("missing ingredients and nutrition");
     expect(result.catalogMatches[1].recommendationStatus).toBe("review");
@@ -618,7 +621,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       .toEqual(["Peanut Butter & Co.", "Pic's", "Smucker's"]);
     expect(result.catalogMatches[0].name).toBe("Unsweetened Peanut Butter");
     expect(result.catalogMatches.every(({ evidenceStatus, recommendationStatus, needsProfileReview, policyUnresolved, profileInsight }) =>
-      evidenceStatus === "needs_verification" && recommendationStatus === "profile_matched_pick" &&
+      evidenceStatus === "needs_verification" && recommendationStatus === "review" &&
       !needsProfileReview && policyUnresolved &&
       profileInsight?.includes("check the current label"))).toBe(true);
     expect(result.unresolved).not.toContain("dietary_identity:low_carb");
@@ -670,7 +673,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     ["rice", ["Brown rice", "White rice", "Rice"], [76, 79, 78]],
     ["milk", ["Milk, vitamin D", "Soybeans, water", "Oats, water"], [5, 3, 6]],
     ["spaghetti sauce", ["Tomatoes, olive oil", "Tomatoes, garlic", "Tomatoes, salt"], [7, 9, 6]],
-  ])("Development %s search gives three qualified profile-matched comparisons without changing evidence verdict",
+  ])("Development %s search gives three sourced comparisons without claiming unknown profile compatibility",
     async (query, ingredients, carbs) => {
       const fresh = new Date().toISOString();
       const products = ingredients.map((statement, index) => record({
@@ -697,12 +700,12 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       ]);
       for (const match of result.catalogMatches) {
         expect(match).toMatchObject({
-          evidenceStatus: "needs_verification", recommendationStatus: "profile_matched_pick",
+          evidenceStatus: "needs_verification", recommendationStatus: "review",
           needsProfileReview: false, policyUnresolved: true,
         });
         expect(match.profileInsight).toContain("your low-carb pattern");
         expect(match.profileInsight).toContain("check the current label");
-        expect(match.verificationMessage).toContain("not verification of the physical package");
+        expect(match.verificationMessage).toContain("Product eligibility is not cleared");
       }
     });
   test("clinical policy gaps and missing ingredients stay review cases, even when nutrition is present", async () => {
@@ -817,7 +820,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     expect(result.catalogMatches).toHaveLength(1);
     expect(result.catalogMatches[0]).toMatchObject({
       name: "Wheat pasta", evidenceStatus: "needs_verification",
-      recommendationStatus: "profile_matched_pick", needsProfileReview: false, policyUnresolved: true,
+      recommendationStatus: "review", needsProfileReview: false, policyUnresolved: true,
     });
     expect(result.unresolved).not.toContain("dietary_identity:low_carb");
     expect(result.unresolved).toContain("explicit_avoidance:shellfish");
@@ -860,7 +863,9 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       }] }),
     })) as unknown as typeof fetch;
     const provider = createUsdaBrandedAdapter(fetcher);
-    const page = await provider.search(INTENT, null, 8);
+    const page = await provider.search({ ...INTENT, searchCategories: [
+      { category: "oat milk", preservesPurpose: true, adaptationReasonRequirementIds: [] },
+    ] }, null, 8);
     const normalized = normalizeProductEvidence(await provider.read(page.references[0]));
     expect(normalized.identity).toMatchObject({
       barcode: "1234567890123", servingDescription: "1 cup · 240 ml",
@@ -881,7 +886,9 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       ] }),
     })) as unknown as typeof fetch;
     const provider = createUsdaBrandedAdapter(fetcher);
-    const page = await provider.search(INTENT, null, 8);
+    const page = await provider.search({ ...INTENT, searchCategories: [
+      { category: "oat milk", preservesPurpose: true, adaptationReasonRequirementIds: [] },
+    ] }, null, 8);
     expect(page.references.map((item) => item.sourceRecordId)).toEqual(["2"]);
   });
   test("exact USDA detail and same-GTIN OFF evidence keep independent provenance", async () => {
@@ -1075,7 +1082,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       expect.objectContaining({
         name: "White Long Grain Rice", source: "Open Food Facts",
          barcode: "0859278003066", evidenceStatus: "needs_verification",
-         recommendationStatus: "profile_matched_pick",
+         recommendationStatus: "review",
         ingredients: "Rice",
         nutrition: [expect.objectContaining({ source: "open_food_facts" })],
         research: [

@@ -1713,3 +1713,17 @@ mtime_ms = 1795993575947
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/08346c0f-565a-4f40-99e8-b030b754b8b4/f2ff2e71-31a3-48cc-8b2c-2d65c90ad1a6"
 storage_version_token = "1795993597935095"
 content_type = "text/html"
+
+[[outputs]]
+id = "tkyhfQn2kyuSZgvKwbAIQ"
+uri = "file://generated-artifacts/assignment-2-product-selection-report.html"
+type = "html"
+title = "Assignment 2 — Product Selection Completion Report"
+description = "Confirmed causes, real before/after catalog examples, dietary and clinical boundaries, English/Spanish results, all changed files, verification and Git status."
+logical_id = "96b1d4a8-f8b7-47a6-a693-5258706321f9"
+content_hash = "sha256:29e32765c40c9ba498af7236ec8e049eb10b3ef3c350bae4f6e8e292a20a29ea"
+size = 24454
+mtime_ms = 1795997294062
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/96b1d4a8-f8b7-47a6-a693-5258706321f9/9614b6b5-6a3f-4ef2-818c-ba5ced33c39a"
+storage_version_token = "1795997301790564"
+content_type = "text/html"
