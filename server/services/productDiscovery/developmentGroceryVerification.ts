@@ -2,6 +2,17 @@ import type { IngredientScanResult, BetterAlternative } from "../ingredientScanS
 import type { UserProtocolEnvelope } from "../protocolEnvelope";
 import type { catalogShoppingOptionsDevelopment } from "./catalogShoppingOptionsDevelopment";
 import { createHash } from "node:crypto";
+import { catalogFoodCategory, normalizeCatalogFoodText } from "../../../shared/catalogFoodCategories";
+import { catalogSearchVocabulary } from "./practicalProductSelection";
+import type { DevelopmentProductMatch } from "./findProductDevelopment";
+
+/** Search intent only. Never rename/verify the commercial scanned identity. */
+export function scannedAlternativeCategory(name: string) {
+  const text = normalizeCatalogFoodText(name);
+  if (/\bspaghetti (?:and |with )?meatballs\b/.test(text))
+    return `${/\bcanned\b/.test(text) ? "canned " : ""}spaghetti meatballs`;
+  return catalogFoodCategory(catalogSearchVocabulary(name))?.search ?? name;
+}
 
 export const developmentGroceryVerificationEnabled = () =>
   process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT;
@@ -9,7 +20,7 @@ export const developmentGroceryVerificationEnabled = () =>
 type Lookup = typeof catalogShoppingOptionsDevelopment;
 export type GroceryCatalog = Awaited<ReturnType<typeof verifiedGroceryCatalog>>;
 
-export function nutritionalEvidenceFingerprint(product: GroceryCatalog["products"][number]) {
+export function nutritionalEvidenceFingerprint(product: DevelopmentProductMatch) {
   return createHash("sha256").update(JSON.stringify({
     key: product.productKey, name: product.name, brand: product.brand, source: product.source,
     ingredients: product.ingredients, nutrition: product.nutrition, serving: product.serving,
@@ -17,7 +28,7 @@ export function nutritionalEvidenceFingerprint(product: GroceryCatalog["products
 }
 
 /** Exact names only: a category's alternatives cannot supply the category a grade. */
-export function exactNutritionalProduct(query: string, products: GroceryCatalog["products"]) {
+export function exactNutritionalProduct(query: string, products: readonly DevelopmentProductMatch[]) {
   const normalize = (value: string) => value.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   return products.find(product =>
     !!normalize(product.brand) &&
@@ -28,10 +39,11 @@ export function exactNutritionalProduct(query: string, products: GroceryCatalog[
 
 /** One exact-catalog path for every Development grocery recommendation caller. */
 export async function verifiedGroceryCatalog(
-  userId: string, query: string, lookup?: Lookup,
+  userId: string, query: string, lookup?: Lookup, scanIdentity?: { name: string; productKey?: string },
 ) {
   const find = lookup ?? (await import("./catalogShoppingOptionsDevelopment")).catalogShoppingOptionsDevelopment;
-  const result = await find(userId, { originalName: query.trim(), requirements: [] });
+  const ingredient = { originalName: query.trim(), requirements: [] };
+  const result = scanIdentity ? await find(userId, ingredient, { scanIdentity }) : await find(userId, ingredient);
   const products = result.catalogMatches.filter(product =>
     product.shoppingDisplay !== "hidden" &&
     (product.shoppingSelection?.eligible === true || !!product.shoppingReference)).slice(0, 3);
@@ -84,14 +96,18 @@ export async function verifyDevelopmentScanResult(
         name: result.productName, ingredients: result.extractedIngredients,
       }, envelope, { generatorName: "grocery_product_advisor" }).passed;
       currentProfileChecked = true;
-      const catalog = await verifiedGroceryCatalog(userId, result.productName, lookup);
+      // One bounded lookup, not separate brand and alternative searches. Exact
+      // scan matches are retained separately before selecting other-brand cards.
+      const catalog = await verifiedGroceryCatalog(userId, scannedAlternativeCategory(result.productName), lookup,
+        result.categoryGuidance ? undefined : { name: result.productName, productKey: result.nutritionEvidenceProductKey });
       alternatives = catalog.alternatives;
-      const exact = exactNutritionalProduct(result.productName, catalog.products);
+      const primaryProducts = [...catalog.products, ...(catalog.scannedProduct ? [catalog.scannedProduct] : [])];
+      const exact = exactNutritionalProduct(result.productName, primaryProducts);
       nutritionGradeSupported ||= hasGeneratedGrade && result.analysisMethod === "by_name" &&
         !!exact && result.nutritionEvidenceProductKey === exact.productKey &&
         result.nutritionEvidenceFingerprint === nutritionalEvidenceFingerprint(exact);
       const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      compatible = catalog.products.some(product =>
+      compatible = primaryProducts.some(product =>
         [product.name, `${product.brand} ${product.name}`].some(name =>
           normalize(name) === normalize(result.productName)) &&
         product.shoppingSelection?.eligible === true && product.evidenceStatus === "eligible" &&
@@ -126,6 +142,13 @@ export async function verifyDevelopmentScanResult(
   };
   return {
     ...result, betterAlternatives: alternatives,
+    commercialProductNames: [...new Set([
+      ...alternatives.map(alt => alt.category),
+      ...(!result.categoryGuidance &&
+        normalizeCatalogFoodText(scannedAlternativeCategory(result.productName)) !==
+          normalizeCatalogFoodText(catalogSearchVocabulary(result.productName))
+        ? [result.productName] : []),
+    ])],
     catalogBackedAlternatives: alternatives.length > 0,
     ...(result.fallbackUsed || !compatible || conflict ? {
       gradeUnavailable: !nutritionGradeSupported || conflict,

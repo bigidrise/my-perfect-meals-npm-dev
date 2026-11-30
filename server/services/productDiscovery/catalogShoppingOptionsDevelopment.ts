@@ -5,7 +5,7 @@ import { shoppingDiscoveryOutcome, shoppingDiscoveryNotice } from "./shoppingDis
 import { catalogProviderTransport } from "./catalogProviderFetch";
 
 type DiscoveryOptions = Pick<NonNullable<Parameters<typeof findProductDevelopment>[2]>,
-  "sources" | "adapter" | "fallbackAdapter">;
+  "sources" | "adapter" | "fallbackAdapter" | "scanIdentity">;
 
 /** Build cards from evaluated exact records, never invent a catalog for AI names. */
 export async function catalogShoppingOptionsDevelopment(

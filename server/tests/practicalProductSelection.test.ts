@@ -114,7 +114,7 @@ test("oil with a dressing declaration is excluded, but original 929 kcal is neit
   expect(normalizeProductEvidence(record).facts.at(-1)?.nutritionMeasurement?.value).toBe(929);
 });
 test("nutrient comparisons respect units, basis, missing data and negative guidance; names alone create no priorities", () => {
-  const subject = { dietaryIdentity: [], shoppingGuidance: ["Cardiac", "Do not reduce sodium."] } as unknown as ProductSubjectSnapshot;
+  const subject = { status: "resolved", dietaryIdentity: [], shoppingGuidance: ["Cardiac", "Do not reduce sodium."] } as unknown as ProductSubjectSnapshot;
   expect(productOptimizationDirections(subject)).toEqual([]);
   const a = normalizeProductEvidence(product(1)), b = normalizeProductEvidence(product(2, "Peanut butter", "Peanuts, salt", 200));
   expect(compareProductOptimization(a, b, { ...subject, shoppingGuidance: ["Reduce sodium."] })).toBeLessThan(0);
@@ -138,7 +138,7 @@ test.each([
     nutritionMeasurement: { value, unit, basis: "per_100g" as const } });
   low.facts = [...low.facts, add(1)]; high.facts = [...high.facts, add(4)];
   expect(Math.sign(compareProductOptimization(normalizeProductEvidence(low), normalizeProductEvidence(high),
-    { dietaryIdentity: [], shoppingGuidance: [guidance] } as any))).toBe(sign);
+    { status: "resolved", dietaryIdentity: [], shoppingGuidance: [guidance] } as any))).toBe(sign);
 });
 test("personal tastes break ties but do not turn a reasonable product into a prohibition", () => {
   const a = normalizeProductEvidence(product(1, "Crunchy peanut butter"));

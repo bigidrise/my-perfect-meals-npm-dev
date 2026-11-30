@@ -2,29 +2,50 @@ import type { IngredientScanResult } from "./photoIngredientCapture";
 import { visibleAnalysisRestrictions } from "./ingredientAnalysisPresentation";
 import { isBuiltInAnalysisLabel } from "@/i18n/ingredientAnalysisLabels";
 import { isProductVerificationCopy } from "@/i18n/productVerificationCopy";
+import { catalogCategorySearchVocabulary, catalogFoodCategory, normalizeCatalogFoodText } from "@shared/catalogFoodCategories";
+
+/** Identity comes from explicit product fields/catalog context, not casing. */
+export function commercialAlternativeNames(alt: NonNullable<IngredientScanResult["betterAlternatives"]>[number]) {
+  if (alt.brand && alt.productName) {
+    const branded = normalizeCatalogFoodText(alt.productName).includes(normalizeCatalogFoodText(alt.brand))
+      ? alt.productName : `${alt.brand} ${alt.productName}`;
+    return [branded, alt.brand, ...(normalizeCatalogFoodText(alt.category).includes(normalizeCatalogFoodText(alt.brand))
+      ? [alt.category] : [])];
+  }
+  return alt.productKey ? [alt.category] : [];
+}
+function isGenericCategory(name: string) {
+  const normalized = catalogCategorySearchVocabulary(name);
+  return catalogFoodCategory(normalized)?.search === normalizeCatalogFoodText(normalized);
+}
 
 /** An explicit presentation allowlist; never send the analysis object for translation. */
 export function ingredientAnalysisCopy(result: IngredientScanResult | null, extra: string[] = [], extraNames: string[] = []) {
   const texts: string[] = [...extra];
   const names = new Set<string>(extraNames.filter(Boolean));
+  ["Open Food Facts", "USDA FoodData Central", "usda_branded", "open_food_facts"].forEach(name => names.add(name));
   const add = (...values: unknown[]) => {
     values.flat().forEach(value => {
       if (typeof value === "string" && value.trim()) texts.push(value);
     });
   };
   if (result) {
-    [result.productName, result.resolvedName, ...result.extractedIngredients ?? []]
-      .forEach(name => { if (name) names.add(name); });
+    if (result.commercialProductNames) result.commercialProductNames.forEach(name => names.add(name));
+    else if (result.categoryGuidance !== true) [result.productName, result.resolvedName]
+      .forEach(name => { if (name && !isGenericCategory(name)) names.add(name); });
+    if (result.categoryGuidance || isGenericCategory(result.productName))
+      add(result.productName, result.resolvedName);
     add(result.overallSummary, result.verdict, result.educationalFooter,
       result.ingredientConsiderations, result.whatMattersMost, result.mayNotAlignWith,
       result.betterFor, result.householdNotes, result.analysisProfile, result.profileFactorsUsed);
     add(visibleAnalysisRestrictions(result));
     Object.values(result.scoreCards ?? {}).forEach(card => add(card?.reason));
     result.outcomeCards?.forEach(card => add(card.label, card.reason));
-    result.highRiskFindings?.forEach(finding => names.add(finding.ingredientName));
-    result.ingredientDecoder?.forEach(item => { names.add(item.name); add(item.plain); });
+    result.highRiskFindings?.forEach(finding => add(finding.ingredientName));
+    result.ingredientDecoder?.forEach(item => add(item.name, item.plain));
     result.betterAlternatives?.forEach(alt => {
-      [alt.category, alt.productName, alt.brand].forEach(name => { if (name) names.add(name); });
+      commercialAlternativeNames(alt).forEach(name => names.add(name));
+      if (!commercialAlternativeNames(alt).length) add(alt.category);
       add(alt.whyBetter, alt.targetCriteria);
     });
   }

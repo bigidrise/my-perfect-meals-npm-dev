@@ -1,6 +1,7 @@
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
 import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
 import { ProductRecommendationExplanation } from "./ProductRecommendationExplanation";
+import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { createPortal } from "react-dom";
@@ -1276,6 +1277,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                           </div>
                           <details className="mt-2 rounded-lg border border-white/10 p-2">
                           <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
+                          <CatalogClassificationAttribution />
                           <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 12, marginTop: 7, lineHeight: 1.45 }}>
                             {product.ingredients ? <>{t("Catalog ingredients:")} {product.ingredients}</> : t("Ingredient declaration unavailable.")}
                           </div>

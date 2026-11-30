@@ -1,4 +1,5 @@
 import { formatCatalogProductName } from "@/lib/shoppingCatalogPresentation";
+import { commercialAlternativeNames } from "@/lib/ingredientAnalysisTranslation";
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { useState, useEffect, useRef } from 'react';
@@ -148,7 +149,7 @@ function IngredientDecoder({ items }: { items: IngredientScanResult['ingredientD
                 <div key={i} className="rounded-lg bg-white/5 border border-white/8 px-3 py-2.5 flex items-start gap-2.5">
                   <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${FLAG_DOT[item.flag]}`} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-white/85">{item.name}</p>
+                    <p className="text-xs font-semibold text-white/85"><IngredientAnalysisText text={item.name} /></p>
                     <p className="text-xs text-white/55 leading-snug mt-0.5"><IngredientAnalysisText text={item.plain} /></p>
                   </div>
                 </div>
@@ -311,7 +312,9 @@ export function BetterAlternativesSection({
           <article key={cardTestId?.(alt, i) ?? recommendationProductKey(recommendationIdentity(alt))} data-testid={cardTestId?.(alt, i)} className="rounded-xl border border-orange-500/25 bg-orange-500/8 p-3.5">
             <div className="flex items-start justify-between gap-2 mb-2">
               <div className="flex-1">
-                <p className="text-sm font-semibold text-white">{formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))}</p>
+                <p className="text-sm font-semibold text-white">{commercialAlternativeNames(alt).length || branded
+                  ? formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))
+                  : <IngredientAnalysisText text={alt.category} />}</p>
                 <ProductNutritionalBenefitLabels benefits={alt.nutritionalBenefits} productKey={alt.productKey} />
               </div>
               {!renderAction && onAddToList && (
@@ -352,10 +355,9 @@ export function BetterAlternativesSection({
       open={true}
       owner={user?.id ?? null}
       result={null}
-      extra={alternatives.flatMap(alt => [...alt.whyBetter, alt.targetCriteria])}
-      extraNames={alternatives.flatMap(alt =>
-        [alt.category, alt.productName, alt.brand].filter((name): name is string => !!name)
-      )}
+      extra={alternatives.flatMap(alt => [...alt.whyBetter, alt.targetCriteria,
+        ...(!commercialAlternativeNames(alt).length && !branded ? [alt.category] : [])])}
+      extraNames={alternatives.flatMap(commercialAlternativeNames)}
     >
       <IngredientAnalysisTranslationStatus />
       {content}

@@ -2,6 +2,7 @@ import { IngredientAnalysisText, useIngredientAnalysisTranslationContext } from 
 import { MapPin } from "lucide-react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { shoppingCatalogPresentation } from "@/lib/shoppingCatalogPresentation";
+import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
 export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false }: {
@@ -50,6 +51,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
+          <CatalogClassificationAttribution />
           {evidence.map((fact, index) => (
             <p key={`${index}-${fact}`} className="text-xs text-white/70 leading-relaxed break-words">
               {explanation(fact)}

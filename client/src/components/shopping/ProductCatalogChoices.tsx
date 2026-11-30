@@ -1,3 +1,4 @@
+import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 import { catalogProductLabel } from "@/lib/groceryCoachPackagedIngredients";
 import type { CatalogProductMatch } from "./GroceryStoreCoachSheet";
 import { BetterAlternativesSection } from "@/components/biometrics/IngredientIntelligenceSheet";
@@ -89,6 +90,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
             {product.profileInsight && <p className="mt-2 text-xs text-orange-100/80">{product.profileInsight}</p>}
             <details className="mt-2 rounded-lg border border-white/10 p-2">
             <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
+            <CatalogClassificationAttribution />
             <p className="mt-2 text-[11px] text-white/50">{t("Source:")} {product.source} · {t("Record:")} {product.sourceRecordId}</p>
             {product.ingredients && <p className="mt-2 text-xs"><span className="text-white/50">{t("Ingredients:")} </span>{product.ingredients}</p>}
             {!!product.nutrition?.length && <ul className="mt-2 space-y-1 text-xs">{product.nutrition.map((fact, index) => <li key={`${fact.source}-${index}`}>{fact.statement} <span className="text-white/45">({fact.source})</span></li>)}</ul>}

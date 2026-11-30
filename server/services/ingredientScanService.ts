@@ -8,6 +8,7 @@ import { classifyProductLookupFailure, type ProductLookupFailure } from './produ
 import { developmentGroceryChoiceStore, groceryChoiceKey, groceryMemoryPrompt, orderRememberedChoices, type GroceryChoiceStore } from "./groceryChoiceMemory";
 import type { ShoppingIngredientRequest } from "../../shared/shoppingProductSelection";
 import { GLP1_CHEESE_PRODUCT_GUIDANCE } from "../../shared/glp1CheesePolicy";
+import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels } from "./productDiscovery/productAnalysisContext";
 import {
   appendWholeFoodStandardPrompt,
   evaluateWholeFoodCandidate,
@@ -90,6 +91,7 @@ export interface IngredientScanResult {
   nutritionEvidenceFingerprint?: string;
   /** Server-established educational scope; not product eligibility or a category grade. */
   categoryGuidance?: boolean;
+  commercialProductNames?: string[];
   analysisAttempts?: number;
   failureReason?: ProductLookupFailure;
   productName: string;
@@ -195,27 +197,15 @@ export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
   else if (envelope.goalType === 'maintain') items.push('Maintenance goal');
 
   if (envelope.hasDiabetes) {
-    const diabetesText = [
-      ...envelope.medicalHardLimits,
-      ...envelope.conditionGuidanceBlocks,
-    ].join(' ').toLowerCase();
-    if (/type\s*1/.test(diabetesText)) items.push('Type 1 Diabetes');
-    else if (/prediabetes/.test(diabetesText)) items.push('Prediabetes');
-    else items.push('Type 2 Diabetes');
+    const identities = (envelope.resolvedProtocolIds ?? envelope.medicalHardLimits).map(id => id.toLowerCase());
+    if (identities.some(id => /^type[\s_-]*1(?:[\s_-]*diabetes)?$/.test(id))) items.push('Type 1 Diabetes');
+    else if (identities.includes('prediabetes')) items.push('Prediabetes');
+    else if (identities.some(id => /^type[\s_-]*2(?:[\s_-]*diabetes)?$/.test(id))) items.push('Type 2 Diabetes');
+    else items.push('Diabetes Management');
   }
-
-  const allText = [
-    ...envelope.medicalHardLimits,
-    ...envelope.medicalOptimization,
-    ...envelope.conditionGuidanceBlocks,
-  ].join(' ').toLowerCase();
-
-  if (/glp[-\s]?1|ozempic|wegovy|mounjaro|tirzepatide|semaglutide/.test(allText)) items.push('GLP-1 protocol');
-  if (/hypertension|blood pressure/.test(allText)) items.push('Hypertension');
-  if (/cardiac|heart disease/.test(allText)) items.push('Cardiac protocol');
-  if (/renal|kidney/.test(allText)) items.push('Renal protocol');
-  if (/anti.?inflam/.test(allText)) items.push('Anti-inflammatory protocol');
-  if (/oncology|cancer/.test(allText)) items.push('Oncology protocol');
+  const active = activeProductProtocols(envelope);
+  for (const id of active) if (PRODUCT_PROTOCOL_LABELS[id]) items.push(PRODUCT_PROTOCOL_LABELS[id]);
+  items.push(...selectedProductPriorityLabels(envelope.selectedNutritionPriorityIds));
 
   if (envelope.thyroidSupport) {
     if (envelope.thyroidType === 'hypothyroid') items.push('Hypothyroid support');
@@ -223,7 +213,6 @@ export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
     else if (envelope.thyroidType === 'hyperthyroid') items.push('Hyperthyroid support');
     else items.push('Thyroid support');
   }
-  if (envelope.hormoneOptimization) items.push('Hormone optimization');
 
   for (const d of envelope.dietaryIdentity.slice(0, 2)) {
     const clean = d.replace(/_/g, ' ').toLowerCase();
@@ -242,7 +231,7 @@ export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
 
   if (envelope.diabeticGuidance) items.push('Recent blood glucose logs');
 
-  return items;
+  return [...new Set(items)];
 }
 
 // ─── Protocol card derivation ────────────────────────────────────────────────
@@ -251,7 +240,7 @@ export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
 
 interface CardSpec { protocolKey: string; label: string; }
 
-function deriveProtocolCards(envelope: UserProtocolEnvelope | null): CardSpec[] {
+export function deriveProtocolCards(envelope: UserProtocolEnvelope | null): CardSpec[] {
   const cards: CardSpec[] = [];
   const seen = new Set<string>();
 
@@ -268,17 +257,16 @@ function deriveProtocolCards(envelope: UserProtocolEnvelope | null): CardSpec[] 
     ];
   }
 
-  const allText = [
-    ...envelope.medicalHardLimits,
-    ...envelope.medicalOptimization,
-    ...envelope.conditionGuidanceBlocks,
-  ].join(' ').toLowerCase();
+  const active = activeProductProtocols(envelope);
+  const hasGlp1 = active.has("glp1"), hasCardiac = active.has("cardiac"),
+    hasRenal = active.has("renal"), hasAntiInflam = active.has("anti-inflammatory"),
+    hasOncology = active.has("oncology-support");
 
-  const hasGlp1        = /glp[-\s]?1|ozempic|wegovy|mounjaro|tirzepatide|semaglutide/.test(allText);
-  const hasCardiac     = /cardiac|hypertension|blood pressure|heart disease/.test(allText);
-  const hasRenal       = /renal|kidney/.test(allText);
-  const hasAntiInflam  = /anti.?inflam|inflammation/.test(allText);
-  const hasOncology    = /oncology|cancer/.test(allText);
+  // Each resolved identity gets a chance before supplementary nutrient cards.
+  // The established six-card UI cap remains in force.
+  for (const id of active) if (PRODUCT_PROTOCOL_LABELS[id]) add(id, PRODUCT_PROTOCOL_LABELS[id]);
+  for (const label of selectedProductPriorityLabels(envelope.selectedNutritionPriorityIds))
+    add(`priority-${label.toLowerCase().replace(/\W+/g, "-")}`, label);
 
   if (envelope.hasDiabetes) {
     add('blood-glucose',  'Blood Glucose Support');
@@ -374,15 +362,10 @@ export function buildCompactProtocolContext(envelope: UserProtocolEnvelope): str
   if (envelope.conditionGuidanceBlocks.length)
     lines.push(`Active health conditions: ${envelope.conditionGuidanceBlocks.join(' | ')}`);
 
-  // Explicit cardiac label so AI targets it by name regardless of how it appears in blocks
-  const _allConditionText = [
-    ...envelope.medicalHardLimits,
-    ...envelope.medicalOptimization,
-    ...envelope.conditionGuidanceBlocks,
-  ].join(' ').toLowerCase();
-  if (/cardiac|hypertension|blood pressure|heart disease/.test(_allConditionText)) {
-    lines.push('Cardiac protocol: active (target <1500mg sodium/day; minimize saturated fat; avoid trans fats and inflammatory oils)');
-  }
+  const active = activeProductProtocols(envelope);
+  lines.push(`Resolved profile indicators: ${buildAnalysisProfile(envelope).join(", ") || "none"}`);
+  // Protocol identities label context; they never create a new numeric limit.
+  if (active.has("cardiac")) lines.push('Cardiac protocol: follow the established guidance above; do not invent a universal sodium limit.');
 
   if (envelope.hasDiabetes) {
     lines.push('Has diabetes: yes');
@@ -390,14 +373,7 @@ export function buildCompactProtocolContext(envelope: UserProtocolEnvelope): str
       lines.push(`Glucose guidance context: ${envelope.diabeticGuidance}`);
   }
   if (envelope.thyroidSupport) {
-    if (envelope.thyroidType === 'hashimotos')
-      lines.push("Thyroid condition: Hashimoto's thyroiditis (autoimmune — inflammatory triggers, goitrogens, and iodine-rich foods require extra care)");
-    else if (envelope.thyroidType === 'hypothyroid')
-      lines.push('Thyroid condition: Hypothyroidism (avoid excess goitrogens; support selenium and iodine)');
-    else if (envelope.thyroidType === 'hyperthyroid')
-      lines.push('Thyroid condition: Hyperthyroidism (limit iodine-rich foods, moderate stimulants)');
-    else
-      lines.push('Thyroid support protocol: active');
+    lines.push(`Thyroid support protocol: ${envelope.thyroidType ?? "active"}; use only established guidance above.`);
   }
   if (envelope.avoidances.length)
     lines.push(`Avoidances/preferences: ${envelope.avoidances.join(', ')}`);

@@ -19,7 +19,7 @@ const spanish = "Solo 100mg de sodio frente a 480mg en Ragú.";
 const fixture = {
   productName: "Ragú", alignmentGrade: "C", verdictLevel: "caution", analysisMethod: "by_name",
   verdict: source, overallSummary: "Check the current label.", educationalFooter: "",
-  betterAlternatives: [{ category: "Rao's Sauce", whyBetter: [source], targetCriteria: "Available at Walmart." }],
+  betterAlternatives: [{ category: "Rao's Sauce", brand: "Rao's", productName: "Sauce", whyBetter: [source], targetCriteria: "Available at Walmart." }],
   scoreCards: {}, outcomeCards: [], ingredientDecoder: [], extractedIngredients: [],
   highRiskFindings: [], ingredientConsiderations: [], whatMattersMost: [source],
 } as unknown as IngredientScanResult;
@@ -78,6 +78,33 @@ test("translation preserves numbers, units and identities without translating au
   expect(copy.texts).not.toContain("by_name");
   expect(copy.texts).not.toContain("Rao's Sauce");
   expect(JSON.stringify(fixture)).toBe(before);
+});
+
+test.each([
+  ["Peanut butter", "Mantequilla de cacahuate"],
+  ["Honey", "Miel"], ["Olive oil", "Aceite de oliva"], ["Salad dressing", "Aderezo para ensalada"],
+])("generic %s translates while exact commercial names and numeric evidence remain unchanged", async (food, translatedFood) => {
+  const original = {
+    ...fixture, productName: food, categoryGuidance: true, extractedIngredients: [food],
+    verdict: `${food}: compare 5g with Jif Creamy Peanut Butter.`,
+    ingredientDecoder: [{ name: food, plain: `${food}: 5g.`, flag: "ok" as const }],
+    betterAlternatives: [
+      { category: "Jif Creamy Peanut Butter", brand: "Jif", productName: "Creamy Peanut Butter",
+        productKey: "exact-jif", whyBetter: [`${food}: compare 5g.`], targetCriteria: "Check the current label." },
+      { category: food, whyBetter: [`Compare ${food}.`], targetCriteria: "" },
+    ],
+  };
+  const before = JSON.stringify(original), copy = ingredientAnalysisCopy(original);
+  expect(copy.names).not.toContain(food);
+  expect(copy.names).not.toContain("Creamy Peanut Butter");
+  expect(copy.names).toContain("Jif Creamy Peanut Butter");
+  expect(copy.texts).toContain(food);
+  const translated = await translateIngredientAnalysisCopy(copy.texts, copy.names, async content =>
+    Object.fromEntries(Object.entries(content).map(([key, value]) => [key,
+      key === "translationStatus" ? "Traducción completa" : value.replaceAll(food, translatedFood)])));
+  expect(translated[original.verdict]).toBe(`${translatedFood}: compare 5g with Jif Creamy Peanut Butter.`);
+  expect(translated[food]).toBe(translatedFood);
+  expect(JSON.stringify(original)).toBe(before);
 });
 
 test("the screenshot's built-in profile chips translate immediately without any provider request", async () => {

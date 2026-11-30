@@ -1,6 +1,7 @@
 import type { ProductEvidenceAdapter, SourceProductRecord } from "./productEvidenceAdapters";
 import { canonicalGtin } from "./productEvidenceAdapters";
 import { catalogProviderFetch, CatalogProviderError } from "./catalogProviderFetch";
+import { catalogFoodCategory, exactCatalogCategoryTag } from "../../../shared/catalogFoodCategories";
 import {
   lookupOpenFoodFactsByBarcode,
   normalizeOffIdentityText,
@@ -81,10 +82,13 @@ export function createOpenFoodFactsSearchAdapter(
         ].join(" "));
         const categoryTags = categories.join(" ").toLowerCase();
         const brandText = normalizeOffIdentityText(brands.join(" "));
+        const foodCategory = catalogFoodCategory(category);
+        const exactCategory = foodCategory && category === foodCategory.search &&
+          exactCatalogCategoryTag(foodCategory, categories.join(", "));
         if (!canonicalGtin(code) || !name ||
             !countries.includes("en:united-states") ||
-            !terms.every((term) => productAndCategories.includes(term) ||
-              (terms.length > 1 && brandText.includes(term)))) continue;
+            (!exactCategory && !terms.every((term) => productAndCategories.includes(term) ||
+              (terms.length > 1 && brandText.includes(term))))) continue;
         if (intent.purpose === "drink" &&
             /en:(?:chocolates|candies|confectioneries|ice-creams)\b/.test(categoryTags) &&
             !/en:(?:beverages|milks|plant-based-milks)\b/.test(categoryTags)) continue;

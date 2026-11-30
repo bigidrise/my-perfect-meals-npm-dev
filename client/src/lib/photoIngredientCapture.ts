@@ -38,6 +38,8 @@ export interface BetterAlternative {
 }
 
 export interface IngredientScanResult {
+  categoryGuidance?: boolean;
+  commercialProductNames?: string[];
   alignmentGrade: 'A' | 'B' | 'C' | 'D';
   gradeUnavailable?: boolean;
   overallSummary: string;

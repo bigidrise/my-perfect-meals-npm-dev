@@ -1,6 +1,9 @@
 import type { ProductCandidate } from "../../../shared/productCandidateContract";
 import type { ProductSubjectSnapshot } from "./subjectAuthority";
 import { evaluateWholeFoodCandidate } from "../wholeFoodStandard";
+import { resolveProductNutritionalPriorities } from "./productNutritionalPriorities";
+import { compareProductNutrient } from "./productNutritionalComparison";
+import { catalogCategorySearchVocabulary } from "../../../shared/catalogFoodCategories";
 
 /** Assignment 2 is approved for Development review, not Production activation. */
 export const practicalSelectionEnabled = () =>
@@ -15,10 +18,11 @@ export function catalogSearchVocabulary(query: string): string {
     [/\byogur(?:t)?\b/gi, "yogurt"],
     [/\bqueso\b/gi, "cheese"],
     [/\bsalsa (?:para|de) pasta\b/gi, "pasta sauce"],
+    [/\bspaghetti (?:and |with )?meatballs\b/gi, "spaghetti meatballs"],
   ];
   let text = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   for (const [pattern, replacement] of aliases) text = text.replace(pattern, replacement);
-  return text;
+  return catalogCategorySearchVocabulary(text);
 }
 
 /** A positive culinary contradiction, not a missing-evidence safety verdict. */
@@ -41,35 +45,9 @@ type Direction = { target: string; sign: 1 | -1 };
 
 /** Read established directions, never infer a restriction from a condition name. */
 export function productOptimizationDirections(subject: ProductSubjectSnapshot): Direction[] {
-  const guidance = subject.shoppingGuidance ?? [];
-  const directions: Direction[] = [];
-  for (const [nutrient, target, sign] of [
-    ["sodium", "sodium", -1], ["saturated fat", "saturated_fat", -1],
-    ["added sugar", "added_sugars", -1], ["fiber", "fiber", 1],
-    ["protein", "protein", 1], ["fat", "fat", -1], ["(?:energy|calories)", "calories", 1],
-  ] as const) {
-    const desired = sign < 0 ? "lower|low|reduc\\w*|limit\\w*|moderate|minimi\\w*|avoid|no added"
-      : "higher|high|increase\\w*|prioriti\\w*|more|adequate";
-    if (guidance.some(block => block.split(/[.!?\n;]/).some(sentence => {
-      let text = sentence.toLowerCase().replace(/[-_]/g, " ");
-      if (nutrient === "fat") text = text.replace(/\bsaturated fat\b/g, "");
-      if (/\b(?:do not|don't|not required|no need|unrestricted|no restriction|without restriction)\b/.test(text)) return false;
-      return new RegExp(`\\b(?:${desired})\\b.{0,45}\\b${nutrient}s?\\b|\\b${nutrient}s?\\b.{0,45}\\b(?:${desired})\\b`).test(text);
-    }))) directions.push({ target, sign });
-  }
-  if (subject.dietaryIdentity.some(d => /^(?:low[ _-]?carb|keto)$/i.test(d))) {
-    directions.push({ target: "carbs", sign: -1 });
-  }
-  return directions;
-}
-
-function comparable(candidate: ProductCandidate, target: string, basis: "per_100g" | "per_100ml") {
-  const fact = candidate.facts.find(f => f.kind === "nutrition" &&
-    f.target?.startsWith(`${target}_`) && f.nutritionMeasurement?.basis === basis);
-  const m = fact?.nutritionMeasurement;
-  if (!m || !Number.isFinite(m.value) || m.value < 0 ||
-      !(target === "calories" ? m.unit === "kcal" : ["g", "mg"].includes(m.unit))) return null;
-  return m.unit === "mg" ? m.value / 1000 : m.value;
+  return resolveProductNutritionalPriorities(subject).map(p => ({
+    target: p.nutrient, sign: p.direction === "higher" ? 1 : -1,
+  }));
 }
 
 /** Relative preference only; no cutoffs, health grade, eligibility or new search. */
@@ -77,14 +55,15 @@ export function compareProductOptimization(
   a: ProductCandidate, b: ProductCandidate, subject: ProductSubjectSnapshot, includePersonalTaste = true,
 ): number {
   let preference = 0;
-  for (const direction of productOptimizationDirections(subject)) {
-    for (const basis of ["per_100g", "per_100ml"] as const) {
-      const av = comparable(a, direction.target, basis), bv = comparable(b, direction.target, basis);
-      if (av !== null && bv !== null) {
-        preference += Math.sign(bv - av) * direction.sign;
-        break;
-      }
-    }
+  const byAuthority = new Map<number, number>();
+  for (const priority of resolveProductNutritionalPriorities(subject)) {
+    const comparison = compareProductNutrient(a, b, priority.nutrient);
+    if (comparison) byAuthority.set(priority.authorityRank, (byAuthority.get(priority.authorityRank) ?? 0) +
+      Math.sign(comparison.delta) * (priority.direction === "higher" ? -1 : 1));
+  }
+  for (const authority of [...byAuthority.keys()].sort((a, b) => b - a)) {
+    preference = byAuthority.get(authority)!;
+    if (preference) break;
   }
   if (preference) return preference;
   // Reuse Whole-Food classification; do not add another prohibited-food list.

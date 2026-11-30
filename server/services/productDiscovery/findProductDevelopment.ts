@@ -22,8 +22,10 @@ import type { ShoppingProductReference } from "../../../shared/shoppingProductSe
 import { practicalSelectionEnabled, catalogSearchVocabulary, catalogDeclarationContradictsFood, compareProductOptimization } from "./practicalProductSelection";
 import { buildProductNutritionalBenefits } from "./productNutritionalBenefits";
 import type { ProductNutritionalBenefit } from "../../../shared/productNutritionalBenefits";
+import { canonicalGtin } from "./productEvidenceAdapters";
 
 export interface DevelopmentProductMatch {
+  category?: string;
   nutritionalBenefits?: ProductNutritionalBenefit[];
   shoppingSelection?: ShoppingCatalogDecision;
   shoppingDisplay?: "selectable" | "label_review" | "hidden";
@@ -337,9 +339,12 @@ export async function findProductDevelopment(
     recommendationLeads?: readonly string[];
     /** Development Shopping only: source-backed cards, not AI-name matching. */
     catalogFirstShopping?: boolean;
+    /** Only scan verification supplies this; generic shopping never excludes itself. */
+    scanIdentity?: { name: string; productKey?: string };
     onStageTiming?: ShoppingStageTimer;
   } = {},
 ): Promise<{
+  scannedProduct?: DevelopmentProductMatch;
   catalogMatches: DevelopmentProductMatch[];
   searched: number;
   rejected: number;
@@ -501,6 +506,25 @@ export async function findProductDevelopment(
   let presentationCandidates = shoppingIngredient || practicalSelectionEnabled()
     ? evaluated.evaluatedCandidates.filter(item => item.decision.status !== "rejected")
     : evaluated.evaluatedCandidates;
+  const identityText = (value: string) => value.toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const scanMatches = (candidate: ProductCandidate) => {
+    const scan = options.scanIdentity;
+    if (!scan) return false;
+    if (scan.productKey === candidate.identity.key) return true;
+    const name = identityText(scan.name), brand = identityText(candidate.identity.brand);
+    return !!brand && ` ${name} `.includes(` ${brand} `) &&
+      [candidate.identity.name, `${candidate.identity.brand} ${candidate.identity.name}`]
+        .some(n => identityText(n) === name);
+  };
+  const identifiedScan = evaluated.evaluatedCandidates.find(item => scanMatches(item.candidate));
+  // A rejected scan still identifies what NOT to recommend. Its facts/verdict
+  // must not return as a usable primary product or a cross-provider alternative.
+  const scanned = identifiedScan?.decision.status !== "rejected" ? identifiedScan : undefined;
+  const scanGtin = identifiedScan?.candidate.identity.barcode ? canonicalGtin(identifiedScan.candidate.identity.barcode) : null;
+  if (options.scanIdentity) presentationCandidates = presentationCandidates.filter(({ candidate }) =>
+    !scanMatches(candidate) && !(scanGtin && candidate.identity.barcode &&
+      canonicalGtin(candidate.identity.barcode) === scanGtin));
   // A hidden record must never consume one of the three visible result slots.
   if (shoppingIngredient) presentationCandidates = presentationCandidates.filter(({ candidate, decision }) => {
     const selection = shoppingSelectionBridge(candidate, decision, evaluated.subject!, evaluated.unresolved, shoppingIngredient);
@@ -528,7 +552,7 @@ export async function findProductDevelopment(
     ].slice(0, 3)
     : selectDistinctProducts(presentationCandidates, evaluated.subject, evaluated.unresolved);
   const unresolvedHard = evaluated.unresolved.filter((issue) => issue.classification !== "support_context");
-  const catalogMatches = presentable.map((item): DevelopmentProductMatch => {
+  const toMatch = (item: EvaluatedProduct): DevelopmentProductMatch => {
     const { candidate, decision } = item;
     const recommendation = recommendationStatus(item, evaluated.subject!, evaluated.unresolved);
     let shoppingSelection = shoppingIngredient
@@ -550,6 +574,7 @@ export async function findProductDevelopment(
     }
     return {
       productKey: candidate.identity.key,
+      category: candidate.identity.category,
       nutritionalBenefits: buildProductNutritionalBenefits(candidate,
         presentationCandidates.map(other => other.candidate), evaluated.subject!, query),
       ...(options.recommendationLeads ? {
@@ -605,7 +630,8 @@ export async function findProductDevelopment(
           ...shoppingCatalogPresentation(candidate, decision, shoppingSelection, shoppingIngredient),
        } : {}),
     };
-  });
+  };
+  const catalogMatches = presentable.map(toMatch);
   // Shopping uses existing deterministic commentary: no extra interpretation/AI call.
   if (!shoppingIngredient && (!options.sources || options.interpret) && evaluated.subject) {
      await Promise.all(presentable.map(async ({ candidate, decision }, index) => {
@@ -617,6 +643,7 @@ export async function findProductDevelopment(
   }
   return {
     catalogMatches,
+    ...(scanned ? { scannedProduct: toMatch(scanned) } : {}),
     ...(options.recommendationLeads ? { excludedRecommendationLeads: [...excludedRecommendationLeads] } : {}),
     ...(shoppingIngredient ? { shoppingTip: shoppingCatalogTip(shoppingIngredient, evaluated.subject) } : {}),
     searched: evaluated.inspectedCount,

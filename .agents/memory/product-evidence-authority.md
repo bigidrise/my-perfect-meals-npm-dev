@@ -9,7 +9,7 @@ description: Authority boundary for internal packaged-product discovery before c
 
 **How to apply:** Investigate and report the smallest reusable corrections before changing safety logic. Preserve ordinary shopping intent separately from suitability, reassess relevant profile changes, and never invent clinical thresholds.
 
-**Standing development scope:** "Our only active development priority is completing and verifying the My Perfect Meals Shopping List functionality." Cover Grocery Coach, Find Product, Product Scan and Shopping List Product Options. Recommendations should help the client using their current dietary preferences, allergies, foods to avoid, medical needs, lab-work needs and protocols. Do not work on Spanish localization, Beverage Creator, Recipe Maker or other queued tasks. Keep unfinished Beverage work preserved separately. Development only; no commits, pushes, merges or deployments without explicit approval. Do not automatically start another task when this work finishes.
+**Standing development scope:** "Our only active development priority is completing and verifying the My Perfect Meals Shopping List functionality." Cover Grocery Coach, Find Product, Product Scan and Shopping List Product Options. Recommendations should help the client using their current dietary preferences, allergies, foods to avoid, medical needs, lab-work needs and protocols. English/Spanish corrections within these Shopping workflows are authorized; do not work on unrelated localization, Beverage Creator, Recipe Maker or other queued tasks. Keep unfinished Beverage work preserved separately. Development only; no commits, pushes, merges or deployments without explicit approval. Do not automatically start another task when this work finishes.
 
 **Why:** The user explicitly limited active work to the complete grocery recommendation and Shopping List workflow.
 
@@ -62,3 +62,9 @@ Concise nutritional benefits are authorized separately from product grading. The
 **Why:** The founder requested up to two bilingual benefits beneath each branded name without another AI call, a new clinical engine, or an implication of allergy/medical clearance. Individual-product grading remains a separate assignment.
 
 **How to apply:** Omit unsupported, negligible, conflicting or paused-context benefits. Keep missing micronutrients unknown, preserve ALA/EPA/DHA identities and source units, and never infer “No added sugar” from an absent or rounded-zero field. Retain existing safety warnings, current-label review and collapsed original Product Details.
+
+**Rule:** Ranking and benefit labels share interpretation of general authorized priorities. Pre/post-workout, rest-day, competition-phase and temporary symptom/tolerance guidance must not become everyday shopping objectives. Maintenance or moderation alone does not mean nutrient reduction. Profile indicators describe explicit resolved identities, not incidental words in another protocol's guidance.
+
+**Why:** Hands-on review found Lower Fiber from situational performance text and Lower Calories without a general calorie-reduction goal; keyword-derived profile chips also obscured the distinction between actual protocols and references to them.
+
+**How to apply:** Preserve provider precedence, hard safety gates and shadow separation. Keep exact scanned identity separate from category discovery; exclude reliable same-product identities without excluding generic requests. Protect full commercial names and original evidence, not generic food words, during explanation translation. Category taxonomy is food classification, never suitability.

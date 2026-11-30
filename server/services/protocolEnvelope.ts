@@ -68,6 +68,7 @@ import {
 } from "./diabetesGenerationSnapshot";
 import { buildUniversalConditionGuidance } from "./universalMedicalGuidance";
 import { normalizeClinicalProtocols } from "@shared/clinicalProtocolIdentity";
+import { normalizeFoodInclusionPrioritiesDocument, type FoodInclusionPriorityId } from "@shared/nutritionPriorities";
 import { projectOncologyRecommendationContext } from "./guardrails/prompt/oncologyRecommendationContext";
 import { readDevelopmentPersonalFoodSupports } from "./healthProtocols/developmentFoodSupports";
 import { optionalAntiInflammatoryViolations } from "./healthProtocols/antiInflammatorySupportValidation";
@@ -465,6 +466,10 @@ export function deriveProcedureRules(dietaryIdentity: string[]): ProtocolProcedu
  */
 export interface UserProtocolEnvelope {
   userId: string;
+  /** Read-only resolved-input projection for product analysis, not activation. */
+  resolvedProtocolIds?: readonly string[];
+  selectedNutritionPriorityIds?: readonly FoodInclusionPriorityId[];
+  providerProductGuidance?: { hardLimits: string[]; optimization: string[] };
   /** Subject-owned Alpha-gal clinical answers, not a client-supplied badge. */
   alphaGalContext?: {
     active: boolean;
@@ -936,6 +941,7 @@ export async function loadUserProtocolEnvelope(
         avoidedFoods: users.avoidedFoods,
         likedFoods: users.likedFoods,
         preferredSweeteners: users.preferredSweeteners,
+        foodInclusionPriorities: users.foodInclusionPriorities,
         avoidSweeteners: users.avoidSweeteners,
         sweetenerPreferences: users.sweetenerPreferences,
         cuisinePreference: users.cuisinePreference,
@@ -1044,6 +1050,7 @@ export async function loadUserProtocolEnvelope(
           (user as any).dislikedFoods = hProfile.dislikedFoods ?? [];
           (user as any).avoidedFoods = hProfile.avoidedFoods ?? [];
           (user as any).likedFoods = hProfile.likedFoods ?? [];
+          user.foodInclusionPriorities = hProfile.foodInclusionPriorities ?? null;
           (user as any).preferredSweeteners = hProfile.preferredSweeteners ?? [];
           (user as any).palateSpiceTolerance = hProfile.palateSpiceTolerance ?? null;
           (user as any).palateSeasoningIntensity = hProfile.palateSeasoningIntensity ?? null;
@@ -1564,6 +1571,7 @@ export async function loadUserProtocolEnvelope(
     // per-generator wiring.
     let providerInterventions: UserProtocolEnvelope["providerInterventions"] = [];
     let interventionPatientSummary: string[] = [];
+    let providerProductGuidance: UserProtocolEnvelope["providerProductGuidance"];
 
     if (!scopedHouseholdProfileId) try {
       const activeInterventions = await db
@@ -1602,6 +1610,9 @@ export async function loadUserProtocolEnvelope(
           }))
         );
 
+        providerProductGuidance = {
+          hardLimits: [...promptResult.hardLimits], optimization: [...promptResult.optimization],
+        };
         if (promptResult.hardLimits.length > 0) {
           conditionGuidanceBlocks.push(...promptResult.hardLimits);
         }
@@ -1630,6 +1641,30 @@ export async function loadUserProtocolEnvelope(
 
     const envelope: any = {
       userId,
+      // These identities mirror the existing resolved branches above. Nothing
+      // here selects a protocol or changes its established guidance.
+      resolvedProtocolIds: normalizeClinicalProtocols([
+        ...normalizeClinicalProtocols(mergedHealthConditions).filter(id => ![
+          "performance-nutrition", "hormone-optimization", "menopause", "perimenopause",
+          "metabolic-recovery", "competition-prep", "pregnancy-support", "thyroid-support",
+        ].includes(id)),
+        ...(hasDiabetes ? ["diabetes"] : []),
+        ...(medicalConditionsGlp1.length ? ["glp1"] : []),
+        ...(personalSupports.has("anti_inflammatory") ? ["anti-inflammatory"] : []),
+        ...(thyroidSupport ? ["thyroid-support"] : []),
+        ...(hormoneOptimization ? ["hormone-optimization"] : []),
+        ...(menopause ? ["menopause"] : []),
+        ...(perimenopause ? ["perimenopause"] : []),
+        ...(metabolicRecovery ? ["metabolic-recovery"] : []),
+        ...(performanceNutrition ? ["performance-nutrition"] : []),
+        ...(competitionPrep ? ["competition-prep"] : []),
+        ...(alphaGalCtx?.active ? ["alpha-gal-syndrome"] : []),
+        ...(pregnancySupport ? ["pregnancy-support"] : []),
+      ]),
+      selectedNutritionPriorityIds: normalizeFoodInclusionPrioritiesDocument(
+        user.foodInclusionPriorities,
+      ).selectedPriorityIds,
+      providerProductGuidance,
       dietaryIdentity: dietaryRestrictions,
       allergies,
       medicalHardLimits: hardLimits,

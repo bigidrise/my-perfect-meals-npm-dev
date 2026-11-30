@@ -1,4 +1,5 @@
 import { catalogSearchVocabulary, practicalSelectionEnabled } from "./practicalProductSelection";
+import { CATALOG_FOOD_CATEGORIES, catalogFoodCategory, exactCatalogCategoryTag } from "../../../shared/catalogFoodCategories";
 /** Conservative culinary identity, not a personal safety or nutrition verdict. */
 export function shoppingCatalogPreservesIntent(
   query: string, product: { name: string; brand?: string; variant?: string; category?: string },
@@ -24,11 +25,28 @@ export function shoppingCatalogPreservesIntent(
   // These are general culinary roles, not product/brand-specific exclusions.
   const roles = [
     { source: /popcorn|snacks|candy|confection|chocolate|cookies|crackers|ice.creams|frozen desserts/, request: /\b(popcorn|snack|snacks|candy|chocolate|cookies?|crackers?|ice cream|dessert)\b/ },
-    { source: /sushi|deli salads|cold cuts|pepperoni|salami|sausages|entrees|prepared meals/, request: /\b(sushi|roll|salad|deli|pate|salami|salame|sausage|entree|sandwich|meal)\b/ },
+    { source: /sushi|deli salads|cold cuts|pepperoni|salami|sausages|entrees|prepared meals/, request: /\b(sushi|roll|salad|deli|pate|salami|salame|sausage|entree|sandwich|meal|spaghetti)\b/ },
     { source: /beverages|drinks/, request: /\b(water|juice|milk|coffee|tea|drink|beverage|soda)\b/ },
     { source: /bakery|baked goods|cakes|loaves/, request: /\b(bread|loaf|cake|bakery|muffin)\b/ },
   ];
   if (roles.some(role => role.source.test(category) && !role.request.test(requested))) return false;
+  if (practicalSelectionEnabled()) {
+    const role = catalogFoodCategory(requested);
+    const candidateRole = catalogFoodCategory(name);
+    if (role && requested === role.search && CATALOG_FOOD_CATEGORIES.some(other =>
+      other.tag !== role.tag && exactCatalogCategoryTag(other, product.category))) return false;
+    // Only an unqualified category request may use a standardized exact leaf.
+    // Brand/variant queries retain the existing conservative word checks.
+    if (role && requested === role.search && exactCatalogCategoryTag(role, product.category)) {
+      const contradictoryRole = candidateRole && candidateRole.tag !== role.tag;
+      const compound = /\b(?:cookie|cookies|candy|cereal|bar|bars|mayonnaise|mayo|spray|popcorn|ice cream)\b/.test(name);
+      if (contradictoryRole || compound ||
+          (role.search === "olive oil" && /\b(?:avocado|coconut|sunflower|canola|soybean) oil\b/.test(name)) ||
+          (role.search === "orange juice" && /\b(?:drink|beverage|cocktail|soda|lemonade)\b/.test(name))) return false;
+      return true;
+    }
+    if (role && requested === role.search && candidateRole && candidateRole.tag !== role.tag) return false;
+  }
   if (practicalSelectionEnabled()) {
     if (/\b(?:loaf|cake|muffin|bar|cookie|biscuit)\b/.test(name) &&
         !/\b(?:loaf|cake|muffin|bar|cookie|biscuit)\b/.test(requested)) return false;
@@ -37,8 +55,13 @@ export function shoppingCatalogPreservesIntent(
       "yogurt": /\byogurt\b/,
       "cheese": /\b(?:cheese|cheddar|mozzarella|parmesan|feta|gouda|ricotta)\b/,
       "pasta sauce": /\b(?:pasta sauce|marinara|tomato sauce)\b/,
+      "spaghetti meatballs": /\bspaghetti (?:(?:and|with) )?meatballs\b/,
+      "orange juice": /\borange juice\b/,
     };
-    if (families[requested]) return families[requested].test(name);
+    if (requested === "spaghetti meatballs" && /\b(?:sauce|dry|frozen)\b/.test(name)) return false;
+    if (requested === "orange juice" && /\b(?:drink|beverage|cocktail|soda|lemonade)\b/.test(name)) return false;
+    const family = families[requested.replace(/^canned /, "")];
+    if (family) return family.test(name);
   }
   const packaging = new Set(["canned", "packaged", "brand", "branded"]);
   const terms = requested.split(" ").filter(term => !packaging.has(term));
