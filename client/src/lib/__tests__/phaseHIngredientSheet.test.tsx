@@ -63,3 +63,28 @@ test("original grade and Chef copy localizes into Spanish", async () => {
   expect(screen.getByText("Excelente alineación")).toBeTruthy();
   expect(screen.getByText("El chef dice: ¡Adelante!")).toBeTruthy();
 });
+
+const catalogFixture = (extra: Partial<IngredientScanResult> = {}) => fixture({ categoryGuidance: true, gradeUnavailable: true, catalogBackedAlternatives: true, productName: "pasta sauce", verdictLevel: "caution", betterAlternatives: [{ category: "Example Brand Pasta Sauce", productKey: "catalog-test-product", whyBetter: [], targetCriteria: "Check the current package.", evidenceStatus: "needs_verification" }], ...extra });
+
+test.each(["en", "es"])("simplifies catalog presentation in %s while retaining restrictions", async language => {
+  await i18n.changeLanguage(language);
+  const { container } = render(<IngredientIntelligenceSheet open embedded hideCategoryAssessment result={catalogFixture()} onClose={() => {}} />);
+  expect(screen.getByText("pasta sauce")).toBeTruthy();
+  expect(screen.getByText("Example Brand Pasta Sauce")).toBeTruthy();
+  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).toBeNull();
+  expect(screen.getByTestId("catalog-caution").textContent).toBe("Compare portions for your next meal.");
+  expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
+});
+
+test.each([{ verdictLevel: "skip" }, { categoryGuidance: false }, { gradeUnavailable: false }, { catalogBackedAlternatives: false }, { betterAlternatives: [] }, { analysisMethod: "by_label" }] as Partial<IngredientScanResult>[])("retains full assessment outside simplified catalog conditions: %j", extra => {
+  const { container } = render(<IngredientIntelligenceSheet open embedded hideCategoryAssessment result={catalogFixture(extra)} onClose={() => {}} />);
+  expect(container.querySelector("[data-testid=analysis-source]")).not.toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
+});
+
+test("default Product Scan presentation remains unchanged", () => {
+  const { container } = render(<IngredientIntelligenceSheet open embedded result={catalogFixture()} onClose={() => {}} />);
+  expect(container.querySelector("[data-testid=analysis-source]")).not.toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
+});

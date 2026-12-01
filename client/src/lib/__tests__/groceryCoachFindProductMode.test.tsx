@@ -414,3 +414,15 @@ test.each([
     mockProductLanguage = "en";
   }
 });
+
+test.each(["caution", "skip"])("Grocery Coach catalog presentation preserves conflict handling: %s", async verdictLevel => {
+  (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result, categoryGuidance: true, gradeUnavailable: true, catalogBackedAlternatives: true, verdictLevel, betterAlternatives: PRODUCT_RESULT.result.betterAlternatives.map((alt, index) => ({ ...alt, productKey: `catalog-test-${index}`, evidenceStatus: "eligible" })) } });
+  const { container } = render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  await screen.findByText("Carbone Marinara");
+  expect(container.querySelector("[data-testid=analysis-source]") === null).toBe(verdictLevel === "caution");
+  expect(screen.getByText(/Unverified options/)).toBeInTheDocument();
+  expect(post).toHaveBeenCalledTimes(1);
+});

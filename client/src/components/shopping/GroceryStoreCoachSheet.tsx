@@ -1324,6 +1324,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                       embedded
                       open
                       result={productSearch.analysis}
+                      hideCategoryAssessment
                       saveSource="grocery-coach"
                       onClose={handleCompareAnother}
                       onAddProduct={(name) => handleProductAddToList(name, productSearch.query)}

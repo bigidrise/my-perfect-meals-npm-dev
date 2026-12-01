@@ -31,6 +31,7 @@ interface Props {
   savedContext?: import("react").ReactNode;
   hideSaveAction?: boolean;
   hideLegacyScoreCards?: boolean;
+  hideCategoryAssessment?: boolean;
   open: boolean;
   /** Render existing results inside Grocery Coach's scrollable sheet. */
   embedded?: boolean;
@@ -563,7 +564,7 @@ function AnalysisProfileSection({ items }: { items: string[] }) {
   );
 }
 
-export function IngredientIntelligenceSheet({ open, embedded = false, result, onClose, onRescan, onAddProduct, onAddAnyway, onSaveForReview, onResultRefined, companionName, saveSource = "scanner", savedContext, savedRestriction, savedAnalysisKind, savedAnalysisAction, savedRecommendationReasons, hideSaveAction = false, hideLegacyScoreCards = false }: Props) {
+export function IngredientIntelligenceSheet({ open, embedded = false, result, onClose, onRescan, onAddProduct, onAddAnyway, onSaveForReview, onResultRefined, companionName, saveSource = "scanner", savedContext, savedRestriction, savedAnalysisKind, savedAnalysisAction, savedRecommendationReasons, hideSaveAction = false, hideLegacyScoreCards = false, hideCategoryAssessment = false }: Props) {
   const { user } = useAuth();
   const owner = user?.id ?? null;
   const saveSession = useRef({ owner, result });
@@ -723,6 +724,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
   const verdictCfg = activeResult ? VERDICT_CONFIG[activeResult.verdictLevel ?? 'caution'] : null;
   const hasOutcomeCards = !!(activeResult?.outcomeCards && activeResult.outcomeCards.length > 0);
   const isByName = activeResult?.analysisMethod === 'by_name';
+  const catalogDiscoveryOnly = hideCategoryAssessment && isByName && activeResult?.categoryGuidance === true && activeResult.gradeUnavailable === true && activeResult.catalogBackedAlternatives === true && !!activeResult.betterAlternatives?.length && activeResult.betterAlternatives.every(alt => !!alt.productKey) && activeResult.verdictLevel !== "skip" && !activeResult.highRiskFindings?.length && !activeResult.ingredientDecoder?.some(item => item.flag === "avoid") && !activeResult.outcomeCards?.some(card => card.verdict === "conflicts");
   const isSavedRecommendation = savedAnalysisKind === "recommendation" && savedRecommendationReasons !== undefined;
   const showFrontLabelChoice = !savedAnalysisKind && !!(result?.isFrontLabel && !byNameResult && !byNameLoading);
 
@@ -788,7 +790,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       <span className="text-[10px]">🐾</span>
                       <span className="text-orange-300 text-[10px] font-semibold">{t('ingredientSheet.header.scanningFor', { name: companionName })}</span>
                     </div>
-                  ) : result.productName ? (
+                  ) : result.productName && !catalogDiscoveryOnly ? (
                     <p className="text-[11px] text-white/35 mt-0.5">
                       {isSavedRecommendation
                         ? saveSource === "grocery-coach"
@@ -874,13 +876,13 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       items={distinctAnalysisText(savedRecommendationReasons.length ? savedRecommendationReasons : [activeResult.overallSummary])} icon="" />
                     {savedAnalysisAction}
                   </>}
-                  <p className="text-xs text-white/70 mb-4" data-testid="analysis-source">
+                  {!catalogDiscoveryOnly && <p className="text-xs text-white/70 mb-4" data-testid="analysis-source">
                     {isSavedRecommendation
                       ? t('ingredientSheet.simple.recommendationSource', { defaultValue: "Recommendation based on product knowledge. Check the current label for exact ingredients and nutrition." })
                       : isByName
                       ? t('ingredientSheet.simple.byName', { defaultValue: "By-name analysis · Label not verified. Check the current label." })
                       : t('ingredientSheet.simple.byLabel', { defaultValue: "Ingredient-label analysis · Evidence as recorded at analysis." })}
-                  </p>
+                  </p>}
 
                   {/* Scan quality warning */}
                   {!isByName && !activeResult.isFrontLabel && activeResult.ocrConfidenceLow && (
@@ -905,7 +907,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   )}
 
                   {/* Grade banner — only shown when a grade was actually calculated */}
-                  {activeResult.fallbackUsed && (!savedAnalysisKind || savedAnalysisKind === "full") ? (
+                  {!catalogDiscoveryOnly && (activeResult.fallbackUsed && (!savedAnalysisKind || savedAnalysisKind === "full") ? (
                     <div className="rounded-2xl border border-white/15 bg-white/5 p-4 mb-3 flex items-start gap-3">
                       <div className="text-2xl shrink-0">🔍</div>
                       <div>
@@ -933,10 +935,15 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     </div>
                   ) : (!savedAnalysisKind || savedAnalysisKind === "full") && !activeResult.fallbackUsed ? (
                     <p className="text-sm text-white/70 mb-4">{t('ingredientSheet.simple.noGrade', { defaultValue: "A grade is not available from the information provided." })}</p>
-                  ) : null}
+                  ) : null)}
 
+                  {catalogDiscoveryOnly && activeResult.verdictLevel === "caution" && activeResult.verdict && (
+                    <p className="text-xs text-amber-200 mb-3" data-testid="catalog-caution">
+                      <IngredientAnalysisText text={activeResult.verdict} />
+                    </p>
+                  )}
                   {/* Chef verdict */}
-                  {verdictCfg && activeResult.verdict && (
+                  {!catalogDiscoveryOnly && verdictCfg && activeResult.verdict && (
                     <div className={`rounded-xl border p-3.5 mb-4 flex items-start gap-3 ${verdictCfg.bg}`}>
                       <img src="/icons/ChefMascotLogo.png" alt="" className="w-7 h-7 rounded-full shrink-0 mt-0.5 border border-orange-500/30" />
                       <div>
@@ -957,11 +964,11 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   <Section title={t('ingredientSheet.simple.restrictions', { defaultValue: "Important for You" })}
                     items={visibleAnalysisRestrictions(isSavedRecommendation
                       ? { ...activeResult, ingredientConsiderations: savedRecommendationReasons }
-                      : activeResult)} icon="!" />
+                      : catalogDiscoveryOnly ? { ...activeResult, verdict: "", whatMattersMost: [] } : activeResult)} icon="!" />
                   {savedRestriction && <p className="text-sm text-amber-200 mb-4"><IngredientAnalysisText text={savedRestriction} /></p>}
 
                   {/* Four existing, differentiated assessments stay visible above alternatives. */}
-                  {!hideLegacyScoreCards && activeResult.scoreCards &&
+                  {!catalogDiscoveryOnly && !hideLegacyScoreCards && activeResult.scoreCards &&
                     <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} />}
 
                   {/* Better Product Options — always shown immediately after verdict */}
@@ -978,11 +985,11 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     onAddToList={onAddProduct ? handleAddProduct : undefined}
                   />
 
-                  <PillButton aria-expanded={detailsOpen} aria-controls="ingredient-analysis-details" onClick={() => setDetailsOpen(value => !value)}>
+                  {!catalogDiscoveryOnly && <PillButton aria-expanded={detailsOpen} aria-controls="ingredient-analysis-details" onClick={() => setDetailsOpen(value => !value)}>
                     {t('ingredientSheet.simple.details', { defaultValue: "More Analysis Details" })}
                     {detailsOpen ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
-                  </PillButton>
-                  {detailsOpen && <div id="ingredient-analysis-details" className="mt-4" data-testid="analysis-details">
+                  </PillButton>}
+                  {!catalogDiscoveryOnly && detailsOpen && <div id="ingredient-analysis-details" className="mt-4" data-testid="analysis-details">
                   {activeResult.resolvedFromDb !== undefined && <BarcodeDatabaseBadge resolvedFromDb={activeResult.resolvedFromDb} resolvedName={activeResult.resolvedName} />}
                   {/* Original expanded information stays intact and optional. */}
                   <ProfileFactorsSection factors={activeResult.profileFactorsUsed ?? []} />
