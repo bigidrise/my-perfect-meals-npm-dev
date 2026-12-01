@@ -25,7 +25,7 @@ import type { DevelopmentProductMatch } from "./productDiscovery/findProductDeve
 export interface BrandRecommendation {
   brand: string;
   rank: 1 | 2 | 3;
-  grade: "A" | "B" | "C";
+  grade?: "A" | "B" | "C";
   reason: string;
   evidenceStatus?: "verified" | "unverified";
   verificationMessage?: string;
@@ -554,7 +554,6 @@ export class ProductAdvisorEngine {
           ingredient, category: "Grocery",
           recommended: catalog.alternatives.map((option, index) => ({
             brand: option.category, rank: (index + 1) as 1 | 2 | 3,
-            grade: option.evidenceStatus === "eligible" ? "A" as const : "C" as const,
             reason: option.whyBetter.join(" "),
             evidenceStatus: option.evidenceStatus === "eligible" ? "verified" as const : "unverified" as const,
             verificationMessage: option.targetCriteria,

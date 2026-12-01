@@ -4,15 +4,17 @@ import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { shoppingCatalogPresentation } from "@/lib/shoppingCatalogPresentation";
 import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
-import type { ProductNutritionalBenefit } from "@shared/productNutritionalBenefits";
+import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
+import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
-export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, nutritionalBenefits, productKey }: {
+export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, nutritionalBenefits, nutritionalObservations, productKey }: {
   whyBetter: readonly string[];
   targetCriteria: string;
   marker?: string;
   highlightAvailability?: boolean;
   nutritionalBenefits?: readonly ProductNutritionalBenefit[];
+  nutritionalObservations?: readonly ProductNutritionalObservation[];
   productKey?: string;
 }) {
   const { t } = useConsumerCopy();
@@ -40,6 +42,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
     text !== "An exact catalog product with ingredient and nutrition information is available for comparison.");
 
   return <>
+    <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />
     {reasons.length > 0 && (
       <div className="space-y-1.5 mb-2">
         {reasons.map((why, index) => (

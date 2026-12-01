@@ -67,6 +67,7 @@ export async function verifiedGroceryCatalog(
       evidenceStatus: compatible ? "eligible" : "needs_verification",
       productKey: product.productKey,
       nutritionalBenefits: product.nutritionalBenefits,
+      nutritionalObservations: product.nutritionalObservations,
     };
   });
   return { ...result, products, alternatives };

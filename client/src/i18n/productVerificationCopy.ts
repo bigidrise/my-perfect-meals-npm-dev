@@ -1,5 +1,15 @@
 /** Exact application-owned verification messages; never rewrite catalog evidence. */
 export const productVerificationSpanish: Record<string, string> = {
+  "This earlier assessment does not establish compatibility with your current profile.": "Esta evaluación anterior no confirma la compatibilidad con tu perfil actual.",
+  "Your current profile could not be confirmed; compatibility is unknown.": "No se pudo confirmar tu perfil actual; se desconoce la compatibilidad.",
+  "Based on your resolved MPM profile and available catalog information, this appears to fit compared with available options. This is not verification of the physical package or a guarantee of allergen or medical safety.": "Según tu perfil de MPM y la información disponible del catálogo, este producto parece ajustarse a tus necesidades en comparación con las opciones disponibles. Esto no verifica el envase físico ni garantiza la seguridad respecto a alergias o condiciones médicas.",
+  "This exact catalog product passed the existing Shopping selection checks. This is not verification of the physical package or a guarantee of allergen or medical safety.": "Este producto exacto del catálogo superó las verificaciones de selección de compras existentes. Esto no verifica el envase físico ni garantiza la seguridad respecto a alergias o condiciones médicas.",
+  "Exact, current product and variant identity is unavailable.": "No se dispone de la identidad exacta y actual del producto y su variante.",
+  "Catalog nutrition failed measurement plausibility checks.": "Los datos nutricionales del catálogo no superaron las comprobaciones de plausibilidad de las mediciones.",
+  "Applicable product verification rules are unavailable or incomplete.": "Las reglas de verificación aplicables al producto no están disponibles o están incompletas.",
+  "Current subject requirements could not be resolved.": "No se pudieron determinar los requisitos actuales de la persona.",
+  "The applicable hard restriction has not been resolved for this product.": "No se ha resuelto la restricción obligatoria aplicable a este producto.",
+  "The reported conflict lacks qualifying product evidence.": "El conflicto indicado carece de evidencia suficiente del producto.",
   "Personalized category guidance; individual package compatibility still needs verification.": "Orientación personalizada sobre la categoría; aún debes verificar la compatibilidad del envase concreto.",
   "Category guidance does not verify an individual package. Check its current label and your restrictions.": "La orientación sobre una categoría no verifica un envase concreto. Revisa su etiqueta actual y tus restricciones.",
   "Compare added sugar and portion size; children's needs vary.": "Compara el azúcar añadido y las porciones; las necesidades infantiles varían.",

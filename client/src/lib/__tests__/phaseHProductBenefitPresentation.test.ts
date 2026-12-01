@@ -1,6 +1,7 @@
 import {
   formatProductBenefitNumber,
   presentProductNutritionalBenefits,
+  presentProductNutritionalObservations,
 } from "@/lib/productBenefitPresentation";
 import type { ProductNutritionalBenefit } from "@shared/productNutritionalBenefits";
 
@@ -111,4 +112,187 @@ test("omits the percentage when the reference denominator is zero and uses neutr
     percentage: null,
     originLabel: null,
   });
+});
+
+function observation(overrides: Record<string, unknown> = {}): import("@shared/productNutritionalBenefits").ProductNutritionalObservation {
+  return {
+    version: "product-observation.v1",
+    productKey: "candidate-key",
+    nutrient: "sodium",
+    direction: "lower",
+    priority: benefit().priority,
+    evidence: benefit().evidence,
+    measurement: { basis: "per_100g", unit: "mg", value: 100 },
+    ...overrides,
+  } as import("@shared/productNutritionalBenefits").ProductNutritionalObservation;
+}
+
+test("presents individual measurements without comparative claims", () => {
+  const item = observation();
+  expect(presentProductNutritionalObservations([item], "candidate-key")).toEqual([
+    { observation: item, originLabel: "Cardiac Support protocol" },
+  ]);
+});
+
+test("suppresses observations already represented by valid benefits", () => {
+  expect(presentProductNutritionalObservations(
+    [observation()], "candidate-key", [benefit()],
+  )).toEqual([]);
+});
+
+test("invalid comparative evidence does not suppress a valid observation", () => {
+  expect(presentProductNutritionalObservations(
+    [observation()], "candidate-key", [benefit({ evidence: {} })],
+  )).toHaveLength(1);
+});
+
+test("rejects observations with mismatched identity or unsupported provenance", () => {
+  expect(presentProductNutritionalObservations([
+    observation({ productKey: "different-product" }),
+    observation({ evidence: { factIds: [], provenance: [] } }),
+    observation({ evidence: {
+      factIds: ["foreign-fact"],
+      provenance: [provenance("different-product", "foreign-record")],
+    } }),
+  ], "candidate-key")).toEqual([]);
+});
+
+test("rejects invalid measurement values, units and bases", () => {
+  expect(presentProductNutritionalObservations([
+    observation({ measurement: { basis: "per_100g", unit: "mg", value: -1 } }),
+    observation({ measurement: { basis: "per_100g", unit: "mg", value: NaN } }),
+    observation({ measurement: { basis: "per_100g", unit: "g", value: 100 } }),
+    observation({ measurement: { basis: "per_serving", unit: "mg", value: 100 } }),
+  ], "candidate-key")).toEqual([]);
+});
+
+test("suppresses duplicate observations of the same nutrient", () => {
+  expect(presentProductNutritionalObservations(
+    [observation(), observation()], "candidate-key",
+  )).toHaveLength(1);
+});
+
+test("rejects null and malformed comparative benefit entries", () => {
+  expect(presentProductNutritionalBenefits(
+    [null, undefined, {}, 42, "invalid"] as any, "candidate-key",
+  )).toEqual([]);
+});
+
+test("rejects non-array comparative benefit payloads", () => {
+  for (const payload of [null, {}, 42, "invalid"]) {
+    expect(presentProductNutritionalBenefits(
+      payload as any, "candidate-key",
+    )).toEqual([]);
+  }
+});
+
+test("rejects malformed subject fingerprints", () => {
+  for (const fingerprint of [null, 42, {}, "", " "]) {
+    expect(presentProductNutritionalBenefits([
+      benefit({
+        priority: { ...benefit().priority, subjectFingerprint: fingerprint },
+      }),
+    ], "candidate-key")).toEqual([]);
+  }
+});
+
+test("rejects malformed comparison names and identifiers", () => {
+  for (const value of [null, 42, {}, "", " "]) {
+    expect(presentProductNutritionalBenefits([
+      benefit({ comparison: { ...benefit().comparison, productName: value } }),
+      benefit({ comparison: { ...benefit().comparison, productKey: value } }),
+    ], "candidate-key")).toEqual([]);
+  }
+});
+
+test("rejects unsupported and inherited nutrient identifiers", () => {
+  expect(presentProductNutritionalBenefits(
+    ["unknown", "constructor", "__proto__", "toString"].map(nutrient =>
+      benefit({ nutrient }),
+    ), "candidate-key",
+  )).toEqual([]);
+});
+
+test("uses neutral attribution when comparative origins are malformed", () => {
+  for (const origins of [{}, 42, "invalid", [null, {}, 42]]) {
+    const result = presentProductNutritionalBenefits([
+      benefit({ priority: { ...benefit().priority, origins } }),
+    ], "candidate-key");
+    expect(result).toHaveLength(1);
+    expect(result[0].originLabel).toBeNull();
+  }
+});
+
+test("preserves valid observations despite malformed comparative payloads", () => {
+  for (const payload of [null, {}, "invalid", [null, {}, 42]]) {
+    expect(presentProductNutritionalObservations(
+      [observation()], "candidate-key", payload as any,
+    )).toHaveLength(1);
+  }
+});
+
+test("rejects malformed product identifiers across both presentation paths", () => {
+  for (const key of [null, 42, {}, "", " "]) {
+    expect(presentProductNutritionalBenefits([benefit()], key as any)).toEqual([]);
+    expect(presentProductNutritionalObservations([observation()], key as any)).toEqual([]);
+  }
+});
+
+test("rejects malformed nutrient objects across both presentation paths", () => {
+  for (const nutrient of [null, 42, {}, [], { toString: null }]) {
+    expect(presentProductNutritionalBenefits(
+      [benefit({ nutrient })], "candidate-key",
+    )).toEqual([]);
+    expect(presentProductNutritionalObservations(
+      [observation({ nutrient })], "candidate-key",
+    )).toEqual([]);
+  }
+});
+
+test("rejects comparisons below the shared significance thresholds", () => {
+  const insignificant = [
+    benefit({
+      comparison: { ...benefit().comparison, value: 99.5, referenceValue: 100 },
+    }),
+    benefit({
+      comparison: { ...benefit().comparison, value: 95, referenceValue: 100 },
+    }),
+  ];
+  expect(presentProductNutritionalBenefits(
+    insignificant, "candidate-key",
+  )).toEqual([]);
+});
+
+test("accepts comparisons meeting the shared significance boundary", () => {
+  expect(presentProductNutritionalBenefits([
+    benefit({
+      comparison: { ...benefit().comparison, value: 90, referenceValue: 100 },
+    }),
+  ], "candidate-key")).toHaveLength(1);
+});
+
+test("duplicate comparative benefits do not consume additional nutrient slots", () => {
+  const protein = benefit({
+    nutrient: "protein",
+    direction: "higher",
+    comparison: {
+      ...benefit().comparison, unit: "g", value: 10, referenceValue: 5,
+    },
+  });
+  const result = presentProductNutritionalBenefits(
+    [benefit(), benefit(), protein], "candidate-key",
+  );
+  expect(result).toHaveLength(2);
+  expect(result.map(item => item.labelKey)).toEqual([
+    "Lower sodium", "Higher protein",
+  ]);
+});
+
+test("insignificant comparative benefits do not suppress valid observations", () => {
+  const insignificant = benefit({
+    comparison: { ...benefit().comparison, value: 95, referenceValue: 100 },
+  });
+  expect(presentProductNutritionalObservations(
+    [observation()], "candidate-key", [insignificant],
+  )).toHaveLength(1);
 });

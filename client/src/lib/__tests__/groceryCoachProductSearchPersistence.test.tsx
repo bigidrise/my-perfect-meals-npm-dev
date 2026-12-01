@@ -318,3 +318,86 @@ describe('sessionGenRef guard — in-flight response discarded on account switch
     expect(localStorage.getItem(KEY_B)).toBeNull();
   });
 });
+
+describe('same-account profile changes invalidate product assessments', () => {
+  it.each([
+    'mpm:conditionsUpdated',
+    'mpm:dietaryUpdated',
+    'mpm:therapeuticUpdated',
+    'mpm:targetsUpdated',
+  ])('clears restored recommendations after %s', async event => {
+    localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
+    renderSheet();
+    await switchToFindProduct();
+    await screen.findByText('Fage Total');
+
+    await act(async () => {
+      window.dispatchEvent(new Event(event));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('input-find-product')).toBeInTheDocument();
+      expect(screen.queryByText('Fage Total')).not.toBeInTheDocument();
+      expect(screen.queryByText('Chobani Plain')).not.toBeInTheDocument();
+      expect(localStorage.getItem(KEY_A)).toBeNull();
+    });
+  });
+
+  it('discards an in-flight search after a same-account profile change', async () => {
+    let resolveFetch!: (value: unknown) => void;
+    (post as jest.Mock).mockReturnValue(
+      new Promise(resolve => { resolveFetch = resolve; })
+    );
+
+    renderSheet();
+    await switchToFindProduct();
+    fireEvent.change(await screen.findByTestId('input-find-product'), {
+      target: { value: 'Greek Yogurt' },
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('button-product-search'));
+    });
+
+    expect(post).toHaveBeenCalledWith(
+      '/api/biometrics/ingredient-scan-by-name',
+      expect.objectContaining({ productName: 'Greek Yogurt' })
+    );
+
+    await act(async () => {
+      window.dispatchEvent(new Event('mpm:dietaryUpdated'));
+      resolveFetch(PRODUCT_RESULT);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByTestId('input-find-product')).toBeInTheDocument();
+    expect(screen.queryByText('Fage Total')).not.toBeInTheDocument();
+    expect(localStorage.getItem(KEY_A)).toBeNull();
+  });
+
+  it('allows a fresh product search after profile invalidation', async () => {
+    localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+
+    renderSheet();
+    await switchToFindProduct();
+    await screen.findByText('Fage Total');
+
+    await act(async () => {
+      window.dispatchEvent(new Event('mpm:conditionsUpdated'));
+    });
+
+    fireEvent.change(await screen.findByTestId('input-find-product'), {
+      target: { value: 'Greek Yogurt' },
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('button-product-search'));
+    });
+
+    await screen.findByText('Fage Total');
+    await waitFor(() => {
+      expect(localStorage.getItem(KEY_A)).not.toBeNull();
+    });
+  });
+});

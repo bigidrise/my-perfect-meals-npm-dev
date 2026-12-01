@@ -1,12 +1,12 @@
 import type { ProductCandidate } from "../../../shared/productCandidateContract";
-import type { ProductNutritionalBenefit } from "../../../shared/productNutritionalBenefits";
+import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "../../../shared/productNutritionalBenefits";
 import { productNutritionIsPlausible } from "../../../shared/productNutritionIntegrity";
 import { PREGNANCY_CUSTOMER_AVAILABLE } from "../../../shared/pregnancyAvailability";
 import type { ProductSubjectSnapshot } from "./subjectAuthority";
 import { practicalSelectionEnabled } from "./practicalProductSelection";
 import { shoppingCatalogPreservesIntent } from "./shoppingCatalogIntent";
 import { resolveProductNutritionalPriorities } from "./productNutritionalPriorities";
-import { compareProductNutrient } from "./productNutritionalComparison";
+import { compareProductNutrient, readProductNutrientMeasurement } from "./productNutritionalComparison";
 
 export const nutritionalBenefitPriorities = resolveProductNutritionalPriorities;
 
@@ -46,4 +46,27 @@ export function buildProductNutritionalBenefits(
     if (benefits.length === 2) break;
   }
   return benefits;
+}
+
+/** Individual profile-relevant measurements, without comparative or safety claims. */
+export function buildProductNutritionalObservations(candidate: ProductCandidate, subject: ProductSubjectSnapshot): ProductNutritionalObservation[] | undefined {
+  if (!practicalSelectionEnabled() || subject.status !== "resolved" || !subject.fingerprint || (subject.pregnancyActive && !PREGNANCY_CUSTOMER_AVAILABLE)) return undefined;
+  const priorities = nutritionalBenefitPriorities(subject);
+  if (!priorities.length) return undefined;
+  const observations: ProductNutritionalObservation[] = [];
+  for (const priority of priorities) {
+    const observed = readProductNutrientMeasurement(candidate, priority.nutrient);
+    if (!observed) continue;
+    observations.push({
+      version: "product-observation.v1",
+      productKey: candidate.identity.key,
+      nutrient: priority.nutrient,
+      direction: priority.direction,
+      priority: { subjectFingerprint: subject.fingerprint, guidance: priority.guidance, origins: priority.origins },
+      evidence: { factIds: observed.facts.map(f => f.id), provenance: observed.facts.map(f => f.provenance) },
+      measurement: { basis: observed.basis, unit: observed.unit, value: observed.value },
+    });
+    if (observations.length === 2) break;
+  }
+  return observations;
 }

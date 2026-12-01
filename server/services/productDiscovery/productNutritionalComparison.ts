@@ -1,5 +1,5 @@
 import type { ProductCandidate } from "../../../shared/productCandidateContract";
-import { PRODUCT_BENEFIT_NUTRIENTS, type ProductBenefitNutrient } from "../../../shared/productNutritionalBenefits";
+import { PRODUCT_BENEFIT_NUTRIENTS, isMeaningfulProductNutrientDifference, type ProductBenefitNutrient } from "../../../shared/productNutritionalBenefits";
 import { productNutritionIsPlausible } from "../../../shared/productNutritionIntegrity";
 
 function measurement(candidate: ProductCandidate, nutrient: ProductBenefitNutrient, basis: "per_100g" | "per_100ml") {
@@ -11,13 +11,25 @@ function measurement(candidate: ProductCandidate, nutrient: ProductBenefitNutrie
   const values = facts.map(f => {
     const m = f.nutritionMeasurement, p = f.provenance;
     if (!m || m.basis !== basis || !Number.isFinite(m.value) || m.value < 0 ||
-        p.identityKey !== candidate.identity.key || !p.exactVariantMatch ||
+        typeof f.id !== "string" || !f.id.trim() ||
+        !p || p.identityKey !== candidate.identity.key || p.exactVariantMatch !== true ||
+        typeof p.sourceRecordId !== "string" || !p.sourceRecordId.trim() ||
         !["usda_branded", "open_food_facts", "manufacturer", "current_package_label"].includes(p.source)) return NaN;
     return canonical === "kcal" ? m.unit === "kcal" ? m.value : NaN
       : units[m.unit] ? m.value * units[m.unit] / units[canonical] : NaN;
   });
   if (values.some(v => !Number.isFinite(v) || Math.abs(v - values[0]) > 1e-6)) return null;
   return { value: values[0], facts };
+}
+
+/** Validated individual observation; does not establish nutritional advantage or eligibility. */
+export function readProductNutrientMeasurement(candidate: ProductCandidate, nutrient: ProductBenefitNutrient) {
+  if (candidate.identity.match !== "exact_variant" || !productNutritionIsPlausible(candidate.facts)) return null;
+  for (const basis of ["per_100g", "per_100ml"] as const) {
+    const observed = measurement(candidate, nutrient, basis);
+    if (observed) return { ...observed, basis, unit: PRODUCT_BENEFIT_NUTRIENTS[nutrient] };
+  }
+  return null;
 }
 
 /** Shared measurement and significance gate; no eligibility or clinical limits. */
@@ -30,8 +42,7 @@ export function compareProductNutrient(a: ProductCandidate, b: ProductCandidate,
     if (nutrient === "carbs" && new Set([...left.facts, ...right.facts].map(f => f.provenance.source)).size !== 1) continue;
     const delta = left.value - right.value;
     const unit = PRODUCT_BENEFIT_NUTRIENTS[nutrient];
-    if (Math.abs(delta) + 1e-9 < (unit === "g" ? .1 : 1) ||
-        Math.abs(delta) / Math.max(left.value, right.value, 1e-9) < .1) continue;
+    if (!isMeaningfulProductNutrientDifference(left.value, right.value, unit)) continue;
     return { left, right, basis, unit, delta };
   }
   return null;

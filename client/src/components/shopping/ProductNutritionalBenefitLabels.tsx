@@ -1,4 +1,5 @@
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { productAttributionLabel } from "@/i18n/productAttributionCopy";
 import {
   formatProductBenefitNumber,
   presentProductNutritionalBenefits,
@@ -14,7 +15,8 @@ export function ProductNutritionalBenefitLabels({ benefits, productKey }: {
   const visible = presentProductNutritionalBenefits(benefits, productKey);
   if (!visible.length) return null;
   return <ul data-testid="product-nutritional-benefits" className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-    {visible.map(({ benefit, labelKey, amount, percentage, referenceName, originLabel }) => {
+    {visible.map(({ benefit, labelKey, amount, percentage, referenceName, originLabel: rawOriginLabel }) => {
+      const originLabel = productAttributionLabel(rawOriginLabel, i18n.resolvedLanguage ?? i18n.language);
       const direction = benefit.direction === "lower" ? "less" : "more";
       const comparison = benefit.comparison;
       const reference = t("Compared with {{product}} per {{basis}}", {

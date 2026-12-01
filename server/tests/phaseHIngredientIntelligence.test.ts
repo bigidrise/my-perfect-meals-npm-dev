@@ -148,3 +148,42 @@ test("comparison evidence survives with its exact personalized origin and detail
   expect(catalog.alternatives[0].whyBetter.join(" ")).toContain("Protein: 4 g");
   expect(PRODUCT_NUTRITION_GUIDANCE_PROMPT).toContain("never blanket safety");
 });
+
+test("diabetes attribution requires an active diabetes identity", () => {
+  const diabetic = { ...envelope, hasDiabetes: true };
+  expect(productGuidanceOrigins("DIABETES SUPPORT:\nReduce added sugar.", diabetic))
+    .toEqual([{ kind: "protocol", id: "diabetes", label: "Diabetes Support" }]);
+  expect(productGuidanceOrigins("DIABETES SUPPORT:\nReduce added sugar.", envelope))
+    .toEqual([]);
+});
+
+test("active cardiac attribution retains its exact registered label", () => {
+  expect(productGuidanceOrigins("CARDIAC PROTOCOL:\nReduce sodium.", envelope))
+    .toEqual([{ kind: "protocol", id: "cardiac", label: "Cardiac protocol" }]);
+});
+
+test("unknown active protocol identities cannot inherit diabetes attribution", () => {
+  const unknown = { ...envelope, resolvedProtocolIds: ["future-protocol"] };
+  expect(productGuidanceOrigins("FUTURE PROTOCOL:\nIncrease fiber.", unknown))
+    .toEqual([]);
+});
+
+test("multiple active protocols retain their individual attribution", () => {
+  const combined = { ...envelope, hasDiabetes: true };
+  expect(productGuidanceOrigins("CARDIAC PROTOCOL:\nReduce sodium.", combined))
+    .toEqual([{ kind: "protocol", id: "cardiac", label: "Cardiac protocol" }]);
+  expect(productGuidanceOrigins("DIABETES SUPPORT:\nReduce added sugar.", combined))
+    .toEqual([{ kind: "protocol", id: "diabetes", label: "Diabetes Support" }]);
+});
+
+test("a recognized active protocol with a missing label never defaults to diabetes", () => {
+  const { PRODUCT_PROTOCOL_LABELS } = require("../services/productDiscovery/productAnalysisContext");
+  const original = PRODUCT_PROTOCOL_LABELS.cardiac;
+  try {
+    delete PRODUCT_PROTOCOL_LABELS.cardiac;
+    expect(productGuidanceOrigins("CARDIAC PROTOCOL:\nReduce sodium.", envelope))
+      .toEqual([]);
+  } finally {
+    PRODUCT_PROTOCOL_LABELS.cardiac = original;
+  }
+});

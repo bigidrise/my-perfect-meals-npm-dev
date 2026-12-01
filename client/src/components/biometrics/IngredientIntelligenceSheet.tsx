@@ -339,6 +339,7 @@ export function BetterAlternativesSection({
               marker="📍 "
               highlightAvailability={highlightAvailability}
               nutritionalBenefits={alt.nutritionalBenefits}
+              nutritionalObservations={alt.nutritionalObservations}
               productKey={alt.productKey}
             />
             {renderAction

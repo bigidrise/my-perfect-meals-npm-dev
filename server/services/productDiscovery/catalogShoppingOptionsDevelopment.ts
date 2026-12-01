@@ -36,6 +36,7 @@ export async function catalogShoppingOptionsDevelopment(
   const recommendations = catalogMatches.map(match => ({
     category: match.recommendationLead, brand: match.brand, productName: match.name,
     productKey: match.productKey, nutritionalBenefits: match.nutritionalBenefits,
+    nutritionalObservations: match.nutritionalObservations,
     whyBetter: [
       ...(match.ingredients ? [`Catalog ingredient declaration (${match.source}): ${match.ingredients.slice(0, 500)}`] : []),
       ...match.nutrition.map(fact => `Catalog nutrition (${match.source}): ${fact.statement}`),

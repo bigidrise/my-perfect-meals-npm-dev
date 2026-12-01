@@ -18,5 +18,9 @@ export function productGuidanceOrigins(guidance: string, envelope: UserProtocolE
   ];
   const active = activeProductProtocols(envelope);
   const id = headers.find(([pattern, id]) => pattern.test(heading) && active.has(id))?.[1];
-  return id ? [{ kind: "protocol", id, label: PRODUCT_PROTOCOL_LABELS[id] ?? "Diabetes Support" }] : [];
+  const label = id === "diabetes" ? "Diabetes Support"
+    : id && Object.prototype.hasOwnProperty.call(PRODUCT_PROTOCOL_LABELS, id)
+      ? PRODUCT_PROTOCOL_LABELS[id]
+      : undefined;
+  return id && label ? [{ kind: "protocol", id, label }] : [];
 }

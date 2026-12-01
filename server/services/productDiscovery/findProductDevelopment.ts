@@ -20,13 +20,14 @@ import { shoppingCatalogPreservesIntent } from "./shoppingCatalogIntent";
 import { catalogProviderFetch } from "./catalogProviderFetch";
 import type { ShoppingProductReference } from "../../../shared/shoppingProductSelection";
 import { practicalSelectionEnabled, catalogSearchVocabulary, catalogDeclarationContradictsFood, compareProductOptimization } from "./practicalProductSelection";
-import { buildProductNutritionalBenefits } from "./productNutritionalBenefits";
-import type { ProductNutritionalBenefit } from "../../../shared/productNutritionalBenefits";
+import { buildProductNutritionalBenefits, buildProductNutritionalObservations } from "./productNutritionalBenefits";
+import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "../../../shared/productNutritionalBenefits";
 import { canonicalGtin } from "./productEvidenceAdapters";
 
 export interface DevelopmentProductMatch {
   category?: string;
   nutritionalBenefits?: ProductNutritionalBenefit[];
+  nutritionalObservations?: ProductNutritionalObservation[];
   shoppingSelection?: ShoppingCatalogDecision;
   shoppingDisplay?: "selectable" | "label_review" | "hidden";
   shoppingCaution?: string;
@@ -222,7 +223,7 @@ function explainCatalogChoice(
       : "the catalog lacks enough ingredients and nutrition to compare";
   const dailyFit = lowCarb
     ? "Serving and today's meals still determine low-carb fit. " : "";
-  if (practicalSelectionEnabled()) return `For ${context}, ${fact}. ${dailyFit}This is a profile-guided comparison, not an allergen or product-policy clearance; check the current label.`;
+  if (practicalSelectionEnabled()) return `${dailyFit}This is a catalog product option, not an allergen or product-policy clearance; check the current label.`;
   return status === "profile_matched_pick"
     ? `For ${context}, ${fact}. ${dailyFit}Based on the available product information, this is a profile-matched pick; check the current label for allergens and ingredient changes.`
     : `For ${context}, ${fact}. ${dailyFit}This is a profile-guided comparison, not an allergen or product-policy clearance; see the review note below.`;
@@ -577,6 +578,7 @@ export async function findProductDevelopment(
       category: candidate.identity.category,
       nutritionalBenefits: buildProductNutritionalBenefits(candidate,
         presentationCandidates.map(other => other.candidate), evaluated.subject!, query),
+      nutritionalObservations: buildProductNutritionalObservations(candidate, evaluated.subject!),
       ...(options.recommendationLeads ? {
         recommendationLead, recommendationIdentityVerified,
         variant: candidate.identity.variant, packageSize: candidate.identity.packageSize,
@@ -633,7 +635,7 @@ export async function findProductDevelopment(
   };
   const catalogMatches = presentable.map(toMatch);
   // Shopping uses existing deterministic commentary: no extra interpretation/AI call.
-  if (!shoppingIngredient && (!options.sources || options.interpret) && evaluated.subject) {
+  if (!practicalSelectionEnabled() && !shoppingIngredient && (!options.sources || options.interpret) && evaluated.subject) {
      await Promise.all(presentable.map(async ({ candidate, decision }, index) => {
       if (decision.status !== "eligible") return;
       catalogMatches[index].profileInsight =

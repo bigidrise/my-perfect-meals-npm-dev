@@ -592,7 +592,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     });
     expect(reads).toBe(2);
     expect(result.catalogMatches[0].evidenceStatus).toBe("eligible");
-    expect(interpret).toHaveBeenCalledTimes(1);
+    expect(interpret).not.toHaveBeenCalled();
   });
   test("Development presents distinct brands before same-brand flavors, without approving hard rules", async () => {
     const fresh = new Date().toISOString();
@@ -645,7 +645,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       })]),
     });
     expect(result.profileUsed).toContain("Weight-loss goal");
-    expect(result.catalogMatches[0].profileInsight).toContain("your weight-loss goal");
+    expect(result.catalogMatches[0].profileInsight).toContain("not an allergen or product-policy clearance");
   });
   test("Development treats low-carb as day-level fit, not a hard packaged-product ban", async () => {
     const result = await findProductDevelopment("owner", "peanut butter", {
@@ -703,7 +703,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
           evidenceStatus: "needs_verification", recommendationStatus: "review",
           needsProfileReview: false, policyUnresolved: true,
         });
-        expect(match.profileInsight).toContain("your low-carb pattern");
+        expect(match.profileInsight).toContain("Serving and today's meals still determine low-carb fit");
         expect(match.profileInsight).toContain("check the current label");
         expect(match.verificationMessage).toContain("Product eligibility is not cleared");
       }
@@ -824,7 +824,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     });
     expect(result.unresolved).not.toContain("dietary_identity:low_carb");
     expect(result.unresolved).toContain("explicit_avoidance:shellfish");
-    expect(result.catalogMatches[0].profileInsight).toContain("For your low-carb pattern");
+    expect(result.catalogMatches[0].profileInsight).toContain("Serving and today's meals still determine low-carb fit");
     expect(result.catalogMatches[0].profileInsight).toContain("check the current label");
     expect(interpret).not.toHaveBeenCalled();
   });

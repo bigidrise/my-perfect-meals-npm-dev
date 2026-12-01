@@ -238,3 +238,22 @@ describe('cross-account isolation — picks cleared on account switch', () => {
     expect(screen.queryByTestId('picked-brands-summary')).not.toBeInTheDocument();
   });
 });
+
+it("preserves meal and selected brands while invalidating outdated assessments", async () => {
+  localStorage.setItem(KEY_A, JSON.stringify(makeSession()));
+  renderSheet();
+  await screen.findByTestId("picked-brands-summary");
+  await act(async () => { window.dispatchEvent(new Event("mpm:dietaryUpdated")); });
+  await waitFor(() => {
+    const saved = JSON.parse(localStorage.getItem(KEY_A)!);
+    expect(saved.result).toEqual(MEAL_RESULT);
+    expect(saved.productAdvice).toBeUndefined();
+    expect(saved.pickedBrandsEntries).toHaveLength(2);
+    expect(saved.pickedBrandsEntries.map((entry: any) => entry[1].brand)).toEqual(PICKED_BRANDS_ENTRIES.map(entry => entry[1].brand));
+    for (const [, pick] of saved.pickedBrandsEntries) {
+      expect(pick.evidenceStatus).toBe("unverified");
+      expect(pick.verificationMessage).toBe("This earlier assessment does not establish compatibility with your current profile.");
+    }
+  });
+  expect(screen.getByTestId("picked-brands-summary")).toBeInTheDocument();
+});

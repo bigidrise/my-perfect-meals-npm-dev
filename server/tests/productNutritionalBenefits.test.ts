@@ -1,6 +1,6 @@
 jest.mock("../db", () => ({ db: new Proxy({}, { get() { throw new Error("Database forbidden"); } }) }));
 jest.mock("../utils/openaiSafe", () => ({ chatJson: () => { throw new Error("AI forbidden"); } }));
-import { buildProductNutritionalBenefits, nutritionalBenefitPriorities } from "../services/productDiscovery/productNutritionalBenefits";
+import { buildProductNutritionalBenefits, buildProductNutritionalObservations, nutritionalBenefitPriorities } from "../services/productDiscovery/productNutritionalBenefits";
 import type { ProductSubjectSnapshot } from "../services/productDiscovery/subjectAuthority";
 import { normalizeProductEvidence, type SourceProductRecord } from "../services/productDiscovery/productEvidenceAdapters";
 import { createUsdaBrandedAdapter, USDA_NUTRIENT_FIELDS } from "../services/productDiscovery/usdaBrandedAdapter";
@@ -221,4 +221,107 @@ test("all three surfaces preserve the same benefits and known-allergy rejection 
   for (const r of records) r.facts = r.facts.map(f => f.kind === "ingredients"
     ? { ...f, originalStatement: "TOMATOES, PEANUTS" } : f);
   expect((await lookup(envelope.userId, { originalName: "Pasta sauce", requirements: [] })).catalogMatches).toEqual([]);
+});
+
+test("individual observations require no comparison product", () => {
+  const a = candidate(1);
+  const observations = buildProductNutritionalObservations(a, subject(["Reduce sodium."]));
+  expect(observations).toHaveLength(1);
+  expect(observations?.[0]).toMatchObject({
+    version: "product-observation.v1",
+    productKey: a.identity.key,
+    nutrient: "sodium",
+    direction: "lower",
+    priority: { subjectFingerprint: "exact-subject-context" },
+    measurement: { value: 100, unit: "mg", basis: "per_100g" },
+  });
+  expect(observations?.[0].evidence.factIds).toHaveLength(1);
+  expect(observations?.[0].evidence.provenance[0].identityKey).toBe(a.identity.key);
+  expect(observations?.[0]).not.toHaveProperty("comparison");
+});
+
+test("observations distinguish unavailable priorities from unavailable evidence", () => {
+  const a = candidate(1);
+  expect(buildProductNutritionalObservations(a, subject([]))).toBeUndefined();
+  expect(buildProductNutritionalObservations(a, subject(["Cardiac"]))).toBeUndefined();
+  expect(buildProductNutritionalObservations(
+    { ...a, facts: [] }, subject(["Reduce sodium."])
+  )).toEqual([]);
+});
+
+test("observations require resolved subject authority", () => {
+  const a = candidate(1);
+  expect(buildProductNutritionalObservations(a, {
+    ...subject(), status: "unresolved",
+  })).toBeUndefined();
+  expect(buildProductNutritionalObservations(a, {
+    ...subject(), fingerprint: "",
+  })).toBeUndefined();
+  expect(buildProductNutritionalObservations(a, {
+    ...subject(), pregnancyActive: true,
+  })).toBeUndefined();
+});
+
+test("observations preserve the two-measurement limit", () => {
+  expect(buildProductNutritionalObservations(candidate(1), subject())).toHaveLength(2);
+});
+
+describe("shared nutritional comparison significance policy", () => {
+  const { isMeaningfulProductNutrientDifference: meaningful } =
+    require("../../shared/productNutritionalBenefits");
+
+  test.each([
+    [9, 10, "g", true],
+    [10, 9, "g", true],
+    [9.1, 10, "g", false],
+    [0, 0.1, "g", true],
+    [0, 0.09, "g", false],
+    [90, 100, "mg", true],
+    [91, 100, "mg", false],
+    [0, 1, "mg", true],
+    [0, 0.9, "mg", false],
+    [0, 1, "ug", true],
+    [0, 1, "kcal", true],
+    [0, 0, "g", false],
+    [NaN, 10, "g", false],
+    [Infinity, 10, "g", false],
+    [-1, 10, "g", false],
+    [10, 20, "unknown", false],
+  ])("measurement %s versus %s %s returns %s",
+    (value, reference, unit, expected) => {
+      expect(meaningful(value, reference, unit)).toBe(expected);
+    });
+});
+
+test.each([
+  { id: "" },
+  { id: " " },
+  { id: null },
+  { provenance: null },
+  { provenance: { sourceRecordId: "" } },
+  { provenance: { sourceRecordId: " " } },
+  { provenance: { sourceRecordId: null } },
+  { provenance: { exactVariantMatch: false } },
+  { provenance: { exactVariantMatch: "true" } },
+])("incomplete measurement evidence is rejected: %j", patch => {
+  const a = candidate(1);
+  const b = candidate(2, 300);
+  const corrupt = (c: typeof a) => ({
+    ...c,
+    facts: c.facts.map(f => f.target === "sodium_mg_per_100g"
+      ? {
+          ...f,
+          ...patch,
+          provenance: "provenance" in patch
+            ? patch.provenance === null
+              ? null
+              : { ...f.provenance, ...patch.provenance }
+            : f.provenance,
+        } as typeof f
+      : f),
+  });
+  const profile = subject(["Reduce sodium."]);
+  expect(buildProductNutritionalBenefits(corrupt(a), [b], profile)).toEqual([]);
+  expect(buildProductNutritionalBenefits(a, [corrupt(b)], profile)).toEqual([]);
+  expect(buildProductNutritionalObservations(corrupt(a), profile)).toEqual([]);
 });

@@ -4,8 +4,10 @@ import type { CatalogProductMatch } from "./GroceryStoreCoachSheet";
 import { BetterAlternativesSection } from "@/components/biometrics/IngredientIntelligenceSheet";
 import type { ReactNode } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { catalogAssessmentPresentation } from "@/lib/catalogAssessmentPresentation";
 import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
+import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
 
 interface Props {
   products: CatalogProductMatch[];
@@ -40,6 +42,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
         category: catalogProductLabel(product),
         productKey: product.productKey,
         nutritionalBenefits: product.nutritionalBenefits,
+        nutritionalObservations: product.nutritionalObservations,
         whyBetter: product.recommendationExplanation?.whyBetter ?? [],
         targetCriteria: product.recommendationExplanation?.targetCriteria ?? "",
       }))}
@@ -56,7 +59,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
         return <div className="mt-2">
           {reviewOnly && <p className="text-xs text-amber-100/85">{t("Check the current label")}</p>}
           <p className="mt-1 text-xs leading-relaxed text-white/65">
-            {product.shoppingCaution?.trim() || t("Package details can change; check the current label before buying.")}
+            {product.shoppingCaution?.trim() ? t(product.shoppingCaution.trim()) : t("Package details can change; check the current label before buying.")}
           </p>
           {!reviewOnly && onSelect && <button type="button" disabled={disabled}
             className="shopping-picker-choice-button mt-3 rounded-2xl border border-orange-500/30 px-3 py-3 text-xs font-semibold text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
@@ -72,23 +75,25 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
     <div className="space-y-3">
       {visible.map(product => {
         const label = catalogProductLabel(product);
+        const assessment = catalogAssessmentPresentation(product);
         return (
           <article key={product.productKey} data-testid={`catalog-choice-${product.productKey}`} className="rounded-xl border border-white/15 bg-black/20 p-4 text-sm text-white/80">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-white">{label}</h3>
                 <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
-                <p className="mt-1 text-xs text-emerald-200/80">
-                  {shoppingOnly
+                <ProductNutritionalObservations observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                <p className={`mt-1 text-xs ${assessment.matched ? "text-white/75" : "text-orange-300"}`}>
+                  {shoppingOnly && !product.needsProfileReview && !product.policyUnresolved
                     ? t("Evidence-supported catalog option")
-                    : product.recommendationStatus === "profile_matched_pick" ? t("Profile-Matched Pick") : t("Check the Label")}
+                    : t(assessment.label)}
                 </p>
               </div>
-              {product.shoppingSelection?.eligible && <span className="shrink-0 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2 py-1 text-[10px] font-medium text-emerald-100">{t("Evidence supported")}</span>}
+              {product.shoppingSelection?.eligible && !product.needsProfileReview && !product.policyUnresolved && <span className="shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-1 text-[10px] font-medium text-white/75">{t("Evidence supported")}</span>}
             </div>
-            <p className="mt-2 text-xs leading-relaxed">{product.verificationMessage}</p>
+            <p className="mt-2 text-xs leading-relaxed">{t(product.verificationMessage)}</p>
             <p className="mt-1 text-xs text-white/55">{product.evidenceStatus === "eligible" ? t("Supporting catalog evidence available") : t("Further label verification required")}</p>
-            {product.profileInsight && <p className="mt-2 text-xs text-orange-100/80">{product.profileInsight}</p>}
+            {product.profileInsight && <p className="mt-2 text-xs text-orange-100/80">{t(product.profileInsight)}</p>}
             <details className="mt-2 rounded-lg border border-white/10 p-2">
             <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
             <CatalogClassificationAttribution />

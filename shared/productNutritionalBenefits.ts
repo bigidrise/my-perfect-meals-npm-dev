@@ -10,6 +10,19 @@ export const PRODUCT_BENEFIT_NUTRIENTS = {
   omega3: "g", ala: "g", epa: "g", dha: "g",
 } as const;
 export type ProductBenefitNutrient = keyof typeof PRODUCT_BENEFIT_NUTRIENTS;
+
+/** Existing comparative significance policy, not a clinical threshold. */
+export function isMeaningfulProductNutrientDifference(
+  value: number, referenceValue: number, unit: string,
+): boolean {
+  if (!Number.isFinite(value) || !Number.isFinite(referenceValue) ||
+      value < 0 || referenceValue < 0 ||
+      !["g", "mg", "ug", "kcal"].includes(unit)) return false;
+  const delta = Math.abs(value - referenceValue);
+  return delta + 1e-9 >= (unit === "g" ? .1 : 1) &&
+    delta / Math.max(value, referenceValue, 1e-9) >= .1;
+}
+
 /** Presentation provenance from existing resolved authority, never a diagnosis. */
 export interface ProductBenefitOrigin {
   kind: "protocol" | "selected_priority" | "professional" | "goal";
@@ -36,6 +49,21 @@ export interface ProductNutritionalBenefit {
   };
 }
 
+/** Individual nutritional evidence, not a comparative benefit or safety clearance. */
+export interface ProductNutritionalObservation {
+  version: "product-observation.v1";
+  productKey: string;
+  nutrient: ProductBenefitNutrient;
+  direction: "lower" | "higher";
+  priority: ProductNutritionalBenefit["priority"];
+  evidence: ProductNutritionalBenefit["evidence"];
+  measurement: {
+    basis: "per_100g" | "per_100ml";
+    unit: string;
+    value: number;
+  };
+}
+
 /** Closed translation keys; never send benefit text to translation inference. */
 export const PRODUCT_BENEFIT_LABELS: Record<ProductBenefitNutrient, readonly [string, string]> = {
   sodium: ["Lower sodium", "Higher sodium"],
@@ -53,4 +81,30 @@ export const PRODUCT_BENEFIT_LABELS: Record<ProductBenefitNutrient, readonly [st
   folate: ["Lower folate", "Higher folate"], vitamin_d: ["Lower vitamin D", "Higher vitamin D"],
   omega3: ["Lower omega-3", "Higher omega-3"], ala: ["Lower ALA", "Higher ALA"],
   epa: ["Lower EPA", "Higher EPA"], dha: ["Lower DHA", "Higher DHA"],
+};
+
+export const PRODUCT_OBSERVATION_LABELS: Record<ProductBenefitNutrient, string> = {
+  "sodium": "Sodium",
+  "saturated_fat": "Saturated fat",
+  "added_sugars": "Added sugar",
+  "total_sugars": "Total sugar",
+  "fiber": "Fiber",
+  "protein": "Protein",
+  "fat": "Total fat",
+  "carbs": "Carbohydrates",
+  "calories": "Calories",
+  "monounsaturated_fat": "Monounsaturated fat",
+  "polyunsaturated_fat": "Polyunsaturated fat",
+  "potassium": "Potassium",
+  "phosphorus": "Phosphorus",
+  "calcium": "Calcium",
+  "iron": "Iron",
+  "magnesium": "Magnesium",
+  "zinc": "Zinc",
+  "folate": "Folate",
+  "vitamin_d": "Vitamin D",
+  "omega3": "Omega-3",
+  "ala": "ALA",
+  "epa": "EPA",
+  "dha": "DHA"
 };
