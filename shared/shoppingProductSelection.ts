@@ -52,7 +52,7 @@ const selectionSchema = z.object({
 /** Defense in depth for the picker; historical persistence is not clinical approval. */
 export function parseShoppingProductSelection(input: unknown): ShoppingProductSelection {
   const parsed = selectionSchema.parse(input);
-  assertProductNutritionPlausible(parsed.product.evidence.map(fact => ({ ...fact, nutritionMeasurement: fact.measurement })));
+  assertProductNutritionPlausible(parsed.product.evidence.map(fact => ({ ...fact, nutritionMeasurement: fact.measurement ? { value: fact.measurement.value, unit: fact.measurement.unit, basis: fact.measurement.basis, servingSize: fact.measurement.servingSize } : undefined })));
   if (parsed.product.sourcePayloadJson) {
     const snapshot = JSON.parse(parsed.product.sourcePayloadJson);
     assertProductNutritionPlausible(Array.isArray(snapshot?.facts) ? snapshot.facts : []);
@@ -78,7 +78,7 @@ export function parseShoppingProductSelection(input: unknown): ShoppingProductSe
 /** Separate parser: never relax or reuse the verified-selection validator. */
 export function parseShoppingProductReference(input: unknown): ShoppingProductReference {
   const parsed = selectionSchema.parse(input);
-  assertProductNutritionPlausible(parsed.product.evidence.map(fact => ({ ...fact, nutritionMeasurement: fact.measurement })));
+  assertProductNutritionPlausible(parsed.product.evidence.map(fact => ({ ...fact, nutritionMeasurement: fact.measurement ? { value: fact.measurement.value, unit: fact.measurement.unit, basis: fact.measurement.basis, servingSize: fact.measurement.servingSize } : undefined })));
   const product = parsed.product;
   if (product.selectionKind !== "unverified_shopping_reference" ||
     product.assessment.status !== "review_required" ||
