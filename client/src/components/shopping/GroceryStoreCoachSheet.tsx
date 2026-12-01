@@ -627,7 +627,9 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
         localStorage.removeItem(PRODUCT_SESSION_KEY);
         return;
       }
-      if (session.analysis?.analysisMethod === "by_name" && session.query) {
+      if (session.analysis?.analysisMethod === "by_name" && session.query &&
+          Array.isArray(session.analysis.betterAlternatives) &&
+          session.analysis.betterAlternatives.length > 0) {
         setProductSearch(session);
         setProductSearchOwnerKey(PRODUCT_SESSION_KEY); // result now belongs to this user's key
         setProductPhase("result");
@@ -701,11 +703,11 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
       if (sessionGenRef.current !== gen || productGenerationRef.current !== productGen) return; // identity changed — discard
       if (data?.error) throw new Error(data.error);
       if (data?.ok && data?.result?.analysisMethod === "by_name" &&
+          Array.isArray(data.result.betterAlternatives) &&
+          data.result.betterAlternatives.length > 0 &&
           (!data.result.fallbackUsed ||
             (data.result.catalogBackedAlternatives === true &&
-              data.result.gradeUnavailable === true &&
-              Array.isArray(data.result.betterAlternatives) &&
-              data.result.betterAlternatives.length > 0))) {
+              data.result.gradeUnavailable === true))) {
         setProductSearch({ query, analysis: data.result, advice: { advice: [], profileUsed: [] }, savedAt: Date.now() });
         setProductSearchOwnerKey(PRODUCT_SESSION_KEY); // stamp ownership so persist effect may write
         setProductPhase("result");

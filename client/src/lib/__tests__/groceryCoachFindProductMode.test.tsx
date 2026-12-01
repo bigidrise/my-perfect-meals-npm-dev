@@ -215,12 +215,13 @@ describe('Find a Product mode navigation', () => {
     );
 
     // The actual shared Product Scan result component renders options and warnings.
-    await screen.findByText('Check current sodium and serving size.');
+    await screen.findByText('Carbone Marinara');
+    expect(screen.queryByText('Check current sodium and serving size.')).not.toBeInTheDocument();
     expect(screen.getByText('Carbone Marinara')).toBeInTheDocument();
     expect(screen.getByText("Rao's Marinara")).toBeInTheDocument();
     expect(screen.getByText('Victoria Marinara')).toBeInTheDocument();
-    expect(screen.getByText('B')).toBeInTheDocument();
-    expect(screen.getByText(/Unverified options/)).toBeInTheDocument();
+    expect(screen.queryByText('B')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unverified options/)).not.toBeInTheDocument();
     expect(screen.getByTestId('tab-build-meal')).toBeInTheDocument();
   });
 
@@ -232,7 +233,8 @@ describe('Find a Product mode navigation', () => {
     expect(screen.getByTestId('input-find-product')).toHaveValue("I'm looking for spaghetti sauce.");
     expect(post).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByTestId('input-find-product'), { key: 'Enter' });
-    await screen.findByText('Check current sodium and serving size.');
+    await screen.findByText('Carbone Marinara');
+    expect(screen.queryByText('Check current sodium and serving size.')).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/api/biometrics/ingredient-scan-by-name', {
       productName: "I'm looking for spaghetti sauce.",
     });
@@ -415,14 +417,33 @@ test.each([
   }
 });
 
-test.each(["caution", "skip"])("Grocery Coach catalog presentation preserves conflict handling: %s", async verdictLevel => {
+test.each(["buy", "caution", "skip"])("Grocery Coach retains discovery-only presentation: %s", async verdictLevel => {
   (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result, categoryGuidance: true, gradeUnavailable: true, catalogBackedAlternatives: true, verdictLevel, betterAlternatives: PRODUCT_RESULT.result.betterAlternatives.map((alt, index) => ({ ...alt, productKey: `catalog-test-${index}`, evidenceStatus: "eligible" })) } });
   const { container } = render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
   fireEvent.click(screen.getByTestId("tab-find-product"));
   fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
   fireEvent.click(screen.getByTestId("button-product-search"));
   await screen.findByText("Carbone Marinara");
-  expect(container.querySelector("[data-testid=analysis-source]") === null).toBe(verdictLevel === "caution");
-  expect(screen.getByText(/Unverified options/)).toBeInTheDocument();
+  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
+  expect(screen.queryByText(/Unverified options/)).not.toBeInTheDocument();
   expect(post).toHaveBeenCalledTimes(1);
+});
+
+test("successful search without recommendations displays the no-results message", async () => {
+  (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result, fallbackUsed: false, betterAlternatives: [] } });
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "rice" } });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  expect(await screen.findByText("findProduct.noResults")).toBeInTheDocument();
+  expect(screen.getByTestId("input-find-product")).toBeInTheDocument();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+test("empty saved product search does not restore a blank result screen", async () => {
+  localStorage.setItem("grocery-coach-product-search:by-name:test-user-fpm", JSON.stringify({ query: "rice", analysis: { ...PRODUCT_RESULT.result, betterAlternatives: [] }, advice: { advice: [], profileUsed: [] }, savedAt: Date.now() }));
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  expect(await screen.findByTestId("input-find-product")).toBeInTheDocument();
+  expect(post).not.toHaveBeenCalled();
 });
