@@ -2,6 +2,7 @@ import type { ProductCandidate, ProductSearchIntent } from "../../../shared/prod
 import { scanMealsForAllergenViolations, buildSafetyGuardrails, scanForViolations } from "../allergyGuardrails";
 import { findForbiddenIdentityTerm, type SavedGroceryItemSlim } from "../savedGroceryCompliance";
 import { discoverProductCandidates } from "./discoverProductCandidates";
+import { createProductDiscoveryDiagnosticCollector, productDiscoveryDiagnosticsEnabled } from "./productDiscoveryDiagnostics";
 import type { ProductEvidenceAdapter } from "./productEvidenceAdapters";
 import type { ProductSubjectSnapshot, ProductSubjectSources } from "./subjectAuthority";
 import { existingProductSubjectSources } from "./subjectAuthority";
@@ -426,6 +427,7 @@ export async function findProductDevelopment(
   const transports = options.recommendationLeads || catalogFirstShopping
     ? adapters.map(adapter => shoppingEvidenceAdapter(adapter, options.onStageTiming, catalogFirstShopping ? 8 : 3)) : [];
   const excludedRecommendationLeads = new Set<string>();
+  const diagnosticCollector = productDiscoveryDiagnosticsEnabled() ? createProductDiscoveryDiagnosticCollector() : undefined;
   const evaluated = await discoverProductCandidates({
     subject: {
       actorUserId: userId, subjectUserId: userId, subjectKind: "account",
@@ -453,6 +455,7 @@ export async function findProductDevelopment(
       ? candidate => options.recommendationLeads!.some(lead => shoppingRecommendationMatches(lead, candidate))
       : undefined,
     onSubjectResolved: milliseconds => options.onStageTiming?.("profile", milliseconds),
+    diagnosticSink: diagnosticCollector?.record,
     allowUnresolvedLeads: true,
     knownConflict: shoppingIngredient
       ? (candidate, subject) => {
@@ -484,6 +487,13 @@ export async function findProductDevelopment(
           : null;
     },
   }).finally(() => Promise.all(transports.map(transport => transport.drain())));
+  if (diagnosticCollector) {
+    try {
+      console.info("[ProductDiscoveryTrace]", JSON.stringify(diagnosticCollector.snapshot()));
+    } catch {
+      // Diagnostic logging must never interrupt product discovery.
+    }
+  }
   if (evaluated.status === "authority_unresolved") {
     throw new ProductSubjectContextUnavailableError();
   }

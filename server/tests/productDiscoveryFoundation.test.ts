@@ -11,6 +11,7 @@ import { legacyBarcodeIdentityLead, normalizeProductEvidence, type ProductEviden
 import { discoverProductCandidates, type ProductRuleAssessor } from
   "../services/productDiscovery/discoverProductCandidates";
 import { findProductDevelopment } from "../services/productDiscovery/findProductDevelopment";
+import { createProductDiscoveryDiagnosticCollector, productDiscoveryDiagnosticsEnabled, type ProductDiscoveryDiagnosticSink } from "../services/productDiscovery/productDiscoveryDiagnostics";
 import { parseShoppingProductSelection } from "../../shared/shoppingProductSelection";
 import { createUsdaBrandedAdapter } from "../services/productDiscovery/usdaBrandedAdapter";
 import { createOpenFoodFactsSearchAdapter } from "../services/productDiscovery/openFoodFactsSearchAdapter";
@@ -180,6 +181,7 @@ function discovery(options: {
   maxPages?: number;
   targetCount?: number;
   adapter?: ProductEvidenceAdapter;
+  diagnosticSink?: ProductDiscoveryDiagnosticSink;
 } = {}) {
   return discoverProductCandidates({
     subject: SUBJECT,
@@ -188,6 +190,7 @@ function discovery(options: {
     registry: options.registry ?? EMPTY_REVIEW,
     adapters: [options.adapter ?? adapter(options.records ?? [record()])],
     assessor: options.assessor,
+    diagnosticSink: options.diagnosticSink,
     evaluatedAt: NOW,
     maxCandidates: options.maxCandidates ?? 4,
     maxPages: options.maxPages ?? 4,
@@ -1104,5 +1107,133 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     });
     expect(result.catalogMatches).toHaveLength(0);
     expect(result.catalogSearchAvailable).toBe(true);
+  });
+});
+
+describe("Product discovery diagnostic safeguards", () => {
+  test("collector bounds events and isolates snapshots", () => {
+    const collector = createProductDiscoveryDiagnosticCollector(1);
+    collector.record({ provider: "usda_branded", reason: "candidate_retrieved", candidateOrdinal: 1, sourceRecordId: "123456" });
+    collector.record({ provider: "usda_branded", reason: "candidate_qualified" });
+    const snapshot = collector.snapshot();
+    expect(snapshot.events).toHaveLength(1);
+    expect(snapshot.dropped).toBe(1);
+    snapshot.events[0].sourceRecordId = "changed";
+    expect(collector.snapshot().events[0].sourceRecordId).toBe("123456");
+  });
+  test("collector excludes unapproved catalog identifiers", () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    collector.record({ provider: "usda_branded", reason: "candidate_retrieved", sourceRecordId: "private-record" });
+    collector.record({ provider: "unknown", reason: "candidate_retrieved", sourceRecordId: "123456" });
+    expect(collector.snapshot().events.every(event => event.sourceRecordId === undefined)).toBe(true);
+  });
+  test("diagnostics require explicit non-deployed Development opt-in", () => {
+    const enabled = { NODE_ENV: "development", MPM_PRODUCT_DISCOVERY_DIAGNOSTICS: "1" };
+    expect(productDiscoveryDiagnosticsEnabled(enabled)).toBe(true);
+    expect(productDiscoveryDiagnosticsEnabled({ NODE_ENV: "development" })).toBe(false);
+    expect(productDiscoveryDiagnosticsEnabled({ ...enabled, NODE_ENV: "production" })).toBe(false);
+    expect(productDiscoveryDiagnosticsEnabled({ ...enabled, NODE_ENV: "test" })).toBe(false);
+    expect(productDiscoveryDiagnosticsEnabled({ ...enabled, REPLIT_DEPLOYMENT: "1" })).toBe(false);
+  });
+});
+
+
+describe("Product discovery diagnostic behavior", () => {
+  test("diagnostics preserve discovery results and provider request counts", async () => {
+    const provider = adapter([record({ sourceRecordId: "123456" })]);
+    const search = jest.spyOn(provider, "search");
+    const read = jest.spyOn(provider, "read");
+    const baseline = await discovery({ adapter: provider });
+    const searchCount = search.mock.calls.length;
+    const readCount = read.mock.calls.length;
+    search.mockClear();
+    read.mockClear();
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const traced = await discovery({ adapter: provider, diagnosticSink: collector.record });
+    expect(traced).toEqual(baseline);
+    expect(search).toHaveBeenCalledTimes(searchCount);
+    expect(read).toHaveBeenCalledTimes(readCount);
+    expect(collector.snapshot().events).toContainEqual({ provider: "usda_branded", reason: "candidate_retrieved", candidateOrdinal: 1, sourceRecordId: "123456" });
+  });
+  test("a failing diagnostic sink cannot interrupt discovery", async () => {
+    const baseline = await discovery();
+    const traced = await discovery({ diagnosticSink: () => { throw new Error("diagnostic failure"); } });
+    expect(traced).toEqual(baseline);
+  });
+});
+
+
+describe("Product discovery diagnostic accuracy", () => {
+  test("failed record retrieval is correlated once and discovery continues", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const provider = adapter([record({ sourceRecordId: "123456" }), record({ sourceRecordId: "654321" })]);
+    const originalRead = provider.read;
+    provider.read = async reference => {
+      if (reference.sourceRecordId === "123456") throw new Error("private failure detail");
+      return originalRead(reference);
+    };
+    const result = await discovery({ adapter: provider, diagnosticSink: collector.record });
+    const events = collector.snapshot().events;
+    expect(events.filter(event => event.reason === "candidate_read_failed")).toEqual([{ provider: "usda_branded", reason: "candidate_read_failed", candidateOrdinal: 1, sourceRecordId: "123456" }]);
+    expect(events).toContainEqual({ provider: "usda_branded", reason: "candidate_qualified", candidateOrdinal: 2 });
+    expect(JSON.stringify(events)).not.toContain("private failure detail");
+    expect(result.qualified).toHaveLength(1);
+  });
+  test("provider search failure is not reported as natural exhaustion", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const provider = adapter([]);
+    provider.search = async () => { throw new Error("catalog unavailable"); };
+    await discovery({ adapter: provider, diagnosticSink: collector.record });
+    expect(collector.snapshot().events.map(event => event.reason)).toEqual(["provider_started", "provider_search_failed"]);
+  });
+  test("policy rejection is distinguished from qualification", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const result = await discovery({ authority: sources({ avoided: ["milk"] }), registry: AVOID_REVIEW, assessor: assessor("conflict"), diagnosticSink: collector.record });
+    expect(result.rejectedCount).toBe(1);
+    expect(collector.snapshot().events).toContainEqual({ provider: "usda_branded", reason: "policy_rejected", candidateOrdinal: 1 });
+    expect(collector.snapshot().events.some(event => event.reason === "candidate_qualified")).toBe(false);
+  });
+});
+
+
+describe("Product discovery diagnostic termination", () => {
+  test("target reached on the final candidate is reported", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    await discovery({ diagnosticSink: collector.record });
+    expect(collector.snapshot().events.filter(event => event.reason === "target_reached")).toHaveLength(1);
+  });
+  test("candidate budget exhaustion is reported exactly once", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    await discovery({ records: [record({ sourceRecordId: "1", observedAt: null }), record({ sourceRecordId: "2", observedAt: null })], maxCandidates: 1, diagnosticSink: collector.record });
+    expect(collector.snapshot().events.filter(event => event.reason === "candidate_budget_exhausted")).toHaveLength(1);
+  });
+  test("page budget exhaustion is distinguished from candidate exhaustion", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    await discovery({ adapter: adapter([record({ sourceRecordId: "1", observedAt: null }), record({ sourceRecordId: "2" })], 1), maxPages: 1, diagnosticSink: collector.record });
+    const reasons = collector.snapshot().events.map(event => event.reason);
+    expect(reasons.filter(reason => reason === "page_budget_exhausted")).toHaveLength(1);
+    expect(reasons).not.toContain("candidate_budget_exhausted");
+    expect(reasons).not.toContain("provider_exhausted");
+  });
+});
+
+
+describe("Product discovery diagnostic cross-provider", () => {
+  test("target completion is reported once across multiple providers", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const first = adapter([record({ sourceRecordId: "123456" })]);
+    const second: ProductEvidenceAdapter = { ...adapter([]), source: "open_food_facts" };
+    const secondSearch = jest.spyOn(second, "search");
+    const result = await discoverProductCandidates({ subject: SUBJECT, intent: INTENT, sources: sources(), registry: EMPTY_REVIEW, adapters: [first, second], evaluatedAt: NOW, maxCandidates: 4, maxPages: 4, targetCount: 1, diagnosticSink: collector.record });
+    expect(result.qualified).toHaveLength(1);
+    expect(secondSearch).not.toHaveBeenCalled();
+    expect(collector.snapshot().events.filter(event => event.reason === "target_reached")).toEqual([{ provider: "usda_branded", reason: "target_reached" }]);
+  });
+  test("natural exhaustion on the final allowed page is not a budget interruption", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    await discovery({ records: [record({ observedAt: null })], maxPages: 1, diagnosticSink: collector.record });
+    const reasons = collector.snapshot().events.map(event => event.reason);
+    expect(reasons).toContain("provider_exhausted");
+    expect(reasons).not.toContain("page_budget_exhausted");
   });
 });
