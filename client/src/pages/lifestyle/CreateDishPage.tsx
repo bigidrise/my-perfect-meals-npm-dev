@@ -2236,7 +2236,7 @@ export default function CreateDishPage() {
                         </div>
                       )}
 
-                      <MealCardActions source="CreateDishPage" shoppingRecipe={meal}
+                      <MealCardActions source="CreateDishPage" shoppingRecipe={meal} shoppingAddAndView
                         shoppingOptions={{ recipeYield: servings, shoppingServings: servings }}>
                         <MealCardAction kind="macros"><GlassButton
                           onClick={() => {

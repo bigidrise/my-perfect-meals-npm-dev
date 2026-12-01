@@ -238,3 +238,110 @@ unchanged. Signed-in navigation, responsive recipe rendering and native iOS
 remain unverified. Production readiness remains **not approved**. No real member
 recipes or account settings were changed, and nothing was committed, pushed,
 merged, published or deployed.
+
+## Follow-up: Create a Dish Shopping and Grocery Coach quantity recovery
+
+The owner reported two distinct Shopping failures and authorized fixing both
+in Development. Neither correction activates the guarded selection-transfer
+system or executes a shared-database migration.
+
+### Causes and changes
+
+- Create a Dish's individual card used only the newer guarded transfer path.
+  It now opts into the same existing-endpoint, add-and-view behavior as Favorites.
+  A confirmed save precedes navigation to `/shopping-list-v2`; the selected
+  recipe alone is transferred, with its original serving multiplier. Other
+  creators' activation policy is unchanged.
+- Grocery Coach's saved cards could contain a quantity such as `to taste`.
+  Shopping correctly rejects unquantified requirements. Instead of permanently
+  disabling Shopping for a named ingredient, Grocery Coach Favorites can now
+  open an explicit quantity review for only the unresolved rows.
+- Nothing is sent on opening or cancelling that review. Confirmation requires a
+  positive numeric amount and a unit, then runs the unchanged whole-selection
+  validator. Known ingredient amounts are retained, no ingredient is omitted,
+  and unknown recipe yield remains unknown. The correction affects only the
+  shopping requirement, not the saved recipe, servings, nutrition or clinical
+  validity. Missing ingredient identity still fails closed.
+- The quantity-review context is scoped to the current account and recipe.
+  Metadata retains ingredient requirements and product evidence while the
+  current shopping contribution records the explicitly confirmed amount.
+- Grocery Coach's existing generation prompt now explicitly asks for measurable
+  full-recipe amounts in both owned and needed ingredients, including herbs and
+  garnishes. This instruction reduces incomplete future output but does not
+  guarantee model compliance; quantity validation and recovery remain necessary.
+  No additional AI call or automatic repair/retry loop was added.
+
+### Files
+
+- `client/src/components/MealShoppingAction.tsx`
+- `client/src/pages/lifestyle/CreateDishPage.tsx`
+- `client/src/components/shopping/GroceryCoachShoppingQuantityReview.tsx`
+- `client/src/lib/groceryCoachShoppingQuantities.ts`
+- `client/src/i18n/consumerFeatureCopy.ts`
+- `server/routes/groceryCoach.ts`
+- `client/src/lib/__tests__/mealShoppingFlow.test.tsx`
+- `client/src/lib/__tests__/groceryCoachShoppingQuantities.test.ts`
+- This existing report.
+
+### Verification
+
+- **94 offline tests passed across four suites**, including the shared shopping
+  flow, quantity recovery, inherited card actions, and Recipe Maker serving
+  continuity. Tests use synthetic records and mocked transport; live network
+  access is forbidden. They do not establish live database persistence.
+- Clicked the actual shared Shopping control in DOM tests: inactive transfers
+  use the existing endpoint; navigation waits for acknowledgement; quantity
+  review requires confirmation; cancellation sends nothing; changing accounts
+  closes review; all recipe ingredients retain their amounts without double
+  scaling. Existing repeat protection, save failures, canonical translations
+  and professional-workspace exclusion remain covered by the shared suite.
+- Targeted English/Spanish resource tests passed for the new review copy and
+  interpolation variables. Actual Spanish screen rendering remains unverified.
+- Full root TypeScript comparison: **103 diagnostics before and after**, exit 2.
+  Diagnostic messages/codes/files/multiplicities match after ignoring source
+  positions. No baseline, compiler option, suppression or acceptance rule changed.
+  This is not a clean root check or an approved release gate.
+- Production-mode Vite client build and esbuild server bundle passed.
+  The first client build invocation used the wrong working directory and failed
+  to locate `index.html`; the project's actual client-directory build then passed.
+  Existing chunk-size/Browserslist warnings remain.
+- Development restarted once using its unchanged safe-start workflow.
+  Startup logs confirmed migrations, seeding and background maintenance were
+  suppressed. Development health returned HTTP 200. No live account shopping
+  writes were performed for verification.
+- `/saved-meals`, `/lifestyle/create-a-dish` and `/shopping-list-v2` route
+  registrations were inspected. DOM click tests cover the transport and
+  navigation callback, not authenticated route rendering or real back navigation.
+- The 390×844 app-preview capture showed the unauthenticated loading splash,
+  not the changed card or review dialog. Signed-in desktop/tablet/mobile layout,
+  keyboard/touch interaction and live persistence remain **unverified**.
+- The new review reuses the existing Radix dialog portal/focus behavior and
+  leaves page/header/navigation safe-area ownership unchanged. Its dialog
+  content owns its single scrolling region, limited to 80dvh, with horizontal
+  margins and stacked narrow-screen fields. Native iOS safe areas, keyboard
+  resizing and device behavior are **unverified**, not passed by source inspection.
+
+### Platform impact assessment
+
+| Area | Status | Assessment |
+| --- | --- | --- |
+| Backend/core | Applicable | One prompt instruction; no new routes, migrations or provider calls. |
+| Copilot knowledge/actions | Not Applicable | Paused; no activation or assistant actions added. |
+| Ask Chef knowledge/navigation/handoffs | Not Applicable | Existing destinations unchanged; no new assistant capability. |
+| App Library | Not Applicable | Repair inside existing tools, not a new product entry. |
+| Academy | Not Applicable | No course or tutorial behavior changed. |
+| Onboarding/first-use | Not Applicable | No onboarding changes; recovery is local to the affected card. |
+| Dashboard shortcuts | Not Applicable | No shortcut or dashboard change. |
+| Profile/settings | Not Applicable | No preferences, protocols or stored recipes rewritten. |
+| Subscription/access | Applicable | Existing auth, capability and professional-role boundaries retained. |
+| Navigation/deep links | Requires Follow-up | Existing route registration and mocked click navigation verified; signed-in route/back behavior outstanding. |
+| Notifications/reminders | Not Applicable | No notification/reminder changes. |
+| Help/errors/translations | Applicable | Local review instructions and matching English/Spanish resources tested. |
+| Clinical/dietary/ownership | Applicable | No policy or validator relaxed; explicit shopping amounts do not revalidate recipe nutrition. |
+| Responsive/native | Requires Follow-up | Existing layouts reused; live viewport and native verification outstanding. |
+
+**Production readiness is not approved.** Source corrections and automated
+checks are complete in Development; authenticated customer-facing acceptance,
+actual affected-card persistence, responsive review and native iOS remain
+outstanding. No Production changes, commits, pushes, merges, publishing or
+deployment were performed.

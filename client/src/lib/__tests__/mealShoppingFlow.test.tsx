@@ -20,11 +20,11 @@ jest.mock("@/stores/shoppingListStore", () => ({
 }));
 jest.mock("wouter", () => ({ useLocation: () => [mockLocation, mockNavigate] }));
 jest.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mockToast }) }));
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en", resolvedLanguage: "en" }, t: (key: string) => ({
+jest.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en", resolvedLanguage: "en" }, t: (key: string, values?: Record<string, unknown>) => ({
   more: "More", "savedMeals.addToMacros": "Add to Macros",
   "savedMeals.remove": "Remove", "savedMeals.cal": "Cal",
   "savedMeals.serving": require("../../i18n/locales/en.json").savedMeals.serving,
-}[key] || key) }) }));
+}[key] || key).replace(/\{\{(\w+)\}\}/g, (match: string, name: string) => String(values?.[name] ?? match)) }) }));
 jest.mock("@/hooks/useTranslatedMeal", () => ({ useTranslatedMeal: () => ({ data: null, isLoading: false }) }));
 jest.mock("@/lib/groceryCoachCatalogGate", () => ({ groceryCoachCatalogEnabled: false }));
 jest.mock("@/lib/shoppingMetadataGate", () => ({ shoppingMetadataEnabled: true }));
@@ -403,6 +403,105 @@ async function shoppingButton() {
   await waitFor(() => expect(button).toBeEnabled());
   return button;
 }
+
+test("Create a Dish uses the established endpoint while guarded transfers remain inactive", async () => {
+  let acknowledge: (value: any) => void = () => undefined;
+  (apiRequest as jest.Mock).mockImplementation(async (url: string, init?: any) => {
+    if (url.endsWith("/capabilities")) return { available: false,
+      reason: "Shopping transfers await reviewed migration and activation." };
+    if (url === "/api/shopping-list-v2/") return { items: [] };
+    if (url === "/api/shopping-list" && init?.method === "POST") return new Promise(resolve => { acknowledge = resolve; });
+    throw new Error(`Unexpected offline request: ${url}`);
+  });
+  render(<MealCardActions source="CreateDishPage" shoppingRecipe={recipe()} shoppingAddAndView />);
+  fireEvent.click(await shoppingButton());
+  await waitFor(() => expect(apiRequest).toHaveBeenCalledWith("/api/shopping-list", expect.anything()));
+  expect(mockNavigate).not.toHaveBeenCalled();
+  const body = JSON.parse((apiRequest as jest.Mock).mock.calls.find(([url]) => url === "/api/shopping-list")[1].body);
+  expect(body.items).toMatchObject([{ name: "chicken", quantity: 2, unit: "lb" }]);
+  expect(body.sourceBuilder).toBe("CreateDishPage");
+  expect((apiRequest as jest.Mock).mock.calls.some(([url]) => url === "/api/shopping-list-v2/selections")).toBe(false);
+  acknowledge({ ok: true, added: 1, items: [{ id: "synthetic-created-shopping" }] });
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/shopping-list-v2"));
+});
+
+test("Grocery Coach recovers an unclear quantity only after explicit confirmation, with no saved-recipe mutation", async () => {
+  const row = savedRow();
+  row.sourceType = "grocery-coach";
+  row.mealData.ingredients.push({ name: "basil", quantity: "to taste" as any, unit: "" });
+  const snapshot = JSON.stringify(row);
+  render(<SavedMealRow row={row} sourceLabel={() => "Grocery Coach"}
+    onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
+  fireEvent.click(await shoppingButton());
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(screen.getByText("Saved amount: to taste")).toBeVisible();
+  expect(post).not.toHaveBeenCalled();
+  const confirm = screen.getByRole("button", { name: "Confirm and add to Shopping" });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Amount for basil"), { target: { value: "0.5" } });
+  fireEvent.change(screen.getByLabelText("Unit for basil"), { target: { value: "tsp" } });
+  fireEvent.click(confirm);
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/shopping-list-v2?from=saved-meals"));
+  expect(post).toHaveBeenCalledTimes(1);
+  const selection = JSON.parse(post.mock.calls[0][1].body).selections[0];
+  expect(selection).toMatchObject({ recipeYield: 3, shoppingServings: 3 });
+  expect(prepareShoppingSelection(selection)).toMatchObject([
+    { name: "chicken", quantity: 2, unit: "lb" },
+    { name: "basil", quantity: .5, unit: "tsp" },
+  ]);
+  expect(JSON.stringify(row)).toBe(snapshot);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("cancelled Grocery Coach quantity review makes no shopping request", async () => {
+  const row = savedRow();
+  row.sourceType = "grocery-coach";
+  row.mealData.ingredients[0].quantity = "as needed" as any;
+  render(<SavedMealRow row={row} sourceLabel={() => "Grocery Coach"}
+    onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
+  fireEvent.click(await shoppingButton());
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(post).not.toHaveBeenCalled();
+  expect(mockNavigate).not.toHaveBeenCalled();
+});
+
+test("changing accounts closes Grocery Coach quantity review without sending the prior account's recipe", async () => {
+  const row = savedRow();
+  row.sourceType = "grocery-coach";
+  row.mealData.ingredients[0].quantity = "as needed" as any;
+  const renderRow = () => <SavedMealRow row={row} sourceLabel={() => "Grocery Coach"}
+    onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />;
+  const view = render(renderRow());
+  fireEvent.click(await shoppingButton());
+  expect(screen.getByRole("dialog")).toBeVisible();
+  localStorage.setItem("userId", "synthetic-new-account");
+  view.rerender(renderRow());
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(post).not.toHaveBeenCalled();
+});
+
+test("Grocery Coach quantity recovery also uses the existing endpoint without activating transfers", async () => {
+  const row = savedRow();
+  row.sourceType = "grocery-coach";
+  row.mealData.ingredients[0].quantity = "to taste" as any;
+  (apiRequest as jest.Mock).mockImplementation(async (url: string, init?: any) => {
+    if (url.endsWith("/capabilities")) return { available: false };
+    if (url === "/api/shopping-list-v2/") return { items: [] };
+    if (url === "/api/shopping-list" && init?.method === "POST") return {
+      ok: true, added: 1, items: [{ id: "synthetic-grocery-shopping" }],
+    };
+    throw new Error(`Unexpected offline request: ${url}`);
+  });
+  render(<SavedMealRow row={row} sourceLabel={() => "Grocery Coach"}
+    onRemove={jest.fn()} onAddToMacros={jest.fn()} initialExpanded />);
+  fireEvent.click(await shoppingButton());
+  fireEvent.change(screen.getByLabelText("Amount for chicken"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm and add to Shopping" }));
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/shopping-list-v2?from=saved-meals"));
+  const body = JSON.parse((apiRequest as jest.Mock).mock.calls.find(([url]) => url === "/api/shopping-list")[1].body);
+  expect(body.items).toMatchObject([{ name: "chicken", quantity: 2, unit: "lb" }]);
+});
 test("one shared Shopping action waits for acknowledgement and blocks accidental repeat clicks", async () => {
   let finish: (value: any) => void = () => undefined;
   post.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
