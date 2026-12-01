@@ -23,6 +23,12 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, o
   const originalName = item.ingredientMetadata?.ingredient.originalName || item.name;
   if (!packagedProductEligibility(originalName, enabled ? { surface: "smart_shopping" } : {}).eligible) return null;
   const product = item.ingredientMetadata?.selectedProduct;
+  // Origin, not a brand or catalog source, determines whether Coach already
+  // completed selection. Mixed recipe rows retain their existing controls.
+  const contributions = item.ingredientMetadata?.contributions ?? [];
+  const coachSelectedProduct = !!product && contributions.length > 0 &&
+    contributions.every(contribution => contribution.source === "grocery_coach");
+  const showChoiceActions = enabled && !coachSelectedProduct;
   const label = product
     ? catalogProductLabel({ brand: product.brand || "", name: product.name })
     : "";
@@ -43,8 +49,8 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, o
 
   if (shoppingProductActionsDevelopmentEnabled && product) return <div className="shopping-product-choice mt-1">
     <div className="flex items-center gap-2 text-xs">
-      {enabled && <button type="button" onClick={beginChoose} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">{t("Change")}</button>}
-      {enabled && <button type="button" disabled={clearing} onClick={() => void clearChoice()} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">{clearing ? t("Clearing…") : t("Clear")}</button>}
+      {showChoiceActions && <button type="button" onClick={beginChoose} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">{t("Change")}</button>}
+      {showChoiceActions && <button type="button" disabled={clearing} onClick={() => void clearChoice()} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">{clearing ? t("Clearing…") : t("Clear")}</button>}
     </div>
     {error && <p role="alert" className="mt-1 text-xs text-red-200">{t("Could not confirm the complete clear. Some source rows may already be cleared; refresh before retrying.")}</p>}
   </div>;
@@ -71,8 +77,8 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, o
               <span key={`${index}-${warning}`} className="basis-full text-amber-100/75">{t("Unresolved:")} {warning}</span>)}
           </>}
           <span className="text-white/40">Historical shopping choice; not a current safety assessment</span>
-          {enabled && <button type="button" onClick={beginChoose} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10">{t("Change")}</button>}
-          {enabled && <button type="button" disabled={clearing} onClick={() => void clearChoice()} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10 disabled:opacity-50">{clearing ? t("Clearing…") : t("Clear")}</button>}
+          {showChoiceActions && <button type="button" onClick={beginChoose} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10">{t("Change")}</button>}
+          {showChoiceActions && <button type="button" disabled={clearing} onClick={() => void clearChoice()} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10 disabled:opacity-50">{clearing ? t("Clearing…") : t("Clear")}</button>}
         </div>
       ) : (
         <button type="button" onClick={beginChoose} className="shopping-product-options-button rounded-md border border-orange-200/25 bg-orange-200/[0.06] px-2 py-1 text-[11px] font-medium text-orange-100/90 hover:bg-orange-200/10">
