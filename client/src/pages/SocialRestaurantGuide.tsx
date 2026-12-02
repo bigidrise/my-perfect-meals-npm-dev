@@ -1300,7 +1300,7 @@ export default function RestaurantGuidePage() {
                   </div>
 
                   <p role="note" className="mb-4 text-sm text-amber-200">
-                    Restaurant ingredients, preparation, and nutrition are not fully verified. Nutrition numbers are estimates, not proof of clinical compliance; confirm details with the restaurant.
+                    {t("restaurantPortions.clinicalVerificationNotice")}
                   </p>
                   <div className="grid gap-4">
                     {generatedMeals.map((meal, index) => {
@@ -1382,25 +1382,25 @@ export default function RestaurantGuidePage() {
                                   <div className="font-semibold text-blue-400">
                                     {meal.protein}g
                                   </div>
-                                  <div className="text-white/60 text-xs">Protein</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.protein")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-orange-400">
                                     {meal.starchyCarbs != null ? `${meal.starchyCarbs}g` : "—"}
                                   </div>
-                                  <div className="text-white/60 text-xs">Starchy</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.starchy")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-green-400">
                                     {meal.fibrousCarbs != null ? `${meal.fibrousCarbs}g` : "—"}
                                   </div>
-                                  <div className="text-white/60 text-xs">Fibrous</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.fibrous")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-yellow-400">
                                     {meal.fat}g
                                   </div>
-                                  <div className="text-white/60 text-xs">Fat</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.fat")}</div>
                                 </div>
                               </div>
 
@@ -1441,7 +1441,7 @@ export default function RestaurantGuidePage() {
                                   className="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium"
                                 >
                                   <Plus className="h-4 w-4 mr-2" />
-                                  Add to Macros
+                                  {t("findMeals.addMacros")}
                                 </Button>
                                 <AddToMealPlanButton
                                   meal={{
@@ -1469,7 +1469,7 @@ export default function RestaurantGuidePage() {
                                   {t("restaurant.whyHealthy")}
                                 </h4>
                                 <p className="text-green-200 text-sm">
-                                  {displayMeal.reason}
+                                  {displayMeal.reason?.replaceAll("Processing classification is uncertain because restaurant ingredients and preparation were not verified.", t("restaurantPortions.processingUncertain"))}
                                 </p>
                               </div>
 

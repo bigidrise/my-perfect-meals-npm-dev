@@ -50,7 +50,7 @@ import { getLocation } from "@/lib/capacitorLocation";
 import { setQuickView } from "@/lib/macrosQuickView";
 import { openInMaps, copyAddressToClipboard } from "@/utils/mapUtils";
 import { classifyMeal } from "@/utils/starchMealClassifier";
-import { getOrderInstructions } from "@/utils/restaurantOrderInstructions";
+import { getOrderInstructions, getOrderInstructionKey } from "@/utils/restaurantOrderInstructions";
 import { useChefVoice } from "@/lib/useChefVoice";
 import {
   FIND_MY_MEAL_ENTRY,
@@ -68,28 +68,28 @@ import { useSafetyGuardPrecheck } from "@/hooks/useSafetyGuardPrecheck";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 
 const DIET_PILL_CONFIG: Record<string, { label: string; color: string }> = {
-  kosher:        { label: "Kosher Certified", color: "bg-amber-500/20 border-amber-400/40 text-amber-300" },
-  halal:         { label: "Halal Certified",  color: "bg-teal-500/20 border-teal-400/40 text-teal-300" },
-  keto:          { label: "Keto (Verify Prep)",            color: "bg-purple-500/20 border-purple-400/40 text-purple-300" },
-  vegan:         { label: "Vegan (Verify Prep)",           color: "bg-green-500/20 border-green-400/40 text-green-300" },
-  vegetarian:    { label: "Vegetarian (Verify Prep)",      color: "bg-emerald-500/20 border-emerald-400/40 text-emerald-300" },
-  pescatarian:   { label: "Pescatarian (Verify Prep)",     color: "bg-blue-500/20 border-blue-400/40 text-blue-300" },
-  mediterranean: { label: "Mediterranean (Verify Prep)",   color: "bg-amber-500/20 border-amber-400/40 text-amber-300" },
-  paleo:         { label: "Paleo (Verify Prep)",           color: "bg-orange-500/20 border-orange-400/40 text-orange-300" },
-  custom:        { label: "Custom Diet (Verify Prep)",     color: "bg-pink-500/20 border-pink-400/40 text-pink-300" },
+  kosher:        { label: "findMeals.dietBadgeKosher", color: "bg-amber-500/20 border-amber-400/40 text-amber-300" },
+  halal:         { label: "findMeals.dietBadgeHalal",  color: "bg-teal-500/20 border-teal-400/40 text-teal-300" },
+  keto:          { label: "findMeals.dietBadgeKeto",            color: "bg-purple-500/20 border-purple-400/40 text-purple-300" },
+  vegan:         { label: "findMeals.dietBadgeVegan",           color: "bg-green-500/20 border-green-400/40 text-green-300" },
+  vegetarian:    { label: "findMeals.dietBadgeVegetarian",      color: "bg-emerald-500/20 border-emerald-400/40 text-emerald-300" },
+  pescatarian:   { label: "findMeals.dietBadgePescatarian",     color: "bg-blue-500/20 border-blue-400/40 text-blue-300" },
+  mediterranean: { label: "findMeals.dietBadgeMediterranean",   color: "bg-amber-500/20 border-amber-400/40 text-amber-300" },
+  paleo:         { label: "findMeals.dietBadgePaleo",           color: "bg-orange-500/20 border-orange-400/40 text-orange-300" },
+  custom:        { label: "findMeals.dietBadgeCustom",     color: "bg-pink-500/20 border-pink-400/40 text-pink-300" },
 };
 
 const DIET_QUALIFIER_MAP: Record<string, string> = {
-  kosher:        "Kosher-certified location",
-  halal:         "Halal-certified location",
-  keto:          "Low-carb, high-fat options available",
-  vegan:         "Plant-forward options",
-  vegetarian:    "Meat-free options available",
-  pescatarian:   "Fish-based menu",
-  mediterranean: "Olive oil, lean proteins & vegetables",
-  paleo:         "Whole-food, grain-free options",
-  "gluten-free": "Gluten-free friendly",
-  custom:        "Filtered to your dietary preferences",
+  kosher:        "findMeals.dietQualifierKosher",
+  halal:         "findMeals.dietQualifierHalal",
+  keto:          "findMeals.dietQualifierKeto",
+  vegan:         "findMeals.dietQualifierVegan",
+  vegetarian:    "findMeals.dietQualifierVegetarian",
+  pescatarian:   "findMeals.dietQualifierPescatarian",
+  mediterranean: "findMeals.dietQualifierMediterranean",
+  paleo:         "findMeals.dietQualifierPaleo",
+  "gluten-free": "findMeals.dietQualifierGlutenFree",
+  custom:        "findMeals.dietQualifierCustom",
 };
 
 const DIET_SKIP = new Set(["no-restriction", "no_restriction", "none", ""]);
@@ -936,9 +936,9 @@ export default function MealFinder() {
             <div className="space-y-6 mb-6">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-bold text-white">
-                  🍽️ Found{" "}
-                  {new Set(results.map((r: MealResult) => r.restaurantName)).size}{" "}
-                  {new Set(results.map((r: MealResult) => r.restaurantName)).size === 1 ? "Restaurant" : "Restaurants"}
+                  🍽️ {t("findMeals.foundRestaurants", {
+                    count: new Set(results.map((r: MealResult) => r.restaurantName)).size
+                  })}
                 </h2>
                 <button
                   onClick={() => {
@@ -952,7 +952,7 @@ export default function MealFinder() {
                   className="text-sm text-white/70 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-1 rounded-lg transition-colors"
                   data-testid="button-create-new"
                 >
-                  Search Again
+                  {t("findMeals.searchAgain")}
                 </button>
               </div>
 
@@ -998,7 +998,7 @@ export default function MealFinder() {
                           <div className="flex items-center gap-2 flex-wrap mb-0.5">
                             {result.matchLabel && (
                               <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${MATCH_LABEL_CONFIG[result.matchLabel]?.color ?? 'bg-white/10 border-white/20 text-white/60'}`}>
-                                {result.matchLabel}
+                                {t(result.matchLabel === "Exact match" ? "findMeals.exactMatch" : result.matchLabel === "Matches your diet" ? "findMeals.dietMatch" : "findMeals.limitedMatch")}
                               </span>
                             )}
                             {priceLevelBadge(result.priceLevel) && (
@@ -1007,12 +1007,12 @@ export default function MealFinder() {
                               </span>
                             )}
                             <h3 className="font-bold text-white">{result.restaurantName}</h3>
-                            <span className="text-xs text-white/50">{result.cuisine}</span>
+                            <span className="text-xs text-white/50">{result.cuisine?.toLowerCase() === "unknown" ? t("findMeals.unknownCuisine") : result.cuisine}</span>
                           </div>
                           <button
                             onClick={() => openInMaps(result.address)}
                             className="flex items-center gap-1 text-xs text-blue-400 underline"
-                            aria-label="Open in Maps"
+                            aria-label={t("findMeals.openInMaps")}
                           >
                             <Navigation className="h-3 w-3" />{result.address}
                           </button>
@@ -1073,7 +1073,7 @@ export default function MealFinder() {
                                             : "bg-green-500/20 text-green-300 border border-green-500/30"
                                         }`}
                                       >
-                                        {starchClass.emoji} {starchClass.label}
+                                        {starchClass.emoji} {t(starchClass.isStarchMeal ? "findMeals.starchBased" : "findMeals.fiberBased")}
                                       </span>
                                     );
                                   })()}
@@ -1095,13 +1095,13 @@ export default function MealFinder() {
                                                 key={key}
                                                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${color}`}
                                               >
-                                                {label}
+                                                {t(label)}
                                               </span>
                                             );
                                           })}
                                         </div>
                                         {qualifierText && (
-                                          <p className="text-[11px] text-white/50 leading-tight">{qualifierText}</p>
+                                          <p className="text-[11px] text-white/50 leading-tight">{t(qualifierText)}</p>
                                         )}
                                       </div>
                                     );
@@ -1162,7 +1162,7 @@ export default function MealFinder() {
 
                                 <div className="bg-green-500/20 border border-green-500/30 rounded-lg p-3 mb-3 backdrop-blur-sm">
                                   <h5 className="font-medium text-green-300 text-sm mb-1">{t("findMeals.whyHealthy")}</h5>
-                                  <p className="text-green-200 text-sm">{result.meal.reason}</p>
+                                  <p className="text-green-200 text-sm">{result.meal.reason?.replaceAll("Processing classification is uncertain because restaurant ingredients and preparation were not verified.", t("restaurantPortions.processingUncertain"))}</p>
                                 </div>
 
                                 <div className="bg-orange-500/20 border border-orange-500/30 rounded-lg p-3 backdrop-blur-sm mb-3">
@@ -1177,11 +1177,11 @@ export default function MealFinder() {
                                     .map((r) => r.toLowerCase().trim())
                                     .find((r) => !DIET_SKIP.has(r));
                                   if (!primaryDiet) return null;
-                                  const orderInstructions = getOrderInstructions(primaryDiet, result.meal.name || "");
+                                  const orderInstructions = getOrderInstructions(primaryDiet, result.meal.name || "").map(instruction => t(getOrderInstructionKey(instruction)));
                                   if (orderInstructions.length === 0) return null;
                                   return (
                                     <div className="bg-blue-500/20 border border-blue-500/30 rounded-lg p-3 backdrop-blur-sm mb-3">
-                                      <h5 className="font-medium text-blue-300 text-sm mb-1">Order It Right:</h5>
+                                      <h5 className="font-medium text-blue-300 text-sm mb-1">{t("findMeals.orderItRight")}</h5>
                                       <ul className="space-y-1">
                                         {orderInstructions.map((item, i) => (
                                           <li key={i} className="text-blue-200 text-sm flex items-start gap-1.5">
@@ -1254,7 +1254,7 @@ export default function MealFinder() {
                                   <div className="mt-3 border-t border-white/10 pt-3">
                                     <div className="flex items-center gap-1.5 mb-2">
                                       <Globe className="h-3.5 w-3.5 text-white/50" />
-                                      <span className="text-xs text-white/50 uppercase tracking-wide font-medium">Translate</span>
+                                      <span className="text-xs text-white/50 uppercase tracking-wide font-medium">{t("findMeals.translate")}</span>
                                       {translation && (
                                         <button
                                           onClick={() => {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
 import { isClinicalIndicatorActive } from "@shared/clinicalProtocolIdentity";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "@/contexts/AuthContext";
 import { UniversalDialog } from "@/components/ui/universal-modal";
 import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -160,14 +161,14 @@ function getRoleLabel(role?: string): string {
   return map[role] || role;
 }
 
-const translationCache = new Map<string, string>();
 
-function formatTimestamp(iso: string): string {
-  if (!iso) return "Synthetic record";
+
+function formatTimestamp(iso: string, locale: string, syntheticLabel: string): string {
+  if (!iso) return syntheticLabel;
   const d = new Date(iso);
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) +
+  return d.toLocaleDateString(locale, { month: "short", day: "numeric" }) +
     " " +
-    d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
 }
 
 function getSupportedMimeType(): string {
@@ -200,7 +201,11 @@ export default function ProClientFolderModal({
   isPhysician,
   syntheticSource,
 }: ProClientFolderModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  const messageLocale = i18n.resolvedLanguage || i18n.language;
+  const translationCache = useRef(new Map<string, string>()).current;
+  const translationGeneration = useRef(0);
   const [messages, setMessages] = useState<TabletEntry[]>([]);
   const [notes, setNotes] = useState<TabletEntry[]>([]);
   const [activeTab, setActiveTab] = useState<"messages" | "notes">("messages");
@@ -258,17 +263,33 @@ export default function ProClientFolderModal({
   const [glp1PhysicianActive, setGlp1PhysicianActive] = useState(false);
   const [glp1Saving, setGlp1Saving] = useState(false);
 
-  const [resolvedClientId, setResolvedClientId] = useState<string | null>(null);
-  const [resolvedStudioId, setResolvedStudioId] = useState<string | null>(null);
-  const clientId = syntheticSource ? null : resolvedClientId || client?.clientUserId || client?.userId || null;
+  const resolutionScope = JSON.stringify([user?.id, client?.email, client?.clientUserId, client?.userId, client?.studioId]);
+  const [resolvedClient, setResolvedClient] = useState<{ scope: string; id: string } | null>(null);
+  const [resolvedStudio, setResolvedStudio] = useState<{ scope: string; id: string } | null>(null);
+  const resolvedClientId = resolvedClient?.scope === resolutionScope ? resolvedClient.id : null;
+  const resolvedStudioId = resolvedStudio?.scope === resolutionScope ? resolvedStudio.id : null;
+  const clientId = syntheticSource ? null : client?.clientUserId || client?.userId || resolvedClientId || null;
   const { protocols: effectiveIndicatorProtocols } = useEffectiveClinicalProtocols(open ? clientId : null);
   const studioId = resolvedStudioId || client?.studioId || null;
   const hasDbBackedId = !!(client?.clientUserId || client?.userId);
 
   useEffect(() => {
+    translationGeneration.current++;
+    translationCache.clear();
+    setTranslatingId(null);
+    setMessages(prev => prev.map(entry => ({
+      ...entry, translatedBody: undefined,
+    })));
+    setNotes(prev => prev.map(entry => ({
+      ...entry, translatedBody: undefined,
+    })));
+  }, [user?.id, open, clientId, studioId, messageLocale, translationCache]);
+
+
+  useEffect(() => {
     if (syntheticSource) return;
     if (!open || !client?.email) {
-      if (!hasDbBackedId) setResolvedClientId(null);
+      if (!hasDbBackedId) setResolvedClient(null);
       return;
     }
     let cancelled = false;
@@ -276,18 +297,18 @@ export default function ProClientFolderModal({
       try {
         const { studio } = await apiRequest("/api/studios/my-studio");
         if (!studio || cancelled) return;
-        if (!cancelled) setResolvedStudioId(studio.id);
+        if (!cancelled) setResolvedStudio({ scope: resolutionScope, id: studio.id });
         if (!hasDbBackedId) {
           const { clients: dbClients } = await apiRequest(`/api/studios/${studio.id}/clients`);
           const match = dbClients?.find((dc: any) => dc.email === client.email);
           if (match?.clientUserId && !cancelled) {
-            setResolvedClientId(match.clientUserId);
+            setResolvedClient({ scope: resolutionScope, id: match.clientUserId });
           }
         }
       } catch {}
     })();
     return () => { cancelled = true; };
-  }, [open, hasDbBackedId, client?.email]);
+  }, [open, hasDbBackedId, client?.email, resolutionScope, syntheticSource]);
 
   useEffect(() => {
     if (!syntheticSource || !open) return;
@@ -355,7 +376,30 @@ export default function ProClientFolderModal({
 
   const proInitialLoad = useRef(true);
 
+  const pollingScope = JSON.stringify([resolutionScope, open, clientId, studioId]);
+  const pollingIdentity = useRef({ scope: pollingScope, generation: 0 });
+  if (pollingIdentity.current.scope !== pollingScope) {
+    pollingIdentity.current = {
+      scope: pollingScope,
+      generation: pollingIdentity.current.generation + 1,
+    };
+  }
+
+  useEffect(() => {
+    if (syntheticSource) return;
+    setMessages([]);
+    setNotes([]);
+    setMsgInput("");
+    setNoteInput("");
+    setError(null);
+    setHasUnreadMessages(false);
+    setSending(false);
+  }, [pollingScope, syntheticSource]);
+
   const fetchTablet = useCallback(async () => {
+    if (!open || !user?.id || !clientId || pollingIdentity.current.scope !== pollingScope) return;
+    const identity = pollingIdentity.current;
+    const isCurrent = () => pollingIdentity.current === identity;
     if (!clientId) return;
     if (proInitialLoad.current) {
       setLoading(true);
@@ -367,6 +411,7 @@ export default function ProClientFolderModal({
         credentials: "include",
         cache: "no-store",
       });
+      if (!isCurrent()) return;
       if (!res.ok) {
         if (res.status === 403) setError("This client hasn't connected to your studio yet. Ask them to enter your access code on their More page.");
         else if (res.status === 401) setError("Session expired. Please log out and log back in.");
@@ -374,15 +419,26 @@ export default function ProClientFolderModal({
         return;
       }
       const data = await res.json();
+      if (!isCurrent()) return;
       const msgs: TabletEntry[] = data.messages || [];
       setMessages((prev) => {
         const prevMap = new Map(prev.map((m) => [m.id, m]));
         return msgs.map((m) => ({
           ...m,
-          translatedBody: prevMap.get(m.id)?.translatedBody,
+          translatedBody: prevMap.get(m.id)?.body === m.body
+            ? prevMap.get(m.id)?.translatedBody
+            : undefined,
         }));
       });
-      setNotes(data.notes || []);
+      setNotes((prev) => {
+        const prevMap = new Map(prev.map((note) => [note.id, note]));
+        return (data.notes || []).map((note: TabletEntry) => ({
+          ...note,
+          translatedBody: prevMap.get(note.id)?.body === note.body
+            ? prevMap.get(note.id)?.translatedBody
+            : undefined,
+        }));
+      });
 
       const lastSeenKey = `mpm.tablet.lastSeen.${clientId}`;
       const lastSeen = localStorage.getItem(lastSeenKey);
@@ -396,12 +452,14 @@ export default function ProClientFolderModal({
         setHasUnreadMessages(false);
       }
     } catch {
-      setError("Failed to load tablet");
+      if (isCurrent()) setError("Failed to load tablet");
     } finally {
-      setLoading(false);
-      proInitialLoad.current = false;
+      if (isCurrent()) {
+        setLoading(false);
+        proInitialLoad.current = false;
+      }
     }
-  }, [clientId]);
+  }, [clientId, open, user?.id, pollingScope]);
 
   useEffect(() => {
     if (open && clientId) {
@@ -545,14 +603,17 @@ export default function ProClientFolderModal({
   };
 
   const handleTranslate = async (entry: TabletEntry) => {
-    if (syntheticSource) { setError("Translation is unavailable in this isolated test folder."); return; }
+    if (syntheticSource) { setError(t("studioMessages.translationUnavailable")); return; }
     if (translatingId) return;
-    const cacheKey = `${entry.id}_translate`;
+    const generation = translationGeneration.current;
+    const isCurrentTranslation = () =>
+      generation === translationGeneration.current;
+    const cacheKey = JSON.stringify([entry.id, messageLocale, entry.body]);
     if (translationCache.has(cacheKey)) {
       const setFn = entry.entryType === "message" ? setMessages : setNotes;
       setFn((prev) =>
         prev.map((n) =>
-          n.id === entry.id
+          n.id === entry.id && n.body === entry.body
             ? { ...n, translatedBody: n.translatedBody ? undefined : translationCache.get(cacheKey) }
             : n
         )
@@ -567,21 +628,25 @@ export default function ProClientFolderModal({
         credentials: "include",
         body: JSON.stringify({
           content: { name: "Tablet Note", description: entry.body },
-          targetLanguage: navigator.language?.split("-")[0] || "es",
+          targetLanguage: messageLocale, mode: "messaging",
         }),
       });
       if (!res.ok) throw new Error("Translation failed");
       const data = await res.json();
-      const translated = data.translated?.description || data.description || entry.body;
+      if (!isCurrentTranslation()) return;
+      const translated = data.translated?.description ?? data.description;
+      if (typeof translated !== "string" || !translated.trim()) {
+        throw new Error("Translation failed");
+      }
       translationCache.set(cacheKey, translated);
       const setFn = entry.entryType === "message" ? setMessages : setNotes;
       setFn((prev) =>
-        prev.map((n) => (n.id === entry.id ? { ...n, translatedBody: translated } : n))
+        prev.map((n) => (n.id === entry.id && n.body === entry.body ? { ...n, translatedBody: translated } : n))
       );
     } catch {
-      setError("Translation failed");
+      if (isCurrentTranslation()) setError(t("studioMessages.translationFailed"));
     } finally {
-      setTranslatingId(null);
+      if (isCurrentTranslation()) setTranslatingId(null);
     }
   };
 
@@ -837,7 +902,7 @@ export default function ProClientFolderModal({
             )}
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-white/35">{formatTimestamp(entry.createdAt)}</span>
+            <span className="text-[10px] text-white/35">{formatTimestamp(entry.createdAt, messageLocale, t("studioMessages.syntheticRecord"))}</span>
             <button
               onClick={() => handleDeleteEntry(entry)}
               className="text-red-500/60 p-0.5"
@@ -850,7 +915,7 @@ export default function ProClientFolderModal({
         </div>
 
         {isBlocked ? (
-          <p className="text-[10px] text-red-400/70 italic">[Voice note removed]</p>
+          <p className="text-[10px] text-red-400/70 italic">{t("studioMessages.voiceNoteRemoved")}</p>
         ) : (
           <>
             <button
@@ -863,18 +928,18 @@ export default function ProClientFolderModal({
               } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               {isPlaying ? <Pause className="w-3.5 h-3.5 shrink-0" /> : <Play className="w-3.5 h-3.5 shrink-0" />}
-              <span>{isPlaying ? "Playing…" : isFailed ? "Voice Note Unavailable" : "Play Voice Note"}</span>
+              <span>{isPlaying ? t("studioMessages.playing") : isFailed ? t("studioMessages.voiceNoteUnavailable") : t("studioMessages.playVoiceNote")}</span>
             </button>
 
             {isPending && (
               <div className="flex items-center gap-1.5 text-[10px] text-white/40 italic">
                 <Loader2 className="w-3 h-3 animate-spin" />
-                Transcribing…
+                {t("studioMessages.transcribing")}
               </div>
             )}
             {isFailed && (
               <p className="text-[10px] text-white/30 italic">
-                {hasStoredAudio ? "Transcript unavailable" : "Voice recording unavailable"}
+                {hasStoredAudio ? t("studioMessages.transcriptUnavailable") : t("studioMessages.voiceRecordingUnavailable")}
               </p>
             )}
             {transcriptReady && entry.transcript && (
@@ -883,7 +948,7 @@ export default function ProClientFolderModal({
                   onClick={() => toggleTranscript(entry.id)}
                   className="flex items-center gap-1 text-[10px] text-white/50 mb-1"
                 >
-                  📝 Transcript
+                  📝 {t("studioMessages.transcript")}
                   {transcriptExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                 </button>
                 {transcriptExpanded && (
@@ -918,7 +983,7 @@ export default function ProClientFolderModal({
             {durationLabel && <span className="text-[10px] bg-white/10 text-white/50 px-1.5 py-0.5 rounded-full font-mono">{durationLabel}</span>}
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-white/35">{formatTimestamp(entry.createdAt)}</span>
+            <span className="text-[10px] text-white/35">{formatTimestamp(entry.createdAt, messageLocale, t("studioMessages.syntheticRecord"))}</span>
             <button
               onClick={() => handleDeleteEntry(entry)}
               className="text-red-400/80 p-0.5"
@@ -932,24 +997,24 @@ export default function ProClientFolderModal({
         {isExpired ? (
           <p className="text-[10px] text-white/45 italic">
             {isDeleted
-               ? "Private video deleted. Its transcript remains available independently, subject to the platform's applicable retention policy."
-              : "This video is no longer available. Its transcript remains available independently, subject to the platform's applicable retention policy."}
+               ? t("studioMessages.videoDeleted")
+              : t("studioMessages.videoExpired")}
           </p>
         ) : isFailedTranscription ? (
           <p className="text-[10px] text-white/45 italic">
-            This video could not be verified and cannot be played. Its private media is managed automatically.
+            {t("studioMessages.videoVerificationFailed")}
           </p>
         ) : isModerationFailed ? (
           <p className="text-[10px] text-white/45 italic">
-            This video was blocked during moderation and cannot be played. Its private media is managed automatically.
+            {t("studioMessages.videoModerationFailed")}
           </p>
         ) : isDeletionRetry ? (
           <p className="text-[10px] text-white/45 italic">
-            Automatic private-media cleanup is pending. This video cannot be played.
+            {t("studioMessages.videoCleanupPending")}
           </p>
         ) : !isPlayable ? (
           <p className="text-[10px] text-white/45 italic">
-            This video is still being verified and cannot be played yet.
+            {t("studioMessages.videoVerificationPending")}
           </p>
         ) : (
           <>
@@ -965,15 +1030,15 @@ export default function ProClientFolderModal({
             ) : (
                 <button onClick={() => handlePlayVideo(entry)} className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium w-full bg-violet-600 hover:bg-violet-500 text-white">
                 <Play className="w-3.5 h-3.5" />
-                Watch video
+                {t("studioMessages.watchVideo")}
               </button>
             )}
             <p className="text-[10px] text-white/45 leading-snug mt-2">
-              Watching nearly all of this video verifies completion and starts a 15-minute replay grace period before private media is removed. The transcript remains available independently until you choose Delete for me, subject to the platform's applicable retention policy.
+              {t("studioMessages.professionalVideoRetention")}
             </p>
             {hasExpiryCountdown && (
               <p className="text-[10px] text-amber-300 mt-1">
-                Available until {new Date(entry.videoExpiresAt!).toLocaleString()}.
+                {t("studioMessages.availableUntil", { date: new Date(entry.videoExpiresAt!).toLocaleString(messageLocale) })}
               </p>
             )}
           </>
@@ -1014,12 +1079,12 @@ export default function ProClientFolderModal({
           }}
           className="sticky top-1 z-10 mx-auto block rounded-full bg-orange-500 px-2.5 py-1 text-[10px] font-semibold text-white shadow"
         >
-          New messages
+          {t("studioMessages.newMessages")}
         </button>
       )}
       {entries.length === 0 && (
         <p className="text-xs text-white/30 py-2">
-          {activeTab === "messages" ? "No messages yet" : "No notes yet"}
+          {activeTab === "messages" ? t("studioMessages.noMessages") : t("studioMessages.noNotes")}
         </p>
       )}
       {entries.map((entry) => {
@@ -1040,7 +1105,7 @@ export default function ProClientFolderModal({
           >
             <div className="flex items-center justify-between mb-1">
               <span className="text-[10px] text-white/40">
-                {entry.sender === "client" ? "Client" : "Coach"} &middot; {formatTimestamp(entry.createdAt)}
+                {entry.sender === "client" ? t("studioMessages.client") : t("studioMessages.coach")} &middot; {formatTimestamp(entry.createdAt, messageLocale, t("studioMessages.syntheticRecord"))}
               </span>
               <div className="flex items-center gap-1.5">
                 {showTranslate && (
@@ -1048,7 +1113,7 @@ export default function ProClientFolderModal({
                     onClick={() => handleTranslate(entry)}
                     disabled={translatingId === entry.id}
                     className="text-blue-400 p-0.5"
-                    title="Translate"
+                    title={t("studioMessages.translate")}
                   >
                     {translatingId === entry.id ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1072,7 +1137,7 @@ export default function ProClientFolderModal({
             </p>
             {entry.translatedBody && (
               <p className="text-[10px] text-white/30 mt-1 italic">
-                Original: {entry.body}
+                {t("studioMessages.original", { text: entry.body })}
               </p>
             )}
           </div>
