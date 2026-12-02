@@ -1444,7 +1444,7 @@ export default function RestaurantGuidePage() {
                                     );
                                     setLocation("/biometrics?from=restaurant-guide&view=macros");
                                   }}
-                                  className="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium"
+                                  className="w-full bg-gradient-to-r from-zinc-900 via-zinc-800 to-black hover:from-zinc-800 hover:via-zinc-700 hover:to-zinc-900 text-white font-medium border border-white/30 shadow-sm"
                                 >
                                   <Plus className="h-4 w-4 mr-2" />
                                   {t("findMeals.addMacros")}

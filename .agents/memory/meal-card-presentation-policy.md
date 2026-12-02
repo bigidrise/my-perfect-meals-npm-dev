@@ -12,8 +12,9 @@ future meal scheduling.
 **Why:** The founder explicitly requested “Just Log Macros” for all meal cards.
 
 **How to apply:** Reuse existing translations and preserve handlers and states.
-The approved color correction was only My Perfect Buffet's macro button, using
-the existing dark gradient; do not use this request to recolor other features
+The founder approved the existing dark gradient for My Perfect Buffet's macro
+button, then explicitly extended the same color correction to Restaurant
+Assistant's Log Macros button. Do not infer approval to recolor other features
 or other action buttons.
 
 Existing meal-delete controls use a compact dark or transparent outlined appearance
