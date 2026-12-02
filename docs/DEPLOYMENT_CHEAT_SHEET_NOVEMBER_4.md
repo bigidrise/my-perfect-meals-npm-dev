@@ -1,5 +1,11 @@
 # 🚀 MY PERFECT MEALS — DEPLOYMENT CHEAT SHEET
 
+## MANDATORY ENGINEERING AND RELEASE STANDARD
+
+Apply the [permanent Development-to-Production Functionality Parity policy](engineering-production-parity.md) to both Shell and Agent work before following this procedure. Record equivalent approved functionality, English/Spanish and safety evidence, automated regressions, the compiled Production build, and the live Development checkpoint. Existing infrastructure differences and explicitly approved feature holds remain intact.
+
+The proposed platform-wide parity gate is not installed yet; do not claim it passed or substitute documentation for verification. Keep all existing checks and branch protections. Obtain explicit founder approval for release operations, and verify the actual affected published customer workflow after publication, not only build metadata or health endpoints.
+
 ## 1. DEVELOPMENT → GITHUB
 
 In the Replit Development Shell:
