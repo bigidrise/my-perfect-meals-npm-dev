@@ -2,6 +2,12 @@
 // CRITICAL SAFETY SYSTEM: Allergy and dietary restriction enforcement
 // This module provides hard-block enforcement for allergies across ALL meal generators
 import { maskNonAnimalDietaryCompounds, proteinSourceIngredientText } from "@shared/semanticDietaryIngredients";
+import {
+  normalizeFoodRecognitionText,
+  expandFoodRecognitionTerms,
+  containsFoodRecognitionTerm,
+  normalizeSpanishPlantCompounds,
+} from "@shared/bilingualFoodRecognition";
 
 export interface UserSafetyProfile {
   allergies: string[];
@@ -1402,6 +1408,24 @@ export const ADAPTABLE_DISH_NAME_TERMS = new Set<string>([
  * Expand a list of allergen category names into the full set of forbidden terms.
  * Used by the post-adaptation allergen scan to verify the generated output is safe.
  */
+/**
+ * Shared allergen vocabulary lookup.
+ * Preserve existing category terms and add bilingual equivalents.
+ * This function does not grant exemptions or authorize overrides.
+ */
+export function getBilingualAllergenTerms(allergen: string): string[] {
+  const key = allergen.trim().toLowerCase();
+  const canonical = canonicalAllergenKey(allergen);
+
+  const terms = Object.prototype.hasOwnProperty.call(ALLERGEN_EXPANSION, key)
+    ? ALLERGEN_EXPANSION[key]
+    : Object.prototype.hasOwnProperty.call(ALLERGEN_EXPANSION, canonical)
+      ? ALLERGEN_EXPANSION[canonical]
+      : [allergen];
+
+  return expandFoodRecognitionTerms(terms);
+}
+
 export function buildForbiddenTermsFromAllergens(allergens: string[]): string[] {
   const terms: string[] = [];
   for (const allergen of allergens) {
@@ -1500,15 +1524,27 @@ export function buildAllergenAdaptPromptBlock(allergens: string[], dishName?: st
 /** Negated exclusions are not evidence that the ingredient was added. Inspect
  * each occurrence independently so "without shrimp; add shrimp paste" still fails. */
 export function hasAffirmativeFoodTerm(text: string, term: string): boolean {
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const occurrences = new RegExp(`\\b${escaped}\\b`, "gi");
+  text = normalizeFoodRecognitionText(text);
+  term = normalizeFoodRecognitionText(term);
+
+  if (!term) return false;
+
+  const escaped = escapeRegex(term);
+  const occurrences = new RegExp(
+    `(?<![\\p{L}\\p{N}\\p{M}])${escaped}(?![\\p{L}\\p{N}\\p{M}])`,
+    "gu",
+  );
+
   for (const match of text.matchAll(occurrences)) {
     const before = text.slice(Math.max(0, (match.index ?? 0) - 32), match.index).toLowerCase();
     const after = text.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 12).toLowerCase();
+
     if (/(?:^|\b)(?:no|without|free of|exclude|avoid|do not (?:add|use|include)|never (?:add|use|include))\s+$/.test(before) ||
         /^(?:[- ]free)\b/.test(after)) continue;
+
     return true;
   }
+
   return false;
 }
 
@@ -2074,12 +2110,12 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
   // Build per-allergen term lists so we can apply selective masking per allergen key.
   // This preserves the allergen-key context that buildForbiddenTermsFromAllergens loses
   // when it flattens everything into one list.
-  type AllergenEntry = { key: string; terms: string[]; regexes: RegExp[] };
+  type AllergenEntry = { key: string; terms: string[] };
   const allergenEntries: AllergenEntry[] = [];
   const seenTerms = new Set<string>(); // deduplicate across allergen keys
   for (const allergen of allergens) {
     const key = allergen.toLowerCase();
-    const expanded = ALLERGEN_EXPANSION[key] ? [...ALLERGEN_EXPANSION[key]] : [allergen];
+    const expanded = getBilingualAllergenTerms(allergen);
     const terms = expanded.filter(t => {
       const tl = t.toLowerCase();
       if (exemptTerms?.has(tl)) return false;
@@ -2090,9 +2126,6 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
     allergenEntries.push({
       key,
       terms,
-      regexes: terms.map(
-        t => new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
-      ),
     });
   }
 
@@ -2121,7 +2154,7 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
     const nutButterMasked = maskNutButters(rawMealText);
 
     const hits: string[] = [];
-    for (const { key, terms, regexes } of allergenEntries) {
+    for (const { key, terms } of allergenEntries) {
       const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key);
       const isNutKey   = NUT_ALLERGEN_KEYS.has(key);
       for (let i = 0; i < terms.length; i++) {
@@ -2140,7 +2173,7 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
         } else if (!isNutKey && termLower === "butter") {
           textToScan = nutButterMasked;
         }
-        if (regexes[i].test(textToScan) && hasAffirmativeFoodTerm(textToScan, term)) {
+        if (hasAffirmativeFoodTerm(textToScan, term)) {
           hits.push(term);
         }
       }

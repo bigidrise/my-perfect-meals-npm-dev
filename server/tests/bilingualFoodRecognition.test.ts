@@ -1,0 +1,183 @@
+import {
+  normalizeFoodRecognitionText,
+  expandFoodRecognitionTerms,
+  containsFoodRecognitionTerm,
+  normalizeSpanishPlantCompounds,
+} from "../../shared/bilingualFoodRecognition";
+
+describe("Bilingual food recognition", () => {
+  test.each([
+    ["MANÍ", "mani"],
+    ["Camarón", "camaron"],
+    ["Salmón", "salmon"],
+    ["Atún", "atun"],
+    ["Lácteos", "lacteos"],
+    ["Marañón", "marañon"],
+    ["Piñón", "piñon"],
+    ["Castaña", "castaña"],
+    ["Cáñamo", "cañamo"],
+    ["  TRIGO  ", "trigo"],
+  ])("normalizes %s to %s", (input, expected) => {
+    expect(normalizeFoodRecognitionText(input)).toBe(expected);
+  });
+
+  test.each([
+    ["peanut", "cacahuate"],
+    ["peanut", "cacahuete"],
+    ["peanut", "mani"],
+    ["peanuts", "cacahuates"],
+    ["peanut butter", "mantequilla de mani"],
+    ["shrimp", "camaron"],
+    ["shrimp", "camarones"],
+    ["shrimp", "gambas"],
+    ["milk", "leche"],
+    ["cheese", "queso"],
+    ["eggs", "huevos"],
+    ["salmon", "salmon"],
+    ["wheat", "trigo"],
+    ["soy", "soja"],
+    ["soy", "soya"],
+    ["almonds", "almendras"],
+    ["cashew", "marañon"],
+    ["pine nut", "piñon"],
+    ["chestnut", "castaña"],
+  ])("expands %s to include %s", (english, spanish) => {
+    const terms = expandFoodRecognitionTerms([english]);
+    expect(terms).toContain(english);
+    expect(terms).toContain(spanish);
+  });
+
+  test("preserves unknown original terms", () => {
+    expect(expandFoodRecognitionTerms(["custom ingredient"]))
+      .toEqual(["custom ingredient"]);
+  });
+
+  test("does not duplicate recognition terms", () => {
+    const terms = expandFoodRecognitionTerms(["peanut", "peanut"]);
+    expect(terms.length).toBe(new Set(terms).size);
+  });
+
+  test("keeps fish and shellfish recognition distinct", () => {
+    expect(expandFoodRecognitionTerms(["fish"]))
+      .not.toContain("mariscos");
+    expect(expandFoodRecognitionTerms(["shellfish"]))
+      .not.toContain("pescado");
+  });
+
+  test("does not equate peanuts with tree nuts", () => {
+    expect(expandFoodRecognitionTerms(["peanut"]))
+      .not.toContain("almendra");
+    expect(expandFoodRecognitionTerms(["almond"]))
+      .not.toContain("mani");
+  });
+
+  test("does not mutate the original vocabulary", () => {
+    const original = Object.freeze(["milk", "peanut"]);
+    expandFoodRecognitionTerms(original);
+    expect(original).toEqual(["milk", "peanut"]);
+  });
+});
+
+describe("Unicode-aware food recognition matching", () => {
+  test.each([
+    ["Camarón", "camaron"],
+    ["SALMÓN", "salmon"],
+    ["Mantequilla de maní", "mani"],
+    ["Arroz con camarones", "camarones"],
+    ["Chicken with queso", "queso"],
+    ["Leche de almendras", "almendras"],
+    ["Aceite de ajonjolí", "ajonjoli"],
+    ["Marañón", "marañon"],
+    ["(trigo)", "trigo"],
+    ["pollo, queso, arroz", "queso"],
+    ["2% milk", "2% milk"],
+    ["cacahuates", "cacahuates"],
+  ])("recognizes %s using %s", (text, term) => {
+    expect(containsFoodRecognitionTerm(text, term)).toBe(true);
+  });
+
+  test.each([
+    ["shellfish", "fish"],
+    ["eggplant", "egg"],
+    ["butternut", "butter"],
+    ["cacahuates", "cacahuate"],
+    ["quesadilla", "queso"],
+    ["manifiesto", "mani"],
+    ["lechuga", "leche"],
+    ["pollo", ""],
+    ["mariscos", "mar"],
+    ["salmonella", "salmon"],
+    ["piñones", "piñon"],
+    ["abc", ".*"],
+  ])("does not falsely match %s using %s", (text, term) => {
+    expect(containsFoodRecognitionTerm(text, term)).toBe(false);
+  });
+});
+
+describe("Spanish plant compound recognition", () => {
+  test.each([
+    ["leche de almendras", "almond milk"],
+    ["leche de soja", "soy milk"],
+    ["leche de soya", "soy milk"],
+    ["leche de avena", "oat milk"],
+    ["leche de coco", "coconut milk"],
+    ["leche de arroz", "rice milk"],
+    ["leche de anacardos", "cashew milk"],
+    ["leche de marañón", "cashew milk"],
+    ["mantequilla de maní", "peanut butter"],
+    ["mantequilla de cacahuate", "peanut butter"],
+    ["mantequilla de cacahuete", "peanut butter"],
+    ["crema de almendras", "almond cream"],
+    ["LECHE DE AVELLANAS", "hazelnut milk"],
+    ["leche de pistachos", "pistachio milk"],
+    ["mantequilla de nueces", "walnut butter"],
+  ])("recognizes %s as %s", (input, expected) => {
+    expect(normalizeSpanishPlantCompounds(input)).toBe(expected);
+  });
+
+  test.each([
+    ["leche de vaca", "leche de vaca"],
+    ["leche de cabra", "leche de cabra"],
+    ["mantequilla de leche", "mantequilla de leche"],
+    ["crema de leche", "crema de leche"],
+    ["leche de origen desconocido", "leche de origen desconocido"],
+    ["leche de almendras con leche de vaca",
+      "almond milk con leche de vaca"],
+    ["mantequilla de maní con leche",
+      "peanut butter con leche"],
+    ["leche de soja y queso",
+      "soy milk y queso"],
+    ["leche de almendras y camarones",
+      "almond milk y camarones"],
+    ["leche de almendrasextra",
+      "leche de almendrasextra"],
+  ])("preserves independent or unknown evidence in %s",
+    (input, expected) => {
+      expect(normalizeSpanishPlantCompounds(input)).toBe(expected);
+  });
+
+  test("preserves the original ingredient record", () => {
+    const ingredient = Object.freeze({
+      name: "Leche de almendras",
+      quantity: 200,
+      unit: "ml",
+    });
+
+    expect(normalizeSpanishPlantCompounds(ingredient.name))
+      .toBe("almond milk");
+
+    expect(ingredient).toEqual({
+      name: "Leche de almendras",
+      quantity: 200,
+      unit: "ml",
+    });
+  });
+
+  test("compound recognition is idempotent", () => {
+    const once = normalizeSpanishPlantCompounds(
+      "Leche de almendras y mantequilla de maní"
+    );
+
+    expect(normalizeSpanishPlantCompounds(once)).toBe(once);
+  });
+});

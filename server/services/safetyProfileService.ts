@@ -5,7 +5,7 @@
 import { db } from "../db";
 import { users } from "../../shared/schema";
 import { eq } from "drizzle-orm";
-import { ALLERGEN_EXPANSION, RESTRICTION_EXPANSION, ADAPTABLE_DISH_NAME_TERMS, classifyAllergyConflict, hasAffirmativeFoodTerm, AllergyConflict, foodMeaningDietaryText } from "./allergyGuardrails";
+import { ALLERGEN_EXPANSION, RESTRICTION_EXPANSION, ADAPTABLE_DISH_NAME_TERMS, classifyAllergyConflict, hasAffirmativeFoodTerm, AllergyConflict, foodMeaningDietaryText, getBilingualAllergenTerms } from "./allergyGuardrails";
 import { SafetyMode, claimOverrideToken, commitOverrideToken, rollbackOverrideToken, logSafetyOverride } from "./safetyPinService";
 import { maskFoodIntentDietaryCompounds } from "@shared/semanticDietaryIngredients";
 
@@ -301,7 +301,7 @@ function buildAllergyTermBank(profile: SafetyProfile): Set<string> {
     const key = normalize(allergy);
     const expanded = ALLERGEN_EXPANSION[key];
     if (expanded) {
-      expanded.forEach(term => terms.add(normalize(term)));
+      getBilingualAllergenTerms(key).forEach(term => terms.add(normalize(term)));
     } else {
       // Fallback: split by spaces — handles merged entries like "Dairy shellfish"
       // stored as a single string (e.g. user typed without comma separators)
@@ -310,13 +310,13 @@ function buildAllergyTermBank(profile: SafetyProfile): Set<string> {
       for (const word of words) {
         const wordExpanded = ALLERGEN_EXPANSION[word];
         if (wordExpanded) {
-          wordExpanded.forEach(term => terms.add(normalize(term)));
+          getBilingualAllergenTerms(word).forEach(term => terms.add(normalize(term)));
           anyWordMatched = true;
         }
       }
       if (!anyWordMatched) {
         // Last resort: store the whole key so at least an exact phrase match still works
-        terms.add(key);
+        getBilingualAllergenTerms(key).forEach(term => terms.add(normalize(term)));
       }
     }
   }
@@ -361,7 +361,7 @@ function findMatchedTerms(text: string, termBank: Set<string>): string[] {
   for (const term of termsArray) {
     if (!term) continue;
     
-    const pattern = new RegExp(`\\b${escapeRegex(term)}\\b`, 'i');
+
 
     const isBareMilk   = (term === "milk");
     const isBareButter = (term === "butter");
@@ -380,8 +380,8 @@ function findMatchedTerms(text: string, termBank: Set<string>): string[] {
       origToScan = text.toLowerCase();
     }
     
-    if ((pattern.test(textToScan) && hasAffirmativeFoodTerm(textToScan, term)) ||
-        (pattern.test(origToScan) && hasAffirmativeFoodTerm(origToScan, term))) {
+    if (hasAffirmativeFoodTerm(textToScan, term) ||
+        hasAffirmativeFoodTerm(origToScan, term)) {
       matches.push(term);
     }
   }
@@ -409,12 +409,16 @@ function findMatchedCategories(terms: string[], profile: SafetyProfile): string[
     const expansions: string[][] = [];
     const direct = ALLERGEN_EXPANSION[key];
     if (direct) {
-      expansions.push(direct);
+      expansions.push(getBilingualAllergenTerms(key));
     } else {
       for (const word of key.split(/\s+/).filter(Boolean)) {
         const wordExpanded = ALLERGEN_EXPANSION[word];
-        if (wordExpanded) expansions.push(wordExpanded);
+        if (wordExpanded) expansions.push(getBilingualAllergenTerms(word));
       }
+    }
+
+    if (expansions.length === 0) {
+      expansions.push(getBilingualAllergenTerms(key));
     }
 
     for (const expanded of expansions) {

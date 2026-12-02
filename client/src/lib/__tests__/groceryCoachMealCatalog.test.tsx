@@ -133,7 +133,8 @@ describe("Development ingredient-level Product Scan reuse", () => {
     expect(post).toHaveBeenCalledWith("/api/biometrics/ingredient-scan-by-name", { productName: item });
     expect(screen.queryByTestId("catalog-product-match")).not.toBeInTheDocument();
     expect(screen.queryByText(/Choose for shopping/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Do not consume until/)).toBeInTheDocument();
+    expect(screen.queryByText(/Do not consume until/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Check the current ingredient and allergen label/)).toBeInTheDocument();
     expect(screen.queryByText(/Safe for You/i)).not.toBeInTheDocument();
   });
 
@@ -206,7 +207,7 @@ describe("Development ingredient-level Product Scan reuse", () => {
     (post as jest.Mock).mockResolvedValue({ ok: true, result: empty });
     render(<MealIngredientBrands ingredient={{ ...ingredient, quantity: "to taste" }} servings={2} onSelect={jest.fn()} onAddProduct={jest.fn()} />);
     fireEvent.click(screen.getByText("Find brands"));
-    await screen.findByText("Consider after checking the current label.");
+    await screen.findByRole("alert");
     expect(screen.queryByRole("button", { name: "ingredientSheet.add" })).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Review the recipe amount");
   });

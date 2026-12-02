@@ -11,6 +11,19 @@ Grocery Coach must automatically turn a recommendation into a complete meal card
 
 ## Packaged-product discovery boundary
 
+Both Find a Product and Build a Meal's ingredient-level Find Products/Find Brands
+use the product-options-only presentation: retain the Chef avatar, Ingredient
+Intelligence heading, requested food and complete product cards, but hide the
+top-level by-name assessment, grade, Chef verdict, Important for You and scores.
+Product Scan and specific-product assessments retain their full presentation.
+
+**Why:** The founder explicitly requested parity between the two Coach discovery
+entry points; they are proposing products, not assessing a product already chosen.
+
+**How to apply:** Reuse the existing caller-selected assessment visibility setting.
+Do not change generation, classification, evidence, product-card warnings or safety
+rules to achieve this presentation.
+
 Build a Meal and Find a Product share sourced catalog discovery, but ordinary ingredients do not need brand recommendations. Meal-row lookups must be user-initiated for eligible ingredients to buy, not automatic across the recipe or owned ingredients. This improvement is Development-only until separately approved for release; Product Scan remains outside its scope.
 
 **Why:** The user requested useful packaged-product choices within the existing meal experience without rebuilding generation, weakening profile restrictions, changing servings, or implying that choosing a brand medically revalidates the finished meal.
