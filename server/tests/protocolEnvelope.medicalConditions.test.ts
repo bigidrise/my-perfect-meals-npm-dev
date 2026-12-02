@@ -326,13 +326,20 @@ describe("protocol envelope medicalConditions projection", () => {
     expect(prompt).toMatch(/cardiac|heart/i);
   });
 
-  it("leaves native Builders to apply their own protocols instead of adding a second personal block", async () => {
+  it("applies unified anti-inflammatory authority once while preserving native GLP-1 behavior", async () => {
     selectedUser.medicalConditions = [];
     selectedUser.selectedMealBuilder = "anti_inflammatory";
     mockPersonalSupports.mockResolvedValue(new Set(["anti_inflammatory"]));
     const anti = await loadUserProtocolEnvelope("protocol-user");
-    expect((anti?.conditionGuidanceBlocks ?? []).join("\n")).not.toMatch(/ANTI-INFLAMMATORY/);
-    expect(enforceBeforeGenerate(anti!, { generatorName: "phase2c_test_creator" }).combined).not.toMatch(/ANTI-INFLAMMATORY SUPPORT.*ANTI-INFLAMMATORY SUPPORT/s);
+    expect(anti?.antiInflammatoryAuthorityActive).toBe(true);
+    expect(anti?.personalAntiInflammatorySupport).toBe(true);
+    const antiGuidance = (anti?.conditionGuidanceBlocks ?? []).join("\n");
+    expect(antiGuidance.match(/ANTI-INFLAMMATORY PROTOCOL/g) ?? []).toHaveLength(1);
+    expect(antiGuidance).toMatch(/CARDIAC/);
+    const antiPrompt = enforceBeforeGenerate(anti!, { generatorName: "phase2c_test_creator" }).combined;
+    expect(antiPrompt.match(/ANTI-INFLAMMATORY PROTOCOL/g) ?? []).toHaveLength(1);
+    expect(antiPrompt).not.toMatch(/ANTI-INFLAMMATORY SUPPORT/);
+    expect(antiPrompt).toMatch(/CARDIAC/);
     selectedUser.selectedMealBuilder = "glp1";
     mockPersonalSupports.mockResolvedValue(new Set(["glp1"]));
     const glp1 = await loadUserProtocolEnvelope("protocol-user");

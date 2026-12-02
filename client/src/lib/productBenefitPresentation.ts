@@ -1,5 +1,11 @@
 import { PRODUCT_BENEFIT_LABELS, PRODUCT_BENEFIT_NUTRIENTS, isMeaningfulProductNutrientDifference, type ProductNutritionalBenefit, type ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
 
+function isTypedArray<T>(
+  value: readonly T[] | undefined,
+): value is readonly T[] {
+  return Array.isArray(value);
+}
+
 type BenefitOrigin = {
   kind: "protocol" | "selected_priority" | "professional" | "goal";
   id: string;
@@ -67,7 +73,7 @@ export function presentProductNutritionalBenefits(
   benefits: readonly ProductNutritionalBenefit[] | undefined,
   productKey: string | undefined,
 ): PresentedProductBenefit[] {
-  if (typeof productKey !== "string" || !productKey.trim() || !Array.isArray(benefits)) return [];
+  if (typeof productKey !== "string" || !productKey.trim() || !isTypedArray(benefits)) return [];
   const result: PresentedProductBenefit[] = [];
   const covered = new Set<string>();
   for (const benefit of benefits) {
@@ -125,7 +131,7 @@ export function presentProductNutritionalObservations(
   productKey: string | undefined,
   benefits?: readonly ProductNutritionalBenefit[],
 ): PresentedProductObservation[] {
-  if (typeof productKey !== "string" || !productKey.trim() || !Array.isArray(observations)) return [];
+  if (typeof productKey !== "string" || !productKey.trim() || !isTypedArray(observations)) return [];
   const covered = new Set(presentProductNutritionalBenefits(benefits, productKey).map(row => row.benefit.nutrient));
   const result: PresentedProductObservation[] = [];
   for (const observation of observations) {
