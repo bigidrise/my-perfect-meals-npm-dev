@@ -1769,3 +1769,31 @@ mtime_ms = 1796013075910
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/18505945-f8a0-422e-8096-8f1471cee67d/b6a2465d-a03d-4dfb-ab72-400d4efa3646"
 storage_version_token = "1796013093277314"
 content_type = "text/html"
+
+[[outputs]]
+id = "35RYwnBH0a3XzMdSbSN1D"
+uri = "file://docs/production-parity-audit.md"
+type = "text"
+title = "Production Parity — Read-only Audit"
+description = "Prioritized source findings, safety differences, protected holds, test expectations, release-gate gaps, and the proposed implementation checkpoint. No application changes or release operations."
+logical_id = "21c62256-28d1-401a-aeb1-8801d1d0dc11"
+content_hash = "sha256:676c029005b8aebd29a9b20389cf7d76a4d7a69899231ed75dce7171894d1602"
+size = 27789
+mtime_ms = 1796232998710
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/21c62256-28d1-401a-aeb1-8801d1d0dc11/f8f7df6f-2409-4023-9b5e-630848e60074"
+storage_version_token = "1796233047311788"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "ja2PKcuhVxDgZVW1ZuTaq"
+uri = "file://generated-artifacts/production-parity/source-inventory.md"
+type = "text"
+title = "Production Parity — Complete Candidate Index"
+description = "All 358 primary candidate files, matching line references, classifications, review depth, and static caller leads. This is audit evidence, not an implemented release gate."
+logical_id = "374f0168-eb63-438e-b519-2ae5f1a35a24"
+content_hash = "sha256:e1d2502ecf1bba99d187545b631e59ca651d96500699b2cd67261945a9430bc8"
+size = 103526
+mtime_ms = 1796233033758
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/374f0168-eb63-438e-b519-2ae5f1a35a24/2602cb48-462e-4d2b-8166-e2094d409a30"
+storage_version_token = "1796233047892929"
+content_type = "text/markdown"
