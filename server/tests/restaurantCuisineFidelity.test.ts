@@ -1,5 +1,5 @@
 import {
-  normalizeRestaurantCuisine, restaurantCuisineNote, restaurantCuisinePrompt,
+  normalizeRestaurantCuisine, restaurantCuisineNote, localizedRestaurantCuisineNote, restaurantCuisinePrompt,
   restaurantMealHonorsCuisine, restaurantResultContextMatches, type RestaurantCuisineContext,
 } from "../../shared/restaurantCuisine";
 import { classifyRestaurantArchetype } from "../services/restaurantCuisineArchetype";
@@ -76,4 +76,69 @@ test("Production retains its prior classification until separately approved prom
   process.env.NODE_ENV = "production";
   expect(classifyRestaurantArchetype("Golden Lotus").archetype.id).toBe("american_casual");
   expect(classifyRestaurantArchetype("Golden Lotus", ["chinese_restaurant"]).archetype.id).toBe("chinese_american");
+});
+
+
+describe("Localized restaurant cuisine advisories", () => {
+  test("Spanish saved preference advisory preserves canonical context", () => {
+    const guidance = context({
+      saved: "american",
+      explicit: null,
+      observed: "cafe coffee shop",
+      displayLanguage: "es",
+    });
+    const before = JSON.stringify(guidance);
+    const note = localizedRestaurantCuisineNote(guidance, "es");
+
+    expect(note).toContain("estadounidense");
+    expect(note).toContain("cafetería");
+    expect(note).toContain("en lugar de inventar");
+    expect(note).not.toContain("Your saved cuisine");
+    expect(JSON.stringify(guidance)).toBe(before);
+    expect(restaurantCuisineNote(guidance)).toContain("rather than inventing");
+  });
+
+  test("Spanish explicit mismatch retains rejection guidance", () => {
+    const guidance = context({
+      explicit: "chinese",
+      observed: "chinese-american",
+      displayLanguage: "es",
+    });
+    const note = localizedRestaurantCuisineNote(guidance, "es");
+
+    expect(note).toContain("cocina china");
+    expect(note).toContain("chino-estadounidense");
+    expect(note).toContain("No podemos confirmar");
+    expect(note).toContain("Tu perfil no se ha modificado");
+    expect(restaurantMealHonorsCuisine({
+      name: "Hamburger",
+      cuisine: "american",
+    }, guidance)).toBe(false);
+  });
+
+  test("Spanish unknown cuisine preserves uncertainty", () => {
+    const guidance = context({ observed: null });
+    const note = localizedRestaurantCuisineNote(guidance, "es");
+
+    expect(note).toContain("No se pudo verificar");
+    expect(note).toContain("ideas no verificadas");
+    expect(note).toContain("Confirma la disponibilidad");
+  });
+
+  test.each([
+    { explicit: null, observed: "american" },
+    { explicit: "chinese", observed: "american" },
+    { observed: null },
+    { observed: "chinese" },
+  ])("English advisory remains unchanged: %j", change => {
+    const guidance = context(change);
+    expect(localizedRestaurantCuisineNote(guidance, "en"))
+      .toBe(restaurantCuisineNote(guidance));
+  });
+
+  test("Matching cuisine requires no advisory in either language", () => {
+    const guidance = context();
+    expect(localizedRestaurantCuisineNote(guidance, "en")).toBeNull();
+    expect(localizedRestaurantCuisineNote(guidance, "es")).toBeNull();
+  });
 });

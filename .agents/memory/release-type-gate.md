@@ -5,6 +5,18 @@ description: Policy for the release-check type-validation layers — safety slic
 
 ## Rule
 
+### Avoid externally timing out the root baseline check
+
+Run the root baseline checker with enough time to finish, preferably as a
+background command if its duration is uncertain. An external hard timeout can
+interrupt its cleanup of the temporary generated build-version module and lock.
+
+**Why:** A bounded foreground run was terminated before its cleanup completed.
+
+**How to apply:** Report interrupted checks as unverified, confirm no compiler
+process remains, and clear only the stale temporary lock after confirming its
+owner exited. Do not guess or overwrite pre-existing generated-module contents.
+
 ### Founder release-preparation freeze
 
 The current approved candidate is frozen for controlled release preparation, not immediate publication. No new features or unrelated fixes; the chamomile/ham title issue stays outside this release. Additional macro-display work requires an actual defect demonstrated by final testing.

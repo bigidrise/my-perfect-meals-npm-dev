@@ -1029,7 +1029,10 @@ ${development ? RESTAURANT_SERVING_INSTRUCTIONS : ""}
         return false;
       }
       if (decision.classification === "uncertain") {
-        meal.reason = `${meal.reason} Processing classification is uncertain because restaurant ingredients and preparation were not verified.`;
+        const processingWarning = "Processing classification is uncertain because restaurant ingredients and preparation were not verified.";
+      if (!meal.reason.includes(processingWarning)) {
+        meal.reason = `${meal.reason} ${processingWarning}`;
+      }
       }
       return true;
     });

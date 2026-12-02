@@ -648,7 +648,9 @@ export default function RestaurantGuidePage() {
       setGeneratedMeals(compliantRecs);
       if (CUISINE_FIDELITY) {
         setResultContext(data.restaurantInfo?.cuisineRequestContext || params.resultContext);
-        setCuisineNotice(data.cuisineContext?.note || null);
+        setCuisineNotice(
+          data.restaurantInfo?.cuisineNote ?? data.cuisineContext?.note ?? null
+        );
         setCompositionNotice(data.compositionNote || null);
       }
       setGuidedStep("results");
@@ -979,7 +981,11 @@ export default function RestaurantGuidePage() {
                       <p className="text-sm text-white/80">
                         {t("restaurant.savedCuisineGuidance", {
                           defaultValue: "Saved cuisine guidance: {{cuisine}}. This is a preference, not a restriction.",
-                          cuisine: user?.cuisinePreference || t("common.notSet", { defaultValue: "Not set" }),
+                          cuisine: user?.cuisinePreference?.trim()
+                            ? t(`restaurant.cuisineLabels.${user.cuisinePreference.trim().toLowerCase()}`, {
+                                defaultValue: user.cuisinePreference,
+                              })
+                            : t("common.notSet", { defaultValue: "Not set" }),
                         })}
                       </p>
                       <label htmlFor="restaurant-requested-cuisine" className="block text-sm font-medium text-white">

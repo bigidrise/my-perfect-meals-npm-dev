@@ -11,7 +11,7 @@ jest.mock("@/components/MealShoppingAction", () => ({ __esModule: true, default:
 
 jest.mock("wouter", () => ({ useLocation: () => ["/fixture", jest.fn()] }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({
-  t: (key: string, options?: any) => options?.defaultValue || ({ more: "More", "savedMeals.addToMacros": "Add to Macros", "savedMeals.remove": "Remove" } as any)[key] || key,
+  t: (key: string, options?: any) => options?.defaultValue || ({ more: "More", "savedMeals.addToMacros": "Log Macros", "savedMeals.remove": "Remove" } as any)[key] || key,
 }) }));
 jest.mock("@/lib/productionGates", () => ({ isFeatureEnabled: () => true }));
 jest.mock("@/lib/safeChefHandoff", () => ({ writeChefHandoffMeal: jest.fn() }));
@@ -65,10 +65,10 @@ function fixture(file: string, overrides: Record<string, unknown> = {}) {
     Heart: () => <span />, RefreshCw: () => <span />, Lock: () => <span />,
     ShareRecipeButton: () => <button>Share</button>,
     AddToMealPlanButton: ({ meal }: any) => <button onClick={() => handler("plan")(meal)}>Add to Plan</button>,
-    MacroBridgeButton: ({ meal }: any) => <button onClick={() => handler("macroBridge")(meal)}>Add to Macros</button>,
+    MacroBridgeButton: ({ meal }: any) => <button onClick={() => handler("macroBridge")(meal)}>Log Macros</button>,
     recipe, meal: recipe, course: recipe, generatedDessert: recipe, generatedBeverage: recipe, generatedMeal: recipe,
     row: { ...recipe, sourceType: "synthetic" }, d: recipe, index: 0, servings: 3,
-    t: (key: string, options?: any) => options?.defaultValue || ({ "savedMeals.addToMacros": "Add to Macros", "savedMeals.remove": "Remove" } as any)[key] || key,
+    t: (key: string, options?: any) => options?.defaultValue || ({ "savedMeals.addToMacros": "Log Macros", "savedMeals.remove": "Remove" } as any)[key] || key,
     displayTitle: recipe.name, displayDescription: "", displayIngredients: recipe.ingredients, displayInstructions: recipe.instructions,
     date: "2026-11-09", macroMealSlot: "dinner", builderSnapshot: { uncertainFields: [] },
     builderType: "general", originBuilder: "general", developmentGrocery: false,
@@ -109,7 +109,7 @@ test.each(hosts)("%s inherits shared layout and secondary translation from its r
 test("Create a Dish keeps its existing macro callback and original recipe Plan handoff", () => {
   const f = fixture(hosts[0]);
   render(f.element());
-  fireEvent.click(screen.getByRole("button", { name: "Add to Macros" }));
+  fireEvent.click(screen.getByRole("button", { name: "Log Macros" }));
   expect(f.handlers.setQuickView).toHaveBeenCalledWith(expect.objectContaining({ protein: 11, carbs: 12, fat: 13, calories: 209 }));
   fireEvent.click(screen.getByRole("button", { name: "Add to Plan" }));
   expect(f.handlers.plan).toHaveBeenCalledWith(f.recipe);
@@ -118,7 +118,7 @@ test("Create a Dish keeps its existing macro callback and original recipe Plan h
 test("saved/Favorites macros and Translate remain available without footer removal clutter", () => {
   const f = fixture("components/SavedMealRow.tsx");
   render(f.element());
-  fireEvent.click(screen.getByRole("button", { name: "Add to Macros" }));
+  fireEvent.click(screen.getByRole("button", { name: "Log Macros" }));
   expect(f.handlers.onAddToMacros).toHaveBeenCalledWith(expect.objectContaining({ id: "synthetic-recipe" }));
   expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "More" }));
@@ -128,7 +128,7 @@ test("pediatric footer retains Kitchen and working translation without acquiring
   const f = fixture("pages/lifestyle/MyPerfectBeginningCreateMealPage.tsx");
   render(f.element());
   expect(screen.getByRole("button", { name: "Walk Through Kitchen" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Add to Macros" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Log Macros" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   fireEvent.click(screen.getByRole("button", { name: "Translate" }));
   expect(f.handlers.onUpdateRecipe).toHaveBeenCalledWith(expect.objectContaining({ recipeName: "Translated", instructions: ["Step"] }));
@@ -137,7 +137,7 @@ test("pediatric footer retains Kitchen and working translation without acquiring
 test("builder macro uncertainty guard survives shared composition", () => {
   const f = fixture("components/MealCard.tsx", { builderSnapshot: { uncertainFields: ["protein"] } });
   render(f.element());
-  expect(screen.queryByRole("button", { name: "Add to Macros" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Log Macros" })).not.toBeInTheDocument();
   expect(screen.getByText("Review incomplete nutrition before logging.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Add to Plan" })).toBeInTheDocument();
 });

@@ -1,4 +1,5 @@
 // 🔒 LOCKDOWN PROTECTED: Macro logging system - DO NOT MODIFY
+import { LogMacrosLabel } from "@/components/LogMacrosLabel";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Loader2, Plus } from "lucide-react";
 import { buildMacroLogEntryFromMeal } from "@/utils/macros";
@@ -131,7 +132,7 @@ export default function LogToMacrosButton(p: Props) {
         {status === "loading" && <Loader2 className="h-4 w-4 animate-spin" />}
         {status === "success" && <Check className="h-4 w-4" />}
         {status === "idle" && <Plus className="h-4 w-4" />}
-        <span>{status === "idle" ? "Log to Macros" : status === "loading" ? "Logging…" : status === "success" ? "Logged ✓" : "Retry"}</span>
+        <span>{status === "idle" ? <LogMacrosLabel /> : status === "loading" ? "Logging…" : status === "success" ? "Logged ✓" : "Retry"}</span>
       </button>
       {status === "error" && <p className="text-xs text-rose-200/90 mt-1">{errorMsg}</p>}
       {status === "success" && <p className="text-xs text-emerald-200/90 mt-1">Added to today's macros.</p>}

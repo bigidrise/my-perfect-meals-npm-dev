@@ -32,6 +32,68 @@ export function restaurantCuisineNote(context: Omit<RestaurantCuisineContext, "n
   return null;
 }
 
+const SPANISH_CUISINE_LABELS: Record<string, string> = {
+  "american": "estadounidense",
+  "soul food": "afroamericana (Soul Food)",
+  "mexican": "mexicana",
+  "italian": "italiana",
+  "indian": "india",
+  "chinese": "china",
+  "chinese-american": "chino-estadounidense",
+  "japanese": "japonesa",
+  "mediterranean": "mediterránea",
+  "thai": "tailandesa",
+  "korean": "coreana",
+  "middle eastern": "de Oriente Medio",
+  "greek": "griega",
+  "french": "francesa",
+  "caribbean": "caribeña",
+  "vietnamese": "vietnamita",
+  "ethiopian": "etíope",
+  "fast food burger": "hamburguesería de comida rápida",
+  "fast casual mexican": "comida mexicana informal",
+  "fast food mexican": "comida rápida mexicana",
+  "fast food chicken": "comida rápida especializada en pollo",
+  "fast casual american": "comida estadounidense informal",
+  "burger": "hamburguesería",
+  "sandwich sub": "sandwichería",
+  "cafe coffee shop": "cafetería",
+  "bbq american smokehouse": "barbacoa estadounidense",
+  "american casual": "comida estadounidense informal",
+  "buffet style dining": "bufé",
+  "buffet": "bufé",
+};
+
+export function localizedRestaurantCuisineNote(
+  context: Omit<RestaurantCuisineContext, "note">,
+  language: string,
+): string | null {
+  if (language.split("-")[0].toLowerCase() !== "es") {
+    return restaurantCuisineNote(context);
+  }
+
+  const { saved, explicit, observed } = context;
+
+  const label = (value: string) =>
+    Object.prototype.hasOwnProperty.call(SPANISH_CUISINE_LABELS, value)
+      ? SPANISH_CUISINE_LABELS[value]
+      : value;
+
+  if (explicit && observed && explicit !== observed) {
+    return `Solicitaste cocina ${label(explicit)}, pero este restaurante está clasificado como ${label(observed)}. No podemos confirmar que haya platos que coincidan con tu solicitud. Elige otro restaurante o cambia el tipo de cocina para esta solicitud. Tu perfil no se ha modificado.`;
+  }
+
+  if (!explicit && saved && observed && saved !== observed) {
+    return `Tu preferencia culinaria guardada es ${label(saved)}. Este restaurante está clasificado como ${label(observed)}, por lo que las recomendaciones respetan su menú en lugar de inventar platos de cocina ${label(saved)}. Puedes elegir otro restaurante o solicitar un tipo de cocina diferente.`;
+  }
+
+  if (!observed) {
+    return "No se pudo verificar el tipo de cocina de este restaurante. Las sugerencias son ideas no verificadas, no una confirmación de su menú actual. Confirma la disponibilidad y los ingredientes con el establecimiento.";
+  }
+
+  return null;
+}
+
 export function restaurantCuisinePrompt(context?: RestaurantCuisineContext): string {
   if (!context) return "";
   return [

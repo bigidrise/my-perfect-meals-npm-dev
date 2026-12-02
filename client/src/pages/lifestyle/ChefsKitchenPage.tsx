@@ -1,3 +1,4 @@
+import { LogMacrosLabel } from "@/components/LogMacrosLabel";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -1080,7 +1081,7 @@ export default function ChefsKitchenPage() {
                       }}
                       className="w-full py-3 rounded-xl bg-gradient-to-r from-zinc-900 via-zinc-800 to-black hover:from-zinc-800 hover:via-zinc-700 hover:to-zinc-900 text-white font-semibold text-sm transition border border-white/30"
                     >
-                      Add to Macros
+                      <LogMacrosLabel />
                     </button></MealCardAction>
 
                     <div className="grid grid-cols-2 gap-2">

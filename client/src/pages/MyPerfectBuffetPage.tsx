@@ -320,7 +320,7 @@ export default function MyPerfectBuffetPage() {
               ))}
 
               <p className="text-center text-[10px] text-white/40 px-4 leading-relaxed pb-2">
-                Tap "Log to Macros" on the plate you actually ate.
+                {translatePageTitle('Tap "Log Macros" on the plate you actually ate.')}
               </p>
             </motion.div>
           )}
