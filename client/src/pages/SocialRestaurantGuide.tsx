@@ -430,13 +430,15 @@ export default function RestaurantGuidePage() {
     })),
     [generatedMeals],
   );
+  const { user } = useAuth();
   const [initialImageGeneration, setInitialImageGeneration] = useState(false);
   const { imageMap: chefFlowImages, failedSet: chefFlowFailed } = useChefFlowImages(
-    chefFlowMeals, "restaurant", { initialGeneration: initialImageGeneration },
+    chefFlowMeals,
+    "restaurant",
+    { restaurantImageOptimization: true, ownerId: user?.id, initialGeneration: initialImageGeneration },
   );
 
   const { toast } = useToast();
-  const { user } = useAuth();
   const currentCuisineContext: RestaurantResultContext = {
     owner: user?.id || "",
     saved: normalizeRestaurantCuisine(user?.cuisinePreference),
