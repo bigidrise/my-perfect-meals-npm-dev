@@ -273,6 +273,7 @@
     "micromatch": {
       "picomatch": "^2.3.2"
     },
-    "websocket-driver": "0.7.5"
+    "websocket-driver": "0.8.3",
+    "cross-spawn": "7.1.2"
   }
 }
