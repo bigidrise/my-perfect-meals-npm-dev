@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import {
@@ -45,6 +46,7 @@ interface AcademyStatus {
 }
 
 export default function AcademyHome() {
+  const { t: translateHeading } = useHeadingCopy();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const [status, setStatus] = useState<AcademyStatus | null>(null);
@@ -201,7 +203,7 @@ export default function AcademyHome() {
       >
         <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
           <AcademyBackButton onClick={() => setLocation("/more")} />
-          <h1 className="text-base font-bold text-white">My Perfect Meals Academy</h1>
+          <h1 className="text-base font-bold text-white">{translateHeading("My Perfect Meals Academy")}</h1>
         </div>
       </div>
 
@@ -223,7 +225,7 @@ export default function AcademyHome() {
           </div>
           <div>
             <h2 className="text-2xl font-bold text-white leading-tight">
-              My Perfect Meals Academy
+              {translateHeading("My Perfect Meals Academy")}
             </h2>
             <p className="text-orange-400 text-sm font-medium mt-1">
               Learn. Practice. Certify.
@@ -249,7 +251,7 @@ export default function AcademyHome() {
                   Learn
                 </p>
                 <h3 className="text-base font-bold text-white">
-                  Platform Mastery
+                  {translateHeading("Platform Mastery")}
                 </h3>
                 <p className="text-xs text-white/50 mt-1">
                   Open to everyone · Learning Mode does not issue a certificate
@@ -366,7 +368,7 @@ export default function AcademyHome() {
               Become Certified
             </p>
             <h3 className="text-base font-bold text-white">
-              Certification Path
+              {translateHeading("Certification Path")}
             </h3>
             <p className="text-xs text-white/50 mt-1">
               For coaches, trainers, healthcare professionals, and partners

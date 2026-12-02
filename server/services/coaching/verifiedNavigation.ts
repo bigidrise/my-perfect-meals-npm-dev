@@ -1,3 +1,6 @@
+import { COACH_NAVIGATION_START_SPANISH } from "../../../shared/coaching/navigationGuidance";
+import { resolveRequestLanguagePreference } from "../../utils/languageInstruction";
+import { COACH_DESTINATION_SPANISH } from "../../../shared/coaching/navigationSpanish";
 import { type CoachDestinationId } from "../../../shared/coaching/navigation";
 import { COACH_NAVIGATION_GUIDANCE, DIABETIC_BUILDER_EXPLANATION, verifiedNavigationText as releasedNavigationText } from "../../../shared/coaching/navigationGuidance";
 import type { ConciergeGoal } from "../../../shared/coaching/schemas";
@@ -28,8 +31,11 @@ export function namedFeatureSelection(message: string): CoachDestinationId | und
 }
 
 /** Reviewed directions only. Does not emit an action or pending consent. */
-export function verifiedFeatureDirections(id: CoachDestinationId): string {
-  if (id === "meal_builders") return verifiedNavigationText(id);
+export function verifiedFeatureDirections(id: CoachDestinationId, preferredLanguage?: string): string {
+  if (resolveRequestLanguagePreference(preferredLanguage) === "es") {
+    return verifiedNavigationText(id, true, preferredLanguage);
+  }
+  if (id === "meal_builders") return verifiedNavigationText(id, true, preferredLanguage);
   if (id === "fridge_rescue") {
     return "Go to Lifestyle → Fridge Rescue, enter the ingredients you have, then generate a meal.";
   }
@@ -67,6 +73,8 @@ export function navigationDestinationQuestion(message: string): CoachDestination
 
 /** Whole consent binds only a fresh, server-loaded offer, never a guessed target. */
 export function acceptsPendingFeature(message: string): boolean {
+  const spanishConsent = /^(?:sí|sí,? por favor|claro|de acuerdo|adelante|ábrelo|ábrela|llévame allí)[.!¡!]*$/iu;
+  if (spanishConsent.test(message.trim().replace(/^¡/u, ""))) return true;
   return /^(?:yes(?: please)?|yeah|yep|sure(?: thing)?|certainly|absolutely|ok(?:ay)?|please do|go ahead|(?:please )?(?:open|use|launch) (?:it|that)|let['’]s do (?:it|that)|(?:(?:ok(?:ay)?|yes|sure),?\s+)?(?:please\s+)?take me there)[.!?]*$/iu.test(message.trim());
 }
 
@@ -86,7 +94,65 @@ export function verifiedDiabeticBuilderExplanation(message: string): string | un
 }
 
 /** Development guidance only; routes, consent and eligibility are unchanged. */
-export function verifiedNavigationText(id: CoachDestinationId, includeStartingSteps = true): string {
+export function verifiedNavigationText(id: CoachDestinationId, includeStartingSteps = true, preferredLanguage?: string): string {
+  if (resolveRequestLanguagePreference(preferredLanguage) === "es") {
+    const label = COACH_DESTINATION_SPANISH[id];
+
+    if (id === "recipe_maker" || id === "medical_sources") {
+      return includeStartingSteps
+        ? `Abre el panel principal y selecciona ${label}.`
+        : "Usa el botón para abrir el panel principal.";
+    }
+
+    const sections: Record<string, string> = {
+      "Shopping List": "Lista de Compras",
+      "Grocery Store Coach": "Coach de Supermercado",
+      "Find a Product": "Buscar producto",
+      "Build a Meal": "Crear comida",
+      "Lifestyle": "Estilo de Vida",
+      "Cravings": "Antojos",
+      "Beverages": "Bebidas",
+      "Away From Home": "Comidas Fuera de Casa",
+      "Dashboard": "Inicio",
+      "More": "Más",
+      "My Perfect Pets": "Mis Mascotas Perfectas",
+      "Dogs": "Perros",
+      "Cats": "Gatos",
+      "Organization Hub": "Organización empresarial",
+      "Spirit & Wine Pairing Hub": "Centro de maridajes de licores y vinos",
+    };
+
+    const path = COACH_NAVIGATION_GUIDANCE[id].entry
+      .split(" → ")
+      .map((part, index, parts) =>
+        sections[part] ?? (index === parts.length - 1 ? label : part))
+      .join(" → ");
+
+    const buttonLabel = id === "grocery_find_product" || id === "grocery_create_meal"
+      ? "Coach de Supermercado"
+      : label;
+
+    const entry = includeStartingSteps
+      ? `Encontrarás esta opción en ${path}.`
+      : `Usa el botón para abrir ${buttonLabel}.`;
+
+    if (id === "meal_builders") {
+      return entry + " Selecciona el constructor disponible en tu cuenta." +
+        (process.env.NODE_ENV === "development"
+          ? " Mira el video tutorial en la parte superior del constructor y sigue los pasos para crear tus comidas."
+          : "");
+    }
+
+    if (id === "fridge_rescue" && includeStartingSteps && process.env.NODE_ENV === "development") {
+      return entry + " Introduce los ingredientes que ya tienes y sigue los pasos de la página para crear una comida.";
+    }
+
+    const startingSteps = COACH_NAVIGATION_START_SPANISH[id];
+    return includeStartingSteps && process.env.NODE_ENV === "development" && startingSteps
+      ? `${entry} ${startingSteps}`
+      : entry;
+  }
+
   const entry = releasedNavigationText(id, includeStartingSteps);
   if (process.env.NODE_ENV !== "development") return entry;
   if (id === "meal_builders") {
@@ -97,5 +163,8 @@ export function verifiedNavigationText(id: CoachDestinationId, includeStartingSt
   if (id === "fridge_rescue" && includeStartingSteps) {
     return `${entry} Enter the ingredients you already have, then follow the page's steps to create a meal.`;
   }
-  return entry;
+  const startingSteps = COACH_NAVIGATION_GUIDANCE[id].start;
+  return includeStartingSteps && startingSteps
+    ? `${entry} ${startingSteps}`
+    : entry;
 }

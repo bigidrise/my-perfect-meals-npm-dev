@@ -176,3 +176,31 @@ test("success replaces stale bootstrap data even when the subsequent refresh fai
   expect(client.getQueryData<any>(["/api/coach/bootstrap"]).conversationId).toBeNull();
   expect(client.getQueryData<any>(["/api/coach/bootstrap"]).messages).toEqual([]);
 });
+
+test("successful conversation clearing restores the Ask Chef welcome", async () => {
+  await renderConversation();
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
+
+  mockAPI.mockImplementation(async (_path, options) =>
+    options?.method === "DELETE" ? { success: true } : empty);
+
+  await openDialog();
+  await clickConfirm();
+
+  expect(host.textContent).not.toContain(privateText);
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).not.toBeNull();
+  expect(host.textContent).toContain("your personal platform concierge");
+  expect(deletes()).toHaveLength(1);
+  expect(mockAPI.mock.calls.some(([path]) => path === "/api/coach/message")).toBe(false);
+});
+
+test("unconfirmed conversation clearing does not restore the Ask Chef welcome", async () => {
+  await renderConversation();
+  mockAPI.mockResolvedValueOnce({});
+
+  await openDialog();
+  await clickConfirm();
+
+  expect(host.textContent).toContain(privateText);
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
+});

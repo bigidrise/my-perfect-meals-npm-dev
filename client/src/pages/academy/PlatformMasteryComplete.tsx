@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
@@ -29,6 +30,7 @@ function getBadgeTier(score: number): { label: string; color: string; border: st
 }
 
 export default function PlatformMasteryComplete() {
+  const { t: translateHeading } = useHeadingCopy();
   const [, setLocation] = useLocation();
   const [cert, setCert] = useState<CertData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -130,7 +132,7 @@ export default function PlatformMasteryComplete() {
       >
         <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
           <AcademyBackButton onClick={() => setLocation("/academy/platform-mastery")} />
-           <h1 className="text-base font-bold text-white">Platform Mastery Complete</h1>
+           <h1 className="text-base font-bold text-white">{translateHeading("Platform Mastery Complete")}</h1>
         </div>
       </div>
 
@@ -149,7 +151,7 @@ export default function PlatformMasteryComplete() {
             <Award className="h-12 w-12 text-emerald-400" />
           </div>
           <div className="text-center space-y-1">
-             <h2 className="text-2xl font-black text-white">Phase 1 Complete</h2>
+             <h2 className="text-2xl font-black text-white">{translateHeading("Phase 1 Complete")}</h2>
              <p className="text-sm text-emerald-400 font-semibold">Platform Mastery</p>
           </div>
         </motion.div>

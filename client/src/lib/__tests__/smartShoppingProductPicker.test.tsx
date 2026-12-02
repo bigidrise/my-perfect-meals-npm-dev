@@ -8,7 +8,7 @@ import { post } from "@/lib/api";
 import ShoppingProductPicker from "@/components/shopping/ShoppingProductPicker";
 import SmartShoppingProductChoice from "@/components/shopping/SmartShoppingProductChoice";
 import { BetterAlternativesSection } from "@/components/biometrics/IngredientIntelligenceSheet";
-import { parseShoppingProductReference } from "@shared/shoppingProductSelection";
+import { parseShoppingProductReference, parseShoppingProductSelection } from "@shared/shoppingProductSelection";
 import * as actionsGate from "@/lib/shoppingProductActionsGate";
 import type { ShoppingIngredientRequest, ShoppingProductReference, ShoppingProductSelection } from "@shared/shoppingProductSelection";
 
@@ -19,7 +19,11 @@ jest.mock("@/components/shopping/RecommendedProductActions", () => ({
   default: jest.fn(({ label }) => <button>{label || "Coach Save recommendation"}</button>),
 }));
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key === "common.cancel" ? "Cancel" : key === "common.tryAgain" ? "Try again" : key }),
+  useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => {
+    const text = key === "common.cancel" ? "Cancel" : key === "common.tryAgain" ? "Try again" : key;
+    return text.replace(/\{\{(\w+)\}\}/g, (match, name) =>
+      options?.[name] === undefined ? match : String(options[name]));
+  } }),
 }));
 jest.mock("@/components/ui/universal-modal", () => ({
   PickerModal: ({ open, title, description, children, footer }: any) => open
@@ -119,6 +123,22 @@ function makeShoppingReference(
     },
   });
 }
+
+test("review-only intent cannot carry impossible source nutrition or be promoted into a verified selection", () => {
+  const reference = makeShoppingReference();
+  expect(reference.product.assessment.status).toBe("review_required");
+  expect(() => parseShoppingProductSelection(reference)).toThrow(/complete evidence-supported/);
+  const bad = { kind: "nutrition", target: "carbs_g_per_100g", statement: "166.67 g per 100g",
+    measurement: { value: 166.67, unit: "g", basis: "per_100g" }, provenance: reference.product.evidence[0].provenance };
+  expect(() => parseShoppingProductReference({
+    ...reference, product: { ...reference.product, evidence: [...reference.product.evidence, bad] },
+  })).toThrow(/plausibility/);
+  const snapshot = JSON.parse(reference.product.sourcePayloadJson ?? "{}");
+  snapshot.facts = [{ ...bad, nutritionMeasurement: bad.measurement }];
+  expect(() => parseShoppingProductReference({
+    ...reference, product: { ...reference.product, sourcePayloadJson: JSON.stringify(snapshot) },
+  })).toThrow(/plausibility/);
+});
 
 function referenceResponse(options: {
   reference?: ShoppingProductReference;
@@ -301,14 +321,14 @@ test("Primal Kitchen Avocado Oil can never select a buffalo sauce catalog record
   expect(screen.queryByText(/Review the actual catalog product/)).not.toBeInTheDocument();
 });
 
-test("Shopping availability uses gold text and a larger matching pin without changing its wording or green reasons", async () => {
+test("Shopping availability uses gold text and a larger matching pin without changing its wording or visible reasons", async () => {
   const response = sharedResponse();
   (post as jest.Mock).mockResolvedValue(response);
   renderPicker({ open: true, ingredient: { originalName: "olive oil", requirements: [] } });
   const availability = await screen.findByText(response.recommendations[0].targetCriteria);
   expect(availability.closest("p")).toHaveClass("font-medium", "text-[#FACC15]");
   expect(availability.closest("p")!.querySelector("svg")).toHaveClass("h-3.5", "w-3.5", "text-[#FACC15]");
-  expect(screen.getByText(response.recommendations[0].whyBetter[0]).closest("span.inline-flex")).toHaveClass("text-emerald-300");
+  expect(screen.getByText(response.recommendations[0].whyBetter[0]).closest("p")).toHaveClass("text-sm", "leading-snug");
 });
 
 test.each(["different exact product", "known conflict", "unverified catalog identity"])(
@@ -938,7 +958,7 @@ test("catalog fallback reuses Product Scan cards without exposing raw catalog fa
   expect(post).toHaveBeenCalledTimes(1);
 });
 
-test("catalog fallback preserves supplied recommendation reasons in Product Scan's green pills", async () => {
+test("catalog fallback preserves supplied recommendation reasons in the simplified presentation", async () => {
   (post as jest.Mock).mockResolvedValue({
     catalogMatches: [{
       ...supported,
@@ -951,7 +971,7 @@ test("catalog fallback preserves supplied recommendation reasons in Product Scan
   renderPicker({ open: true });
   const card = await screen.findByTestId("catalog-choice-milk-a");
   const reason = within(card).getByText("Existing supported recommendation reason");
-  expect(reason.closest("span.inline-flex")).toHaveClass("text-emerald-300", "rounded-full");
+  expect(reason.closest("p")).toHaveClass("text-sm", "leading-snug");
   expect(within(card).getByText(/Existing availability guidance/)).toBeInTheDocument();
   expect(within(card).queryByText(/Ingredients:|Catalog serving:/)).not.toBeInTheDocument();
 });

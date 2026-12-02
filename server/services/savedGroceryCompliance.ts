@@ -313,7 +313,7 @@ export function filterSavedGroceriesForCompliance(
       }
     }
 
-    if (!exclusionReason && envelope.personalAntiInflammatorySupport) {
+    if (!exclusionReason && (envelope.antiInflammatoryAuthorityActive ?? envelope.personalAntiInflammatorySupport)) {
       const findings = optionalAntiInflammatoryViolations({ ingredients: item.ingredients }, true);
       if (findings.length) {
         exclusionReason = `Optional Anti-Inflammatory support: ${findings.join("; ")}`;

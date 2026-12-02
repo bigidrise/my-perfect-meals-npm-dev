@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 /**
  * My Perfect Buffet
@@ -43,7 +44,8 @@ export default function MyPerfectBuffetPage() {
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
   const { user } = useAuth();
-  usePageTitle("My Perfect Buffet");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("My Perfect Buffet", { defaultValue: "My Perfect Buffet" }));
 
   const [foodsDescription, setFoodsDescription] = useState("");
   const [categories, setCategories] = useState<Record<string, string>>({});

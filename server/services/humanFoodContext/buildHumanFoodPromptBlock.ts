@@ -102,9 +102,9 @@ export function buildHumanFoodPromptBlock(
     "- Clinical adaptation may change ingredients, amounts, and technique, but must not silently erase the requested cuisine or named dish identity.",
   ].filter(Boolean);
 
-  if (context.safety.personalAntiInflammatorySupport) {
+  if (context.safety.antiInflammatoryAuthorityActive ?? context.safety.personalAntiInflammatorySupport) {
     lines.push(
-      "OPTIONAL ANTI-INFLAMMATORY SUPPORT: Apply the existing ingredient guidance only inside the member's primary program, clinical, allergy and dietary constraints. Never change the primary program or prescribe new macro targets. Every substitution must pass the same final safety checks.",
+      "ACTIVE ANTI-INFLAMMATORY NUTRITION GUIDANCE: Apply the existing ingredient guidance only inside the member's primary program, clinical, allergy and dietary constraints. Never change the primary program or prescribe new macro targets. Every substitution must pass the same final safety checks.",
       buildAntiInflammatoryPrompt(""),
     );
   }

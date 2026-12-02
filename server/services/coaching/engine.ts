@@ -1329,7 +1329,7 @@ export class StructuredCoachingEngine {
       const conversationId = await resolveConversation(
         request.conversationId, subject, specialization
       );
-      const safeResponse = buildSafetyResponse(safety);
+      const safeResponse = buildSafetyResponse(safety, (req as any).authUser?.preferredLanguage);
       const { assistantMessageId } = await persistTurn(
         conversationId, subject, userMessage,
         safeResponse as CoachResponse,
@@ -1471,7 +1471,7 @@ export class StructuredCoachingEngine {
         class: "escalate",
         reason: validatedReasoning.redFlagReason ?? "reasoning_red_flag",
         suggestedResponse: validatedReasoning.redFlagReason,
-      });
+      }, (req as any).authUser?.preferredLanguage);
       const { assistantMessageId } = await persistTurn(
         conversationId, subject, userMessage,
         safeResponse as CoachResponse,
@@ -1535,7 +1535,7 @@ export class CoachingEngine {
     };
     let response: CoachResponse;
     if (safety.triggered) {
-      response = buildSafetyResponse(safety) as CoachResponse;
+      response = buildSafetyResponse(safety, (req as any).authUser?.preferredLanguage) as CoachResponse;
     } else {
       const { history, rollingContext } = await loadConversationHistory(
         conversationId, subject.ownerId, request.specialization,

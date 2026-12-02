@@ -30,6 +30,22 @@ export const ingredientAnalysisLabelsSpanish: Record<string, string> = {
   "Kosher": "Kosher",
   "Low-FODMAP": "Baja en FODMAP",
   "Recent blood glucose logs": "Registros recientes de glucosa en sangre",
+  "Liver support": "Apoyo hepático",
+  "Food classifications:": "Clasificación de alimentos:",
+  "Menopause support": "Apoyo para la menopausia",
+  "Perimenopause support": "Apoyo para la perimenopausia",
+  "Metabolic Recovery": "Recuperación metabólica",
+  "Competition Preparation": "Preparación para competencias",
+  "Alpha-gal support": "Apoyo para el síndrome de alfa-gal",
+  "Pregnancy support": "Apoyo durante el embarazo",
+  "Fiber-Rich Foods": "Alimentos ricos en fibra",
+  "Plant Variety": "Variedad de alimentos vegetales",
+  "Fermented Foods": "Alimentos fermentados",
+  "Omega-3 Food Sources": "Fuentes alimentarias de omega-3",
+  "Protein-Rich Foods": "Alimentos ricos en proteína",
+  "Iron-Rich Foods": "Alimentos ricos en hierro",
+  "Calcium-Rich Foods": "Alimentos ricos en calcio",
+  "Magnesium-Rich Foods": "Alimentos ricos en magnesio",
 };
 
 export const isBuiltInAnalysisLabel = (text: string) =>

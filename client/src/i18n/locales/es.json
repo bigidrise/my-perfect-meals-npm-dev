@@ -1,4 +1,10 @@
 {
+  "petTerminology": {
+    "sex": {
+      "male": "Macho",
+      "female": "Hembra"
+    }
+  },
   "measurementPreferences": {
     "title": "Preferencias de medidas",
     "country": "País",
@@ -242,14 +248,14 @@
     "metabolicHubBack": "Centro Metabólico",
     "academy": "Academia",
     "businessCenter": "Centro de negocios",
-    "creatorBrandStudio": "Creator & Brand Studio",
+    "creatorBrandStudio": "Estudio de creadores y marcas",
     "foundingPartnerProgram": "Programa de socios fundadores",
     "generalNutritionBuilder": "Constructor de nutrición general",
     "healthcarePartnerships": "Asociaciones de salud y clínicas",
     "howPartnershipsWork": "Cómo funcionan las asociaciones",
     "industryPartnerships": "Asociaciones industriales",
-    "myPerfectBeginning": "My Perfect Beginnings",
-    "myPerfectPets": "My Perfect Pets",
+    "myPerfectBeginning": "Mis Comienzos Perfectos",
+    "myPerfectPets": "Mis Mascotas Perfectas",
     "organizationDashboard": "Panel de la organización",
     "organizationSuccessCenter": "Centro de éxito de la organización",
     "partnerCenter": "Centro de socios",
@@ -259,7 +265,7 @@
     "partnerRevenueCenter": "Centro de socios e ingresos",
     "physicianWelcome": "Bienvenida al médico",
     "proLaunchpad": "Panel de control profesional",
-    "procareCertified": "ProCare Certified",
+    "procareCertified": "Certificación ProCare",
     "procareTraining": "Capacitación de ProCare",
     "procareWelcome": "Bienvenida a ProCare",
     "promotions": "Promociones",
@@ -482,6 +488,10 @@
     "generationFailed": "Generación Fallida"
   },
   "savedMeals": {
+    "recipeCount_one": "{{count}} receta",
+    "recipeCount_other": "{{count}} recetas",
+    "preparationGuide": "Guía de preparación",
+    "translating": "Traduciendo…",
     "pageTitle": "Comidas Guardadas",
     "noMeals": "Aún no hay comidas guardadas",
     "noMealsHint": "Toca el ícono de corazón en cualquier comida para guardarla aquí.",
@@ -714,6 +724,11 @@
     "checkoutErrorDesc": "Error al iniciar el pago. Por favor intenta de nuevo."
   },
   "onboarding": {
+    "thyroidGuidanceRich": "Esto activa una orientación alimentaria antiinflamatoria, centrada en el selenio, diseñada para complementar el bienestar tiroideo. <0>No constituye un diagnóstico médico</0> ni un plan de tratamiento, y <1>no sustituye la atención de tu médico o endocrinólogo</1>. Sigue siempre primero las recomendaciones de tu profesional de salud.",
+    "hormoneGuidanceRich": "Activa la generación de comidas de apoyo hormonal: grasas saludables, proteínas ricas en zinc, un mínimo de alimentos procesados y sin azúcares refinados ni aceites de semillas. <0>No es un protocolo médico</0> y <1>no sustituye la atención de tu médico</1>.",
+    "oncologyGuidanceRich": "Al seleccionar esta opción, se activa orientación nutricional general para apoyar a quienes reciben tratamiento contra el cáncer, por ejemplo, para manejar el apetito, las náuseas y las necesidades energéticas. <0>No es un diagnóstico</0> ni un plan de tratamiento, y <1>no sustituye la atención médica de tu equipo oncológico</1>. Sigue siempre primero las indicaciones de tu médico.",
+    "trialAccessDateRich": "Tienes acceso completo a todas las funciones de MPM hasta el <0>{{date}}</0>. No necesitas una tarjeta de crédito para comenzar.",
+    "trialAccessDaysRich": "Tienes acceso completo a todas las funciones de MPM durante <0>los próximos {{days}} días</0>. No necesitas una tarjeta de crédito para comenzar.",
     "goal": "¿Cuál es tu objetivo principal?",
     "goalSub": "Personalizaremos tu plan en torno a esto",
     "loseWeight": "Perder Peso",
@@ -1030,7 +1045,14 @@
     "foodsToAvoidDescription": "Alimentos o categorías que nunca quieres incluir en tus comidas. No necesitas un PIN: esta es una preferencia, no una configuración de seguridad médica.",
     "avoidedFoodPlaceholder": "Escribe un alimento específico...",
     "addAvoidedFood": "Agregar",
-    "avoidedFoodCategories": {"vegetables": "Verduras", "mushrooms": "Hongos", "onions": "Cebollas", "seafood": "Pescados y mariscos", "pork": "Cerdo", "red meat": "Carne roja"},
+    "avoidedFoodCategories": {
+      "vegetables": "Verduras",
+      "mushrooms": "Hongos",
+      "onions": "Cebollas",
+      "seafood": "Pescados y mariscos",
+      "pork": "Cerdo",
+      "red meat": "Carne roja"
+    },
     "specialtyHealthProtocol": "Protocolo de salud especializado",
     "oncologyManagedTitle": "Protocolo de cáncer / oncología — Administrado por tu equipo médico",
     "oncologyPreviouslyManagedTitle": "Protocolo de cáncer / oncología — Configurado anteriormente por tu equipo médico",
@@ -1049,7 +1071,22 @@
     "labActivatedGuidance": "Puedes desactivar Cardíaco / Enfermedad cardíaca aquí y guardar tu perfil sin modificar tus resultados de laboratorio. Esto detiene la orientación nutricional cardíaca, salvo que tu médico controle el protocolo. Los demás protocolos activados por resultados de laboratorio se administran desde Biométricas.",
     "clinicalReviewRequired": "Se requiere revisión del protocolo clínico",
     "clinicalReviewNotice": "Tu configuración clínica incluye indicaciones médicas o asignaciones clínicas anteriores. Comunícate con tu equipo médico para revisarlas antes de realizar cambios.",
-    "clinicalConditionLabels": {"renal": "Enfermedad renal", "cardiac": "Enfermedad cardíaca", "liver-disease": "Enfermedad hepática", "liver-support": "Apoyo hepático", "oncology-support": "Apoyo para cáncer / oncología", "thyroid-support": "Apoyo para la tiroides", "hashimotos": "Hashimoto", "hypothyroid": "Hipotiroidismo", "hyperthyroid": "Hipertiroidismo", "hormone-optimization": "Optimización hormonal", "menopause": "Menopausia", "perimenopause": "Perimenopausia", "metabolic-recovery": "Recuperación metabólica", "pregnancy-support": "🩷 My Perfect Pregnancy"},
+    "clinicalConditionLabels": {
+      "renal": "Enfermedad renal",
+      "cardiac": "Enfermedad cardíaca",
+      "liver-disease": "Enfermedad hepática",
+      "liver-support": "Apoyo hepático",
+      "oncology-support": "Apoyo para cáncer / oncología",
+      "thyroid-support": "Apoyo para la tiroides",
+      "hashimotos": "Hashimoto",
+      "hypothyroid": "Hipotiroidismo",
+      "hyperthyroid": "Hipertiroidismo",
+      "hormone-optimization": "Optimización hormonal",
+      "menopause": "Menopausia",
+      "perimenopause": "Perimenopausia",
+      "metabolic-recovery": "Recuperación metabólica",
+      "pregnancy-support": "🩷 My Perfect Pregnancy"
+    },
     "comingSoonClinicalSuffix": " — Próximamente (Clínico)",
     "comingSoonClinical": "Próximamente (Clínico)",
     "nutritionalGuidanceOnly": "Solo orientación nutricional",
@@ -1883,6 +1920,21 @@
   },
   "procare": {
     "bridge": {
+      "defineGoals": "Defina sus objetivos y preferencias alimentarias",
+      "exploreTools": "Explore los creadores de comidas y las herramientas",
+      "experienceAsClient": "Experimente la aplicación tal como lo harán sus clientes",
+      "personalExperienceQuote": "\"No puede guiar a alguien con confianza a través de una experiencia que usted mismo no ha vivido.\"",
+      "experienceCompleteTitle": "Ya ha experimentado My Perfect Meals como usuario",
+      "experienceCompleteDesc": "Ahora comprende lo que experimentarán sus clientes. A continuación, aprenderá a utilizar cada función de manera profesional para poder orientarlos con confianza.",
+      "majorFeatures": "Todas las funciones principales de la plataforma",
+      "clientPersonalization": "Cómo personalizar la nutrición para cada cliente",
+      "responsibleAI": "Cómo utilizar la IA de manera responsable",
+      "clientSetup": "Incorporación y configuración de clientes",
+      "mealBoardsTracking": "Tableros de comidas y seguimiento del progreso",
+      "personalProfileComplete": "Perfil personal completado",
+      "phase1Complete": "Fase 1 completada",
+      "affiliateBusinessSuite": "Programa de afiliados y Business Suite",
+      "clientRetention": "Retención de clientes y mejores prácticas",
       "step1Badge": "Paso 1 de 3",
       "step1Title": "Cree su cuenta ProCare",
       "step1Desc": "Configure su cuenta profesional para acceder a las herramientas de ProCare y a la gestión de clientes.",
@@ -1965,7 +2017,43 @@
     },
     "welcome": {
       "back": "Atrás",
-      "beginJourney": "Comience su viaje"
+      "beginJourney": "Comience su viaje",
+      "chefAlt": "Chef",
+      "title": "Bienvenido a My Perfect Meals Professional",
+      "accountReady": {
+        "trainer": "Su cuenta de entrenador está lista.",
+        "physician": "Su cuenta de médico está lista.",
+        "professional": "Su cuenta profesional está lista."
+      },
+      "introduction": "Antes de comenzar a trabajar con clientes, cada profesional completa un proceso de incorporación de tres pasos.",
+      "profileComplete": "Su perfil personal ya está completo — continuando con la certificación",
+      "journeyHeading": "Su trayectoria profesional",
+      "steps": {
+        "experience": {
+          "title": "Experimente My Perfect Meals como usuario",
+          "description": "Complete su perfil personal y genere su primer plan de nutrición. Comprenderá exactamente lo que experimentan sus clientes antes de comenzar a orientarlos."
+        },
+        "fundamentals": {
+          "title": "Certificación profesional — Fase 1: Fundamentos de la plataforma",
+          "description": "Domine todas las funciones de la plataforma. Aprenda a personalizar la nutrición, utilizar la IA de manera responsable, incorporar clientes y ahorrar tiempo mediante la automatización."
+        },
+        "business": {
+          "title": "Certificación profesional — Fase 2: Negocios y éxito con ProCare",
+          "description": "Aprenda a gestionar clientes, utilizar el Studio, generar ingresos recurrentes, administrar cuestionarios y hacer crecer su práctica profesional con ProCare."
+        }
+      },
+      "certificationHeading": "Por qué cada profesional comienza con la certificación",
+      "benefits": {
+        "features": "Conozca todas las funciones de la plataforma",
+        "personalization": "Aprenda a personalizar la nutrición para cada cliente",
+        "responsibleAI": "Aprenda a utilizar la IA de manera responsable y eficaz",
+        "clientOnboarding": "Aprenda a incorporar clientes de manera eficiente",
+        "automation": "Aprenda a ahorrar tiempo mediante la automatización",
+        "revenue": "Aprenda a generar y aumentar los ingresos recurrentes",
+        "studio": "Aprenda a utilizar el Studio y Business Suite",
+        "clientQuestions": "Aprenda a responder con confianza las preguntas de sus clientes"
+      },
+      "closingStatement": "\"Cada profesional de My Perfect Meals completa esta certificación antes de ingresar al Studio. Los profesionales que la completan tienen más confianza, obtienen mejores resultados para sus clientes y hacen crecer sus negocios más rápidamente.\""
     },
     "training": {
       "back": "Atrás",
@@ -3843,6 +3931,99 @@
     "back": "Atrás",
     "next": "Siguiente"
   },
+  "allergenNames": {
+    "shellfish": "Mariscos",
+    "fish": "Pescado",
+    "dairy": "Productos lácteos",
+    "milk": "Leche",
+    "lactoseIntolerance": "Intolerancia a la lactosa",
+    "lactose": "Lactosa",
+    "eggs": "Huevos",
+    "egg": "Huevo",
+    "peanuts": "Cacahuetes (maní)",
+    "peanut": "Cacahuete (maní)",
+    "treeNuts": "Frutos secos de árbol",
+    "nuts": "Frutos secos",
+    "soy": "Soja",
+    "gluten": "Gluten",
+    "wheat": "Trigo",
+    "wheatGluten": "Trigo/Gluten",
+    "sesame": "Sésamo",
+    "mustard": "Mostaza",
+    "celery": "Apio",
+    "sulfites": "Sulfitos",
+    "corn": "Maíz",
+    "nightshades": "Solanáceas",
+    "alphaGal": "Alfa-gal",
+    "alphaGalSyndrome": "Síndrome de alfa-gal",
+    "garlic": "Ajo",
+    "onions": "Cebollas",
+    "artificialSweeteners": "Edulcorantes artificiales"
+  },
+  "glucoseGuard": {
+    "title": "GlucoseGuard™",
+    "log": "Registrar",
+    "logReading": "Registrar lectura",
+    "logReadingAria": "Registrar lectura de glucosa",
+    "activeAria": "GlucoseGuard activo: {{state}}",
+    "loggedMinutesAgo": "Registrada hace {{minutes}} min",
+    "loggedHoursAgo": "Registrada hace {{hours}} h {{minutes}} min",
+    "states": {
+      "low": "Baja",
+      "low-normal": "Normal baja",
+      "in-range": "En rango",
+      "elevated": "Elevada",
+      "high-risk": "Alta",
+      "stale": "Desactualizada",
+      "none": "Sin lectura"
+    }
+  },
+  "safetyGuard": {
+    "findDietRestaurants": "Buscar restaurantes — {{diet}}",
+    "useDietPlan": "Usar mi plan de alimentación {{diet}}",
+    "useSavedPreference": "Usar mi preferencia guardada",
+    "overrideModalTitle": "Desactivación de la protección contra alergias",
+    "overrideModalDescription": "Desactiva temporalmente la protección contra alergias para esta comida",
+    "overrideExplanation": "Estás a punto de desactivar temporalmente la protección contra alergias solo para esta comida. Este sistema ayuda a evitar que se creen comidas con ingredientes que has marcado como no seguros.",
+    "blockedTermWarning": "Tu solicitud incluye \"{{term}}\", que entra en conflicto con tu alergia a {{allergen}}.",
+    "oneMealOnly": "Esta desactivación se aplica a una sola generación de comida",
+    "automaticReactivation": "La protección contra alergias se reactiva automáticamente después",
+    "clinicalRulesActive": "Las reglas médicas y clínicas permanecen activas",
+    "intentionalCustomization": "Utiliza esta opción solo si deseas personalizar esta comida intencionalmente",
+    "enterFourDigitPin": "Ingresa tu PIN de seguridad de 4 dígitos",
+    "protectionRemainsEnabled": "La protección contra alergias permanece activa.",
+    "safetyDisclaimer": "Las comprobaciones de seguridad se basan en la información de tu perfil y están diseñadas para ayudarte a elegir alimentos de forma más segura.",
+    "confirmContinue": "Confirmar y continuar",
+    "verifyRetry": "No se pudo verificar el PIN. Inténtalo de nuevo.",
+    "attemptsRemaining": "PIN incorrecto. Intentos restantes: {{count}}",
+    "mealSafety": "Seguridad de la comida",
+    "allergyProtectionActive": "Protección contra alergias activa",
+    "savedFoodAvoidance": "Preferencia de alimentos que deseas evitar",
+    "ingredientWarning": "Advertencia sobre ingredientes",
+    "followDietPlan": "Seguir mi plan de alimentación {{diet}}",
+    "keepSavedPreference": "Mantener mi preferencia guardada",
+    "continueWithFood": "Continuar con {{food}}",
+    "continueAnyway": "Continuar de todos modos",
+    "suggestion": "Sugerencia:",
+    "recordingAcknowledgement": "Registrando confirmación...",
+    "dismissWarning": "Cerrar advertencia",
+    "allergyProtection": "Protección contra alergias",
+    "overrideProtection": "Desactivar protección contra alergias",
+    "protectionOverridden": "Protección desactivada",
+    "activeAria": "Protección contra alergias activa — pulsa para desactivarla con el PIN",
+    "overriddenAria": "Protección contra alergias desactivada — pulsa para reactivarla",
+    "enterOverridePin": "Ingresa tu PIN de 4 dígitos para desactivar la protección contra alergias solo para esta comida.",
+    "pinMinimum": "El PIN debe tener al menos 4 dígitos",
+    "incorrectPin": "PIN incorrecto",
+    "noPin": "No tienes un PIN de seguridad. Configura uno en tu perfil.",
+    "locked": "Demasiados intentos. Inténtalo más tarde.",
+    "lockedSeconds": "Demasiados intentos fallidos. Espera {{seconds}} segundos antes de volver a intentarlo.",
+    "verifyFailed": "No se pudo verificar el PIN",
+    "verifying": "Verificando...",
+    "confirmOverride": "Confirmar desactivación",
+    "overrideActivated": "Desactivación de protección autorizada",
+    "overrideDescription": "Protección contra alergias desactivada solo para esta comida."
+  },
   "safetyPin": {
     "title": "PIN de seguridad",
     "sessionExpired": "Sesión expirada: cierra y vuelve a iniciar sesión para gestionar tu PIN",
@@ -4022,7 +4203,7 @@
     "scanFoodFor": "Escanear comida para {{name}}",
     "productScan": "Escaneo de producto",
     "customizeMeal": "Personaliza tu comida",
-    "recipeMaker": "Recipe Maker",
+    "recipeMaker": "Creador de recetas",
     "analyzeForCompanion": "Analizar ingredientes para {{name}}",
     "analyzeBeforeBuy": "Analiza ingredientes antes de comprar",
     "optionsSubtitle": "Ajusta esto antes de generar tu versión personalizada.",
@@ -4468,6 +4649,15 @@
     "downloadFailed": "No se pudo descargar el código QR. Inténtalo de nuevo."
   },
   "allergyConflict": {
+    "title": "Alerta de protección contra alergias",
+    "fallbackAllergen": "un alérgeno",
+    "fallbackDish": "este plato",
+    "identityConflict": "El ingrediente fundamental de {{dish}} es {{allergens}}, lo cual entra en conflicto con tu perfil de alergias. Eliminarlo cambiaría por completo la naturaleza del plato.",
+    "adaptableConflict": "{{dish}} contiene tradicionalmente {{allergens}}, lo cual entra en conflicto con tu perfil de alergias. Chef puede adaptar la receta a tus necesidades de seguridad, o puedes usar tu PIN de seguridad para preparar la versión original.",
+    "adaptDescription": "Chef adapta la receta — no se requiere PIN",
+    "makeOriginalWithPin": "Preparar la versión original (PIN de seguridad)",
+    "makeOriginal": "Preparar la versión original",
+    "overrideDescription": "Desactiva la protección con tu PIN de seguridad — consume bajo tu propio riesgo",
     "makeSafe": "Hazlo seguro para mí"
   },
   "generationFailure": {

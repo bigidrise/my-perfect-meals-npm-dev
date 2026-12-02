@@ -1,3 +1,5 @@
+import { formatCatalogProductName, genericShoppingActionName } from "@/lib/shoppingCatalogPresentation";
+import { commercialAlternativeNames } from "@/lib/ingredientAnalysisTranslation";
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { useState, useEffect, useRef } from 'react';
@@ -9,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import RecommendedProductActions from '@/components/shopping/RecommendedProductActions';
 import { ProductRecommendationExplanation } from '@/components/shopping/ProductRecommendationExplanation';
+import { ProductNutritionalBenefitLabels } from '@/components/shopping/ProductNutritionalBenefitLabels';
 import { groceryProductLabel, recommendationIdentity, recommendationProductKey } from '@/lib/savedGroceryRecommendation';
 import { scanSavePayload, restoreSavedAnalysis, type SavedAnalysisKind } from '@/lib/savedGroceryAnalysis';
 import { isCompleteIngredientAnalysis } from '@shared/ingredientAnalysisSnapshot';
@@ -16,7 +19,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { PillButton } from '@/components/ui/pill-button';
 import { distinctAnalysisText, primaryAnalysisPoints, visibleAnalysisRestrictions } from '@/lib/ingredientAnalysisPresentation';
 import { useConsumerCopy } from '@/i18n/useConsumerCopy';
-import { IngredientAnalysisTranslation, IngredientAnalysisText, IngredientAnalysisTranslationStatus } from './IngredientAnalysisTranslation';
+import { IngredientAnalysisTranslation, IngredientAnalysisText, IngredientAnalysisTranslationStatus, useIngredientAnalysisTranslationContext } from './IngredientAnalysisTranslation';
 
 interface Props {
   /** Original human recommendation reasons; undefined preserves other presentations. */
@@ -28,6 +31,7 @@ interface Props {
   savedContext?: import("react").ReactNode;
   hideSaveAction?: boolean;
   hideLegacyScoreCards?: boolean;
+  hideCategoryAssessment?: boolean;
   open: boolean;
   /** Render existing results inside Grocery Coach's scrollable sheet. */
   embedded?: boolean;
@@ -146,7 +150,7 @@ function IngredientDecoder({ items }: { items: IngredientScanResult['ingredientD
                 <div key={i} className="rounded-lg bg-white/5 border border-white/8 px-3 py-2.5 flex items-start gap-2.5">
                   <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${FLAG_DOT[item.flag]}`} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-white/85">{item.name}</p>
+                    <p className="text-xs font-semibold text-white/85"><IngredientAnalysisText text={item.name} /></p>
                     <p className="text-xs text-white/55 leading-snug mt-0.5"><IngredientAnalysisText text={item.plain} /></p>
                   </div>
                 </div>
@@ -249,6 +253,7 @@ export function BetterAlternativesSection({
   badgeLabel,
   cardTestId,
   highlightAvailability = false,
+  personalizedAnalysisAvailable = true,
 }: {
   alternatives: BetterAlternative[];
   branded?: boolean;
@@ -267,13 +272,19 @@ export function BetterAlternativesSection({
   cardTestId?: (alternative: BetterAlternative, index: number) => string;
   /** Shopping-only contrast correction; other scan/Coach callers stay unchanged. */
   highlightAvailability?: boolean;
+  /** Catalog checks may succeed independently of personalized AI analysis. */
+  personalizedAnalysisAvailable?: boolean;
 }) {
+  const { t: consumerT } = useConsumerCopy();
+  const { user } = useAuth();
+  const translationContext = useIngredientAnalysisTranslationContext();
   const { t } = useTranslation();
   const [addedIndex, setAddedIndex] = useState<number | null>(null);
   if (!alternatives || alternatives.length === 0) return null;
 
   const unverifiedCatalog = alternatives.some(alternative => alternative.evidenceStatus === "needs_verification");
-  const headingText = unverifiedCatalog ? "Catalog Product Options" : verdictLevel === 'buy'
+  const catalogBacked = alternatives.every(alternative => !!alternative.productKey);
+  const headingText = catalogBacked || unverifiedCatalog || !personalizedAnalysisAvailable ? consumerT("Catalog Product Options") : verdictLevel === 'buy'
     ? (branded ? `🏆 ${t('ingredientSheet.alternatives.alsoWorthKnowing')}` : `🏆 ${t('ingredientSheet.alternatives.evenBetter')}`)
     : `🛒 ${t('ingredientSheet.alternatives.betterOptions')}`;
 
@@ -284,13 +295,16 @@ export function BetterAlternativesSection({
     setTimeout(() => setAddedIndex(null), 2000);
   }
 
-  return (
+  const content = (
     <div className="mb-5">
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm font-bold text-white/80">{headingText}</p>
-        {(verdictLevel !== 'buy' || unverifiedCatalog) && (
+        {(catalogBacked || verdictLevel !== 'buy' || unverifiedCatalog || !personalizedAnalysisAvailable) && (
           <span className="text-[10px] font-semibold text-orange-400 bg-orange-500/15 border border-orange-500/25 rounded-full px-2 py-0.5 uppercase tracking-wide">
-            {unverifiedCatalog ? "Product details not fully verified." : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
+            {unverifiedCatalog ? consumerT("Product details not fully verified.")
+              : catalogBacked || !personalizedAnalysisAvailable
+                ? badgeLabel ?? consumerT("Catalog checks only")
+                : badgeLabel ?? t('ingredientSheet.alternatives.profileMatched')}
           </span>
         )}
       </div>
@@ -298,7 +312,12 @@ export function BetterAlternativesSection({
         {alternatives.map((alt, i) => (
           <article key={cardTestId?.(alt, i) ?? recommendationProductKey(recommendationIdentity(alt))} data-testid={cardTestId?.(alt, i)} className="rounded-xl border border-orange-500/25 bg-orange-500/8 p-3.5">
             <div className="flex items-start justify-between gap-2 mb-2">
-              <p className="text-sm font-semibold text-white flex-1">{groceryProductLabel(recommendationIdentity(alt))}</p>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-white">{commercialAlternativeNames(alt).length || branded
+                  ? formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))
+                  : <IngredientAnalysisText text={alt.category} />}</p>
+                <ProductNutritionalBenefitLabels benefits={alt.nutritionalBenefits} productKey={alt.productKey} />
+              </div>
               {!renderAction && onAddToList && (
                 <button
                   onClick={() => handleAdd(groceryProductLabel(recommendationIdentity(alt)), i)}
@@ -315,7 +334,15 @@ export function BetterAlternativesSection({
                 </button>
               )}
             </div>
-            <ProductRecommendationExplanation whyBetter={alt.whyBetter} targetCriteria={alt.targetCriteria} marker="📍 " highlightAvailability={highlightAvailability} />
+            <ProductRecommendationExplanation
+              whyBetter={alt.whyBetter}
+              targetCriteria={alt.targetCriteria}
+              marker="📍 "
+              highlightAvailability={highlightAvailability}
+              nutritionalBenefits={alt.nutritionalBenefits}
+              nutritionalObservations={alt.nutritionalObservations}
+              productKey={alt.productKey}
+            />
             {renderAction
               ? renderAction(alt, i)
               : <RecommendedProductActions alternative={alt} query={query} educationalFooter={educationalFooter} source={source} subjectKind={subjectKind} />}
@@ -328,6 +355,22 @@ export function BetterAlternativesSection({
           : t('ingredientSheet.alternatives.categoryNote')}
       </p>}
     </div>
+  );
+
+  if (translationContext.provided) return content;
+
+  return (
+    <IngredientAnalysisTranslation
+      open={true}
+      owner={user?.id ?? null}
+      result={null}
+      extra={alternatives.flatMap(alt => [...alt.whyBetter, alt.targetCriteria,
+        ...(!commercialAlternativeNames(alt).length && !branded ? [alt.category] : [])])}
+      extraNames={alternatives.flatMap(commercialAlternativeNames)}
+    >
+      <IngredientAnalysisTranslationStatus />
+      {content}
+    </IngredientAnalysisTranslation>
   );
 }
 
@@ -521,7 +564,7 @@ function AnalysisProfileSection({ items }: { items: string[] }) {
   );
 }
 
-export function IngredientIntelligenceSheet({ open, embedded = false, result, onClose, onRescan, onAddProduct, onAddAnyway, onSaveForReview, onResultRefined, companionName, saveSource = "scanner", savedContext, savedRestriction, savedAnalysisKind, savedAnalysisAction, savedRecommendationReasons, hideSaveAction = false, hideLegacyScoreCards = false }: Props) {
+export function IngredientIntelligenceSheet({ open, embedded = false, result, onClose, onRescan, onAddProduct, onAddAnyway, onSaveForReview, onResultRefined, companionName, saveSource = "scanner", savedContext, savedRestriction, savedAnalysisKind, savedAnalysisAction, savedRecommendationReasons, hideSaveAction = false, hideLegacyScoreCards = false, hideCategoryAssessment = false }: Props) {
   const { user } = useAuth();
   const owner = user?.id ?? null;
   const saveSession = useRef({ owner, result });
@@ -668,16 +711,20 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
 
   async function handleAddProduct(name: string) {
     if (!onAddProduct) return;
-    if (await onAddProduct(name) === false) return;
-    toast({ title: t('ingredientSheet.toast.addedToList'), description: name });
+    const displayName = genericShoppingActionName(name,
+      activeResult?.categoryGuidance && name === activeResult.productName);
+    if (await onAddProduct(displayName) === false) return;
+    toast({ title: t('ingredientSheet.toast.addedToList'), description: displayName });
   }
 
   const activeResult = byNameResult ?? result;
-  const grade = activeResult && !activeResult.gradeUnavailable && savedAnalysisKind !== "recommendation"
+  const grade = activeResult && !activeResult.gradeUnavailable && !activeResult.categoryGuidance &&
+    !activeResult.productNameMissing && savedAnalysisKind !== "recommendation"
     ? GRADE_CONFIG[activeResult.alignmentGrade] ?? null : null;
   const verdictCfg = activeResult ? VERDICT_CONFIG[activeResult.verdictLevel ?? 'caution'] : null;
   const hasOutcomeCards = !!(activeResult?.outcomeCards && activeResult.outcomeCards.length > 0);
   const isByName = activeResult?.analysisMethod === 'by_name';
+  const catalogDiscoveryOnly = hideCategoryAssessment;
   const isSavedRecommendation = savedAnalysisKind === "recommendation" && savedRecommendationReasons !== undefined;
   const showFrontLabelChoice = !savedAnalysisKind && !!(result?.isFrontLabel && !byNameResult && !byNameLoading);
 
@@ -743,7 +790,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       <span className="text-[10px]">🐾</span>
                       <span className="text-orange-300 text-[10px] font-semibold">{t('ingredientSheet.header.scanningFor', { name: companionName })}</span>
                     </div>
-                  ) : result.productName ? (
+                  ) : result.productName && !catalogDiscoveryOnly ? (
                     <p className="text-[11px] text-white/35 mt-0.5">
                       {isSavedRecommendation
                         ? saveSource === "grocery-coach"
@@ -829,13 +876,13 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       items={distinctAnalysisText(savedRecommendationReasons.length ? savedRecommendationReasons : [activeResult.overallSummary])} icon="" />
                     {savedAnalysisAction}
                   </>}
-                  <p className="text-xs text-white/70 mb-4" data-testid="analysis-source">
+                  {!catalogDiscoveryOnly && <p className="text-xs text-white/70 mb-4" data-testid="analysis-source">
                     {isSavedRecommendation
                       ? t('ingredientSheet.simple.recommendationSource', { defaultValue: "Recommendation based on product knowledge. Check the current label for exact ingredients and nutrition." })
                       : isByName
                       ? t('ingredientSheet.simple.byName', { defaultValue: "By-name analysis · Label not verified. Check the current label." })
                       : t('ingredientSheet.simple.byLabel', { defaultValue: "Ingredient-label analysis · Evidence as recorded at analysis." })}
-                  </p>
+                  </p>}
 
                   {/* Scan quality warning */}
                   {!isByName && !activeResult.isFrontLabel && activeResult.ocrConfidenceLow && (
@@ -860,13 +907,16 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   )}
 
                   {/* Grade banner — only shown when a grade was actually calculated */}
-                  {activeResult.fallbackUsed && (!savedAnalysisKind || savedAnalysisKind === "full") ? (
+                  {!catalogDiscoveryOnly && (activeResult.fallbackUsed && (!savedAnalysisKind || savedAnalysisKind === "full") ? (
                     <div className="rounded-2xl border border-white/15 bg-white/5 p-4 mb-3 flex items-start gap-3">
                       <div className="text-2xl shrink-0">🔍</div>
                       <div>
-                        <p className="font-bold text-sm text-white/80">{t('ingredientSheet.incomplete.title')}</p>
+                        <p className="font-bold text-sm text-white/80">{activeResult.analysisMethod === "by_name"
+                          ? t("Personalized analysis unavailable") : t('ingredientSheet.incomplete.title')}</p>
                         <p className="text-xs text-white/45 mt-1 leading-snug">
-                          {activeResult.ocrConfidenceLow
+                          {activeResult.analysisMethod === "by_name"
+                            ? t("Catalog options, when available, are separate from personalized nutritional analysis.")
+                            : activeResult.ocrConfidenceLow
                             ? t('ingredientSheet.incomplete.lowImage')
                             : t('ingredientSheet.incomplete.needMore')}
                         </p>
@@ -877,23 +927,24 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       <div className={`text-6xl font-black leading-none ${grade.color}`}>{activeResult.alignmentGrade}</div>
                       <div>
                         <p className={`font-bold text-base ${grade.color}`}>{t(grade.descKey)}</p>
-                        <p className="text-xs text-white/45 mt-0.5">
-                          {activeResult.profileFactorsUsed && activeResult.profileFactorsUsed.length > 0
-                            ? t('ingredientSheet.personalized')
-                            : t('ingredientSheet.generalAnalysis')}
-                        </p>
+                        {(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason?.trim() &&
+                          <p className="text-xs text-white/55 mt-0.5 leading-snug">
+                            <IngredientAnalysisText text={(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason!} />
+                          </p>}
                       </div>
                     </div>
                   ) : (!savedAnalysisKind || savedAnalysisKind === "full") && !activeResult.fallbackUsed ? (
                     <p className="text-sm text-white/70 mb-4">{t('ingredientSheet.simple.noGrade', { defaultValue: "A grade is not available from the information provided." })}</p>
-                  ) : null}
+                  ) : null)}
 
                   {/* Chef verdict */}
-                  {verdictCfg && activeResult.verdict && (
+                  {!catalogDiscoveryOnly && verdictCfg && activeResult.verdict && (
                     <div className={`rounded-xl border p-3.5 mb-4 flex items-start gap-3 ${verdictCfg.bg}`}>
                       <img src="/icons/ChefMascotLogo.png" alt="" className="w-7 h-7 rounded-full shrink-0 mt-0.5 border border-orange-500/30" />
                       <div>
-                        <p className={`text-xs font-bold uppercase tracking-wide mb-0.5 ${verdictCfg.color}`}>{t('ingredientSheet.simple.chef', { defaultValue: "Chef's Heads Up" })}</p>
+                        <p className={`text-xs font-bold uppercase tracking-wide mb-0.5 ${verdictCfg.color}`}>
+                          {t(verdictCfg.labelKey)}
+                        </p>
                         <p className="text-sm text-white/85 leading-snug"><IngredientAnalysisText text={activeResult.verdict} /></p>
                       </div>
                     </div>
@@ -904,13 +955,16 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   )}
                   {!isSavedRecommendation && savedAnalysisAction}
 
-                  {/* What Matters Most For You — condition-tied, 3 bullets max */}
-                  <WhatMattersMostSection items={primaryAnalysisPoints(activeResult)} />
-                  <Section title={t('ingredientSheet.simple.restrictions', { defaultValue: "Important for You" })}
+                  {/* Hard restrictions remain visible even when supporting analysis is collapsed. */}
+                  {!catalogDiscoveryOnly && <Section title={t('ingredientSheet.simple.restrictions', { defaultValue: "Important for You" })}
                     items={visibleAnalysisRestrictions(isSavedRecommendation
                       ? { ...activeResult, ingredientConsiderations: savedRecommendationReasons }
-                      : activeResult)} icon="!" />
+                      : activeResult)} icon="!" />}
                   {savedRestriction && <p className="text-sm text-amber-200 mb-4"><IngredientAnalysisText text={savedRestriction} /></p>}
+
+                  {/* Four existing, differentiated assessments stay visible above alternatives. */}
+                  {!catalogDiscoveryOnly && !hideLegacyScoreCards && activeResult.scoreCards &&
+                    <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} />}
 
                   {/* Better Product Options — always shown immediately after verdict */}
                   <BetterAlternativesSection
@@ -922,31 +976,30 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     showEvidenceNote={false}
                     branded={isByName || activeResult.analysisMethod === 'full_product_advisor'}
                     verdictLevel={activeResult.verdictLevel}
+                    personalizedAnalysisAvailable={!activeResult.fallbackUsed}
                     onAddToList={onAddProduct ? handleAddProduct : undefined}
                   />
 
-                  <PillButton aria-expanded={detailsOpen} aria-controls="ingredient-analysis-details" onClick={() => setDetailsOpen(value => !value)}>
+                  {!catalogDiscoveryOnly && <PillButton aria-expanded={detailsOpen} aria-controls="ingredient-analysis-details" onClick={() => setDetailsOpen(value => !value)}>
                     {t('ingredientSheet.simple.details', { defaultValue: "More Analysis Details" })}
                     {detailsOpen ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
-                  </PillButton>
-                  {detailsOpen && <div id="ingredient-analysis-details" className="mt-4" data-testid="analysis-details">
+                  </PillButton>}
+                  {!catalogDiscoveryOnly && detailsOpen && <div id="ingredient-analysis-details" className="mt-4" data-testid="analysis-details">
                   {activeResult.resolvedFromDb !== undefined && <BarcodeDatabaseBadge resolvedFromDb={activeResult.resolvedFromDb} resolvedName={activeResult.resolvedName} />}
                   {/* Original expanded information stays intact and optional. */}
                   <ProfileFactorsSection factors={activeResult.profileFactorsUsed ?? []} />
+                  <WhatMattersMostSection items={primaryAnalysisPoints(activeResult)} />
 
                   {/* Overall coach summary */}
-                  <div className="rounded-xl border border-white/10 bg-white/5 p-4 mb-4">
+                  {!primaryAnalysisPoints(activeResult).includes(activeResult.overallSummary) && <div className="rounded-xl border border-white/10 bg-white/5 p-4 mb-4">
                     <p className="text-sm text-white/85 leading-relaxed"><IngredientAnalysisText text={activeResult.overallSummary} /></p>
-                  </div>
+                  </div>}
 
                   {/* Protocol Impact summary */}
                   {hasOutcomeCards && <ProtocolImpactSummary cards={activeResult.outcomeCards} />}
 
                   {/* Protocol Outcome Cards grid */}
                   {hasOutcomeCards && <OutcomeCardsGrid cards={activeResult.outcomeCards} />}
-
-                  {/* Legacy scoreCards */}
-                  {!hideLegacyScoreCards && activeResult.scoreCards && <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} />}
 
                   {/* Analysis profile — moved to bottom as reference info */}
                   <AnalysisProfileSection items={activeResult.analysisProfile ?? []} />
@@ -959,7 +1012,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   <Section title={t('ingredientSheet.sections.mayNotAlign')} items={activeResult.mayNotAlignWith} icon="⚠️" />
                   <Section title={t('ingredientSheet.sections.worksWellFor')} items={activeResult.betterFor} icon="✓" />
                   <Section title={t('ingredientSheet.sections.familyNotes')} items={activeResult.householdNotes} icon="🏠" />
-                  <Section title={t('ingredientSheet.simple.allPoints', { defaultValue: "Original personalized points" })} items={activeResult.whatMattersMost ?? []} icon="" />
+                  <Section title={t('ingredientSheet.simple.allPoints', { defaultValue: "Original personalized points" })} items={distinctAnalysisText(activeResult.whatMattersMost ?? [], primaryAnalysisPoints(activeResult))} icon="" />
                   {activeResult.educationalFooter && <p className="text-xs text-white/65 mt-3"><IngredientAnalysisText text={activeResult.educationalFooter} /></p>}
                   {savedContext}
 

@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import type { HumanFoodContext } from "../../../shared/humanFoodContext";
 import type { UserProtocolEnvelope } from "../protocolEnvelope";
 import { buildAnalysisProfile } from "../ingredientScanService";
+import type { ShoppingPrioritySource } from "./productNutritionalPriorities";
+import { FOOD_INCLUSION_PRIORITY_REGISTRY, type FoodInclusionPriorityId } from "../../../shared/nutritionPriorities";
+import { productGuidanceOrigins } from "./productPriorityAttribution";
 
 export interface ProductSubjectRequest {
   actorUserId: string;
@@ -33,6 +36,7 @@ export interface ProductSubjectSnapshot {
   medicalOptimizationNames: string[];
   /** Existing guidance, retained only for the explicit Smart Grocery lookup. */
   shoppingGuidance?: readonly string[];
+  shoppingPrioritySources?: readonly ShoppingPrioritySource[];
   glp1Active: boolean;
   alphaGalActive: boolean;
   pregnancyActive: boolean;
@@ -128,8 +132,10 @@ export async function resolveProductSubjectAuthority(
     gap === "daily_nutrition_state" || gap.startsWith("diabetes."))) {
     issues.push("authoritative_nutrition_or_glucose_unavailable");
   }
+  const selectedPriorities = food.nutritionPriorities?.selectedPriorityIds ?? envelope.selectedNutritionPriorityIds ?? [];
   const profileFactors = buildAnalysisProfile({
     ...envelope,
+    selectedNutritionPriorityIds: selectedPriorities,
     conditionGuidanceBlocks: envelope.conditionGuidanceBlocks ?? [],
   });
   const fingerprint = createHash("sha256").update(JSON.stringify({
@@ -173,6 +179,30 @@ export async function resolveProductSubjectAuthority(
         ...envelope.medicalHardLimits,
         ...envelope.medicalOptimization,
         ...(envelope.conditionGuidanceBlocks ?? []),
+      ],
+      shoppingPrioritySources: [
+        ...envelope.medicalHardLimits.map(guidance => ({ authority: "clinical" as const, guidance })),
+        ...envelope.medicalOptimization.map(guidance => ({ authority: "general" as const, guidance })),
+        ...(envelope.conditionGuidanceBlocks ?? []).map(guidance => ({
+          authority: "clinical" as const, guidance, origins: productGuidanceOrigins(guidance, envelope),
+        })),
+        ...(envelope.providerProductGuidance?.hardLimits ?? []).map(guidance => ({
+          authority: "provider" as const, guidance,
+          origins: [{ kind: "professional" as const, id: "authorized-professional", label: "Authorized professional guidance" }],
+        })),
+        ...(envelope.providerProductGuidance?.optimization ?? []).map(guidance => ({
+          authority: "provider" as const, guidance,
+          origins: [{ kind: "professional" as const, id: "authorized-professional", label: "Authorized professional guidance" }],
+        })),
+        ...selectedPriorities.flatMap(id => {
+          const nutrients: Partial<Record<FoodInclusionPriorityId, string>> = {
+            fiber_rich_foods: "fiber", protein_rich_foods: "protein", iron_rich_foods: "iron",
+            calcium_rich_foods: "calcium", magnesium_rich_foods: "magnesium", omega_3_food_sources: "omega 3",
+          };
+          return nutrients[id] && FOOD_INCLUSION_PRIORITY_REGISTRY[id]?.status === "active"
+            ? [{ authority: "general" as const, guidance: `Prioritize ${nutrients[id]} (${FOOD_INCLUSION_PRIORITY_REGISTRY[id].label}).`,
+              origins: [{ kind: "selected_priority" as const, id, label: FOOD_INCLUSION_PRIORITY_REGISTRY[id].label }] }] : [];
+        }),
       ],
     } : {}),
     glp1Active: food.safety.glp1MealAuthorityActive === true,

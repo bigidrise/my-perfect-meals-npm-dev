@@ -1,3 +1,4 @@
+import { COACH_DESTINATION_SPANISH } from "./navigationSpanish";
 import { COACH_DESTINATIONS, type CoachDestinationId } from "./navigation";
 
 /**
@@ -147,6 +148,28 @@ export const COACH_NAVIGATION_GUIDANCE = {
   },
 } satisfies Record<CoachDestinationId, { aliases: string[]; entry: string; start: string }>;
 
+export const COACH_NAVIGATION_START_SPANISH: Partial<Record<CoachDestinationId, string>> = {
+  grocery_find_product: "Abre el Coach de Supermercado en la Lista de Compras y selecciona Buscar producto.",
+  product_scan: "Selecciona el escáner de productos en la Lista de Compras para escanear el producto.",
+  grocery_create_meal: "Abre el Coach de Supermercado en la Lista de Compras y selecciona Crear comida.",
+  craving_creator: "Describe tu antojo dulce o salado.",
+  dessert_creator: "Describe el postre completo que deseas preparar.",
+  beverage_creator: "Describe la bebida que deseas preparar utilizando los controles de esta función.",
+  athlete_beverage_creator: "Utiliza los controles para preparar bebidas relacionadas con tu entrenamiento.",
+  hydration_center: "Selecciona la sección correspondiente. No se ha seleccionado ninguna sección ni instrucción médica por ti.",
+  restaurant_guide: "Utiliza el asistente para el restaurante que ya has elegido.",
+  find_meals_near_me: "Utiliza esta función para encontrar un lugar donde comer.",
+  my_perfect_buffet: "Continúa con los controles de selección del bufé.",
+  my_perfect_getaway: "Busca tu ubicación o establecimiento y selecciona una zona de comidas si está disponible.",
+  my_perfect_gatherings: "Utiliza esta función para planificar la comida de tu evento.",
+  fridge_rescue: "Introduce los ingredientes que ya tienes.",
+  create_a_dish: "Introduce el plato que deseas preparar y utiliza los controles de creación.",
+  macro_calculator: "Utiliza los campos de la calculadora y confirma los cambios antes de guardarlos. Chef no calcula ni guarda tus objetivos.",
+  my_perfect_beginning: "Selecciona un menor autorizado antes de utilizar las herramientas correspondientes.",
+  my_perfect_menu: "Selecciona desayuno, almuerzo, cena o merienda y sigue las indicaciones de fecha y espacio de comida de la idea elegida.",
+  meal_builders: "Abre el constructor disponible en tu cuenta, selecciona un día y un espacio de comida, y elige Crear con Chef. Se mantienen las restricciones de asignación, configuración y suscripción.",
+};
+
 export const DIABETIC_BUILDER_EXPLANATION =
   "The Diabetic Meal Builder helps plan meals using your diabetic nutrition profile and applicable carbohydrate guidance. " +
   "Start in Meal Builders to select your available builder; a healthcare professional is not universally required, " +
@@ -165,7 +188,25 @@ export function verifiedNavigationText(id: CoachDestinationId, includeStartingSt
     (id === "meal_builders" ? " Choose the builder available to your account." : "");
 }
 
-export function verifiedNavigationOffer(id: CoachDestinationId): string {
+export function verifiedNavigationOffer(id: CoachDestinationId, language = "en"): string {
+  if (language === "es") {
+    const label = COACH_DESTINATION_SPANISH[id];
+
+    if (id === "recipe_maker" || id === "medical_sources") {
+      return `Encontrarás ${label} en el panel principal. ¿Quieres ir allí?`;
+    }
+
+    if (id === "business_suite") {
+      return "Explora tus opciones empresariales en la Suite de negocios. ¿Quieres ir allí?";
+    }
+
+    if (id === "business_organization") {
+      return "Gestiona tu negocio existente en Organización empresarial. ¿Quieres ir allí?";
+    }
+
+    return `Encontrarás esta opción en ${label}. ¿Quieres ir allí?`;
+  }
+
   const destination = COACH_DESTINATIONS[id];
   const label = "navigationLabel" in destination ? destination.navigationLabel : destination.label;
   return id === "recipe_maker" || id === "medical_sources"

@@ -1,29 +1,88 @@
-/** Culinary relevance only. This never verifies identity, evidence or safety. */
+import { catalogSearchVocabulary, practicalSelectionEnabled } from "./practicalProductSelection";
+import { CATALOG_FOOD_CATEGORIES, catalogFoodCategory, exactCatalogCategoryTag } from "../../../shared/catalogFoodCategories";
+/** Conservative culinary identity, not a personal safety or nutrition verdict. */
 export function shoppingCatalogPreservesIntent(
-  query: string, product: { name: string; variant?: string },
+  query: string, product: { name: string; brand?: string; variant?: string; category?: string },
 ): boolean {
   const normalize = (text: string) => text.toLowerCase().normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-  const requested = normalize(query);
-  const name = normalize(product.name);
+  const aliases = (text: string) => normalize(text).replace(/\byoghurt\b/g, "yogurt")
+    .replace(/\brolled oats\b|\boatmeal\b/g, "oats").replace(/\bmarinara\b/g, "tomato sauce");
+  const queryName = aliases(practicalSelectionEnabled() ? catalogSearchVocabulary(query) : query);
+  const named = aliases(product.name);
+  const brand = aliases(product.brand ?? "");
+  // A specific brand is identity, not an extra food ingredient. Remove only
+  // this record's exact brand prefix on both sides; another brand still fails.
+  const requested = brand && queryName.startsWith(`${brand} `)
+    ? queryName.slice(brand.length).trim() : queryName;
+  const name = brand && named.startsWith(`${brand} `) ? named.slice(brand.length).trim() : named;
   if (!requested || !name) return false;
-  // Search indexes include foods merely containing the ingredient. An oil
-  // search must not offer buffalo sauce, mayonnaise, chips or an oil spray.
-  if (/\boil\b/.test(requested) &&
-      /\b(sauce|mayonnaise|mayo|dressing|chips|crackers|popcorn|spray)\b/.test(name)) return false;
-  if (/\b(oatmeal|oats)\b/.test(requested) &&
-      /\b(cookies?|bars?|granola|flour|yogurt|yoghurt)\b/.test(name)) return false;
-  if (/\b(yogurt|yoghurt)\b/.test(requested) &&
-      /\b(coated|cookies?|bars?|dressing|candy|pretzels)\b/.test(name)) return false;
-  if (/\btomato sauce\b/.test(requested) &&
-      /\b(soup|ketchup|juice|chips)\b/.test(name)) return false;
-  const aliases = (text: string) => text.replace(/\byoghurt\b/g, "yogurt")
-    .replace(/\brolled oats\b|\boatmeal\b/g, "oats")
-    .replace(/\bseasonings\b|\bseasoned salt\b/g, "seasoning")
-    .replace(/\bmarinara\b/g, "tomato sauce");
-  const terms = aliases(requested).split(" ").filter(term =>
-    // Packaging words need not be repeated in the catalog's product name.
-    !["canned", "packaged", "brand", "branded"].includes(term));
-  const identity = new Set(aliases(name).split(" "));
-  return terms.length > 0 && terms.every(term => identity.has(term));
+  const category = normalize(product.category ?? "");
+  if (/\bcanned\b/.test(requested) &&
+      ((/frozen|fresh|raw/.test(category) && !/canned|shelf stable/.test(category)) ||
+        (!/canned|shelf stable/.test(category) && !/\bcanned\b|\bin (?:water|brine|olive oil|sunflower oil)\b/.test(name)))) return false;
+  // Category evidence can contradict an apparently exact short catalog title.
+  // These are general culinary roles, not product/brand-specific exclusions.
+  const roles = [
+    { source: /popcorn|snacks|candy|confection|chocolate|cookies|crackers|ice.creams|frozen desserts/, request: /\b(popcorn|snack|snacks|candy|chocolate|cookies?|crackers?|ice cream|dessert)\b/ },
+    { source: /sushi|deli salads|cold cuts|pepperoni|salami|sausages|entrees|prepared meals/, request: /\b(sushi|roll|salad|deli|pate|salami|salame|sausage|entree|sandwich|meal|spaghetti)\b/ },
+    { source: /beverages|drinks/, request: /\b(water|juice|milk|coffee|tea|drink|beverage|soda)\b/ },
+    { source: /bakery|baked goods|cakes|loaves/, request: /\b(bread|loaf|cake|bakery|muffin)\b/ },
+  ];
+  if (roles.some(role => role.source.test(category) && !role.request.test(requested))) return false;
+  if (practicalSelectionEnabled()) {
+    const role = catalogFoodCategory(requested);
+    const candidateRole = catalogFoodCategory(name);
+    if (role && requested === role.search && CATALOG_FOOD_CATEGORIES.some(other =>
+      other.tag !== role.tag && exactCatalogCategoryTag(other, product.category))) return false;
+    // Only an unqualified category request may use a standardized exact leaf.
+    // Brand/variant queries retain the existing conservative word checks.
+    if (role && requested === role.search && exactCatalogCategoryTag(role, product.category)) {
+      const contradictoryRole = candidateRole && candidateRole.tag !== role.tag;
+      const compound = /\b(?:cookie|cookies|candy|cereal|bar|bars|mayonnaise|mayo|spray|popcorn|ice cream)\b/.test(name);
+      if (contradictoryRole || compound ||
+          (role.search === "olive oil" && /\b(?:avocado|coconut|sunflower|canola|soybean) oil\b/.test(name)) ||
+          (role.search === "orange juice" && /\b(?:drink|beverage|cocktail|soda|lemonade)\b/.test(name))) return false;
+      return true;
+    }
+    if (role && requested === role.search && candidateRole && candidateRole.tag !== role.tag) return false;
+  }
+  if (practicalSelectionEnabled()) {
+    if (/\b(?:loaf|cake|muffin|bar|cookie|biscuit)\b/.test(name) &&
+        !/\b(?:loaf|cake|muffin|bar|cookie|biscuit)\b/.test(requested)) return false;
+    const families: Record<string, RegExp> = {
+      "salad dressing": /\b(?:dressing|vinaigrette)\b/,
+      "yogurt": /\byogurt\b/,
+      "cheese": /\b(?:cheese|cheddar|mozzarella|parmesan|feta|gouda|ricotta)\b/,
+      "pasta sauce": /\b(?:pasta sauce|marinara|tomato sauce)\b/,
+      "spaghetti meatballs": /\bspaghetti (?:(?:and|with) )?meatballs\b/,
+      "orange juice": /\borange juice\b/,
+    };
+    if (requested === "spaghetti meatballs" && /\b(?:sauce|dry|frozen)\b/.test(name)) return false;
+    if (requested === "orange juice" && /\b(?:drink|beverage|cocktail|soda|lemonade)\b/.test(name)) return false;
+    const family = families[requested.replace(/^canned /, "")];
+    if (family) return family.test(name);
+  }
+  const packaging = new Set(["canned", "packaged", "brand", "branded"]);
+  const terms = requested.split(" ").filter(term => !packaging.has(term));
+  const identity = new Set(name.split(" "));
+  if (!terms.length || !terms.every(term => identity.has(term))) return false;
+  // Requiring all query words is necessary but not sufficient: another food
+  // noun changes the principal ingredient/culinary use. Unknown additions fail
+  // closed rather than being accepted merely because the title contains it.
+  const descriptors = new Set([
+    ...requested.split(" "), "organic", "natural", "all", "pure", "premium", "gourmet",
+    "certified", "kosher", "non", "gmo", "fresh", "freshly", "ground", "whole",
+    "fine", "finely", "coarse", "coarsely", "cracked", "chopped", "diced", "sliced",
+    "frozen", "dried", "dry", "regular", "original", "plain", "smooth", "creamy",
+    "thick", "style", "strained", "light", "nonfat", "lowfat", "extra", "virgin",
+    "refined", "unrefined", "filtered", "unfiltered", "quick", "instant", "old",
+    "fashioned", "steel", "cut", "grinder", "refill", "oz", "ounce", "ounces",
+    "g", "gram", "grams", "kg", "lb", "lbs", "pack", "count", "bottle", "canned",
+    "unsweetened", "sweetened", "unsalted", "salted", "crunchy", "chunky",
+  ]);
+  if (/\byogurt\b/.test(requested)) ["milk", "fat", "free", "percent"].forEach(t => descriptors.add(t));
+  // Packing medium is allowed for a canned ingredient, never a sauce or meal.
+  if (/\bcanned\b/.test(requested)) ["in", "water", "brine", "spring", "olive", "sunflower", "oil", "chunk", "solid", "white", "light", "albacore", "skipjack", "yellowfin"].forEach(t => descriptors.add(t));
+  return name.split(" ").every(word => descriptors.has(word) || /^\d+$/.test(word));
 }

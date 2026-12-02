@@ -29,12 +29,17 @@ jest.mock("@/stores/shoppingListStore", () => ({ useShoppingListStore: jest.fn()
 jest.mock("react-i18next", () => ({ useTranslation: () => ({
   i18n: { get resolvedLanguage() { return mockAnalysisLanguage; } },
   t: (key: string, values?: any) => {
+    if (mockAnalysisLanguage === "es") {
+      const { consumerSpanish } = jest.requireActual("@/i18n/consumerJourney");
+      if (typeof consumerSpanish[key] === "string") return consumerSpanish[key];
+    }
     const labels: Record<string, string> = {
       "ingredientSheet.saveToGroceries": "Save to Groceries",
       "ingredientSheet.savedToGroceries": "Saved to Groceries",
       "ingredientSheet.add": "Add",
       "ingredientSheet.addNamedToList": `Add ${values?.name} to List`,
       "ingredientSheet.grade.c": "Some Considerations",
+      "ingredientSheet.verdict.caution": "Chef says: Just a heads up...",
       "ingredientSheet.incomplete.title": "Analysis incomplete",
     };
     const copy = labels[key] ?? values?.defaultValue ?? key;
@@ -53,6 +58,9 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { get, post } from "@/lib/api";
 import { BetterAlternativesSection, IngredientIntelligenceSheet } from "@/components/biometrics/IngredientIntelligenceSheet";
 import RecommendedProductActions from "@/components/shopping/RecommendedProductActions";
+import ProductCatalogChoices from "@/components/shopping/ProductCatalogChoices";
+import { PRODUCT_BENEFIT_LABELS } from "@shared/productNutritionalBenefits";
+import { productBenefitSpanish } from "@/i18n/productBenefitCopy";
 import ShoppingProductPicker from "@/components/shopping/ShoppingProductPicker";
 import SavedGroceriesSheet, { buildResultFromSavedItem } from "@/components/shopping/SavedGroceriesSheet";
 import {
@@ -66,6 +74,65 @@ const alternatives = [
   { category: "Simply Orange Pulp Free", whyBetter: ["Fixture reason two"], targetCriteria: "Check serving size and ingredients" },
   { category: "Lakewood Organic Pure Orange Juice", whyBetter: ["Fixture reason three"], targetCriteria: "Check the current package" },
 ];
+test.each(["en", "es"])("all three surfaces and both catalog layouts preserve deterministic benefits and actions in %s", language => {
+  mockAnalysisLanguage = language;
+  const benefit = (nutrient: string, direction = "lower") => ({
+    version: "product-benefit.v1", productKey: "benefit-product", nutrient, direction,
+    priority: { subjectFingerprint: "profile", guidance: "Resolved guidance" },
+    evidence: { factIds: ["source-fact"], provenance: [{
+      source: "usda_branded", sourceRecordId: "source", identityKey: "benefit-product", exactVariantMatch: true,
+    }] },
+    comparison: { productKey: "reference", productName: "Reference Brand Product",
+      factIds: ["reference-fact"], provenance: [{
+        source: "usda_branded", sourceRecordId: "reference", identityKey: "reference", exactVariantMatch: true,
+      }], basis: "per_100g", unit: nutrient === "sodium" ? "mg" : "g",
+      value: direction === "higher" ? 100 : 10, referenceValue: direction === "higher" ? 10 : 100 },
+  });
+  const product: any = { productKey: "benefit-product", name: "Original Product", brand: "Original Brand",
+    ingredients: "TOMATOES, OLIVE OIL", nutrition: [], verificationMessage: "Original safety warning",
+    evidenceStatus: "eligible", recommendationStatus: "review", shoppingDisplay: "selectable",
+    shoppingSelection: { eligible: true, selection: {} },
+    nutritionalBenefits: [benefit("sodium"), benefit("protein", "higher"), benefit("fiber", "higher")],
+    recommendationExplanation: { whyBetter: [
+      "Catalog ingredient declaration (USDA FoodData Central): TOMATOES, OLIVE OIL",
+      "An exact catalog product with ingredient and nutrition information is available for comparison.",
+    ], targetCriteria: "Original retailer information" } };
+  const select = jest.fn();
+  for (const surface of ["coach", "scanner", "compact", "noncompact"]) {
+    const view = render(wrap(surface === "compact" || surface === "noncompact"
+      ? <ProductCatalogChoices products={[product]} compactShopping={surface === "compact"} onSelect={select} />
+      : <BetterAlternativesSection alternatives={[{ category: "Original Brand Original Product", productKey: product.productKey,
+        nutritionalBenefits: product.nutritionalBenefits, ...product.recommendationExplanation }]}
+        source={surface === "coach" ? "grocery-coach" : "scanner"} query="Pasta sauce" educationalFooter=""
+        renderAction={() => <button onClick={() => select(product)}>Existing Choose Action</button>} />));
+    const label = language === "es" ? "Menos sodio" : "Lower sodium";
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText(language === "es" ? "Más proteína" : "Higher protein")).toBeInTheDocument();
+    expect(screen.queryByText(language === "es" ? "Más fibra" : "Higher fiber")).not.toBeInTheDocument();
+    const title = screen.getByText("Original Brand Original Product");
+    const labels = screen.getByTestId("product-nutritional-benefits");
+    expect(title.parentElement?.contains(labels)).toBe(true);
+    expect(title.compareDocumentPosition(labels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const detail = view.container.querySelector("details");
+    expect(detail).not.toHaveAttribute("open");
+    expect(view.container).toHaveTextContent("TOMATOES, OLIVE OIL");
+    expect(view.container).not.toHaveTextContent("An exact catalog product with ingredient and nutrition information is available for comparison.");
+    fireEvent.click(screen.getAllByRole("button").find(button => button.textContent?.includes("Choose") ||
+      button.textContent?.includes("Elegir"))!);
+    expect(select).toHaveBeenLastCalledWith(product);
+    view.unmount();
+  }
+});
+test("every new benefit key has deterministic Spanish copy; absent or wrong-product benefits render no badge", () => {
+  for (const labels of Object.values(PRODUCT_BENEFIT_LABELS)) for (const key of labels) {
+    expect(productBenefitSpanish[key]).toBeTruthy();
+    expect(productBenefitSpanish[key]).not.toBe(key);
+  }
+  const view = render(wrap(<BetterAlternativesSection alternatives={[{ category: "Ordinary Product",
+    productKey: "ordinary", whyBetter: [], targetCriteria: "" }]} query="Food" educationalFooter="" />));
+  expect(screen.queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
+  view.unmount();
+});
 const warning = "Knowledge-based suggestion. Check the current label; formulas can change.";
 let owner: string | null;
 let rows: Record<string, any[]>;
@@ -81,6 +148,64 @@ function recommendations() {
   return wrap(<BetterAlternativesSection alternatives={alternatives} query="Juice"
     educationalFooter={warning} onAddToList={add} />);
 }
+
+test.each([
+  ["en", "Catalog checks only", "Catalog Product Options"],
+  ["es", "Solo verificaciones del catálogo", "Opciones de productos del catálogo"],
+])("successful category education in %s does not turn exact catalog retrieval into Profile-Matched praise", (language, label, heading) => {
+  mockAnalysisLanguage = language;
+  const view = render(wrap(<BetterAlternativesSection alternatives={[{
+    category: "Fixture Peanut Butter", evidenceStatus: "eligible", productKey: "fixture-exact",
+    whyBetter: ["Catalog ingredient declaration (USDA FoodData Central): Peanuts."],
+    targetCriteria: "Passed the current product checks.",
+  }]} query="Peanut butter" educationalFooter={warning} verdictLevel="buy"
+    personalizedAnalysisAvailable={true} renderAction={() => null} />));
+  expect(view.container).toHaveTextContent(label);
+  expect(view.container).toHaveTextContent(heading);
+  expect(view.container).not.toHaveTextContent("ingredientSheet.alternatives.profileMatched");
+  expect(view.container).not.toHaveTextContent("ingredientSheet.alternatives.evenBetter");
+});
+
+test.each([
+  ["en", "eligible", "Catalog checks only"],
+  ["es", "eligible", "Solo verificaciones del catálogo"],
+  ["en", "needs_verification", "Product details not fully verified."],
+  ["es", "needs_verification", "Los detalles del producto no están completamente verificados."],
+])("fallback %s/%s distinguishes catalog checks from personalized alignment", (language, evidenceStatus, label) => {
+  mockAnalysisLanguage = language;
+  const view = render(wrap(<BetterAlternativesSection
+    alternatives={[{ category: "Fixture Peanut Butter", evidenceStatus: evidenceStatus as any,
+      whyBetter: ["Catalog ingredient declaration (USDA FoodData Central): Peanuts."],
+      targetCriteria: "Product details not fully verified. Compatibility is not confirmed." }]}
+    query="Peanut butter" educationalFooter={warning} verdictLevel="caution"
+    personalizedAnalysisAvailable={false} renderAction={() => null} />));
+  // Existing uncertainty has priority over an eligible-catalog-only label.
+  expect(view.container).toHaveTextContent(label);
+  expect(view.container).not.toHaveTextContent("ingredientSheet.alternatives.profileMatched");
+  expect(view.container).not.toHaveTextContent("Profile-Matched");
+  expect(view.container.querySelector("details")).not.toBeNull();
+});
+
+test.each([
+  ["en", "Personalized analysis unavailable",
+    "Catalog options, when available, are separate from personalized nutritional analysis."],
+  ["es", "Análisis personalizado no disponible",
+    "Las opciones del catálogo, cuando están disponibles, son independientes del análisis nutricional personalizado."],
+])("typed-name fallback in %s does not suggest an unreadable image", async (language, title, body) => {
+  mockAnalysisLanguage = language;
+  const scan = { ...existingPrintout("Peanut butter"), fallbackUsed: true, gradeUnavailable: true,
+    ocrConfidenceLow: false, catalogBackedAlternatives: true, betterAlternatives: [{
+      category: "Fixture Peanut Butter", evidenceStatus: "eligible" as const,
+      whyBetter: ["Catalog ingredient declaration (USDA FoodData Central): Peanuts."], targetCriteria: "",
+    }] };
+  render(wrap(<IngredientIntelligenceSheet open result={scan} onClose={jest.fn()} />));
+  expect(await screen.findByText(title)).toBeInTheDocument();
+  expect(screen.getByText(body)).toBeInTheDocument();
+  expect(screen.queryByText("ingredientSheet.incomplete.lowImage")).not.toBeInTheDocument();
+  expect(screen.queryByText("ingredientSheet.incomplete.needMore")).not.toBeInTheDocument();
+  expect(screen.queryByText("ingredientSheet.alternatives.profileMatched")).not.toBeInTheDocument();
+});
+
 function saveButton(index = 1) {
   return screen.getByRole("button", { name: `Save to Groceries: ${alternatives[index].category}` });
 }
@@ -564,9 +689,9 @@ test.each([
     ingredientConsiderations: ["Avoid peanuts because of your allergy."], educationalFooter: "Original source notice" };
   const view = render(wrap(<IngredientIntelligenceSheet open result={result} onClose={jest.fn()} {...props as any} />));
   expect(screen.getByText("Some Considerations")).toBeInTheDocument();
-  expect(screen.getByText("Chef's Heads Up")).toBeInTheDocument();
-  expect(screen.getByText("What Matters for You")).toBeInTheDocument();
-  expect(screen.getByText("Own useful point")).toBeInTheDocument();
+  expect(screen.getByText("Chef says: Just a heads up...")).toBeInTheDocument();
+  expect(screen.queryByText("What Matters for You")).not.toBeInTheDocument();
+  expect(screen.queryByText("Own useful point")).not.toBeInTheDocument();
   expect(screen.queryByText("Own useful point!")).not.toBeInTheDocument();
   expect(screen.queryByText("Detail-only point")).not.toBeInTheDocument();
   expect(screen.getByText("Avoid peanuts because of your allergy.")).toBeInTheDocument();
@@ -679,6 +804,7 @@ test("Spanish analysis renders translated explanations but Add and Save retain o
   const onAddProduct = jest.fn();
   render(wrap(<IngredientIntelligenceSheet open result={scan} onClose={jest.fn()} onAddProduct={onAddProduct} />));
   await screen.findByText("Evítalo en las comidas de recuperación.");
+  fireEvent.click(document.querySelector("button[aria-controls='ingredient-analysis-details']")!);
   expect(screen.getByText("Vigila los azúcares añadidos.")).toBeInTheDocument();
   expect(screen.getByText("Solo 100mg por porción.")).toBeInTheDocument();
   expect(screen.getByText(/Disponible en Walmart/)).toBeInTheDocument();

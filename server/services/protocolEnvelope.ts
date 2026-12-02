@@ -68,8 +68,10 @@ import {
 } from "./diabetesGenerationSnapshot";
 import { buildUniversalConditionGuidance } from "./universalMedicalGuidance";
 import { normalizeClinicalProtocols } from "@shared/clinicalProtocolIdentity";
+import { normalizeFoodInclusionPrioritiesDocument, type FoodInclusionPriorityId } from "@shared/nutritionPriorities";
 import { projectOncologyRecommendationContext } from "./guardrails/prompt/oncologyRecommendationContext";
 import { readDevelopmentPersonalFoodSupports } from "./healthProtocols/developmentFoodSupports";
+import { resolveAntiInflammatoryAuthority } from "../../shared/antiInflammatoryAuthority";
 import { optionalAntiInflammatoryViolations } from "./healthProtocols/antiInflammatorySupportValidation";
 import { resolveCurrentGLP1MealAuthority, currentGLP1AuthorityEnabled } from "./glp1/currentMealAuthority";
 import {
@@ -465,6 +467,10 @@ export function deriveProcedureRules(dietaryIdentity: string[]): ProtocolProcedu
  */
 export interface UserProtocolEnvelope {
   userId: string;
+  /** Read-only resolved-input projection for product analysis, not activation. */
+  resolvedProtocolIds?: readonly string[];
+  selectedNutritionPriorityIds?: readonly FoodInclusionPriorityId[];
+  providerProductGuidance?: { hardLimits: string[]; optimization: string[] };
   /** Subject-owned Alpha-gal clinical answers, not a client-supplied badge. */
   alphaGalContext?: {
     active: boolean;
@@ -498,6 +504,9 @@ export interface UserProtocolEnvelope {
   /** Fresh, explicit Development opt-in only. Never inferred from a legacy preference
    * or from the standalone Builder. Leaves native Builder behavior unchanged. */
   personalAntiInflammatorySupport?: boolean;
+
+  /** Effective nutritional authority from the selected builder or explicit personal support. */
+  antiInflammatoryAuthorityActive?: boolean;
 
   /**
    * Tier 5 — Performance Intent: metabolic operating mode stored on the user profile.
@@ -936,6 +945,7 @@ export async function loadUserProtocolEnvelope(
         avoidedFoods: users.avoidedFoods,
         likedFoods: users.likedFoods,
         preferredSweeteners: users.preferredSweeteners,
+        foodInclusionPriorities: users.foodInclusionPriorities,
         avoidSweeteners: users.avoidSweeteners,
         sweetenerPreferences: users.sweetenerPreferences,
         cuisinePreference: users.cuisinePreference,
@@ -1044,6 +1054,7 @@ export async function loadUserProtocolEnvelope(
           (user as any).dislikedFoods = hProfile.dislikedFoods ?? [];
           (user as any).avoidedFoods = hProfile.avoidedFoods ?? [];
           (user as any).likedFoods = hProfile.likedFoods ?? [];
+          user.foodInclusionPriorities = hProfile.foodInclusionPriorities ?? null;
           (user as any).preferredSweeteners = hProfile.preferredSweeteners ?? [];
           (user as any).palateSpiceTolerance = hProfile.palateSpiceTolerance ?? null;
           (user as any).palateSeasoningIntensity = hProfile.palateSeasoningIntensity ?? null;
@@ -1127,8 +1138,7 @@ export async function loadUserProtocolEnvelope(
     // Phase 2B: only an explicitly confirmed, active personal source may add
     // food guidance. Never use the old unreviewed app preference or another
     // household member's support choice as the nutrition subject's context.
-    const personalSupports = scopedHouseholdProfileId ||
-      ["anti_inflammatory", "anti-inflammatory"].includes(user.selectedMealBuilder ?? "")
+    const personalSupports = scopedHouseholdProfileId
       ? new Set()
       : await readDevelopmentPersonalFoodSupports(userId).catch(error => {
         strict?.resolution.fail("personal_supports", "read_failed");
@@ -1140,6 +1150,11 @@ export async function loadUserProtocolEnvelope(
         ? { status: "success", value: [...personalSupports] as string[], basis: "stored" }
         : { status: "absent", reasonCode: "successful_empty_read" });
     }
+    const antiInflammatoryAuthority = resolveAntiInflammatoryAuthority({
+      selectedMealBuilder: user.selectedMealBuilder,
+      personalSupport: personalSupports.has("anti_inflammatory"),
+      householdSubject: !!scopedHouseholdProfileId,
+    });
     const specialtyConditionsArr = normalizeClinicalProtocols(specialtyConditionsArrRaw);
     const mergedHealthConditions = normalizeClinicalProtocols([
       ...(currentAuthority
@@ -1149,9 +1164,7 @@ export async function loadUserProtocolEnvelope(
         ? specialtyConditionsArr.filter((c) => !GLP1_MC_KEYS.has(c.toLowerCase()))
         : specialtyConditionsArr),
       ...medicalConditionsGlp1,
-      ...(personalSupports.has("anti_inflammatory") &&
-        user.selectedMealBuilder !== "anti_inflammatory" &&
-        user.selectedMealBuilder !== "anti-inflammatory" ? ["anti-inflammatory"] : []),
+      ...(antiInflammatoryAuthority.active ? ["anti-inflammatory"] : []),
     ]);
     const dislikedFoods: string[] = (user.dislikedFoods as string[]) || [];
     const avoidedFoods: string[] = (user.avoidedFoods as string[]) || [];
@@ -1564,6 +1577,7 @@ export async function loadUserProtocolEnvelope(
     // per-generator wiring.
     let providerInterventions: UserProtocolEnvelope["providerInterventions"] = [];
     let interventionPatientSummary: string[] = [];
+    let providerProductGuidance: UserProtocolEnvelope["providerProductGuidance"];
 
     if (!scopedHouseholdProfileId) try {
       const activeInterventions = await db
@@ -1602,6 +1616,9 @@ export async function loadUserProtocolEnvelope(
           }))
         );
 
+        providerProductGuidance = {
+          hardLimits: [...promptResult.hardLimits], optimization: [...promptResult.optimization],
+        };
         if (promptResult.hardLimits.length > 0) {
           conditionGuidanceBlocks.push(...promptResult.hardLimits);
         }
@@ -1630,12 +1647,36 @@ export async function loadUserProtocolEnvelope(
 
     const envelope: any = {
       userId,
+      // These identities mirror the existing resolved branches above. Nothing
+      // here selects a protocol or changes its established guidance.
+      resolvedProtocolIds: normalizeClinicalProtocols([
+        ...normalizeClinicalProtocols(mergedHealthConditions).filter(id => ![
+          "performance-nutrition", "hormone-optimization", "menopause", "perimenopause",
+          "metabolic-recovery", "competition-prep", "pregnancy-support", "thyroid-support",
+        ].includes(id)),
+        ...(hasDiabetes ? ["diabetes"] : []),
+        ...(medicalConditionsGlp1.length ? ["glp1"] : []),
+        ...(antiInflammatoryAuthority.active ? ["anti-inflammatory"] : []),
+        ...(thyroidSupport ? ["thyroid-support"] : []),
+        ...(hormoneOptimization ? ["hormone-optimization"] : []),
+        ...(menopause ? ["menopause"] : []),
+        ...(perimenopause ? ["perimenopause"] : []),
+        ...(metabolicRecovery ? ["metabolic-recovery"] : []),
+        ...(performanceNutrition ? ["performance-nutrition"] : []),
+        ...(competitionPrep ? ["competition-prep"] : []),
+        ...(alphaGalCtx?.active ? ["alpha-gal-syndrome"] : []),
+        ...(pregnancySupport ? ["pregnancy-support"] : []),
+      ]),
+      selectedNutritionPriorityIds: normalizeFoodInclusionPrioritiesDocument(
+        user.foodInclusionPriorities,
+      ).selectedPriorityIds,
+      providerProductGuidance,
       dietaryIdentity: dietaryRestrictions,
       allergies,
       medicalHardLimits: hardLimits,
       medicalOptimization: optimization,
-      personalAntiInflammatorySupport: personalSupports.has("anti_inflammatory") &&
-        !["anti_inflammatory", "anti-inflammatory"].includes(user.selectedMealBuilder ?? ""),
+      personalAntiInflammatorySupport: antiInflammatoryAuthority.personalSupportActive,
+      antiInflammatoryAuthorityActive: antiInflammatoryAuthority.active,
       avoidances,
       preferences,
       procedural,
@@ -2658,7 +2699,7 @@ export function scanGeneratedOutput(
   }
   ingredientViolations.push(...scanClinicalFoodSafety(meal, envelope));
   ingredientViolations.push(...optionalAntiInflammatoryViolations(
-    meal, envelope.personalAntiInflammatorySupport === true,
+    meal, (envelope.antiInflammatoryAuthorityActive ?? envelope.personalAntiInflammatorySupport) === true,
   ).map(reason => ({
     term: "Anti-Inflammatory ingredient guidance",
     category: "anti-inflammatory-support",

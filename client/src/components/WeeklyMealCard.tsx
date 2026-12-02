@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 // client/src/components/WeeklyMealCard.tsx
 // Updated to match Fridge Rescue meal card exactly
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -114,6 +115,7 @@ export default function WeeklyMealCard({
   weekStartISO,
   onRefined,
 }: WeeklyMealCardProps) {
+  const { t: translateHeading } = useHeadingCopy();
   const measurementSystem = useMeasurementSystem();
   const [regenerating, setRegenerating] = useState(false);
   const [instructionsExpanded, setInstructionsExpanded] = useState(false);
@@ -226,7 +228,7 @@ export default function WeeklyMealCard({
             <HealthBadgesPopover
               badges={medicalBadges.map((b: any) => b.badge || b.label || b.id || b.condition)}
             />
-            <h3 className="font-semibold text-white text-sm">Medical Safety</h3>
+            <h3 className="font-semibold text-white text-sm">{translateHeading("Medical Safety")}</h3>
           </div>
         )}
 
@@ -269,7 +271,7 @@ export default function WeeklyMealCard({
         {/* Ingredients - exactly like Fridge Rescue */}
         {ingredients && ingredients.length > 0 && (
           <div className="space-y-2">
-            <h4 className="text-sm font-semibold text-white">Ingredients:</h4>
+            <h4 className="text-sm font-semibold text-white">{translateHeading("Ingredients:")}</h4>
             <ul className="text-xs text-white/80 space-y-1">
               {ingredients.slice(0, 4).map((ingredient: any, i: number) => {
                 if (typeof ingredient === "string") {
@@ -311,7 +313,7 @@ export default function WeeklyMealCard({
         {/* Cooking Instructions - exactly like Fridge Rescue */}
         {instructions && (
           <div className="space-y-2">
-            <h4 className="text-sm font-semibold text-white">Instructions:</h4>
+            <h4 className="text-sm font-semibold text-white">{translateHeading("Instructions:")}</h4>
             <div className="text-xs text-white/80">
               {instructions.length > 120 ? (
                 <div>

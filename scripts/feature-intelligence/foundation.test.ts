@@ -296,6 +296,10 @@ test("Ask Chef self-purpose is not invented from its button; missing identity kn
 
 test("watch mode refreshes a temporary source tree without an application server", { timeout: 20000 }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "feature-watch-"));
+  const libraryFile = path.join(root, "client/src/pages/Learn.tsx");
+  fs.mkdirSync(path.dirname(libraryFile), { recursive: true });
+  fs.copyFileSync("client/src/pages/Learn.tsx", libraryFile);
+
   for (const [file, text] of Object.entries(fixture)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);

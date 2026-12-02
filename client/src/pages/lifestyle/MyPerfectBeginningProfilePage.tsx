@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
@@ -327,7 +328,8 @@ export default function MyPerfectBeginningProfilePage() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const isDesktop = useIsDesktop();
-  usePageTitle("Child Nutrition Profile");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Child Nutrition Profile"));
 
   const [profile, setProfile] = useState<ChildProfile>({ ...EMPTY_PROFILE });
   const [isNew, setIsNew] = useState(true);

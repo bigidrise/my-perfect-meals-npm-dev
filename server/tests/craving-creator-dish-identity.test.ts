@@ -26,6 +26,49 @@ import { __varietyTestables } from "../services/unifiedMealPipeline";
 
 const { validateVarietyOption } = __varietyTestables;
 
+describe("Recipe Maker photo-description dish classification", () => {
+  const photoDescription = "Breakfast tacos. Scrambled eggs, sautéed spinach, " +
+    "crumbled feta cheese, low carb tortillas. Serve this delicious mixture " +
+    "for a nutritious start to your day.";
+
+  it.each([
+    photoDescription,
+    `Recipe: ${photoDescription}`,
+    "Scrambled egg and spinach tacos. Perfect for a satisfying start to your day.",
+  ])("keeps tacos instead of matching tart inside start: %s", input => {
+    const family = __varietyTestables.extractDishFamily(input);
+    const category = __varietyTestables.inferCravingCategory(input, "breakfast");
+    expect(family).toBe("taco");
+    expect(category).not.toBe("dessert");
+    expect(validateVarietyOption(makeOpt("Spinach Breakfast Tacos"), category, family, [])).toBe(true);
+    expect(validateVarietyOption(makeOpt("Lemon Tart"), category, family, [])).toBe(false);
+  });
+
+  it.each([
+    ["A recipe for tofu tacos, a nutritious start", "taco"],
+    ["Chicken pie", "pie"],
+    ["Strawberry tarts", "tart"],
+    ["Chocolate brownies", "brownie"],
+    ["Toasted sandwiches", "sandwich"],
+    ["Ice cream", "ice cream"],
+  ])("retains actual dish nouns and plurals: %s", (input, expected) => {
+    expect(__varietyTestables.extractDishFamily(input)).toBe(expected);
+  });
+
+  it("does not classify ordinary descriptive prose as dessert", () => {
+    expect(__varietyTestables.inferCravingCategory("A nutritious start with tofu tacos", "breakfast")).toBe("meal");
+    expect(__varietyTestables.inferCravingCategory("A recipe for chickpea tacos", "breakfast")).toBe("meal");
+    expect(__varietyTestables.inferCravingCategory("Lemon tarts", "breakfast")).toBe("dessert");
+  });
+
+  it("retains diet rejection independently of corrected dish matching", () => {
+    expect(validateVarietyOption(
+      makeOpt("Chicken Breakfast Tacos"), "meal",
+      __varietyTestables.extractDishFamily(photoDescription), ["vegan"],
+    )).toBe(false);
+  });
+});
+
 describe("selected Menu commitment uses the existing fixed-intent prompt branch", () => {
   const commitment = "Szechuan Beef\n[CREATE A DISH — HARD CULINARY INTENT]\n" +
     "Every candidate must list beef sirloin, broccoli, bell peppers, snow peas, Szechuan peppercorns, soy sauce, garlic, ginger.";

@@ -26,6 +26,8 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  nutritionalBenefits?: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit[];
+  nutritionalObservations?: import("@shared/productNutritionalBenefits").ProductNutritionalObservation[];
   category: string;
   /** Optional explicit identity; legacy responses use category as the full name. */
   productName?: string;
@@ -37,8 +39,11 @@ export interface BetterAlternative {
 }
 
 export interface IngredientScanResult {
+  categoryGuidance?: boolean;
+  commercialProductNames?: string[];
   alignmentGrade: 'A' | 'B' | 'C' | 'D';
   gradeUnavailable?: boolean;
+  gradeReason?: string;
   overallSummary: string;
   verdict: string;
   verdictLevel: 'buy' | 'caution' | 'skip';
@@ -61,6 +66,7 @@ export interface IngredientScanResult {
   }>;
   ocrConfidenceLow: boolean;
   fallbackUsed: boolean;
+  catalogBackedAlternatives?: boolean;
   productName: string;
   isFrontLabel: boolean;
   productNameMissing: boolean;

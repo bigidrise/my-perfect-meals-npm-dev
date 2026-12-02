@@ -8,7 +8,7 @@ import { FEATURE_USAGE_KNOWLEDGE, getFeatureUsageKnowledge } from "../services/c
 import { CHEF_CONVERSATION_INSTRUCTIONS, getChefConversationInstructions } from "../services/coaching/conciergeInstructions";
 import { getDevelopmentPlatformKnowledge, getPlatformGuidanceInstructions, PLATFORM_GUIDANCE_INSTRUCTIONS } from "../services/coaching/platformKnowledge";
 import { runConciergeConversation } from "../services/coaching/conciergeConversation";
-import { verifiedNavigationText } from "../../shared/coaching/navigationGuidance";
+import { verifiedNavigationText } from "../services/coaching/verifiedNavigation";
 import { HYDRATION_DOOR_DEFINITIONS } from "../../shared/hydration/fourDoor";
 import { COACH_DESTINATIONS } from "../../shared/coaching/navigation";
 import type { ConciergeGoal } from "../../shared/coaching/schemas";
@@ -101,9 +101,16 @@ describe("Ask Chef verified Hydration knowledge", () => {
 describe("Development-only drink suitability contracts (not live model judgment)", () => {
   it("leaves Production knowledge, instructions and capability descriptions unchanged", () => {
     const development = getFeatureUsageKnowledge("development");
-    expect(getFeatureUsageKnowledge("production")).toEqual(development);
-    expect(getFeatureUsageKnowledge("test")).toEqual(development);
-    expect(getChefConversationInstructions("production")).toBe(getChefConversationInstructions("development"));
+    expect(getFeatureUsageKnowledge("production")).toEqual({
+      ...development,
+      meal_builders: {
+        ...development.meal_builders!,
+        controls: development.meal_builders!.controls.filter(control => !control.startsWith("Watch Builder Tutorial")),
+      },
+    });
+    expect(getFeatureUsageKnowledge("test")).toEqual(getFeatureUsageKnowledge("production"));
+    expect(getChefConversationInstructions("production")).not.toContain("INITIAL ACTIVITY HELP:");
+    expect(getChefConversationInstructions("development")).toContain("INITIAL ACTIVITY HELP:");
     expect(getPlatformGuidanceInstructions("production")).toBe(getPlatformGuidanceInstructions("development"));
     for (const id of ["beverage_creator", "athlete_beverage_creator", "hydration_center"] as const) {
       expect(FEATURE_USAGE_KNOWLEDGE[id]?.suitability).toBeUndefined();
@@ -115,7 +122,11 @@ describe("Development-only drink suitability contracts (not live model judgment)
       expect(dev.route).toBe(production.route);
       expect(dev.description).toContain("Suitability and timing:");
     }
-    expect(getFeatureUsageKnowledge("development").fridge_rescue).toBe(FEATURE_USAGE_KNOWLEDGE.fridge_rescue);
+    const { suitability, ...fridgeWorkflow } = development.fridge_rescue!;
+    expect(fridgeWorkflow).toEqual(FEATURE_USAGE_KNOWLEDGE.fridge_rescue);
+    expect(suitability).toBeDefined();
+    expect(suitability).not.toHaveProperty("verifiedSources");
+    expect(suitability?.informationNeeded.join(" ")).toContain("Do not collect an ingredient inventory in Ask Chef.");
   });
 
   it("puts need, exclusions, timing and limitations in the actual single-call payload", async () => {
@@ -140,7 +151,7 @@ describe("Development-only drink suitability contracts (not live model judgment)
   // each scenario. They do NOT claim a mock can evaluate semantic selection.
   it.each([
     ["I want a strawberry protein shake.", "beverage_creator", "purpose", "ordinary beverage recipes"],
-    ["I'm tired of drinking the same smoothies.", "beverage_creator", "suitableNeeds", "variety"],
+    ["I'm tired of drinking the same smoothies.", "beverage_creator", "suitableNeeds", "Prefer Beverage Creator for ordinary drinks"],
     ["I want a sugar-free iced coffee.", "beverage_creator", "safetyBoundaries", "do not guarantee sugar-free"],
     ["I'm nauseous and struggling to eat.", "beverage_creator", "deferWhen", "difficulty eating or drinking"],
     ["I'm pregnant and having trouble drinking enough fluids.", "hydration_center", "safetyBoundaries", "pregnancy-specific"],
@@ -148,7 +159,7 @@ describe("Development-only drink suitability contracts (not live model judgment)
     ["I need help staying hydrated during long workouts.", "hydration_center", "offerWhen", "initial fit"],
     ["I want a post-workout recovery shake.", "athlete_beverage_creator", "offerWhen", "without a detour"],
     ["I'm sick and having trouble keeping fluids down.", "hydration_center", "safetyBoundaries", "Necessary care is never delayed"],
-    ["I just want something different to drink with dinner.", "beverage_creator", "informationNeeded", "ordering or buying"],
+    ["I just want something different to drink with dinner.", "beverage_creator", "informationNeeded", "existing menu ordering or product discovery"],
   ])("supplies grounded contrasting guidance for %s", async (userMessage, id, field, evidence) => {
     const { create, wire } = await turn({}, { userMessage });
     expect(wire.latestMemberMessage).toBe(userMessage);

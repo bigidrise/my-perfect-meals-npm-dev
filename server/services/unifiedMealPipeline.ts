@@ -1,3 +1,4 @@
+import { verifyGeneratedIngredients } from './generatedIngredientAdapter';
 import { isPregnancyRecommendationPause, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
 import {
   CARDIAC_DESSERT_ADAPTATION,
@@ -30,7 +31,7 @@ import { parseGeneratedRecipeSteps } from './recipeInstructions';
 import { getMeasurementPromptBlock, resolveMeasurementSystem, MeasurementSystem } from '../../shared/units';
 import { loadUserProtocolEnvelope, loadGenerationProtocolEnvelope, ProtocolContextUnavailableError, enforceBeforeGenerate, scanGeneratedOutput, filterMealsByProtocol, buildGuestEnvelope, deriveProcedureRules, type UserProtocolEnvelope } from './protocolEnvelope';
 import { buildVegetableStrategyPrompt, NutritionStrategyContext, buildStrictModeBlock } from './promptBuilder';
-import { getDeterministicFallback, findMatchingTemplates, templateToMeal } from './templateMatcher';
+import { getDeterministicFallback, findMatchingTemplates, templateToMeal, TemplateNutritionError } from './templateMatcher';
 import { STARCHY_KEYWORDS } from '../../shared/starchKeywords';
 import { createIngredientSignature, hashSignature } from './ingredientSignature';
 import { getCachedMeals, cacheMeals } from './mealCachePersistent';
@@ -87,7 +88,7 @@ import {
 } from './safetyProfileService';
 import { storage } from '../storage';
 import OpenAI from 'openai';
-import { getLanguageInstruction } from '../utils/languageInstruction';
+import { getLanguageInstruction, resolveRequestLanguagePreference } from '../utils/languageInstruction';
 import { resolveAICarbsStrict } from './guardrails/macroTruthContract';
 import { macroAudit, macroAuditPrompt, macroAuditCache } from '../utils/macroAuditLogger';
 import { derivePreferenceProfile, buildBehavioralMemoryPromptSection } from './behavioralMemoryService';
@@ -100,7 +101,7 @@ import { scoreOncologySnackQuality } from './guardrails/validators/oncologySnack
 import { applyOncologySymptomPriority, oncologySymptomPriorityEnabled } from './guardrails/prompt/oncologySymptomPriority';
 import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
-import { estimateCaloriesFromIngredients, checkIngredientSanity } from './calorieEstimator';
+import { estimateCaloriesFromIngredients, checkIngredientSanity, validateGeneratedIngredientMeasurements } from './calorieEstimator';
 import { mealVerificationFailure } from "./mealVerificationFailure";
 import { isClinicalAdaptationActive } from './clinicalMacroGate';
 import { resolveVarietyClassificationInput } from './createDish/varietyClassificationInput';
@@ -775,6 +776,16 @@ function normalizeMedicalBadges(badges: any[]): Array<{ id: string; label: strin
  * Flow: Cache → Templates → AI (deterministic first, AI second)
  * NOTE: This is Craving Creator - DO NOT MODIFY per user directive
  */
+function unavailableTemplateResponse(language?: string): MealGenerationResponse {
+  return {
+    success: false,
+    source: 'error',
+    error: /^es(?:[-_]|$)/i.test(language ?? '')
+      ? 'No pudimos verificar la información nutricional de una receta alternativa. Inténtalo de nuevo.'
+      : 'We could not verify the nutrition of an alternative recipe. Please try again.',
+  };
+}
+
 export async function generateCravingMealUnified(
   cravingInput: string,
   mealType: string,
@@ -1442,7 +1453,15 @@ The instructions field MUST be an array of ordered strings; each element is one 
       // AI failed for a non-GLP-1 reason - fall back to deterministic catalog
       console.error(`❌ AI generation failed, using catalog fallback:`, aiError.message);
       
-      const fallback = getDeterministicFallback(validMealType, [cravingInput]);
+      let fallback: ReturnType<typeof getDeterministicFallback>;
+    try {
+      fallback = getDeterministicFallback(validMealType, [cravingInput]);
+    } catch (fallbackError) {
+      if (fallbackError instanceof TemplateNutritionError) {
+        return unavailableTemplateResponse(preferredLanguage);
+      }
+      throw fallbackError;
+    }
       const CRAVING_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
       const rawFallbackMeal: UnifiedMeal = {
         id: fallback.id,
@@ -1508,7 +1527,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
 function isCravingDessert(input: string): boolean {
   // Note: "sweet" and broad flavor words are intentionally excluded — they match savory dishes
   // (e.g. "sweet and savory Huli Huli Chicken"). Only actual dessert dish names trigger this.
-  const dessertTerms = /cheesecake|cake|cookie|brownie|tart|pie|pudding|mousse|parfait|custard|ice.?cream|gelato|sorbet|frozen.?yogurt|froyo|fudge|truffle|macaron|crepe|waffle|muffin|donut|sundae|tiramisu|cannoli|panna.?cotta|cobbler|crisp|bread.?pudding|eclair|profiterole|\bdessert\b|chocolate.*(cake|cookie|mousse|brownie)|vanilla.*(cake|pudding|custard)|caramel.*(cake|flan|tart)|strawberry.*cake|lemon.*bar|banana.*bread/i;
+  const dessertTerms = /cheesecake|cake|cookie|brownie|\btarts?\b|\bpies?\b|pudding|mousse|parfait|custard|ice.?cream|gelato|sorbet|frozen.?yogurt|froyo|fudge|truffle|macaron|crepe|waffle|muffin|donut|sundae|tiramisu|cannoli|panna.?cotta|cobbler|crisp|bread.?pudding|eclair|profiterole|\bdessert\b|chocolate.*(cake|cookie|mousse|brownie)|vanilla.*(cake|pudding|custard)|caramel.*(cake|flan|tart)|strawberry.*cake|lemon.*bar|banana.*bread/i;
   return dessertTerms.test(input);
 }
 
@@ -1539,7 +1558,11 @@ function extractDishFamily(input: string): string {
   // Key dish-type nouns to lock onto
   const dishNouns = ['cheesecake','cake','pie','tart','brownie','cookie','pudding','mousse','parfait','smoothie','shake','bowl','soup','salad','sandwich','wrap','steak','burger','pasta','pizza','taco','burrito','curry','stir-fry','risotto','omelette','pancake','waffle','muffin','scone','crepe','ice cream','gelato','frozen yogurt','froyo'];
   for (const noun of dishNouns) {
-    if (input.toLowerCase().includes(noun)) return noun;
+    // Photo descriptions contain prose such as "a nutritious start to your
+    // day". Substrings turned that taco request into a mandatory "tart",
+    // rejecting every correctly generated taco. Match food words, not pieces
+    // of unrelated words; retain the existing noun priority and plurals.
+    if (new RegExp(`\\b${noun}(?:s|es)?\\b`, "i").test(input)) return noun;
   }
   // fallback: last meaningful word
   return words[words.length - 1] || input;
@@ -1637,7 +1660,8 @@ export function filterExcludedMealNames(
 // Exported for unit testing — do not use in application code outside this module
 export const __varietyTestables = {
   validateVarietyOption, filterExcludedMealNames, normalizeForExclusion,
-  extractDishFamily, buildVarietyPrompt, buildRecipeVarietyPrompt, buildCuisineGroundingBlock,
+  extractDishFamily, inferCravingCategory, buildVarietyPrompt, buildRecipeVarietyPrompt, buildCuisineGroundingBlock,
+  buildVarietyMeasurementPrompt,
 };
 
 // ── Kosher category intent detection ─────────────────────────────────────────
@@ -1910,6 +1934,29 @@ DISH NAMING COMMITMENT RULE: When the generated meal clearly corresponds to a kn
 ALL 3 options must be authentically ${cuisine} preparations, with culturally correct formats, ingredients, AND flavor systems.\n`;
 }
 
+/** Creator-specific contract; do not change other generators' measurement rules. */
+function buildVarietyMeasurementPrompt(system: MeasurementSystem): string {
+  const shared = getMeasurementPromptBlock(system)
+    .replace(/- Eggs[^\n]*/g,
+      '- Fresh eggs may use "each" ONLY with an explicit size in the name (for example "large eggs" or "large egg whites").')
+    .replace(/"name": "eggs"/g, '"name": "large eggs"')
+    .replace("- Scale output for the requested servings exactly",
+      "- Output ingredients and nutrition for exactly ONE individual serving; the server scales the requested recipe yield.");
+  return `${shared}
+
+CREATOR INGREDIENT CONTRACT — applies to EVERY option and every retry:
+- ALL ingredient quantities AND nutrition describe exactly ONE customary individual serving, not a whole batch. For muffins, do not list a dozen-muffin batch and report one muffin's nutrition. The server alone multiplies ingredients and nutrition for the selected number of people.
+- Supply a positive numeric quantity and a supported unit for EVERY ingredient, including salt, spices and toppings. Never use "to taste", pinch, dash, handful, serving, piece, or unit.
+- "each" is ONLY for fresh eggs with their size explicitly included in the ingredient NAME, including egg whites/yolks. Do not omit the size or hide it only in preparation notes. Alternatively use a supported mass or volume for eggs.
+- Tortillas, bread slices, fruit and other non-egg foods need measured mass or volume in the selected measurement system, NOT "each", count, or pieces. Preserve their real identity; do not rename an ingredient to evade validation.
+- Measurement-only examples, not mandatory ingredients: ${system === "metric"
+    ? '{"name":"low-carb tortilla","quantity":"28","unit":"g"}'
+    : '{"name":"low-carb tortilla","quantity":"1","unit":"oz"}'}; {"name":"large eggs","quantity":"1","unit":"each"}. Never output {"name":"tortilla","quantity":"1","unit":"each"} or {"name":"eggs","quantity":"1","unit":"each"}.
+- Use quantity OR amount consistently. If both appear, they must describe the same numeric quantity.
+- Keep ingredient ratios, cooking instructions, and nutrition consistent for that one serving. Preserve the requested dish and every allergy, dietary and clinical protection. Do not invent a conversion for an unknown source quantity.
+- Protein/supplement powders retain their scoop exception above.`;
+}
+
 function buildVarietyPrompt(
   cravingInput: string,
   validMealType: string,
@@ -2040,8 +2087,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
   ]
 }
 
-${getMeasurementPromptBlock(measurementSystem)}
-NEVER use "each", "piece", "serving", "handful", "unit", "units", "medium", "large", "small" as units.
+${buildVarietyMeasurementPrompt(measurementSystem)}
 MEAL TYPE context: ${validMealType}
  EVIDENCE RULE: Report only what the finished recipe actually demonstrates. Never copy a requested cuisine or flavor into evidence unless the ingredients, preparation, and resulting dish support it. Use null when unsupported.
 ${strictMode ? `\n${buildStrictModeBlock(cravingInput)}` : ""}`;
@@ -2135,8 +2181,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
   ]
 }
 
-${getMeasurementPromptBlock(measurementSystem)}
-NEVER use "each", "piece", "serving", "handful", "unit", "units", "medium", "large", "small" as units.
+${buildVarietyMeasurementPrompt(measurementSystem)}
 CRITICAL SANITY CHECK: Before outputting, verify your ingredient counts are physically realistic for ${cravingInput}. A dozen rolls does not require 5 dozen eggs.
 MEAL TYPE context: ${validMealType}
  EVIDENCE RULE: Report only what the finished recipe actually demonstrates. Never copy a requested cuisine or flavor into evidence unless the ingredients, preparation, and resulting dish support it. Use null when unsupported.
@@ -2574,11 +2619,48 @@ export async function generateCravingMealOptions(
     if (!content) throw new Error("Empty AI response from variety engine");
     const parsed = parseVarietyContent(content);
     preparationIssues = [];
+    const rejections: Record<string, number> = {};
     const prepared = parsed.filter(candidate => {
+      const measured = validateGeneratedIngredientMeasurements(candidate?.ingredients);
+      const plausible = measured && checkIngredientSanity([candidate], 1, cravingInput);
+      if (!measured || !plausible) {
+        const reason = !measured ? "generated_measurements_invalid" : "individual_serving_quantities_implausible";
+        rejections[reason] = (rejections[reason] ?? 0) + 1;
+        preparationIssues.push(
+          "Rebuild ingredient quantities AND nutrition for exactly ONE individual serving, not a full batch. " +
+          "Use explicit positive quantities and supported mass/volume units for tortillas and other non-egg foods; " +
+          'only fresh eggs with a named size (for example "large eggs") may use "each". ' +
+          "Do not use to taste, pinch, dash, count or pieces. " +
+          "Preserve the requested dish and all active dietary and clinical protections."
+        );
+        if (Array.isArray(candidate?.ingredients)) {
+          candidate.ingredients.forEach((row: any, index: number) => {
+            if (!validateGeneratedIngredientMeasurements([row])) {
+              preparationIssues.push(
+                `Ingredient row ${index + 1}, ${JSON.stringify(String(row?.name ?? "").slice(0, 80))}, ` +
+                `failed with quantity ${JSON.stringify(String(row?.quantity ?? row?.amount ?? "").slice(0, 24))} ` +
+                `and unit ${JSON.stringify(String(row?.unit ?? "").slice(0, 24))}. ` +
+                'Regenerate a positive measured mass/volume in the chosen units; for fresh eggs counted as "each", explicitly name their size. ' +
+                "Do not omit the ingredient or alter its identity to evade the check."
+              );
+            }
+          });
+        }
+        return false;
+      }
       const check = validateRecipePreparation(candidate, { strictIngredientForms: true });
       preparationIssues.push(...check.errors);
+      if (!check.isValid) rejections.recipe_preparation_inconsistent =
+        (rejections.recipe_preparation_inconsistent ?? 0) + 1;
       return check.isValid;
     });
+    if (Object.keys(rejections).length) {
+      // Aggregate reason codes only: never log photo text, ingredients, or profile data.
+      console.warn("[VARIETY ENGINE] Candidate preflight", {
+        attempt: stricterMode ? "strict" : "initial",
+        received: parsed.length, accepted: prepared.length, rejections,
+      });
+    }
     // Keep valid candidates; existing bounded strict/refill attempts handle a
     // short set. No extra retry loop or provider call is introduced here.
     return cravingSelection
@@ -2973,6 +3055,8 @@ export async function generateFridgeRescueUnified(
   overriddenAllergens?: string[]
 ): Promise<MealGenerationResponse> {
   const validMealType = normalizeMealType(mealType);
+  const fridgeLanguage = resolveRequestLanguagePreference(preferredLanguage);
+  const fridgeSpanish = fridgeLanguage === "es";
 
   // Fetch dietary restrictions FIRST to ensure diet-aware cache key
   let fridgeDietRestrictions: string[] = [];
@@ -3004,7 +3088,8 @@ export async function generateFridgeRescueUnified(
   const signature = createIngredientSignature({
     ingredients: fridgeItems,
     mealType: validMealType,
-    primaryDiet: fridgePrimaryDiet
+    primaryDiet: fridgePrimaryDiet,
+    policyVersion: `fridge-integrity-v2-${fridgeLanguage}`
   });
 
   // ── Load protocol envelope (same pattern as create-with-chef / craving / snack) ─
@@ -3025,12 +3110,49 @@ export async function generateFridgeRescueUnified(
       overriddenAllergens: overriddenAllergens?.length ? overriddenAllergens : undefined,
     });
 
+  const hasFridgeMealIntegrity = (m: {
+    ingredients?: unknown;
+    calories?: unknown;
+    protein?: unknown;
+    carbs?: unknown;
+    fat?: unknown;
+    starchyCarbs?: unknown;
+    fibrousCarbs?: unknown;
+  }): boolean => {
+        if (!m) {
+          return false;
+        }
+
+        if (!verifyGeneratedIngredients(m.ingredients)) {
+          return false;
+        }
+
+        const values = [
+          m.calories, m.protein, m.carbs, m.fat,
+          m.starchyCarbs, m.fibrousCarbs
+        ];
+
+        if (!values.every(value =>
+          typeof value === 'number' &&
+          Number.isFinite(value) &&
+          value >= 0
+        )) {
+          return false;
+        }
+
+        const split = Number(m.starchyCarbs) + Number(m.fibrousCarbs);
+
+        return Number.isFinite(split) &&
+          Math.abs(Number(m.carbs) - split) <= 0.1;
+  };
+
   if (!isOncologyFridge) {
     const cached = await getCachedMeals(signature);
     if (cached && cached.meals.length >= count) {
-      const hasValidData = cached.meals.slice(0, count).every(m => 
-        m.imageUrl && m.imageUrl.length > 0 && 
-        m.ingredients && Array.isArray(m.ingredients) && m.ingredients.length > 0
+      const hasValidData = cached.meals.slice(0, count).every(m =>
+        typeof m?.imageUrl === 'string' &&
+        Boolean(m.imageUrl.trim()) &&
+        hasFridgeMealIntegrity(m)
       );
       if (hasValidData) {
         const _scannedCached = _fridgeScanMeals(cached.meals.slice(0, count), 'cache');
@@ -3143,21 +3265,21 @@ export async function generateFridgeRescueUnified(
       macroTargets,
       protocolEnvelope: fridgeEnvelope,
       builderBlock: oncologyFridgeEnhancement,
-      preferredLanguage,
+      preferredLanguage: fridgeLanguage,
     });
     
-    // Convert to UnifiedMeal format + normalize ingredients to US units
-    const resultMeals: UnifiedMeal[] = fridgeRescueMeals.slice(0, count).map(meal => ({
+    // Convert verified meals without changing ingredient measurements
+    const resultMeals: UnifiedMeal[] = fridgeRescueMeals.filter(hasFridgeMealIntegrity).slice(0, count).map(meal => ({
       id: meal.id,
       name: meal.name,
       description: meal.description,
-      ingredients: normalizeIngredients(meal.ingredients || []),
+      ingredients: meal.ingredients.map(ingredient => ({ ...ingredient })),
       instructions: meal.instructions,
       calories: meal.calories,
       protein: meal.protein,
       carbs: meal.carbs,
-      starchyCarbs: meal.starchyCarbs || 0,
-      fibrousCarbs: meal.fibrousCarbs || 0,
+      starchyCarbs: meal.starchyCarbs,
+      fibrousCarbs: meal.fibrousCarbs,
       fat: meal.fat,
       cookingTime: meal.cookingTime,
       difficulty: meal.difficulty,
@@ -3195,19 +3317,19 @@ export async function generateFridgeRescueUnified(
             protocolEnvelope: fridgeEnvelope,
             strictMode: true,
             builderBlock: oncologyFridgeEnhancement,
-            preferredLanguage,
+            preferredLanguage: fridgeLanguage,
           });
-          const retryConverted: UnifiedMeal[] = retryMeals.slice(0, violatingMeals.length).map(meal => ({
+          const retryConverted: UnifiedMeal[] = retryMeals.filter(hasFridgeMealIntegrity).slice(0, violatingMeals.length).map(meal => ({
             id: meal.id,
             name: meal.name,
             description: meal.description,
-            ingredients: normalizeIngredients(meal.ingredients || []),
+            ingredients: meal.ingredients.map(ingredient => ({ ...ingredient })),
             instructions: meal.instructions,
             calories: meal.calories,
             protein: meal.protein,
             carbs: meal.carbs,
-            starchyCarbs: meal.starchyCarbs || 0,
-            fibrousCarbs: meal.fibrousCarbs || 0,
+            starchyCarbs: meal.starchyCarbs,
+            fibrousCarbs: meal.fibrousCarbs,
             fat: meal.fat,
             cookingTime: meal.cookingTime,
             difficulty: meal.difficulty,
@@ -3256,13 +3378,15 @@ export async function generateFridgeRescueUnified(
     }
 
     // ── Post-generation safety scan (full envelope + PIN override context) ──
-    const _scannedResultMeals = _fridgeScanMeals(resultMeals, 'generated');
+    const _scannedResultMeals = _fridgeScanMeals(resultMeals.filter(hasFridgeMealIntegrity), 'generated');
     if (_scannedResultMeals.length === 0) {
       console.error(`🚫 [FRIDGE/Unified] All ${resultMeals.length} generated meals failed the post-generation protocol scan.`);
       return {
         success: false,
         source: 'error',
-        error: 'Generated meals did not pass your dietary safety requirements. Please try again.',
+        error: fridgeSpanish
+          ? 'Las comidas generadas no cumplen tus requisitos de seguridad alimentaria. Inténtalo de nuevo.'
+          : 'Generated meals did not pass your dietary safety requirements. Please try again.',
       };
     }
 
@@ -3281,9 +3405,26 @@ export async function generateFridgeRescueUnified(
       return { success: false, source: "error", error: PREGNANCY_PAUSE_MESSAGE };
     }
     
+    // Catalog fallback recipes currently contain English-only content.
+    if (fridgeSpanish) {
+      return {
+        success: false,
+        source: 'error',
+        error: 'No hay una receta alternativa verificada disponible en español. Inténtalo de nuevo.',
+      };
+    }
+
     // Fallback to deterministic templates only if AI fails
     console.log('⚠️ Falling back to deterministic templates...');
-    const fallback = getDeterministicFallback(validMealType, fridgeItems);
+    let fallback: ReturnType<typeof getDeterministicFallback>;
+    try {
+      fallback = getDeterministicFallback(validMealType, fridgeItems, true);
+    } catch (fallbackError) {
+      if (fallbackError instanceof TemplateNutritionError) {
+        return unavailableTemplateResponse(fridgeLanguage);
+      }
+      throw fallbackError;
+    }
     const fallbackMeal: UnifiedMeal = {
       id: fallback.id,
       name: fallback.name,
@@ -3293,8 +3434,8 @@ export async function generateFridgeRescueUnified(
       calories: fallback.calories,
       protein: fallback.protein,
       carbs: fallback.carbs,
-      starchyCarbs: 0,
-      fibrousCarbs: 0,
+      starchyCarbs: fallback.starchyCarbs,
+      fibrousCarbs: fallback.fibrousCarbs,
       fat: fallback.fat,
       cookingTime: '15 minutes',
       difficulty: 'Easy' as const,
@@ -3306,13 +3447,19 @@ export async function generateFridgeRescueUnified(
     // ── Post-scan the deterministic fallback too (full envelope + override) ──
     // The resilience path must never bypass safety: a fallback template can
     // contain a non-overridden allergen, avoidance, or dietary violation.
+    if (!hasFridgeMealIntegrity(fallbackMeal)) {
+      return unavailableTemplateResponse(fridgeLanguage);
+    }
+
     const _scannedFallback = _fridgeScanMeals([fallbackMeal], 'fallback');
     if (_scannedFallback.length === 0) {
       console.error(`🚫 [FRIDGE/Unified] Deterministic fallback "${fallbackMeal.name}" failed the protocol scan — returning safe failure.`);
       return {
         success: false,
         source: 'error',
-        error: 'We could not generate a meal that meets your dietary safety requirements right now. Please try again.',
+        error: fridgeSpanish
+          ? 'No pudimos generar una comida que cumpla tus requisitos de seguridad alimentaria en este momento. Inténtalo de nuevo.'
+          : 'We could not generate a meal that meets your dietary safety requirements right now. Please try again.',
       };
     }
 
@@ -4185,6 +4332,25 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       }
       
       const mealData = JSON.parse(content);
+      // Validate original measurements before normalization can conceal defects.
+      if (
+        !validateGeneratedIngredientMeasurements(mealData?.ingredients) ||
+        !checkIngredientSanity([{ ingredients: mealData.ingredients }], requestedServings, description)
+      ) {
+        if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
+          lastFixHint =
+            "INGREDIENT MEASUREMENT ERROR: Provide every ingredient with a name, " +
+            "an explicit positive numeric quantity and a supported measurement unit. " +
+            "Do not use vague portions or invent conversions. Preserve the requested dish " +
+            "and all active dietary and clinical protections.";
+          continue;
+        }
+        throw Object.assign(
+          new Error("Ingredient quantities remained unsafe after bounded regeneration."),
+          { status: 422, code: "INGREDIENT_SANITY_RETRY_EXHAUSTED" },
+        );
+      }
+
       const starchyCarbs = typeof mealData.starchyCarbs === 'number' ? mealData.starchyCarbs : 0;
       const fibrousCarbs = typeof mealData.fibrousCarbs === 'number' ? mealData.fibrousCarbs : 0;
       const totalCarbs = resolveAICarbsStrict(mealData);
@@ -4727,32 +4893,24 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
     // A canonical request must never turn a verification/provider exception
     // into an unrelated, unverified template. Preserve fail-closed behavior.
     if (chefFoodContext) {
-      return mealVerificationFailure(error);
+      return mealVerificationFailure(error, preferredLanguage);
     }
     
     // Fallback to deterministic template
-    const fallback = glp1Targets
-      ? {
-          ...getDeterministicFallback(validMealType, [description]),
-          name: "Lean Turkey and Steamed Vegetable Plate",
-          description: "A small, high-protein plate designed for GLP-1 tolerance.",
-          ingredients: [
-            { name: "skinless turkey breast", quantity: "5", unit: "oz" },
-            { name: "steamed broccoli", quantity: "1", unit: "cup" },
-            { name: "lemon juice", quantity: "1", unit: "tsp" },
-            { name: "salt", quantity: "1/4", unit: "tsp" },
-          ],
-          instructions: [
-            "Cook the turkey breast thoroughly without added oil.",
-            "Steam the broccoli until tender.",
-            "Plate a small portion and finish with lemon juice and salt.",
-          ],
-          calories: Math.min(glp1Targets.resolvedMealCalories, 280),
-          protein: Math.max(glp1Targets.targetProteinGrams, 35),
-          carbs: 12,
-          fat: Math.min(glp1Targets.maximumToleratedFatGrams, 2),
-        }
-      : getDeterministicFallback(validMealType, [description]);
+    // Never manufacture nutrition to satisfy clinical targets.
+    if (glp1Targets) {
+      return unavailableTemplateResponse(preferredLanguage);
+    }
+
+    let fallback: ReturnType<typeof getDeterministicFallback>;
+    try {
+      fallback = getDeterministicFallback(validMealType, [description]);
+    } catch (fallbackError) {
+      if (fallbackError instanceof TemplateNutritionError) {
+        return unavailableTemplateResponse(preferredLanguage);
+      }
+      throw fallbackError;
+    }
     const CHEF_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
     const chefFallbackPrimaryDiet = dietType ? String(dietType).toLowerCase() : '';
     const fallbackMeal: UnifiedMeal = {
@@ -5064,6 +5222,25 @@ Create the personalized snack for: "${cravingDescription}"`;
       }
       
       const snackData = JSON.parse(content);
+      // Validate original measurements before normalization can conceal defects.
+      if (
+        !validateGeneratedIngredientMeasurements(snackData?.ingredients) ||
+        !checkIngredientSanity([{ ingredients: snackData.ingredients }], 1)
+      ) {
+        if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
+          snackLastFixHint =
+            "INGREDIENT MEASUREMENT ERROR: Provide every ingredient with a name, " +
+            "an explicit positive numeric quantity and a supported measurement unit. " +
+            "Do not use vague portions or invent conversions. Preserve the requested dish " +
+            "and all active dietary and clinical protections.";
+          continue;
+        }
+        throw Object.assign(
+          new Error("Ingredient quantities remained unsafe after bounded regeneration."),
+          { status: 422, code: "INGREDIENT_SANITY_RETRY_EXHAUSTED" },
+        );
+      }
+
       const snackStarchyCarbs = typeof snackData.starchyCarbs === 'number' ? snackData.starchyCarbs : 0;
       const snackFibrousCarbs = typeof snackData.fibrousCarbs === 'number' ? snackData.fibrousCarbs : 0;
       const snackTotalCarbs = resolveAICarbsStrict(snackData);
@@ -5365,26 +5542,20 @@ Create the personalized snack for: "${cravingDescription}"`;
     }
     
     // Fallback to deterministic template for snacks
-    const fallback = glp1Targets
-      ? {
-          ...getDeterministicFallback('snack', [cravingDescription]),
-          name: "Strawberry Egg White Protein Cup",
-          description: "A small, very low-fat protein snack with fresh strawberry.",
-          ingredients: [
-            { name: "liquid egg whites", quantity: "1", unit: "cup" },
-            { name: "sliced strawberries", quantity: "1/2", unit: "cup" },
-            { name: "cinnamon", quantity: "1/4", unit: "tsp" },
-          ],
-          instructions: [
-            "Cook the egg whites gently in a nonstick pan without added oil.",
-            "Serve with the sliced strawberries and cinnamon.",
-          ],
-          calories: Math.min(glp1Targets.resolvedSnackCalories, 180),
-          protein: Math.max(Math.round(glp1Targets.minimumProteinFloor * 0.5), 26),
-          carbs: 8,
-          fat: 0,
-        }
-      : getDeterministicFallback('snack', [cravingDescription]);
+    // Never manufacture nutrition to satisfy clinical targets.
+    if (glp1Targets) {
+      return unavailableTemplateResponse(preferredLanguage);
+    }
+
+    let fallback: ReturnType<typeof getDeterministicFallback>;
+    try {
+      fallback = getDeterministicFallback('snack', [cravingDescription]);
+    } catch (fallbackError) {
+      if (fallbackError instanceof TemplateNutritionError) {
+        return unavailableTemplateResponse(preferredLanguage);
+      }
+      throw fallbackError;
+    }
     const SNACK_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
     const snackFallbackPrimaryDiet = dietType ? String(dietType).toLowerCase() : '';
     const fallbackSnack: UnifiedMeal = {
@@ -5625,7 +5796,7 @@ export async function generateMealUnified(
   if (request.userId && result.success) {
     const finalEnvelope = request.protocolEnvelope ??
       await loadGenerationProtocolEnvelope(request.userId, diabetesAttempt);
-    if (finalEnvelope.personalAntiInflammatorySupport) {
+    if (finalEnvelope.antiInflammatoryAuthorityActive ?? finalEnvelope.personalAntiInflammatorySupport) {
       const returned = result.meals?.length ? result.meals : result.meal ? [result.meal] : [];
       const accepted = filterMealsByProtocol(returned, finalEnvelope, {
         generatorName: "optional_anti_inflammatory_final",

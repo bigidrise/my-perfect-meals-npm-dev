@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -187,7 +188,8 @@ export default function RestaurantFinderPage() {
   const [, navigate] = useLocation();
   const isDesktop = useIsDesktop();
   const { toast } = useToast();
-  usePageTitle("Find Restaurants");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Find Restaurants", { defaultValue: "Find Restaurants" }));
 
   const primaryDiet: string =
     Array.isArray((user as any)?.dietaryRestrictions) && (user as any).dietaryRestrictions.length > 0

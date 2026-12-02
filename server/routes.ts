@@ -1,5 +1,6 @@
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE, retainPregnancySupport } from "@shared/pregnancyAvailability";
 import fs from "fs";
+import { requireLegacyNarration } from "./middleware/legacyNarration";
 import { readRecipePackage, savedMealFavoriteKey } from "../shared/recipePackage";
 import { buildCravingCategoryPrompt } from "../shared/cravingCategories";
 import { resolveCravingSelection } from "./services/craving/categorySelection";
@@ -179,7 +180,6 @@ import availabilityRouter from "./routes/availabilityRoutes";
 import userPreferencesRouter from "./routes/userPreferences";
 import { loadStudioMembership } from "./middleware/studioAccess";
 import { isOnboardingAllergyBootstrapAuthorized } from "./services/profileAuthorization";
-import { scaleIngredientQuantity } from "./services/servingScaling";
 import foodsIEnjoyRouter, { householdFoodsIEnjoyRouter } from "./routes/foodsIEnjoy";
 import nutritionPrioritiesRouter from "./routes/nutritionPriorities";
 import myPerfectMenuRouter from "./routes/myPerfectMenu";
@@ -971,7 +971,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ElevenLabs TTS proxy endpoint - Coach Idrise Voice Clone
-  app.post("/api/tts", requireAuth, async (req, res) => {
+  app.post("/api/tts", requireAuth, requireLegacyNarration, async (req, res) => {
     try {
       const apiKey = process.env.ELEVENLABS_API_KEY;
       if (!apiKey) {
@@ -2772,6 +2772,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Released choice completion. Every batch reuses the exact
       // resolved context and runs the same complete validation chain below.
       const { completeFridgeRescueChoices } = await import("./services/fridgeRescueChoiceCompletion");
+      const { resolveRequestLanguagePreference } = await import("./utils/languageInstruction");
+      const fridgeLanguage = resolveRequestLanguagePreference(fridgeProtocolEnvelope.preferredLanguage);
       const generateFridgeBatch = async ({ count, excludedMeals }: { count: number; excludedMeals: string[] }) =>
         generateFridgeRescueMeals({
         fridgeItems, 
@@ -2782,7 +2784,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         palatePrefs: palatePrefs as any,
         strictMode: strictMode === true,
         protocolEnvelope: fridgeProtocolEnvelope,
-        preferredLanguage: fridgeProtocolEnvelope.preferredLanguage ?? undefined,
+        preferredLanguage: fridgeLanguage,
         builderBlock: combinedBuilderBlock,
         count, excludedMeals,
       });
@@ -2896,6 +2898,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
       const fridgeChoices = await completeFridgeRescueChoices({
         enabled: true,
+        language: fridgeLanguage,
         generate: generateFridgeBatch,
         validate: validateFridgeBatch,
       });
@@ -3488,8 +3491,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const { meal } = await mealResponse.json();
               if (meal) {
                 // Normalize ingredients for proper measurements
-                let normalizedIngredients = Array.isArray(meal.ingredients) ? meal.ingredients : [];
-                normalizedIngredients = enforceMeasuredIngredients(normalizedIngredients);
+                const { verifyGeneratedIngredients } = await import("./services/generatedIngredientAdapter");
+                const verifiedIngredients = verifyGeneratedIngredients(meal.ingredients);
+
+                if (!verifiedIngredients) {
+                  console.warn("Weekly plan ingredient measurements failed validation; retrying.");
+                  tries++;
+                  continue;
+                }
+
+                const normalizedIngredients = verifiedIngredients.map(ingredient => ({
+                  name: ingredient.name,
+                  amount: `${ingredient.quantity} ${ingredient.unit}`
+                }));
 
                 const normalizedMeal = {
                   ...meal,
@@ -3694,6 +3708,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (attempt < maxRetries - 1) continue;
             return res.status(422).json({ error: "GLP-1_VALIDATION_ERROR", message: "Could not validate the regenerated meal." });
           }
+        }
+
+        const { verifyGeneratedIngredients } = await import("./services/generatedIngredientAdapter");
+
+        if (!verifyGeneratedIngredients(meal.ingredients)) {
+          console.warn("Regenerated meal ingredient measurements failed validation.");
+          if (attempt < maxRetries - 1) continue;
+
+          return res.status(422).json({
+            error: "INGREDIENT_SANITY_RETRY_EXHAUSTED",
+            code: "INGREDIENT_SANITY_RETRY_EXHAUSTED",
+            message: "We could not verify the ingredient measurements. Please try again."
+          });
         }
 
         updatedMeal = { ...meal, dayIndex, slot, label, time, badges: meal.medicalBadges || [] };
@@ -7654,7 +7681,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Format and optionally scale each option. The response nutrition object
       // represents total recipe nutrition for validatedServings; canonical
       // person-specific validation converts it back to per-serving nutrition.
-      const { formatCreatorNutrition } = await import("./services/humanFoodContext/formatCreatorNutrition");
+      const { formatCreatorRecipe } = await import("./services/formatCreatorRecipe");
       const formatCreatorOption = (meal: any) => {
         const { complianceSection, dietClassification } = buildMealComplianceBundle(
           meal, protocolEnvelope, { isChefAdapted: dietAdapted }
@@ -7663,13 +7690,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           id: meal.id,
           name: meal.name,
           description: meal.description,
-          ingredients: meal.ingredients,
+          ...formatCreatorRecipe(meal, validatedServings),
           instructions: meal.instructions,
-          nutrition: formatCreatorNutrition(meal, validatedServings),
           medicalBadges: meal.medicalBadges || [],
           imageUrl: meal.imageUrl,
           evidence: meal.evidence,
-          servingSize: validatedServings > 1 ? `${validatedServings} servings` : "1 serving",
           complianceSection,
           dietClassification,
           ...(() => {
@@ -7679,22 +7704,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             return badge ? { alphaGalBadge: badge } : {};
           })(),
         };
-        if (validatedServings > 1) {
-          if (Array.isArray(formatted.ingredients)) {
-            formatted.ingredients = formatted.ingredients.map((ing: any) => {
-              if (ing.quantity !== undefined) {
-                return {
-                  ...ing,
-                  quantity: scaleIngredientQuantity(
-                    ing.quantity,
-                    validatedServings,
-                  ),
-                };
-              }
-              return ing;
-            });
-          }
-        }
         return formatted;
       };
       let formattedOptions = scannedOptions.map(formatCreatorOption);

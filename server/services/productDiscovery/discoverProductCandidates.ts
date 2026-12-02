@@ -14,6 +14,8 @@ import {
   normalizeProductEvidence,
   type ProductEvidenceAdapter,
 } from "./productEvidenceAdapters";
+import { InvalidProductNutritionError } from "../../../shared/productNutritionIntegrity";
+import { catalogFailureKind, type CatalogFailureKind } from "./catalogProviderFetch";
 import {
   resolveProductRulePolicy,
   type ProductRuleEvidenceRegistry,
@@ -25,6 +27,8 @@ import {
   type ProductSubjectSnapshot,
   type ProductSubjectSources,
 } from "./subjectAuthority";
+
+import type { ProductDiscoveryDiagnosticSink } from "./productDiscoveryDiagnostics";
 
 export interface ProductRuleAssessor {
   /** Only a trusted server validator may make a claim; no AI proofs. */
@@ -54,7 +58,12 @@ export interface ProductDiscoveryResult {
   evaluatedCandidates: { candidate: ProductCandidate; decision: ProductEligibilityDecision }[];
   rejectedCount: number;
   inspectedCount: number;
-  sourceFailures: { source: string; sourceRecordId?: string; reason: string }[];
+  sourceFailures: { source: string; sourceRecordId?: string; reason: string; kind?: CatalogFailureKind; stage?: "search" | "exact" | "enrichment" }[];
+  diagnostics: {
+    references: number; retrieved: number; exactIdentitiesVerified: number; relevanceExcluded: number;
+    duplicates: number; knownConflicts: number; verificationRejected: number;
+    providers: Record<string, { pages: number; references: number; retrieved: number; failures: number }>;
+  };
   successfulSearchPages: number;
   knownConflicts: { productKey: string; reason: string }[];
   subject?: ProductSubjectSnapshot;
@@ -84,6 +93,7 @@ export async function discoverProductCandidates(input: {
   /** Additional source-lead relevance filter; cannot establish eligibility. */
   acceptCandidate?: (candidate: ProductCandidate) => boolean;
   onSubjectResolved?: (milliseconds: number) => void;
+  diagnosticSink?: ProductDiscoveryDiagnosticSink;
 }): Promise<ProductDiscoveryResult> {
   const { maxCandidates, maxPages, targetCount } = input;
   if (![maxCandidates, maxPages, targetCount].every((value) =>
@@ -105,6 +115,8 @@ export async function discoverProductCandidates(input: {
     rejectedCount: 0,
     inspectedCount: 0,
     sourceFailures: [],
+    diagnostics: { references: 0, retrieved: 0, exactIdentitiesVerified: 0, relevanceExcluded: 0, duplicates: 0,
+      knownConflicts: 0, verificationRejected: 0, providers: {} },
     successfulSearchPages: 0,
     knownConflicts: [],
     subject,
@@ -117,64 +129,100 @@ export async function discoverProductCandidates(input: {
   }
   const assessor = input.assessor ?? unimplementedProductAssessor;
   const seen = new Set<string>();
+  const emitDiagnostic: ProductDiscoveryDiagnosticSink = (event) => {
+    try {
+      input.diagnosticSink?.(event);
+    } catch {
+      // Diagnostics must never interrupt product discovery.
+    }
+  };
   let pages = 0;
+  let lastSearchedProvider: string | undefined;
   outer: for (const adapter of input.adapters) {
+    const metrics = result.diagnostics.providers[adapter.source] = { pages: 0, references: 0, retrieved: 0, failures: 0 };
     let cursor: string | null = null;
     const visitedCursors = new Set<string>();
     do {
       if (pages >= maxPages || result.inspectedCount >= maxCandidates ||
           (input.maxEvaluatedCandidates !== undefined &&
             result.evaluatedCandidates.length >= input.maxEvaluatedCandidates) ||
-          result.qualified.length >= targetCount) break outer;
+          result.qualified.length >= targetCount) { emitDiagnostic({ provider: lastSearchedProvider ?? adapter.source, reason: result.qualified.length >= targetCount ? "target_reached" : result.inspectedCount >= maxCandidates ? "candidate_budget_exhausted" : input.maxEvaluatedCandidates !== undefined && result.evaluatedCandidates.length >= input.maxEvaluatedCandidates ? "evaluation_budget_exhausted" : "page_budget_exhausted" }); break outer; }
       if (cursor !== null) {
         if (visitedCursors.has(cursor)) throw new Error("Evidence provider repeated its pagination cursor.");
         visitedCursors.add(cursor);
       }
+      if (metrics.pages === 0) emitDiagnostic({ provider: adapter.source, reason: "provider_started" });
+      lastSearchedProvider = adapter.source;
       let page;
       try {
         page = await adapter.search(input.intent, cursor, Math.min(
           maxCandidates - result.inspectedCount, 25,
         ));
-      } catch {
+      } catch (error) {
+        metrics.failures++;
+        emitDiagnostic({ provider: adapter.source, reason: "provider_search_failed" });
         result.sourceFailures.push({
           source: adapter.source, reason: "Product source search was unavailable.",
+          kind: catalogFailureKind(error), stage: "search",
         });
         break;
       }
       pages++;
       result.successfulSearchPages++;
+      metrics.pages++;
+      metrics.references += page.references.length;
+      result.diagnostics.references += page.references.length;
       if (page.references.length > 25) throw new Error("Evidence provider exceeded the requested page size.");
       for (const reference of page.references) {
         if (result.inspectedCount >= maxCandidates || result.qualified.length >= targetCount ||
             (input.maxEvaluatedCandidates !== undefined &&
-              result.evaluatedCandidates.length >= input.maxEvaluatedCandidates)) break outer;
+              result.evaluatedCandidates.length >= input.maxEvaluatedCandidates)) { emitDiagnostic({ provider: adapter.source, reason: result.qualified.length >= targetCount ? "target_reached" : result.inspectedCount >= maxCandidates ? "candidate_budget_exhausted" : input.maxEvaluatedCandidates !== undefined && result.evaluatedCandidates.length >= input.maxEvaluatedCandidates ? "evaluation_budget_exhausted" : "page_budget_exhausted" }); break outer; }
         if (reference.source !== adapter.source || !reference.sourceRecordId.trim()) {
           throw new Error("Evidence provider returned a mismatched source reference.");
         }
         result.inspectedCount++;
+        const candidateOrdinal = result.inspectedCount;
         let record;
         try {
           record = await adapter.read(reference);
-        } catch {
+        } catch (error) {
+          metrics.failures++;
+          emitDiagnostic({ provider: adapter.source, reason: "candidate_read_failed", candidateOrdinal, sourceRecordId: /^(open_food_facts|usda_branded)$/.test(adapter.source) && /^[0-9]{1,14}$/.test(reference.sourceRecordId) ? reference.sourceRecordId : undefined });
           result.sourceFailures.push({
             source: adapter.source, sourceRecordId: reference.sourceRecordId,
             reason: "Exact source product record could not be retrieved.",
+            kind: catalogFailureKind(error), stage: "exact",
           });
           continue;
         }
+        metrics.retrieved++;
+        emitDiagnostic({ provider: adapter.source, reason: "candidate_retrieved", candidateOrdinal, sourceRecordId: /^(open_food_facts|usda_branded)$/.test(adapter.source) && /^[0-9]{1,14}$/.test(reference.sourceRecordId) ? reference.sourceRecordId : undefined });
+        result.diagnostics.retrieved++;
         if (record.source !== reference.source || record.sourceRecordId !== reference.sourceRecordId) {
           throw new Error("Evidence provider returned a different source record.");
         }
-        let candidate = normalizeProductEvidence(record);
-        if (input.acceptCandidate && !input.acceptCandidate(candidate)) continue;
+        let candidate: ProductCandidate;
+        try {
+          candidate = normalizeProductEvidence(record);
+        } catch (error) {
+          if (!(error instanceof InvalidProductNutritionError)) throw error;
+          emitDiagnostic({ provider: adapter.source, reason: "invalid_nutrition", candidateOrdinal });
+          result.diagnostics.verificationRejected++;
+          result.sourceFailures.push({ source: adapter.source, stage: "exact",
+            kind: "invalid_response", reason: error.message });
+          continue;
+        }
+        if (input.acceptCandidate && !input.acceptCandidate(candidate)) { result.diagnostics.relevanceExcluded++; emitDiagnostic({ provider: adapter.source, reason: "relevance_excluded", candidateOrdinal }); continue; }
         // Never combine facts from separate source versions or conflicting
         // variants merely because the barcode or display name is similar.
         const signature = productCandidateSignature(candidate);
-        if (seen.has(signature)) continue;
+        if (seen.has(signature)) { result.diagnostics.duplicates++; emitDiagnostic({ provider: adapter.source, reason: "duplicate_candidate", candidateOrdinal }); continue; }
         seen.add(signature);
         const conflict = input.knownConflict?.(candidate, subject);
         if (conflict) {
+          emitDiagnostic({ provider: adapter.source, reason: "known_conflict", candidateOrdinal });
           result.rejectedCount++;
+          result.diagnostics.knownConflicts++;
           result.knownConflicts.push({ productKey: candidate.identity.key, reason: conflict });
           continue;
         }
@@ -189,16 +237,42 @@ export async function discoverProductCandidates(input: {
             }
             record = enriched;
             candidate = normalizeProductEvidence(record);
-          } catch {
+          } catch (error) {
+            if (error instanceof InvalidProductNutritionError) {
+              emitDiagnostic({ provider: adapter.source, reason: "invalid_nutrition", candidateOrdinal });
+              result.diagnostics.verificationRejected++;
+              result.sourceFailures.push({ source: adapter.source, stage: "enrichment",
+                kind: "invalid_response", reason: error.message });
+              continue; // Invalid exact nutrition must never fall back to a valid search snapshot.
+            }
+            emitDiagnostic({ provider: adapter.source, reason: "enrichment_failed", candidateOrdinal });
+            metrics.failures++;
             result.sourceFailures.push({
               source: adapter.source, sourceRecordId: reference.sourceRecordId,
               reason: "Exact product research failed; catalog facts were retained.",
+              kind: catalogFailureKind(error), stage: "enrichment",
             });
           }
         }
+        if (record.identityObservedAt && record.research?.some(step =>
+          step.result === "matched" && (step.phase === "detail" || step.phase === "barcode_lookup"))) {
+          result.diagnostics.exactIdentitiesVerified++;
+        }
+        for (const step of record.research ?? []) {
+          if (step.result === "identity_mismatch") emitDiagnostic({ provider: step.source, reason: "identity_mismatch", candidateOrdinal });
+          if (step.result === "unavailable") emitDiagnostic({ provider: step.source, reason: "enrichment_failed", candidateOrdinal });
+          if (step.result !== "unavailable" || !step.failureKind) continue;
+          metrics.failures++;
+          result.sourceFailures.push({
+            source: step.source, stage: "enrichment", kind: step.failureKind,
+            reason: "Exact product research failed; catalog facts were retained.",
+          });
+        }
         const enrichedConflict = input.knownConflict?.(candidate, subject);
         if (enrichedConflict) {
+          emitDiagnostic({ provider: adapter.source, reason: "known_conflict", candidateOrdinal });
           result.rejectedCount++;
+          result.diagnostics.knownConflicts++;
           result.knownConflicts.push({ productKey: candidate.identity.key, reason: enrichedConflict });
           continue;
         }
@@ -232,12 +306,21 @@ export async function discoverProductCandidates(input: {
           };
         }
         result.evaluatedCandidates.push({ candidate, decision });
+        emitDiagnostic({ provider: adapter.source, candidateOrdinal, reason: decision.status === "eligible" ? "candidate_qualified" : decision.status === "needs_verification" ? "verification_required" : "policy_rejected" });
         if (decision.status === "eligible") result.qualified.push(decision);
         else if (decision.status === "needs_verification") result.needsVerification.push(decision);
-        else result.rejectedCount++;
+        else {
+          result.rejectedCount++;
+          if (decision.reasons.some(reason => reason.code === "hard_conflict")) result.diagnostics.knownConflicts++;
+          else result.diagnostics.verificationRejected++;
+        }
       }
       cursor = page.nextCursor;
     } while (cursor !== null);
+    if (cursor === null && result.qualified.length >= targetCount && adapter === input.adapters[input.adapters.length - 1]) {
+      emitDiagnostic({ provider: adapter.source, reason: result.qualified.length >= targetCount ? "target_reached" : result.inspectedCount >= maxCandidates ? "candidate_budget_exhausted" : input.maxEvaluatedCandidates !== undefined && result.evaluatedCandidates.length >= input.maxEvaluatedCandidates ? "evaluation_budget_exhausted" : "page_budget_exhausted" });
+    }
+    if (cursor === null && metrics.pages > 0 && !result.sourceFailures.some(failure => failure.source === adapter.source && failure.stage === "search")) emitDiagnostic({ provider: adapter.source, reason: "provider_exhausted" });
   }
   result.status = result.qualified.length >= targetCount ? "complete" : "search_exhausted";
   return result;

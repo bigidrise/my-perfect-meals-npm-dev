@@ -35,6 +35,18 @@ Shopping product options must look like Product Scan's compact recommendation ou
 
 ## Shopping product actions
 
+Shopping List rows containing an already-selected Grocery Coach product must hide
+Change and Clear. Keep deletion, quantities, completion, identity and evidence.
+Meal-originated rows retain product-selection controls, including selected brands.
+Reuse reliable contribution provenance; do not infer origin from a brand name or
+create a separate product system.
+
+**Why:** The founder clarified that Grocery Coach already completed the choice;
+customers can delete that item and select another through Coach.
+
+**How to apply:** Scope this to Coach-origin selected products. Preserve existing
+meal-card behavior and mixed meal contributions.
+
 Shopping product options need two distinct explicit actions: save the product to the Saved Groceries library reached from the top of the Shopping List, and choose the product to populate the current generic shopping ingredient with the person's product choice.
 
 Saving must not replace the shopping-list selection; choosing must not require saving first. Chosen identity must survive Online Shopping and retailer handoff through existing genuine links or retailer searches, without invented URLs or silent substitution.

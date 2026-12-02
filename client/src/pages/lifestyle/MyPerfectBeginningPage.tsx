@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -130,7 +131,8 @@ const SECTION_CARDS: SectionCard[] = [
 export default function MyPerfectBeginningPage() {
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
-  usePageTitle("My Perfect Beginning");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("My Perfect Beginning"));
 
   const [children, setChildren] = useState<DbChild[]>([]);
   const [activeId, setActiveId] = useState<string>(() => {

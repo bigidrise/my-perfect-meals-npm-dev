@@ -1,3 +1,4 @@
+import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useState, useEffect, useRef } from "react";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
 import { writeChefHandoffMeal } from "@/lib/safeChefHandoff";
@@ -78,6 +79,7 @@ import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
 import { PillButton } from "@/components/ui/pill-button";
 import { IconPillOption } from "@/components/ui/icon-pill-option";
 import { getCreateDishServerErrorMessage } from "@/lib/createDishError";
+import { INGREDIENT_MEASUREMENT_ERROR_COPY, isIngredientMeasurementError } from "@/lib/ingredientMeasurementError";
 import {
   getCreateDishAlternatives,
   normalizeCreateDishOptions,
@@ -1142,7 +1144,9 @@ export default function CreateDishPage() {
           });
           return;
         }
-        const safeServerMessage = getCreateDishServerErrorMessage(data);
+        const safeServerMessage = isIngredientMeasurementError(data)
+          ? t(INGREDIENT_MEASUREMENT_ERROR_COPY)
+          : getCreateDishServerErrorMessage(data);
         if (safeServerMessage) {
           stopProgressTicker();
           setIsGenerating(false);
@@ -1714,9 +1718,7 @@ export default function CreateDishPage() {
                   />
 
                   <div className="mt-4 py-2 px-3 bg-black/30 rounded-lg border border-white/10 space-y-2">
-                    <span className="text-xs text-white/60 block mb-2">
-                      Meal Safety
-                    </span>
+                    <MealSafetyHeading />
 
                     <SafetyGuardToggle
                       safetyEnabled={safetyEnabled}
@@ -2111,7 +2113,7 @@ export default function CreateDishPage() {
                                   )}
                                 />
                                 <h3 className="font-semibold text-white">
-                                  Medical Safety
+                                  {t("mealCard.medicalSafety")}
                                 </h3>
                               </div>
                               <TrashButton
@@ -2234,7 +2236,7 @@ export default function CreateDishPage() {
                         </div>
                       )}
 
-                      <MealCardActions source="CreateDishPage" shoppingRecipe={meal}
+                      <MealCardActions source="CreateDishPage" shoppingRecipe={meal} shoppingAddAndView
                         shoppingOptions={{ recipeYield: servings, shoppingServings: servings }}>
                         <MealCardAction kind="macros"><GlassButton
                           onClick={() => {

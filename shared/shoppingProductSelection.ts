@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assertProductNutritionPlausible } from "./productNutritionIntegrity";
 import {
   explicitIngredientRequirements, ingredientMatchingName, shoppingIngredientMetadataSchema,
   type ShoppingIngredientMetadata,
@@ -51,6 +52,11 @@ const selectionSchema = z.object({
 /** Defense in depth for the picker; historical persistence is not clinical approval. */
 export function parseShoppingProductSelection(input: unknown): ShoppingProductSelection {
   const parsed = selectionSchema.parse(input);
+  assertProductNutritionPlausible(parsed.product.evidence.map(fact => ({ ...fact, nutritionMeasurement: fact.measurement ? { value: fact.measurement.value, unit: fact.measurement.unit, basis: fact.measurement.basis, servingSize: fact.measurement.servingSize } : undefined })));
+  if (parsed.product.sourcePayloadJson) {
+    const snapshot = JSON.parse(parsed.product.sourcePayloadJson);
+    assertProductNutritionPlausible(Array.isArray(snapshot?.facts) ? snapshot.facts : []);
+  }
   const ingredient = canonicalShoppingIngredient(parsed.ingredient);
   if (ingredient.requirements.some(r => r.origin !== "profile_guidance")) {
     throw new Error("An explicit ingredient requirement still needs reviewed product evidence.");
@@ -72,6 +78,7 @@ export function parseShoppingProductSelection(input: unknown): ShoppingProductSe
 /** Separate parser: never relax or reuse the verified-selection validator. */
 export function parseShoppingProductReference(input: unknown): ShoppingProductReference {
   const parsed = selectionSchema.parse(input);
+  assertProductNutritionPlausible(parsed.product.evidence.map(fact => ({ ...fact, nutritionMeasurement: fact.measurement ? { value: fact.measurement.value, unit: fact.measurement.unit, basis: fact.measurement.basis, servingSize: fact.measurement.servingSize } : undefined })));
   const product = parsed.product;
   if (product.selectionKind !== "unverified_shopping_reference" ||
     product.assessment.status !== "review_required" ||
@@ -82,6 +89,7 @@ export function parseShoppingProductReference(input: unknown): ShoppingProductRe
     throw new Error("A shopping reference needs exact source identity and its unresolved warnings.");
   }
   const snapshot = JSON.parse(product.sourcePayloadJson);
+  assertProductNutritionPlausible(Array.isArray(snapshot?.facts) ? snapshot.facts : []);
   const identity = snapshot?.identity;
   if (identity?.match !== "exact_variant" || identity.key !== product.productKey ||
     identity.name !== product.name || identity.brand !== product.brand || identity.variant !== product.variant ||

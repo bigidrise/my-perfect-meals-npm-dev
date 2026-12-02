@@ -1,4 +1,5 @@
 import { groceryCoachCarbBreakdown } from "@shared/groceryCoachCarbs";
+import { resolveRecipeYield } from "@shared/recipeServingContract";
 
 function amount(value: unknown): number | null {
   if (value == null || value === "" || (typeof value !== "number" && typeof value !== "string")) return null;
@@ -18,12 +19,14 @@ export function mealMacroSnapshot(meal: any) {
   const protein = amount(nutrition.protein ?? nutrition.protein_g ?? meal?.protein) ?? 0;
   const fat = amount(nutrition.fat ?? nutrition.fat_g ?? meal?.fat) ?? 0;
   const calories = amount(nutrition.calories ?? meal?.calories) ?? protein * 4 + carbs * 4 + fat * 9;
-  const servings = Math.max(1, amount(meal?.servings ?? meal?.meal?.servings ?? meal?.servingCount ?? meal?.totalSlices) ?? 1);
+  const servings = Math.max(1, resolveRecipeYield(meal)
+    ?? amount(meal?.servings ?? meal?.meal?.servings ?? meal?.servingCount ?? meal?.totalSlices) ?? 1);
+  const divisor = meal?.nutritionBasis === "per-serving" ? 1 : servings;
   const split = groceryCoachCarbBreakdown({ carbs, starchyCarbs: starchy, fibrousCarbs: fibrous });
   return {
-    calories: calories / servings, protein: protein / servings, carbs: carbs / servings, fat: fat / servings,
-    starchyCarbs: split.starchyCarbs === null ? null : split.starchyCarbs / servings,
-    fibrousCarbs: split.fibrousCarbs === null ? null : split.fibrousCarbs / servings,
+    calories: calories / divisor, protein: protein / divisor, carbs: carbs / divisor, fat: fat / divisor,
+    starchyCarbs: split.starchyCarbs === null ? null : split.starchyCarbs / divisor,
+    fibrousCarbs: split.fibrousCarbs === null ? null : split.fibrousCarbs / divisor,
     servings,
   };
 }

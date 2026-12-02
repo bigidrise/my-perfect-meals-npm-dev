@@ -120,6 +120,7 @@ test.each(["by_name", "by_label", "full_product"] as const)(
   async method => {
     const environment = process.env.NODE_ENV;
     const verification = await import("../services/productDiscovery/developmentGroceryVerification");
+    const catalogSpy = jest.spyOn(verification, "verifiedGroceryCatalog").mockResolvedValue({ products: [] } as any);
     const marker = { ...analysis(), productName: "Verified synthetic result", betterAlternatives: [] };
     const spy = jest.spyOn(verification, "verifyDevelopmentScanResult").mockResolvedValue(marker as any);
     try {
@@ -134,6 +135,52 @@ test.each(["by_name", "by_label", "full_product"] as const)(
     } finally {
       process.env.NODE_ENV = environment;
       spy.mockRestore();
+      catalogSpy.mockRestore();
     }
   },
 );
+
+test("valid initial analysis requires only one AI request", async () => {
+  const result = await analyzeProductByName("Example sauce", "synthetic-shopper");
+  expect(chatJson).toHaveBeenCalledTimes(1);
+  expect(result.fallbackUsed).toBe(false);
+});
+
+test("unsupported medical claim triggers one validated regeneration", async () => {
+  (chatJson as jest.Mock)
+    .mockResolvedValueOnce(analysis({
+      verdict: "Avoid soy sauce during TRT."
+    }))
+    .mockResolvedValueOnce(analysis({
+      verdict: "Compare sodium and serving size."
+    }));
+
+  const result = await analyzeProductByName("Soy sauce", "synthetic-shopper");
+  expect(chatJson).toHaveBeenCalledTimes(2);
+  expect(result.fallbackUsed).toBe(false);
+  expect(result.verdict).not.toMatch(/avoid soy/i);
+  const retry = (chatJson as jest.Mock).mock.calls[1][0];
+  expect(retry.user).toContain("REGENERATION REQUIRED:");
+  expect(retry.user).toMatch(/vegan/i);
+  expect(retry.user).toContain("Soy sauce");
+  expect(retry.temperature).toBe(0.1);
+  expect(retry.maxRetries).toBe(0);
+});
+
+test("two unsupported responses fail safely without further regeneration", async () => {
+  (chatJson as jest.Mock).mockResolvedValue(analysis({
+    verdict: "Avoid soy sauce during TRT."
+  }));
+  const result = await analyzeProductByName("Soy sauce", "synthetic-shopper");
+  expect(chatJson).toHaveBeenCalledTimes(2);
+  expect(result.fallbackUsed).toBe(true);
+  expect(result.failureReason).toBe("unsupported_medical_claim");
+  expect(result.betterAlternatives).toEqual([]);
+});
+
+test("provider errors do not trigger medical claim regeneration", async () => {
+  (chatJson as jest.Mock).mockRejectedValue(new Error("offline"));
+  const result = await analyzeProductByName("Example sauce", "synthetic-shopper");
+  expect(chatJson).toHaveBeenCalledTimes(1);
+  expect(result.fallbackUsed).toBe(true);
+});

@@ -2,17 +2,28 @@ import { z } from "zod";
 import { prepareShoppingRecipeIngredient, readShoppingQuantity } from "./shoppingRecipeIngredient";
 import { parseIngredientMetadata, type ShoppingIngredientMetadata } from "./shoppingIngredientMetadata";
 
-export const shoppingSelectionSchema = z.object({
+const shoppingSelectionBase = z.object({
   selectionId: z.string().trim().min(1).max(256),
   recipeName: z.string().trim().min(1).max(500),
   source: z.string().trim().min(1).max(100),
-  quantityBasis: z.enum(["recipe_total", "per_serving"]),
-  recipeYield: z.number().finite().positive().max(10000),
-  shoppingServings: z.number().finite().positive().max(10000),
   subjectKind: z.enum(["human", "pet"]).default("human"),
   ingredients: z.array(z.unknown()).min(1).max(300),
   expectedVersion: z.number().int().positive().optional(),
 }).strict();
+export const shoppingSelectionSchema = z.union([
+  shoppingSelectionBase.extend({
+    quantityBasis: z.enum(["recipe_total", "per_serving"]),
+    recipeYield: z.number().finite().positive().max(10000),
+    shoppingServings: z.number().finite().positive().max(10000),
+  }).strict(),
+  // A whole saved recipe can be purchased without knowing how many people it
+  // serves. This is explicitly unscaled, NOT a fabricated one-serving recipe.
+  shoppingSelectionBase.extend({
+    quantityBasis: z.literal("as_listed"),
+    recipeYield: z.never().optional(),
+    shoppingServings: z.never().optional(),
+  }).strict(),
+]);
 export const shoppingTransferSchema = z.object({
   operation: z.enum(["add", "replace"]).default("add"),
   selections: z.array(shoppingSelectionSchema).min(1).max(100),
@@ -55,8 +66,9 @@ export function shoppingUnit(quantity: number, unit: string | null | undefined) 
   return { quantity: shoppingRound(quantity * factor), unit: base, factor };
 }
 export function prepareShoppingSelection(selection: ShoppingSelection): PreparedShoppingIngredient[] {
-  const multiplier = selection.quantityBasis === "recipe_total"
-    ? selection.shoppingServings / selection.recipeYield : selection.shoppingServings;
+  const multiplier = selection.quantityBasis === "as_listed" ? 1
+    : selection.quantityBasis === "recipe_total"
+      ? selection.shoppingServings! / selection.recipeYield! : selection.shoppingServings!;
   return selection.ingredients.map(raw => {
     const prepared = prepareShoppingRecipeIngredient(raw, {
       id: selection.selectionId, name: selection.recipeName, source: selection.source,
@@ -82,19 +94,25 @@ export function prepareShoppingSelection(selection: ShoppingSelection): Prepared
 /** Never infer yield from macro-per-serving values or from the current slider. */
 export function selectionForRecipe(
   recipe: any, source: string,
-  options: { recipeYield?: number; shoppingServings?: number; subjectKind?: "human" | "pet" } = {},
+  options: { recipeYield?: number; shoppingServings?: number; subjectKind?: "human" | "pet"; asListed?: boolean } = {},
 ): { selection?: ShoppingSelection; reason?: string } {
   if (!recipe) return { reason: "A finalized recipe is required." };
   const id = recipe.shoppingSelectionId || recipe.shoppingOriginId || recipe.id || recipe.mealId;
-  const recipeYield = Number(recipe.shoppingRecipeYield ?? recipe.recipeYield ?? recipe.servings ?? options.recipeYield);
+  const rawYield = recipe.shoppingRecipeYield ?? recipe.recipeYield ?? recipe.servings
+    ?? recipe.recipeServings ?? recipe.servingCount ?? recipe.totalSlices ?? options.recipeYield;
+  const recipeYield = Number(rawYield);
   const shoppingServings = Number(options.shoppingServings ?? recipe.shoppingServings ?? recipeYield);
+  const asListed = options.asListed === true && rawYield == null
+    && options.shoppingServings == null && recipe.shoppingServings == null
+    && (!recipe.shoppingQuantityBasis || recipe.shoppingQuantityBasis === "recipe_total");
   if (!id) return { reason: "This recipe needs a saved, stable recipe identity before Shopping." };
-  if (!Number.isFinite(recipeYield) || recipeYield <= 0) return { reason: "Confirm this recipe's original yield before Shopping." };
+  if (!asListed && (!Number.isFinite(recipeYield) || recipeYield <= 0)) return { reason: "Confirm this recipe's original yield before Shopping." };
   const parsed = shoppingSelectionSchema.safeParse({
     selectionId: recipe.shoppingSelectionId || `recipe:${id}`,
     recipeName: recipe.name || recipe.recipeName || recipe.title, source,
-    quantityBasis: recipe.shoppingQuantityBasis || "recipe_total",
-    recipeYield, shoppingServings, subjectKind: options.subjectKind || "human",
+    ...(asListed ? { quantityBasis: "as_listed" }
+      : { quantityBasis: recipe.shoppingQuantityBasis || "recipe_total", recipeYield, shoppingServings }),
+    subjectKind: options.subjectKind || "human",
     ingredients: recipe.shoppingCanonicalIngredients || recipe.ingredients,
   });
   if (!parsed.success) return { reason: "A complete recipe and valid serving quantities are required." };

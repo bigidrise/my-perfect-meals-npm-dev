@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import {
@@ -144,6 +145,7 @@ interface CertProgress {
 }
 
 export default function AcademyLandingPage() {
+  const { t: translateHeading } = useHeadingCopy();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const isDesktop = useIsDesktop();
@@ -344,7 +346,7 @@ export default function AcademyLandingPage() {
           </div>
           <div>
             <h2 className="text-2xl font-bold text-white leading-tight">
-              My Perfect Meals Academy
+              {translateHeading("My Perfect Meals Academy")}
             </h2>
             <p className="text-orange-400 text-sm font-medium mt-1">
               Learn. Become Certified. Specialize.
@@ -369,7 +371,7 @@ export default function AcademyLandingPage() {
             </p>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-white">Platform Mastery</h3>
+                <h3 className="text-base font-bold text-white">{translateHeading("Platform Mastery")}</h3>
                 <p className="text-xs text-white/50 mt-1">
                   Open to everyone · No certification required
                 </p>
@@ -479,7 +481,7 @@ export default function AcademyLandingPage() {
             </p>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-white">Certification Path</h3>
+                <h3 className="text-base font-bold text-white">{translateHeading("Certification Path")}</h3>
                 <p className="text-xs text-white/50 mt-1">
                   For coaches, trainers, healthcare professionals, and partners
                 </p>
@@ -605,6 +607,7 @@ function MarketingCoachingModal({
   onJoin: () => Promise<void>;
   onClose: () => void;
 }) {
+  const { t: translateHeading } = useHeadingCopy();
   const isDone = status === "completed";
   const isInProgress = status === "in_progress";
 
@@ -636,7 +639,7 @@ function MarketingCoachingModal({
               📈
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Marketing & Coaching</h2>
+              <h2 className="text-base font-bold text-white">{translateHeading("Marketing & Coaching")}</h2>
               <p className="text-xs text-orange-400 font-medium">Certification · 6 Modules</p>
             </div>
           </div>

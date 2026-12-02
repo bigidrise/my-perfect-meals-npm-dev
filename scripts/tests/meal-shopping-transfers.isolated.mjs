@@ -94,6 +94,23 @@ try {
   check("schema unavailable before migration", !await ready(pool));
   await db.exec(await readFile("migrations/20261111_meal_shopping_transfers.sql", "utf8"));
   check("review-only migration works in isolated PostgreSQL", await ready(pool));
+  const listed = {
+    selectionId: "legacy-listed-recipe", recipeName: "Legacy muffins", source: "my-inspiration",
+    quantityBasis: "as_listed", subjectKind: "human",
+    ingredients: [{ name: "whole-wheat flour", quantity: 3, unit: "cup" }],
+  };
+  await send([listed]);
+  check("legacy whole recipe persists its listed quantity without an invented yield",
+    (await rows()).length === 1 && (await rows())[0].quantity === "3");
+  const snapshot = (await db.query("SELECT snapshot FROM shopping_transfer_receipts WHERE selection_id=$1",
+    [listed.selectionId])).rows[0].snapshot;
+  check("durable legacy snapshot does not manufacture recipe yield or shopping servings",
+    snapshot.quantityBasis === "as_listed" && !("recipeYield" in snapshot) && !("shoppingServings" in snapshot));
+  check("reopening a legacy recipe reads the durable receipt instead of adding again",
+    (await send([listed])).results[0].status === "already_added" && (await rows())[0].quantity === "3");
+  await assert.rejects(send([{ ...listed, shoppingServings: 3 }]));
+  check("as-listed recipes cannot silently request scaling", (await rows())[0].quantity === "3");
+  await clear(pool, "synthetic-a");
   const a = selection("recipe-a"), b = selection("recipe-b");
   await send([a, b]);
   check("two three-serving recipes aggregate to 4 lb, not 12 lb", (await rows()).length === 1 && (await rows())[0].quantity === "4");
@@ -253,6 +270,9 @@ try {
   const result = await invoke(active, "POST", "/selections", { selections: [selection("compiled-route")] });
   check("compiled Production router persists through the same acknowledged service",
     result.status === 200 && result.body.committed && result.body.results[0].status === "added");
+  const listedResult = await invoke(active, "POST", "/selections", { selections: [listed] });
+  check("compiled Production router accepts whole legacy recipes without a yield prompt",
+    listedResult.status === 200 && listedResult.body.committed && listedResult.body.results[0].status === "added");
   check("submitted owner IDs cannot redirect list ownership",
     (await invoke(active, "POST", "/selections", { ownerId: "synthetic-b", selections: [selection("forged-owner")] })).status === 400);
   const entryMount = /app\.use\(["']\/api\/shopping-list-v2["'],\s*shoppingRouter\)/;

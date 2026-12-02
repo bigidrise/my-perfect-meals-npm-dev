@@ -26,3 +26,35 @@ Hide the Shopping list's Scan Barcode button without disconnecting or removing b
 **Why:** The founder said, “We do not use barcodes in this platform,” and explicitly requested hiding the button only.
 
 **How to apply:** Keep the existing barcode handlers and modal intact; do not restore the visible entry point without approval.
+
+Provider transport availability, exact product identity, culinary relevance, and
+person-specific eligibility are separate outcomes. A successful search page is
+not evidence that the exact records were retrieved or that any product can be
+offered. Do not describe transport or verification failures as no matching food.
+
+**Why:** Repeated live Shopping failures survived clean mocked checks because
+the fixtures did not represent the providers' real search/detail contracts.
+Restoring access also exposed prepared foods whose titles merely contained the
+requested ingredient.
+
+**How to apply:** Verify real source search and exact-record responses with a
+synthetic profile and blocked database/AI access. Confirm the actual signed-in
+Shopping journey separately before claiming completion. Cache only short-lived
+public source data, never personal requirements or safety verdicts; refresh
+personal authority on every lookup. Retain exact identity and culinary-role
+checks rather than padding the requested three slots with unrelated products.
+
+An approved catalog can publish physically impossible nutrition even when its
+units and per-100g basis are correctly interpreted. Reject invalid evidence
+before qualification and projection; do not clamp it or reconstruct a missing
+package label from rounded serving information.
+
+**Why:** Live USDA records have contained more carbohydrate grams than total
+food grams, originating in provider serving-derived data rather than application
+scaling. Successful retrieval and correct unit mapping did not establish
+nutritional integrity.
+
+**How to apply:** Keep physical plausibility separate from clinical nutrient
+limits. Preserve original numbers and basis, do not double-normalize standardized
+USDA nutrients, and never assume volume equals mass. An invalid exact-detail
+record must not fall back to an earlier apparently valid search snapshot.

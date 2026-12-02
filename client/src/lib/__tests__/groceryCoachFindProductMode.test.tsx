@@ -39,7 +39,18 @@ jest.mock('@/lib/queryClient', () => ({
   queryClient: { invalidateQueries: jest.fn() },
 }));
 jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: { items: [] } }) }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+let mockProductLanguage = "en";
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => mockProductLanguage === "es"
+      ? require("@/i18n/productVerificationCopy").productVerificationSpanish[key] ?? key
+      : key,
+    i18n: {
+      resolvedLanguage: mockProductLanguage,
+      language: mockProductLanguage,
+    },
+  }),
+}));
 jest.mock('@/components/voice/VoiceInputButton', () => ({
   __esModule: true,
   default: ({ onChange }: any) => <button onClick={() => onChange("I'm looking for spaghetti sauce.")}>Dictate product</button>,
@@ -204,12 +215,13 @@ describe('Find a Product mode navigation', () => {
     );
 
     // The actual shared Product Scan result component renders options and warnings.
-    await screen.findByText('Check current sodium and serving size.');
+    await screen.findByText('Carbone Marinara');
+    expect(screen.queryByText('Check current sodium and serving size.')).not.toBeInTheDocument();
     expect(screen.getByText('Carbone Marinara')).toBeInTheDocument();
     expect(screen.getByText("Rao's Marinara")).toBeInTheDocument();
     expect(screen.getByText('Victoria Marinara')).toBeInTheDocument();
-    expect(screen.getByText('B')).toBeInTheDocument();
-    expect(screen.getByText(/Unverified options/)).toBeInTheDocument();
+    expect(screen.queryByText('B')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unverified options/)).not.toBeInTheDocument();
     expect(screen.getByTestId('tab-build-meal')).toBeInTheDocument();
   });
 
@@ -221,7 +233,8 @@ describe('Find a Product mode navigation', () => {
     expect(screen.getByTestId('input-find-product')).toHaveValue("I'm looking for spaghetti sauce.");
     expect(post).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByTestId('input-find-product'), { key: 'Enter' });
-    await screen.findByText('Check current sodium and serving size.');
+    await screen.findByText('Carbone Marinara');
+    expect(screen.queryByText('Check current sodium and serving size.')).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/api/biometrics/ingredient-scan-by-name', {
       productName: "I'm looking for spaghetti sauce.",
     });
@@ -306,4 +319,131 @@ describe('Find a Product mode navigation', () => {
     await waitFor(() => expect(screen.getByText('findProduct.verificationRequired')).toBeInTheDocument());
     expect(screen.queryByText(/API 422|PRODUCT_INGREDIENTS_UNVERIFIED/)).not.toBeInTheDocument();
   });
+});
+
+test("catalog options remain visible after an unsuccessful initial analysis", async () => {
+  (post as jest.Mock).mockResolvedValue({
+    ok: true,
+    result: {
+      ...PRODUCT_RESULT.result,
+      fallbackUsed: true,
+      catalogBackedAlternatives: true,
+      gradeUnavailable: true,
+      verdictLevel: "caution",
+      verdict: "Compatibility is not confirmed.",
+      overallSummary: "Applicable product verification rules aren't available. Compatibility is unknown.",
+      betterAlternatives: [{
+        category: "Synthetic Dijon Mustard",
+        productKey: "synthetic-dijon",
+        evidenceStatus: "needs_verification",
+        whyBetter: ["Catalog ingredients (Open Food Facts): Water, mustard seed, vinegar."],
+        targetCriteria: "Compatibility is not confirmed.",
+      }],
+      betterFor: [],
+      profileFactorsUsed: [],
+      outcomeCards: [],
+    },
+  });
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  fireEvent.change(screen.getByTestId("input-find-product"), {
+    target: { value: "dijon mustard" },
+  });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  expect(await screen.findByText("Synthetic Dijon Mustard")).toBeInTheDocument();
+  expect(screen.queryByText("B")).not.toBeInTheDocument();
+  expect(screen.getByText("Product details not fully verified.")).toBeInTheDocument();
+});
+
+test("Find a Product renders evidence-backed benefits from its normal by-name response without another request", async () => {
+  const benefit = {
+    version: "product-benefit.v1", productKey: "sauce-benefit", nutrient: "sodium", direction: "lower",
+    priority: { subjectFingerprint: "subject", guidance: "Reduce sodium" },
+    evidence: { factIds: ["sodium-fact"], provenance: [{
+      source: "usda_branded", sourceRecordId: "sauce", identityKey: "sauce-benefit", exactVariantMatch: true,
+    }] },
+    comparison: { productKey: "other-sauce", productName: "Reference Sauce", factIds: ["other-fact"],
+      provenance: [{
+        source: "usda_branded", sourceRecordId: "other", identityKey: "other-sauce", exactVariantMatch: true,
+      }], basis: "per_100g", unit: "mg", value: 100, referenceValue: 300 },
+  };
+  (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result,
+    betterAlternatives: [{ category: "Original Brand Sauce", productKey: "sauce-benefit",
+      nutritionalBenefits: [benefit], whyBetter: [
+        "Catalog ingredient declaration (USDA FoodData Central): TOMATOES, OLIVE OIL",
+      ], targetCriteria: "Current label review required." }],
+  } });
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  expect(await screen.findByText("Lower sodium")).toBeInTheDocument();
+  expect(screen.getByText("Original Brand Sauce").parentElement?.contains(
+    screen.getByTestId("product-nutritional-benefits"))).toBe(true);
+  expect(screen.getByText(/TOMATOES, OLIVE OIL/).closest("details")).not.toHaveAttribute("open");
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ["en", "Applicable product verification rules aren't available. Compatibility is unknown."],
+  ["es", "Las reglas de verificación aplicables al producto no están disponibles. Se desconoce su compatibilidad."],
+])("displays the verification error in %s without inventing recommendations", async (language, expected) => {
+  mockProductLanguage = language;
+  try {
+    (post as jest.Mock).mockResolvedValue({
+      ok: true,
+      result: {
+        ...PRODUCT_RESULT.result,
+        fallbackUsed: true,
+        catalogBackedAlternatives: false,
+        gradeUnavailable: true,
+        overallSummary: "Applicable product verification rules aren't available. Compatibility is unknown.",
+        betterAlternatives: [],
+      },
+    });
+
+    render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+    fireEvent.click(screen.getByTestId("tab-find-product"));
+    fireEvent.change(screen.getByTestId("input-find-product"), {
+      target: { value: "dijon mustard" },
+    });
+    fireEvent.click(screen.getByTestId("button-product-search"));
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText("B")).not.toBeInTheDocument();
+    expect(screen.queryByText("Synthetic Dijon Mustard")).not.toBeInTheDocument();
+  } finally {
+    mockProductLanguage = "en";
+  }
+});
+
+test.each(["buy", "caution", "skip"])("Grocery Coach retains discovery-only presentation: %s", async verdictLevel => {
+  (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result, categoryGuidance: true, gradeUnavailable: true, catalogBackedAlternatives: true, verdictLevel, betterAlternatives: PRODUCT_RESULT.result.betterAlternatives.map((alt, index) => ({ ...alt, productKey: `catalog-test-${index}`, evidenceStatus: "eligible" })) } });
+  const { container } = render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  await screen.findByText("Carbone Marinara");
+  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
+  expect(screen.queryByText(/Unverified options/)).not.toBeInTheDocument();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+test("successful search without recommendations displays the no-results message", async () => {
+  (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result, fallbackUsed: false, betterAlternatives: [] } });
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "rice" } });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  expect(await screen.findByText("findProduct.noResults")).toBeInTheDocument();
+  expect(screen.getByTestId("input-find-product")).toBeInTheDocument();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+test("empty saved product search does not restore a blank result screen", async () => {
+  localStorage.setItem("grocery-coach-product-search:by-name:test-user-fpm", JSON.stringify({ query: "rice", analysis: { ...PRODUCT_RESULT.result, betterAlternatives: [] }, advice: { advice: [], profileUsed: [] }, savedAt: Date.now() }));
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  expect(await screen.findByTestId("input-find-product")).toBeInTheDocument();
+  expect(post).not.toHaveBeenCalled();
 });

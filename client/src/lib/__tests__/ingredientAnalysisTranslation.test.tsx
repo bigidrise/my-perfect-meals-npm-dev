@@ -19,10 +19,23 @@ const spanish = "Solo 100mg de sodio frente a 480mg en Ragú.";
 const fixture = {
   productName: "Ragú", alignmentGrade: "C", verdictLevel: "caution", analysisMethod: "by_name",
   verdict: source, overallSummary: "Check the current label.", educationalFooter: "",
-  betterAlternatives: [{ category: "Rao's Sauce", whyBetter: [source], targetCriteria: "Available at Walmart." }],
+  betterAlternatives: [{ category: "Rao's Sauce", brand: "Rao's", productName: "Sauce", whyBetter: [source], targetCriteria: "Available at Walmart." }],
   scoreCards: {}, outcomeCards: [], ingredientDecoder: [], extractedIngredients: [],
   highRiskFindings: [], ingredientConsiderations: [], whatMattersMost: [source],
 } as unknown as IngredientScanResult;
+test("nutritional benefit metadata adds no text or requests to inference translation", () => {
+  const original = ingredientAnalysisCopy(fixture);
+  const enriched = ingredientAnalysisCopy({ ...fixture, betterAlternatives: fixture.betterAlternatives.map(alt => ({
+    ...alt, nutritionalBenefits: [{ version: "product-benefit.v1", nutrient: "sodium", direction: "lower",
+      productKey: "exact", priority: { subjectFingerprint: "private-fingerprint", guidance: "Lower sodium" },
+      evidence: { factIds: ["fact"], provenance: [] }, comparison: {
+        productKey: "reference", productName: "Reference name", factIds: ["reference-fact"], provenance: [],
+        basis: "per_100g", unit: "mg", value: 100, referenceValue: 300,
+      } }],
+  })) });
+  expect(enriched).toEqual(original);
+  expect(enriched.texts.join(" ")).not.toMatch(/Lower sodium|private-fingerprint|Reference name/);
+});
 function translation(content: Record<string, string>) {
   return Object.fromEntries(Object.entries(content).map(([key, value]) => [key,
     key === "translationStatus" ? "Traducción completa"
@@ -65,6 +78,33 @@ test("translation preserves numbers, units and identities without translating au
   expect(copy.texts).not.toContain("by_name");
   expect(copy.texts).not.toContain("Rao's Sauce");
   expect(JSON.stringify(fixture)).toBe(before);
+});
+
+test.each([
+  ["Peanut butter", "Mantequilla de cacahuate"],
+  ["Honey", "Miel"], ["Olive oil", "Aceite de oliva"], ["Salad dressing", "Aderezo para ensalada"],
+])("generic %s translates while exact commercial names and numeric evidence remain unchanged", async (food, translatedFood) => {
+  const original = {
+    ...fixture, productName: food, categoryGuidance: true, extractedIngredients: [food],
+    verdict: `${food}: compare 5g with Jif Creamy Peanut Butter.`,
+    ingredientDecoder: [{ name: food, plain: `${food}: 5g.`, flag: "ok" as const }],
+    betterAlternatives: [
+      { category: "Jif Creamy Peanut Butter", brand: "Jif", productName: "Creamy Peanut Butter",
+        productKey: "exact-jif", whyBetter: [`${food}: compare 5g.`], targetCriteria: "Check the current label." },
+      { category: food, whyBetter: [`Compare ${food}.`], targetCriteria: "" },
+    ],
+  };
+  const before = JSON.stringify(original), copy = ingredientAnalysisCopy(original);
+  expect(copy.names).not.toContain(food);
+  expect(copy.names).not.toContain("Creamy Peanut Butter");
+  expect(copy.names).toContain("Jif Creamy Peanut Butter");
+  expect(copy.texts).toContain(food);
+  const translated = await translateIngredientAnalysisCopy(copy.texts, copy.names, async content =>
+    Object.fromEntries(Object.entries(content).map(([key, value]) => [key,
+      key === "translationStatus" ? "Traducción completa" : value.replaceAll(food, translatedFood)])));
+  expect(translated[original.verdict]).toBe(`${translatedFood}: compare 5g with Jif Creamy Peanut Butter.`);
+  expect(translated[food]).toBe(translatedFood);
+  expect(JSON.stringify(original)).toBe(before);
 });
 
 test("the screenshot's built-in profile chips translate immediately without any provider request", async () => {
@@ -159,4 +199,64 @@ test("a previous owner's late translation cannot appear after account switching"
   await act(async () => { finish(translation(firstContent)); });
   expect(screen.getByTestId("verdict")).toHaveTextContent("Revisa la etiqueta actual.");
   expect(screen.queryByText(spanish)).not.toBeInTheDocument();
+});
+
+test("catalog declarations allow ingredient translation while preserving numeric facts", async () => {
+  const declaration = "Catalog ingredient declaration (USDA): HONEY, 100g";
+  const identity = "FIRST STREET HONEY";
+  const result = await translateIngredientAnalysisCopy(
+    [declaration, identity],
+    ["HONEY", identity],
+    async content => ({
+      text0: content.text0.replace("HONEY", "MIEL"),
+      text1: content.text1,
+      translationStatus: "Traducción completa",
+    })
+  );
+  expect(result[declaration]).toContain("MIEL");
+  expect(result[declaration]).toContain("100g");
+  expect(result[identity]).toBe(identity);
+});
+
+test("non-catalog analysis retains existing ingredient protections", async () => {
+  const source = "Avoid HONEY.";
+  const result = await translateIngredientAnalysisCopy(
+    [source],
+    ["HONEY"],
+    async content => ({
+      text0: content.text0.replace("Avoid", "Evitar"),
+      translationStatus: "Traducción completa",
+    })
+  );
+  expect(result[source]).toBe("Evitar HONEY.");
+});
+
+test("fixed product verification messages translate without AI requests", async () => {
+  const { productVerificationSpanish } = await import("@/i18n/productVerificationCopy");
+  const messages = Object.keys(productVerificationSpanish);
+  const rendered = render(
+    <IngredientAnalysisTranslation open owner="fixture-owner" result={null} extra={messages}>
+      {messages.map(text => <IngredientAnalysisText key={text} text={text} />)}
+    </IngredientAnalysisTranslation>
+  );
+
+  expect(messages).toHaveLength(29);
+  for (const text of messages) {
+    expect(rendered.container).toHaveTextContent(productVerificationSpanish[text]);
+  }
+  expect(ingredientAnalysisCopy(null, messages).texts).toEqual([]);
+  expect(apiRequest).not.toHaveBeenCalled();
+
+  await act(async () => { await i18n.changeLanguage("en"); });
+
+  for (const text of messages) {
+    expect(rendered.container).toHaveTextContent(text);
+  }
+  expect(apiRequest).not.toHaveBeenCalled();
+});
+
+test("fixed verification messages translate outside the analysis provider", () => {
+  render(<IngredientAnalysisText text="Applicable product verification rules aren't available. Compatibility is unknown." />);
+  expect(screen.getByText("Las reglas de verificación aplicables al producto no están disponibles. Se desconoce su compatibilidad.")).toBeInTheDocument();
+  expect(apiRequest).not.toHaveBeenCalled();
 });

@@ -20,6 +20,7 @@ import { findProductDevelopment, ProductSubjectContextUnavailableError } from ".
 import { canonicalShoppingIngredient } from "../../shared/shoppingProductSelection";
 import { GROCERY_COACH_CARB_PROMPT, groceryCoachCarbBreakdown, groceryCoachPerServingMacros } from "@shared/groceryCoachCarbs";
 import { repairGroceryCoachCarbs } from "../services/groceryCoachCarbRepair";
+import { groceryCoachGLP1Issue, groceryCoachGLP1IssueMessage } from "../services/groceryCoachGLP1Verification";
 
 const router = express.Router();
 
@@ -312,6 +313,7 @@ COACHING RULES:
 - MOST IMPORTANT: If the user mentions ingredients they already bought or have at home, BUILD THE MEAL AROUND THOSE INGREDIENTS. They are the anchor. Only add to the shopping list what is genuinely missing to complete the dish. Never suggest a meal that ignores or sidelines what the user says they already have. Exception: if using a stated ingredient would violate a safety, allergy, clinical, dietary, or protocol constraint, explain the conflict clearly and offer the closest safe alternative — do not silently swap it out.
 - Recommend ONE specific, confident meal (may have 2-3 components, e.g., protein + starch + vegetable).
 - The shopping list must be practical and grocery-store ready — include realistic quantities with units (e.g., "2 lbs", "1 bunch", "1 can"). Do NOT list ingredients the user said they already have — they already own those.
+- Every ingredient in BOTH shoppingList and ownedIngredients must have a positive numeric quantity string (decimals or fractions) and a separate explicit unit. This is the amount needed for the full recipe for the selected people, not the total package or pantry amount. Include measured amounts for herbs, seasonings and garnishes too: never use "to taste", "as needed", "some", a range, or a blank quantity. Ownership changes what must be bought, not whether the recipe needs a measurable cooking amount. Preserve all clinical, allergy and dietary restrictions.
 - CRITICAL — ownedIngredients vs shoppingList: ownedIngredients MUST ONLY contain ingredients the user EXPLICITLY said they already have. Explicit ownership includes both formal and informal phrasing — e.g., "I have salmon at home", "I already bought sweet potatoes", "Got some chicken", "There's salmon in my fridge", "I picked up rice earlier", "Found some broccoli at home", "I grabbed quinoa yesterday", "There's ground beef in my freezer". Any phrasing that indicates the user currently possesses or has already acquired the ingredient counts as an explicit ownership claim. Do NOT infer ownership from the meal name, meal description, or any other context. If the user asked for "salmon with collard greens" but did NOT say they have those items, salmon and collard greens belong in shoppingList — they need to buy them. Every ingredient required to cook the recommended meal that the user did not explicitly claim to already own MUST appear in shoppingList with a quantity, unit, and category.
 - The reasoning bullets must directly reference THIS user's conditions, goals, allergies, or macros — not generic health claims.
 - Never include ingredients the user is allergic to or avoids.
@@ -439,12 +441,15 @@ Respond ONLY with valid JSON matching this exact schema (no markdown, no extra t
       const prot = Number(mac.protein);
       const fatViolation = Number.isFinite(fat) && fat > t.maximumToleratedFatGrams;
       const protFloorViolation = Number.isFinite(prot) && prot < t.minimumProteinFloor * 0.75;
-      if (fatViolation) {
+      const initialGLP1Issue = groceryCoachGLP1Issue(result, groceryGlp1Targets);
+      if (fatViolation || initialGLP1Issue) {
         console.warn(`[GroceryCoach/GLP-1] Macro violation — fat:${fat}g cal:${cal} — retrying`);
         const glp1MacroFix =
           `\n\nCRITICAL GLP-1 MACRO CORRECTION: Your previous recommendation had ` +
           `${fat}g fat (independent tolerability limit is ${t.maximumToleratedFatGrams}g). Adapt the requested meal ` +
           `using lean proteins and non-oily cooking methods. ` +
+          `Preserve the requested dish and cheese; choose its type and positive measured quantity, including cheese already owned. ` +
+          `The previous result needs correction for: ${initialGLP1Issue ?? "fat_allowance"}. ` +
           `Per serving, fat must be ≤ ${t.maximumToleratedFatGrams}g. Calories are planning guidance, not a rejection limit. ` +
           `Return total-recipe macros across all meal.servings, not per-serving macros.`;
         try {
@@ -494,6 +499,13 @@ Respond ONLY with valid JSON matching this exact schema (no markdown, no extra t
           result.reasoning.push(`GLP-1 note: This meal's protein (${Math.round(prot)}g) is below your target of ${t.minimumProteinFloor}g. Consider adding a lean protein source such as egg whites, white fish, or legumes.`);
         }
       }
+    }
+    const initialFinalGLP1Issue = groceryCoachGLP1Issue(result, groceryGlp1Targets);
+    if (initialFinalGLP1Issue) {
+      return res.status(422).json({
+        error: "PROTOCOL_VIOLATION", failureReason: initialFinalGLP1Issue,
+        message: groceryCoachGLP1IssueMessage(initialFinalGLP1Issue, rawLang), retryable: true,
+      });
     }
 
     // ── Save to recommendation history (non-blocking, fire-and-forget) ────────
@@ -598,6 +610,13 @@ Respond ONLY with valid JSON matching this exact schema (no markdown, no extra t
               skipAdaptableConflicts: true,
             });
             if (retryScan.passed) {
+              const retryGLP1Issue = groceryCoachGLP1Issue(retryResult, groceryGlp1Targets);
+              if (retryGLP1Issue) {
+                return res.status(422).json({
+                  error: "PROTOCOL_VIOLATION", failureReason: retryGLP1Issue,
+                  message: groceryCoachGLP1IssueMessage(retryGLP1Issue, rawLang), retryable: true,
+                });
+              }
               const canonicalValidation = passesCanonicalFinalValidation(retryResult);
               if (!canonicalValidation.valid) {
                 console.warn("[GroceryCoach] Final validation rejected retry:", canonicalValidation.violations);

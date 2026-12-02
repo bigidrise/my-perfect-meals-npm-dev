@@ -1,3 +1,4 @@
+import { verifiedNavigationText } from "../services/coaching/verifiedNavigation";
 // Mocked contract/prompt delivery, not evidence of live model judgment.
 jest.mock("../db", () => ({ db: { execute: jest.fn(() => { throw new Error("Unexpected database access"); }) } }));
 import { runConciergeConversation } from "../services/coaching/conciergeConversation";
@@ -88,7 +89,7 @@ test("general planning receives two brief descriptions and a short preference qu
   expect(paragraphs.at(-1)).toBe("Which would you prefer: My Perfect Menu or Meal Builder?");
   expect((result.presentation!.message.match(/\?/g) ?? [])).toHaveLength(1);
   const instructions = request.messages[0].content;
-  expect(instructions).toContain("End with a question explicitly naming My Perfect Menu and Meal Builder");
+  expect(instructions).toContain("Ask which approach the member prefers without repeating the explanations.");
   expect(instructions).toContain("These are contextual examples, not keyword routing or unsupported navigation commands");
   expect(instructions).toContain("A member selecting a method has resolved the choice, not yet accepted a navigation offer");
   expect(instructions).toContain("Do not repeat the two-option choice after selection");
@@ -126,7 +127,7 @@ test.each([
   }, { pending: selected.result.presentation?.navigation,
     history: [...history, { role: "user", content: answer }, { role: "assistant", content: recommendation }] });
   expect(confirmed.wire.pendingRecommendation).toEqual(selected.result.presentation?.navigation);
-  expect(confirmed.result.presentation?.message).toBe(handoff);
+  expect(confirmed.result.presentation?.message).toBe(verifiedNavigationText(confirmed.result.presentation!.navigation!.destinationId, true));
   expect(confirmed.result.presentation?.message).not.toContain("?");
   expect(confirmed.result.presentation?.navigation).toMatchObject({ state: "navigation_confirmed", destinationId: id });
   expect(confirmed.result.todayPlan.items).toEqual([expect.objectContaining({ kind: "use_feature", destinationId: id })]);
@@ -169,7 +170,7 @@ test.each(["my_perfect_menu", "meal_builders"] as const)(
     }, { history: acceptedHistory, pending: first.result.presentation?.navigation });
     expect(second.wire.pendingRecommendation).toEqual(first.result.presentation?.navigation);
     expect(second.result.presentation?.navigation).toMatchObject({ state: "navigation_confirmed", destinationId: id });
-    expect(second.result.presentation?.message).toBe(handoff);
+    expect(second.result.presentation?.message).toBe(verifiedNavigationText(second.result.presentation!.navigation!.destinationId, true));
     expect(second.result.todayPlan.items).toEqual([expect.objectContaining({ kind: "use_feature", destinationId: id })]);
   });
 
@@ -206,23 +207,25 @@ test("assigned-builder recommendation needs one acceptance and preserves the exi
     { role: "user", content: "I'd rather create my own meals with Chef." },
     { role: "assistant", content: text },
   ] });
-  expect(second.result.presentation?.message).toBe(handoff);
+  expect(second.result.presentation?.message).toBe(verifiedNavigationText(second.result.presentation!.navigation!.destinationId, true));
   expect(second.result.presentation?.navigation).toMatchObject({ state: "navigation_confirmed", destinationId: "meal_builders" });
   expect(second.result.todayPlan.items).toEqual([expect.objectContaining({ kind: "use_feature", destinationId: "meal_builders" })]);
   expect(COACH_DESTINATIONS.meal_builders).toEqual({ label: "Meal Builders", route: "/builders", access: "meal_builders" });
   expect(handoff).not.toMatch(/\?|preferred|whichever|Enjoy planning/i);
 });
 
-test("assigned-builder wording does not change Production guidance or capability navigation", () => {
+test("shared assigned-builder guidance preserves capability navigation", () => {
   const dev = getCornerCapabilities(["all"], "development").find(cap => cap.id === "meal_builders")!;
   const prod = getCornerCapabilities(["all"], "production").find(cap => cap.id === "meal_builders")!;
   expect(dev.route).toBe("/builders");
   expect(dev.route).toBe(prod.route);
   expect(dev.label).toBe(prod.label);
   expect(prod.description).toContain("review their existing builder choices");
-  expect(getPlatformGuidanceInstructions("production")).toBe(PLATFORM_GUIDANCE_INSTRUCTIONS);
-  expect(getPlatformGuidanceInstructions("production")).not.toContain("MEAL BUILDER HANDOFF:");
-  expect(getFeatureUsageKnowledge("production")).toBe(FEATURE_USAGE_KNOWLEDGE);
+  expect(getPlatformGuidanceInstructions("production")).toBe(getPlatformGuidanceInstructions("development"));
+  expect(getPlatformGuidanceInstructions("production")).toContain("MEAL BUILDER HANDOFF:");
+  expect(getFeatureUsageKnowledge("production").my_perfect_menu).toEqual(getFeatureUsageKnowledge("development").my_perfect_menu);
+  expect(getFeatureUsageKnowledge("production").meal_builders?.controls.join(" ")).toContain("Create With Chef");
+  expect(getFeatureUsageKnowledge("production").meal_builders?.controls.join(" ")).not.toContain("Watch Builder Tutorial");
   expect(FEATURE_USAGE_KNOWLEDGE.meal_builders?.controls).toEqual(["Choose an available builder card; eligibility and setup can restrict choices."]);
 });
 
@@ -247,7 +250,7 @@ test("retains the goal across orientation, planning choice, method choice and ac
   const confirmed = await turn("Yes", handoff, { memberNeed: "navigation", responsePurpose: "handoff",
     navigationIntent: "confirmed", handoffMessage: handoff }, selected.result.presentation?.navigation);
   expect(confirmed.result.presentation?.navigation?.state).toBe("navigation_confirmed");
-  expect(confirmed.result.presentation?.message).toBe(handoff);
+  expect(confirmed.result.presentation?.message).toBe(verifiedNavigationText(confirmed.result.presentation!.navigation!.destinationId, true));
 });
 
 test.each(["I just want to try making a dish.", "I want to make homemade chicken soup."])(
@@ -273,7 +276,7 @@ test("an attempted Lifestyle landing-page action is rejected rather than added o
   const { result } = await reply("Open the Lifestyle landing page.",
     "Open Lifestyle using this button.", offer("lifestyle", { ...unknown, activity: "plan_meals" }));
   noAction(result);
-  expect(Object.keys(COACH_DESTINATIONS)).toHaveLength(20);
+  expect(COACH_DESTINATIONS).not.toHaveProperty("lifestyle");
   expect(Object.values(COACH_DESTINATIONS).some(destination => destination.route === "/lifestyle")).toBe(false);
 });
 
@@ -295,16 +298,63 @@ test.each(["referral", "emergency"])("required %s takes precedence over the orie
   expect(result.todayPlan.items).toEqual([{ horizon: "today", kind: "contact_care", text: "Seek the indicated medical care now." }]);
 });
 
-test("audited planning facts and Lifestyle guidance are Development-only without changing Production records", () => {
+test("audited planning facts are shared without mutating baseline records", () => {
   const usage = getFeatureUsageKnowledge("development");
   expect(usage.my_perfect_menu?.controls.join(" ")).toContain("Three personalized text-based ideas");
   expect(usage.my_perfect_menu?.controls.join(" ")).toContain("after choosing an idea");
   expect(usage.my_perfect_menu?.notes.join(" ")).toContain("Performance & Competition requires date");
   expect(usage.meal_builders?.controls.join(" ")).toContain("Create With Chef");
   expect(usage.meal_builders?.notes.join(" ")).toContain("not a chosen builder, day or slot");
-  expect(getPlatformGuidanceInstructions("production")).toBe(PLATFORM_GUIDANCE_INSTRUCTIONS);
-  expect(getFeatureUsageKnowledge("production")).toBe(FEATURE_USAGE_KNOWLEDGE);
+  expect(getPlatformGuidanceInstructions("production")).toBe(getPlatformGuidanceInstructions("development"));
+  expect(getFeatureUsageKnowledge("production").my_perfect_menu).toEqual(getFeatureUsageKnowledge("development").my_perfect_menu);
+  expect(getFeatureUsageKnowledge("production").meal_builders?.controls.join(" ")).toContain("Create With Chef");
+  expect(getFeatureUsageKnowledge("production").meal_builders?.controls.join(" ")).not.toContain("Watch Builder Tutorial");
   expect(FEATURE_USAGE_KNOWLEDGE.my_perfect_menu?.controls.join(" ")).not.toContain("Three personalized text-based ideas");
   process.env.NODE_ENV = "production";
-  expect(getDevelopmentPlatformKnowledge()?.platformHelp).not.toHaveProperty("lifestyle");
+  const lifestyle = getDevelopmentPlatformKnowledge()?.platformHelp?.lifestyle;
+  expect(lifestyle).toBeDefined();
+  expect(lifestyle).toMatchObject({
+    route: "/lifestyle",
+    chefDestination: null,
+    limits: expect.arrayContaining([
+      expect.stringContaining("not an approved Chef destination"),
+      expect.stringContaining("Do not manufacture a landing-page button")
+    ])
+  });
 });
+
+
+test.each(["answer", "clarify", "feature_only_offer"])(
+  "natural Menu permission wording preserves first acceptance with %s metadata",
+  async responsePurpose => {
+    const history: History = [
+      { role: "user", content: "I want to plan my meals." },
+      { role: "assistant", content: methodChoice },
+    ];
+    const message = "Great choice, Kevin! My Perfect Menu offers personalized meal ideas for breakfast, lunch, dinner, or snacks. You can choose an idea and decide where you want it in your plan. Would you like me to guide you to My Perfect Menu so you can explore some options?";
+    const selected = await reply("Suggested meals", message, {
+      ...offer("my_perfect_menu", planning("my_perfect_menu")),
+      responsePurpose,
+      navigationIntent: responsePurpose === "feature_only_offer" ? "recommendation" : "none",
+    }, { history });
+    expect(selected.result.presentation?.navigation).toMatchObject({
+      state: "recommendation_pending", destinationId: "my_perfect_menu",
+    });
+    expect(selected.result.todayPlan.items).toEqual([]);
+
+    const confirmed = await reply("yes", "Certainly.", {}, {
+      pending: selected.result.presentation?.navigation,
+      history: [...history,
+        { role: "user", content: "Suggested meals" },
+        { role: "assistant", content: selected.result.presentation!.message },
+      ],
+    });
+    expect(confirmed.result.presentation?.navigation).toMatchObject({
+      state: "navigation_confirmed", destinationId: "my_perfect_menu",
+    });
+    expect(confirmed.result.presentation?.message).not.toContain("?");
+    expect(confirmed.result.todayPlan.items).toEqual([
+      expect.objectContaining({ kind: "use_feature", destinationId: "my_perfect_menu" }),
+    ]);
+  },
+);
