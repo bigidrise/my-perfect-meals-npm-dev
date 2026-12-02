@@ -24,6 +24,7 @@ import { practicalSelectionEnabled, catalogSearchVocabulary, catalogDeclarationC
 import { buildProductNutritionalBenefits, buildProductNutritionalObservations } from "./productNutritionalBenefits";
 import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "../../../shared/productNutritionalBenefits";
 import { canonicalGtin } from "./productEvidenceAdapters";
+import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
 
 export interface DevelopmentProductMatch {
   category?: string;
@@ -361,9 +362,8 @@ export async function findProductDevelopment(
   discoveryDiagnostics: Awaited<ReturnType<typeof discoverProductCandidates>>["diagnostics"];
   providerFailures: Awaited<ReturnType<typeof discoverProductCandidates>>["sourceFailures"];
 }> {
-  if (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test" &&
-      !options.shoppingIngredient) {
-    throw new Error("Development product discovery is not available in Production.");
+  if (!approvedProductDiscoveryEnabled() && !options.shoppingIngredient) {
+    throw new Error("Product discovery is not available.");
   }
   const food = query.trim();
   if (!food || food.length > 80) throw new Error("Enter a product category (up to 80 characters).");
@@ -541,8 +541,7 @@ export async function findProductDevelopment(
     const selection = shoppingSelectionBridge(candidate, decision, evaluated.subject!, evaluated.unresolved, shoppingIngredient);
     return shoppingCatalogPresentation(candidate, decision, selection, shoppingIngredient).shoppingDisplay !== "hidden";
   });
-  const namedReferenceDevelopment = (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") &&
-    !process.env.REPLIT_DEPLOYMENT;
+  const namedReferencesEnabled = approvedProductDiscoveryEnabled();
   const isSelectable = (item: EvaluatedProduct) =>
     (!options.recommendationLeads || options.recommendationLeads.some(lead =>
       shoppingRecommendationIdentityMatches(lead, item.candidate))) && shoppingSelectionBridge(
@@ -551,7 +550,7 @@ export async function findProductDevelopment(
   const isReferenceable = (item: EvaluatedProduct) =>
     !!shoppingIngredient && (catalogFirstShopping || !!options.recommendationLeads?.some(lead =>
       shoppingRecommendationIdentityMatches(lead, item.candidate) ||
-      (namedReferenceDevelopment && shoppingRecommendationNamesProduct(lead, item.candidate.identity)))) &&
+      (namedReferencesEnabled && shoppingRecommendationNamesProduct(lead, item.candidate.identity)))) &&
     !!shoppingReferenceBridge(item.candidate, item.decision, evaluated.subject!, shoppingIngredient,
       shoppingSelectionBridge(item.candidate, item.decision, evaluated.subject!,
         evaluated.unresolved, shoppingIngredient).reason || "Product verification is incomplete.");
@@ -571,7 +570,7 @@ export async function findProductDevelopment(
       : undefined;
     const recommendationLead = options.recommendationLeads?.find(lead =>
       shoppingRecommendationIdentityMatches(lead, candidate)) ??
-      (namedReferenceDevelopment ? options.recommendationLeads?.find(lead =>
+      (namedReferencesEnabled ? options.recommendationLeads?.find(lead =>
         shoppingRecommendationNamesProduct(lead, candidate.identity)) : undefined) ??
       options.recommendationLeads?.find(lead => shoppingRecommendationMatches(lead, candidate));
     const recommendationIdentityVerified = !!recommendationLead &&
@@ -598,7 +597,7 @@ export async function findProductDevelopment(
       // a related sauce or mayonnaise must never replace the displayed oil.
       ...(shoppingIngredient && shoppingSelection && !shoppingSelection.eligible &&
         (catalogFirstShopping || recommendationIdentityVerified || (
-          namedReferenceDevelopment && !!recommendationLead &&
+          namedReferencesEnabled && !!recommendationLead &&
           shoppingRecommendationNamesProduct(recommendationLead, candidate.identity)
         ))
         ? (() => {

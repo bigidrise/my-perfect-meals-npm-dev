@@ -24,9 +24,9 @@ entry points; they are proposing products, not assessing a product already chose
 Do not change generation, classification, evidence, product-card warnings or safety
 rules to achieve this presentation.
 
-Build a Meal and Find a Product share sourced catalog discovery, but ordinary ingredients do not need brand recommendations. Meal-row lookups must be user-initiated for eligible ingredients to buy, not automatic across the recipe or owned ingredients. This improvement is Development-only until separately approved for release; Product Scan remains outside its scope.
+Build a Meal and Find a Product share sourced catalog discovery, but ordinary ingredients do not need brand recommendations. Meal-row lookups must be user-initiated for eligible ingredients to buy, not automatic across the recipe or owned ingredients. Approved core product discovery must operate equivalently across Development and Production runtimes; implementation stays in Development and publication requires separate explicit approval.
 
-**Why:** The user requested useful packaged-product choices within the existing meal experience without rebuilding generation, weakening profile restrictions, changing servings, or implying that choosing a brand medically revalidates the finished meal.
+**Why:** The founder explicitly clarified that Development is the testing environment, not the exclusive destination for completed customer-facing discovery. The user requested useful packaged-product choices without rebuilding generation, weakening profile restrictions, changing servings, or implying that choosing a brand medically revalidates the finished meal.
 
 **How to apply:** Preserve the original ingredient amount, unit, servings, and meal/card workflow. Display evidence and unresolved review needs with each choice, keep lookup errors local, and retain exact product identity and review qualifications when carrying a choice into shopping.
 

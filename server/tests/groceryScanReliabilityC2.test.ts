@@ -152,17 +152,27 @@ test.each([
   expect(shoppingCatalogPreservesIntent(query, item)).toBe(expected);
 });
 
-test("Development exact-product prompt receives source evidence and final subject checks run again", async () => {
+test.each([
+  ["development", undefined], ["production", undefined],
+  ["development", "1"], ["production", "1"],
+])("exact-product evidence and fresh final verification run in %s / %s", async (environment, deployment) => {
   const before = process.env.NODE_ENV;
+  const beforeDeployment = process.env.REPLIT_DEPLOYMENT;
   try {
-    process.env.NODE_ENV = "development";
+    process.env.NODE_ENV = environment;
+    if (deployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = deployment;
     const result = await analyzeProductByName("Example Salad Dressing", "synthetic-c2", { memoryStore: null });
     expect((chatJson as jest.Mock).mock.calls[0][0].user).toContain("EXACT CATALOG EVIDENCE");
     expect((chatJson as jest.Mock).mock.calls[0][0].user).toContain("100 mg per 100g");
     expect(result.gradeUnavailable).toBe(false);
     expect(catalogShoppingOptionsDevelopment).toHaveBeenCalledTimes(2);
     expect(loadUserProtocolEnvelope).toHaveBeenCalledTimes(2);
-  } finally { process.env.NODE_ENV = before; }
+  } finally {
+    process.env.NODE_ENV = before;
+    if (beforeDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = beforeDeployment;
+  }
 });
 
 test("Development category response stays useful even after both model responses fail validation", async () => {

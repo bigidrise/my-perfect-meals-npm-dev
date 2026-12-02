@@ -19,6 +19,7 @@ import { scanGeneratedOutput } from "./protocolEnvelope";
 import { requiresVerifiedIngredientEvidence } from "./foodCompositionEvidence";
 import { developmentGroceryChoiceStore, groceryChoiceKey, groceryMemoryPrompt, orderRememberedChoices } from "./groceryChoiceMemory";
 import type { DevelopmentProductMatch } from "./productDiscovery/findProductDevelopment";
+import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -536,7 +537,7 @@ export class ProductAdvisorEngine {
       );
     }
 
-    if (process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT) {
+    if (approvedProductDiscoveryEnabled()) {
       const { verifiedGroceryCatalog } = await import("./productDiscovery/developmentGroceryVerification");
       const advice: IngredientAdvice[] = [];
       const profileUsed = new Set<string>();

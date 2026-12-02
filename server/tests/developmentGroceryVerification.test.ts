@@ -46,11 +46,12 @@ beforeEach(() => jest.clearAllMocks());
 
 test.each<[string, string | undefined, boolean]>([
   ["development", undefined, true],
-  ["development", "true", false],
-  ["development", "1", false],
-  ["production", undefined, false],
-  ["test", undefined, false],
-])("the new recommendation path remains Development-only: %s / %s", (environment, deployment, enabled) => {
+  ["development", "true", true],
+  ["development", "1", true],
+  ["production", undefined, true],
+  ["production", "1", true],
+  ["test", undefined, true],
+])("approved verification is available in every runtime: %s / %s", (environment, deployment, enabled) => {
   const originalEnvironment = process.env.NODE_ENV;
   const originalDeployment = process.env.REPLIT_DEPLOYMENT;
   try {

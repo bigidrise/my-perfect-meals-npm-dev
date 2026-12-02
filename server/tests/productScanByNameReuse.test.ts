@@ -1,7 +1,16 @@
 // All profile and paid-provider dependencies are isolated before loading the service.
+jest.mock("../db", () => { throw new Error("Shared database forbidden in generation contract tests"); });
 jest.mock("../utils/openaiSafe", () => ({ openai: {}, chatJson: jest.fn() }));
 jest.mock("../services/protocolEnvelope", () => ({ loadUserProtocolEnvelope: jest.fn() }));
 jest.mock("../services/ingredientIntelligence", () => ({ scanTextForHighRiskIngredients: jest.fn() }));
+// These generation contracts do not supply catalog records. Actual catalog
+// safety is covered by groceryScanReliabilityC2 and runtime-parity suites;
+// delegation to final verification is asserted below in every runtime.
+jest.mock("../services/productDiscovery/developmentGroceryVerification", () => ({
+  ...jest.requireActual("../services/productDiscovery/developmentGroceryVerification"),
+  verifiedGroceryCatalog: jest.fn(),
+  verifyDevelopmentScanResult: jest.fn(),
+}));
 jest.mock("../services/groceryChoiceMemory", () => ({
   ...jest.requireActual("../services/groceryChoiceMemory"),
   developmentGroceryChoiceStore: jest.fn(async () => null),
@@ -10,6 +19,8 @@ jest.mock("../services/groceryChoiceMemory", () => ({
 import { chatJson } from "../utils/openaiSafe";
 import { loadUserProtocolEnvelope } from "../services/protocolEnvelope";
 import { analyzeProductByName, analyzeFullProduct, analyzeIngredientContent } from "../services/ingredientScanService";
+import { verifiedGroceryCatalog, verifyDevelopmentScanResult } from "../services/productDiscovery/developmentGroceryVerification";
+import { scanTextForHighRiskIngredients } from "../services/ingredientIntelligence";
 
 test("by-name service fails closed on a fabricated soy/TRT restriction without mutating historical results", async () => {
   (loadUserProtocolEnvelope as jest.Mock).mockResolvedValue(profile());
@@ -41,6 +52,9 @@ const analysis = (extra: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  (verifiedGroceryCatalog as jest.Mock).mockResolvedValue({ products: [] });
+  (verifyDevelopmentScanResult as jest.Mock).mockImplementation(async (_userId, result) => result);
+  (scanTextForHighRiskIngredients as jest.Mock).mockReturnValue([]);
   (loadUserProtocolEnvelope as jest.Mock).mockResolvedValue(profile());
   (chatJson as jest.Mock).mockResolvedValue(analysis());
 });
@@ -115,16 +129,21 @@ test("photo-based full-product analysis retains label authority and existing med
   expect(request.user).toMatch(/vegan/i);
 });
 
-test.each(["by_name", "by_label", "full_product"] as const)(
-  "Development %s scans delegate the final verdict and alternatives to exact-catalog verification",
-  async method => {
+test.each([
+  ["development", undefined], ["production", undefined],
+  ["development", "1"], ["production", "1"],
+])("human scans delegate final verification in %s / %s", async (runtime, deployment) => {
+  for (const method of ["by_name", "by_label", "full_product"] as const) {
     const environment = process.env.NODE_ENV;
+    const originalDeployment = process.env.REPLIT_DEPLOYMENT;
     const verification = await import("../services/productDiscovery/developmentGroceryVerification");
     const catalogSpy = jest.spyOn(verification, "verifiedGroceryCatalog").mockResolvedValue({ products: [] } as any);
     const marker = { ...analysis(), productName: "Verified synthetic result", betterAlternatives: [] };
     const spy = jest.spyOn(verification, "verifyDevelopmentScanResult").mockResolvedValue(marker as any);
     try {
-      process.env.NODE_ENV = "development";
+      process.env.NODE_ENV = runtime;
+      if (deployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+      else process.env.REPLIT_DEPLOYMENT = deployment;
       const result = method === "by_name"
         ? await analyzeProductByName("Example sauce", "synthetic-shopper", { memoryStore: null })
         : method === "full_product"
@@ -134,16 +153,32 @@ test.each(["by_name", "by_label", "full_product"] as const)(
       expect(spy).toHaveBeenCalledWith("synthetic-shopper", expect.any(Object), expect.objectContaining({ userId: "synthetic-shopper" }));
     } finally {
       process.env.NODE_ENV = environment;
+      if (originalDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+      else process.env.REPLIT_DEPLOYMENT = originalDeployment;
       spy.mockRestore();
       catalogSpy.mockRestore();
     }
-  },
-);
+  }
+});
 
 test("valid initial analysis requires only one AI request", async () => {
   const result = await analyzeProductByName("Example sauce", "synthetic-shopper");
   expect(chatJson).toHaveBeenCalledTimes(1);
   expect(result.fallbackUsed).toBe(false);
+});
+
+test.each(["development", "production"])("companion scans never acquire human catalog/profile authority in %s", async environment => {
+  const previousEnvironment = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = environment;
+    await analyzeIngredientContent("synthetic-shopper", { rawText: "Oats, water, salt, oil" }, "COMPANION_ONLY");
+    expect(loadUserProtocolEnvelope).not.toHaveBeenCalled();
+    expect(verifiedGroceryCatalog).not.toHaveBeenCalled();
+    expect(verifyDevelopmentScanResult).not.toHaveBeenCalled();
+  } finally {
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnvironment;
+  }
 });
 
 test("unsupported medical claim triggers one validated regeneration", async () => {
