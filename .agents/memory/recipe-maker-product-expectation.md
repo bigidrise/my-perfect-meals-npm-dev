@@ -33,6 +33,19 @@ Category recognition and numeric compliance alone do not prove that a recipe pas
 
 **How to apply:** Test representative ingredients with the actual clinical validator and negative controls. Do not rename ingredients or mock acceptance just to make a recovery test pass.
 
+Recipe Maker reliability must be checked with unmodified provider outputs as
+well as controlled fixtures; successful dish recognition is not proof that the
+ingredient and single-serving generation contracts work.
+
+**Why:** A corrected dish classifier still left real tacos and muffins unable
+to generate. Good fixtures concealed conflicting counted-egg guidance,
+unsupported counts for tortillas, and batch quantities presented as one serving.
+
+**How to apply:** Keep generation instructions aligned with existing validators,
+use specific feedback inside the existing bounded retry, and exercise the real
+candidate preflight with no account persistence. Do not fix the mismatch by
+relaxing measurement evidence, guessing conversions, or increasing retry loops.
+
 GLP-1 medication use alone should not universally prohibit a requested pastry; assess portions, ingredients, composition, individual tolerability, and applicable clinical restrictions.
 
 **Why:** The user explicitly stated this product requirement when asking for a separate review of the existing pastry restriction.

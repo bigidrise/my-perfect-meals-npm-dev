@@ -404,9 +404,9 @@ test.each([false, true])("actual chat page is immediately usable with assessment
   const textarea = host.querySelector("textarea")!;
   expect(textarea).not.toBeNull();
   expect(textarea.disabled).toBe(false);
-  expect(host.querySelectorAll("h2")).toHaveLength(1);
-  expect(host.querySelector("h2")?.textContent?.trim()).toBe("How can I help you today?");
-  expect(host.textContent).toContain("Ask about nutrition or anything in My Perfect Meals.");
+  expect(host.querySelectorAll('[data-testid="ask-chef-welcome"]')).toHaveLength(1);
+  expect(host.textContent).toContain("your personal platform concierge");
+  expect(host.textContent).toContain("So, what are you looking for today?");
   expect(textarea.placeholder).toBe("Ask me anything...");
   expect(host.textContent).not.toMatch(/What's on your mind|What can I help you with/);
   expect(host.textContent).not.toMatch(/assessment|questionnaire|Edit profile|Retake|STORED_STYLE_SENTINEL/i);
@@ -536,6 +536,7 @@ test.each([
   await act(async () => root.render(<QueryClientProvider client={client}><CoachsCorner /></QueryClientProvider>));
   expect(mockAPI).toHaveBeenCalledWith("/api/coach/bootstrap");
   expect(host.querySelector("textarea")?.disabled).toBe(true); // Don't send with an unrestored conversation ID.
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
   await act(async () => {
     resolveBootstrap({
     profileCompleted: false, profile: null, conversationId: "saved-chat", hasOlderMessages: false,
@@ -548,6 +549,7 @@ test.each([
   expect(host.textContent).toContain("Please help me choose.");
   expect(host.textContent).toContain("Your latest saved answer.");
   if (label) expect(host.textContent).toContain(`Open ${label}`);
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
   expect(host.querySelector("textarea")?.disabled).toBe(false);
   expect(host.querySelector('[data-testid="ask-chef-composer"]')).not.toBeNull();
   expect(Element.prototype.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "auto" }));
@@ -574,10 +576,12 @@ test("failed return-time history loading is explicit and retry restores the save
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("saved messages have not been cleared");
   expect(host.querySelector("textarea")?.disabled).toBe(true);
   expect(host.textContent).not.toContain("What can I help you with?");
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
   mockAPI.mockResolvedValueOnce(saved);
   await act(async () => [...host.querySelectorAll("button")].find(button =>
     button.textContent === "Retry loading conversation")!.click());
   expect(host.textContent).toContain("My saved question.");
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
   expect(host.querySelector("textarea")?.disabled).toBe(false);
 });
 
@@ -778,4 +782,79 @@ test("breakfast shake discovery renders naturally, then offers Beverage Creator 
   await act(async () => buttons[0].click());
   expect(mockNavigate).toHaveBeenCalledWith("/lifestyle/beverage-creator");
   expect(mockAPI).toHaveBeenCalledTimes(3); // Two messages, one click-time access check; no generation.
+});
+
+test("empty Ask Chef conversation teaches members how to use the concierge", async () => {
+  await renderPage(false);
+  const welcome = host.querySelector('[data-testid="ask-chef-welcome"]');
+  expect(welcome).not.toBeNull();
+  expect(welcome?.textContent).toContain("your personal platform concierge");
+  expect(welcome?.textContent).toContain("I'm looking for a restaurant.");
+  expect(welcome?.textContent).toContain("I want to make a strawberry smoothie.");
+  expect(welcome?.textContent).toContain("I want to make lasagna.");
+  expect(welcome?.textContent).toContain("I'll give you a button");
+  expect(welcome?.textContent).toContain("So, what are you looking for today?");
+  expect(postedTurns()).toHaveLength(0);
+  expect(host.querySelector('[aria-label="Clear conversation"]')).toBeNull();
+});
+
+test("restored conversation does not display the Ask Chef introduction", async () => {
+  await renderPage(false, [{
+    id: "welcome-history-test",
+    role: "user",
+    content: "I want to make lasagna.",
+    structured_payload: null,
+    created_at: "2026-11-30T12:00:00Z",
+  }]);
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
+  expect(host.textContent).toContain("I want to make lasagna.");
+  expect(postedTurns()).toHaveLength(0);
+});
+
+test("legacy coaching experience does not display the Ask Chef introduction", async () => {
+  mockConversationEnabled = false;
+  await renderPage(true);
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
+});
+
+test("Ask Chef introduction disappears after the first member message", async () => {
+  mockReliabilityEnabled = true;
+  const pending = deferredReply();
+  mockAPI.mockReturnValue(pending.promise);
+  await renderPage(false);
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).not.toBeNull();
+  await submitReliable("I want to make lasagna.");
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
+  expect(postedTurns()).toHaveLength(1);
+  expect(postedTurns()[0].message).toBe("I want to make lasagna.");
+  await act(async () => pending.resolve(replyFor(postedTurns()[0].clientTurnId)));
+  expect(host.querySelector('[data-testid="ask-chef-welcome"]')).toBeNull();
+});
+
+test("Ask Chef welcome follows the selected English and Spanish language", async () => {
+  const i18n = (await import("i18next")).default;
+  const originalLanguage = i18n.language;
+  try {
+    await act(async () => { await i18n.changeLanguage("es"); });
+    await renderPage(false);
+
+    const welcome = () => host.querySelector('[data-testid="ask-chef-welcome"]')?.textContent;
+
+    expect(welcome()).toContain("¡Hola! ¿Cómo estás? Soy Ask Chef");
+    expect(welcome()).toContain("Estoy buscando un restaurante.");
+    expect(welcome()).toContain("Quiero preparar un batido de fresas.");
+    expect(welcome()).toContain("Quiero preparar lasaña.");
+    expect(welcome()).toContain("te mostraré un botón");
+    expect(welcome()).toContain("Entonces, ¿qué estás buscando hoy?");
+    expect(welcome()).not.toContain("your personal platform concierge");
+    expect(postedTurns()).toHaveLength(0);
+
+    await act(async () => { await i18n.changeLanguage("en"); });
+
+    expect(welcome()).toContain("your personal platform concierge");
+    expect(welcome()).not.toContain("¿Cómo estás?");
+    expect(postedTurns()).toHaveLength(0);
+  } finally {
+    await act(async () => { await i18n.changeLanguage(originalLanguage); });
+  }
 });

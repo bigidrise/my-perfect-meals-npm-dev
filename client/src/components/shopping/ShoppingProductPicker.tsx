@@ -14,6 +14,7 @@ import RecommendedProductActions from "./RecommendedProductActions";
 import ShoppingReferenceAction, { existingCatalogReference } from "./ShoppingReferenceAction";
 import { shoppingProductActionsDevelopmentEnabled } from "@/lib/shoppingProductActionsGate";
 import { shoppingRecommendationNamesProduct } from "@shared/shoppingRecommendationName";
+import { shoppingSourceCopy } from "@/lib/shoppingSourceCopy";
 
 interface Props {
   open: boolean;
@@ -158,6 +159,15 @@ export default function ShoppingProductPicker({
       const tip = typeof data.shoppingTip === "string" ? data.shoppingTip.trim() : "";
       setShoppingTip(tip.length > 180 ? `${tip.slice(0, 177)}…` : tip);
       if (data.catalogSearchAvailable === false) {
+        if (data.lookupOutcome === "provider_timeout" || data.lookupOutcome === "provider_unavailable") {
+          setRecommendations([]);
+          setMatches([]);
+          setHasSelectable(false);
+          // Keep the source-owned, localized reason instead of treating an
+          // exact-record outage as a successful search with no matches.
+          setRecommendationNotice(data.recommendationNotice || "");
+          return;
+        }
         if (hasRecommendations) {
           setMatches([]);
           setHasSelectable(false);
@@ -195,7 +205,7 @@ export default function ShoppingProductPicker({
         ? "We couldn't confirm your current requirements. Keep this ingredient generic or try again later."
         : status === 401 || status === 403
           ? "Product lookup isn't available for this account. Your ingredient and saved choice are unchanged."
-          : t("We couldn’t load product options. Your ingredient and saved choice are unchanged. Try again or keep it generic."));
+          : "We couldn’t load product options. Your ingredient and saved choice are unchanged. Try again or keep it generic.");
     }).finally(() => {
       if (generation.current === requestGeneration) setLoading(false);
     });
@@ -309,14 +319,14 @@ export default function ShoppingProductPicker({
           <summary className="min-h-11 cursor-pointer py-3 font-semibold text-orange-100">{t("Review product identity and label evidence")}</summary>
           {match.recommendationIdentityVerified !== true && <p className="mb-2 text-amber-100">{t("Catalog candidate only — not confirmed as the exact recommended variant.")}</p>}
           <p className="font-semibold text-white">{match.name}{match.brand ? ` · ${match.brand}` : ""}</p>
-          {match.variant && <p className="mt-1">Variant: {match.variant}</p>}
-          {match.packageSize && <p className="mt-1">Package: {match.packageSize}</p>}
-          <p className="mt-1 text-white/60">Source: {match.source} · Record: {match.sourceRecordId}</p>
-          {match.serving && <p className="mt-1">{match.serving} <span className="text-white/45">Source: {match.source}</span></p>}
+          {match.variant && <p className="mt-1">{t("Variant:")} {match.variant}</p>}
+          {match.packageSize && <p className="mt-1">{t("Package:")} {match.packageSize}</p>}
+          <p className="mt-1 text-white/60">{t("Source:")} {match.source} · {t("Record:")} {match.sourceRecordId}</p>
+          {match.serving && <p className="mt-1">{match.serving} <span className="text-white/45">{t("Source:")} {match.source}</span></p>}
           {facts.map((fact, index) => <p key={`${fact.source}-${index}`} className="mt-1 leading-relaxed">
-            {fact.text} <span className="text-white/45">Source: {fact.source}</span>
+            {fact.text} <span className="text-white/45">{t("Source:")} {fact.source}</span>
           </p>)}
-          {match.ingredients && <p className="mt-1 text-white/60">Catalog ingredient list: {match.ingredients} <span className="text-white/45">Source: {match.source}</span></p>}
+          {match.ingredients && <p className="mt-1 text-white/60">{t("Catalog ingredient list:")} {match.ingredients} <span className="text-white/45">{t("Source:")} {match.source}</span></p>}
         </details>}
         {verifiedSelection ? <Button
           type="button"
@@ -337,7 +347,7 @@ export default function ShoppingProductPicker({
                 {shoppingReference.product.assessment.unresolvedRequirements.map((warning, index) =>
                   <li key={`${index}-${warning}`}>{warning}</li>)}
               </ul>
-              <p className="mt-2">Product: {shoppingReference.product.brand} {shoppingReference.product.name}
+              <p className="mt-2">{t("Product:")} {shoppingReference.product.brand} {shoppingReference.product.name}
                 {shoppingReference.product.variant ? ` · ${shoppingReference.product.variant}` : ""}
                 {shoppingReference.product.packageDescription
                   ? ` · ${shoppingReference.product.packageDescription}`
@@ -351,12 +361,12 @@ export default function ShoppingProductPicker({
                 className="min-h-11 flex-1 border border-white/20 bg-transparent text-white hover:bg-white/10">{t("Cancel shopping reference")}</Button>
               <Button type="button" disabled={saving} onClick={() => void commitReference(shoppingReference)}
                 className="min-h-11 flex-1 whitespace-normal bg-amber-700 text-white hover:bg-amber-600">
-                {saving ? "Saving reference…" : "Confirm shopping reference"}
+                {saving ? t("Saving reference…") : t("Confirm shopping reference")}
               </Button>
             </div>
           </> : <Button type="button" disabled={saving} onClick={() => setPendingReferenceCategory(category)}
             className="min-h-11 w-full whitespace-normal border border-amber-200/30 bg-amber-100/[0.07] text-amber-50 hover:bg-amber-100/[0.12]">
-            {shoppingProductActionsDevelopmentEnabled ? t("Choose Product") : "Use as shopping reference"}
+            {shoppingProductActionsDevelopmentEnabled ? t("Choose Product") : t("Use as shopping reference")}
           </Button>}
         </div> : <div>
           {shoppingProductActionsDevelopmentEnabled && <Button type="button" disabled
@@ -364,11 +374,11 @@ export default function ShoppingProductPicker({
             aria-describedby={`shopping-choice-unavailable-${recommendations?.indexOf(alternative) ?? 0}`}
           >{t("Choose Product")}</Button>}
           <p id={`shopping-choice-unavailable-${recommendations?.indexOf(alternative) ?? 0}`} className="mt-2 rounded-lg border border-amber-200/15 bg-amber-100/[0.05] px-3 py-2 text-xs leading-relaxed text-amber-50/80">
-          {shoppingProductActionsDevelopmentEnabled ? t("This product could not be reliably identified. Choose another option or keep the ingredient generic.") : <>Review only — {catalogUnavailable
-            ? "The product catalog is temporarily unavailable. No exact product can be selected."
+          {shoppingProductActionsDevelopmentEnabled ? t("This product could not be reliably identified. Choose another option or keep the ingredient generic.") : <>{t("Review only —")} {catalogUnavailable
+            ? t("The product catalog is temporarily unavailable. No exact product can be selected.")
             : check?.status === "review_only" && check.reason
               ? check.reason
-              : "A matching exact-product selection could not be verified for this ingredient."}</>}
+              : t("A matching exact-product selection could not be verified for this ingredient.")}</>}
           </p>
         </div>}
         {shoppingProductActionsDevelopmentEnabled && <RecommendedProductActions
@@ -389,19 +399,19 @@ export default function ShoppingProductPicker({
     <PickerModal
       open={open}
       onOpenChange={closeWithoutSaving}
-      title={loading ? t("Finding your product options…") : "Here are your product options."}
-      description={`${ingredient.originalName} · Original amount: ${quantityLabel}. Your ingredient and recipe quantities stay the same.`}
+      title={loading ? t("Finding your product options…") : t("Here are your product options.")}
+      description={t("{{ingredient}} · Original amount: {{quantity}}. Your ingredient and recipe quantities stay the same.", { ingredient: ingredient.originalName, quantity: quantityLabel })}
       className="shopping-product-picker border border-orange-200/15 bg-[#211c18] text-white"
       footer={<div className="shopping-picker-footer flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-        <Button type="button" variant="ghost" disabled={saving} onClick={() => closeWithoutSaving(false)} className="text-white/75 hover:bg-white/10">Cancel</Button>
+        <Button type="button" variant="ghost" disabled={saving} onClick={() => closeWithoutSaving(false)} className="text-white/75 hover:bg-white/10">{t("Cancel")}</Button>
         <div className="shopping-picker-footer-actions flex flex-col gap-2 sm:flex-row">
-          {currentSelection && <Button type="button" variant="outline" disabled={saving} onClick={() => void commit(null)} className="border-orange-200/25 bg-transparent text-orange-100 hover:bg-orange-300/10">Clear choice</Button>}
+          {currentSelection && <Button type="button" variant="outline" disabled={saving} onClick={() => void commit(null)} className="border-orange-200/25 bg-transparent text-orange-100 hover:bg-orange-300/10">{t("Clear choice")}</Button>}
         </div>
       </div>}
     >
       <div className="space-y-4 pb-2">
         <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
-          <p className="text-sm text-white/75">These are shopping references, not medical approval. Check the package label before you buy.</p>
+          <p className="text-sm text-white/75">{t("These are shopping references, not medical approval. Check the package label before you buy.")}</p>
         </div>
         {loading && <div role="status" aria-live="polite" aria-label={t("Loading product options")} className="space-y-3">
           {[0, 1].map(i => <div key={i} aria-hidden="true" className="shopping-options-skeleton rounded-xl border border-white/10 bg-white/[0.06] p-4">
@@ -412,11 +422,22 @@ export default function ShoppingProductPicker({
           <p className="text-sm text-white/80">{t("Finding personalized options and checking existing catalog evidence…")}</p>
         </div>}
         {error && <div className="space-y-3">
-          <p role="alert" className="rounded-lg border border-red-200/20 bg-red-300/10 p-3 text-sm text-red-100">{error}</p>
+          <p role="alert" className="rounded-lg border border-red-200/20 bg-red-300/10 p-3 text-sm text-red-100">{(() => {
+  switch (error) {
+    case "This ingredient is longer than the 80-character lookup limit. Nothing was shortened; keep it generic.": return t("This ingredient is longer than the 80-character lookup limit. Nothing was shortened; keep it generic.");
+    case "The product catalog is temporarily unavailable. Your ingredient and saved choice are unchanged. You can keep it generic.": return t("The product catalog is temporarily unavailable. Your ingredient and saved choice are unchanged. You can keep it generic.");
+    case "We couldn't confirm your current requirements. Keep this ingredient generic or try again later.": return t("We couldn't confirm your current requirements. Keep this ingredient generic or try again later.");
+    case "Product lookup isn't available for this account. Your ingredient and saved choice are unchanged.": return t("Product lookup isn't available for this account. Your ingredient and saved choice are unchanged.");
+    case "We couldn’t load product options. Your ingredient and saved choice are unchanged. Try again or keep it generic.": return t("We couldn’t load product options. Your ingredient and saved choice are unchanged. Try again or keep it generic.");
+    case "Could not confirm the complete shopping choice. Some source rows may already have saved. Refresh the list before retrying.": return t("Could not confirm the complete shopping choice. Some source rows may already have saved. Refresh the list before retrying.");
+    case "Could not confirm the complete shopping reference save. Some source rows may already have saved; refresh before retrying.": return t("Could not confirm the complete shopping reference save. Some source rows may already have saved; refresh before retrying.");
+    default: return error;
+  }
+})()}</p>
           <Button type="button" disabled={loading || saving} onClick={() => retryLookup()} className="min-h-11 bg-orange-700 text-white hover:bg-orange-600">{t("Try again")}</Button>
         </div>}
         {!loading && !error && recommendations !== null && <>
-          {catalogUnavailable && <p role="status" className="rounded-lg border border-amber-200/15 bg-amber-100/[0.05] p-3 text-sm text-amber-50/80">{recommendationNotice}</p>}
+          {catalogUnavailable && <p role="status" className="rounded-lg border border-amber-200/15 bg-amber-100/[0.05] p-3 text-sm text-amber-50/80">{t("The product catalog is temporarily unavailable. These personalized suggestions are for review only; no product can be selected.")}</p>}
           <BetterAlternativesSection
             alternatives={recommendations}
             branded
@@ -427,9 +448,9 @@ export default function ShoppingProductPicker({
             showEvidenceNote={false}
             highlightAvailability={shoppingProductActionsDevelopmentEnabled}
             renderAction={renderRecommendationAction}
-          badgeLabel="Shopping options"
+          badgeLabel={t("Shopping options")}
           />
-          {recommendations.length === 0 && <p className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-relaxed text-white/75">{recommendationNotice || "No personalized product recommendations are available. You can keep this ingredient generic."}</p>}
+          {recommendations.length === 0 && <p className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-relaxed text-white/75">{(catalogUnavailable ? t("The product catalog is temporarily unavailable. These personalized suggestions are for review only; no product can be selected.") : shoppingSourceCopy(recommendationNotice, ingredient.originalName, t)) || t("No personalized product recommendations are available. You can keep this ingredient generic.")}</p>}
         </>}
         {!loading && !error && recommendations === null && <>
           {matches.length > 0 && <ProductCatalogChoices
@@ -457,14 +478,14 @@ export default function ShoppingProductPicker({
             }}
           />}
           {!hasSelectable && <>
-            <p className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-relaxed text-white/75">{recommendationNotice || (matches.length
-              ? "Personalized product options are available for review, but verification is incomplete. Choose is unavailable until the existing requirements are met."
-              : "No suitable specific product could be identified. You can keep this ingredient generic.")}</p>
+            <p className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-relaxed text-white/75">{(catalogUnavailable ? t("The product catalog is temporarily unavailable. These personalized suggestions are for review only; no product can be selected.") : shoppingSourceCopy(recommendationNotice, ingredient.originalName, t)) || (matches.length
+              ? t("Personalized product options are available for review, but verification is incomplete. Choose is unavailable until the existing requirements are met.")
+              : t("No suitable specific product could be identified. You can keep this ingredient generic."))}</p>
           </>}
         </>}
-        {!loading && (recommendations !== null || !hasSelectable) && <p className="rounded-lg border border-orange-200/10 bg-orange-100/[0.04] px-3 py-2 text-xs leading-relaxed text-orange-50/75">{shoppingTip || "Product labels can vary; check the current package before choosing."}</p>}
+        {!loading && (recommendations !== null || !hasSelectable) && <p className="rounded-lg border border-orange-200/10 bg-orange-100/[0.04] px-3 py-2 text-xs leading-relaxed text-orange-50/75">{shoppingSourceCopy(shoppingTip, ingredient.originalName, t) || t("Product labels can vary; check the current package before choosing.")}</p>}
         {!loading && !error && <Button type="button" variant="outline" disabled={saving} onClick={() => retryLookup(true)} className="min-h-11 border-white/20 bg-transparent text-white hover:bg-white/10">{t("Find new options")}</Button>}
-        {saving && <p role="status" className="text-xs text-white/60">Saving your choice…</p>}
+        {saving && <p role="status" className="text-xs text-white/60">{t("Saving your choice…")}</p>}
       </div>
     </PickerModal>
   );

@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel, useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
@@ -202,7 +203,8 @@ const lists: Array<["breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal
 
 export default function BeachBodyMealBoard() {
   const navigationLabel = useBackNavigationLabel();
-  usePageTitle("Performance Nutrition Builder");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Performance Nutrition Builder", { defaultValue: "Performance Nutrition Builder" }));
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { user } = useAuth();

@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useLocation } from "wouter";
 import { ArrowLeft, Baby, Utensils, BookOpen, Apple, Brain, ShoppingBag, Sparkles, Heart } from "lucide-react";
@@ -21,7 +22,8 @@ const FEATURES = [
 export default function MyPerfectBeginning() {
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
-  usePageTitle("My Perfect Beginning");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("My Perfect Beginning"));
 
   return (
     <motion.div

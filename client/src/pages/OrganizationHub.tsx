@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Building2, ChevronRight, CircleHelp, Loader2, MapPin, Plus, ShieldCheck } from "lucide-react";
@@ -30,6 +31,7 @@ function roleLabel(role: string) {
 }
 
 export default function OrganizationHub() {
+  const { t: translateHeading } = useHeadingCopy();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const [organizations, setOrganizations] = useState<WorkspaceOrganization[]>([]);
@@ -134,7 +136,7 @@ export default function OrganizationHub() {
               <Building2 className="h-5 w-5 text-blue-300" />
             </div>
             <div>
-              <h2 className="font-semibold">Your organizations</h2>
+              <h2 className="font-semibold">{translateHeading("Your organizations")}</h2>
               <p className="mt-1 text-sm leading-relaxed text-white/60">
                 Each workspace keeps its own invitations, team, clients, locations, policies, and reporting.
               </p>
@@ -157,7 +159,7 @@ export default function OrganizationHub() {
           <Card className="border-white/10 bg-white/5 text-white">
             <CardContent className="p-6 text-center">
               <Building2 className="mx-auto h-8 w-8 text-white/25" />
-              <h2 className="mt-3 font-semibold">You don't have any organizations yet.</h2>
+              <h2 className="mt-3 font-semibold">{translateHeading("You don't have any organizations yet.")}</h2>
               <p className="mt-1 text-sm text-white/50">Add an organization you are authorized to manage.</p>
               <button
                 type="button"

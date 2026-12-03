@@ -1,3 +1,4 @@
+import { getSafetyDietDisplay } from "@/lib/safetyDietDisplay";
 import { isCustomerLanguage } from "@/i18n/languagePreference";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
@@ -734,8 +735,12 @@ export default function MealFinder() {
                     onAcceptAlternative={handleFollowSavedPlan}
                     alignedActionLabel={
                       safetyAlert.reasonCode?.startsWith("dietary_identity:")
-                        ? `Find ${safetyAlert.reasonCode.slice("dietary_identity:".length).replace(/^./, (letter) => letter.toUpperCase())} Restaurants`
-                        : "Use My Saved Preference"
+                        ? t("safetyGuard.findDietRestaurants", {
+                            diet: getSafetyDietDisplay(
+                              safetyAlert.reasonCode.slice("dietary_identity:".length), t
+                            ),
+                          })
+                        : t("safetyGuard.useSavedPreference")
                     }
                     onContinueAnyway={handleContinueWithRequest}
                     continuingAnyway={continuingWithRequest || safetyChecking}

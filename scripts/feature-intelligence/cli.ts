@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { digest, scan } from "./discovery";
 import { existingKnowledge } from "./knowledge";
+import { extractLibraryKnowledge } from "./libraryKnowledge";
 import { compileRegistry, integrityErrors, markdownReport } from "./registry";
 import type { ScanState } from "./types";
 
@@ -42,6 +43,14 @@ export function run(root: string) {
     fs.writeFileSync(temporary, plain ? String(value) : JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
     fs.renameSync(temporary, target);
   }
+  const libraryKnowledge = extractLibraryKnowledge(root);
+  save("library-knowledge.json", libraryKnowledge);
+  console.log(
+    `App Library: ${libraryKnowledge.topics.length} topics, ` +
+    `${libraryKnowledge.topics.reduce((n, topic) => n + topic.sections.length, 0)} sections, ` +
+    `${libraryKnowledge.unresolved.length} unresolved entries`
+  );
+
   save("registry.json", result.registry);
   save("coverage.json", result.coverage);
   save("coverage.md", markdownReport(result), true);

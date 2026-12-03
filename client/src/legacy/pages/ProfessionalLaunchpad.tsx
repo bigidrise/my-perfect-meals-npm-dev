@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -23,7 +24,8 @@ interface LaunchpadStatus {
 const BC_GRADIENT = "bg-gradient-to-br from-black/60 via-orange-600 to-black/80";
 
 export default function ProfessionalLaunchpad() {
-  usePageTitle("Professional Launchpad");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Professional Launchpad"));
   const { user, refreshUser } = useAuth();
   const [, setLocation] = useLocation();
   const [status, setStatus] = useState<LaunchpadStatus | null>(null);

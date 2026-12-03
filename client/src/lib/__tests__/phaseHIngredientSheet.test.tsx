@@ -1,0 +1,127 @@
+/** @jest-environment jsdom */
+import React from "react";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import i18n from "@/i18n";
+import { IngredientIntelligenceSheet } from "@/components/biometrics/IngredientIntelligenceSheet";
+import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
+import MealIngredientBrands from "@/components/shopping/MealIngredientBrands";
+import { post } from "@/lib/api";
+jest.mock("@/lib/api", () => ({ post: jest.fn() }));
+jest.mock("@/lib/queryClient", () => ({ apiRequest: jest.fn(), queryClient: { invalidateQueries: jest.fn() } }));
+jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { items: [] } }) }));
+jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null }) }));
+jest.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: jest.fn() }) }));
+jest.mock("@/lib/ingredientAnalysisTranslationGate", () => ({ ingredientAnalysisTranslationEnabled: false }));
+jest.mock("@/components/shopping/RecommendedProductActions", () => ({ __esModule: true, default: () => null }));
+
+const fixture = (extra: Partial<IngredientScanResult> = {}): IngredientScanResult => ({
+  alignmentGrade: "A", gradeReason: "Supplied sodium supports your current nutrition guidance.",
+  gradeUnavailable: false, productName: "Example Sauce", overallSummary: "Supporting educational analysis.",
+  verdict: "Compare portions for your next meal.", verdictLevel: "buy",
+  scoreCards: {
+    kids: { verdict: "neutral", reason: "Children's portion needs vary." },
+    adults: { verdict: "thumbsUp", reason: "The measured sodium supports meal planning." },
+    diet: { verdict: "neutral", reason: "Review the complete declaration." },
+    fitnessGoal: { verdict: "neutral", reason: "Consider portions for maintenance." },
+  }, outcomeCards: [], analysisProfile: [], betterAlternatives: [], ingredientDecoder: [],
+  ingredientConsiderations: ["Check the current label for allergens."], mayNotAlignWith: [], betterFor: [],
+  householdNotes: [], educationalFooter: "Educational information, not medical clearance.",
+  extractedIngredients: [], highRiskFindings: [], ocrConfidenceLow: false, fallbackUsed: false,
+  isFrontLabel: false, productNameMissing: false, analysisMethod: "by_name",
+  profileFactorsUsed: [], whatMattersMost: [], ...extra,
+});
+afterEach(cleanup);
+beforeEach(async () => { await i18n.changeLanguage("en"); });
+test.each(["A", "B", "C", "D"] as const)("shows the original %s banner and four cards without expanding details", grade => {
+  const { container } = render(<IngredientIntelligenceSheet open embedded result={fixture({ alignmentGrade: grade })} onClose={() => {}} />);
+  expect(screen.getByText(grade)).toBeTruthy();
+  expect(screen.getByText(/\bKids$/)).toBeTruthy();
+  expect(screen.getByText(/\bAdults$/)).toBeTruthy();
+  expect(screen.getByText(/\bYour Diet$/)).toBeTruthy();
+  expect(screen.getByText(/\bYour Goal$/)).toBeTruthy();
+  expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
+  expect(container.querySelector("#ingredient-analysis-details")).toBeNull();
+});
+test.each([
+  ["buy", "Chef says: Go for it!"], ["caution", "Chef says: Just a heads up..."],
+  ["skip", "Chef says: Maybe think twice"],
+] as const)("restores the %s Chef heading", (verdictLevel, heading) => {
+  render(<IngredientIntelligenceSheet open embedded result={fixture({ verdictLevel })} onClose={() => {}} />);
+  expect(screen.getByText(heading)).toBeTruthy();
+});
+test.each([
+  { categoryGuidance: true }, { gradeUnavailable: true }, { productNameMissing: true },
+])("never fabricates a visible category/unknown grade: %j", extra => {
+  render(<IngredientIntelligenceSheet open embedded result={fixture(extra)} onClose={() => {}} />);
+  expect(screen.queryByText("A")).toBeNull();
+});
+test("saved recommendations do not acquire a scan grade or invented historical cards", () => {
+  render(<IngredientIntelligenceSheet open embedded savedAnalysisKind="recommendation" hideLegacyScoreCards result={fixture()} onClose={() => {}} />);
+  expect(screen.queryByText("A")).toBeNull();
+  expect(screen.queryByText(/\bKids$/)).toBeNull();
+});
+test("original grade and Chef copy localizes into Spanish", async () => {
+  await i18n.changeLanguage("es");
+  render(<IngredientIntelligenceSheet open embedded result={fixture()} onClose={() => {}} />);
+  expect(screen.getByText("Excelente alineación")).toBeTruthy();
+  expect(screen.getByText("El chef dice: ¡Adelante!")).toBeTruthy();
+});
+
+const catalogFixture = (extra: Partial<IngredientScanResult> = {}) => fixture({ categoryGuidance: true, gradeUnavailable: true, catalogBackedAlternatives: true, productName: "pasta sauce", verdictLevel: "caution", betterAlternatives: [{ category: "Example Brand Pasta Sauce", productKey: "catalog-test-product", whyBetter: [], targetCriteria: "Check the current package.", evidenceStatus: "needs_verification" }], ...extra });
+
+test.each(["en", "es"])("shows discovery-only presentation in %s", async language => {
+  await i18n.changeLanguage(language);
+  const { container } = render(<IngredientIntelligenceSheet open embedded hideCategoryAssessment result={catalogFixture()} onClose={() => {}} />);
+  expect(screen.getByText("pasta sauce")).toBeTruthy();
+  expect(screen.getByText("Example Brand Pasta Sauce")).toBeTruthy();
+  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).toBeNull();
+  expect(screen.queryByText("Compare portions for your next meal.")).toBeNull();
+  expect(screen.queryByText("Check the current label for allergens.")).toBeNull();
+});
+
+test.each([{ verdictLevel: "buy" }, { verdictLevel: "caution" }, { verdictLevel: "skip" }, { categoryGuidance: false, productName: "Example Brand Sauce" }, { gradeUnavailable: false }, { catalogBackedAlternatives: false }] as Partial<IngredientScanResult>[])("caller-selected discovery presentation remains independent of assessment fields: %j", extra => {
+  const { container } = render(<IngredientIntelligenceSheet open embedded hideCategoryAssessment result={catalogFixture(extra)} onClose={() => {}} />);
+  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).toBeNull();
+  expect(screen.queryByText("Compare portions for your next meal.")).toBeNull();
+  expect(screen.queryByText("A")).toBeNull();
+  expect(screen.getByText("Example Brand Pasta Sauce")).toBeTruthy();
+});
+
+test("default Product Scan presentation remains unchanged", () => {
+  const { container } = render(<IngredientIntelligenceSheet open embedded result={catalogFixture()} onClose={() => {}} />);
+  expect(container.querySelector("[data-testid=analysis-source]")).not.toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
+});
+
+test.each(["en", "es"])("Build a Meal product lookup preserves catalog options without the assessment in %s", async language => {
+  await i18n.changeLanguage(language);
+  const result = catalogFixture({
+    productName: "Mozzarella cheese",
+    categoryGuidance: false, gradeUnavailable: false, alignmentGrade: "A", verdictLevel: "skip",
+    betterAlternatives: catalogFixture().betterAlternatives.map(product => ({
+      ...product, category: "Example Brand Mozzarella",
+    })),
+  });
+  const before = JSON.stringify(result);
+  (post as jest.Mock).mockResolvedValueOnce({ ok: true, result });
+  const onAddProduct = jest.fn();
+  const { container } = render(<MealIngredientBrands
+    ingredient={{ item: "Mozzarella cheese", quantity: "2", unit: "cups" }}
+    servings={2} onSelect={jest.fn()} onAddProduct={onAddProduct}
+  />);
+  fireEvent.click(screen.getByRole("button", { name: "Find brands" }));
+  await waitFor(() => expect(screen.getByText("Example Brand Mozzarella")).toBeTruthy());
+  expect(screen.getByText("Mozzarella cheese")).toBeTruthy();
+  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).toBeNull();
+  expect(screen.queryByText("A")).toBeNull();
+  expect(screen.queryByText("Check the current label for allergens.")).toBeNull();
+  expect(screen.queryByText(/Chef says:|El chef dice:/)).toBeNull();
+  expect(post).toHaveBeenLastCalledWith("/api/biometrics/ingredient-scan-by-name", {
+    productName: "Mozzarella cheese",
+  });
+  expect(JSON.stringify(result)).toBe(before);
+  expect(onAddProduct).not.toHaveBeenCalled();
+});

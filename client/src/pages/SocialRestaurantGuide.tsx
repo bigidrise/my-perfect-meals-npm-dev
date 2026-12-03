@@ -1,3 +1,5 @@
+import { getSafetyDietDisplay } from "@/lib/safetyDietDisplay";
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { isCustomerLanguage } from "@/i18n/languagePreference";
 // 🔒🔒🔒 RESTAURANT GUIDE - GOOGLE PLACES UPGRADE (DECEMBER 11, 2025) 🔒🔒🔒
@@ -360,7 +362,8 @@ const cuisineKeywords: Record<string, string> = {
 export default function RestaurantGuidePage() {
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
-  usePageTitle("Restaurant Assistant");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Restaurant Assistant", { defaultValue: "Restaurant Assistant" }));
   const { t } = useTranslation();
   const quickTour = useQuickTour("restaurant-guide");
   const { speak, stop } = useChefVoice();
@@ -1092,8 +1095,12 @@ export default function RestaurantGuidePage() {
                     }}
                     alignedActionLabel={
                       safetyAlert.reasonCode?.startsWith("dietary_identity:")
-                        ? `Use My ${safetyAlert.reasonCode.slice("dietary_identity:".length).replace(/^./, (letter) => letter.toUpperCase())} Plan`
-                        : "Use My Saved Preference"
+                        ? t("safetyGuard.useDietPlan", {
+                            diet: getSafetyDietDisplay(
+                              safetyAlert.reasonCode.slice("dietary_identity:".length), t
+                            ),
+                          })
+                        : t("safetyGuard.useSavedPreference")
                     }
                     onContinueAnyway={handleContinueWithRequest}
                     continuingAnyway={continuingWithRequest || safetyChecking}

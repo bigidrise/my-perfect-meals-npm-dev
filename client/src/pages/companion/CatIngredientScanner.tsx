@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
@@ -58,7 +59,8 @@ export default function CatIngredientScanner() {
     if (fromUrl) setSelectedProfileId(fromUrl);
   }, []);
 
-  usePageTitle("Cat Ingredient Scanner");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Cat Ingredient Scanner"));
 
   useEffect(() => {
     document.title = "Cat Ingredient Scanner | My Perfect Meals";

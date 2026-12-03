@@ -1,4 +1,11 @@
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
+import { catalogAssessmentPresentation } from "@/lib/catalogAssessmentPresentation";
+import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
+import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
+import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
+import { genericShoppingActionName } from "@/lib/shoppingCatalogPresentation";
+import { ProductRecommendationExplanation } from "./ProductRecommendationExplanation";
+import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { createPortal } from "react-dom";
@@ -28,6 +35,7 @@ import {
   PackageSearch,
 } from "lucide-react";
 import { useConsumerCopy as useTranslation, useFoodCategoryLabels } from "@/i18n/useConsumerCopy";
+import { isProductVerificationCopy } from "@/i18n/productVerificationCopy";
 import MealRefinementSheet from "@/components/MealRefinementSheet";
 import VoiceInputButton from "@/components/voice/VoiceInputButton";
 import { useLocation } from "wouter";
@@ -92,7 +100,7 @@ interface ConversationMessage {
 interface BrandRecommendation {
   brand: string;
   rank: 1 | 2 | 3;
-  grade: "A" | "B" | "C";
+  grade?: "A" | "B" | "C";
   reason: string;
   evidenceStatus?: "verified" | "unverified";
   verificationMessage?: string;
@@ -125,6 +133,8 @@ interface ProductAdviceResult {
   store?: string;
   catalogNotice?: string;
   catalogMatches?: {
+    nutritionalBenefits?: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit[];
+    nutritionalObservations?: import("@shared/productNutritionalBenefits").ProductNutritionalObservation[];
     productKey: string;
     name: string;
     brand: string;
@@ -304,6 +314,42 @@ const GRADE_COLOR: Record<string, string> = {
   C: "rgba(249,115,22,0.9)",
 };
 
+function BrandAssessmentBadge({ brand }: { brand: BrandRecommendation }) {
+  const { t } = useTranslation();
+  const product = brand.catalogProduct;
+  const assessment = product
+    ? catalogAssessmentPresentation(product, brand.evidenceStatus === "verified")
+    : undefined;
+  const matched = assessment?.matched === true;
+
+  const label = assessment
+    ? t(assessment.label)
+    : brand.evidenceStatus === "unverified" || !brand.grade
+      ? t("Scan to verify")
+      : brand.grade;
+
+  const color = product
+    ? matched ? "#d1d5db" : "#fb923c"
+    : brand.evidenceStatus === "unverified" || !brand.grade
+      ? "#fb923c"
+      : GRADE_COLOR[brand.grade] ?? "#fb923c";
+
+  return (
+    <span style={{
+      padding: "1px 7px",
+      borderRadius: 999,
+      fontSize: 11,
+      fontWeight: 700,
+      background: "rgba(255,255,255,0.06)",
+      color,
+      border: "1px solid rgba(255,255,255,0.15)",
+    }}>
+      {label}
+    </span>
+  );
+}
+
+
 const MACRO_CATEGORY_ORDER = [
   "Produce", "Meat", "Plant Proteins", "Dairy & Eggs",
   "Grains & Packaged", "Pantry", "Frozen", "Other",
@@ -417,6 +463,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
   // discards the response if the token no longer matches — preventing in-flight
   // requests initiated for user A from landing in user B's session.
   const sessionGenRef = useRef(0);
+  const productGenerationRef = useRef(0);
   const cardRequestSequence = useRef(0);
   const cardInFlight = useRef<{ key: string; generation: number; sequence: number } | null>(null);
 
@@ -580,7 +627,9 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
         localStorage.removeItem(PRODUCT_SESSION_KEY);
         return;
       }
-      if (session.analysis?.analysisMethod === "by_name" && session.query) {
+      if (session.analysis?.analysisMethod === "by_name" && session.query &&
+          Array.isArray(session.analysis.betterAlternatives) &&
+          session.analysis.betterAlternatives.length > 0) {
         setProductSearch(session);
         setProductSearchOwnerKey(PRODUCT_SESSION_KEY); // result now belongs to this user's key
         setProductPhase("result");
@@ -599,9 +648,51 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
     }
   }, [productSearch, PRODUCT_SESSION_KEY, productSearchOwnerKey]);
 
+  useEffect(() => {
+    const invalidateProductAssessments = () => {
+      productGenerationRef.current += 1;
+      setProductSearchOwnerKey(null);
+      setProductSearch(null);
+      setProductPhase("idle");
+      setProductError(null);
+      setProductAddedKeys(new Set());
+      setProductAdvice(null);
+      setPickedBrands(previous => new Map(Array.from(previous.entries()).map(([key, pick]): [string, BrandRecommendation] => {
+        const message = "This earlier assessment does not establish compatibility with your current profile.";
+        return [key, {
+          ...pick,
+          evidenceStatus: "unverified",
+          reason: message,
+          verificationMessage: message,
+          wholeFoodNote: undefined,
+          catalogProduct: pick.catalogProduct ? {
+            ...pick.catalogProduct,
+            evidenceStatus: "needs_verification",
+            recommendationStatus: "review",
+            needsProfileReview: true,
+            verificationMessage: message,
+            nutritionalBenefits: undefined,
+            nutritionalObservations: undefined,
+            profileInsight: undefined,
+            recommendationExplanation: undefined,
+            shoppingSelection: undefined,
+            shoppingDisplay: "label_review",
+            shoppingCaution: message,
+          } : undefined,
+        }];
+      })));
+      setAdvisorLoading(false);
+      try { localStorage.removeItem(PRODUCT_SESSION_KEY); } catch {}
+    };
+    const events = ["mpm:conditionsUpdated", "mpm:dietaryUpdated", "mpm:therapeuticUpdated", "mpm:targetsUpdated"];
+    events.forEach(event => window.addEventListener(event, invalidateProductAssessments));
+    return () => events.forEach(event => window.removeEventListener(event, invalidateProductAssessments));
+  }, [PRODUCT_SESSION_KEY]);
+
   const handleProductSearch = useCallback(async (queryOverride?: string, findNewOptions = false) => {
     const query = (queryOverride ?? productQuery).trim();
     if (!query) return;
+    const productGen = productGenerationRef.current;
     const gen = sessionGenRef.current; // capture before first await
     setProductPhase("loading");
     setProductError(null);
@@ -609,20 +700,26 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
     try {
       const data = await post("/api/biometrics/ingredient-scan-by-name", { productName: query,
         ...(findNewOptions ? { findNewOptions: true } : {}) });
-      if (sessionGenRef.current !== gen) return; // identity changed — discard
+      if (sessionGenRef.current !== gen || productGenerationRef.current !== productGen) return; // identity changed — discard
       if (data?.error) throw new Error(data.error);
-      if (data?.ok && data?.result?.analysisMethod === "by_name" && !data.result.fallbackUsed) {
+      if (data?.ok && data?.result?.analysisMethod === "by_name" &&
+          Array.isArray(data.result.betterAlternatives) &&
+          data.result.betterAlternatives.length > 0 &&
+          (!data.result.fallbackUsed ||
+            (data.result.catalogBackedAlternatives === true &&
+              data.result.gradeUnavailable === true))) {
         setProductSearch({ query, analysis: data.result, advice: { advice: [], profileUsed: [] }, savedAt: Date.now() });
         setProductSearchOwnerKey(PRODUCT_SESSION_KEY); // stamp ownership so persist effect may write
         setProductPhase("result");
       } else {
         setProductError(data?.result?.fallbackUsed
-          ? data.result.overallSummary || t("findProduct.errorGeneric")
+          ? isProductVerificationCopy(data.result.overallSummary)
+            ? data.result.overallSummary : t("findProduct.errorGeneric")
           : t("findProduct.noResults"));
         setProductPhase("idle");
       }
     } catch (e: any) {
-      if (sessionGenRef.current !== gen) return;
+      if (sessionGenRef.current !== gen || productGenerationRef.current !== productGen) return;
       // ApiError.message contains the entire HTTP response body; never show
       // that raw JSON in the Coach. A missing product label is not a retryable
       // outage, while unresolved clinical context still needs its own message.
@@ -657,6 +754,8 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
   }, [PRODUCT_SESSION_KEY]);
 
   const handleProductAddToList = useCallback((brand: string, ingredient: string) => {
+    brand = genericShoppingActionName(brand,
+      productSearch?.analysis?.categoryGuidance === true && brand === productSearch.analysis.productName);
     const key = computeClientProductKey(brand, ingredient);
     if (productAddedKeys.has(key)) return;
     addItems([{
@@ -737,6 +836,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
   const fetchProductAdvice = useCallback(async (shoppingList: ShoppingListItem[]) => {
     if (groceryCoachCatalogEnabled) return;
     if (!shoppingList.length) return;
+    const productGen = productGenerationRef.current;
     const gen = sessionGenRef.current; // capture before first await
     setAdvisorLoading(true);
     setProductAdvice(null);
@@ -744,13 +844,13 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
     try {
       const ingredients = shoppingList.map((s) => s.item);
       const data = await post("/api/grocery-coach/product-advisor", { ingredients });
-      if (sessionGenRef.current !== gen) return; // identity changed while in-flight — discard
+      if (sessionGenRef.current !== gen || productGenerationRef.current !== productGen) return; // identity changed while in-flight — discard
       if (data?.advice?.length) {
         setProductAdvice(data as ProductAdviceResult);
       }
     } catch {
     } finally {
-      if (sessionGenRef.current === gen) setAdvisorLoading(false);
+      if (sessionGenRef.current === gen && productGenerationRef.current === productGen) setAdvisorLoading(false);
     }
   }, []);
 
@@ -791,7 +891,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
           ingredient,
           brand: brand.brand,
           rank: brand.rank,
-          grade: brand.evidenceStatus === "verified" ? brand.grade : undefined,
+          grade: !brand.catalogProduct && brand.evidenceStatus === "verified" ? brand.grade : undefined,
           reason: brand.reason,
           evidenceStatus: brand.evidenceStatus ?? "unverified",
           verificationMessage: brand.verificationMessage,
@@ -1226,6 +1326,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                       embedded
                       open
                       result={productSearch.analysis}
+                      hideCategoryAssessment
                       saveSource="grocery-coach"
                       onClose={handleCompareAnother}
                       onAddProduct={(name) => handleProductAddToList(name, productSearch.query)}
@@ -1257,31 +1358,34 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                         <div key={product.productKey} data-testid="catalog-product-match"
                           style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)" }}>
                           <div style={{ color: "white", fontWeight: 700, fontSize: 14 }}>{product.brand} · {product.name}</div>
-                           <div style={{ color: product.recommendationStatus === "profile_matched_pick" ? "#86efac" : "#fb923c", fontSize: 11, fontWeight: 700, marginTop: 5 }}>
-                             {product.recommendationStatus === "profile_matched_pick" ? "Profile-Matched Pick · check current label"
-                               : product.needsProfileReview ? "Needs profile review"
-                              : product.policyUnresolved ? "Profile-guided option · product rule not cleared"
-                              : "Check Current Label"}
+                          <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                          <ProductNutritionalObservations observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                           <div style={{ color: catalogAssessmentPresentation(product).matched ? "#d1d5db" : "#fb923c", fontSize: 11, fontWeight: 700, marginTop: 5 }}>
+                             {t(catalogAssessmentPresentation(product).label)}
                           </div>
+                          <details className="mt-2 rounded-lg border border-white/10 p-2">
+                          <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
+                          <CatalogClassificationAttribution />
+                          <ProductNutritionalBenefitDetails benefits={product.nutritionalBenefits} productKey={product.productKey} />
                           <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 12, marginTop: 7, lineHeight: 1.45 }}>
                             {product.ingredients ? <>{t("Catalog ingredients:")} {product.ingredients}</> : t("Ingredient declaration unavailable.")}
                           </div>
                           {product.nutrition?.length ? (
                             <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 11, marginTop: 7, lineHeight: 1.45 }}>
-                              {t("Source nutrition:")} {product.nutrition.slice(0, 5).map((fact) => fact.statement).join(" · ")}
+                              {t("Source nutrition:")} {product.nutrition.map((fact) => fact.statement).join(" · ")}
                             </div>
                           ) : null}
                           {product.allergenInformation?.length ? (
                             <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 11, marginTop: 7, lineHeight: 1.45 }}>
-                              Catalog allergen declarations: {product.allergenInformation.map((fact) =>
+                              {t("Catalog allergen declarations:")} {product.allergenInformation.map((fact) =>
                                 `${fact.statement.replace(/\ben:/g, "")} (${fact.source === "open_food_facts" ? "Open Food Facts" : "USDA"})`
                               ).join(" · ")}
                             </div>
                           ) : null}
                           {product.profileInsight && (
                             <div style={{ color: "#d6d3d1", fontSize: 12, marginTop: 8, lineHeight: 1.45 }}>
-                               {product.recommendationStatus === "profile_matched_pick" ? t("Why this pick: ") : t("Why compare this choice: ")}
-                              {product.profileInsight}
+                               {catalogAssessmentPresentation(product).matched ? t("Why this pick: ") : t("Why compare this choice: ")}
+                              {t(product.profileInsight)}
                             </div>
                           )}
                           {product.research?.length ? (
@@ -1297,7 +1401,8 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                             {product.source} #{product.sourceRecordId}
                             {product.catalogDate ? t(" · Source identity date (not formulation date): {{date}}", { date: product.catalogDate }) : ""}
                           </div>
-                          <div style={{ color: "#fdba74", fontSize: 11, marginTop: 8, lineHeight: 1.4 }}>{product.verificationMessage}</div>
+                          </details>
+                          <div style={{ color: "#fdba74", fontSize: 11, marginTop: 8, lineHeight: 1.4 }}>{t(product.verificationMessage)}</div>
                           <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
                             <PillButton
                               active={savedProductKeys.has(catalogSavedKey(product))}
@@ -1382,34 +1487,29 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                 style={{
                                   display: "flex", alignItems: "flex-start", gap: 10,
                                   padding: "10px 12px", borderRadius: 10,
-                                  background: brand.rank === 1 ? "rgba(16,185,129,0.08)" : "rgba(255,255,255,0.04)",
-                                  border: brand.rank === 1 ? "1px solid rgba(16,185,129,0.2)" : "1px solid rgba(255,255,255,0.07)",
+                                  background: !brand.catalogProduct && brand.rank === 1 ? "rgba(16,185,129,0.08)" : "rgba(255,255,255,0.04)",
+                                  border: !brand.catalogProduct && brand.rank === 1 ? "1px solid rgba(16,185,129,0.2)" : "1px solid rgba(255,255,255,0.07)",
                                 }}
                               >
                                 <span style={{ fontSize: 16, lineHeight: 1, flexShrink: 0, marginTop: 1 }}>
-                                  {RANK_MEDAL[brand.rank] ?? "•"}
+                                  {brand.catalogProduct ? "•" : RANK_MEDAL[brand.rank] ?? "•"}
                                 </span>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, flexWrap: "wrap" }}>
-                                    <span style={{ color: "white", fontWeight: 600, fontSize: 14 }}>{brand.brand}</span>
-                                    <span style={{
-                                      padding: "1px 7px", borderRadius: 999, fontSize: 11, fontWeight: 700,
-                                      background: brand.evidenceStatus === "unverified"
-                                        ? "rgba(251,146,60,0.14)"
-                                        : `${GRADE_COLOR[brand.grade] ?? "rgba(249,115,22,0.9)"}22`,
-                                      color: brand.evidenceStatus === "unverified"
-                                        ? "#fb923c"
-                                        : GRADE_COLOR[brand.grade] ?? "#fb923c",
-                                      border: brand.evidenceStatus === "unverified"
-                                        ? "1px solid rgba(251,146,60,0.35)"
-                                        : `1px solid ${GRADE_COLOR[brand.grade] ?? "#fb923c"}44`,
-                                    }}>
-                                      {brand.evidenceStatus === "unverified" ? t("Scan to verify") : brand.grade}
-                                    </span>
+                                    <div>
+                                      <span style={{ color: "white", fontWeight: 600, fontSize: 14 }}>{brand.brand}</span>
+                                      <ProductNutritionalBenefitLabels benefits={brand.catalogProduct?.nutritionalBenefits} productKey={brand.catalogProduct?.productKey} />
+                                    </div>
+                                    <BrandAssessmentBadge brand={brand} />
                                   </div>
-                                  <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.4, marginBottom: 8 }}>
-                                    {brand.reason}
-                                  </div>
+                                  {brand.catalogProduct
+                                    ? <ProductRecommendationExplanation whyBetter={[
+                                      ...(brand.catalogProduct.ingredients ? [`Catalog ingredient declaration (${brand.catalogProduct.source}): ${brand.catalogProduct.ingredients}`] : []),
+                                      ...(brand.catalogProduct.nutrition ?? []).map(f => `Catalog nutrition (${brand.catalogProduct!.source}): ${f.statement}`),
+                                    ]} targetCriteria="" nutritionalBenefits={brand.catalogProduct.nutritionalBenefits} nutritionalObservations={brand.catalogProduct.nutritionalObservations} productKey={brand.catalogProduct.productKey} />
+                                    : <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.4, marginBottom: 8 }}>
+                                      {brand.reason}
+                                    </div>}
                                   {brand.wholeFoodNote && (
                                     <div style={{ color: "rgba(251,191,36,0.8)", fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>
                                       {brand.wholeFoodNote}
@@ -1417,7 +1517,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                   )}
                                   {brand.verificationMessage && (
                                     <div style={{ color: "rgba(255,255,255,0.42)", fontSize: 11, lineHeight: 1.4, marginBottom: 8 }}>
-                                      {brand.verificationMessage}
+                                      {t(brand.verificationMessage)}
                                     </div>
                                   )}
                                   <div style={{ display: "flex", gap: 6 }}>
@@ -2069,7 +2169,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
             </div>
             {productError && (
               <div role="alert" style={{ marginTop: 12, maxHeight: "15dvh", overflowY: "auto", padding: "12px 14px", borderRadius: 12, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#f87171", fontSize: 13, lineHeight: 1.45 }}>
-                {productError}
+                {isProductVerificationCopy(productError) ? t(productError) : productError}
               </div>
             )}
           </div>
@@ -2507,30 +2607,17 @@ export function SmartCartAdviceBody({
                   style={{
                     display: "flex", alignItems: "flex-start", gap: 10,
                     padding: "10px 12px", borderRadius: 10,
-                    background: brand.rank === 1 ? "rgba(16,185,129,0.08)" : "rgba(255,255,255,0.04)",
-                    border: brand.rank === 1 ? "1px solid rgba(16,185,129,0.2)" : "1px solid rgba(255,255,255,0.07)",
+                    background: !brand.catalogProduct && brand.rank === 1 ? "rgba(16,185,129,0.08)" : "rgba(255,255,255,0.04)",
+                    border: !brand.catalogProduct && brand.rank === 1 ? "1px solid rgba(16,185,129,0.2)" : "1px solid rgba(255,255,255,0.07)",
                   }}
                 >
                   <span style={{ fontSize: 16, lineHeight: 1, flexShrink: 0, marginTop: 1 }}>
-                    {RANK_MEDAL[brand.rank] ?? "•"}
+                    {brand.catalogProduct ? "•" : RANK_MEDAL[brand.rank] ?? "•"}
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, flexWrap: "wrap" }}>
                       <span style={{ color: "white", fontWeight: 600, fontSize: 14 }}>{brand.brand}</span>
-                      <span style={{
-                        padding: "1px 7px", borderRadius: 999, fontSize: 11, fontWeight: 700,
-                        background: brand.evidenceStatus === "unverified"
-                          ? "rgba(251,146,60,0.14)"
-                          : `${GRADE_COLOR[brand.grade] ?? "rgba(249,115,22,0.9)"}22`,
-                        color: brand.evidenceStatus === "unverified"
-                          ? "#fb923c"
-                          : GRADE_COLOR[brand.grade] ?? "#fb923c",
-                        border: brand.evidenceStatus === "unverified"
-                          ? "1px solid rgba(251,146,60,0.35)"
-                          : `1px solid ${GRADE_COLOR[brand.grade] ?? "#fb923c"}44`,
-                      }}>
-                        {brand.evidenceStatus === "unverified" ? t("Scan to verify") : brand.grade}
-                      </span>
+                      <BrandAssessmentBadge brand={brand} />
                       {isSaved && (
                         <span
                           data-testid={`saved-badge-${brand.brand}`}
@@ -2555,7 +2642,7 @@ export function SmartCartAdviceBody({
                     )}
                     {brand.verificationMessage && (
                       <div style={{ color: "rgba(255,255,255,0.42)", fontSize: 11, lineHeight: 1.4, marginTop: 6 }}>
-                        {brand.verificationMessage}
+                        {t(brand.verificationMessage)}
                       </div>
                     )}
                   </div>

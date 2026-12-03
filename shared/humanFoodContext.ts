@@ -80,6 +80,9 @@ export interface HumanFoodFlavorContext {
 export interface HumanFoodSafetyContext {
   /** Explicit subject-owned optional support, never inferred from old profile data. */
   personalAntiInflammatorySupport?: boolean;
+
+  /** Effective nutritional authority from the selected builder or explicit personal support. */
+  antiInflammatoryAuthorityActive?: boolean;
   allergies: string[];
   avoidedFoods: string[];
   dislikedFoods: string[];

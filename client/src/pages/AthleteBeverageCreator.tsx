@@ -1,3 +1,6 @@
+import { MealSafetyHeading } from "@/components/MealSafetyHeading";
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -163,9 +166,11 @@ const BEVERAGE_TOUR_STEPS: TourStep[] = [
 ];
 
 export default function AthleteBeverageCreator() {
+  const { t: translateHeading } = useHeadingCopy();
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
-  usePageTitle("Athletes Beverage Creator");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Athlete Beverage Creator", { defaultValue: "Athletes Beverage Creator" }));
   const { toast } = useToast();
   const quickTour = useQuickTour("athlete-beverage-creator");
   const { user } = useAuth();
@@ -534,7 +539,7 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
             </button>
 
             <h1 className="text-lg font-bold text-white truncate min-w-0">
-              Athlete Beverage Creator
+              {translateHeading("Athlete Beverage Creator")}
             </h1>
 
             <div className="flex-grow" />
@@ -760,9 +765,7 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
               />
 
               <div className="mb-4 py-2 px-3 bg-black/30 rounded-lg border border-white/10 space-y-2">
-                <span className="text-xs text-white/60 block mb-2">
-                  Meal Safety
-                </span>
+                <MealSafetyHeading />
                 <SafetyGuardToggle
                   safetyEnabled={safetyEnabled}
                   onSafetyChange={handleSafetyOverride}
@@ -981,7 +984,7 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
                           align="start"
                         />
                         <h3 className="font-semibold text-white">
-                          Medical Safety
+                          {translateHeading("Medical Safety")}
                         </h3>
                       </div>
                       <TrashButton
@@ -999,7 +1002,7 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
                   {generatedBeverage.ingredients?.length > 0 && (
                     <div className="mb-4">
                       <h4 className="font-semibold mb-2 text-white">
-                        Ingredients:
+                        {translateHeading("Ingredients:")}
                       </h4>
                       <ul className="text-sm text-white/80 space-y-1">
                         {generatedBeverage.ingredients.map(
@@ -1020,7 +1023,7 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
                     const visibleSteps = instructionsExpanded ? steps : steps.slice(0, 3);
                     return (
                       <div className="mb-4">
-                        <h4 className="font-semibold mb-2 text-white">Instructions:</h4>
+                        <h4 className="font-semibold mb-2 text-white">{translateHeading("Instructions:")}</h4>
                         <div className="space-y-2">
                           {visibleSteps.map((step, index) => (
                             <div key={index}

@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useRef, useState } from "react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
@@ -119,7 +120,8 @@ export default function DogProfileSetup() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photosFetched = useRef(false);
 
-  usePageTitle(isEdit ? "Edit Dog Profile" : "Add Your Dog");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(isEdit ? translatePageTitle("Edit Dog Profile") : translatePageTitle("Add Your Dog"));
 
   useEffect(() => {
     document.title = isEdit ? "Edit Dog Profile | My Perfect Meals" : "Add Your Dog | My Perfect Meals";

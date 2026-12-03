@@ -1,3 +1,4 @@
+import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useState, useEffect, useRef } from "react";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
 import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
@@ -688,7 +689,7 @@ export default function UltimateExperiencesPage() {
               <div className="flex items-center gap-2 min-w-0">
                 <Star className="h-4 w-4 text-amber-400 flex-shrink-0" />
                 <h1 className="text-lg font-bold text-white truncate">
-                  My Perfect Gatherings
+                  {t("lifestyle.gatheringsTitle")}
                 </h1>
               </div>
               <div className="flex-grow" />
@@ -1256,9 +1257,7 @@ export default function UltimateExperiencesPage() {
                       />
 
                       <div className="mt-4 py-2 px-3 bg-black/30 backdrop-blur-sm rounded-lg border border-white/10 space-y-2">
-                        <span className="text-xs text-white/60 block mb-2">
-                          Meal Safety
-                        </span>
+                        <MealSafetyHeading />
                         <GlucoseGuardToggle disabled={isGenerating} />
                       </div>
 
@@ -1628,7 +1627,7 @@ export default function UltimateExperiencesPage() {
                                   )}
                                 />
                                 <h3 className="font-semibold text-white">
-                                  Medical Safety
+                                  {t("mealCard.medicalSafety")}
                                 </h3>
                               </div>
                               <TrashButton

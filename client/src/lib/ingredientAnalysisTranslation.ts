@@ -1,33 +1,55 @@
 import type { IngredientScanResult } from "./photoIngredientCapture";
 import { visibleAnalysisRestrictions } from "./ingredientAnalysisPresentation";
 import { isBuiltInAnalysisLabel } from "@/i18n/ingredientAnalysisLabels";
+import { isProductVerificationCopy } from "@/i18n/productVerificationCopy";
+import { catalogCategorySearchVocabulary, catalogFoodCategory, normalizeCatalogFoodText } from "@shared/catalogFoodCategories";
+
+/** Identity comes from explicit product fields/catalog context, not casing. */
+export function commercialAlternativeNames(alt: NonNullable<IngredientScanResult["betterAlternatives"]>[number]) {
+  if (alt.brand && alt.productName) {
+    const branded = normalizeCatalogFoodText(alt.productName).includes(normalizeCatalogFoodText(alt.brand))
+      ? alt.productName : `${alt.brand} ${alt.productName}`;
+    return [branded, alt.brand, ...(normalizeCatalogFoodText(alt.category).includes(normalizeCatalogFoodText(alt.brand))
+      ? [alt.category] : [])];
+  }
+  return alt.productKey ? [alt.category] : [];
+}
+function isGenericCategory(name: string) {
+  const normalized = catalogCategorySearchVocabulary(name);
+  return catalogFoodCategory(normalized)?.search === normalizeCatalogFoodText(normalized);
+}
 
 /** An explicit presentation allowlist; never send the analysis object for translation. */
-export function ingredientAnalysisCopy(result: IngredientScanResult | null, extra: string[] = []) {
+export function ingredientAnalysisCopy(result: IngredientScanResult | null, extra: string[] = [], extraNames: string[] = []) {
   const texts: string[] = [...extra];
-  const names = new Set<string>();
+  const names = new Set<string>(extraNames.filter(Boolean));
+  ["Open Food Facts", "USDA FoodData Central", "usda_branded", "open_food_facts"].forEach(name => names.add(name));
   const add = (...values: unknown[]) => {
     values.flat().forEach(value => {
       if (typeof value === "string" && value.trim()) texts.push(value);
     });
   };
   if (result) {
-    [result.productName, result.resolvedName, ...result.extractedIngredients ?? []]
-      .forEach(name => { if (name) names.add(name); });
-    add(result.overallSummary, result.verdict, result.educationalFooter,
+    if (result.commercialProductNames) result.commercialProductNames.forEach(name => names.add(name));
+    else if (result.categoryGuidance !== true) [result.productName, result.resolvedName]
+      .forEach(name => { if (name && !isGenericCategory(name)) names.add(name); });
+    if (result.categoryGuidance || isGenericCategory(result.productName))
+      add(result.productName, result.resolvedName);
+    add(result.gradeReason, result.overallSummary, result.verdict, result.educationalFooter,
       result.ingredientConsiderations, result.whatMattersMost, result.mayNotAlignWith,
       result.betterFor, result.householdNotes, result.analysisProfile, result.profileFactorsUsed);
     add(visibleAnalysisRestrictions(result));
     Object.values(result.scoreCards ?? {}).forEach(card => add(card?.reason));
     result.outcomeCards?.forEach(card => add(card.label, card.reason));
-    result.highRiskFindings?.forEach(finding => names.add(finding.ingredientName));
-    result.ingredientDecoder?.forEach(item => { names.add(item.name); add(item.plain); });
+    result.highRiskFindings?.forEach(finding => add(finding.ingredientName));
+    result.ingredientDecoder?.forEach(item => add(item.name, item.plain));
     result.betterAlternatives?.forEach(alt => {
-      [alt.category, alt.productName, alt.brand].forEach(name => { if (name) names.add(name); });
+      commercialAlternativeNames(alt).forEach(name => names.add(name));
+      if (!commercialAlternativeNames(alt).length) add(alt.category);
       add(alt.whyBetter, alt.targetCriteria);
     });
   }
-  return { texts: [...new Set(texts.filter(text => typeof text === "string" && text.trim() && !isBuiltInAnalysisLabel(text)))], names: [...names] };
+  return { texts: [...new Set(texts.filter(text => typeof text === "string" && text.trim() && !isBuiltInAnalysisLabel(text) && !isProductVerificationCopy(text)))], names: [...names] };
 }
 
 type TranslateRequest = (content: Record<string, string>) => Promise<unknown>;
@@ -45,7 +67,13 @@ export async function translateIngredientAnalysisCopy(
   const pattern = new RegExp(`${namePattern ? `${namePattern}|` : ""}${numericFacts.source}`, "gi");
   const entries = texts.map((source, index) => {
     if (source.includes("__MPM_KEEP_") || source.length > 2400) throw new Error("Unsupported translation input");
-    const masked = source.replace(pattern, fact => {
+    // Catalog declarations are translated for display only.
+    // Preserve numeric facts and retain the original declaration.
+    const declaration = /^Catalog ingredient declaration \(/.test(source);
+    const activePattern = declaration
+      ? new RegExp(numericFacts.source, "gi")
+      : pattern;
+    const masked = source.replace(activePattern, fact => {
       const token = `__MPM_KEEP_${facts.size}__`;
       facts.set(token, fact);
       return token;

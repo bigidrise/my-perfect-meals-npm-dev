@@ -934,6 +934,15 @@ export default function CoachsCorner() {
                 ))}
               </div>
             </div>
+          ) : !hasMessages && conversationEnabled ? (
+            <div className="flex justify-start py-1" data-testid="ask-chef-welcome">
+              <div className="max-w-[90%]">
+                <ChefResponseAvatar />
+                <div className="bg-zinc-900 border border-white/10 rounded-2xl rounded-tl-sm px-5 py-4 text-sm leading-relaxed whitespace-pre-wrap break-words">
+                  {t("Hey there! How are you doing? I'm Ask Chef, your personal platform concierge.\n\nMy job is to help you navigate My Perfect Meals and get you to the right place to create your perfect meal.\n\nUsing me is simple. Just tell me what you're looking for. For example, you can say:\n\n• I want to make a meal at home.\n• I'm looking for a restaurant.\n• I want to make a strawberry smoothie.\n• I'm craving something sweet.\n• I have food in my refrigerator and don't know what to make.\n• I need help shopping for groceries.\n• I want to make lasagna.\n\nYou don't need to know the names of our features. Just talk to me naturally and tell me what you want to accomplish.\n\nOnce I understand what you're looking for, I'll recommend the right feature and ask if you'd like to go there. When you're ready, I'll give you a button that takes you to that feature, where you can personalize and create what you're looking for.\n\nI can also help you understand how the platform works and where to find its nutrition and lifestyle tools.\n\nSo, what are you looking for today?")}
+                </div>
+              </div>
+            </div>
           ) : !hasMessages ? (
             <div className="flex flex-col items-center justify-center min-h-[58vh] text-center select-none">
               <img

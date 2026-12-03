@@ -5,6 +5,9 @@ import { COACH_DESTINATIONS } from "../../shared/coaching/navigation";
 describe("Development reply screening, not member intent or consent", () => {
   test.each([
     "Would you like help adding protein to breakfast?",
+    "Would you like me to guide you through healthier food choices?",
+    "Would you like me to show you how to prepare breakfast?",
+    "¿Quieres aprender más sobre proteínas?",
     "Do you want help finding protein-rich meals?",
     "Shall we start with breakfast?",
     "Can I help you find a breakfast that fits your tastes?",
@@ -28,6 +31,13 @@ describe("Development reply screening, not member intent or consent", () => {
     "Shall I take you to that feature?",
     "Should we launch the tool?",
     "May I send you to the page?",
+    "Would you like me to guide you to My Perfect Menu so you can explore some options?",
+    "Would you like me to direct you to Fridge Rescue?",
+    "Would you like me to bring you to Beverage Creator?",
+    "Would you like me to show you how to access Meal Builders?",
+    "Would you like me to guide you there?",
+    "¿Quieres que te guíe a My Perfect Menu?",
+    "¿Quieres que te dirija al Creador de Bebidas?",
     "Would you like to open Beverage Creator or another feature?",
     "Would you like to open it?",
   ])("requires the structured navigation path: %s", text => {

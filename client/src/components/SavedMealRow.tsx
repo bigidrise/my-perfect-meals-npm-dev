@@ -31,6 +31,8 @@ import { groceryCoachPlanHandoff } from "@/lib/groceryCoachPlanHandoff";
 import TrashButton from "@/components/ui/TrashButton";
 import { readRecipePackage } from "@shared/recipePackage";
 import { recipePackagesEnabled } from "@/lib/recipePackageGate";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { resolveRecipeYield } from "@shared/recipeServingContract";
 
 interface Props {
   row: any;
@@ -60,6 +62,7 @@ export default function SavedMealRow({
   embeddedMeal = false,
 }: Props) {
   const { t, i18n } = useTranslation();
+  const { t: foodCopy } = useConsumerCopy();
   const measurementSystem = useMeasurementSystem();
   // Support both prop names for backward compatibility
   const startExpanded = isInitiallyExpanded || initialExpanded;
@@ -83,6 +86,7 @@ export default function SavedMealRow({
   const d = row.mealData as any;
   const canonicalInstructions = embeddedMeal ? d?.instructions || d?.cookingInstructions : d?.instructions;
   const perServingNutrition = mealMacroSnapshot(d);
+  const recipeYield = resolveRecipeYield(d);
   const developmentGrocery = groceryCoachCatalogEnabled && row.sourceType === "grocery-coach";
 
   // ── Nutrition always from canonical record ─────────────────────────────
@@ -138,7 +142,18 @@ export default function SavedMealRow({
               <span aria-hidden="true" className="text-white/25">·</span>
               <span>{recipePackage
                 ? t("savedMeals.recipeCount", { count: recipePackage.meals.length })
-                : <>{Math.round(perServingNutrition.calories)} {t("savedMeals.cal")} / {t("savedMeals.serving")}</>}</span>
+                : <>{Math.round(perServingNutrition.calories)} {t("savedMeals.cal")} / {recipeYield != null || d?.nutritionBasis === "per-serving"
+                  ? t("savedMeals.serving") : foodCopy("recipe")}</>}</span>
+              {!recipePackage && recipeYield != null && (
+                <>
+                  <span aria-hidden="true" className="text-white/25">·</span>
+                  <span>
+                    {recipeYield === 1
+                      ? foodCopy("Total recipe yield: 1 serving")
+                      : foodCopy("Total recipe yield: {{count}} servings", { count: recipeYield })}
+                  </span>
+                </>
+              )}
             </div>
           </div>
           <div
@@ -270,6 +285,9 @@ export default function SavedMealRow({
               <h4 className="text-sm font-semibold text-white/70 mb-2">
                 {t("savedMeals.ingredients")}
               </h4>
+              <p className="mb-2 text-xs leading-relaxed text-white/80">
+                {foodCopy("Ingredient amounts for the full recipe")}
+              </p>
               <ul className="space-y-1">
                 {displayIngredients().map((ing: any, i: number) => (
                   <li key={i} className="text-sm text-white/80 flex items-start gap-2">
@@ -308,7 +326,7 @@ export default function SavedMealRow({
             shoppingAddAndView
             shoppingRecipe={{
               ...d, id: d?.id || row.id, name: d?.name || row.title,
-              shoppingRecipeYield: d?.shoppingRecipeYield ?? d?.recipeYield ?? d?.servings ?? d?.recipeServings,
+              shoppingRecipeYield: resolveRecipeYield(d),
             }}
             meal={{
               id: row.id,

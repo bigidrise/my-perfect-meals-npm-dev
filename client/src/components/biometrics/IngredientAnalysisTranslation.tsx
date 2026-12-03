@@ -6,16 +6,21 @@ import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 import { ingredientAnalysisCopy, translateIngredientAnalysisCopy } from "@/lib/ingredientAnalysisTranslation";
 import { ingredientAnalysisTranslationEnabled } from "@/lib/ingredientAnalysisTranslationGate";
 import { isBuiltInAnalysisLabel } from "@/i18n/ingredientAnalysisLabels";
+import { isProductVerificationCopy } from "@/i18n/productVerificationCopy";
 
 type State = { key: string; phase: "loading" | "ready" | "error"; copy: Record<string, string> };
 const TranslationContext = createContext<{
-  text: (source: string) => string; phase?: State["phase"]; retry?: () => void;
+  text: (source: string) => string; phase?: State["phase"]; retry?: () => void; provided?: boolean;
 }>({ text: source => source });
+
+export function useIngredientAnalysisTranslationContext() {
+  return useContext(TranslationContext);
+}
 
 /** Only text nodes use this context. Save/Add callbacks always retain original objects. */
 export function IngredientAnalysisText({ text }: { text: string }) {
   const display = useContext(TranslationContext);
-  return ingredientAnalysisTranslationEnabled && isBuiltInAnalysisLabel(text)
+  return ingredientAnalysisTranslationEnabled && (isBuiltInAnalysisLabel(text) || isProductVerificationCopy(text))
     ? <BuiltInAnalysisLabel text={text} /> : <>{display.text(text)}</>;
 }
 
@@ -37,13 +42,13 @@ export function IngredientAnalysisTranslationStatus() {
   </div>;
 }
 
-export function IngredientAnalysisTranslation({ open, owner, result, extra, children }: {
+export function IngredientAnalysisTranslation({ open, owner, result, extra, extraNames = [], children }: {
   open: boolean; owner: string | null; result: IngredientScanResult | null;
-  extra: string[]; children: ReactNode;
+  extra: string[]; extraNames?: string[]; children: ReactNode;
 }) {
   const { i18n } = useTranslation();
   const language = i18n?.resolvedLanguage ?? i18n?.language ?? "en";
-  const source = ingredientAnalysisCopy(result, extra);
+  const source = ingredientAnalysisCopy(result, extra, extraNames);
   const enabled = ingredientAnalysisTranslationEnabled && open && !!owner
     && language.split("-")[0] === "es" && source.texts.length > 0;
   const key = JSON.stringify([owner, language, source]);
@@ -75,6 +80,7 @@ export function IngredientAnalysisTranslation({ open, owner, result, extra, chil
   }, [enabled, key, attempt]);
   const active = enabled && state?.key === key ? state : undefined;
   return <TranslationContext.Provider value={{
+    provided: true,
     text: text => active?.phase === "ready" ? active.copy[text] ?? text : text,
     phase: enabled ? active?.phase ?? "loading" : undefined,
     retry: () => setAttempt(n => n + 1),

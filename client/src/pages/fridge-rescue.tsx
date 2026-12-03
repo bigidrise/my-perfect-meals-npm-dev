@@ -1,3 +1,6 @@
+import { MealSafetyHeading } from "@/components/MealSafetyHeading";
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 // STATUS: Production-ready, locked January 8, 2025
 // BACKUP: backups/fridge-rescue-stable-version.tsx
 // FEATURES: Perfect fridge ingredient rescue, AI meal generation, ingredient optimization, medical personalization
@@ -141,9 +144,11 @@ interface MealData {
 }
 
 const FridgeRescuePage = () => {
+  const { t: translateHeading } = useHeadingCopy();
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
-  usePageTitle("Fridge Rescue");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Fridge Rescue", { defaultValue: "Fridge Rescue" }));
   const { toast } = useToast();
   const { t, i18n } = useTranslation("fridgeRescue");
   const fridgeLanguage = i18n.resolvedLanguage || i18n.language || "en";
@@ -1039,9 +1044,7 @@ const FridgeRescuePage = () => {
 
                 {/* Meal Safety Section */}
                 <div className="mb-4 py-2 px-3 bg-black/30 rounded-lg border border-white/10 space-y-2">
-                  <span className="text-xs text-white/60 block mb-2">
-                    Meal Safety
-                  </span>
+                  <MealSafetyHeading />
                   <SafetyGuardToggle
                     safetyEnabled={safetyEnabled}
                     onSafetyChange={handleSafetyOverride}
@@ -1365,7 +1368,7 @@ const FridgeRescuePage = () => {
                               }
                             />
                             <h3 className="font-semibold text-white text-sm">
-                              Medical Safety
+                              {translateHeading("Medical Safety")}
                             </h3>
                           </div>
                           <TrashButton

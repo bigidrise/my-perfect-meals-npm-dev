@@ -9,7 +9,7 @@ description: Authority boundary for internal packaged-product discovery before c
 
 **How to apply:** Investigate and report the smallest reusable corrections before changing safety logic. Preserve ordinary shopping intent separately from suitability, reassess relevant profile changes, and never invent clinical thresholds.
 
-**Standing development scope:** "Our only active development priority is completing and verifying the My Perfect Meals Shopping List functionality." Cover Grocery Coach, Find Product, Product Scan and Shopping List Product Options. Recommendations should help the client using their current dietary preferences, allergies, foods to avoid, medical needs, lab-work needs and protocols. Do not work on Spanish localization, Beverage Creator, Recipe Maker or other queued tasks. Keep unfinished Beverage work preserved separately. Development only; no commits, pushes, merges or deployments without explicit approval. Do not automatically start another task when this work finishes.
+**Standing development scope:** "Our only active development priority is completing and verifying the My Perfect Meals Shopping List functionality." Cover Grocery Coach, Find Product, Product Scan and Shopping List Product Options. Recommendations should help the client using their current dietary preferences, allergies, foods to avoid, medical needs, lab-work needs and protocols. English/Spanish corrections within these Shopping workflows are authorized; do not work on unrelated localization, Beverage Creator, Recipe Maker or other queued tasks. Keep unfinished Beverage work preserved separately. Development only; no commits, pushes, merges or deployments without explicit approval. Do not automatically start another task when this work finishes.
 
 **Why:** The user explicitly limited active work to the complete grocery recommendation and Shopping List workflow.
 
@@ -28,3 +28,49 @@ description: Authority boundary for internal packaged-product discovery before c
 **How to apply:** Reject known conflicts and distinguish missing customer authority, missing product evidence and missing applicable rules. Never claim allergen absence, current-package clearance or daily low-carb compliance from catalog facts. A saved shopping identity and historical assessment are not current compatibility; retain identity, quantities, recipe provenance and original evidence when reassessment is needed. Do not use per-request generation identifiers to invalidate an unchanged safety context.
 
 Product records must preserve original statements, serving basis, market/variant, source, observation and retrieval dates; AI suggestions and the legacy barcode `verified` boolean do not count as proof. For Open Food Facts fallback, filter index hits against the requested food and US market, then fetch the exact barcode and recheck identity before using any fact. Keep catalog interpretation fact-cited, bound to the exact subject decision, and non-decisional; never pass catalog text as a verified scanned label. Search past rejected or unverifiable candidates within a bounded budget, and never call an unresolved case eligible.
+
+## Nutritional grading is separate from product clearance
+
+A supported A–D nutritional alignment grade must not imply allergy, medical or current-package compatibility. Category alternatives do not establish a grade for the category. By-name grading needs evidence for the actual named product, not a different matching ingredient or brand.
+
+**Presentation rule:** The founder requires the original compact A–D grade, differentiated Chef verdict and four visible Kids/Adults/Your Diet/Your Goal cards. Cards may give useful nutritional education without asserting package or household safety. Supporting detail remains collapsed; safety restrictions remain visible.
+
+**Why:** The founder requested restoration of useful historical assessments, not repeated insufficient-evidence messages or the historical unsupported product facts.
+
+**How to apply:** Keep a concise supported grade reason distinct from the purchase verdict. Quantify benefits against their actual named reference and attribute only to resolved originating guidance. Healthy-fat composition is not authority to increase total fat. Document clinical-significance policy questions rather than inventing new thresholds.
+
+Useful personalized category guidance is a successful analysis without an A–D grade. Independent catalog checks can succeed when personalized analysis fails; that fallback must not imply that personalized nutritional alignment was established.
+
+**Why:** The founder explicitly requested useful Product Scan grades while preserving unknown compatibility and all known conflicts, then distinguished reliable category guidance from both grades and successful catalog fallback.
+
+**How to apply:** Assess nutritional evidence and compatibility separately, retain explicit uncertainty, and preserve the facts supplied to the assessment. Do not manufacture a grade when evidence is absent or changes. Do not discard validated category guidance solely because exact-product evidence is unavailable. Use catalog-check wording, not a personalized alignment claim, when personalized analysis is unavailable.
+
+## Category discovery does not prove named-product retrieval
+
+Public catalog search may return a product for a generic category yet fail to return that same product when its displayed brand and name are searched.
+
+**Why:** Real-provider checks exposed this difference even when category discovery returned useful options. Provider search ranking and brand/name representation are not exact-identity lookups.
+
+**How to apply:** Verify named-product retrieval independently. Preserve full requested identity during relevance checks, treat search leads as non-authoritative, and report unresolved retrieval rather than broadening eligibility or inventing a grade.
+
+## Practical recommendation priorities
+
+My Perfect Meals is baseline nutritional guidance, not an exhaustive search for the healthiest product. Be strict about safety and explicit dietary requirements, flexible about nutritional optimization, and practical about everyday choices. One or two reasonable branded options are enough; never force three.
+
+**Why:** The founder explicitly distinguished strict requirements from supported optimization and personal preferences. Added sugar is not an automatic prohibition; a condition name alone cannot establish a nutrient cutoff. Catalog retrieval is not a Profile-Matched nutritional advantage.
+
+**How to apply:** Reuse existing subject, protocol and evidence checks. Compare available like-for-like evidence against actual supported guidance before soft preferences and brand variety. Preserve unknown certification and compatibility, original manufacturer values, concise cards and expandable Product Details. Do not add grading or detailed explanations as part of selection corrections.
+
+## Nutritional benefit labels
+
+Concise nutritional benefits are authorized separately from product grading. They must be deterministic, relevant to resolved existing guidance, and supported by exact-product measurements and a compatible named reference. Ranking advantages from taste, ingredient penalties, completeness or brand variety are not nutritional benefits.
+
+**Why:** The founder requested up to two bilingual benefits beneath each branded name without another AI call, a new clinical engine, or an implication of allergy/medical clearance. Individual-product grading remains a separate assignment.
+
+**How to apply:** Omit unsupported, negligible, conflicting or paused-context benefits. Keep missing micronutrients unknown, preserve ALA/EPA/DHA identities and source units, and never infer “No added sugar” from an absent or rounded-zero field. Retain existing safety warnings, current-label review and collapsed original Product Details.
+
+**Rule:** Ranking and benefit labels share interpretation of general authorized priorities. Pre/post-workout, rest-day, competition-phase and temporary symptom/tolerance guidance must not become everyday shopping objectives. Maintenance or moderation alone does not mean nutrient reduction. Profile indicators describe explicit resolved identities, not incidental words in another protocol's guidance.
+
+**Why:** Hands-on review found Lower Fiber from situational performance text and Lower Calories without a general calorie-reduction goal; keyword-derived profile chips also obscured the distinction between actual protocols and references to them.
+
+**How to apply:** Preserve provider precedence, hard safety gates and shadow separation. Keep exact scanned identity separate from category discovery; exclude reliable same-product identities without excluding generic requests. Protect full commercial names and original evidence, not generic food words, during explanation translation. Category taxonomy is food classification, never suitability.

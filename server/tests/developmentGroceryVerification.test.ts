@@ -46,11 +46,12 @@ beforeEach(() => jest.clearAllMocks());
 
 test.each<[string, string | undefined, boolean]>([
   ["development", undefined, true],
-  ["development", "true", false],
-  ["development", "1", false],
-  ["production", undefined, false],
-  ["test", undefined, false],
-])("the new recommendation path remains Development-only: %s / %s", (environment, deployment, enabled) => {
+  ["development", "true", true],
+  ["development", "1", true],
+  ["production", undefined, true],
+  ["production", "1", true],
+  ["test", undefined, true],
+])("approved verification is available in every runtime: %s / %s", (environment, deployment, enabled) => {
   const originalEnvironment = process.env.NODE_ENV;
   const originalDeployment = process.env.REPLIT_DEPLOYMENT;
   try {
@@ -89,7 +90,10 @@ test("scan alternatives discard model praise and use the same catalog evidence",
   const result = await verifyDevelopmentScanResult("synthetic", scan(), { userId: "synthetic" } as any, lookup());
   expect(result.betterAlternatives.map(option => option.category)).toEqual(["Alpha Olive Oil"]);
   expect(result.verdictLevel).toBe("caution");
-  expect(result.gradeUnavailable).toBe(true);
+  // The supplied scanned declaration supports a qualitative nutrition grade;
+  // unresolved package compatibility still independently prevents buy.
+  expect(result.gradeUnavailable).toBe(false);
+  expect(result.alignmentGrade).toBe("A");
   expect(result.betterFor).toEqual([]);
   expect(result.verdict).toMatch(/rules.*unknown/i);
 });
@@ -193,4 +197,38 @@ test.each([
   } as any, []);
   expect(decision.reasons[0].code).toBe(code);
   expect(shoppingRejectionExplanation(decision, subject(), [])).toMatch(message as RegExp);
+});
+
+test("failed personalized analysis cannot retain a grade despite an eligible catalog match", async () => {
+  const input = {
+    ...scan(),
+    alignmentGrade: "B" as const,
+    fallbackUsed: true,
+    gradeUnavailable: false,
+  };
+  const result = await verifyDevelopmentScanResult(
+    "synthetic", input,
+    { userId: "synthetic" } as any,
+    lookup([product(true)])
+  );
+  expect(result.fallbackUsed).toBe(true);
+  expect(result.gradeUnavailable).toBe(true);
+  expect(result.catalogBackedAlternatives).toBe(true);
+  expect(result.verdictLevel).toBe("caution");
+  expect(result.overallSummary).toContain("Personalized analysis is unavailable");
+  expect(result.betterAlternatives).toHaveLength(1);
+  expect(result.betterFor).toEqual([]);
+  expect(result.outcomeCards).toEqual([]);
+});
+
+test("failed analysis without catalog evidence cannot claim catalog recovery", async () => {
+  const result = await verifyDevelopmentScanResult(
+    "synthetic",
+    { ...scan(), fallbackUsed: true },
+    { userId: "synthetic" } as any,
+    lookup([])
+  );
+  expect(result.catalogBackedAlternatives).toBe(false);
+  expect(result.gradeUnavailable).toBe(true);
+  expect(result.betterAlternatives).toEqual([]);
 });

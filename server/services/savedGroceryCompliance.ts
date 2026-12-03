@@ -12,6 +12,11 @@
  */
 
 import type { UserProtocolEnvelope } from "./protocolEnvelope";
+import {
+  expandFoodRecognitionTerms,
+  containsFoodRecognitionTerm,
+  normalizeSpanishPlantCompounds,
+} from "../../shared/bilingualFoodRecognition";
 import { scanTextForHighRiskIngredients } from "./ingredientIntelligence";
 import { optionalAntiInflammatoryViolations } from "./healthProtocols/antiInflammatorySupportValidation";
 
@@ -123,6 +128,7 @@ function itemEvidenceText(item: SavedGroceryItemSlim): string {
 export function findForbiddenIdentityTerm(
   item: SavedGroceryItemSlim,
   identity: string,
+  options?: { bilingualRecognition?: boolean },
 ): string | null {
   const ingredients = item.ingredients?.filter(Boolean) ?? [];
   const evidence = ingredients.length > 0
@@ -145,6 +151,20 @@ export function findForbiddenIdentityTerm(
                 ? PESCATARIAN_FORBIDDEN
                 : [];
   return forbidden.find((term) => {
+    if (options?.bilingualRecognition) {
+      const terms = expandFoodRecognitionTerms([term]);
+      if (term !== "milk" && term !== "cream") {
+        return evidenceContains(evidence, term) ||
+          terms.some(alias => containsFoodRecognitionTerm(evidence, alias));
+      }
+      let recognitionEvidence = normalizeSpanishPlantCompounds(evidence);
+      for (const plant of ["almond", "soy", "oat", "coconut", "cashew", "rice", "pea", "hemp", "flax"]) {
+        recognitionEvidence = recognitionEvidence.replaceAll(`${plant} ${term}`, " ");
+      }
+      return terms.some(alias =>
+        containsFoodRecognitionTerm(recognitionEvidence, alias)
+      );
+    }
     if (term !== "milk" && term !== "cream") return evidenceContains(evidence, term);
     let normalizedEvidence = normalizeEvidence(evidence);
     for (const plant of ["almond", "soy", "oat", "coconut", "cashew", "rice", "pea", "hemp", "flax"]) {
@@ -313,7 +333,7 @@ export function filterSavedGroceriesForCompliance(
       }
     }
 
-    if (!exclusionReason && envelope.personalAntiInflammatorySupport) {
+    if (!exclusionReason && (envelope.antiInflammatoryAuthorityActive ?? envelope.personalAntiInflammatorySupport)) {
       const findings = optionalAntiInflammatoryViolations({ ingredients: item.ingredients }, true);
       if (findings.length) {
         exclusionReason = `Optional Anti-Inflammatory support: ${findings.join("; ")}`;

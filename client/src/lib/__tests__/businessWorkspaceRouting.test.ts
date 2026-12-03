@@ -49,8 +49,10 @@ describe("authenticated Business workspace routing", () => {
       path.join(root, "client/src/layout/DesktopHeader.tsx"),
       "utf8",
     );
+    const translationCatalog = fs.readFileSync(path.join(root, "client/src/i18n/consumerFeatureCopy.ts"), "utf8");
+    expect(translationCatalog).toContain('"Organizational Hub": "Centro de la organización"');
     expect(desktopHeader).toContain(
-      'if (loc === "/business-organizations") return "Organizational Hub";',
+      'if (loc === "/business-organizations") return t("Organizational Hub");',
     );
   });
 

@@ -1,3 +1,9 @@
+// These are pure generation/validation contracts. A transitive authority import
+// must never connect them to the shared application database.
+jest.mock("../db", () => ({
+  db: new Proxy({}, { get() { throw new Error("Database access forbidden in Recipe Maker contract tests"); } }),
+}));
+
 import { formatCreatorNutrition } from "../services/humanFoodContext/formatCreatorNutrition";
 import { toPerServingNutrition } from "../services/humanFoodContext/servingNutrition";
 import { validateHumanFoodCandidate } from "../services/humanFoodContext/finalValidation";

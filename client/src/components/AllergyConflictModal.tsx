@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, ChefHat, ShieldAlert, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { getSafetyAllergenDisplay } from "@/lib/safetyAllergenDisplay";
 
 export interface AllergyConflictPayload {
   type: "conflict_adaptable" | "conflict_identity_collapse";
@@ -37,11 +38,16 @@ interface AllergyConflictModalProps {
   onCancel: () => void;
 }
 
-function formatAllergenList(allergens: string[]): string {
-  if (allergens.length === 0) return "an allergen";
-  if (allergens.length === 1) return allergens[0];
-  if (allergens.length === 2) return `${allergens[0]} and ${allergens[1]}`;
-  return `${allergens.slice(0, -1).join(", ")}, and ${allergens[allergens.length - 1]}`;
+function formatAllergenList(
+  allergens: string[],
+  language: string,
+  fallback: string
+): string {
+  if (allergens.length === 0) return fallback;
+  return new Intl.ListFormat(language, {
+    style: "long",
+    type: "conjunction",
+  }).format(allergens);
 }
 
 export function AllergyConflictModal({
@@ -50,12 +56,16 @@ export function AllergyConflictModal({
   onMakeOriginal,
   onCancel,
 }: AllergyConflictModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   if (!conflict) return null;
 
   const isIdentityCollapse = conflict.type === "conflict_identity_collapse";
-  const allergenLabel = formatAllergenList(conflict.allergens);
-  const dishLabel = conflict.dishName || "this dish";
+  const allergenLabel = formatAllergenList(
+    conflict.allergens.map((allergen) => getSafetyAllergenDisplay(allergen, t)),
+    i18n.resolvedLanguage || i18n.language || "en",
+    t("allergyConflict.fallbackAllergen")
+  );
+  const dishLabel = conflict.dishName || t("allergyConflict.fallbackDish");
 
   return (
     <Dialog open={!!conflict} onOpenChange={(open) => { if (!open) onCancel(); }}>
@@ -63,23 +73,14 @@ export function AllergyConflictModal({
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1">
             <AlertTriangle className="h-5 w-5 text-amber-400" />
-            <DialogTitle className="text-base text-white">Allergy Protection Alert</DialogTitle>
+            <DialogTitle className="text-base text-white">{t("allergyConflict.title")}</DialogTitle>
           </div>
           <DialogDescription className="text-sm leading-relaxed text-gray-400">
-            {isIdentityCollapse ? (
-              <>
-                <strong className="text-white capitalize">{dishLabel}</strong> is
-                built around <strong className="text-white">{allergenLabel}</strong>,
-                which conflicts with your allergy profile. Removing it would fundamentally
-                change what this dish is.
-              </>
-            ) : (
-              <>
-                <strong className="text-white capitalize">{dishLabel}</strong>{" "}
-                traditionally contains <strong className="text-white">{allergenLabel}</strong>,
-                which is on your allergy profile. Chef can adapt it to be safe for you, or
-                you can override with your Safety PIN to make the original.
-              </>
+            {t(
+              isIdentityCollapse
+                ? "allergyConflict.identityConflict"
+                : "allergyConflict.adaptableConflict",
+              { dish: dishLabel, allergens: allergenLabel }
             )}
           </DialogDescription>
         </DialogHeader>
@@ -94,7 +95,7 @@ export function AllergyConflictModal({
               <span className="text-left">
                 <span className="font-semibold block">{t("allergyConflict.makeSafe")}</span>
                 <span className="text-xs opacity-90 font-normal">
-                  Chef adapts the recipe — no PIN required
+                  {t("allergyConflict.adaptDescription")}
                 </span>
               </span>
             </Button>
@@ -108,10 +109,12 @@ export function AllergyConflictModal({
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
             <span className="text-left">
               <span className="font-semibold block">
-                {isIdentityCollapse ? "Make the original (Safety PIN)" : "Make the original"}
+                {t(isIdentityCollapse
+                  ? "allergyConflict.makeOriginalWithPin"
+                  : "allergyConflict.makeOriginal")}
               </span>
               <span className="text-xs text-gray-400 font-normal">
-                Override with your Safety PIN — consume at your own risk
+                {t("allergyConflict.overrideDescription")}
               </span>
             </span>
           </Button>
@@ -122,7 +125,7 @@ export function AllergyConflictModal({
             className="w-full gap-2 text-gray-500 hover:text-gray-300 hover:bg-gray-800"
           >
             <X className="h-4 w-4" />
-            Cancel
+            {t("safetyPin.cancel")}
           </Button>
         </div>
       </DialogContent>

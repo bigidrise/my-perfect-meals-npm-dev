@@ -52,9 +52,14 @@ async function reply(userMessage: string, message: string, extra: Record<string,
 }
 
 describe("Development food destination knowledge", () => {
-  it("keeps source-reviewed suitability Development-only without changing approved routes, access or Production labels", () => {
-    expect(getFeatureUsageKnowledge("production")).toEqual(getFeatureUsageKnowledge("development"));
-    expect(getChefConversationInstructions("production")).toBe(getChefConversationInstructions("development"));
+  it("shares source-reviewed suitability without changing approved routes, access or Production labels", () => {
+    const productionUsage = getFeatureUsageKnowledge("production");
+    const developmentUsage = getFeatureUsageKnowledge("development");
+    for (const id of ["create_a_dish", "grocery_create_meal", "grocery_find_product"] as const) {
+      expect(productionUsage[id]).toEqual(developmentUsage[id]);
+    }
+    expect(getChefConversationInstructions("production")).toContain("INITIAL ACTIVITY HELP:");
+    expect(getChefConversationInstructions("development")).toContain("INITIAL ACTIVITY HELP:");
     for (const id of ["create_a_dish", "grocery_create_meal", "grocery_find_product"] as const) {
       const usage = getFeatureUsageKnowledge("development")[id]!;
       expect(usage.suitability).toEqual(expect.objectContaining({
@@ -159,7 +164,7 @@ describe("Development food destination knowledge", () => {
     }, { pending: first.result.presentation!.navigation!, history: [
       { role: "user", content: "I'm planning what groceries to buy for soup." }, { role: "assistant", content: offer },
     ] });
-    expect(result.presentation?.message).toBe(verifiedNavigationText("grocery_create_meal"));
+    expect(result.presentation?.message).toBe(verifiedNavigationText("grocery_create_meal", true));
     expect(result.presentation?.navigation?.state).toBe("navigation_confirmed");
     expect(result.presentation?.destinationId).toBe("grocery_create_meal");
     expect(COACH_DESTINATIONS.grocery_create_meal.route).toBe("/shopping-list-v2");

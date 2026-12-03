@@ -92,6 +92,7 @@ export interface SafetyAssessment {
   ambiguousTerms: string[];
   message: string;
   suggestion?: string;
+  diet?: string;
   /** The specific allergen the user was authenticated to override, if any.
    *  Only present when result === "SAFE" and an override token was consumed.
    *  All other allergy/protocol rules remain fully active for this request. */
@@ -777,6 +778,7 @@ export function enforceSafetyProfileSync(
       const primaryDiet = profile.dietaryRestrictions[0];
       return {
         result: "DIET_ADAPT",
+        diet: primaryDiet,
         blockedTerms: dietMatches,
         blockedCategories: [],
         ambiguousTerms: [],

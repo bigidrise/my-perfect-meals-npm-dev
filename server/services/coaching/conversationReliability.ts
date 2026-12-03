@@ -5,6 +5,10 @@ import { sql } from "drizzle-orm";
 export function isUnambiguousChefClosing(message: string): boolean {
   const normalized = message.toLowerCase().replace(/[‘’]/g, "'")
     .replace(/[,.!]/g, " ").replace(/\s+/g, " ").trim();
+  const spanish = normalized.replace(/¡/gu, "").trim();
+  if (/^(?:eso es todo|eso es todo por hoy|eso responde a mi pregunta|no tengo más preguntas|no hay más preguntas|hasta luego|adiós)(?: muchas gracias| gracias)?$/iu.test(spanish)) {
+    return true;
+  }
   return /^(?:(?:no )?(?:thanks|thank you) )?(?:that's all(?: i (?:needed|need)| for (?:now|today))?|that is all(?: i (?:needed|need)| for (?:now|today))?|that answers my question|no more questions|i'm (?:all set|done)|i am (?:all set|done)|goodbye|bye)(?: (?:thanks|thank you))?$/.test(normalized);
 }
 

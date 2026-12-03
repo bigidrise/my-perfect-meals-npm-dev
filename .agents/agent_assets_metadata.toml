@@ -1657,3 +1657,115 @@ mtime_ms = 1795489298922
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/b5c4b85c-ef19-4e4a-8489-6a000d6c71ad/370a7ad6-b3b4-498b-947b-4233719aaf2b"
 storage_version_token = "1795489312956335"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "kIUEONeDCB7-A0CTefR3c"
+uri = "file://generated-artifacts/shopping-discovery-investigation.html"
+type = "html"
+title = "Shopping discovery investigation — verification pending"
+description = "Full root-cause report, source changes, history, test results, live results by ingredient, timing, and remaining sign-in blocker."
+logical_id = "88e37eda-0a4d-4be0-96b9-78924e75024f"
+content_hash = "sha256:3ca97fdf7d86eb7d3c2684f86abdae6352a836e61ac537024b063fe8f9f6649d"
+size = 20972
+mtime_ms = 1795930476330
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/88e37eda-0a4d-4be0-96b9-78924e75024f/39e55717-c584-4a79-86c7-01cdfae40ea0"
+storage_version_token = "1795930495938604"
+content_type = "text/html"
+
+[[outputs]]
+id = "iPw7wRMZsACKn5SZiSyO_"
+uri = "file://generated-artifacts/shopping-integrity-followup.html"
+type = "html"
+title = "Shopping product integrity — follow-up report"
+description = "Verified USDA source trace, general culinary-identity correction, nutrition integrity safeguards, Spanish presentation, review-only audit, test results, live-provider results and remaining acceptance checks."
+logical_id = "4370ee96-d990-4015-8ecb-7abdfceb5712"
+content_hash = "sha256:3d115111795ecb3edbb0055d579a6ab58249bee902f72ccede4e95b59cd17dc0"
+size = 14395
+mtime_ms = 1795931772658
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/4370ee96-d990-4015-8ecb-7abdfceb5712/ab3412c8-fa10-4329-ada7-3158fe2ec46a"
+storage_version_token = "1795931784834768"
+content_type = "text/html"
+
+[[outputs]]
+id = "dCdvt0Zu0jM-rProqwQ-3"
+uri = "file://generated-artifacts/phase-c2-shopping-reliability-report.html"
+type = "html"
+title = "Phase C2 — Shopping reliability checkpoint"
+description = "Root causes, exact corrections, test and real-provider results, latency, English/Spanish coverage, Git status, and unresolved named-product/browser acceptance limits."
+logical_id = "e60274e8-49f3-4277-9a5f-687aa514c537"
+content_hash = "sha256:ee7d7e2b01895c9237fd3fd87a1303bf87ef45632dfe2debc78ada8f72378fd4"
+size = 18395
+mtime_ms = 1795991905915
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e60274e8-49f3-4277-9a5f-687aa514c537/19476e51-dae6-423f-871f-9a866a01663c"
+storage_version_token = "1795991914442962"
+content_type = "text/html"
+
+[[outputs]]
+id = "e_HBEJPO4iVTPIbSTNVh_"
+uri = "file://generated-artifacts/assignment-1-personalized-analysis-report.html"
+type = "html"
+title = "Assignment 1 — Personalized Analysis Completion Report"
+description = "Runtime evidence, exact changed files, 60-search provider matrix, English/Spanish verification, latency, remaining limitations and Git status."
+logical_id = "08346c0f-565a-4f40-99e8-b030b754b8b4"
+content_hash = "sha256:35c38f341bc97f9d7746ee6e7b999eb6a142802baddfaa8b2eed0cc702b472ab"
+size = 19019
+mtime_ms = 1795993575947
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/08346c0f-565a-4f40-99e8-b030b754b8b4/f2ff2e71-31a3-48cc-8b2c-2d65c90ad1a6"
+storage_version_token = "1795993597935095"
+content_type = "text/html"
+
+[[outputs]]
+id = "tkyhfQn2kyuSZgvKwbAIQ"
+uri = "file://generated-artifacts/assignment-2-product-selection-report.html"
+type = "html"
+title = "Assignment 2 — Product Selection Completion Report"
+description = "Confirmed causes, real before/after catalog examples, dietary and clinical boundaries, English/Spanish results, all changed files, verification and Git status."
+logical_id = "96b1d4a8-f8b7-47a6-a693-5258706321f9"
+content_hash = "sha256:29e32765c40c9ba498af7236ec8e049eb10b3ef3c350bae4f6e8e292a20a29ea"
+size = 24454
+mtime_ms = 1795997294062
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/96b1d4a8-f8b7-47a6-a693-5258706321f9/9614b6b5-6a3f-4ef2-818c-ba5ced33c39a"
+storage_version_token = "1795997301790564"
+content_type = "text/html"
+
+[[outputs]]
+id = "KnXYXXkkaxCpsCyix754c"
+uri = "file://generated-artifacts/assignment-3-product-benefits-report.html"
+type = "html"
+title = "Assignment 3 — Product Benefits Completion Report"
+description = "Implementation, verified nutrient mappings, bilingual benefits, real catalog results, unchanged baseline failures, TypeScript verification and Development review limitations."
+logical_id = "09316e3e-32f4-4144-8b64-13651e1e6a46"
+content_hash = "sha256:18d1a524eb7abcaad6d9413f19aa7af4f836a8b3324baf9d267d36bf8873ee18"
+size = 23646
+mtime_ms = 1796002159976
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/09316e3e-32f4-4144-8b64-13651e1e6a46/d831d908-c85e-4a26-9aee-9f9c01a621f9"
+storage_version_token = "1796002186861401"
+content_type = "text/html"
+
+[[outputs]]
+id = "MwRprBbj81qxY_OQ0sr8v"
+uri = "file://generated-artifacts/phase-e-product-intelligence-report.html"
+type = "html"
+title = "Phase E — Implementation and verification report"
+description = "Root causes, files changed, test baselines, real catalog results, licensing, limits and live-review checklist."
+logical_id = "e69daa1b-c812-4983-be46-8e4c98adfb2b"
+content_hash = "sha256:249d59878dc887a04c39b206cada7234c229866aaa061d2671715b99795a006d"
+size = 21768
+mtime_ms = 1796009196106
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e69daa1b-c812-4983-be46-8e4c98adfb2b/2c19bbba-4c17-48ab-b625-b015b8eb347d"
+storage_version_token = "1796009248575934"
+content_type = "text/html"
+
+[[outputs]]
+id = "TvcFoN-Wmb4AsB3ISxs3h"
+uri = "file://generated-artifacts/phase-h-ingredient-intelligence-report.html"
+type = "html"
+title = "Phase H — Implementation and Verification Report"
+description = "Restoration details, changed files, baseline comparison, real catalog and grading evidence, English/Spanish checks, limitations, and the Development acceptance boundary."
+logical_id = "18505945-f8a0-422e-8096-8f1471cee67d"
+content_hash = "sha256:3132feff9184239b3f9b87960b4387859cd0657e9bc0393dd89a9104380014cc"
+size = 22458
+mtime_ms = 1796013075910
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/18505945-f8a0-422e-8096-8f1471cee67d/b6a2465d-a03d-4dfb-ab72-400d4efa3646"
+storage_version_token = "1796013093277314"
+content_type = "text/html"

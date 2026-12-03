@@ -1,23 +1,76 @@
-import { IngredientAnalysisText } from "@/components/biometrics/IngredientAnalysisTranslation";
+import { IngredientAnalysisText, useIngredientAnalysisTranslationContext } from "@/components/biometrics/IngredientAnalysisTranslation";
 import { MapPin } from "lucide-react";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { shoppingCatalogPresentation } from "@/lib/shoppingCatalogPresentation";
+import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
+import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
+import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
+import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
-export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false }: {
+export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, nutritionalBenefits, nutritionalObservations, productKey }: {
   whyBetter: readonly string[];
   targetCriteria: string;
   marker?: string;
   highlightAvailability?: boolean;
+  nutritionalBenefits?: readonly ProductNutritionalBenefit[];
+  nutritionalObservations?: readonly ProductNutritionalObservation[];
+  productKey?: string;
 }) {
+  const { t } = useConsumerCopy();
+  const translation = useIngredientAnalysisTranslationContext();
+  const explanation = (text: string) => {
+    const catalog = shoppingCatalogPresentation(text, t);
+    if (catalog === null) return <IngredientAnalysisText text={text} />;
+    if (text.startsWith("Catalog ingredient declaration (")) {
+      const translated = translation.text(text);
+      return translated !== text ? (
+        <span>
+          {translated}
+          <span className="block mt-1 text-white/65 font-normal">
+            {t("Original catalog declaration:")} {text}
+          </span>
+        </span>
+      ) : catalog;
+    }
+    return catalog;
+  };
+  const isCatalogEvidence = (text: string) =>
+    /^(Catalog ingredient declaration|Catalog ingredients|Catalog nutrition) \(/.test(text);
+  const evidence = whyBetter.filter(isCatalogEvidence);
+  const reasons = whyBetter.filter(text => !isCatalogEvidence(text) &&
+    text !== "An exact catalog product with ingredient and nutrition information is available for comparison.");
+
   return <>
-    {whyBetter.length > 0 && <div className="flex flex-wrap gap-1.5 mb-2">
-      {whyBetter.map((why, index) => <span key={`${index}-${why}`} className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 bg-emerald-500/15 border border-emerald-500/25 rounded-full px-2 py-0.5">
-        <span className="text-[9px] font-bold">✓</span>
-        <IngredientAnalysisText text={why} />
-      </span>)}
-    </div>}
+    <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />
+    {reasons.length > 0 && (
+      <div className="space-y-1.5 mb-2">
+        {reasons.map((why, index) => (
+          <p key={`${index}-${why}`} className="text-sm text-white/85 leading-snug">
+            {explanation(why)}
+          </p>
+        ))}
+      </div>
+    )}
+    {(evidence.length > 0 || !!nutritionalBenefits?.length) && (
+      <details className="mb-2 rounded-lg border border-white/10 p-2">
+        <summary className="cursor-pointer text-xs font-medium text-orange-300">
+          {t("Product Details")}
+        </summary>
+        <div className="mt-2 space-y-2">
+          <CatalogClassificationAttribution />
+          <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
+          {evidence.map((fact, index) => (
+            <p key={`${index}-${fact}`} className="text-xs text-white/70 leading-relaxed break-words">
+              {explanation(fact)}
+            </p>
+          ))}
+        </div>
+      </details>
+    )}
     {targetCriteria && <p className={`text-[11px] leading-snug border-t border-white/8 pt-2 ${highlightAvailability ? "font-medium text-[#FACC15]" : "text-white/50"}`}>
       {highlightAvailability ? <MapPin aria-hidden="true" className="mr-1 inline-block h-3.5 w-3.5 align-text-bottom text-[#FACC15]" /> : marker}
-      <IngredientAnalysisText text={targetCriteria} />
+      {explanation(targetCriteria)}
     </p>}
   </>;
 }

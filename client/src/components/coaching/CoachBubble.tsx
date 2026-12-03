@@ -1,3 +1,4 @@
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import React from "react";
 import type { ConciergePresentation } from "@shared/coaching/types";
 import { isCoachDestinationId } from "@shared/coaching/navigation";
@@ -30,11 +31,10 @@ export interface CoachStructuredResponse {
 }
 
 export function ProfessionalBoundaryNotice() {
+  const { t } = useConsumerCopy();
   return (
     <p className="text-white/35 text-[11px] leading-snug">
-      These are suggestions to help you make an informed choice right now. If you're working with
-      a coach, dietitian, or physician, please follow their guidance and check with them about
-      concerns or changes to your nutrition or health plan.
+      {t("These are suggestions to help you make an informed choice right now. If you're working with a coach, dietitian, or physician, please follow their guidance and check with them about concerns or changes to your nutrition or health plan.")}
     </p>
   );
 }

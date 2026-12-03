@@ -1,3 +1,4 @@
+jest.mock("../db", () => ({ db: new Proxy({}, { get() { throw new Error("Shared database forbidden in foundation tests"); } }) }));
 import type { HumanFoodContext } from "../../shared/humanFoodContext";
 import type { ProductSearchIntent } from "../../shared/productCandidateContract";
 import type { UserProtocolEnvelope } from "../services/protocolEnvelope";
@@ -10,6 +11,7 @@ import { legacyBarcodeIdentityLead, normalizeProductEvidence, type ProductEviden
 import { discoverProductCandidates, type ProductRuleAssessor } from
   "../services/productDiscovery/discoverProductCandidates";
 import { findProductDevelopment } from "../services/productDiscovery/findProductDevelopment";
+import { createProductDiscoveryDiagnosticCollector, productDiscoveryDiagnosticsEnabled, type ProductDiscoveryDiagnosticSink } from "../services/productDiscovery/productDiscoveryDiagnostics";
 import { parseShoppingProductSelection } from "../../shared/shoppingProductSelection";
 import { createUsdaBrandedAdapter } from "../services/productDiscovery/usdaBrandedAdapter";
 import { createOpenFoodFactsSearchAdapter } from "../services/productDiscovery/openFoodFactsSearchAdapter";
@@ -179,6 +181,7 @@ function discovery(options: {
   maxPages?: number;
   targetCount?: number;
   adapter?: ProductEvidenceAdapter;
+  diagnosticSink?: ProductDiscoveryDiagnosticSink;
 } = {}) {
   return discoverProductCandidates({
     subject: SUBJECT,
@@ -187,6 +190,7 @@ function discovery(options: {
     registry: options.registry ?? EMPTY_REVIEW,
     adapters: [options.adapter ?? adapter(options.records ?? [record()])],
     assessor: options.assessor,
+    diagnosticSink: options.diagnosticSink,
     evaluatedAt: NOW,
     maxCandidates: options.maxCandidates ?? 4,
     maxPages: options.maxPages ?? 4,
@@ -366,7 +370,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       kind: "nutrition", target: "sodium_mg_per_serving",
       originalStatement: "Sodium 200mg per 100g", completeness: "complete",
       nutritionMeasurement: { value: 200, unit: "mg", basis: "per_100g" },
-    }] }))).toThrow("serving basis");
+    }] }))).toThrow("measurement plausibility");
   });
   test("missing real serving size cannot substantiate per-serving nutrition", () => {
     expect(() => normalizeProductEvidence(record({ facts: [{
@@ -457,6 +461,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     expect(result.sourceFailures).toEqual([{
       source: "usda_branded", sourceRecordId: "missing",
       reason: "Exact source product record could not be retrieved.",
+      kind: "unavailable", stage: "exact",
     }]);
     expect(result.qualified).toHaveLength(1);
     expect(result.inspectedCount).toBe(2);
@@ -468,6 +473,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     expect(result.qualified).toHaveLength(0);
     expect(result.sourceFailures).toEqual([{
       source: "usda_branded", reason: "Product source search was unavailable.",
+      kind: "unavailable", stage: "search",
     }]);
   });
   test("bad identity cannot be made eligible even without hard requirements", async () => {
@@ -557,7 +563,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       .toEqual(["eligible", "needs_verification"]);
     expect(result.catalogMatches[0].verificationMessage)
       .toContain("not verification of the physical package");
-    expect(result.catalogMatches[0].recommendationStatus).toBe("profile_matched_pick");
+    expect(result.catalogMatches[0].recommendationStatus).toBe("review");
     expect(result.catalogMatches[1].verificationMessage)
       .toContain("missing ingredients and nutrition");
     expect(result.catalogMatches[1].recommendationStatus).toBe("review");
@@ -589,7 +595,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     });
     expect(reads).toBe(2);
     expect(result.catalogMatches[0].evidenceStatus).toBe("eligible");
-    expect(interpret).toHaveBeenCalledTimes(1);
+    expect(interpret).not.toHaveBeenCalled();
   });
   test("Development presents distinct brands before same-brand flavors, without approving hard rules", async () => {
     const fresh = new Date().toISOString();
@@ -618,7 +624,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       .toEqual(["Peanut Butter & Co.", "Pic's", "Smucker's"]);
     expect(result.catalogMatches[0].name).toBe("Unsweetened Peanut Butter");
     expect(result.catalogMatches.every(({ evidenceStatus, recommendationStatus, needsProfileReview, policyUnresolved, profileInsight }) =>
-      evidenceStatus === "needs_verification" && recommendationStatus === "profile_matched_pick" &&
+      evidenceStatus === "needs_verification" && recommendationStatus === "review" &&
       !needsProfileReview && policyUnresolved &&
       profileInsight?.includes("check the current label"))).toBe(true);
     expect(result.unresolved).not.toContain("dietary_identity:low_carb");
@@ -642,7 +648,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       })]),
     });
     expect(result.profileUsed).toContain("Weight-loss goal");
-    expect(result.catalogMatches[0].profileInsight).toContain("your weight-loss goal");
+    expect(result.catalogMatches[0].profileInsight).toContain("not an allergen or product-policy clearance");
   });
   test("Development treats low-carb as day-level fit, not a hard packaged-product ban", async () => {
     const result = await findProductDevelopment("owner", "peanut butter", {
@@ -670,7 +676,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     ["rice", ["Brown rice", "White rice", "Rice"], [76, 79, 78]],
     ["milk", ["Milk, vitamin D", "Soybeans, water", "Oats, water"], [5, 3, 6]],
     ["spaghetti sauce", ["Tomatoes, olive oil", "Tomatoes, garlic", "Tomatoes, salt"], [7, 9, 6]],
-  ])("Development %s search gives three qualified profile-matched comparisons without changing evidence verdict",
+  ])("Development %s search gives three sourced comparisons without claiming unknown profile compatibility",
     async (query, ingredients, carbs) => {
       const fresh = new Date().toISOString();
       const products = ingredients.map((statement, index) => record({
@@ -697,12 +703,12 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       ]);
       for (const match of result.catalogMatches) {
         expect(match).toMatchObject({
-          evidenceStatus: "needs_verification", recommendationStatus: "profile_matched_pick",
+          evidenceStatus: "needs_verification", recommendationStatus: "review",
           needsProfileReview: false, policyUnresolved: true,
         });
-        expect(match.profileInsight).toContain("your low-carb pattern");
+        expect(match.profileInsight).toContain("Serving and today's meals still determine low-carb fit");
         expect(match.profileInsight).toContain("check the current label");
-        expect(match.verificationMessage).toContain("not verification of the physical package");
+        expect(match.verificationMessage).toContain("Product eligibility is not cleared");
       }
     });
   test("clinical policy gaps and missing ingredients stay review cases, even when nutrition is present", async () => {
@@ -817,11 +823,11 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     expect(result.catalogMatches).toHaveLength(1);
     expect(result.catalogMatches[0]).toMatchObject({
       name: "Wheat pasta", evidenceStatus: "needs_verification",
-      recommendationStatus: "profile_matched_pick", needsProfileReview: false, policyUnresolved: true,
+      recommendationStatus: "review", needsProfileReview: false, policyUnresolved: true,
     });
     expect(result.unresolved).not.toContain("dietary_identity:low_carb");
     expect(result.unresolved).toContain("explicit_avoidance:shellfish");
-    expect(result.catalogMatches[0].profileInsight).toContain("For your low-carb pattern");
+    expect(result.catalogMatches[0].profileInsight).toContain("Serving and today's meals still determine low-carb fit");
     expect(result.catalogMatches[0].profileInsight).toContain("check the current label");
     expect(interpret).not.toHaveBeenCalled();
   });
@@ -860,7 +866,9 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       }] }),
     })) as unknown as typeof fetch;
     const provider = createUsdaBrandedAdapter(fetcher);
-    const page = await provider.search(INTENT, null, 8);
+    const page = await provider.search({ ...INTENT, searchCategories: [
+      { category: "oat milk", preservesPurpose: true, adaptationReasonRequirementIds: [] },
+    ] }, null, 8);
     const normalized = normalizeProductEvidence(await provider.read(page.references[0]));
     expect(normalized.identity).toMatchObject({
       barcode: "1234567890123", servingDescription: "1 cup · 240 ml",
@@ -881,7 +889,9 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       ] }),
     })) as unknown as typeof fetch;
     const provider = createUsdaBrandedAdapter(fetcher);
-    const page = await provider.search(INTENT, null, 8);
+    const page = await provider.search({ ...INTENT, searchCategories: [
+      { category: "oat milk", preservesPurpose: true, adaptationReasonRequirementIds: [] },
+    ] }, null, 8);
     expect(page.references.map((item) => item.sourceRecordId)).toEqual(["2"]);
   });
   test("exact USDA detail and same-GTIN OFF evidence keep independent provenance", async () => {
@@ -1075,7 +1085,7 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
       expect.objectContaining({
         name: "White Long Grain Rice", source: "Open Food Facts",
          barcode: "0859278003066", evidenceStatus: "needs_verification",
-         recommendationStatus: "profile_matched_pick",
+         recommendationStatus: "review",
         ingredients: "Rice",
         nutrition: [expect.objectContaining({ source: "open_food_facts" })],
         research: [
@@ -1097,5 +1107,133 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     });
     expect(result.catalogMatches).toHaveLength(0);
     expect(result.catalogSearchAvailable).toBe(true);
+  });
+});
+
+describe("Product discovery diagnostic safeguards", () => {
+  test("collector bounds events and isolates snapshots", () => {
+    const collector = createProductDiscoveryDiagnosticCollector(1);
+    collector.record({ provider: "usda_branded", reason: "candidate_retrieved", candidateOrdinal: 1, sourceRecordId: "123456" });
+    collector.record({ provider: "usda_branded", reason: "candidate_qualified" });
+    const snapshot = collector.snapshot();
+    expect(snapshot.events).toHaveLength(1);
+    expect(snapshot.dropped).toBe(1);
+    snapshot.events[0].sourceRecordId = "changed";
+    expect(collector.snapshot().events[0].sourceRecordId).toBe("123456");
+  });
+  test("collector excludes unapproved catalog identifiers", () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    collector.record({ provider: "usda_branded", reason: "candidate_retrieved", sourceRecordId: "private-record" });
+    collector.record({ provider: "unknown", reason: "candidate_retrieved", sourceRecordId: "123456" });
+    expect(collector.snapshot().events.every(event => event.sourceRecordId === undefined)).toBe(true);
+  });
+  test("diagnostics require explicit non-deployed Development opt-in", () => {
+    const enabled = { NODE_ENV: "development", MPM_PRODUCT_DISCOVERY_DIAGNOSTICS: "1" };
+    expect(productDiscoveryDiagnosticsEnabled(enabled)).toBe(true);
+    expect(productDiscoveryDiagnosticsEnabled({ NODE_ENV: "development" })).toBe(false);
+    expect(productDiscoveryDiagnosticsEnabled({ ...enabled, NODE_ENV: "production" })).toBe(false);
+    expect(productDiscoveryDiagnosticsEnabled({ ...enabled, NODE_ENV: "test" })).toBe(false);
+    expect(productDiscoveryDiagnosticsEnabled({ ...enabled, REPLIT_DEPLOYMENT: "1" })).toBe(false);
+  });
+});
+
+
+describe("Product discovery diagnostic behavior", () => {
+  test("diagnostics preserve discovery results and provider request counts", async () => {
+    const provider = adapter([record({ sourceRecordId: "123456" })]);
+    const search = jest.spyOn(provider, "search");
+    const read = jest.spyOn(provider, "read");
+    const baseline = await discovery({ adapter: provider });
+    const searchCount = search.mock.calls.length;
+    const readCount = read.mock.calls.length;
+    search.mockClear();
+    read.mockClear();
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const traced = await discovery({ adapter: provider, diagnosticSink: collector.record });
+    expect(traced).toEqual(baseline);
+    expect(search).toHaveBeenCalledTimes(searchCount);
+    expect(read).toHaveBeenCalledTimes(readCount);
+    expect(collector.snapshot().events).toContainEqual({ provider: "usda_branded", reason: "candidate_retrieved", candidateOrdinal: 1, sourceRecordId: "123456" });
+  });
+  test("a failing diagnostic sink cannot interrupt discovery", async () => {
+    const baseline = await discovery();
+    const traced = await discovery({ diagnosticSink: () => { throw new Error("diagnostic failure"); } });
+    expect(traced).toEqual(baseline);
+  });
+});
+
+
+describe("Product discovery diagnostic accuracy", () => {
+  test("failed record retrieval is correlated once and discovery continues", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const provider = adapter([record({ sourceRecordId: "123456" }), record({ sourceRecordId: "654321" })]);
+    const originalRead = provider.read;
+    provider.read = async reference => {
+      if (reference.sourceRecordId === "123456") throw new Error("private failure detail");
+      return originalRead(reference);
+    };
+    const result = await discovery({ adapter: provider, diagnosticSink: collector.record });
+    const events = collector.snapshot().events;
+    expect(events.filter(event => event.reason === "candidate_read_failed")).toEqual([{ provider: "usda_branded", reason: "candidate_read_failed", candidateOrdinal: 1, sourceRecordId: "123456" }]);
+    expect(events).toContainEqual({ provider: "usda_branded", reason: "candidate_qualified", candidateOrdinal: 2 });
+    expect(JSON.stringify(events)).not.toContain("private failure detail");
+    expect(result.qualified).toHaveLength(1);
+  });
+  test("provider search failure is not reported as natural exhaustion", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const provider = adapter([]);
+    provider.search = async () => { throw new Error("catalog unavailable"); };
+    await discovery({ adapter: provider, diagnosticSink: collector.record });
+    expect(collector.snapshot().events.map(event => event.reason)).toEqual(["provider_started", "provider_search_failed"]);
+  });
+  test("policy rejection is distinguished from qualification", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const result = await discovery({ authority: sources({ avoided: ["milk"] }), registry: AVOID_REVIEW, assessor: assessor("conflict"), diagnosticSink: collector.record });
+    expect(result.rejectedCount).toBe(1);
+    expect(collector.snapshot().events).toContainEqual({ provider: "usda_branded", reason: "policy_rejected", candidateOrdinal: 1 });
+    expect(collector.snapshot().events.some(event => event.reason === "candidate_qualified")).toBe(false);
+  });
+});
+
+
+describe("Product discovery diagnostic termination", () => {
+  test("target reached on the final candidate is reported", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    await discovery({ diagnosticSink: collector.record });
+    expect(collector.snapshot().events.filter(event => event.reason === "target_reached")).toHaveLength(1);
+  });
+  test("candidate budget exhaustion is reported exactly once", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    await discovery({ records: [record({ sourceRecordId: "1", observedAt: null }), record({ sourceRecordId: "2", observedAt: null })], maxCandidates: 1, diagnosticSink: collector.record });
+    expect(collector.snapshot().events.filter(event => event.reason === "candidate_budget_exhausted")).toHaveLength(1);
+  });
+  test("page budget exhaustion is distinguished from candidate exhaustion", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    await discovery({ adapter: adapter([record({ sourceRecordId: "1", observedAt: null }), record({ sourceRecordId: "2" })], 1), maxPages: 1, diagnosticSink: collector.record });
+    const reasons = collector.snapshot().events.map(event => event.reason);
+    expect(reasons.filter(reason => reason === "page_budget_exhausted")).toHaveLength(1);
+    expect(reasons).not.toContain("candidate_budget_exhausted");
+    expect(reasons).not.toContain("provider_exhausted");
+  });
+});
+
+
+describe("Product discovery diagnostic cross-provider", () => {
+  test("target completion is reported once across multiple providers", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    const first = adapter([record({ sourceRecordId: "123456" })]);
+    const second: ProductEvidenceAdapter = { ...adapter([]), source: "open_food_facts" };
+    const secondSearch = jest.spyOn(second, "search");
+    const result = await discoverProductCandidates({ subject: SUBJECT, intent: INTENT, sources: sources(), registry: EMPTY_REVIEW, adapters: [first, second], evaluatedAt: NOW, maxCandidates: 4, maxPages: 4, targetCount: 1, diagnosticSink: collector.record });
+    expect(result.qualified).toHaveLength(1);
+    expect(secondSearch).not.toHaveBeenCalled();
+    expect(collector.snapshot().events.filter(event => event.reason === "target_reached")).toEqual([{ provider: "usda_branded", reason: "target_reached" }]);
+  });
+  test("natural exhaustion on the final allowed page is not a budget interruption", async () => {
+    const collector = createProductDiscoveryDiagnosticCollector();
+    await discovery({ records: [record({ observedAt: null })], maxPages: 1, diagnosticSink: collector.record });
+    const reasons = collector.snapshot().events.map(event => event.reason);
+    expect(reasons).toContain("provider_exhausted");
+    expect(reasons).not.toContain("page_budget_exhausted");
   });
 });

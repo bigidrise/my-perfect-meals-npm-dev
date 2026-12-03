@@ -245,11 +245,14 @@ export async function getActiveNutritionContext(
   // ── 4. Map builder → guidance ──────────────────────────────────────────────
   const guidance: BuilderGuidance = {
     ...((builder && BUILDER_GUIDANCE_MAP[builder]) ?? DEFAULT_GUIDANCE),
-    ...(envelope.personalAntiInflammatorySupport ? { inflammationFocus: true } : {}),
+    ...((envelope.antiInflammatoryAuthorityActive ?? envelope.personalAntiInflammatorySupport) ? { inflammationFocus: true } : {}),
   };
 
   // ── 5. Build additive builder block ───────────────────────────────────────
-  const builderBlock = buildBuilderPromptBlock(builder, guidance);
+  const builderBlock = buildBuilderPromptBlock(builder, {
+    ...guidance,
+    inflammationFocus: guidance.inflammationFocus && envelope.antiInflammatoryAuthorityActive !== true,
+  });
 
   // ── 6. Assemble combined block ─────────────────────────────────────────────
   const combinedBlock = [protocolBlock, builderBlock].filter(Boolean).join("\n\n");

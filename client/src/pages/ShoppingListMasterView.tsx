@@ -1063,7 +1063,7 @@ export default function ShoppingListMasterView() {
                         data-wt="msl-item-checkoff"
                         onClick={() => handleToggleConsolidated((item as ConsolidatedItem).allIds, item.isChecked)}
                         aria-pressed={item.isChecked || false}
-                        aria-label={item.isChecked ? `Mark ${item.name} as not purchased` : `Mark ${item.name} as purchased`}
+                        aria-label={item.isChecked ? t("Mark {{ingredient}} as not purchased", { ingredient: item.name }) : t("Mark {{ingredient}} as purchased", { ingredient: item.name })}
                         size="sm"
                         className={`shopping-item-check shopping-list-control-target h-8 w-8 p-0 flex-shrink-0 transition-all ${
                           item.isChecked
@@ -1094,7 +1094,7 @@ export default function ShoppingListMasterView() {
                               }}
                               className="shopping-item-name-input flex-1 bg-black/30 border-white/30 text-white h-8"
                               autoFocus
-                              aria-label={`Ingredient name for ${item.name}`}
+                              aria-label={t("Ingredient name for {{ingredient}}", { ingredient: item.name })}
                             />
                             <div className="shopping-item-edit-amounts">
                               <Input
@@ -1110,7 +1110,7 @@ export default function ShoppingListMasterView() {
                                 }}
                                 className="shopping-item-edit-quantity w-16 bg-black/30 border-white/30 text-white h-8"
                                 placeholder={t("Qty")}
-                                aria-label={`Quantity for ${item.name}`}
+                                aria-label={t("Quantity for {{ingredient}}", { ingredient: item.name })}
                                 data-testid={`input-qty-${item.id}`}
                               />
                               <Input
@@ -1125,7 +1125,7 @@ export default function ShoppingListMasterView() {
                                 }}
                                 className="shopping-item-edit-unit w-20 bg-black/30 border-white/30 text-white h-8"
                                 placeholder={t("Unit")}
-                                aria-label={`Unit for ${item.name}`}
+                                aria-label={t("Unit for {{ingredient}}", { ingredient: item.name })}
                                 data-testid={`input-unit-${item.id}`}
                               />
                             </div>
@@ -1134,7 +1134,7 @@ export default function ShoppingListMasterView() {
                             size="sm"
                             variant="ghost"
                             onClick={() => setEditingId(null)}
-                            aria-label={`Finish editing ${item.name}`}
+                            aria-label={t("Finish editing {{ingredient}}", { ingredient: item.name })}
                             className="shopping-item-edit-save shopping-list-control-target text-white hover:bg-white/10"
                           >
                             <Check className="h-4 w-4" />
@@ -1162,7 +1162,7 @@ export default function ShoppingListMasterView() {
                               size="sm"
                               variant="ghost"
                               onClick={() => setEditingId(item.id)}
-                              aria-label={`Edit ${item.name}`}
+                              aria-label={t("Edit {{ingredient}}", { ingredient: item.name })}
                               title={t("Edit item")}
                               className="shopping-list-control-target text-white hover:bg-white/10"
                               data-testid={`button-edit-${item.id}`}
@@ -1224,7 +1224,7 @@ export default function ShoppingListMasterView() {
                               <Button
                                 onClick={() => handleToggleConsolidated((item as ConsolidatedItem).allIds, item.isChecked)}
                                 aria-pressed={item.isChecked || false}
-                                aria-label={`Mark ${item.name} as not purchased`}
+                                aria-label={t("Mark {{ingredient}} as not purchased", { ingredient: item.name })}
                                 size="sm"
                                 className="shopping-item-check shopping-list-control-target h-8 w-8 p-0 flex-shrink-0 bg-gradient-to-r from-orange-500 to-orange-600 text-white border-orange-400/50"
                                 data-testid={`checkbox-purchased-${item.id}`}

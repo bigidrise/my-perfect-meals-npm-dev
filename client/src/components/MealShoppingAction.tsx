@@ -8,6 +8,10 @@ import { useLocation } from "wouter";
 import { sendSavedMealToShopping } from "@/lib/savedMealShopping";
 import { shoppingMetadataEnabled } from "@/lib/shoppingMetadataGate";
 import { useToast } from "@/hooks/use-toast";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import GroceryCoachShoppingQuantityReview from "@/components/shopping/GroceryCoachShoppingQuantityReview";
+import { applyGroceryCoachShoppingQuantities, groceryCoachQuantityIssues } from "@/lib/groceryCoachShoppingQuantities";
+import type { ShoppingSelection } from "@shared/mealShoppingSelection";
 
 export default function MealShoppingAction({ recipe, source, options, addAndView = false }: {
   recipe: any; source: string;
@@ -15,6 +19,7 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
   addAndView?: boolean;
 }) {
   const transfer = useMealShopping();
+  const { t } = useConsumerCopy();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [saving, setSaving] = useState(false);
@@ -22,7 +27,15 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
   const lock = useRef(false);
   const savedSignature = useRef("");
   const canonical = canonicalShoppingRecipe(recipe, options?.recipeYield);
-  const { selection, reason } = selectionForRecipe(canonical, source, options);
+  const reviewKey = stableShoppingJson([shoppingAccount(), source, canonical]);
+  const [reviewOpenKey, setReviewOpenKey] = useState("");
+  const [reviewed, setReviewed] = useState<{ key: string; recipe: any } | null>(null);
+  const shoppingRecipe = reviewed?.key === reviewKey ? reviewed.recipe : canonical;
+  const { selection, reason } = selectionForRecipe(shoppingRecipe, source, { ...options, asListed: addAndView });
+  const issues = source === "grocery-coach" && addAndView && reason ===
+    "Review ingredient names and quantities; unknown/to-taste amounts cannot be transferred."
+    ? groceryCoachQuantityIssues(shoppingRecipe) : [];
+  const canReview = issues.length > 0;
   const signature = stableShoppingJson(selection);
   const lastSent = useRef("");
   const lastResultCurrent = lastSent.current === signature;
@@ -33,24 +46,28 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
   const label = pending ? "Saving…" : update ? "Update Shopping"
     : addAndView && savedSignature.current === signature ? "Added"
     : lastResultCurrent && transfer.result?.committed ? "Added" : "Shopping";
-  async function onShopping() {
-    if (!selection || !available || lock.current) return;
-    lastSent.current = signature;
-    if (!addAndView) { void transfer.send([selection], update); return; }
+  async function onShopping(confirmedSelection?: ShoppingSelection) {
+    if (!available || lock.current) return;
+    if (!confirmedSelection && canReview) { setReviewOpenKey(reviewKey); return; }
+    const toSend = confirmedSelection || selection;
+    if (!toSend) return;
+    const sentSignature = stableShoppingJson(toSend);
+    lastSent.current = sentSignature;
+    if (!addAndView) { void transfer.send([toSend], update); return; }
     lock.current = true; setSaving(true); setError("");
     try {
       let alreadyAdded = false;
       if (transfer.available) {
-        const response = await transfer.send([selection], update);
+        const response = await transfer.send([toSend], update);
         if (!response?.committed) return;
       } else {
-        alreadyAdded = (await sendSavedMealToShopping(selection, shoppingMetadataEnabled)).alreadyAdded;
+        alreadyAdded = (await sendSavedMealToShopping(toSend, shoppingMetadataEnabled)).alreadyAdded;
       }
-      savedSignature.current = signature;
-      toast({ title: alreadyAdded ? "Already on Shopping List" : "Saved to Shopping List",
-        description: alreadyAdded ? `${selection.recipeName} is already included; quantities were not added again.`
-          : `${selection.recipeName} ingredients were added.` });
-      setLocation("/shopping-list-v2?from=saved-meals");
+      savedSignature.current = sentSignature;
+      toast({ title: t(alreadyAdded ? "Already on Shopping List" : "Saved to Shopping List"),
+        description: alreadyAdded ? t("{{recipe}} is already included; quantities were not added again.", { recipe: toSend.recipeName })
+          : t("{{recipe}} ingredients were added.", { recipe: toSend.recipeName }) });
+      setLocation(source === "CreateDishPage" ? "/shopping-list-v2" : "/shopping-list-v2?from=saved-meals");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Shopping was not saved. Please try again.");
     } finally {
@@ -58,15 +75,30 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
     }
   }
   return <div data-meal-action="shopping" className="min-w-0">
-    <Button type="button" className="w-full min-h-[44px]" disabled={pending || !available || !selection || addAndView && savedSignature.current === signature}
-      aria-label={`${label}: ${recipe?.name || recipe?.recipeName || recipe?.title || "recipe"}`}
-      title={reason || availabilityReason}
-      onClick={onShopping}>
-      <ShoppingCart className="h-4 w-4 mr-1 shrink-0" />{label}
+    <Button type="button" className="w-full min-h-[44px]" disabled={pending || !available || !selection && !canReview || addAndView && savedSignature.current === signature}
+      aria-label={`${t(label)}: ${recipe?.name || recipe?.recipeName || recipe?.title || t("recipe")}`}
+      title={reason || availabilityReason ? t(reason || availabilityReason!) : undefined}
+      onClick={() => { void onShopping(); }}>
+      <ShoppingCart className="h-4 w-4 mr-1 shrink-0" />{t(label)}
     </Button>
     {(reason || error || !available && transfer.checked && availabilityReason || lastResultCurrent && transfer.message) &&
-      <p role="status" className="mt-1 text-xs text-white/70 break-words">
-        {reason || error || !available && availabilityReason || (lastResultCurrent ? transfer.message : "")}
+      <p role="status" className="mt-2 text-sm text-gray-300 break-words">
+        {t(error || (canReview ? "Review ingredient amounts for Shopping." : reason)
+          || !available && availabilityReason || (lastResultCurrent ? transfer.message : "") || "")}
       </p>}
+    {canReview && reviewOpenKey === reviewKey && <GroceryCoachShoppingQuantityReview
+      key={reviewKey} issues={issues} onCancel={() => setReviewOpenKey("")}
+      onConfirm={answers => {
+        try {
+          const corrected = applyGroceryCoachShoppingQuantities(shoppingRecipe, answers);
+          const result = selectionForRecipe(corrected, source, { ...options, asListed: addAndView });
+          if (!result.selection) throw new Error(result.reason);
+          setReviewed({ key: reviewKey, recipe: corrected });
+          setReviewOpenKey("");
+          void onShopping(result.selection);
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : "Review ingredient amounts for Shopping.");
+        }
+      }} />}
   </div>;
 }

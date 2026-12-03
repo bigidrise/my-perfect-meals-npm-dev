@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
@@ -48,6 +49,7 @@ function getLessonStatus(progress: Record<string, { status: string; score: numbe
 
 
 export default function PlatformMasteryDashboard() {
+  const { t: translateHeading } = useHeadingCopy();
   const [location, setLocation] = useLocation();
   const { user } = useAuth();
   const [status, setStatus] = useState<AcademyStatus | null>(null);
@@ -136,7 +138,7 @@ export default function PlatformMasteryDashboard() {
           <AcademyBackButton onClick={() => setLocation("/academy")} label="Academy" />
           <div className="flex-1 min-w-0">
             <h1 className="text-base font-bold text-white truncate">
-              Platform Mastery
+              {translateHeading("Platform Mastery")}
             </h1>
             <p className="text-xs text-white/45">
               {isCertTrack ? "Certification Mode" : "Learning Mode"}
@@ -386,7 +388,7 @@ export default function PlatformMasteryDashboard() {
               </button>
               <div>
                 <h2 className="text-base font-bold text-white">
-                  Before Your Certificate Is Issued
+                  {translateHeading("Before Your Certificate Is Issued")}
                 </h2>
                 <p className="text-xs text-white/50 mt-1 leading-relaxed">
                   Enter your full name exactly as you want it to appear on your certificate.

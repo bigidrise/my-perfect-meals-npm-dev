@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -154,6 +155,7 @@ interface OrganizationAffiliateSummary {
 const DEFAULT_BUSINESS_NAME = "My Business Team";
 
 export default function BusinessDashboard() {
+  const { t: translateHeading } = useHeadingCopy();
   const { user, refreshUser } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -757,7 +759,7 @@ export default function BusinessDashboard() {
         {checkoutState === "needs_attention" && fromCheckout && checkoutSessionId ? (
           <div className="max-w-sm space-y-4">
             <AlertTriangle className="w-10 h-10 text-orange-400 mx-auto" />
-            <h2 className="text-white text-lg font-bold">Payment needs verification</h2>
+            <h2 className="text-white text-lg font-bold">{translateHeading("Payment needs verification")}</h2>
             <p className="text-white/70 text-sm">
               {checkoutError || "Your payment may have succeeded, but we could not verify your organization yet. Do not pay again. Keep this page open or return to this link and retry."}
             </p>
@@ -793,7 +795,7 @@ export default function BusinessDashboard() {
       <div className="min-h-screen bg-gradient-to-br from-black/80 via-orange-900/60 to-black/80 flex items-center justify-center p-4">
         <Card className="w-full max-w-md bg-black/70 border border-orange-500/30 text-white p-5 space-y-4">
           <div>
-            <h1 className="text-xl font-bold">Select your workspace</h1>
+            <h1 className="text-xl font-bold">{translateHeading("Select your workspace")}</h1>
             <p className="text-white/60 text-sm mt-1">
               Choose the Organization and Location you want to manage.
             </p>
@@ -879,7 +881,7 @@ export default function BusinessDashboard() {
           {/* Path to working with clients */}
           <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-3">
             <h3 className="text-white font-bold text-base">
-              Your Path to Working with Clients
+              {translateHeading("Your Path to Working with Clients")}
             </h3>
             <p className="text-white/70 text-sm leading-relaxed">
               Now that you're officially part of the team, your first step is to complete the{" "}
@@ -1045,7 +1047,7 @@ export default function BusinessDashboard() {
             <Building2 className="w-8 h-8 text-orange-400" />
           </div>
           <div>
-            <h2 className="text-white text-xl font-bold mb-2">Commercial Access Required</h2>
+            <h2 className="text-white text-xl font-bold mb-2">{translateHeading("Commercial Access Required")}</h2>
             <p className="text-white/60 text-sm leading-relaxed">
               This organization's 30-day Business pilot has ended. Its organization, locations, memberships, and data are preserved.
             </p>
@@ -1071,7 +1073,7 @@ export default function BusinessDashboard() {
             <Building2 className="w-8 h-8 text-orange-400" />
           </div>
           <div>
-            <h2 className="text-white text-xl font-bold mb-2">Organization Account Approved</h2>
+            <h2 className="text-white text-xl font-bold mb-2">{translateHeading("Organization Account Approved")}</h2>
             <p className="text-white/60 text-sm leading-relaxed mb-1">
               Your organization has been set up. Complete your subscription to activate client and team management.
             </p>
@@ -1108,7 +1110,7 @@ export default function BusinessDashboard() {
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-orange-600/20 border border-orange-500/20 mb-4">
               <Crown className="w-8 h-8 text-orange-400" />
             </div>
-            <h1 className="text-white text-2xl font-bold">Welcome to Your Organization</h1>
+            <h1 className="text-white text-2xl font-bold">{translateHeading("Welcome to Your Organization")}</h1>
             <p className="text-white/60 text-sm mt-2">
               Your Organization plan is active. Let's get set up.
             </p>
@@ -1235,7 +1237,7 @@ export default function BusinessDashboard() {
             <div className="bg-gradient-to-br from-orange-600/15 via-orange-600/8 to-transparent border border-orange-500/25 rounded-2xl p-4">
               <div className="flex items-start justify-between mb-3">
                 <div>
-                  <h2 className="text-white font-bold text-sm">Launch Your Organization</h2>
+                  <h2 className="text-white font-bold text-sm">{translateHeading("Launch Your Organization")}</h2>
                   <p className="text-white/50 text-xs mt-0.5">Complete these steps to get running</p>
                 </div>
                 <button

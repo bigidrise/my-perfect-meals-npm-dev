@@ -1,3 +1,6 @@
+import { MealSafetyHeading } from "@/components/MealSafetyHeading";
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
@@ -155,9 +158,11 @@ const BEVERAGE_TOUR_STEPS: TourStep[] = [
 ];
 
 export default function BeverageCreator() {
+  const { t: translateHeading } = useHeadingCopy();
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
-  usePageTitle("Beverage Creator");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Beverage Creator", { defaultValue: "Beverage Creator" }));
   const { toast } = useToast();
   const { t: tc } = useTranslation("common");
   const { t: measurementCopy } = useConsumerCopy();
@@ -624,7 +629,7 @@ export default function BeverageCreator() {
         >
           <div className="px-4 pb-3 flex items-center gap-2 flex-nowrap overflow-hidden">
             <h1 className="text-lg font-bold text-white truncate min-w-0">
-              Beverage Creator
+              {translateHeading("Beverage Creator")}
             </h1>
 
             <div className="flex-grow" />
@@ -876,9 +881,7 @@ export default function BeverageCreator() {
               />
 
               <div className="mb-4 py-2 px-3 bg-black/30 rounded-lg border border-white/10 space-y-2">
-                <span className="text-xs text-white/60 block mb-2">
-                  Meal Safety
-                </span>
+                <MealSafetyHeading />
                 <SafetyGuardToggle
                   safetyEnabled={safetyEnabled}
                   onSafetyChange={handleSafetyOverride}
@@ -1120,7 +1123,7 @@ export default function BeverageCreator() {
                           align="start"
                         />
                         <h3 className="font-semibold text-white">
-                          Medical Safety
+                          {translateHeading("Medical Safety")}
                         </h3>
                       </div>
                       {generatedBeverage.alphaGalBadge && (
@@ -1141,7 +1144,7 @@ export default function BeverageCreator() {
                   {generatedBeverage.ingredients?.length > 0 && (
                     <div className="mb-4">
                       <h4 className="font-semibold mb-2 text-white">
-                        Ingredients:
+                        {translateHeading("Ingredients:")}
                       </h4>
                       <ul className="text-sm text-white/80 space-y-1">
                         {generatedBeverage.ingredients.map(
@@ -1162,7 +1165,7 @@ export default function BeverageCreator() {
                     const visibleSteps = instructionsExpanded ? steps : steps.slice(0, 3);
                     return (
                       <div className="mb-4">
-                        <h4 className="font-semibold mb-2 text-white">Instructions:</h4>
+                        <h4 className="font-semibold mb-2 text-white">{translateHeading("Instructions:")}</h4>
                         <div className="space-y-2">
                           {visibleSteps.map((step, index) => (
                             <div key={index}

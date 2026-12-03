@@ -1,3 +1,4 @@
+import { getLibraryEducation } from "./libraryEducation";
 import type OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
@@ -13,7 +14,7 @@ import { fallbackQuality, selectRejectedConversation, HANDOFF_RECOVERY, CONVERSA
 import { navigationPermissionQuestion, screenIndependentConversation, screenOrdinaryConversation, screenConversationalContinuation,
   type ReplyScreenReason } from "./conciergeReplyScreening";
 import { buildSafetyResponse } from "./safety";
-import { getLanguageInstruction } from "../../utils/languageInstruction";
+import { getLanguageInstruction, resolveRequestLanguagePreference } from "../../utils/languageInstruction";
 import { CreatorRequestEvidenceSchema, groundedCreatorRequest } from "./creatorRequest";
 import { COACH_DESTINATIONS, mentionsCoachDestination, type CoachDestinationId } from "../../../shared/coaching/navigation";
 import { CORNER_UNSUPPORTED_FEATURES } from "./capabilityRegistry";
@@ -145,7 +146,11 @@ export async function runConciergeConversation(params: {
   knowledgeAccess?: ChefKnowledgeAccess;
   featureScreenContext?: FeatureScreenContext;
   requestId?: string;
-}): Promise<CoachResponse> {
+}, recoveryAttempt = false): Promise<CoachResponse> {
+  const responseLanguage = resolveRequestLanguagePreference(params.preferredLanguage);
+  const localized = (english: string, spanish: string) =>
+    responseLanguage === "es" ? spanish : english;
+
   // Normally enforced by the owner-scoped loader; recheck timestamped offers
   // before using them, including callers that bypass the engine in tests.
   if (params.pendingRecommendation?.offeredAt &&
@@ -238,7 +243,7 @@ export async function runConciergeConversation(params: {
         // visible opening permission without its validated structured state.
         selectedField = "retry";
         diagnostic("offer_rejected_without_pending_state");
-        response = envelope(HANDOFF_RECOVERY);
+        response = envelope(localized(HANDOFF_RECOVERY, "No pude completar la respuesta ni confirmar qué función abrir. No se ha abierto nada. Intenta realizar tu solicitud de nuevo."));
       }
     }
     if (foodCompatibilityRequired) {
@@ -280,6 +285,7 @@ export async function runConciergeConversation(params: {
           platformInstructions,
           NAVIGATION_CONTINUITY_INSTRUCTIONS,
           foodInstructions,
+          recoveryAttempt ? "CORRECTIVE RESPONSE: Answer the original member request naturally. The previous response failed conversational validation. Provide a useful standalone answer or ask one relevant clarification question. Do not request permission to open, use or navigate to a feature. Do not invent consent, destinations or decisions. For ordinary conversation use navigationIntent=none, responsePurpose=answer or clarify, and conciergeDecision=null. Preserve all clinical safety and food compatibility requirements. Respond in the member's preferred language." : "",
         ].filter(Boolean).join("\n") },
         { role: "user", content: JSON.stringify({
           authorizedNutritionContext: params.context.coachingContextBlock ?? params.context,
@@ -289,6 +295,7 @@ export async function runConciergeConversation(params: {
             : { source: "verified_feature_intelligence", explanationOnly: true,
               features: intelligenceKnowledge.map(({ id, name, description, workflows, limitations }) =>
                 ({ id, name, description, workflows, limitations })) },
+          appLibraryEducation: getLibraryEducation(),
           unsupportedFeatures: CORNER_UNSUPPORTED_FEATURES,
           earlierConversation: params.rollingContext,
           pendingRecommendation: params.pendingRecommendation ?? null,
@@ -330,7 +337,7 @@ export async function runConciergeConversation(params: {
         triggered: true, class: turn.careDisposition === "emergency" ? "emergency" : "escalate",
         reason: "concierge_care_escalation",
         suggestedResponse: careText,
-      }) as CoachResponse);
+      }, responseLanguage) as CoachResponse);
     }
     if (developmentDiagnostics) {
       // Reject only complete generic closing sentences. Preserve all useful
@@ -345,6 +352,24 @@ export async function runConciergeConversation(params: {
       }
       if (rejectedClosings) console.info(`[ChefConcierge] quality_closings_rejected=${rejectedClosings}${correlation}`);
     }
+    if (recoveryAttempt) {
+      const inspected = inspectConversationPurpose(turn);
+      if (!inspected.valid ||
+        !["answer", "clarify"].includes(String(turn.responsePurpose)) ||
+        turn.navigationIntent !== "none" ||
+        turn.conciergeDecision != null) {
+        throw new DecisionFailure("purpose_conflict");
+      }
+
+      const message = conversationalContinuation(turn.message);
+      if (!message || fallbackQuality(message) !== "useful") {
+        throw new DecisionFailure("unusable_conversational_response");
+      }
+
+      selectedField = "message";
+      diagnostic("corrective_attempt_succeeded");
+      return finish(envelope(message));
+    }
     // Whole named requests bind reviewed UI records AFTER model/input care gates.
     // Educational and ordinary food/clinical questions never become consent.
     const diabeticExplanation = verifiedDiabeticBuilderExplanation(params.userMessage);
@@ -356,18 +381,24 @@ export async function runConciergeConversation(params: {
     if (questionDestination && params.tools.some(tool => tool.id === questionDestination)) {
       if (developmentDiagnostics) {
         selectedField = "verified_destination_directions";
-        return finish(envelope(verifiedFeatureDirections(questionDestination)));
+        return finish(envelope(verifiedFeatureDirections(questionDestination, responseLanguage)));
       }
       selectedField = "verified_destination_offer";
-      const response = envelope(verifiedNavigationOffer(questionDestination));
+      const response = envelope(verifiedNavigationOffer(questionDestination, responseLanguage));
       response.presentation!.navigation = {
         state: "recommendation_pending", destinationId: questionDestination,
         goal: navigationGoal(questionDestination), offeredAt: new Date().toISOString(),
       };
       return finish(response);
     }
+    const contextualRecommendation =
+      params.history.at(-1)?.role === "assistant" &&
+      turn.navigationIntent === "recommendation" &&
+      turn.responsePurpose === "feature_only_offer";
+
     const namedRequest = explicitNavigationRequest(params.userMessage) ??
-      (developmentDiagnostics ? namedFeatureSelection(params.userMessage) : undefined);
+      (developmentDiagnostics && !contextualRecommendation
+        ? namedFeatureSelection(params.userMessage) : undefined);
     const boundNamedRequest = namedRequest && params.tools.some(tool => tool.id === namedRequest)
       ? namedRequest : undefined;
     if (process.env.NODE_ENV === "development" && !boundNamedRequest && !namedRequest) {
@@ -391,8 +422,8 @@ export async function runConciergeConversation(params: {
         const restoreAction = pendingNavigationIsFresh(recovery.offeredAt) &&
           recovery.state !== "recommendation_pending";
         const response = restoreAction
-          ? envelope(verifiedNavigationText(recovery.destinationId), recovery.destinationId)
-          : envelope(`${renewExpired ? "That earlier confirmation window has expired. " : ""}${verifiedNavigationOffer(recovery.destinationId)}`);
+          ? envelope(verifiedNavigationText(recovery.destinationId, true, responseLanguage), recovery.destinationId)
+          : envelope(`${renewExpired ? localized("That earlier confirmation window has expired. ", "El plazo de confirmación anterior ha caducado. ") : ""}${verifiedNavigationOffer(recovery.destinationId, responseLanguage)}`);
         response.presentation!.navigation = restoreAction ? recovery : {
           ...recovery, state: "recommendation_pending",
           offeredAt: pendingNavigationIsFresh(recovery.offeredAt) ? recovery.offeredAt : new Date().toISOString(),
@@ -404,7 +435,7 @@ export async function runConciergeConversation(params: {
       if (complaint) {
         // No valid matching context: don't guess from a complaint or search prose.
         selectedField = "unresolved_handoff_recovery";
-        return finish(envelope("I couldn't complete that handoff. Which feature would you like to open?"));
+        return finish(envelope(localized("I couldn't complete that handoff. Which feature would you like to open?", "No pude completar la navegación. ¿Qué función deseas abrir?")));
       }
     }
     const acceptedStoredOffer = !namedRequest && params.pendingRecommendation &&
@@ -419,7 +450,7 @@ export async function runConciergeConversation(params: {
       turn.memberNeed = "navigation";
       turn.responsePurpose = "handoff";
       const includeSteps = !/\b(?:skip|without|no)\b[^.!?]{0,30}\binstructions\b/iu.test(params.userMessage);
-      turn.handoffMessage = verifiedNavigationText(destinationId, includeSteps);
+      turn.handoffMessage = verifiedNavigationText(destinationId, includeSteps, responseLanguage);
     }
     // A business starting-point offer grants no administrator permissions.
     const proposedBusiness = ConciergeDecisionSchema.safeParse(turn.conciergeDecision);
@@ -433,34 +464,15 @@ export async function runConciergeConversation(params: {
       turn.memberNeed = "feature_help";
       turn.responsePurpose = "feature_only_offer";
       turn.navigationIntent = "recommendation";
-      turn.message = verifiedNavigationOffer(businessDestination);
+      turn.message = verifiedNavigationOffer(businessDestination, responseLanguage);
     }
     // The input emergency gate runs first in the engine, and model-detected
     // care above still wins. Do not add calls or let a closing phrase hide care.
     if (developmentPurpose && isUnambiguousChefClosing(params.userMessage)) {
       selectedField = "closing_acknowledgement";
-      return finish(envelope(chefClosingAcknowledgement(params.preferredLanguage)));
+      return finish(envelope(chefClosingAcknowledgement(responseLanguage)));
     }
     stage = "decision";
-    if (developmentDiagnostics && !boundNamedRequest && !acceptedStoredOffer &&
-      turn.memberNeed === "feature_help" &&
-      (inspectConversationPurpose(turn).valid ||
-        (turn.navigationIntent === "none" && ["answer", "clarify"].includes(String(turn.responsePurpose))))) {
-      const proposed = ConciergeDecisionSchema.safeParse(turn.conciergeDecision);
-      const verified = proposed.success && proposed.data.mode === "food_assistance"
-        ? validateConciergeGoal(proposed.data, params.tools, memberMessages, { completeMissingDestination: true })
-        : undefined;
-      if (verified?.destinationId && verified.goal &&
-        ["prepare", "use_ingredients"].includes(verified.goal.activity) &&
-        (!turn.message || independentConversation(turn.message, verified.destinationId))) {
-        // A clear food-workflow need warrants practical entry directions, not
-        // a sales pitch, permission loop, pending offer or automatic open card.
-        // Suitability still comes from the existing structured goal/access gate.
-        selectedField = "verified_destination_directions";
-        diagnostic("workflow_directions");
-        return finish(envelope(verifiedFeatureDirections(verified.destinationId)));
-      }
-    }
     if (developmentDiagnostics && !boundNamedRequest && !acceptedStoredOffer &&
       turn.navigationIntent === "none" &&
       ["answer", "clarify"].includes(String(turn.responsePurpose)) &&
@@ -505,7 +517,7 @@ export async function runConciergeConversation(params: {
           text?.replace(/\b(?:can't|cannot)\s+open\b/gi, "cannot access")) ? text ?? undefined : undefined);
         diagnostic("no_navigation", "missing_pending_recommendation");
         if (!continuation) selectedField = "retry";
-        return finish(envelope(continuation ?? MISSING_PENDING_RECOVERY));
+        return finish(envelope(continuation ?? localized(MISSING_PENDING_RECOVERY, "No tengo una función seleccionada para abrir. Indica qué función deseas abrir.")));
       }
       if (developmentPurpose) screening = {
         message: screenOrdinaryConversation(turn.message).reason,
@@ -604,7 +616,7 @@ export async function runConciergeConversation(params: {
       // A paragraph break alone must not replace a natural, brief explanation
       // plus permission question with location-only boilerplate.
       const shorten = conciseOffer && offerTooLong;
-      let candidates = shorten ? [verifiedNavigationOffer(destinationId)] : developmentPurpose ? [turn.message] :
+      let candidates = shorten ? [verifiedNavigationOffer(destinationId, responseLanguage)] : developmentPurpose ? [turn.message] :
         [turn.recommendationMessage, turn.message, turn.conversationMessage];
       // Repair wording only after purpose, goal, destination and tool eligibility
       // validation. Never infer a destination from prose, repair unsafe text,
@@ -617,21 +629,38 @@ export async function runConciergeConversation(params: {
         const empty = !turn.message || fallbackQuality(turn.message) === "empty_closing";
         if (explanation || empty) {
           candidates = [explanation
-            ? `${explanation}\n\n${verifiedNavigationOffer(destinationId)}`
-            : verifiedNavigationOffer(destinationId)];
+            ? `${explanation}\n\n${verifiedNavigationOffer(destinationId, responseLanguage)}`
+            : verifiedNavigationOffer(destinationId, responseLanguage)];
         }
+      }
+      // Recover only an unambiguous, generic permission question.
+      // The destination has already passed goal and availability validation.
+      const genericPermission = turn.message?.trim();
+      if (turn.responsePurpose === "feature_only_offer" &&
+        turn.navigationIntent === "recommendation" &&
+        genericPermission &&
+        /^(?:Would you like me to open (?:that|this) feature|Would you like to go there|¿Quieres que abra (?:esa|esta) función|¿Quieres ir allí)\s*[?？]$/iu.test(genericPermission) &&
+        independentConversation(genericPermission, destinationId)) {
+        candidates = [verifiedNavigationOffer(destinationId, responseLanguage)];
       }
       const recommendation = candidates
         .map((text, index) => ({ text: independentConversation(text, destinationId), dedicated: index === 0 }))
         .find(({ text, dedicated }) => {
           if (!text || !/[?？؟]/u.test(text) ||
-            (!dedicated && !mentionsCoachDestination(text, destinationId, process.env.NODE_ENV))) return false;
+            !mentionsCoachDestination(text, destinationId, process.env.NODE_ENV)) return false;
           // Only an explicit future permission QUESTION may say "take you
           // there"; a claim, transfer, URL or opening instruction still fails.
           const wording = developmentPurpose ? text.replace(
             /\b((?:want me to|would you like me to|shall I|should I|may I)\s+)take you there(?=\s*[?？؟])/gi,
             "$1continue") : text;
-          return !!conversationalContinuation(wording.replace(/\b(?:open|use)\b/gi, ""), true);
+          const screenedWording = responseLanguage === "es"
+            ? wording.replace(
+                /¿\s*(?:quieres|deseas|te gustaría|prefieres|quisieras)\s+(?:que (?:abra|te lleve)|abrir|usar|ir a|ir allí|acceder a)(?:\s+[^¿?!.;\n]+)?\s*\?/giu,
+                question => navigationPermissionQuestion(question)
+                  ? "¿Quieres continuar?"
+                  : question)
+            : wording;
+          return !!conversationalContinuation(screenedWording.replace(/\b(?:open|use)\b/gi, ""), true);
         });
       if (!recommendation) {
         // The canonical answer can stand without an offer. Never append or
@@ -667,7 +696,7 @@ export async function runConciergeConversation(params: {
     // Consent and readiness have already been validated. Entry directions are
     // reviewed UI facts, not model-authored workflow instructions.
     const handoff = verifiedNavigationText(destinationId,
-      !/\b(?:skip|without|no)\b[^.!?]{0,30}\binstructions\b/iu.test(params.userMessage));
+      !/\b(?:skip|without|no)\b[^.!?]{0,30}\binstructions\b/iu.test(params.userMessage), responseLanguage);
     if (!handoff) return rejectAction("missing_handoff_wording", !!confirmed);
     const completed = !!destinationId && !parsedDecision.data.destinationId;
     if (completed && !reviewedHandoff &&
@@ -701,12 +730,33 @@ export async function runConciergeConversation(params: {
       typeof error.status === "number" && error.status >= 400 && error.status <= 599 ? error.status : undefined;
     console.warn(`[ChefConcierge] decision_outcome=${outcome} failure_stage=${stage}${status ? ` provider_status=${status}` : ""}${correlation}`);
     if (developmentPurpose) { selectedField = "retry"; diagnostic("response_rejected", error instanceof DecisionFailure ? error.reason : undefined); }
+    if (!recoveryAttempt &&
+      error instanceof DecisionFailure &&
+      stage === "decision" &&
+      !params.pendingRecommendation &&
+      !params.navigationContext &&
+      (
+        (
+          error.reason === "unusable_conversational_response" &&
+          contract?.navigationIntent === "none" &&
+          !contract.decisionPresent &&
+          screening?.message === "permission_question"
+        ) ||
+        (
+          error.reason === "goal_not_ready" &&
+          contract?.navigationIntent === "recommendation" &&
+          contract.decisionPresent
+        )
+      )) {
+      diagnostic("corrective_attempt_started", error.reason);
+      return runConciergeConversation(params, true);
+    }
     const response = envelope(developmentPurpose && error instanceof DecisionFailure
       ? !params.pendingRecommendation && contract?.navigationIntent === "confirmed"
-        ? MISSING_PENDING_RECOVERY
+        ? localized(MISSING_PENDING_RECOVERY, "No tengo una función seleccionada para abrir. Indica qué función deseas abrir.")
         : contract?.navigationIntent === "none" && !contract.decisionPresent
-          ? CONVERSATION_RECOVERY : HANDOFF_RECOVERY
-      : "I couldn't complete that response. Please try your request again.");
+          ? localized(CONVERSATION_RECOVERY, "No pude completar la respuesta. No se ha abierto nada. Intenta realizar tu solicitud de nuevo.") : localized(HANDOFF_RECOVERY, "No pude completar la respuesta ni confirmar qué función abrir. No se ha abierto nada. Intenta realizar tu solicitud de nuevo.")
+      : localized("I couldn't complete that response. Please try your request again.", "No pude completar la respuesta. Intenta realizar tu solicitud de nuevo."));
     if (retainPendingOnFailure && error instanceof DecisionFailure &&
       ["missing_handoff_wording", "purpose_missing", "purpose_invalid"].includes(error.reason) &&
       params.pendingRecommendation && params.pendingRecommendation.state === "recommendation_pending") {

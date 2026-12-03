@@ -2,7 +2,7 @@ jest.mock("../db", () => ({
   db: { execute: jest.fn(() => { throw new Error("Unexpected database access"); }) },
 }));
 import { runConciergeConversation } from "../services/coaching/conciergeConversation";
-import { verifiedNavigationText } from "../../shared/coaching/navigationGuidance";
+import { verifiedNavigationText } from "../services/coaching/verifiedNavigation";
 import { fallbackQuality, selectRejectedConversation, HANDOFF_RECOVERY, MISSING_PENDING_RECOVERY } from "../services/coaching/conciergeFallback";
 import { inspectConversationPurpose } from "../services/coaching/conversationPurpose";
 import type { PendingRecommendation } from "../services/coaching/conciergeNavigationState";
@@ -116,8 +116,7 @@ describe("Development rejected-response reliability", () => {
     noAction(result);
   });
   it("preserves valid pending recommendation and its first accepted handoff", async () => {
-    // Previously saved valid offers remain confirmable; simple workflow
-    // directions no longer create new pending offers.
+    // Previously saved valid offers remain confirmable across environments.
     process.env.NODE_ENV = "production";
     const first = await reply({ responsePurpose: "feature_only_offer", navigationIntent: "recommendation" });
     process.env.NODE_ENV = "development";
@@ -128,7 +127,7 @@ describe("Development rejected-response reliability", () => {
       memberNeed: "navigation", responsePurpose: "handoff", navigationIntent: "confirmed",
       conciergeDecision: null, handoffMessage: text, message: text, conversationMessage: null,
     }, { pending: first.result.presentation?.navigation, userMessage: "YES" });
-    expect(result.presentation?.message).toBe(verifiedNavigationText("dessert_creator"));
+    expect(result.presentation?.message).toBe(verifiedNavigationText("dessert_creator", true));
     expect(result.presentation?.navigation?.state).toBe("navigation_confirmed");
     expect(result.todayPlan.items).toEqual([expect.objectContaining({ kind: "use_feature", destinationId: "dessert_creator" })]);
   });

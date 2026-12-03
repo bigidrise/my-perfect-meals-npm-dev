@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
@@ -81,7 +82,8 @@ export default function CompanionMealGenerator() {
   const [citationsOpen, setCitationsOpen] = useState(false);
   const [protocolOpen, setProtocolOpen] = useState(false);
 
-  usePageTitle("Meal Generator");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Meal Generator"));
 
   useEffect(() => {
     document.title = "Meal Generator | My Perfect Meals";

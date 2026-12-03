@@ -18,6 +18,7 @@ import { buildHumanFoodPromptBlock } from "../services/humanFoodContext/buildHum
 import { validateHumanFoodResult } from "../services/humanFoodContext/validateHumanFoodResult";
 import { findProductDevelopment, ProductSubjectContextUnavailableError } from "../services/productDiscovery/findProductDevelopment";
 import { canonicalShoppingIngredient } from "../../shared/shoppingProductSelection";
+import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 import { GROCERY_COACH_CARB_PROMPT, groceryCoachCarbBreakdown, groceryCoachPerServingMacros } from "@shared/groceryCoachCarbs";
 import { repairGroceryCoachCarbs } from "../services/groceryCoachCarbRepair";
 import { groceryCoachGLP1Issue, groceryCoachGLP1IssueMessage } from "../services/groceryCoachGLP1Verification";
@@ -313,6 +314,7 @@ COACHING RULES:
 - MOST IMPORTANT: If the user mentions ingredients they already bought or have at home, BUILD THE MEAL AROUND THOSE INGREDIENTS. They are the anchor. Only add to the shopping list what is genuinely missing to complete the dish. Never suggest a meal that ignores or sidelines what the user says they already have. Exception: if using a stated ingredient would violate a safety, allergy, clinical, dietary, or protocol constraint, explain the conflict clearly and offer the closest safe alternative — do not silently swap it out.
 - Recommend ONE specific, confident meal (may have 2-3 components, e.g., protein + starch + vegetable).
 - The shopping list must be practical and grocery-store ready — include realistic quantities with units (e.g., "2 lbs", "1 bunch", "1 can"). Do NOT list ingredients the user said they already have — they already own those.
+- Every ingredient in BOTH shoppingList and ownedIngredients must have a positive numeric quantity string (decimals or fractions) and a separate explicit unit. This is the amount needed for the full recipe for the selected people, not the total package or pantry amount. Include measured amounts for herbs, seasonings and garnishes too: never use "to taste", "as needed", "some", a range, or a blank quantity. Ownership changes what must be bought, not whether the recipe needs a measurable cooking amount. Preserve all clinical, allergy and dietary restrictions.
 - CRITICAL — ownedIngredients vs shoppingList: ownedIngredients MUST ONLY contain ingredients the user EXPLICITLY said they already have. Explicit ownership includes both formal and informal phrasing — e.g., "I have salmon at home", "I already bought sweet potatoes", "Got some chicken", "There's salmon in my fridge", "I picked up rice earlier", "Found some broccoli at home", "I grabbed quinoa yesterday", "There's ground beef in my freezer". Any phrasing that indicates the user currently possesses or has already acquired the ingredient counts as an explicit ownership claim. Do NOT infer ownership from the meal name, meal description, or any other context. If the user asked for "salmon with collard greens" but did NOT say they have those items, salmon and collard greens belong in shoppingList — they need to buy them. Every ingredient required to cook the recommended meal that the user did not explicitly claim to already own MUST appear in shoppingList with a quantity, unit, and category.
 - The reasoning bullets must directly reference THIS user's conditions, goals, allergies, or macros — not generic health claims.
 - Never include ingredients the user is allergic to or avoids.
@@ -722,11 +724,10 @@ router.post("/product-advisor", async (req, res) => {
       return res.status(400).json({ error: "ingredients array is required" });
     }
 
-    // Shopping Product Options is released in every runtime. The unrelated
-    // generic Find a Product tab keeps its existing Development-only behavior.
+    // Approved catalog discovery is shared across preview and deployed runtimes.
     // Original ingredient validation and all evidence checks remain mandatory.
     if (req.body.mode === "find_product" &&
-        (process.env.NODE_ENV === "development" || req.body.shoppingIngredient !== undefined)) {
+        (approvedProductDiscoveryEnabled() || req.body.shoppingIngredient !== undefined)) {
       if (ingredients.length !== 1 || typeof ingredients[0] !== "string" ||
           !ingredients[0].trim() || ingredients[0].trim().length > 80) {
         return res.status(400).json({ error: "Enter one product category (up to 80 characters)." });

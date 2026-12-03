@@ -6,6 +6,7 @@
  * onboarding resource. Never add unreviewed advice or machine identifiers.
  */
 import { startupPhraseTranslations } from "@shared/consumerStartupCopy";
+import { productBenefitSpanish } from "./productBenefitCopy";
 import { approvedConsumerOnboardingSpanish } from "./approvedConsumerOnboarding";
 import { foodWorkflowSpanish } from "./foodWorkflowCopy";
 import { consumerFeatureSpanish } from "./consumerFeatureCopy";
@@ -13,6 +14,7 @@ import { consumerDailyDisplaySpanish } from "./consumerDailyDisplayCopy";
 import { approvedTrainingExplanationSpanish } from "./approvedTrainingExplanations";
 
 export const consumerSpanish: Record<string, string> = {
+  ...productBenefitSpanish,
   ...approvedTrainingExplanationSpanish,
   ...consumerDailyDisplaySpanish,
   ...consumerFeatureSpanish,

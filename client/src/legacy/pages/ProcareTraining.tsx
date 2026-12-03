@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -406,7 +407,8 @@ function saveProgress(p: LessonProgress) {
 type View = "overview" | "lesson";
 
 export default function ProcareTraining() {
-  usePageTitle("ProCare Training");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("ProCare Training"));
   const [, setLocation] = useLocation();
   const { refreshUser } = useAuth();
 

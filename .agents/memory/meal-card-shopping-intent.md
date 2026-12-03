@@ -119,3 +119,18 @@ compatible measurement dimensions; mL of vegetables are not grams without
 food-specific density evidence. Do not infer fixed package minimums for
 variable-weight fish. Preserve exact requirements alongside labelled purchase
 estimates. Never silently delete historical additions to make totals look right.
+
+Recipe Maker's selected people count must remain the recipe yield on its card,
+in Favorites, and in Shopping. Ingredients represent the complete requested
+recipe, not a single portion waiting to be multiplied again. Favorites Shopping
+must not ask the member to re-enter that count.
+
+**Why:** The founder rejected the added yield-entry controls beneath disabled
+Shopping and explicitly required a three-person selection to produce and shop
+the ingredients for three servings.
+
+**How to apply:** Preserve authoritative yield and distinguish recipe-total
+nutrition from per-serving nutrition throughout saving and restoration. For a
+historical recipe with unknown yield, shopping its listed amounts unchanged is
+different from asserting that it serves one person. Never manufacture yield,
+scale unknown portions, or rewrite historical recipes to make Shopping work.

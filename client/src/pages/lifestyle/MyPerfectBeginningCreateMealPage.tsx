@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect } from "react";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
@@ -1630,7 +1631,8 @@ interface MultiChildMeta {
 }
 export default function MyPerfectBeginningCreateMealPage() {
   const [, setLocation] = useLocation();
-  usePageTitle("Create a Meal");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Create a Meal"));
   const { toast } = useToast();
 
   // Form state

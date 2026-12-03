@@ -1801,7 +1801,7 @@ export default function DashboardNew() {
                  <div className="flex items-center gap-4">
                    <div className="rounded-xl border border-violet-300/40 bg-violet-400/20 p-3"><Heart className="h-6 w-6 text-violet-200" /></div>
                    <div className="min-w-0 flex-1">
-                     <h2 className="text-base font-semibold text-white">My Perfect Menu</h2>
+                     <h2 className="text-base font-semibold text-white">{t("My Perfect Menu")}</h2>
                      <p className="mt-1 text-xs font-semibold text-violet-200">{t("Essential and above")}</p>
                      <p className="mt-1 text-sm font-semibold text-violet-100">{t("Need help building your meal plan?")}</p>
                      <p className="mt-1 text-xs leading-relaxed text-white/55">{t("Not sure what you want to eat? Get 3 personalized ideas for breakfast, lunch, dinner, or a snack. Choose what sounds good, and we’ll help you turn it into a meal and add it to your plan.")}</p>

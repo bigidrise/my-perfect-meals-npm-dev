@@ -18,8 +18,8 @@ describe("Shopping product presentation", () => {
   it("removes Keep generic while retaining Clear choice and Cancel", () => {
     expect(picker).not.toContain(">Keep generic</Button>");
     expect(picker).toContain('onClick={() => void commit(null)}');
-    expect(picker).toContain(">Clear choice</Button>");
-    expect(picker).toContain(">Cancel</Button>");
+    expect(picker).toContain('>{t("Clear choice")}</Button>');
+    expect(picker).toContain('>{t("Cancel")}</Button>');
   });
 
   it("provides bright borders and text over dark backgrounds for the row controls", () => {

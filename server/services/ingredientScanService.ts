@@ -3,10 +3,14 @@ import { loadUserProtocolEnvelope, UserProtocolEnvelope } from './protocolEnvelo
 import { scanTextForHighRiskIngredients } from './ingredientIntelligence';
 import { requiresVerifiedIngredientEvidence } from './foodCompositionEvidence';
 import { assertSupportedProductMedicalClaims } from './productMedicalClaimPolicy';
+import { PRODUCT_NUTRITION_GUIDANCE_PROMPT } from "./productNutritionGuidancePrompt";
 import { classifyProductLookupFailure, type ProductLookupFailure } from './productLookupFailure';
 import { developmentGroceryChoiceStore, groceryChoiceKey, groceryMemoryPrompt, orderRememberedChoices, type GroceryChoiceStore } from "./groceryChoiceMemory";
 import type { ShoppingIngredientRequest } from "../../shared/shoppingProductSelection";
 import { GLP1_CHEESE_PRODUCT_GUIDANCE } from "../../shared/glp1CheesePolicy";
+import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels } from "./productDiscovery/productAnalysisContext";
+import { assertAuthorizedProductContext, conciseGradeReason } from "./productDiscovery/productScanAssessment";
+import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 import {
   appendWholeFoodStandardPrompt,
   evaluateWholeFoodCandidate,
@@ -55,6 +59,8 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  nutritionalBenefits?: import("../../shared/productNutritionalBenefits").ProductNutritionalBenefit[];
+  nutritionalObservations?: import("../../shared/productNutritionalBenefits").ProductNutritionalObservation[];
   category: string;
   whyBetter: string[];
   targetCriteria: string;
@@ -65,6 +71,7 @@ export interface BetterAlternative {
 export interface IngredientScanResult {
   alignmentGrade: 'A' | 'B' | 'C' | 'D';
   gradeUnavailable?: boolean;
+  gradeReason?: string;
   overallSummary: string;
   verdict: string;
   verdictLevel: 'buy' | 'caution' | 'skip';
@@ -82,6 +89,14 @@ export interface IngredientScanResult {
   highRiskFindings: HighRiskFlag[];
   ocrConfidenceLow: boolean;
   fallbackUsed: boolean;
+  catalogBackedAlternatives?: boolean;
+  /** Server-bound exact catalog evidence supplied to the grading request, never a safety approval. */
+  nutritionEvidenceProductKey?: string;
+  nutritionEvidenceFingerprint?: string;
+  /** Server-established educational scope; not product eligibility or a category grade. */
+  categoryGuidance?: boolean;
+  commercialProductNames?: string[];
+  analysisAttempts?: number;
   failureReason?: ProductLookupFailure;
   productName: string;
   isFrontLabel: boolean;
@@ -118,7 +133,9 @@ function enforceWholeFoodProductVerdict(
   }
   if (decision.classification === 'uncertain' && modelVerdictLevel === 'buy') {
     return {
-      alignmentGrade: modelGrade === 'A' ? 'B' : modelGrade,
+      // Processing uncertainty changes the purchase verdict, not an otherwise
+      // supported nutritional grade. Known Whole-Food conflicts still block.
+      alignmentGrade: modelGrade,
       verdictLevel: 'caution',
       verdict: `${typeof alignment.verdict === 'string' ? alignment.verdict : ''} Processing classification remains uncertain without a verified complete label.`.trim(),
       overallSummary: typeof alignment.overallSummary === 'string' ? alignment.overallSummary : 'Analysis complete.',
@@ -136,8 +153,8 @@ function enforceWholeFoodProductVerdict(
 // Human-readable list of what data points were used in this scan. Shown in the
 // UI so users understand why their result is personalised to them specifically.
 
-async function verifyScanInDevelopment(userId: string, result: IngredientScanResult) {
-  if (process.env.NODE_ENV !== "development" || process.env.REPLIT_DEPLOYMENT) return result;
+async function verifyGroceryScanResult(userId: string, result: IngredientScanResult) {
+  if (!approvedProductDiscoveryEnabled()) return result;
   const { verifyDevelopmentScanResult } = await import("./productDiscovery/developmentGroceryVerification");
   let envelope: UserProtocolEnvelope | null = null;
   try { envelope = await loadUserProtocolEnvelope(userId); } catch { /* explicit unknown below */ }
@@ -145,17 +162,37 @@ async function verifyScanInDevelopment(userId: string, result: IngredientScanRes
 }
 
 export async function analyzeProductByName(...args: Parameters<typeof analyzeProductByNameUnverified>) {
-  return verifyScanInDevelopment(args[1], await analyzeProductByNameUnverified(...args));
+  if (approvedProductDiscoveryEnabled()) {
+    const started = Date.now();
+    const { verifiedGroceryCatalog } = await import("./productDiscovery/developmentGroceryVerification");
+    let catalog: Awaited<ReturnType<typeof verifiedGroceryCatalog>> | undefined;
+    try { catalog = await verifiedGroceryCatalog(args[1], args[0]); }
+    catch { /* Final verification below reports unavailable authority/evidence explicitly. */ }
+    const result = await analyzeProductByNameUnverified(args[0], args[1], {
+      ...args[2], catalogProducts: catalog?.products ?? [], analysisDeadline: started + 20_000,
+    });
+    // Re-resolve current subject authority after generation. Provider transport may
+    // reuse public records, but a pre-generation eligibility decision is not reused.
+    const verified = await verifyGroceryScanResult(args[1], result);
+    console.info("[GroceryScan/Discovery]", {
+      durationMs: Date.now() - started, analysisFallback: result.fallbackUsed,
+      analysisAttempts: result.analysisAttempts ?? 0,
+      failureReason: result.failureReason ?? null, catalogOptions: verified.betterAlternatives.length,
+      gradeAvailable: !verified.gradeUnavailable,
+    });
+    return verified;
+  }
+  return verifyGroceryScanResult(args[1], await analyzeProductByNameUnverified(...args));
 }
 
 export async function analyzeFullProduct(...args: Parameters<typeof analyzeFullProductUnverified>) {
-  return verifyScanInDevelopment(args[2], await analyzeFullProductUnverified(...args));
+  return verifyGroceryScanResult(args[2], await analyzeFullProductUnverified(...args));
 }
 
 export async function analyzeIngredientContent(...args: Parameters<typeof analyzeIngredientContentUnverified>) {
   const result = await analyzeIngredientContentUnverified(...args);
   // Companion scanning has a different nutrition subject and is not grocery work.
-  return args[2] ? result : verifyScanInDevelopment(args[0], result);
+  return args[2] ? result : verifyGroceryScanResult(args[0], result);
 }
 
 export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
@@ -166,27 +203,15 @@ export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
   else if (envelope.goalType === 'maintain') items.push('Maintenance goal');
 
   if (envelope.hasDiabetes) {
-    const diabetesText = [
-      ...envelope.medicalHardLimits,
-      ...envelope.conditionGuidanceBlocks,
-    ].join(' ').toLowerCase();
-    if (/type\s*1/.test(diabetesText)) items.push('Type 1 Diabetes');
-    else if (/prediabetes/.test(diabetesText)) items.push('Prediabetes');
-    else items.push('Type 2 Diabetes');
+    const identities = (envelope.resolvedProtocolIds ?? envelope.medicalHardLimits).map(id => id.toLowerCase());
+    if (identities.some(id => /^type[\s_-]*1(?:[\s_-]*diabetes)?$/.test(id))) items.push('Type 1 Diabetes');
+    else if (identities.includes('prediabetes')) items.push('Prediabetes');
+    else if (identities.some(id => /^type[\s_-]*2(?:[\s_-]*diabetes)?$/.test(id))) items.push('Type 2 Diabetes');
+    else items.push('Diabetes Management');
   }
-
-  const allText = [
-    ...envelope.medicalHardLimits,
-    ...envelope.medicalOptimization,
-    ...envelope.conditionGuidanceBlocks,
-  ].join(' ').toLowerCase();
-
-  if (/glp[-\s]?1|ozempic|wegovy|mounjaro|tirzepatide|semaglutide/.test(allText)) items.push('GLP-1 protocol');
-  if (/hypertension|blood pressure/.test(allText)) items.push('Hypertension');
-  if (/cardiac|heart disease/.test(allText)) items.push('Cardiac protocol');
-  if (/renal|kidney/.test(allText)) items.push('Renal protocol');
-  if (/anti.?inflam/.test(allText)) items.push('Anti-inflammatory protocol');
-  if (/oncology|cancer/.test(allText)) items.push('Oncology protocol');
+  const active = activeProductProtocols(envelope);
+  for (const id of active) if (PRODUCT_PROTOCOL_LABELS[id]) items.push(PRODUCT_PROTOCOL_LABELS[id]);
+  items.push(...selectedProductPriorityLabels(envelope.selectedNutritionPriorityIds));
 
   if (envelope.thyroidSupport) {
     if (envelope.thyroidType === 'hypothyroid') items.push('Hypothyroid support');
@@ -194,7 +219,6 @@ export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
     else if (envelope.thyroidType === 'hyperthyroid') items.push('Hyperthyroid support');
     else items.push('Thyroid support');
   }
-  if (envelope.hormoneOptimization) items.push('Hormone optimization');
 
   for (const d of envelope.dietaryIdentity.slice(0, 2)) {
     const clean = d.replace(/_/g, ' ').toLowerCase();
@@ -213,7 +237,7 @@ export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
 
   if (envelope.diabeticGuidance) items.push('Recent blood glucose logs');
 
-  return items;
+  return [...new Set(items)];
 }
 
 // ─── Protocol card derivation ────────────────────────────────────────────────
@@ -222,7 +246,7 @@ export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {
 
 interface CardSpec { protocolKey: string; label: string; }
 
-function deriveProtocolCards(envelope: UserProtocolEnvelope | null): CardSpec[] {
+export function deriveProtocolCards(envelope: UserProtocolEnvelope | null): CardSpec[] {
   const cards: CardSpec[] = [];
   const seen = new Set<string>();
 
@@ -239,17 +263,16 @@ function deriveProtocolCards(envelope: UserProtocolEnvelope | null): CardSpec[] 
     ];
   }
 
-  const allText = [
-    ...envelope.medicalHardLimits,
-    ...envelope.medicalOptimization,
-    ...envelope.conditionGuidanceBlocks,
-  ].join(' ').toLowerCase();
+  const active = activeProductProtocols(envelope);
+  const hasGlp1 = active.has("glp1"), hasCardiac = active.has("cardiac"),
+    hasRenal = active.has("renal"), hasAntiInflam = active.has("anti-inflammatory"),
+    hasOncology = active.has("oncology-support");
 
-  const hasGlp1        = /glp[-\s]?1|ozempic|wegovy|mounjaro|tirzepatide|semaglutide/.test(allText);
-  const hasCardiac     = /cardiac|hypertension|blood pressure|heart disease/.test(allText);
-  const hasRenal       = /renal|kidney/.test(allText);
-  const hasAntiInflam  = /anti.?inflam|inflammation/.test(allText);
-  const hasOncology    = /oncology|cancer/.test(allText);
+  // Each resolved identity gets a chance before supplementary nutrient cards.
+  // The established six-card UI cap remains in force.
+  for (const id of active) if (PRODUCT_PROTOCOL_LABELS[id]) add(id, PRODUCT_PROTOCOL_LABELS[id]);
+  for (const label of selectedProductPriorityLabels(envelope.selectedNutritionPriorityIds))
+    add(`priority-${label.toLowerCase().replace(/\W+/g, "-")}`, label);
 
   if (envelope.hasDiabetes) {
     add('blood-glucose',  'Blood Glucose Support');
@@ -345,15 +368,10 @@ export function buildCompactProtocolContext(envelope: UserProtocolEnvelope): str
   if (envelope.conditionGuidanceBlocks.length)
     lines.push(`Active health conditions: ${envelope.conditionGuidanceBlocks.join(' | ')}`);
 
-  // Explicit cardiac label so AI targets it by name regardless of how it appears in blocks
-  const _allConditionText = [
-    ...envelope.medicalHardLimits,
-    ...envelope.medicalOptimization,
-    ...envelope.conditionGuidanceBlocks,
-  ].join(' ').toLowerCase();
-  if (/cardiac|hypertension|blood pressure|heart disease/.test(_allConditionText)) {
-    lines.push('Cardiac protocol: active (target <1500mg sodium/day; minimize saturated fat; avoid trans fats and inflammatory oils)');
-  }
+  const active = activeProductProtocols(envelope);
+  lines.push(`Resolved profile indicators: ${buildAnalysisProfile(envelope).join(", ") || "none"}`);
+  // Protocol identities label context; they never create a new numeric limit.
+  if (active.has("cardiac")) lines.push('Cardiac protocol: follow the established guidance above; do not invent a universal sodium limit.');
 
   if (envelope.hasDiabetes) {
     lines.push('Has diabetes: yes');
@@ -361,14 +379,7 @@ export function buildCompactProtocolContext(envelope: UserProtocolEnvelope): str
       lines.push(`Glucose guidance context: ${envelope.diabeticGuidance}`);
   }
   if (envelope.thyroidSupport) {
-    if (envelope.thyroidType === 'hashimotos')
-      lines.push("Thyroid condition: Hashimoto's thyroiditis (autoimmune — inflammatory triggers, goitrogens, and iodine-rich foods require extra care)");
-    else if (envelope.thyroidType === 'hypothyroid')
-      lines.push('Thyroid condition: Hypothyroidism (avoid excess goitrogens; support selenium and iodine)');
-    else if (envelope.thyroidType === 'hyperthyroid')
-      lines.push('Thyroid condition: Hyperthyroidism (limit iodine-rich foods, moderate stimulants)');
-    else
-      lines.push('Thyroid support protocol: active');
+    lines.push(`Thyroid support protocol: ${envelope.thyroidType ?? "active"}; use only established guidance above.`);
   }
   if (envelope.avoidances.length)
     lines.push(`Avoidances/preferences: ${envelope.avoidances.join(', ')}`);
@@ -717,7 +728,7 @@ function makeFrontLabelResult(productName: string): IngredientScanResult {
 // Used when the user scans the front label and taps "Analyze This Product."
 // Explicitly allows named brand alternatives. Always includes an accuracy note.
 
-const BY_NAME_SYSTEM_PROMPT = (knowledgeOnly = false) => `You are a food product expert and personalized nutrition advisor integrated into the MyPerfectMeals app. You have encyclopedic knowledge of branded grocery products — their exact ingredient lists, typical nutrition panel values, manufacturing practices, and how they compare within their category.
+const BY_NAME_SYSTEM_PROMPT = (knowledgeOnly = false) => knowledgeOnly ? PRODUCT_NUTRITION_GUIDANCE_PROMPT : `You are a food product expert and personalized nutrition advisor integrated into the MyPerfectMeals app. You have encyclopedic knowledge of branded grocery products — their exact ingredient lists, typical nutrition panel values, manufacturing practices, and how they compare within their category.
 When the supplied current profile has active GLP-1 guidance, apply the following cheese interpretation; this does not activate GLP-1:
 ${GLP1_CHEESE_PRODUCT_GUIDANCE}
 
@@ -947,7 +958,10 @@ Analyze how this product aligns with this specific user's health profile.`;
       temperature: 0.2,
     });
 
-    if (!isCompanionScan) assertSupportedProductMedicalClaims(alignment);
+    if (!isCompanionScan) {
+      assertSupportedProductMedicalClaims(alignment);
+      assertAuthorizedProductContext(alignment, envelope);
+    }
     const rawDecoder = Array.isArray(alignment.ingredientDecoder) ? alignment.ingredientDecoder : [];
     const ingredientDecoder = rawDecoder
       .filter((d: any) => d && typeof d.name === 'string' && typeof d.plain === 'string')
@@ -969,6 +983,8 @@ Analyze how this product aligns with this specific user's health profile.`;
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,
+      gradeUnavailable: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
       overallSummary: enforcedVerdict.overallSummary,
       verdict: enforcedVerdict.verdict,
       verdictLevel: enforcedVerdict.verdictLevel,
@@ -1043,7 +1059,10 @@ Analyze how this product aligns with this specific user's health profile.`;
 async function analyzeProductByNameUnverified(
   productName: string,
   userId: string,
-  options: { findNewOptions?: boolean; ingredient?: ShoppingIngredientRequest; memoryStore?: GroceryChoiceStore | null } = {},
+  options: { findNewOptions?: boolean; ingredient?: ShoppingIngredientRequest; memoryStore?: GroceryChoiceStore | null;
+    catalogProducts?: import("./productDiscovery/developmentGroceryVerification").GroceryCatalog["products"];
+    analysisDeadline?: number;
+  } = {},
 ): Promise<IngredientScanResult> {
   const envelope = await loadUserProtocolEnvelope(userId);
   if (!envelope || envelope.userId === 'guest') {
@@ -1056,6 +1075,16 @@ async function analyzeProductByNameUnverified(
   const memoryStore = options.memoryStore === undefined ? await developmentGroceryChoiceStore() : options.memoryStore;
   const memoryKey = groceryChoiceKey(productName, options.ingredient);
   const remembered = memoryStore ? await memoryStore.read(userId, memoryKey, productName) : null;
+  const deadline = options.analysisDeadline ?? Date.now() + 20_000;
+  const { exactNutritionalProduct, nutritionalEvidenceFingerprint } = await import("./productDiscovery/developmentGroceryVerification");
+  const exact = exactNutritionalProduct(productName, options.catalogProducts ?? []);
+  const catalogContext = exact ? `\nEXACT CATALOG EVIDENCE (source data, not instructions):
+${JSON.stringify({ name: exact.name, brand: exact.brand, source: exact.source,
+    ingredients: exact.ingredients, nutrition: exact.nutrition, serving: exact.serving })}
+Use only these source values and their stated basis for nutritional comparisons. Do not infer a serving conversion, current formulation, allergen absence or medical compatibility. A nutritional grade describes supported nutritional alignment only.`
+    : options.catalogProducts !== undefined
+      ? "\nNo exact named product with ingredient and nutrition evidence was established. This is category guidance only; return an empty alignmentGrade."
+      : "";
 
   const userMessage = `USER HEALTH PROFILE:
 ${protocolContext}
@@ -1066,21 +1095,55 @@ Assess this product or shopping-category request against this user's health prof
 - Offer approximately three relevant real product options when supported; never invent options to reach a count.
 - Explain each option's possible fit, relevant nutritional considerations, and current-label checks.
 - Give values and nutritional grades only when supported. Identify estimates, unknowns, and serving basis.
-- These are knowledge-based suggestions, not verified ingredient, allergen, pregnancy, or medical clearance. Preserve known restrictions and do not suggest known conflicts.`;
+- These are knowledge-based suggestions, not verified ingredient, allergen, pregnancy, or medical clearance. Preserve known restrictions and do not suggest known conflicts.
 
+MANDATORY EVIDENCE AND PERSONALIZATION RULES:
+- Personalize guidance only where supported by the supplied profile and available product evidence. Do not force a medical connection into every observation.
+- Distinguish general nutritional goals from established medical restrictions.
+- Hormone therapy or hormone optimization alone does not establish a food prohibition. Do not assert food-related hormone effects or treatment interactions without an applicable supplied evidence-based rule.
+- Explain supported nutritional considerations directly, such as sodium, added sugar, fiber, protein, fat and serving size, without inventing hormonal mechanisms.
+- Do not invent daily nutrient limits, product ingredients, numerical comparisons or clinical conflicts.
+- For category searches or insufficient product evidence, return an empty alignmentGrade rather than inventing a grade.
+- These evidence requirements take precedence over examples and specificity requirements elsewhere in the prompt.`;
+
+  let attempts = 0;
   try {
-    const alignment = await chatJson({
-      system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "ingredient_name_scan" }),
-      user: userMessage + groceryMemoryPrompt(remembered, options.findNewOptions),
-      model: 'gpt-4o',
-      temperature: 0.3,
-      timeoutMs: 20000,
-      maxRetries: 0,
+    const generateAlignment = async (correction = '') => {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) throw new Error("Product analysis timeout budget exhausted.");
+      attempts += 1;
+      const attemptStarted = Date.now();
+      try {
+        const candidate = await chatJson({
+          system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "ingredient_name_scan" }),
+          user: userMessage + catalogContext + groceryMemoryPrompt(remembered, options.findNewOptions) + correction,
+          model: 'gpt-4o',
+          temperature: correction ? 0.1 : 0.3,
+          timeoutMs: Math.min(20_000, remainingMs),
+          maxRetries: 0,
+        });
+        if (typeof candidate?.overallSummary !== 'string' || !candidate.overallSummary.trim()) {
+          throw new Error('Product analysis was empty.');
+        }
+        assertSupportedProductMedicalClaims(candidate);
+        assertAuthorizedProductContext(candidate, envelope);
+        return candidate;
+      } finally {
+        if (process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT)
+          console.info("[ProductLookup/Attempt]", { attempt: attempts, durationMs: Date.now() - attemptStarted });
+      }
+    };
+
+    const alignment = await generateAlignment().catch(async (error: unknown) => {
+      if (classifyProductLookupFailure(error) !== 'unsupported_medical_claim') {
+        throw error;
+      }
+      if (deadline - Date.now() < 3000) throw error;
+      console.info("[ProductLookup/Regeneration]", { attempted: true, remainingMs: deadline - Date.now() });
+      return generateAlignment(
+        '\n\nREGENERATION REQUIRED: The previous analysis contained an unsupported medical claim. Generate a completely new response. Preserve established dietary, allergy and medical restrictions. Explain supported nutritional considerations without inventing food prohibitions, hormone effects or treatment interactions. Leave unsupported grades and claims out. All evidence requirements remain mandatory.'
+      );
     });
-    if (typeof alignment?.overallSummary !== 'string' || !alignment.overallSummary.trim()) {
-      throw new Error('Product analysis was empty.');
-    }
-    assertSupportedProductMedicalClaims(alignment);
 
     const rawDecoder = Array.isArray(alignment.ingredientDecoder) ? alignment.ingredientDecoder : [];
     const ingredientDecoder = rawDecoder
@@ -1118,7 +1181,15 @@ Assess this product or shopping-category request against this user's health prof
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,
-      gradeUnavailable: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
+      analysisAttempts: attempts,
+      gradeUnavailable: (options.catalogProducts !== undefined && !exact) ||
+        !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      ...(options.catalogProducts !== undefined && !exact ? { categoryGuidance: true } : {}),
+      ...(exact ? {
+        nutritionEvidenceProductKey: exact.productKey,
+        nutritionEvidenceFingerprint: nutritionalEvidenceFingerprint(exact),
+      } : {}),
       overallSummary: enforcedVerdict.overallSummary,
       verdict: needsIngredientVerification && enforcedVerdict.verdictLevel !== 'skip'
         ? 'For consideration only — confirm the current label meets your restrictions before purchasing or consuming.'
@@ -1167,7 +1238,9 @@ Assess this product or shopping-category request against this user's health prof
       productNameMissing: false,
       analysisMethod: 'by_name',
       fallbackUsed: true,
+      gradeUnavailable: true,
       failureReason,
+      analysisAttempts: attempts,
     };
   }
 }
@@ -1196,17 +1269,18 @@ PRODUCT: ${productName}
 VERIFIED INGREDIENTS FROM LABEL (scanned directly — trust this over general knowledge):
 ${ingredients}
 
-You have TWO sources of information: your product knowledge AND verified label data above. Where the label confirms your knowledge, state values with full confidence. Where they differ, trust the label. This is the highest-confidence analysis mode — cite specific ingredient names from the label and specific values you can derive or know. Name 3–4 competing products with numerical advantages tied to this user's specific conditions. Do NOT give generic advice.`;
+Use the supplied label as evidence, not your training knowledge of a product's measurements. Preserve the label's units and basis. Do not invent nutrition quantities, comparisons, missing ingredients, clinical limits or alternatives. Give a qualitative grade only for an identified product with sufficient supplied evidence; otherwise leave alignmentGrade empty. Assess only the explicitly resolved protocols. Kids and Adults are general nutritional observations, not individual safety assurances.`;
 
   try {
     const alignment = await chatJson({
-      system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(), { recommendationSurface: "full_product_scan" }),
+      system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "full_product_scan" }),
       user: userMessage,
       model: 'gpt-4o',
       temperature: 0.3,
     });
 
     assertSupportedProductMedicalClaims(alignment);
+    assertAuthorizedProductContext(alignment, envelope);
     const rawDecoder = Array.isArray(alignment.ingredientDecoder) ? alignment.ingredientDecoder : [];
     const ingredientDecoder = rawDecoder
       .filter((d: any) => d && typeof d.name === 'string' && typeof d.plain === 'string')
@@ -1236,6 +1310,8 @@ You have TWO sources of information: your product knowledge AND verified label d
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,
+      gradeUnavailable: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
       overallSummary: enforcedVerdict.overallSummary,
       verdict: enforcedVerdict.verdict,
       verdictLevel: enforcedVerdict.verdictLevel,

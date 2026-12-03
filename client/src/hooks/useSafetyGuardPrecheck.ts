@@ -26,6 +26,7 @@ interface PreflightResult {
   message: string;
   suggestion?: string;
   allergyConflict?: AllergyConflictPayload | null;
+  diet?: string;
   reasonCode?: string;
   enforcementLevel?: "advisory" | "hard_block";
   overrideAllowed?: boolean;
@@ -133,9 +134,13 @@ export function useSafetyGuardPrecheck(): UseSafetyGuardPrecheckResult {
       if (data.result === "DIET_ADAPT") {
         setAlert(EMPTY_SAFETY_ALERT);
         allergyConflictPayload.current = null;
-        // Extract diet name from message ("Your request conflicts with your keto diet")
-        const dietMatch = data.message.match(/your (\S+) diet/);
-        const diet = dietMatch?.[1] ?? "your";
+        // Prefer the canonical dietary identifier.
+        // Retain compatibility with older English API responses.
+        const structuredDiet =
+          typeof data.diet === "string" ? data.diet.trim() : "";
+        const legacyDiet =
+          data.message.match(/^Your request conflicts with your (.+?) diet$/i)?.[1]?.trim();
+        const diet = structuredDiet || legacyDiet || "";
         dietAdaptPayload.current = {
           matchedTerms: data.blockedTerms ?? [],
           message: data.message,

@@ -119,7 +119,10 @@ jest.mock("../db", () => {
     limit:  jest.fn().mockResolvedValue([]),
     select: jest.fn().mockReturnThis(),
   };
-  return { db: { select: jest.fn().mockReturnValue(chain) } };
+  const insert = { values: jest.fn().mockReturnValue({
+    returning: jest.fn().mockResolvedValue([{ id: "synthetic-saved-recipe" }]),
+  }) };
+  return { db: { select: jest.fn().mockReturnValue(chain), insert: jest.fn().mockReturnValue(insert) } };
 });
 
 // ── Imports (after mocks) ──────────────────────────────────────────────────────
@@ -127,6 +130,8 @@ import { describe, it, expect, beforeEach, beforeAll } from "@jest/globals";
 import request from "supertest";
 import express, { Request, Response, NextFunction } from "express";
 import { csrfProtection } from "../lib/csrfProtection";
+import { db } from "../db";
+import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
 
 // ── Global fetch mock ──────────────────────────────────────────────────────────
 // The route calls fetch() to hit the internal craving-creator. We mock it at
@@ -174,6 +179,45 @@ beforeEach(() => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe("POST /api/inspiration/capture — text input path", () => {
+  it.each([1, 2, 3, 4, 6])("preserves %s servings and every customization through capture and save", async servings => {
+    const generated = {
+      ...MOCK_MEAL,
+      ...formatCreatorRecipe({ ...MOCK_MEAL, ingredients: [{ name: "chicken", quantity: 2, unit: "oz" }] }, servings),
+    };
+    mockFetch.mockResolvedValue(makeCravingResponse([generated]));
+    const settings = { servings, healthMode: "healthier", proteinPriority: "athlete",
+      prepStyle: "easy", cuisineOverride: "Thai" };
+    const result = await request(app).post("/api/inspiration/capture")
+      .send({ inputType: "text", content: TEXT_CONTENT, ...settings });
+    expect(result.status).toBe(200);
+    expect(result.body.recipeCustomization).toEqual(settings);
+    expect(result.body.mealData).toMatchObject({
+      servings, recipeYield: servings, shoppingRecipeYield: servings, nutritionBasis: "recipe-total",
+      ingredients: [{ name: "chicken", quantity: servings === 1 ? 2 : String(2 * servings), unit: "oz" }],
+      _inspiration: { customization: settings },
+    });
+    const forwarded = JSON.parse((mockFetch.mock.calls[0] as any)[1].body);
+    expect(forwarded).toMatchObject({ servings, strictMode: true, cultureOverride: "Thai" });
+    expect(forwarded.cravingInput).toContain("Athlete performance optimized");
+    expect(forwarded.cravingInput).toContain("Simplify ingredients and prep");
+    const saved = await request(app).post("/api/inspiration/save").send({ mealData: result.body.mealData });
+    expect(saved.status).toBe(200);
+    const written = (db.insert as jest.Mock).mock.results[0].value.values.mock.calls[0][0];
+    expect(written.mealData).toEqual(result.body.mealData);
+  });
+
+  it("does not reuse a signature when a recipe has different serving metadata", async () => {
+    const old = { name: "Legacy muffins", nutrition: { calories: 900 },
+      ingredients: [{ name: "flour", quantity: 3, unit: "cup" }] };
+    await request(app).post("/api/inspiration/save").send({ mealData: old });
+    const insertion = (db.insert as jest.Mock).mock.results[0].value.values;
+    const first = insertion.mock.calls[0][0].signatureHash;
+    const next = { ...old, servings: 3, recipeYield: 3, shoppingRecipeYield: 3 };
+    await request(app).post("/api/inspiration/save").send({ mealData: next });
+    const second = insertion.mock.calls[1][0].signatureHash;
+    expect(second).not.toBe(first);
+    expect(old).not.toHaveProperty("servings");
+  });
   it("returns 200 with a non-empty extractedDescription equal to the submitted content", async () => {
     // Text now uses a schema-bound culinary-occasion check, but no vision call.
 

@@ -73,10 +73,10 @@ test("does not project the five obsolete capability targets or create extra butt
   const wire = JSON.stringify(knowledge());
   for (const route of ["/check-in", "/macros", "/meals", "/pregnancy-coach", "/smart-scan"])
     expect(wire).not.toContain(`"${route}"`);
-  expect(COACH_DESTINATIONS).not.toHaveProperty("recipe_maker");
+  expect(COACH_DESTINATIONS.recipe_maker.route).toBe("/dashboard");
   expect(COACH_DESTINATIONS).not.toHaveProperty("education");
   expect(COACH_DESTINATIONS).not.toHaveProperty("food_preferences");
-  expect(COACH_DESTINATIONS).not.toHaveProperty("daily_journal");
+  expect(COACH_DESTINATIONS.daily_journal.route).toBe("/get-inspiration");
 });
 
 const examples = [

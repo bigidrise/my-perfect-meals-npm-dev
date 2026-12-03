@@ -53,7 +53,7 @@ describe.each(["development", "production"])("%s concise navigation", runtime =>
     expect(result.presentation?.navigation).toBeUndefined();
     expect(result.todayPlan.items).toEqual([]);
   });
-  test("a classified post-workout shake gives directions; an explicit open request gets the action", async () => {
+  test("a classified post-workout shake gets a recommendation; an explicit open request gets the action", async () => {
     const offer = "Athlete Beverage Creator can help. Would you like to go there?";
     const offered = await reply("I need a post-workout shake", {
       message: offer,
@@ -62,11 +62,12 @@ describe.each(["development", "production"])("%s concise navigation", runtime =>
       conciergeDecision: { mode: "food_assistance", destinationId: "athlete_beverage_creator",
         goal: { ...goal, activity: "prepare", occasion: "beverage", specialty: "workout" } },
     });
-    expect(offered.presentation?.message).toBe(runtime === "development"
-      ? verifiedFeatureDirections("athlete_beverage_creator") : offer);
+    expect(offered.presentation?.message).toBe(offer);
     expect(offered.presentation?.destinationId).toBeUndefined();
     expect(offered.todayPlan.items).toEqual([]);
-    expect(offered.presentation?.navigation?.state).toBe(runtime === "development" ? undefined : "recommendation_pending");
+    expect(offered.presentation?.navigation).toMatchObject({
+      state: "recommendation_pending", destinationId: "athlete_beverage_creator",
+    });
     // A conflicting generated suggestion cannot override the accepted stored offer.
     const accepted = await reply("Open Athlete Beverage Creator", {
       conciergeDecision: { mode: "food_assistance", destinationId: "beverage_creator",
@@ -80,7 +81,7 @@ describe.each(["development", "production"])("%s concise navigation", runtime =>
     expect(accepted.todayPlan.items).toHaveLength(1);
     expect(accepted.presentation?.message).not.toMatch(/\?|would you like/i);
   });
-  test("workflow help replaces long pitches with directions without truncating nutrition advice", async () => {
+  test("workflow help replaces long pitches with concise recommendations without truncating nutrition advice", async () => {
     const long = "Beverage Creator collects your drink preferences and servings. " +
       "It lets you choose several settings before you begin, and you can review the information on its page. " +
       "You do not need these instructions here, because the destination already provides the necessary workflow. " +
@@ -90,9 +91,11 @@ describe.each(["development", "production"])("%s concise navigation", runtime =>
       conciergeDecision: { mode: "food_assistance", destinationId: "beverage_creator",
         goal: { ...goal, activity: "prepare", occasion: "beverage" } },
     });
-    expect(result.presentation?.message).toBe(runtime === "development"
-      ? verifiedFeatureDirections("beverage_creator") : verifiedNavigationOffer("beverage_creator"));
-    expect(result.presentation?.navigation?.state).toBe(runtime === "development" ? undefined : "recommendation_pending");
+    expect(result.presentation?.message).toBe(verifiedNavigationOffer("beverage_creator"));
+    expect(result.presentation?.navigation).toMatchObject({
+      state: "recommendation_pending", destinationId: "beverage_creator",
+    });
+    expect(result.todayPlan.items).toEqual([]);
     expect(result.presentation?.destinationId).toBeUndefined();
     const advice = "Nutrition advice should not be truncated merely to fit a navigation template. ".repeat(5).trim();
     expect((await reply("Explain this nutrition guidance.", {

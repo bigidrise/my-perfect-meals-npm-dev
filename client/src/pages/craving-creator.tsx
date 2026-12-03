@@ -1,3 +1,5 @@
+import { MealSafetyHeading } from "@/components/MealSafetyHeading";
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel, useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // 🔒🔒🔒 CRAVING CREATOR FINAL LOCKDOWN (JANUARY 3, 2025) - DO NOT MODIFY
 // Complete system lockdown per user command: API endpoints, JSX structure, macro logging, medical badges, image generation
@@ -243,6 +245,7 @@ const CRAVING_TOUR_STEPS: TourStep[] = [
 ];
 
 export default function CravingCreator() {
+  const { t: translateHeading } = useHeadingCopy();
   const navigationLabel = useBackNavigationLabel();
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
@@ -1098,7 +1101,7 @@ export default function CravingCreator() {
                   <div className="flex items-center gap-2">
                     <Brain className="h-4 w-4 flex-shrink-0 text-orange-500" />
                     <h3 className="text-sm font-semibold text-white">
-                      Chef's Craving Studio
+                      {translateHeading("Chef's Craving Studio")}
                     </h3>
                   </div>
                   <p className="text-xs text-white/80 ml-6">
@@ -1118,7 +1121,7 @@ export default function CravingCreator() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-yellow-800">
-                      Replacing Declined Meal
+                      {translateHeading("Replacing Declined Meal")}
                     </h3>
                     <p className="text-sm text-yellow-700">
                       You declined "<strong>{declinedMealName}</strong>" on{" "}
@@ -1419,9 +1422,7 @@ export default function CravingCreator() {
 
                   {/* Meal Safety Section */}
                   <div className="mt-4 py-2 px-3 bg-black/30 rounded-lg border border-white/10 space-y-2">
-                    <span className="text-xs text-white/60 block mb-2">
-                      Meal Safety
-                    </span>
+                    <MealSafetyHeading />
                     <SafetyGuardToggle
                       safetyEnabled={safetyEnabled}
                       onSafetyChange={handleSafetyOverride}
@@ -1562,7 +1563,7 @@ export default function CravingCreator() {
             <div className="mt-8 space-y-4">
               <div className="flex items-center gap-3 mb-2">
                 <Sparkles className="h-5 w-5 text-yellow-500" />
-                <h3 className="text-lg font-bold text-white">Pick your favorite</h3>
+                <h3 className="text-lg font-bold text-white">{translateHeading("Pick your favorite")}</h3>
                 <span className="text-sm text-white/60">{mealOptions.length} options created for you</span>
               </div>
               {mealOptions.map((option, idx) => (
@@ -1880,7 +1881,7 @@ export default function CravingCreator() {
                                     )}
                                   />
                                   <h3 className="font-semibold text-white">
-                                    Medical Safety
+                                    {translateHeading("Medical Safety")}
                                   </h3>
                                 </div>
                                 <TrashButton
@@ -1904,7 +1905,7 @@ export default function CravingCreator() {
                       {meal.ingredients && meal.ingredients.length > 0 && (
                         <div className="mb-4">
                           <h4 className="font-semibold mb-2 text-white">
-                            Ingredients:
+                            {translateHeading("Ingredients:")}
                           </h4>
                           <ul className="text-sm text-white/80 space-y-1">
                             {meal.ingredients.map(
@@ -1942,7 +1943,7 @@ export default function CravingCreator() {
                         const visibleSteps = expanded ? steps : steps.slice(0, 3);
                         return (
                           <div className="mb-4">
-                            <h4 className="font-semibold mb-2 text-white">Instructions:</h4>
+                            <h4 className="font-semibold mb-2 text-white">{translateHeading("Instructions:")}</h4>
                             <div className="space-y-2">
                               {visibleSteps.map((step, index) => (
                                 <div key={index}
@@ -2107,7 +2108,7 @@ export default function CravingCreator() {
                   <div className="flex items-center gap-2 pt-4 border-t border-white/10">
                     <Sparkles className="h-4 w-4 text-yellow-500/60" />
                     <h3 className="text-sm font-semibold text-white/60 uppercase tracking-wide">
-                      Generated Alternatives
+                      {translateHeading("Generated Alternatives")}
                     </h3>
                   </div>
                   {mealOptions

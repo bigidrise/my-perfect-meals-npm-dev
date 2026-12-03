@@ -59,3 +59,141 @@ test.each([["en", "es", false], ["es", "en", true], ["auto", "es", true], ["auto
     expect(request.response_format.json_schema.strict).toBe(true);
   },
 );
+
+
+describe("Ask Chef deterministic Spanish localization", () => {
+  test("Spanish confirmation recognizes explicit consent", () => {
+    const { acceptsPendingFeature } = require("../services/coaching/verifiedNavigation");
+    expect(acceptsPendingFeature("Sí")).toBe(true);
+    expect(acceptsPendingFeature("Sí, por favor")).toBe(true);
+    expect(acceptsPendingFeature("No")).toBe(false);
+    expect(acceptsPendingFeature("No lo abras")).toBe(false);
+  });
+
+  test("Spanish beverage handoff uses localized directions", () => {
+    const { verifiedNavigationText } = require("../services/coaching/verifiedNavigation");
+    const result = inLanguage("es", () => verifiedNavigationText("beverage_creator"));
+    expect(result).toContain("Creador de Bebidas");
+    expect(result).not.toContain("You can find");
+  });
+
+  test("English beverage handoff remains unchanged", () => {
+    const { verifiedNavigationText } = require("../services/coaching/verifiedNavigation");
+    const result = inLanguage("en", () => verifiedNavigationText("beverage_creator"));
+    expect(result).toContain("Beverage Creator");
+  });
+});
+
+
+describe("Ask Chef Spanish navigation screening", () => {
+  const {
+    navigationPermissionQuestion,
+    screenIndependentConversation,
+    screenConversationalContinuation,
+  } = require("../services/coaching/conciergeReplyScreening");
+
+  test("recognizes Spanish navigation permission questions", () => {
+    expect(navigationPermissionQuestion("¿Quieres que abra el Creador de Bebidas?")).toBe(true);
+    expect(navigationPermissionQuestion("¿Te gustaría que te lleve allí?")).toBe(true);
+    expect(navigationPermissionQuestion("¿Quieres aprender más sobre proteínas?")).toBe(false);
+  });
+
+  test("rejects unauthorized Spanish feature references", () => {
+    expect(screenIndependentConversation("Creador de Bebidas").reason).toBe("feature_reference");
+    expect(screenIndependentConversation("Creador de Bebidas", "beverage_creator").reason).toBe("accepted");
+  });
+
+  test("rejects unstructured Spanish navigation instructions", () => {
+    expect(screenConversationalContinuation("Abre el Creador de Bebidas.").reason).toBe("navigation_language");
+  });
+
+  test("continues blocking arbitrary links in Spanish", () => {
+    expect(screenIndependentConversation("Visita https://example.com").reason).toBe("link");
+  });
+});
+
+describe("Spanish recommendation lifecycle", () => {
+  const { getCornerCapabilities } = require("../services/coaching/capabilityRegistry");
+  const { isUnambiguousChefClosing } = require("../services/coaching/conversationReliability");
+  const originalEnvironment = process.env.NODE_ENV;
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalEnvironment;
+  });
+
+  const goal = {
+    activity: "prepare", occasion: "beverage", restaurant: "unknown",
+    specialty: "none", dishChosen: false, explicitFeatureId: null,
+  };
+
+  async function reply(input: string, overrides: Record<string, any> = {}, pendingRecommendation?: any) {
+    const create = jest.fn().mockResolvedValue({
+      choices: [{ message: { content: JSON.stringify({
+        memberNeed: "feature_help", responsePurpose: "answer",
+        message: "Puedo ayudarte con esta función.",
+        conversationMessage: null, recommendationMessage: null,
+        handoffMessage: null, navigationIntent: "none",
+        pendingNavigationDisposition: "clear",
+        conciergeDecision: null, creatorRequest: null,
+        redFlag: false, redFlagReason: null, contactCare: null,
+        careDisposition: "none", ...overrides,
+      }) } }],
+    });
+    return inLanguage("es", () => runConciergeConversation({
+      client: { chat: { completions: { create } } } as any,
+      userMessage: input, history: [], rollingContext: null,
+      context: {}, tools: getCornerCapabilities(["all"]),
+      preferredLanguage: "es", pendingRecommendation,
+    }));
+  }
+
+  test.each(["Sí", "Yes"])("Spanish offer followed by %s preserves the authorized destination", async consent => {
+    process.env.NODE_ENV = "production";
+    const offer = "El Creador de Bebidas puede ayudarte. ¿Quieres que abra el Creador de Bebidas?";
+    const offered = await reply("I want a protein shake.", {
+      message: offer, recommendationMessage: offer,
+      responsePurpose: "feature_only_offer",
+      navigationIntent: "recommendation",
+      conciergeDecision: {
+        mode: "food_assistance", destinationId: "beverage_creator", goal,
+      },
+    });
+
+    expect(offered.presentation?.navigation).toMatchObject({
+      state: "recommendation_pending", destinationId: "beverage_creator",
+    });
+    expect(offered.todayPlan.items).toEqual([]);
+
+    const accepted = await reply(consent, {}, offered.presentation?.navigation);
+    expect(accepted.presentation?.destinationId).toBe("beverage_creator");
+    expect(accepted.presentation?.message).toContain("Creador de Bebidas");
+    expect(accepted.todayPlan.items).toHaveLength(1);
+  });
+
+  test("negative consent never creates a navigation action", async () => {
+    process.env.NODE_ENV = "production";
+    const result = await reply("No lo abras", {}, {
+      state: "recommendation_pending", destinationId: "beverage_creator",
+      goal, offeredAt: new Date().toISOString(),
+    });
+    expect(result.todayPlan.items).toEqual([]);
+    expect(result.presentation?.destinationId).toBeUndefined();
+  });
+
+  test("expired consent never creates a navigation action", async () => {
+    process.env.NODE_ENV = "production";
+    const result = await reply("Sí", {}, {
+      state: "recommendation_pending", destinationId: "beverage_creator",
+      goal, offeredAt: "2020-01-01T00:00:00.000Z",
+    });
+    expect(result.todayPlan.items).toEqual([]);
+    expect(result.presentation?.destinationId).toBeUndefined();
+  });
+
+  test("Spanish closing does not swallow substantive requests", () => {
+    expect(isUnambiguousChefClosing("Eso es todo, gracias.")).toBe(true);
+    expect(isUnambiguousChefClosing("¡Adiós!")).toBe(true);
+    expect(isUnambiguousChefClosing("Adiós, tengo dolor en el pecho")).toBe(false);
+    expect(isUnambiguousChefClosing("Eso es todo, ¿cómo preparo una bebida?")).toBe(false);
+  });
+});

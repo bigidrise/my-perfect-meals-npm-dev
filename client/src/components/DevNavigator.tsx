@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { X, ChevronRight, Wrench, Stethoscope, Dumbbell, RefreshCw, AlertCircle, User } from "lucide-react";
 import { proStore, type ClientProfile } from "@/lib/proData";
@@ -467,10 +468,21 @@ function ProDashboardPreview({ onNavigate }: { onNavigate: (path: string) => voi
 
 export default function DevNavigator() {
   const [open, setOpen] = useState(false);
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [showWelcomePreview, setShowWelcomePreview] = useState(false);
   const [showDemoStudio, setShowDemoStudio] = useState(false);
   const [, setLocation] = useLocation();
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["Pro Dashboard Preview"]));
+
+  useEffect(() => {
+    if (import.meta.env.MODE !== "development" || import.meta.env.VITE_SHOW_DEV_TOOLS !== "true") return;
+    // Keep the trigger in the header's layout, including after route changes.
+    const syncHeaderSlot = () => setHeaderSlot(document.getElementById("desktop-dev-navigator-slot"));
+    syncHeaderSlot();
+    const observer = new MutationObserver(syncHeaderSlot);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
   if (
     import.meta.env.MODE !== "development" ||
@@ -509,15 +521,16 @@ export default function DevNavigator() {
   if (showDemoStudio) return <DemoStudioLauncher onClose={() => setShowDemoStudio(false)} />;
 
   if (!open) {
-    return (
+    const trigger = (
       <button
         onClick={() => setOpen(true)}
-        className="fixed top-2 right-16 z-[9999] w-9 h-9 rounded-full bg-amber-600 text-white flex items-center justify-center shadow-lg active:scale-[0.95]"
+        className={`${headerSlot ? "relative shrink-0" : "fixed top-2 left-1/2 -translate-x-1/2 z-[9999]"} w-9 h-9 rounded-full bg-amber-600 text-white flex items-center justify-center shadow-lg active:scale-[0.95]`}
         aria-label="Dev Navigator"
       >
         <Wrench className="w-4 h-4" />
       </button>
     );
+    return headerSlot ? createPortal(trigger, headerSlot) : trigger;
   }
 
   return (

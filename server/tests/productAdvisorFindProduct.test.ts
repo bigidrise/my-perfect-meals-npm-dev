@@ -14,6 +14,11 @@
  */
 
 jest.mock("../db", () => ({ db: {} }));
+// Keep the legacy provider-path safety assertions below. The approved catalog
+// path is exercised separately, in every runtime, without calling that provider.
+jest.mock("../../shared/productDiscoveryCapability", () => ({
+  approvedProductDiscoveryEnabled: jest.fn(() => false),
+}));
 jest.mock("../services/groceryCoachContext", () => ({
   buildGroceryCoachContext: jest.fn(async () => { throw new Error("Use the injected offline context"); }),
 }));
@@ -35,6 +40,7 @@ import {
 } from "../services/productAdvisor";
 import type { GroceryCoachContext } from "../services/groceryCoachContext";
 import { buildGuestEnvelope } from "../services/protocolEnvelope";
+import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -78,7 +84,7 @@ const SAUCE_RESULT: CartRecommendationResult = {
   profileUsed: ["Cardiac Protocol"],
 };
 
-test.each(["profile", "catalog"])("Development Coach distinguishes %s outages without inventing recommendations", async kind => {
+test.each(["profile", "catalog"])("catalog Coach distinguishes %s outages without inventing recommendations", async kind => {
   const environment = process.env.NODE_ENV;
   const verification = await import("../services/productDiscovery/developmentGroceryVerification");
   const spy = jest.spyOn(verification, "verifiedGroceryCatalog");
@@ -88,6 +94,7 @@ test.each(["profile", "catalog"])("Development Coach distinguishes %s outages wi
   else spy.mockResolvedValue({ profileUsed: ["Resolved profile"], catalogSearchAvailable: false } as any);
   const provider = advisorResult(SAUCE_RESULT);
   try {
+    (approvedProductDiscoveryEnabled as jest.Mock).mockReturnValue(true);
     process.env.NODE_ENV = "development";
     const failure = await createProductAdvisorEngineForTest(provider, async () => baseCtx())
       .buildCartRecommendations("test-user", ["Marinara Sauce"]).catch(error => error);
@@ -96,13 +103,20 @@ test.each(["profile", "catalog"])("Development Coach distinguishes %s outages wi
     if (kind === "catalog") expect(failure.retryable).toBe(true);
     expect(provider.getCartRecommendations).not.toHaveBeenCalled();
   } finally {
+    (approvedProductDiscoveryEnabled as jest.Mock).mockReturnValue(false);
     process.env.NODE_ENV = environment;
     spy.mockRestore();
   }
 });
 
-test.each([false, true])("Development Coach uses the shared exact catalog instead of model brands; eligible=%s", async eligible => {
-  const environment = process.env.NODE_ENV;
+test.each([
+  ["development", undefined, false], ["production", undefined, false],
+  ["development", "1", false], ["production", "1", false],
+  ["development", undefined, true], ["production", undefined, true],
+  ["development", "1", true], ["production", "1", true],
+] as const)("Coach uses the shared catalog in %s / %s; eligible=%s", async (environment, deployment, eligible) => {
+  const previousEnvironment = process.env.NODE_ENV;
+  const previousDeployment = process.env.REPLIT_DEPLOYMENT;
   const verification = await import("../services/productDiscovery/developmentGroceryVerification");
   const spy = jest.spyOn(verification, "verifiedGroceryCatalog").mockResolvedValue({
     profileUsed: ["Current resolved profile"], catalogSearchAvailable: true,
@@ -113,7 +127,10 @@ test.each([false, true])("Development Coach uses the shared exact catalog instea
   } as any);
   const provider = advisorResult(SAUCE_RESULT);
   try {
-    process.env.NODE_ENV = "development";
+    (approvedProductDiscoveryEnabled as jest.Mock).mockReturnValue(true);
+    process.env.NODE_ENV = environment;
+    if (deployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = deployment;
     const result = await createProductAdvisorEngineForTest(provider, async () => baseCtx())
       .buildCartRecommendations("test-user", ["Marinara Sauce"]);
     expect(spy).toHaveBeenCalledWith("test-user", "Marinara Sauce");
@@ -124,7 +141,10 @@ test.each([false, true])("Development Coach uses the shared exact catalog instea
     })]);
     expect(result.advice[0].usualPick).toBeNull();
   } finally {
-    process.env.NODE_ENV = environment;
+    (approvedProductDiscoveryEnabled as jest.Mock).mockReturnValue(false);
+    process.env.NODE_ENV = previousEnvironment;
+    if (previousDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = previousDeployment;
     spy.mockRestore();
   }
 });

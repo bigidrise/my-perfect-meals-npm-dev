@@ -130,9 +130,9 @@ check("import-triggered voice worker is guarded without changing its request han
   visit(parse("server/routes/proTabletRoutes.ts"));
   assert.equal(count, 1);
 });
-check("database keepalive is SELECT-only; safety-token expiration remains active", () => {
+check("database keepalive is SELECT-only and maintenance-guarded; safety-token expiration remains active", () => {
   assert.match(read("server/db.ts"), /pool\.query\("SELECT 1"\)/);
-  assert.doesNotMatch(read("server/db.ts"), /startupMaintenanceEnabled/);
+  assert.match(read("server/db.ts"), /if\s*\(startupMaintenanceEnabled\(\)\)\s*setInterval/);
   assert.doesNotMatch(read("server/services/safetyPinService.ts"), /startupMaintenanceEnabled/);
 });
 

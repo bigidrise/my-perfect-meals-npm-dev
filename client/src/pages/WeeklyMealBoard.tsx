@@ -1,3 +1,4 @@
+import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { safeLocalStorageSet } from "@/lib/safeLocalStorage";
@@ -196,7 +197,8 @@ const WEEKLY_TOUR_STEPS: TourStep[] = [
 
 export default function WeeklyMealBoard() {
   const navigationLabel = useBackNavigationLabel();
-  usePageTitle("Weekly Meal Builder");
+  const { t: translatePageTitle } = usePageTitleCopy();
+  usePageTitle(translatePageTitle("Weekly Meal Builder", { defaultValue: "Weekly Meal Builder" }));
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { toast } = useToast();

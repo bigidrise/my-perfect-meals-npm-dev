@@ -1,3 +1,4 @@
+import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
@@ -99,6 +100,7 @@ export default function GeneratedMealCard({
   source = "unknown",
   macroSource,
 }: GeneratedMealCardProps) {
+  const { t: translateHeading } = useHeadingCopy();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const measurementSystem = useMeasurementSystem();
@@ -352,7 +354,7 @@ export default function GeneratedMealCard({
             )}
           />
           <h3 className="font-semibold text-white">
-            Medical Safety
+            {translateHeading("Medical Safety")}
           </h3>
         </div>
       )}
@@ -377,7 +379,7 @@ export default function GeneratedMealCard({
       {mealToShow.instructions && (
         <div>
           <h4 className="font-semibold mb-2 text-white">
-            Instructions:
+            {translateHeading("Instructions:")}
           </h4>
           <div className="text-sm text-white/80 whitespace-pre-line max-h-40 overflow-y-auto">
             {formatCookingTemperatureText(

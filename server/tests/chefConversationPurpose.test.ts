@@ -2,13 +2,12 @@ jest.mock("../db", () => ({
   db: { execute: jest.fn(() => { throw new Error("Unexpected database access"); }) },
 }));
 import { runConciergeConversation } from "../services/coaching/conciergeConversation";
-import { verifiedNavigationText } from "../../shared/coaching/navigationGuidance";
+import { verifiedNavigationText } from "../services/coaching/verifiedNavigation";
 import { getChefConversationInstructions, CHEF_CONVERSATION_INSTRUCTIONS } from "../services/coaching/conciergeInstructions";
 import { responseFieldMetrics } from "../services/coaching/conversationPurpose";
 import { CONVERSATION_RECOVERY } from "../services/coaching/conciergeFallback";
 import { COACH_DESTINATIONS } from "../../shared/coaching/navigation";
 import type { PendingRecommendation } from "../services/coaching/conciergeNavigationState";
-import { verifiedNavigationText } from "../../shared/coaching/navigationGuidance";
 
 const environment = process.env.NODE_ENV;
 beforeEach(() => { process.env.NODE_ENV = "development"; });
@@ -27,7 +26,7 @@ const advice = "A small, light shake may be an option if tolerated; start with a
 const pitch = "Beverage Creator can help you design a shake. Would you like to open it?";
 const complete = `${advice} ${pitch}`;
 async function reply(extra: Record<string, unknown> = {}, options: {
-  pending?: PendingRecommendation; userMessage?: string; unavailable?: boolean;
+  pending?: PendingRecommendation; userMessage?: string; unavailable?: boolean; expectedCalls?: number;
 } = {}) {
   const create = jest.fn().mockResolvedValue({ choices: [{ message: { content: JSON.stringify({
     memberNeed: "nutrition_guidance", responsePurpose: "answer",
@@ -43,7 +42,7 @@ async function reply(extra: Record<string, unknown> = {}, options: {
     context: { coachingContextBlock: "PRIVATE_CONTEXT_SENTINEL" },
     requestId: "11111111-1111-4111-8111-111111111111",
   });
-  expect(create).toHaveBeenCalledTimes(1);
+  expect(create).toHaveBeenCalledTimes(options.expectedCalls ?? 1);
   return { result, request: create.mock.calls[0][0] };
 }
 const offer = { responsePurpose: "answer_with_offer", navigationIntent: "recommendation", conciergeDecision: action };
@@ -70,7 +69,10 @@ describe("Development ordinary-reply rejection regression", () => {
     const info = jest.spyOn(console, "info").mockImplementation(() => {});
     const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const { result } = await reply({ message }, { userMessage: "PRIVATE_MEMBER_TEXT" });
+      const { result } = await reply({ message }, {
+        userMessage: "PRIVATE_MEMBER_TEXT",
+        expectedCalls: reason === "permission_question" ? 2 : 1,
+      });
       expect(result.presentation?.message).toBe(CONVERSATION_RECOVERY);
       expect(result.presentation?.message).not.toContain("confirm a feature");
       expect(result.presentation?.navigation).toBeUndefined();
@@ -174,12 +176,15 @@ describe("Development conversation purpose and canonical display", () => {
     expect(result.todayPlan.items).toEqual([]);
     expect(result.presentation?.navigation).toBeUndefined();
   });
-  it("gives practical directions rather than a permission offer for actual feature help", async () => {
+  it("offers the appropriate feature and waits for consent", async () => {
     const { result } = await reply({
       ...offer, responsePurpose: "feature_only_offer", memberNeed: "feature_help", message: pitch,
     }, { userMessage: "Which feature can help me make a shake?" });
-    expect(result.presentation?.message).toContain("Lifestyle → Beverages → Beverage Creator");
-    expect(result.presentation?.navigation).toBeUndefined();
+    expect(result.presentation?.message).toBe(pitch);
+    expect(result.presentation?.navigation).toMatchObject({
+      state: "recommendation_pending", destinationId: "beverage_creator",
+    });
+    expect(result.presentation?.destinationId).toBeUndefined();
     expect(result.todayPlan.items).toEqual([]);
   });
   it("supports explicit direct navigation without adding a nutrition lecture", async () => {
@@ -189,7 +194,7 @@ describe("Development conversation purpose and canonical display", () => {
       conciergeDecision: { ...action, goal: { ...goal, explicitFeatureId: "beverage_creator" } },
       message: text, handoffMessage: text,
     }, { userMessage: "Open Beverage Creator." });
-    expect(result.presentation?.message).toBe(verifiedNavigationText("beverage_creator"));
+    expect(result.presentation?.message).toBe(verifiedNavigationText("beverage_creator", true));
     expect(result.presentation?.navigation?.state).toBe("direct_navigation");
     expect(result.presentation?.destinationId).toBe("beverage_creator");
   });
@@ -200,7 +205,7 @@ describe("Development conversation purpose and canonical display", () => {
       memberNeed: "navigation", responsePurpose: "handoff", navigationIntent: "confirmed",
       message: text, handoffMessage: text,
     }, { pending: first.result.presentation?.navigation, userMessage: "Yes, please." });
-    expect(result.presentation?.message).toBe(verifiedNavigationText("beverage_creator"));
+    expect(result.presentation?.message).toBe(verifiedNavigationText("beverage_creator", true));
     expect(result.presentation?.navigation?.state).toBe("navigation_confirmed");
     expect(result.presentation?.destinationId).toBe("beverage_creator");
     expect(result.todayPlan.items).toHaveLength(1);
@@ -259,6 +264,6 @@ describe("Development conversation purpose and canonical display", () => {
     expect(request.response_format.json_schema.schema.properties).toHaveProperty("responsePurpose");
     expect(getChefConversationInstructions("production")).not.toContain("SIMPLE WORKFLOW HELP:");
     expect(getChefConversationInstructions("production")).toContain("ask whether the member wants to go there");
-    expect(getChefConversationInstructions("development")).toContain("SIMPLE WORKFLOW HELP:");
+    expect(getChefConversationInstructions("development")).toContain("INITIAL ACTIVITY HELP:");
   });
 });

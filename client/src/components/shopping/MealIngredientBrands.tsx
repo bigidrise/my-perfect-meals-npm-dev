@@ -30,6 +30,20 @@ export default function MealIngredientBrands({ ingredient, servings, selectedLab
     return () => { generation.current += 1; };
   }, [ingredient.item]);
 
+  useEffect(() => {
+    const events = ["mpm:conditionsUpdated", "mpm:dietaryUpdated", "mpm:therapeuticUpdated", "mpm:targetsUpdated"];
+    const invalidate = () => {
+      generation.current += 1;
+      busy.current = false;
+      setAnalysis(null);
+      setExpanded(false);
+      setError("");
+      setLoading(false);
+    };
+    events.forEach(event => window.addEventListener(event, invalidate));
+    return () => events.forEach(event => window.removeEventListener(event, invalidate));
+  }, []);
+
   async function lookup() {
     if (busy.current) return;
     setExpanded(true);
@@ -77,6 +91,7 @@ export default function MealIngredientBrands({ ingredient, servings, selectedLab
         {analysis && <IngredientIntelligenceSheet
           key={ingredient.item}
           open embedded result={analysis}
+          hideCategoryAssessment
           saveSource="grocery-coach"
           onClose={() => setExpanded(false)}
           onAddProduct={recipeShoppingQuantity(ingredient.quantity) === null ? undefined : (name) => onAddProduct(name, analysis)}

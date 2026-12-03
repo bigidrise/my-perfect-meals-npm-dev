@@ -14,7 +14,7 @@ jest.mock("@/lib/api", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("@/lib/queryClient", () => ({ apiRequest: jest.fn(), queryClient: { invalidateQueries: jest.fn() } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { items: [] } }) }));
 jest.mock("@/stores/shoppingListStore", () => ({ useShoppingListStore: jest.fn() }));
-jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "catalog-user" } }) }));
+jest.mock("@/contexts/AuthContext", () => ({ useAuth: jest.fn() }));
 jest.mock("@/components/ui/pill-button", () => ({ PillButton: () => null }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en", resolvedLanguage: "en" }, t: (key: string) => key }) }));
 
@@ -25,6 +25,7 @@ import GroceryStoreCoachSheet from "@/components/shopping/GroceryStoreCoachSheet
 import MealIngredientBrands from "@/components/shopping/MealIngredientBrands";
 import { packagedProductEligibility, recipeShoppingQuantity } from "@/lib/groceryCoachPackagedIngredients";
 import { post, get } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { useShoppingListStore } from "@/stores/shoppingListStore";
 import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 
@@ -63,6 +64,8 @@ beforeEach(() => {
   localStorage.clear();
   jest.restoreAllMocks();
   jest.clearAllMocks();
+  jest.spyOn(window, "scrollTo").mockImplementation(() => {});
+  (useAuth as jest.Mock).mockReturnValue({ user: { id: "catalog-user" } });
   (get as jest.Mock).mockResolvedValue({ items: [] });
   (post as jest.Mock).mockResolvedValue(response());
   (useShoppingListStore as unknown as jest.Mock).mockReturnValue(addItems);
@@ -130,7 +133,8 @@ describe("Development ingredient-level Product Scan reuse", () => {
     expect(post).toHaveBeenCalledWith("/api/biometrics/ingredient-scan-by-name", { productName: item });
     expect(screen.queryByTestId("catalog-product-match")).not.toBeInTheDocument();
     expect(screen.queryByText(/Choose for shopping/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Do not consume until/)).toBeInTheDocument();
+    expect(screen.queryByText(/Do not consume until/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Check the current ingredient and allergen label/)).toBeInTheDocument();
     expect(screen.queryByText(/Safe for You/i)).not.toBeInTheDocument();
   });
 
@@ -203,7 +207,7 @@ describe("Development ingredient-level Product Scan reuse", () => {
     (post as jest.Mock).mockResolvedValue({ ok: true, result: empty });
     render(<MealIngredientBrands ingredient={{ ...ingredient, quantity: "to taste" }} servings={2} onSelect={jest.fn()} onAddProduct={jest.fn()} />);
     fireEvent.click(screen.getByText("Find brands"));
-    await screen.findByText("Consider after checking the current label.");
+    await screen.findByRole("alert");
     expect(screen.queryByRole("button", { name: "ingredientSheet.add" })).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Review the recipe amount");
   });
@@ -248,5 +252,97 @@ describe("Development ingredient-level Product Scan reuse", () => {
     fireEvent.click(screen.getByText("Find brands"));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn't look up brands"));
     expect(screen.queryByText("Example Tomato Sauce")).not.toBeInTheDocument();
+  });
+});
+
+describe("ingredient-level profile invalidation", () => {
+  it.each(["mpm:conditionsUpdated", "mpm:dietaryUpdated", "mpm:therapeuticUpdated", "mpm:targetsUpdated"])("clears outdated guidance after %s", async event => {
+    render(<MealIngredientBrands ingredient={ingredient} servings={2} onSelect={jest.fn()} onAddProduct={jest.fn()} />);
+    fireEvent.click(screen.getByText("Find brands"));
+    await screen.findByText("Example Tomato Sauce");
+    await act(async () => { window.dispatchEvent(new Event(event)); });
+    expect(screen.queryByText("Example Tomato Sauce")).not.toBeInTheDocument();
+    expect(screen.getByText("Find brands")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "ingredientSheet.add" })).not.toBeInTheDocument();
+  });
+  it("discards outdated pending guidance and permits a fresh lookup", async () => {
+    let finish!: (data: any) => void;
+    (post as jest.Mock).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValueOnce(response("Fresh Profile Sauce"));
+    render(<MealIngredientBrands ingredient={ingredient} servings={2} onSelect={jest.fn()} onAddProduct={jest.fn()} />);
+    fireEvent.click(screen.getByText("Find brands"));
+    await act(async () => { window.dispatchEvent(new Event("mpm:dietaryUpdated")); });
+    fireEvent.click(screen.getByText("Find brands"));
+    await screen.findByText("Fresh Profile Sauce");
+    await act(async () => { finish(response()); });
+    expect(screen.queryByText("Example Tomato Sauce")).not.toBeInTheDocument();
+    expect(screen.getByText("Fresh Profile Sauce")).toBeInTheDocument();
+  });
+});
+
+it("preserves catalog facts and recipe quantities while invalidating personalized assessments", async () => {
+  const product = { productKey: "synthetic-sauce-a", brand: "Synthetic Brand", name: "Tomato Sauce", barcode: "012345678901", ingredients: "Tomatoes, water", serving: "125 g", source: "Synthetic catalog", sourceRecordId: "record-a", catalogDate: "2026-10-20", evidenceStatus: "eligible", recommendationStatus: "profile_matched_pick", verificationMessage: "Earlier profile assessment", nutrition: [{ statement: "Sodium 100 mg per 100 g", source: "Synthetic catalog" }], allergenInformation: [{ statement: "May contain milk.", source: "Synthetic catalog" }], nutritionalBenefits: [], nutritionalObservations: [], profileInsight: "Earlier profile insight" };
+  const key = "grocery-coach-session:catalog-user";
+  seed([{ ...ingredient, quantity: "1/2" }, meal.shoppingList[1]]);
+  const original = JSON.parse(localStorage.getItem(key)!);
+  original.pickedBrandsEntries = [[ingredient.item.toLowerCase(), { brand: "Synthetic Brand Tomato Sauce", rank: 1, grade: "A", reason: "Earlier assessment", evidenceStatus: "verified", catalogProduct: product }]];
+  localStorage.setItem(key, JSON.stringify(original));
+  render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+  await screen.findByText("Turkey Spaghetti");
+  await act(async () => { window.dispatchEvent(new Event("mpm:dietaryUpdated")); });
+  await waitFor(() => {
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    expect(saved.result).toEqual(original.result);
+    const pick = saved.pickedBrandsEntries[0][1];
+    expect(pick.evidenceStatus).toBe("unverified");
+    expect(pick.catalogProduct).toMatchObject({ productKey: product.productKey, brand: product.brand, name: product.name, barcode: product.barcode, ingredients: product.ingredients, serving: product.serving, source: product.source, sourceRecordId: product.sourceRecordId, nutrition: product.nutrition, allergenInformation: product.allergenInformation, evidenceStatus: "needs_verification", recommendationStatus: "review", needsProfileReview: true });
+    expect(pick.catalogProduct.nutritionalBenefits).toBeUndefined();
+    expect(pick.catalogProduct.nutritionalObservations).toBeUndefined();
+    expect(pick.catalogProduct.profileInsight).toBeUndefined();
+  });
+  fireEvent.click(screen.getByText("Add All to Shopping List"));
+  expect(addItems.mock.calls[0][0][0]).toMatchObject({ name: ingredient.item, quantity: .5, unit: "cups", ingredientMetadata: { selectedProduct: { productKey: product.productKey, upc: product.barcode, assessment: { status: "review_required" } }, contributions: [{ quantity: "1/2", unit: "cups", recipeId: "existing-card", recipeName: "Turkey Spaghetti" }] } });
+});
+
+describe("ingredient-level account isolation", () => {
+  it.each([false, true])("isolates ingredient assessments across accounts (pending request: %s)", async pending => {
+    seed();
+    const keyA = "grocery-coach-session:catalog-user";
+    const keyB = "grocery-coach-session:catalog-user-b";
+    localStorage.setItem(keyB, localStorage.getItem(keyA)!);
+
+    let resolveOld!: (value: unknown) => void;
+    if (pending) {
+      (post as jest.Mock).mockReturnValueOnce(new Promise(resolve => {
+        resolveOld = resolve;
+      }));
+    } else {
+      (post as jest.Mock).mockResolvedValueOnce(response("Account A Sauce"));
+    }
+
+    const { rerender } = render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+    fireEvent.click(await screen.findByText("Find brands"));
+    if (!pending) await screen.findByText("Account A Sauce");
+
+    (useAuth as jest.Mock).mockReturnValue({ user: { id: "catalog-user-b" } });
+    rerender(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.queryByText("Account A Sauce")).not.toBeInTheDocument();
+      expect(screen.getByText("Find brands")).toBeEnabled();
+    });
+
+    (post as jest.Mock).mockResolvedValueOnce(response("Account B Sauce"));
+    fireEvent.click(screen.getByText("Find brands"));
+    await screen.findByText("Account B Sauce");
+
+    if (pending) {
+      await act(async () => {
+        resolveOld(response("Account A Sauce"));
+      });
+    }
+
+    expect(screen.queryByText("Account A Sauce")).not.toBeInTheDocument();
+    expect(screen.getByText("Account B Sauce")).toBeInTheDocument();
+    expect(localStorage.getItem(keyA)).not.toBeNull();
   });
 });

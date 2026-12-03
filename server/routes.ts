@@ -180,7 +180,6 @@ import availabilityRouter from "./routes/availabilityRoutes";
 import userPreferencesRouter from "./routes/userPreferences";
 import { loadStudioMembership } from "./middleware/studioAccess";
 import { isOnboardingAllergyBootstrapAuthorized } from "./services/profileAuthorization";
-import { scaleIngredientQuantity } from "./services/servingScaling";
 import foodsIEnjoyRouter, { householdFoodsIEnjoyRouter } from "./routes/foodsIEnjoy";
 import nutritionPrioritiesRouter from "./routes/nutritionPriorities";
 import myPerfectMenuRouter from "./routes/myPerfectMenu";
@@ -7682,7 +7681,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Format and optionally scale each option. The response nutrition object
       // represents total recipe nutrition for validatedServings; canonical
       // person-specific validation converts it back to per-serving nutrition.
-      const { formatCreatorNutrition } = await import("./services/humanFoodContext/formatCreatorNutrition");
+      const { formatCreatorRecipe } = await import("./services/formatCreatorRecipe");
       const formatCreatorOption = (meal: any) => {
         const { complianceSection, dietClassification } = buildMealComplianceBundle(
           meal, protocolEnvelope, { isChefAdapted: dietAdapted }
@@ -7691,13 +7690,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           id: meal.id,
           name: meal.name,
           description: meal.description,
-          ingredients: meal.ingredients,
+          ...formatCreatorRecipe(meal, validatedServings),
           instructions: meal.instructions,
-          nutrition: formatCreatorNutrition(meal, validatedServings),
           medicalBadges: meal.medicalBadges || [],
           imageUrl: meal.imageUrl,
           evidence: meal.evidence,
-          servingSize: validatedServings > 1 ? `${validatedServings} servings` : "1 serving",
           complianceSection,
           dietClassification,
           ...(() => {
@@ -7707,22 +7704,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             return badge ? { alphaGalBadge: badge } : {};
           })(),
         };
-        if (validatedServings > 1) {
-          if (Array.isArray(formatted.ingredients)) {
-            formatted.ingredients = formatted.ingredients.map((ing: any) => {
-              if (ing.quantity !== undefined) {
-                return {
-                  ...ing,
-                  quantity: scaleIngredientQuantity(
-                    ing.quantity,
-                    validatedServings,
-                  ),
-                };
-              }
-              return ing;
-            });
-          }
-        }
         return formatted;
       };
       let formattedOptions = scannedOptions.map(formatCreatorOption);

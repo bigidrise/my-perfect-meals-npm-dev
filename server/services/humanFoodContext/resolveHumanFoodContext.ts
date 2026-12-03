@@ -1,3 +1,4 @@
+import { resolveAntiInflammatoryAuthority } from "../../../shared/antiInflammatoryAuthority";
 import { createHmac, randomUUID } from "crypto";
 import { readDevelopmentPersonalFoodSupports } from "../healthProtocols/developmentFoodSupports";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -429,6 +430,12 @@ export async function resolveHumanFoodContext(
     specialtyConditions: profile.specialtyConditions,
     activeHouseholdProfileId: userProfile?.activeHouseholdProfileId,
   }, !userProfile || !!userProfile.activeHouseholdProfileId)).length > 0;
+  const householdSubject = isExplicitHouseholdSubject || !!profile.activeHouseholdProfileId;
+  const antiInflammatoryAuthority = resolveAntiInflammatoryAuthority({
+    selectedMealBuilder: profile.selectedMealBuilder,
+    personalSupport: !householdSubject && (await readDevelopmentPersonalFoodSupports(input.subjectUserId)).has("anti_inflammatory"),
+    householdSubject,
+  });
   const authorization = resolveAdvisoryAuthorization(input);
   const base: Omit<HumanFoodContext, "internalFingerprint"> = {
     version: HUMAN_FOOD_CONTEXT_VERSION,
@@ -454,10 +461,8 @@ export async function resolveHumanFoodContext(
     },
     flavor,
     safety: {
-      personalAntiInflammatorySupport: !isExplicitHouseholdSubject && !profile.activeHouseholdProfileId &&
-        !["anti_inflammatory", "anti-inflammatory"].includes(profile.selectedMealBuilder)
-        ? (await readDevelopmentPersonalFoodSupports(input.subjectUserId)).has("anti_inflammatory")
-        : false,
+      personalAntiInflammatorySupport: antiInflammatoryAuthority.personalSupportActive,
+      antiInflammatoryAuthorityActive: antiInflammatoryAuthority.active,
       allergies: profile.allergies ?? [],
       avoidedFoods: profile.avoidedFoods ?? [],
       dislikedFoods: profile.dislikedFoods ?? [],
