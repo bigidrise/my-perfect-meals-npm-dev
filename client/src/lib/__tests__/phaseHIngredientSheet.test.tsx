@@ -1,9 +1,12 @@
 /** @jest-environment jsdom */
 import React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import i18n from "@/i18n";
 import { IngredientIntelligenceSheet } from "@/components/biometrics/IngredientIntelligenceSheet";
 import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
+import MealIngredientBrands from "@/components/shopping/MealIngredientBrands";
+import { post } from "@/lib/api";
+jest.mock("@/lib/api", () => ({ post: jest.fn() }));
 jest.mock("@/lib/queryClient", () => ({ apiRequest: jest.fn(), queryClient: { invalidateQueries: jest.fn() } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { items: [] } }) }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null }) }));
@@ -90,4 +93,35 @@ test("default Product Scan presentation remains unchanged", () => {
   const { container } = render(<IngredientIntelligenceSheet open embedded result={catalogFixture()} onClose={() => {}} />);
   expect(container.querySelector("[data-testid=analysis-source]")).not.toBeNull();
   expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
+});
+
+test.each(["en", "es"])("Build a Meal product lookup preserves catalog options without the assessment in %s", async language => {
+  await i18n.changeLanguage(language);
+  const result = catalogFixture({
+    productName: "Mozzarella cheese",
+    categoryGuidance: false, gradeUnavailable: false, alignmentGrade: "A", verdictLevel: "skip",
+    betterAlternatives: catalogFixture().betterAlternatives.map(product => ({
+      ...product, category: "Example Brand Mozzarella",
+    })),
+  });
+  const before = JSON.stringify(result);
+  (post as jest.Mock).mockResolvedValueOnce({ ok: true, result });
+  const onAddProduct = jest.fn();
+  const { container } = render(<MealIngredientBrands
+    ingredient={{ item: "Mozzarella cheese", quantity: "2", unit: "cups" }}
+    servings={2} onSelect={jest.fn()} onAddProduct={onAddProduct}
+  />);
+  fireEvent.click(screen.getByRole("button", { name: "Find brands" }));
+  await waitFor(() => expect(screen.getByText("Example Brand Mozzarella")).toBeTruthy());
+  expect(screen.getByText("Mozzarella cheese")).toBeTruthy();
+  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).toBeNull();
+  expect(screen.queryByText("A")).toBeNull();
+  expect(screen.queryByText("Check the current label for allergens.")).toBeNull();
+  expect(screen.queryByText(/Chef says:|El chef dice:/)).toBeNull();
+  expect(post).toHaveBeenLastCalledWith("/api/biometrics/ingredient-scan-by-name", {
+    productName: "Mozzarella cheese",
+  });
+  expect(JSON.stringify(result)).toBe(before);
+  expect(onAddProduct).not.toHaveBeenCalled();
 });

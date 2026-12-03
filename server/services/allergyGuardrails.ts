@@ -2,6 +2,11 @@
 // CRITICAL SAFETY SYSTEM: Allergy and dietary restriction enforcement
 // This module provides hard-block enforcement for allergies across ALL meal generators
 import { maskNonAnimalDietaryCompounds, proteinSourceIngredientText } from "@shared/semanticDietaryIngredients";
+import {
+  expandFoodRecognitionTerms,
+  normalizeFoodRecognitionText,
+  normalizeSpanishPlantCompounds,
+} from "@shared/bilingualFoodRecognition";
 
 export interface UserSafetyProfile {
   allergies: string[];
@@ -2070,6 +2075,7 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
   meals: T[],
   allergens: string[],
   exemptTerms?: Set<string>,
+  options?: { bilingualRecognition?: boolean },
 ): AllergenScanResult<T> {
   // Build per-allergen term lists so we can apply selective masking per allergen key.
   // This preserves the allergen-key context that buildForbiddenTermsFromAllergens loses
@@ -2080,7 +2086,10 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
   for (const allergen of allergens) {
     const key = allergen.toLowerCase();
     const expanded = ALLERGEN_EXPANSION[key] ? [...ALLERGEN_EXPANSION[key]] : [allergen];
-    const terms = expanded.filter(t => {
+    const recognitionTerms = options?.bilingualRecognition
+      ? expandFoodRecognitionTerms(expanded)
+      : expanded;
+    const terms = recognitionTerms.filter(t => {
       const tl = t.toLowerCase();
       if (exemptTerms?.has(tl)) return false;
       if (seenTerms.has(`${key}::${tl}`)) return false;
@@ -2117,8 +2126,14 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
     ].join(" ").toLowerCase();
 
     // Pre-compute masked variants once per meal.
-    const plantMilkMasked = maskPlantMilks(rawMealText);
-    const nutButterMasked = maskNutButters(rawMealText);
+    const recognitionText = options?.bilingualRecognition
+      ? normalizeFoodRecognitionText(rawMealText)
+      : rawMealText;
+    const compoundText = options?.bilingualRecognition
+      ? normalizeSpanishPlantCompounds(recognitionText)
+      : recognitionText;
+    const plantMilkMasked = maskPlantMilks(compoundText);
+    const nutButterMasked = maskNutButters(compoundText);
 
     const hits: string[] = [];
     for (const { key, terms, regexes } of allergenEntries) {
@@ -2134,7 +2149,7 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
         //     "almond butter" doesn't trigger a non-nut "butter" term.
         //   • Nut key                            → always use raw text; "almond milk"
         //     and "almond butter" ARE real violations for tree-nut/peanut allergy.
-        let textToScan = rawMealText;
+        let textToScan = recognitionText;
         if (!isNutKey && isDairyKey) {
           textToScan = plantMilkMasked;
         } else if (!isNutKey && termLower === "butter") {
