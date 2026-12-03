@@ -1811,3 +1811,17 @@ mtime_ms = 1796264861406
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e8ff2312-8ca7-44b5-a949-c10236f206d9/986fb1f3-84e4-4e03-b3dd-30329732a31e"
 storage_version_token = "1796264893096976"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "_8beeg7wAEzcBn0Oxf1n9"
+uri = "file://generated-artifacts/catalog-live-investigation/phase1-report.md"
+type = "text"
+title = "Phase 1 — Restart and Authenticated Tomato Lookup"
+description = "Verified the preserved source is loaded. Real authenticated lookup: 24 references, 17 relevance exclusions, seven exact-read failures, zero cards; 5.567 seconds. Includes preservation proof, remaining reasons, estimate and testing handoff."
+logical_id = "18cef58c-3881-447e-8dd0-153d4189e69b"
+content_hash = "sha256:863b9dce29f962088cd3b46954352741e30b75647e820fb2813e92e2adb7a039"
+size = 10843
+mtime_ms = 1796265953522
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/18cef58c-3881-447e-8dd0-153d4189e69b/dc90b40c-2485-4eee-b697-71cf905cbe0a"
+storage_version_token = "1796265973204758"
+content_type = "text/markdown"
