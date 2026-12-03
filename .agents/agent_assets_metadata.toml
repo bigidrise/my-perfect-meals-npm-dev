@@ -1825,3 +1825,17 @@ mtime_ms = 1796265953522
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/18cef58c-3881-447e-8dd0-153d4189e69b/dc90b40c-2485-4eee-b697-71cf905cbe0a"
 storage_version_token = "1796265973204758"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "c-rdfWsQW9phxj0GE5cwa"
+uri = "file://generated-artifacts/catalog-live-investigation/architecture-assessment.md"
+type = "text"
+title = "Grocery Coach — Simplification Assessment"
+description = "Read-only review grounded in Phase 1: a four-stage existing-pipeline consolidation, retained safeguards, structural eligibility gaps, affected files, nine-profile bilingual testing matrix and revised conditional estimate."
+logical_id = "f0b75176-1490-49d9-bcc8-dc2942aa58f3"
+content_hash = "sha256:19c44ba31fc19b92d7c32d6621e76a5038173ecf605934a6400f1ea719371b16"
+size = 23326
+mtime_ms = 1796266896818
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/f0b75176-1490-49d9-bcc8-dc2942aa58f3/3e73ab78-c6f3-40db-bde2-92947d2759ad"
+storage_version_token = "1796266946085989"
+content_type = "text/markdown"

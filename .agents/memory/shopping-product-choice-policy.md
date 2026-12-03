@@ -58,3 +58,11 @@ nutritional integrity.
 limits. Preserve original numbers and basis, do not double-normalize standardized
 USDA nutrients, and never assume volume equals mass. An invalid exact-detail
 record must not fall back to an earlier apparently valid search snapshot.
+
+## Flexible discovery and strict personalized safety
+
+The governing principle is: **“Flexible product discovery. Intelligent product identification. Strict personalized safety enforcement.”** Allergies, required dietary identities, religious requirements, explicit ingredient exclusions, physician-mandated restrictions and explicitly requested product qualifiers remain protected. General nutritional guidance, cuisine and brand preferences, package sizes and commercial naming variations should not automatically eliminate otherwise appropriate products.
+
+**Why:** The founder requested simplification of the existing discovery pipeline to prevent unnecessary failures from restrictive search and commercial matching, without weakening safety.
+
+**How to apply:** Evaluate consolidation of existing responsibilities before adding individual exceptions. Recognize naturally vegan products, plant alternatives, reliable category/packaging evidence and English/Spanish food meaning when the original request permits them. Do not require exact textual equivalence when reliable evidence establishes identity, and never assume suitability from missing required evidence. Verification must include positive and negative live cases for unrestricted, vegan, vegetarian, pescatarian, kosher, halal, allergy-restricted, medically restricted and combined profiles; rejecting every product is not success.
