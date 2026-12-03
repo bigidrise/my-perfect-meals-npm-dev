@@ -170,3 +170,73 @@ test.each([
     { sources: selectionSources(profile), adapter: adapter([record]) });
   expect(result.catalogMatches).toHaveLength(0);
 });
+
+describe("Bounded canned ingredient catalog fallback", () => {
+  test.each([
+    ["canned crushed tomatoes", "canned crushed tomatoes", "crushed tomatoes", "Crushed Tomatoes", "Tomato Sauce", "Tomatoes"],
+    ["tomates triturados en lata", "canned crushed tomatoes", "crushed tomatoes", "Crushed Tomatoes", "Diced Tomatoes", "Tomatoes"],
+    ["canned black beans", "canned black beans", "black beans", "Black Beans", "Black Bean Sauce", "Black beans"],
+    ["frijoles negros en lata", "canned black beans", "black beans", "Black Beans", "Black Bean Sauce", "Black beans"],
+  ])("fallback preserves original identity for %s", async (
+    query, primary, simplified, name, wrongName, ingredients
+  ) => {
+    const records: SourceProductRecord[] = [
+      { ...product(1, name, ingredients), category: "en:canned-vegetables, en:plant-based-foods-and-beverages" },
+      { ...product(2, name, ingredients), category: "en:frozen-vegetables" },
+      { ...product(3, wrongName, ingredients), category: "en:canned-vegetables" },
+      { ...product(4, name, ingredients), category: "en:dried-vegetables" },
+      { ...product(5, name, `${ingredients}, peanuts`), category: "en:canned-vegetables" },
+    ];
+
+    const searched: string[] = [];
+    const provider: ProductEvidenceAdapter = {
+      ...adapter(records),
+      async search(intent, cursor) {
+        const index = cursor === null ? 0 : Number(cursor);
+        const category = intent.searchCategories[index].category;
+        searched.push(category);
+
+        return {
+          references: category === simplified
+            ? records.map(r => ({
+                source: r.source,
+                sourceRecordId: r.sourceRecordId,
+              }))
+            : [],
+          nextCursor: index + 1 < intent.searchCategories.length
+            ? String(index + 1)
+            : null,
+        };
+      },
+    };
+
+    const result = await catalogShoppingOptionsDevelopment(
+      "synthetic-selection",
+      { originalName: query, requirements: [] },
+      {
+        sources: selectionSources({ allergies: ["peanut"] }),
+        adapter: provider,
+      }
+    );
+
+    expect(searched).toEqual([primary, simplified]);
+    expect(result.catalogMatches.map(p => p.sourceRecordId)).toEqual(["1"]);
+
+    for (const match of result.catalogMatches) {
+      expect(match.evidenceStatus).toBe("needs_verification");
+      expect(match.shoppingSelection?.eligible).not.toBe(true);
+    }
+  });
+
+  test.each([
+    ["tomates triturados en lata", "canned crushed tomatoes"],
+    ["tomates triturados enlatados", "canned crushed tomatoes"],
+    ["tomates triturados", "crushed tomatoes"],
+    ["frijoles negros en lata", "canned black beans"],
+    ["frijoles negros", "black beans"],
+    ["alubias negras en lata", "canned black beans"],
+    ["judías negras enlatadas", "canned black beans"],
+  ])("preserves bilingual catalog vocabulary: %s", (query, expected) => {
+    expect(catalogSearchVocabulary(query)).toBe(expected);
+  });
+});

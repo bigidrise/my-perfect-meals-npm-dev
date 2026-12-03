@@ -1797,3 +1797,17 @@ mtime_ms = 1796233033758
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/374f0168-eb63-438e-b519-2ae5f1a35a24/2602cb48-462e-4d2b-8166-e2094d409a30"
 storage_version_token = "1796233047892929"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "tmP27_AFgUQ3XklziCM0o"
+uri = "file://generated-artifacts/catalog-live-investigation/report.md"
+type = "text"
+title = "Grocery Coach — Live Catalog Investigation"
+description = "Complete read-only report: runtime freshness, request flow, 49 live provider requests, rejection evidence, bilingual gaps, affected functions, proposed priorities and effort. All five manual edits were preserved."
+logical_id = "e8ff2312-8ca7-44b5-a949-c10236f206d9"
+content_hash = "sha256:ae0fb6cc8acd0caf0e37e2708401455f96eca4028bb3c8bfa96e0bc05bd3a6e0"
+size = 23433
+mtime_ms = 1796264861406
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e8ff2312-8ca7-44b5-a949-c10236f206d9/986fb1f3-84e4-4e03-b3dd-30329732a31e"
+storage_version_token = "1796264893096976"
+content_type = "text/markdown"

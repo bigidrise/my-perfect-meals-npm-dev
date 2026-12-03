@@ -17,7 +17,11 @@ export function shoppingCatalogPreservesIntent(
     ? queryName.slice(brand.length).trim() : queryName;
   const name = brand && named.startsWith(`${brand} `) ? named.slice(brand.length).trim() : named;
   if (!requested || !name) return false;
-  const category = normalize(product.category ?? "");
+  // A broad taxonomy parent is not evidence of a beverage.
+  // Preserve specific category tags and all other identity checks.
+  const category = normalize(product.category ?? "")
+    .replace(/\bplant based foods and beverages\b/g, " ")
+    .replace(/\s+/g, " ").trim();
   if (/\bcanned\b/.test(requested) &&
       ((/frozen|fresh|raw/.test(category) && !/canned|shelf stable/.test(category)) ||
         (!/canned|shelf stable/.test(category) && !/\bcanned\b|\bin (?:water|brine|olive oil|sunflower oil)\b/.test(name)))) return false;

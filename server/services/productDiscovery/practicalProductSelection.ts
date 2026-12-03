@@ -12,6 +12,10 @@ export const practicalSelectionEnabled = approvedProductDiscoveryEnabled;
 /** Search vocabulary only. Never translate or rewrite a manufacturer's evidence. */
 export function catalogSearchVocabulary(query: string): string {
   const aliases: [RegExp, string][] = [
+    [/\btomates? triturados? (?:en lata|enlatados?)\b/gi, "canned crushed tomatoes"],
+    [/\btomates? triturados?\b/gi, "crushed tomatoes"],
+    [/\b(?:frijoles|judias|alubias) negr[oa]s? (?:en lata|enlatad[oa]s?)\b/gi, "canned black beans"],
+    [/\b(?:frijoles|judias|alubias) negr[oa]s\b/gi, "black beans"],
     [/\b(?:mantequilla|crema) de (?:cacahuate|cacahuete|mani)\b/gi, "peanut butter"],
     [/\baderezo (?:para|de) ensalada\b/gi, "salad dressing"],
     [/\baceite de oliva\b/gi, "olive oil"],

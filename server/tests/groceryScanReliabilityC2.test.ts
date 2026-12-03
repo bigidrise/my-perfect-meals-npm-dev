@@ -225,3 +225,20 @@ test("an almost-exhausted latency budget does not start another regeneration", a
     expect(result.betterAlternatives).toHaveLength(1);
   } finally { clock.mockRestore(); process.env.NODE_ENV = before; }
 });
+
+
+describe("Broad catalog parent category regression", () => {
+  test.each([
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:canned-tomatoes", true],
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:canned-tomatoes, en:plant-based-foods-and-beverages", true],
+    ["canned crushed tomatoes", "Tomato Sauce", "en:canned-tomatoes", false],
+    ["canned crushed tomatoes", "Diced Tomatoes", "en:canned-tomatoes", false],
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:frozen-tomatoes", false],
+    ["canned black beans", "Black Beans", "en:canned-beans, en:plant-based-foods-and-beverages", true],
+    ["black pepper", "Black Pepper Sauce", "", false],
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:canned-tomatoes, en:beverages, en:plant-based-foods-and-beverages", false],
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:plant-based-foods-and-beverages", false],
+  ] as const)("%s / %s / %s => %s", (query, name, category, expected) => {
+    expect(shoppingCatalogPreservesIntent(query, { name, category })).toBe(expected);
+  });
+});

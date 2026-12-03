@@ -403,6 +403,21 @@ export async function findProductDevelopment(
   }
   const makeIntent = (subject: ProductSubjectSnapshot) => {
     const original = buildIntent(food, subject);
+    // Broaden retrieval wording only, never the original ingredient identity.
+    if (options.catalogFirstShopping && shoppingIngredient &&
+        !options.recommendationLeads && original.searchCategories.length === 1) {
+      const primary = original.searchCategories[0];
+      const simplified = primary.category.replace(/^canned\s+/i, "").trim();
+      if (simplified && simplified !== primary.category) {
+        return {
+          ...original,
+          searchCategories: [
+            primary,
+            { ...primary, category: simplified },
+          ],
+        };
+      }
+    }
     return options.recommendationLeads ? {
       ...original,
       searchCategories: options.recommendationLeads.map(category => ({
@@ -446,10 +461,10 @@ export async function findProductDevelopment(
     maxEvaluatedCandidates: options.recommendationLeads ? 18 : 24,
     acceptCandidate: practicalSelectionEnabled() && !options.recommendationLeads
       ? candidate => !catalogDeclarationContradictsFood(candidate) &&
-        (!catalogFirstShopping || intent.searchCategories.some(category =>
+        (!catalogFirstShopping || (options.recommendationLeads ? intent : buildIntent(food, initial)).searchCategories.some(category =>
           shoppingCatalogPreservesIntent(category.category, candidate.identity)))
       : catalogFirstShopping
-      ? candidate => intent.searchCategories.some(category =>
+      ? candidate => (options.recommendationLeads ? intent : buildIntent(food, initial)).searchCategories.some(category =>
         shoppingCatalogPreservesIntent(category.category, candidate.identity))
       : options.recommendationLeads
       ? candidate => options.recommendationLeads!.some(lead => shoppingRecommendationMatches(lead, candidate))
