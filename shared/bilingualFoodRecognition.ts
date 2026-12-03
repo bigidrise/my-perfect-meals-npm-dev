@@ -146,7 +146,7 @@ export function containsFoodRecognitionTerm(
   );
 
   const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}\\p{M}])${escaped}(?![\\p{L}\\p{N}\\p{M}])`,
+    `(?<![\\p{L}\\p{N}\\p{M}_])${escaped}(?![\\p{L}\\p{N}\\p{M}_])`,
     "u",
   );
 
@@ -196,7 +196,7 @@ export function normalizeSpanishPlantCompounds(
     .join("|");
 
   const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}\\p{M}])(leche|mantequilla|crema)\\s+de\\s+(${sources})(?![\\p{L}\\p{N}\\p{M}])`,
+    `(?<![\\p{L}\\p{N}\\p{M}_])(leche|mantequilla|crema)\\s+de\\s+(${sources})(?![\\p{L}\\p{N}\\p{M}_])`,
     "gu",
   );
 

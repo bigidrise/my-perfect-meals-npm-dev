@@ -87,3 +87,23 @@ describe("Bilingual allergen enforcement", () => {
     },
   );
 });
+
+describe("Bilingual request and meal validation", () => {
+  test.each(cases)(
+    "Request protection blocks %s / %s / %s",
+    (allergy, language, food) => {
+      expect(
+        preCheckRequest(food, profile([allergy])).blocked,
+      ).toBe(true);
+    },
+  );
+
+  test.each(cases)(
+    "Generated meal validation rejects %s / %s / %s",
+    (allergy, language, food) => {
+      expect(
+        validateMealSafety(meal(food), profile([allergy])).safe,
+      ).toBe(false);
+    },
+  );
+});

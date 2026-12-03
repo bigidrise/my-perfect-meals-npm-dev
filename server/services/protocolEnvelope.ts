@@ -45,7 +45,7 @@ import {
   RESTRICTION_EXPANSION,
   scanForHiddenDietaryViolations,
   violatesDietaryConstraints,
-  ALLERGEN_EXPANSION,
+  getBilingualAllergenTerms,
   allergenKeysMatch,
   classifyKosherMealCategory,
   normalizeForDietaryScan,
@@ -57,6 +57,7 @@ import {
   maskNutButters,
 } from "./allergyGuardrails";
 import { structuredIngredientText } from "@shared/semanticDietaryIngredients";
+import { containsFoodRecognitionTerm } from "@shared/bilingualFoodRecognition";
 import {
   getDiabeticContext,
   getGlucoseBasedMealGuidance,
@@ -2590,7 +2591,7 @@ export function scanGeneratedOutput(
   }
 
   // ── Allergen derivative scan (universal) ─────────────────────────────────
-  // Scan envelope.allergies against ALLERGEN_EXPANSION so allergen leaks are
+  // Scan envelope.allergies using shared bilingual recognition so allergen leaks are
   // caught at every surface that calls scanGeneratedOutput — not only in the
   // Phase 3 ALLERGEN_ADAPT scan. Matching mirrors scanMealsForAllergenViolations:
   // word-bounded, case-insensitive, against the raw meal text (name +
@@ -2618,7 +2619,7 @@ export function scanGeneratedOutput(
     if (!key) continue;
     const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key);
     const isNutKey   = NUT_ALLERGEN_KEYS.has(key);
-    const expanded = ALLERGEN_EXPANSION[key] || [key];
+    const expanded = getBilingualAllergenTerms(allergen);
     for (const term of expanded) {
       const termLower = term.toLowerCase();
       // Select the appropriate text surface for this allergen key + term.
@@ -2630,9 +2631,8 @@ export function scanGeneratedOutput(
         // Mask nut butters so "almond butter" doesn't trigger non-nut "butter" term.
         textToScan = mealTextNutButterMasked;
       }
-      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${esc}\\b`, "i").test(textToScan)) {
-        if (!rawIngredientViolations.find(v => v.term.toLowerCase() === termLower)) {
+      if (containsFoodRecognitionTerm(textToScan, term)) {
+        if (!rawIngredientViolations.find(v => v.term.toLowerCase() === termLower && v.category === `allergy:${key}`)) {
           rawIngredientViolations.push({
             term,
             category: `allergy:${key}`,

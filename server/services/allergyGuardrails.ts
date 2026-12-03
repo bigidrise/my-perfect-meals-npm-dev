@@ -968,14 +968,8 @@ export function buildForbiddenIngredients(profile: UserSafetyProfile): string[] 
   
   // Expand allergies
   for (const allergy of profile.allergies || []) {
-    const key = normalize(allergy);
-    const expanded = ALLERGEN_EXPANSION[key];
-    if (expanded) {
-      expanded.forEach(ing => forbidden.add(normalize(ing)));
-    } else {
-      // If no expansion found, add the allergy itself as forbidden
-      forbidden.add(key);
-    }
+    getBilingualAllergenTerms(allergy)
+      .forEach(ing => forbidden.add(normalize(ing)));
   }
   
   // Expand dietary restrictions
@@ -1130,7 +1124,7 @@ export function scanForViolations(
     
     // Use word boundary matching to avoid false positives
     // e.g., "shrimp" should match "shrimp" but not "shrimply"
-    const pattern = new RegExp(`\\b${escapeRegex(forbidden)}\\b`, 'i');
+
     
     // For bare "milk", scan masked text so plant milks don't false-positive
     // For bare "butter", scan masked text so nut butters don't false-positive
@@ -1138,7 +1132,7 @@ export function scanForViolations(
     if (forbidden === "milk") textToScan = milkMasked;
     else if (forbidden === "butter") textToScan = butterMasked;
     
-    if (pattern.test(textToScan)) {
+    if (containsFoodRecognitionTerm(textToScan, forbidden)) {
       violations.push(forbidden);
     }
   }
@@ -1236,15 +1230,13 @@ export function preCheckRequest(
     else if (isBareButter) { textToCheck = butterMaskedRequest; origToCheck = butterMaskedOriginal; }
     
     // Check with word boundaries (handles both original and normalized)
-    const pattern = new RegExp(`\\b${escapeRegex(normalizedForbidden)}\\b`, 'i');
-    if (pattern.test(textToCheck)) {
+    if (containsFoodRecognitionTerm(textToCheck, normalizedForbidden)) {
       violations.push(forbidden);
       continue;
     }
     
     // Also check original request for edge cases
-    const originalPattern = new RegExp(`\\b${escapeRegex(forbidden)}\\b`, 'i');
-    if (originalPattern.test(origToCheck)) {
+    if (containsFoodRecognitionTerm(origToCheck, forbidden)) {
       violations.push(forbidden);
     }
   }
@@ -1531,7 +1523,7 @@ export function hasAffirmativeFoodTerm(text: string, term: string): boolean {
 
   const escaped = escapeRegex(term);
   const occurrences = new RegExp(
-    `(?<![\\p{L}\\p{N}\\p{M}])${escaped}(?![\\p{L}\\p{N}\\p{M}])`,
+    `(?<![\\p{L}\\p{N}\\p{M}_])${escaped}(?![\\p{L}\\p{N}\\p{M}_])`,
     "gu",
   );
 
