@@ -214,3 +214,38 @@ describe("Refresh discovery outcomes", () => {
     })).toBe("verification_failed");
   });
 });
+
+describe("Lasagna pasta culinary relevance", () => {
+  test.each([
+    "NOODLE PRODUCT, EGG LASAGNA",
+    "LASAGNA SEMOLINA, LASAGNA",
+    "Oven Ready Lasagna",
+    "No Boil Lasagna Noodles",
+    "Organic Lasagne Sheets",
+    "Gluten Free Lasagna Pasta",
+  ])("recognizes legitimate pasta: %s", (name) => {
+    expect(shoppingCatalogPreservesIntent(
+      "lasagna noodles", { name }
+    )).toBe(true);
+  });
+
+  test.each([
+    "Frozen Beef Lasagna",
+    "Three Cheese Lasagna",
+    "Prepared Lasagna Dinner",
+    "Lasagna Meat Sauce",
+    "Chicken Lasagna",
+    "Spaghetti Noodles",
+  ])("rejects incorrect culinary identity: %s", (name) => {
+    expect(shoppingCatalogPreservesIntent(
+      "lasagna noodles", { name }
+    )).toBe(false);
+  });
+
+  test("prepared meal taxonomy contradicts a pasta request", () => {
+    expect(shoppingCatalogPreservesIntent(
+      "lasagna noodles",
+      { name: "Lasagna", category: "Prepared Meals" }
+    )).toBe(false);
+  });
+});

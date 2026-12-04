@@ -91,6 +91,16 @@ export function shoppingCatalogPreservesIntent(
   if (practicalSelectionEnabled()) {
     if (/\b(?:loaf|cake|muffin|bar|cookie|biscuit)\b/.test(name) &&
         !/\b(?:loaf|cake|muffin|bar|cookie|biscuit)\b/.test(requested)) return false;
+    // Culinary aliases establish relevance only, never safety or eligibility.
+    // Recognize commercial pasta naming without accepting prepared lasagna.
+    if (/^(?:lasagna|lasagne)(?: (?:noodles?|pasta|sheets?))?$/.test(requested)) {
+      const pastaName = name;
+      if (/\b(?:prepared meals?|entrees?|ready meals?|frozen meals?|deli)\b/.test(category) ||
+          /\b(?:meat|beef|chicken|sausage|cheese|ricotta|sauce|dinner|entree|meal|prepared|stuffed|frozen)\b/.test(pastaName)) return false;
+      return /\b(?:lasagna|lasagne)\b/.test(pastaName) &&
+        pastaName.split(" ").every(word =>
+          /^(?:lasagna|lasagne|noodle|noodles|pasta|sheet|sheets|product|egg|semolina|durum|wheat|whole|grain|oven|ready|no|boil|traditional|classic|organic|gluten|free|dry|dried|enriched|original|italian|oz|ounce|ounces|g|kg|lb|lbs|pack|\d+)$/.test(word));
+    }
     const families: Record<string, RegExp> = {
       "salad dressing": /\b(?:dressing|vinaigrette)\b/,
       "yogurt": /\byogurt\b/,
