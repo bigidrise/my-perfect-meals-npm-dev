@@ -710,11 +710,16 @@ test("reports an offline comparison of the former broad scan and the targeted bo
 
 
 describe("shared Shopping adapter contract", () => {
-  test.each(["development", "production"])(
-    "preserves exact catalog evidence and disables search memory in %s",
-    async runtime => {
+  test.each([
+    ["development", "unrestricted"],
+    ["production", "unrestricted"],
+    ["development", "review_required"],
+    ["production", "review_required"],
+  ])(
+    "preserves verified presentation and selection evidence in %s for %s",
+    async (runtime, assessment) => {
       const previous = process.env.NODE_ENV;
-      const f = fixture();
+      const f = fixture(assessment === "review_required" ? { avoided: ["quinoa"] } : {});
       const request = {
         originalName: "olive oil",
         requirements: [],
@@ -762,6 +767,11 @@ describe("shared Shopping adapter contract", () => {
         expect(result).not.toHaveProperty("products");
         expect(result).not.toHaveProperty("alternatives");
         expect(result).toHaveProperty("ingredientIntelligence");
+        // Shopping must display the same final verified cards as Grocery
+        // Coach, rather than the intermediate retailer-warning projection.
+        expect(result).toHaveProperty(
+          "ingredientIntelligence.betterAlternatives", result.recommendations
+        );
 
         for (const match of result.catalogMatches) {
           const check = result.recommendationChecks.find(
@@ -784,6 +794,11 @@ describe("shared Shopping adapter contract", () => {
 
           expect(recommendation!.evidenceStatus).toBe(
             compatible ? "eligible" : "needs_verification"
+          );
+          expect(recommendation!.targetCriteria).toBe(
+            compatible
+              ? "Passed the current product checks. Check the current package for changes."
+              : "Product details not fully verified. Compatibility is not confirmed."
           );
 
           expect(recommendation!.nutritionalBenefits).toEqual(

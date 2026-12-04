@@ -20,7 +20,7 @@ jest.mock("@/components/shopping/RecommendedProductActions", () => ({
   default: jest.fn(({ label }) => <button>{label || "Coach Save recommendation"}</button>),
 }));
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => {
+  useTranslation: () => ({ i18n: { language: "en", resolvedLanguage: "en" }, t: (key: string, options?: Record<string, unknown>) => {
     const text = key === "common.cancel" ? "Cancel" : key === "common.tryAgain" ? "Try again" : key;
     return text.replace(/\{\{(\w+)\}\}/g, (match, name) =>
       options?.[name] === undefined ? match : String(options[name]));
@@ -1053,6 +1053,29 @@ test("Production retains existing Shopping actions without the Development-only 
 
 test("shared Ingredient Intelligence opens after lookup and commits the exact existing row selection", async () => {
   const response = sharedResponse("olive oil");
+  const productKey = response.catalogMatches[0].productKey;
+  const provenance = (identityKey: string) => ({
+    source: "manufacturer" as const, sourceRecordId: `${identityKey}-record`,
+    observedAt: "2026-01-01T00:00:00.000Z", identityKey, exactVariantMatch: true,
+  });
+  const benefit: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit = {
+    version: "product-benefit.v1", productKey, nutrient: "sodium", direction: "lower",
+    priority: {
+      subjectFingerprint: "offline-subject", guidance: "Lower sodium",
+      origins: [{ kind: "selected_priority", id: "offline-sodium", label: "Your selected sodium priority" }],
+    },
+    evidence: { factIds: ["candidate-sodium"], provenance: [provenance(productKey)] },
+    comparison: {
+      productKey: "offline-reference", productName: "Synthetic Reference Oil",
+      factIds: ["reference-sodium"], provenance: [provenance("offline-reference")],
+      basis: "per_100g", unit: "mg", value: 100, referenceValue: 300,
+    },
+  };
+  Object.assign(response.recommendations[0], {
+    productKey,
+    nutritionalBenefits: [benefit],
+    targetCriteria: "Passed the current product checks. Check the current package for changes.",
+  });
   const rowIngredient = { originalName: "olive oil", requirements: [] };
   const onLoadingChange = jest.fn();
 
@@ -1124,6 +1147,15 @@ test("shared Ingredient Intelligence opens after lookup and commits the exact ex
   for (const recommendation of response.recommendations) {
     expect(within(dialog).getByText(recommendation.category)).toBeInTheDocument();
   }
+  // Supported comparisons survive the shared presentation. The other cards
+  // have no comparison evidence, so they must not acquire green labels.
+  const benefits = within(dialog).getAllByTestId("product-nutritional-benefits");
+  expect(benefits).toHaveLength(1);
+  expect(benefits[0]).toHaveTextContent("Lower sodium");
+  expect(benefits[0]).toHaveTextContent("200 mg less per 100 g");
+  expect(dialog).toHaveTextContent(
+    "Passed the current product checks. Check the current package for changes."
+  );
 
   const choices = within(dialog).getAllByRole("button", { name: "Choose Product" });
   expect(choices).toHaveLength(3);

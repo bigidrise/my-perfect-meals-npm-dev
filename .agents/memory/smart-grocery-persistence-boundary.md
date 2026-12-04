@@ -58,6 +58,9 @@ recommendation experience as the intended source for Shopping List options.
 Reuse that experience rather than treating a parallel catalog-only presentation
 as equivalent. Reuse the actual Find a Product recommendation presentation
 where practical; sharing its service or explanation text alone is not sufficient.
+Sharing a card component also does not establish parity if callers supply
+different verification-stage projections. Compare the final verified data being
+rendered while keeping shopping-row replacement authorization separate.
 The founder explicitly rejected simply restyling ShoppingProductPicker and
 calling it the same experience. Report the reusable components and minimal
 adapter first, then obtain approval before changing that implementation.

@@ -58,6 +58,10 @@ export async function findShoppingProductRecommendationsDevelopment(
 
     return {
       ...shoppingResponse,
+      // Use the final verified Grocery Coach presentation, not the catalog
+      // adapter's intermediate cards. Keep selection checks and row identity
+      // from the same captured catalog; presentation never grants eligibility.
+      recommendations: analysis.betterAlternatives,
       ingredientIntelligence: analysis,
     };
   }

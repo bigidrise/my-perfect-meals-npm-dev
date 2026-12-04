@@ -1839,3 +1839,17 @@ mtime_ms = 1796266896818
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/f0b75176-1490-49d9-bcc8-dc2942aa58f3/3e73ab78-c6f3-40db-bde2-92947d2759ad"
 storage_version_token = "1796266946085989"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "W18Arfha1H4rzth8iOFRo"
+uri = "file://generated-artifacts/shopping-presentation/completion-report.md"
+type = "text"
+title = "Shopping List product presentation — change and verification report"
+description = "Verified Coach cards now feed Shopping List. Includes changed files, 103 targeted checks, type and server-build results, platform impact review and outstanding live/iOS verification."
+logical_id = "56aace58-1f6a-4cb2-8d56-79591159c3a6"
+content_hash = "sha256:0ed4dc7f02637ea88af44b65cc1536298e44303cca960076023f8f4edd919151"
+size = 5704
+mtime_ms = 1796372036690
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/56aace58-1f6a-4cb2-8d56-79591159c3a6/e2d05b09-9f7f-4c2c-8ef9-ea446992ecf9"
+storage_version_token = "1796372046203582"
+content_type = "text/markdown"
