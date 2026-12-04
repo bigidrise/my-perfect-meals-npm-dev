@@ -463,18 +463,21 @@ describe("shared shopping catalog verification", () => {
     expect(find).not.toHaveBeenCalled();
   });
 
-  test("known conflict prevents shopping evidence transfer", async () => {
+  test("a conflicting original item does not veto independently verified alternatives", async () => {
     const capture = jest.fn();
 
     const result = await verifyDevelopmentScanResult(
       "synthetic",
-      { ...scan(), verdictLevel: "skip" },
+      { ...scan(), productName: "Original Oil Blend", extractedIngredients: ["canola oil"], verdictLevel: "skip" },
       envelope, lookup([product(true)]),
       ingredient.originalName, undefined, ingredient, capture
     );
 
     expect(result.verdictLevel).toBe("skip");
-    expect(capture).not.toHaveBeenCalled();
+    expect(result.gradeUnavailable).toBe(true);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(result.betterAlternatives).toEqual(capture.mock.calls[0][0].alternatives);
+    expect(result.betterAlternatives[0].category).toBe("Alpha Olive Oil");
   });
 
   test("missing profile prevents shopping evidence transfer", async () => {

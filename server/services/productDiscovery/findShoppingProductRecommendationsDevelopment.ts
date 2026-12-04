@@ -45,8 +45,10 @@ export async function findShoppingProductRecommendationsDevelopment(
       onVerifiedCatalog: catalog => { captured.catalog = catalog; },
     });
 
-    if (!captured.catalog ||
-        (analysis.verdictLevel === "skip" && captured.catalog.catalogMatches.length > 0)) {
+    // Require the same completed catalog verification as Grocery Coach.
+    // The primary/category verdict is not an aggregate verdict on its
+    // independently evaluated alternatives or their selection evidence.
+    if (!captured.catalog) {
       throw new Error("Shopping product verification could not be completed.");
     }
 

@@ -174,7 +174,10 @@ export async function verifyDevelopmentScanResult(
       if (!compatible) notice = catalog.catalogMatches.some(product => product.policyUnresolved)
         ? "Applicable product verification rules aren't available. Compatibility is unknown."
         : "Product identity or ingredient/nutrition evidence is insufficient. Compatibility is unknown.";
-      if (shoppingIngredient && (!conflict || catalog.catalogMatches.length === 0)) {
+      // As in Grocery Coach, the original item's verdict does not veto
+      // independently checked alternatives. Capture only this verified
+      // catalog; keep the original conflict/uncertainty on the analysis.
+      if (shoppingIngredient) {
         onVerifiedCatalog?.(catalog);
       }
     }
