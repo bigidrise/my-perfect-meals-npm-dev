@@ -1881,3 +1881,17 @@ mtime_ms = 1796413605181
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/9586848c-89e4-4a75-b7b5-bc014ed173b0/8b694f83-9bd9-45a7-889e-86d5638c7815"
 storage_version_token = "1796413615153226"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "UxUfsVSbBaJGkZr26SKEI"
+uri = "file://generated-artifacts/shopping-presentation/personalized-commercial-products-addendum.md"
+type = "text"
+title = "Grocery Coach — practical product recommendations addendum"
+description = "Focused A–H assessment and revised plan: real commercial products, personalized suitability without arbitrary comparisons, safety, bilingual parity and existing shopping actions. No implementation started."
+logical_id = "121bd722-4d6b-4525-88f3-1fa52bcc89a1"
+content_hash = "sha256:c4efee6a2da4fe29d99386e4c52ad2a4b8579b32779723eacd0081987e521a07"
+size = 31935
+mtime_ms = 1796414746446
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/121bd722-4d6b-4525-88f3-1fa52bcc89a1/4eae37d2-cc6a-431e-adfd-5ff576ddf6e9"
+storage_version_token = "1796414760049571"
+content_type = "text/markdown"

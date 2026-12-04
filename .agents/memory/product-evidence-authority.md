@@ -37,7 +37,7 @@ A supported A–D nutritional alignment grade must not imply allergy, medical or
 
 **Why:** The founder requested restoration of useful historical assessments, not repeated insufficient-evidence messages or the historical unsupported product facts.
 
-**How to apply:** Keep a concise supported grade reason distinct from the purchase verdict. Quantify benefits against their actual named reference and attribute only to resolved originating guidance. Healthy-fat composition is not authority to increase total fat. Document clinical-significance policy questions rather than inventing new thresholds.
+**How to apply:** Keep a concise supported grade reason distinct from the purchase verdict. Any retained comparative claim needs its actual defensible reference; personalized suitability does not require one. Attribute only to resolved originating guidance. Healthy-fat composition is not authority to increase total fat. Document clinical-significance policy questions rather than inventing new thresholds.
 
 Useful personalized category guidance is a successful analysis without an A–D grade. Independent catalog checks can succeed when personalized analysis fails; that fallback must not imply that personalized nutritional alignment was established.
 
@@ -63,11 +63,13 @@ My Perfect Meals is baseline nutritional guidance, not an exhaustive search for 
 
 ## Nutritional benefit labels
 
-Concise nutritional benefits are authorized separately from product grading. They must be deterministic, relevant to resolved existing guidance, and supported by exact-product measurements and a compatible named reference. Ranking advantages from taste, ingredient penalties, completeness or brand variety are not nutritional benefits.
+The founder's clarified direction is identifiable commercial products with concise personalized suitability, not comparative superiority. Products need not beat another brand or optimize every priority. Primary recommendations should not depend on percentages or arbitrary reference products; defective comparisons must not continue affecting ranking. Keep supported factual nutrition in Product Details.
 
-**Why:** The founder requested up to two bilingual benefits beneath each branded name without another AI call, a new clinical engine, or an implication of allergy/medical clearance. Individual-product grading remains a separate assignment.
+**Why:** The founder wants customers to know what actual product to buy and why it reasonably fits them: “Not perfect, better.” Generic ingredients are appropriate for meal generation, not substitutes for identifiable brands/products in Find Product or Find Brands.
 
-**How to apply:** Omit unsupported, negligible, conflicting or paused-context benefits. Keep missing micronutrients unknown, preserve ALA/EPA/DHA identities and source units, and never infer “No added sugar” from an absent or rounded-zero field. Retain existing safety warnings, current-label review and collapsed original Product Details.
+**How to apply:** Reuse existing catalog identity, profile authority, safety, qualitative guidance and shared presentation. Be flexible about optimization, strict about mandatory dietary identity, allergies and established clinical restrictions. Retain commercial variants, quantities, Details, shopping and saving actions, and English/Spanish runtime parity. The clarification authorizes investigation/planning only until implementation approval.
+
+Omit unsupported, negligible, conflicting or paused-context benefits. Keep missing micronutrients unknown, preserve ALA/EPA/DHA identities and source units, and never infer “No added sugar” from an absent or rounded-zero field. Retain existing safety warnings, current-label review and collapsed original Product Details.
 
 **Rule:** Ranking and benefit labels share interpretation of general authorized priorities. Pre/post-workout, rest-day, competition-phase and temporary symptom/tolerance guidance must not become everyday shopping objectives. Maintenance or moderation alone does not mean nutrient reduction. Profile indicators describe explicit resolved identities, not incidental words in another protocol's guidance.
 
