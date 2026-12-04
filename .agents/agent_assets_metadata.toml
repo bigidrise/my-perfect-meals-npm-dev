@@ -1853,3 +1853,17 @@ mtime_ms = 1796373335330
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/56aace58-1f6a-4cb2-8d56-79591159c3a6/f57103db-3c6f-4909-9ea3-e29336fc89c3"
 storage_version_token = "1796373398534203"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "YZ2byrA0w3ismLrKEhj-h"
+uri = "file://generated-artifacts/shopping-presentation/ingredient-choice-diagnosis.md"
+type = "text"
+title = "Lasagna and crushed tomato — rejection diagnosis"
+description = "Actual Development counts, specific source records and rejection rules, provider-rate-limit evidence, and safeguards retained. Investigation only; application source unchanged."
+logical_id = "dac8ead6-e161-4f88-84d5-b1ca1876a889"
+content_hash = "sha256:a33123128b13e50f90a0c0676d45f67aff26ee29298f29957bf2a757e036c6b0"
+size = 7460
+mtime_ms = 1796376065989
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/dac8ead6-e161-4f88-84d5-b1ca1876a889/ec220ed5-950f-495a-88ab-78c9777df561"
+storage_version_token = "1796376109780741"
+content_type = "text/markdown"
