@@ -1867,3 +1867,17 @@ mtime_ms = 1796376065989
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/dac8ead6-e161-4f88-84d5-b1ca1876a889/ec220ed5-950f-495a-88ab-78c9777df561"
 storage_version_token = "1796376109780741"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "0-18_MxJMiD_54UiwKJ1f"
+uri = "file://generated-artifacts/shopping-presentation/unified-nutritional-intelligence-phase-1.md"
+type = "text"
+title = "Grocery Coach — Phase 1 architecture audit"
+description = "Full A–K report: four workflow traces, comparison matrix, confirmed defects, synthetic reproductions, safety classifications, proposed phases and verification limits. Investigation only."
+logical_id = "9586848c-89e4-4a75-b7b5-bc014ed173b0"
+content_hash = "sha256:15a9af730a966299c9cd00377fe515857f2cccaf3599cf2f9e27d83e9d6a493a"
+size = 65270
+mtime_ms = 1796413605181
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/9586848c-89e4-4a75-b7b5-bc014ed173b0/8b694f83-9bd9-45a7-889e-86d5638c7815"
+storage_version_token = "1796413615153226"
+content_type = "text/markdown"
