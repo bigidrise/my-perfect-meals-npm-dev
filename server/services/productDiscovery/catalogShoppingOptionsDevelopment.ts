@@ -5,7 +5,7 @@ import { shoppingDiscoveryOutcome, shoppingDiscoveryNotice } from "./shoppingDis
 import { catalogProviderTransport } from "./catalogProviderFetch";
 
 type DiscoveryOptions = Pick<NonNullable<Parameters<typeof findProductDevelopment>[2]>,
-  "sources" | "adapter" | "fallbackAdapter" | "scanIdentity">;
+  "sources" | "adapter" | "fallbackAdapter" | "scanIdentity" | "previousProductKeys">;
 
 /** Build cards from evaluated exact records, never invent a catalog for AI names. */
 export async function catalogShoppingOptionsDevelopment(
@@ -35,7 +35,12 @@ export async function catalogShoppingOptionsDevelopment(
   });
   const recommendations = catalogMatches.map(match => ({
     category: match.recommendationLead, brand: match.brand, productName: match.name,
-    productKey: match.productKey, nutritionalBenefits: match.nutritionalBenefits,
+    productKey: match.productKey,
+    evidenceStatus: match.evidenceStatus === "eligible" &&
+      match.shoppingSelection?.eligible === true &&
+      !match.needsProfileReview && !match.policyUnresolved
+        ? "eligible" as const : "needs_verification" as const,
+    nutritionalBenefits: match.nutritionalBenefits,
     nutritionalObservations: match.nutritionalObservations,
     whyBetter: [
       ...(match.ingredients ? [`Catalog ingredient declaration (${match.source}): ${match.ingredients.slice(0, 500)}`] : []),

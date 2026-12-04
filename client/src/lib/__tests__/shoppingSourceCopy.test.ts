@@ -10,3 +10,22 @@ test.each(["en", "es"])("owned shopping notices and tips use %s without changing
   const evidence = "Synthetic Brand Black Pepper — 30 g; sodium 1 mg";
   expect(shoppingSourceCopy(evidence, "black pepper", t)).toBe(evidence);
 });
+
+test.each([
+  [
+    "No additional product options were found.",
+    "No se encontraron opciones de productos adicionales.",
+  ],
+  [
+    "No additional product options were found. Your ingredient and saved choice are unchanged.",
+    "No se encontraron opciones de productos adicionales. Tu ingrediente y tu selección guardada no han cambiado.",
+  ],
+])("refresh notices have explicit English and Spanish copy: %s", (english, spanish) => {
+  expect(shoppingSourceCopy(english, "black pepper", key => key)).toBe(english);
+  expect(foodWorkflowSpanish[english]).toBe(spanish);
+  expect(shoppingSourceCopy(
+    english,
+    "black pepper",
+    key => foodWorkflowSpanish[key] ?? key,
+  )).toBe(spanish);
+});

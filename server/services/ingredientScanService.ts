@@ -1,3 +1,4 @@
+import type { ShoppingDiscoveryOutcome } from "../../shared/shoppingDiscoveryOutcome";
 import { openai, chatJson } from '../utils/openaiSafe';
 import { loadUserProtocolEnvelope, UserProtocolEnvelope } from './protocolEnvelope';
 import { scanTextForHighRiskIngredients } from './ingredientIntelligence';
@@ -59,6 +60,7 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  catalogProduct?: import("../../shared/catalogProductMatch").CatalogProductEvidence;
   nutritionalBenefits?: import("../../shared/productNutritionalBenefits").ProductNutritionalBenefit[];
   nutritionalObservations?: import("../../shared/productNutritionalBenefits").ProductNutritionalObservation[];
   category: string;
@@ -90,6 +92,7 @@ export interface IngredientScanResult {
   ocrConfidenceLow: boolean;
   fallbackUsed: boolean;
   catalogBackedAlternatives?: boolean;
+  catalogLookupOutcome?: ShoppingDiscoveryOutcome;
   /** Server-bound exact catalog evidence supplied to the grading request, never a safety approval. */
   nutritionEvidenceProductKey?: string;
   nutritionEvidenceFingerprint?: string;
@@ -153,12 +156,30 @@ function enforceWholeFoodProductVerdict(
 // Human-readable list of what data points were used in this scan. Shown in the
 // UI so users understand why their result is personalised to them specifically.
 
-async function verifyGroceryScanResult(userId: string, result: IngredientScanResult) {
+async function verifyGroceryScanResult(
+  userId: string, result: IngredientScanResult, originalQuery?: string,
+  previousProductKeys?: readonly string[],
+  shoppingIngredient?: ShoppingIngredientRequest,
+  onVerifiedCatalog?: (catalog: import("./productDiscovery/developmentGroceryVerification").GroceryCatalog) => void,
+  catalogLookup?: import("./productDiscovery/developmentGroceryVerification").Lookup,
+) {
   if (!approvedProductDiscoveryEnabled()) return result;
   const { verifyDevelopmentScanResult } = await import("./productDiscovery/developmentGroceryVerification");
   let envelope: UserProtocolEnvelope | null = null;
   try { envelope = await loadUserProtocolEnvelope(userId); } catch { /* explicit unknown below */ }
-  return verifyDevelopmentScanResult(userId, result, envelope);
+  if (shoppingIngredient) {
+    if (!envelope || envelope.userId === "guest" || envelope.userId !== userId) {
+      const { ProductSubjectContextUnavailableError } = await import("./productDiscovery/findProductDevelopment");
+      throw new ProductSubjectContextUnavailableError();
+    }
+    return verifyDevelopmentScanResult(userId, result, envelope, catalogLookup, originalQuery, previousProductKeys, shoppingIngredient, onVerifiedCatalog);
+  }
+  if (previousProductKeys?.length) {
+    return verifyDevelopmentScanResult(userId, result, envelope, undefined, originalQuery, previousProductKeys);
+  }
+  return originalQuery === undefined
+    ? verifyDevelopmentScanResult(userId, result, envelope)
+    : verifyDevelopmentScanResult(userId, result, envelope, undefined, originalQuery);
 }
 
 export async function analyzeProductByName(...args: Parameters<typeof analyzeProductByNameUnverified>) {
@@ -166,14 +187,25 @@ export async function analyzeProductByName(...args: Parameters<typeof analyzePro
     const started = Date.now();
     const { verifiedGroceryCatalog } = await import("./productDiscovery/developmentGroceryVerification");
     let catalog: Awaited<ReturnType<typeof verifiedGroceryCatalog>> | undefined;
-    try { catalog = await verifiedGroceryCatalog(args[1], args[0]); }
+    const previousProductKeys = args[2]?.findNewOptions
+      ? args[2].previousProductKeys : undefined;
+    try {
+      catalog = args[2]?.shoppingIngredient
+        ? await verifiedGroceryCatalog(args[1], args[0], args[2].catalogLookup, undefined, previousProductKeys, args[2].shoppingIngredient)
+        : previousProductKeys?.length
+          ? await verifiedGroceryCatalog(args[1], args[0], undefined, undefined, previousProductKeys)
+          : await verifiedGroceryCatalog(args[1], args[0]);
+    }
     catch { /* Final verification below reports unavailable authority/evidence explicitly. */ }
     const result = await analyzeProductByNameUnverified(args[0], args[1], {
       ...args[2], catalogProducts: catalog?.products ?? [], analysisDeadline: started + 20_000,
     });
     // Re-resolve current subject authority after generation. Provider transport may
     // reuse public records, but a pre-generation eligibility decision is not reused.
-    const verified = await verifyGroceryScanResult(args[1], result);
+    const verified = await verifyGroceryScanResult(
+      args[1], result, args[0], previousProductKeys,
+      args[2]?.shoppingIngredient, args[2]?.onVerifiedCatalog, args[2]?.catalogLookup,
+    );
     console.info("[GroceryScan/Discovery]", {
       durationMs: Date.now() - started, analysisFallback: result.fallbackUsed,
       analysisAttempts: result.analysisAttempts ?? 0,
@@ -1060,12 +1092,20 @@ async function analyzeProductByNameUnverified(
   productName: string,
   userId: string,
   options: { findNewOptions?: boolean; ingredient?: ShoppingIngredientRequest; memoryStore?: GroceryChoiceStore | null;
+    previousProductKeys?: readonly string[];
+    shoppingIngredient?: ShoppingIngredientRequest;
+    onVerifiedCatalog?: (catalog: import("./productDiscovery/developmentGroceryVerification").GroceryCatalog) => void;
+    catalogLookup?: import("./productDiscovery/developmentGroceryVerification").Lookup;
     catalogProducts?: import("./productDiscovery/developmentGroceryVerification").GroceryCatalog["products"];
     analysisDeadline?: number;
   } = {},
 ): Promise<IngredientScanResult> {
   const envelope = await loadUserProtocolEnvelope(userId);
   if (!envelope || envelope.userId === 'guest') {
+    if (options.shoppingIngredient) {
+      const { ProductSubjectContextUnavailableError } = await import("./productDiscovery/findProductDevelopment");
+      throw new ProductSubjectContextUnavailableError();
+    }
     throw new Error('Your nutrition profile is temporarily unavailable. Please try again.');
   }
   const protocolContext = envelope

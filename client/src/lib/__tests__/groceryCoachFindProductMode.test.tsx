@@ -43,7 +43,10 @@ let mockProductLanguage = "en";
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => mockProductLanguage === "es"
-      ? require("@/i18n/productVerificationCopy").productVerificationSpanish[key] ?? key
+      ? require("@/i18n/productVerificationCopy").productVerificationSpanish[key]
+        ?? require("@/i18n/foodWorkflowCopy").foodWorkflowSpanish[key]
+        ?? require("@/i18n/consumerFeatureCopy").consumerFeatureSpanish[key]
+        ?? key
       : key,
     i18n: {
       resolvedLanguage: mockProductLanguage,
@@ -447,3 +450,47 @@ test("empty saved product search does not restore a blank result screen", async 
   expect(await screen.findByTestId("input-find-product")).toBeInTheDocument();
   expect(post).not.toHaveBeenCalled();
 });
+
+test.each(["en", "es"])(
+  "initial product options remain available without refresh: %s",
+  async language => {
+    mockProductLanguage = language;
+    try {
+      (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+
+      render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+      fireEvent.click(screen.getByTestId("tab-find-product"));
+      fireEvent.change(screen.getByTestId("input-find-product"), {
+        target: { value: "pasta sauce" },
+      });
+      fireEvent.click(screen.getByTestId("button-product-search"));
+
+      expect(await screen.findByText("Carbone Marinara")).toBeInTheDocument();
+      expect(screen.getByText("Victoria Marinara")).toBeInTheDocument();
+      expect(screen.getByText("Rao's Marinara")).toBeInTheDocument();
+
+      expect(screen.queryByRole("button", {
+        name: "Find new options",
+      })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", {
+        name: "Buscar nuevas opciones",
+      })).not.toBeInTheDocument();
+
+      expect(screen.queryByTestId("input-find-product")).not.toBeInTheDocument();
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledWith(
+        "/api/biometrics/ingredient-scan-by-name",
+        { productName: "pasta sauce" },
+      );
+
+      expect(JSON.parse(localStorage.getItem(
+        "grocery-coach-product-search:by-name:test-user-fpm"
+      )!)).toEqual({
+        query: "pasta sauce",
+        savedAt: expect.any(Number),
+      });
+    } finally {
+      mockProductLanguage = "en";
+    }
+  },
+);

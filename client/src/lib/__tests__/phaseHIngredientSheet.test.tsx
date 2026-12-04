@@ -108,7 +108,7 @@ test.each(["en", "es"])("Build a Meal product lookup preserves catalog options w
   (post as jest.Mock).mockResolvedValueOnce({ ok: true, result });
   const onAddProduct = jest.fn();
   const { container } = render(<MealIngredientBrands
-    ingredient={{ item: "Mozzarella cheese", quantity: "2", unit: "cups", category: "Dairy" }}
+    ingredient={{ item: "Mozzarella cheese", quantity: "2", unit: "cups" }}
     servings={2} onSelect={jest.fn()} onAddProduct={onAddProduct}
   />);
   fireEvent.click(screen.getByRole("button", { name: "Find brands" }));

@@ -128,3 +128,89 @@ test("USDA's yogurt-coated snacks cannot pose as yogurt just because their short
     searchCategories: [{ category: "Greek yogurt", preservesPurpose: true, adaptationReasonRequirementIds: [] }] }, null, 8);
   expect(result.references.map(ref => ref.sourceRecordId)).toEqual(["2"]);
 });
+
+describe("Refresh discovery outcomes", () => {
+  const exhausted = {
+    eligible: 0,
+    reviewOnly: 0,
+    searched: 3,
+    rejected: 0,
+    catalogSearchAvailable: true,
+    discoveryDiagnostics: {
+      references: 3,
+      retrieved: 3,
+      knownConflicts: 0,
+      refreshExcluded: 3,
+    },
+  };
+
+  test("previously displayed products are not verification failures", () => {
+    expect(shoppingDiscoveryOutcome(exhausted)).toBe("no_additional_options");
+  });
+
+  test("new eligible products take precedence over refresh exclusions", () => {
+    expect(shoppingDiscoveryOutcome({
+      ...exhausted, eligible: 1,
+    })).toBe("eligible");
+  });
+
+  test("review-only products retain their review status", () => {
+    expect(shoppingDiscoveryOutcome({
+      ...exhausted, reviewOnly: 1,
+    })).toBe("review_only");
+  });
+
+  test("known profile conflicts are not hidden by refresh exclusions", () => {
+    expect(shoppingDiscoveryOutcome({
+      ...exhausted,
+      discoveryDiagnostics: {
+        ...exhausted.discoveryDiagnostics, knownConflicts: 1,
+      },
+    })).toBe("profile_excluded");
+  });
+
+  test("partial provider failures prevent an exhausted refresh claim", () => {
+    expect(shoppingDiscoveryOutcome({
+      ...exhausted,
+      providerFailures: [{ kind: "timeout", stage: "exact" }],
+    })).toBe("verification_failed");
+  });
+
+  test("complete provider timeout retains its timeout outcome", () => {
+    expect(shoppingDiscoveryOutcome({
+      ...exhausted,
+      catalogSearchAvailable: false,
+      providerFailures: [{ kind: "timeout", stage: "exact" }],
+      discoveryDiagnostics: {
+        references: 3, retrieved: 0, refreshExcluded: 0,
+      },
+    })).toBe("provider_timeout");
+  });
+
+  test("unretrieved references prevent an exhausted refresh claim", () => {
+    expect(shoppingDiscoveryOutcome({
+      ...exhausted,
+      discoveryDiagnostics: {
+        ...exhausted.discoveryDiagnostics, references: 4,
+      },
+    })).toBe("verification_failed");
+  });
+
+  test("mixed verification results prevent an exhausted refresh claim", () => {
+    expect(shoppingDiscoveryOutcome({
+      ...exhausted,
+      discoveryDiagnostics: {
+        ...exhausted.discoveryDiagnostics, refreshExcluded: 2,
+      },
+    })).toBe("verification_failed");
+  });
+
+  test("ordinary searches cannot inherit a refresh outcome", () => {
+    expect(shoppingDiscoveryOutcome({
+      ...exhausted,
+      discoveryDiagnostics: {
+        ...exhausted.discoveryDiagnostics, refreshExcluded: 0,
+      },
+    })).toBe("verification_failed");
+  });
+});

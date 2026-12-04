@@ -2,6 +2,7 @@ import { formatCatalogProductName, genericShoppingActionName } from "@/lib/shopp
 import { commercialAlternativeNames } from "@/lib/ingredientAnalysisTranslation";
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ReactNode } from 'react';
+import type { CatalogProductEvidence } from '@shared/catalogProductMatch';
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, ChevronDown, ChevronUp, ScanLine, ShoppingBag, Bookmark, ShoppingCart, Check } from 'lucide-react';
@@ -32,6 +33,15 @@ interface Props {
   hideSaveAction?: boolean;
   hideLegacyScoreCards?: boolean;
   hideCategoryAssessment?: boolean;
+  /** Optional context-specific actions for existing recommendation cards. */
+  renderRecommendationAction?: (alternative: BetterAlternative, index: number) => ReactNode;
+  /** Optional context surrounding the shared recommendation cards. */
+  recommendationHeader?: ReactNode;
+  observationsInDetails?: boolean;
+  recommendationFooter?: ReactNode;
+  /** Optional presentation when no analysis result is available. */
+  emptyResultContent?: ReactNode;
+  emptyResultTitle?: string;
   open: boolean;
   /** Render existing results inside Grocery Coach's scrollable sheet. */
   embedded?: boolean;
@@ -39,7 +49,7 @@ interface Props {
   onClose: () => void;
   onRescan?: () => void;
   /** Shopping List context: add a specific named product directly to the list */
-  onAddProduct?: (name: string) => void | Promise<boolean | void>;
+  onAddProduct?: (name: string, catalogProduct?: CatalogProductEvidence) => boolean | void | Promise<boolean | void>;
   /** Shopping List context: legacy fallback — show "Add to List" action button */
   onAddAnyway?: () => void;
   /** Shopping List context: show "Save Scan" action button */
@@ -253,12 +263,13 @@ export function BetterAlternativesSection({
   badgeLabel,
   cardTestId,
   highlightAvailability = false,
+  observationsInDetails = false,
   personalizedAnalysisAvailable = true,
 }: {
   alternatives: BetterAlternative[];
   branded?: boolean;
   verdictLevel?: string;
-  onAddToList?: (name: string) => void;
+  onAddToList?: (name: string, catalogProduct?: CatalogProductEvidence) => boolean | void | Promise<boolean | void>;
   query: string;
   educationalFooter: string;
   source?: "scanner" | "grocery-coach";
@@ -272,6 +283,7 @@ export function BetterAlternativesSection({
   cardTestId?: (alternative: BetterAlternative, index: number) => string;
   /** Shopping-only contrast correction; other scan/Coach callers stay unchanged. */
   highlightAvailability?: boolean;
+  observationsInDetails?: boolean;
   /** Catalog checks may succeed independently of personalized AI analysis. */
   personalizedAnalysisAvailable?: boolean;
 }) {
@@ -279,7 +291,12 @@ export function BetterAlternativesSection({
   const { user } = useAuth();
   const translationContext = useIngredientAnalysisTranslationContext();
   const { t } = useTranslation();
-  const [addedIndex, setAddedIndex] = useState<number | null>(null);
+  const [addedKeys, setAddedKeys] = useState<Set<string>>(new Set());
+  const addedKeysRef = useRef<Set<string>>(new Set());
+  const addIdentity = (alt: BetterAlternative) =>
+    alt.productKey ? `catalog:${alt.productKey}` : recommendationProductKey(recommendationIdentity(alt));
+  const pendingAddKeys = useRef<Set<string>>(new Set());
+  const [pendingAdds, setPendingAdds] = useState<Set<string>>(new Set());
   if (!alternatives || alternatives.length === 0) return null;
 
   const unverifiedCatalog = alternatives.some(alternative => alternative.evidenceStatus === "needs_verification");
@@ -288,11 +305,24 @@ export function BetterAlternativesSection({
     ? (branded ? `🏆 ${t('ingredientSheet.alternatives.alsoWorthKnowing')}` : `🏆 ${t('ingredientSheet.alternatives.evenBetter')}`)
     : `🛒 ${t('ingredientSheet.alternatives.betterOptions')}`;
 
-  function handleAdd(name: string, i: number) {
-    if (!onAddToList) return;
-    onAddToList(name);
-    setAddedIndex(i);
-    setTimeout(() => setAddedIndex(null), 2000);
+  async function handleAdd(name: string, key: string, catalogProduct?: CatalogProductEvidence) {
+    if (!onAddToList || pendingAddKeys.current.has(key) || addedKeysRef.current.has(key)) return;
+    pendingAddKeys.current.add(key);
+    setPendingAdds(new Set(pendingAddKeys.current));
+    try {
+      if (await (catalogProduct ? onAddToList(name, catalogProduct) : onAddToList(name)) === false) return;
+      addedKeysRef.current.add(key);
+      setAddedKeys(new Set(addedKeysRef.current));
+      setTimeout(() => {
+        addedKeysRef.current.delete(key);
+        setAddedKeys(new Set(addedKeysRef.current));
+      }, 2000);
+    } catch {
+      // A failed addition must not display successful confirmation.
+    } finally {
+      pendingAddKeys.current.delete(key);
+      setPendingAdds(new Set(pendingAddKeys.current));
+    }
   }
 
   const content = (
@@ -310,7 +340,7 @@ export function BetterAlternativesSection({
       </div>
       <div className="space-y-2.5">
         {alternatives.map((alt, i) => (
-          <article key={cardTestId?.(alt, i) ?? recommendationProductKey(recommendationIdentity(alt))} data-testid={cardTestId?.(alt, i)} className="rounded-xl border border-orange-500/25 bg-orange-500/8 p-3.5">
+          <article key={cardTestId?.(alt, i) ?? addIdentity(alt)} data-testid={cardTestId?.(alt, i)} className="rounded-xl border border-orange-500/25 bg-orange-500/8 p-3.5">
             <div className="flex items-start justify-between gap-2 mb-2">
               <div className="flex-1">
                 <p className="text-sm font-semibold text-white">{commercialAlternativeNames(alt).length || branded
@@ -320,14 +350,20 @@ export function BetterAlternativesSection({
               </div>
               {!renderAction && onAddToList && (
                 <button
-                  onClick={() => handleAdd(groceryProductLabel(recommendationIdentity(alt)), i)}
+                  disabled={pendingAdds.has(addIdentity(alt)) || addedKeys.has(addIdentity(alt))}
+                  aria-busy={pendingAdds.has(addIdentity(alt))}
+                  onClick={() => handleAdd(
+                    groceryProductLabel(recommendationIdentity(alt)),
+                    addIdentity(alt),
+                    alt.catalogProduct?.productKey === alt.productKey ? alt.catalogProduct : undefined
+                  )}
                   className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all active:scale-95 ${
-                    addedIndex === i
+                    addedKeys.has(addIdentity(alt))
                       ? 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-300'
                       : 'bg-orange-600/80 border border-orange-500/50 text-white'
                   }`}
                 >
-                  {addedIndex === i
+                  {addedKeys.has(addIdentity(alt))
                     ? <><Check className="w-3 h-3" /> {t('ingredientSheet.added')}</>
                     : <><ShoppingCart className="w-3 h-3" /> {t('ingredientSheet.add')}</>
                   }
@@ -339,13 +375,14 @@ export function BetterAlternativesSection({
               targetCriteria={alt.targetCriteria}
               marker="📍 "
               highlightAvailability={highlightAvailability}
+              observationsInDetails={observationsInDetails}
               nutritionalBenefits={alt.nutritionalBenefits}
               nutritionalObservations={alt.nutritionalObservations}
               productKey={alt.productKey}
             />
             {renderAction
               ? renderAction(alt, i)
-              : <RecommendedProductActions alternative={alt} query={query} educationalFooter={educationalFooter} source={source} subjectKind={subjectKind} />}
+              : <RecommendedProductActions alternative={alt} catalogProduct={alt.catalogProduct?.productKey === alt.productKey ? alt.catalogProduct : undefined} query={query} educationalFooter={educationalFooter} source={source} subjectKind={subjectKind} />}
           </article>
         ))}
       </div>
@@ -564,7 +601,7 @@ function AnalysisProfileSection({ items }: { items: string[] }) {
   );
 }
 
-export function IngredientIntelligenceSheet({ open, embedded = false, result, onClose, onRescan, onAddProduct, onAddAnyway, onSaveForReview, onResultRefined, companionName, saveSource = "scanner", savedContext, savedRestriction, savedAnalysisKind, savedAnalysisAction, savedRecommendationReasons, hideSaveAction = false, hideLegacyScoreCards = false, hideCategoryAssessment = false }: Props) {
+export function IngredientIntelligenceSheet({ open, embedded = false, result, onClose, onRescan, onAddProduct, onAddAnyway, onSaveForReview, onResultRefined, companionName, saveSource = "scanner", savedContext, savedRestriction, savedAnalysisKind, savedAnalysisAction, savedRecommendationReasons, hideSaveAction = false, hideLegacyScoreCards = false, hideCategoryAssessment = false, renderRecommendationAction, recommendationHeader, observationsInDetails = false, recommendationFooter, emptyResultContent, emptyResultTitle }: Props) {
   const { user } = useAuth();
   const owner = user?.id ?? null;
   const saveSession = useRef({ owner, result });
@@ -592,7 +629,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
   const { data: savedGroceriesData } = useQuery<{ items: any[]; supportsSavedAnalysisAttachment?: boolean }>({
     queryKey: ['/api/saved-groceries', owner],
     queryFn: () => apiRequest('/api/saved-groceries'),
-    enabled: open && !!owner && !!result?.productName,
+    enabled: open && !hideSaveAction && !!owner && !!result?.productName,
     staleTime: 0,
   });
 
@@ -610,7 +647,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
   // Invalidate saved-groceries when this tab regains visibility so a cross-tab
   // save is reflected as soon as the user switches back (recovery path).
   useEffect(() => {
-    if (!open || !result?.productName) return;
+    if (!open || hideSaveAction || !result?.productName) return;
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         queryClient.invalidateQueries({ queryKey: ['/api/saved-groceries'] });
@@ -618,19 +655,19 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [open, result?.productName]);
+  }, [open, hideSaveAction, result?.productName]);
 
   // Listen for saves/unsaves broadcast from other tabs via BroadcastChannel and
   // invalidate the React Query cache so this tab updates immediately.
   useEffect(() => {
-    if (!open || !result?.productName) return;
+    if (!open || hideSaveAction || !result?.productName) return;
     if (typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel('mpm:grocery-saved');
     channel.onmessage = () => {
       queryClient.invalidateQueries({ queryKey: ['/api/saved-groceries'] });
     };
     return () => channel.close();
-  }, [open, result?.productName]);
+  }, [open, hideSaveAction, result?.productName]);
 
   async function handleSaveToGroceries() {
     if (!owner || !activeResult?.productName || savingSession.current === saveSession.current) return;
@@ -709,12 +746,21 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
     }
   }
 
-  async function handleAddProduct(name: string) {
-    if (!onAddProduct) return;
+  async function handleAddProduct(name: string, catalogProduct?: CatalogProductEvidence) {
+    if (!onAddProduct) return false;
     const displayName = genericShoppingActionName(name,
       activeResult?.categoryGuidance && name === activeResult.productName);
-    if (await onAddProduct(displayName) === false) return;
-    toast({ title: t('ingredientSheet.toast.addedToList'), description: displayName });
+    try {
+      if (await (catalogProduct ? onAddProduct(displayName, catalogProduct) : onAddProduct(displayName)) === false) return false;
+      toast({ title: t('ingredientSheet.toast.addedToList'), description: displayName });
+      return true;
+    } catch {
+      toast({
+        title: t('ingredientSheet.toast.addFailTitle'),
+        variant: "destructive",
+      });
+      return false;
+    }
   }
 
   const activeResult = byNameResult ?? result;
@@ -754,7 +800,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
     <IngredientAnalysisTranslation open={open && !companionName} owner={owner} result={activeResult}
       extra={[...(savedRecommendationReasons ?? []), savedRestriction ?? ""]}>
     <AnimatePresence>
-      {open && result && (
+      {open && (result || emptyResultContent) && (
         <>
           {!embedded && <motion.div
             key="overlay"
@@ -764,6 +810,8 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
           />}
           <motion.div
             key="sheet"
+            role={embedded ? undefined : "dialog"}
+            aria-label={embedded ? undefined : t('ingredientSheet.header.intelligence')}
             className={embedded ? "w-full" : "fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-gradient-to-b from-gray-950 to-black border-t border-white/10 max-h-[90vh] overflow-y-auto"}
             initial={{ y: embedded ? 0 : '100%' }} animate={{ y: 0 }} exit={{ y: embedded ? 0 : '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
@@ -783,14 +831,14 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     {companionName ? t('ingredientSheet.header.companionScan') : t('ingredientSheet.header.intelligence')}
                   </p>
                   <h2 className="text-white font-bold text-base leading-tight">
-                    {result.productName || t('ingredientSheet.header.notIdentified')}
+                    {result?.productName || emptyResultTitle || t('ingredientSheet.header.notIdentified')}
                   </h2>
                   {companionName ? (
                     <div className="mt-1 inline-flex items-center gap-1 bg-orange-600/20 border border-orange-500/30 rounded-full px-2 py-0.5">
                       <span className="text-[10px]">🐾</span>
                       <span className="text-orange-300 text-[10px] font-semibold">{t('ingredientSheet.header.scanningFor', { name: companionName })}</span>
                     </div>
-                  ) : result.productName && !catalogDiscoveryOnly ? (
+                  ) : result?.productName && !catalogDiscoveryOnly ? (
                     <p className="text-[11px] text-white/35 mt-0.5">
                       {isSavedRecommendation
                         ? saveSource === "grocery-coach"
@@ -805,8 +853,10 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                 </button>
               </div>
 
+              {!result && emptyResultContent}
+
               {/* ── PATH 1: Front label detected — show two-path choice ── */}
-              {showFrontLabelChoice && (
+              {showFrontLabelChoice && result && (
                 <motion.div className="space-y-3" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
                   {/* Product detected card */}
                   <div className="rounded-2xl border border-orange-500/30 bg-orange-500/8 p-5 text-center">
@@ -842,7 +892,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
               )}
 
               {/* ── PATH 2: Loading by-name analysis ── */}
-              {byNameLoading && (
+              {byNameLoading && result && (
                 <motion.div
                   className="flex flex-col items-center justify-center gap-4 py-16"
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }}
@@ -966,6 +1016,8 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   {!catalogDiscoveryOnly && !hideLegacyScoreCards && activeResult.scoreCards &&
                     <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} />}
 
+                  {recommendationHeader}
+
                   {/* Better Product Options — always shown immediately after verdict */}
                   <BetterAlternativesSection
                     alternatives={activeResult.betterAlternatives ?? []}
@@ -978,7 +1030,11 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     verdictLevel={activeResult.verdictLevel}
                     personalizedAnalysisAvailable={!activeResult.fallbackUsed}
                     onAddToList={onAddProduct ? handleAddProduct : undefined}
+                    renderAction={renderRecommendationAction}
+                    observationsInDetails={observationsInDetails}
                   />
+
+                  {recommendationFooter}
 
                   {!catalogDiscoveryOnly && <PillButton aria-expanded={detailsOpen} aria-controls="ingredient-analysis-details" onClick={() => setDetailsOpen(value => !value)}>
                     {t('ingredientSheet.simple.details', { defaultValue: "More Analysis Details" })}

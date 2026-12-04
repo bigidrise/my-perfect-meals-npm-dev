@@ -3658,6 +3658,7 @@
       "savedTitle": "Guardado en la compra",
       "savedDesc": "{{name}} está en tus favoritos de compra.",
       "saveFailTitle": "No se pudo guardar",
+      "addFailTitle": "No se pudo añadir este producto a tu lista de compras. Inténtalo de nuevo.",
       "addedToList": "Añadido a tu lista de compra"
     },
     "simple": {

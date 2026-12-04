@@ -346,3 +346,139 @@ describe("ingredient-level account isolation", () => {
     expect(localStorage.getItem(keyA)).not.toBeNull();
   });
 });
+
+describe("Structured catalog evidence transfer", () => {
+  const catalogProduct = {
+    productKey: "fixture:tomato-sauce:001",
+    name: "Example Tomato Sauce",
+    brand: "Example",
+    barcode: "000111222333",
+    ingredients: "Tomatoes, olive oil, basil",
+    serving: "125 g",
+    catalogDate: "2026-12-01",
+    source: "Open Food Facts",
+    sourceRecordId: "fixture-sauce-001",
+    evidenceStatus: "needs_verification" as const,
+    recommendationStatus: "review" as const,
+    verificationMessage: "Check the current label.",
+    needsProfileReview: true,
+    nutrition: [{ statement: "Protein: 2 g per serving", source: "Open Food Facts" }],
+  };
+
+  function catalogAnalysis(matching = true): IngredientScanResult {
+    const result = analysis();
+    return {
+      ...result,
+      catalogBackedAlternatives: true,
+      betterAlternatives: [{
+        ...result.betterAlternatives[0],
+        productKey: matching ? catalogProduct.productKey : "different-product",
+        evidenceStatus: "needs_verification",
+        catalogProduct,
+      }],
+    };
+  }
+
+  it("forwards the exact catalog evidence and rejects rapid duplicate clicks", async () => {
+    const result = catalogAnalysis();
+    const onAddProduct = jest.fn().mockResolvedValue(true);
+    (post as jest.Mock).mockResolvedValue({ ok: true, result });
+
+    render(<MealIngredientBrands
+      ingredient={ingredient}
+      servings={2}
+      onSelect={jest.fn()}
+      onAddProduct={onAddProduct}
+    />);
+
+    fireEvent.click(screen.getByText("Find brands"));
+    await screen.findByText("Example Tomato Sauce");
+
+    const button = screen.getByRole("button", { name: "ingredientSheet.add" });
+
+    await act(async () => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+
+    expect(onAddProduct).toHaveBeenCalledTimes(1);
+    expect(onAddProduct).toHaveBeenCalledWith(
+      "Example Tomato Sauce", result, catalogProduct
+    );
+  });
+
+  it("preserves the original recipe fraction and exact catalog evidence without granting clearance", async () => {
+    seed([{ ...ingredient, quantity: "1/2" }, meal.shoppingList[1]]);
+    (post as jest.Mock).mockResolvedValue({
+      ok: true,
+      result: catalogAnalysis(),
+    });
+
+    render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+    fireEvent.click(await screen.findByText("Find brands"));
+    await screen.findByText("Example Tomato Sauce");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "ingredientSheet.add" }));
+    });
+
+    expect(addItems).toHaveBeenCalledTimes(1);
+    const selected = addItems.mock.calls[0][0][0];
+
+    expect(selected).toMatchObject({
+      name: "Spaghetti sauce",
+      quantity: 0.5,
+      unit: "cups",
+      ingredientMetadata: {
+        ingredient: { originalName: "Spaghetti sauce" },
+        selectedProduct: {
+          productKey: catalogProduct.productKey,
+          source: {
+            source: catalogProduct.source,
+            sourceRecordId: catalogProduct.sourceRecordId,
+          },
+          assessment: { status: "review_required" },
+        },
+      },
+    });
+
+    expect(selected.ingredientMetadata.contributions[0]).toMatchObject({
+      quantity: "1/2",
+      unit: "cups",
+      recipeId: "existing-card",
+      recipeName: "Turkey Spaghetti",
+    });
+
+    expect(selected.ingredientMetadata.selectedProduct.evidence).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "ingredients",
+          statement: catalogProduct.ingredients,
+        }),
+      ])
+    );
+  });
+
+  it("does not forward structured evidence belonging to a different product", async () => {
+    const result = catalogAnalysis(false);
+    const onAddProduct = jest.fn();
+    (post as jest.Mock).mockResolvedValue({ ok: true, result });
+
+    render(<MealIngredientBrands
+      ingredient={ingredient}
+      servings={2}
+      onSelect={jest.fn()}
+      onAddProduct={onAddProduct}
+    />);
+
+    fireEvent.click(screen.getByText("Find brands"));
+    await screen.findByText("Example Tomato Sauce");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "ingredientSheet.add" }));
+    });
+
+    expect(onAddProduct).toHaveBeenCalledTimes(1);
+    expect(onAddProduct).toHaveBeenCalledWith("Example Tomato Sauce", result);
+  });
+});

@@ -1,3 +1,17 @@
+const mockProfileSelect = jest.fn();
+const mockResolveProductSubject = jest.fn();
+
+jest.mock("../db", () => ({
+  db: {
+    select: (...args: unknown[]) => mockProfileSelect(...args),
+  },
+}));
+
+jest.mock("../services/productDiscovery/subjectAuthority", () => ({
+  resolveProductSubjectAuthority: (...args: unknown[]) =>
+    mockResolveProductSubject(...args),
+}));
+
 jest.mock("../services/protocolEnvelope", () => ({
   scanGeneratedOutput: jest.fn(() => ({ passed: true })),
 }));
@@ -66,13 +80,124 @@ test.each<[string, string | undefined, boolean]>([
   }
 });
 
-test("Production saved-choice reads remain unchanged and never initialize Development assessment", async () => {
-  const environment = process.env.NODE_ENV;
-  try {
-    process.env.NODE_ENV = "production";
+describe.each<[string, string | undefined]>([
+  ["development", undefined],
+  ["development", "1"],
+  ["production", undefined],
+  ["production", "1"],
+  ["test", undefined],
+])("saved assessment parity: %s / %s", (environment, deployment) => {
+  let previousEnvironment: string | undefined;
+  let previousDeployment: string | undefined;
+
+  beforeEach(() => {
+    previousEnvironment = process.env.NODE_ENV;
+    previousDeployment = process.env.REPLIT_DEPLOYMENT;
+    process.env.NODE_ENV = environment;
+    if (deployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = deployment;
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date("2026-11-21T12:00:00Z"));
+    mockProfileSelect.mockReset();
+    mockResolveProductSubject.mockReset();
+    mockProfileSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: async () => [{ timezone: "UTC" }],
+        }),
+      }),
+    });
+    mockResolveProductSubject.mockResolvedValue(subject());
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnvironment;
+    if (previousDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = previousDeployment;
+  });
+
+  test("matching authority preserves the assessment", async () => {
     const rows = savedRows();
+    mockResolveProductSubject.mockResolvedValue({
+      ...subject(), fingerprint: "fresh-request",
+    });
+    expect(await currentShoppingAssessments("synthetic", rows)).toEqual(rows);
+    expect(mockProfileSelect).toHaveBeenCalledTimes(1);
+    expect(mockResolveProductSubject).toHaveBeenCalledWith({
+      actorUserId: "synthetic", subjectUserId: "synthetic",
+      subjectKind: "account", dateISO: "2026-11-21",
+      includeShoppingGuidance: true,
+    });
+  });
+
+  test.each([
+    { allergies: ["milk"] },
+    { dietaryIdentity: ["vegan"] },
+    { protocolStateReference: "changed-clinical-protocol" },
+  ])("changed authority requires review: %j", async change => {
+    const rows = savedRows();
+    const before = clone(rows);
+    mockResolveProductSubject.mockResolvedValue({ ...subject(), ...change });
+    const result = await currentShoppingAssessments("synthetic", rows);
+    expect(result[0].ingredientMetadata.selectedProduct.assessment.status)
+      .toBe("review_required");
+    expect(result).toEqual(projectCurrentShoppingAssessments(before, {
+      ...subject(), ...change,
+    }));
+    expect(rows).toEqual(before);
+  });
+
+  test("legacy profile reference requires review", async () => {
+    const rows = savedRows();
+    delete (rows[0].ingredientMetadata.selectedProduct.assessment as any).profileContextReference;
+    const before = clone(rows);
+    const result = await currentShoppingAssessments("synthetic", rows);
+    expect(result[0].ingredientMetadata.selectedProduct.assessment.status)
+      .toBe("review_required");
+    expect(rows).toEqual(before);
+  });
+
+  test("authority failure preserves historical evidence and requires review", async () => {
+    const rows = savedRows();
+    const before = clone(rows);
+    mockResolveProductSubject.mockRejectedValue(new Error("Synthetic authority failure"));
+    const result = await currentShoppingAssessments("synthetic", rows);
+    expect(result).toEqual(projectCurrentShoppingAssessments(before, null));
+    expect(result[0].ingredientMetadata.selectedProduct.assessment.unresolvedRequirements)
+      .toContain("customer_profile_unavailable");
+    expect(rows).toEqual(before);
+  });
+
+  test("database failure does not prevent shopping-list loading", async () => {
+    const rows = savedRows();
+    mockProfileSelect.mockImplementation(() => {
+      throw new Error("Synthetic database failure");
+    });
+    expect(await currentShoppingAssessments("synthetic", rows))
+      .toEqual(projectCurrentShoppingAssessments(rows, null));
+    expect(mockResolveProductSubject).not.toHaveBeenCalled();
+  });
+
+  test("missing customer profile requires review", async () => {
+    const rows = savedRows();
+    mockProfileSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({ limit: async () => [] }),
+      }),
+    });
+    expect(await currentShoppingAssessments("synthetic", rows))
+      .toEqual(projectCurrentShoppingAssessments(rows, null));
+    expect(mockResolveProductSubject).not.toHaveBeenCalled();
+  });
+
+  test("unassessed shopping items need no profile lookup", async () => {
+    const rows = [{ id: "generic-ingredient", ingredientMetadata: undefined }];
     expect(await currentShoppingAssessments("synthetic", rows)).toBe(rows);
-  } finally { process.env.NODE_ENV = environment; }
+    expect(mockProfileSelect).not.toHaveBeenCalled();
+    expect(mockResolveProductSubject).not.toHaveBeenCalled();
+  });
 });
 
 test("all shared alternatives have exact catalog identity; unknown evidence never becomes eligibility", async () => {
@@ -231,4 +356,239 @@ test("failed analysis without catalog evidence cannot claim catalog recovery", a
   expect(result.catalogBackedAlternatives).toBe(false);
   expect(result.gradeUnavailable).toBe(true);
   expect(result.betterAlternatives).toEqual([]);
+});
+
+test("structured catalog evidence preserves exact identity without granting clearance", async () => {
+  const record = {
+    ...product(true),
+    barcode: "000111222333",
+    serving: "1 tbsp",
+    catalogDate: "2026-12-01",
+    sourceRecordId: "fixture-oil-001",
+    variant: "Extra Virgin",
+    packageSize: "500 ml",
+    recommendationStatus: "profile_matched_pick",
+    verificationMessage: "Check the current label.",
+    allergenInformation: [
+      { statement: "Check cross-contact information", source: "synthetic catalog" },
+    ],
+  };
+
+  const before = clone(record);
+  const result = await verifiedGroceryCatalog(
+    "synthetic", "olive oil", lookup([record])
+  );
+
+  const alternative = result.alternatives[0];
+
+  expect(alternative.catalogProduct).toMatchObject({
+    productKey: alternative.productKey,
+    name: record.name,
+    brand: record.brand,
+    barcode: record.barcode,
+    ingredients: record.ingredients,
+    serving: record.serving,
+    catalogDate: record.catalogDate,
+    source: record.source,
+    sourceRecordId: record.sourceRecordId,
+    variant: record.variant,
+    packageSize: record.packageSize,
+    nutrition: record.nutrition,
+    allergenInformation: record.allergenInformation,
+    evidenceStatus: "eligible",
+    recommendationStatus: "review",
+  });
+
+  expect(alternative.catalogProduct).not.toHaveProperty("shoppingSelection");
+  expect(record).toEqual(before);
+});
+
+test("failed catalog verification discards unsupported structured model evidence", async () => {
+  const input = scan();
+
+  input.betterAlternatives[0] = {
+    ...input.betterAlternatives[0],
+    productKey: "invented-product",
+    catalogProduct: {
+      productKey: "invented-product",
+      recommendationStatus: "profile_matched_pick",
+    } as any,
+  };
+
+  const result = await verifyDevelopmentScanResult(
+    "synthetic", input, { userId: "synthetic" } as any,
+    jest.fn(async () => { throw new Error("Catalog unavailable"); }) as any
+  );
+
+  expect(result.betterAlternatives).toEqual([]);
+  expect(result.catalogBackedAlternatives).toBe(false);
+  expect(result.verdictLevel).toBe("caution");
+});
+
+
+describe("shared shopping catalog verification", () => {
+  const ingredient = {
+    originalName: "olive oil",
+    requirements: [],
+  };
+
+  const envelope = { userId: "synthetic" } as any;
+
+  test("preserves original shopping query instead of generated product name", async () => {
+    const find = lookup([product(true)]);
+    const capture = jest.fn();
+
+    await verifyDevelopmentScanResult(
+      "synthetic",
+      { ...scan(), analysisMethod: "by_name" },
+      envelope, find, ingredient.originalName,
+      undefined, ingredient, capture
+    );
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledWith("synthetic", ingredient);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0][0].catalogMatches[0])
+      .toEqual(product(true));
+  });
+
+  test("rejects a mismatched original shopping query", async () => {
+    const find = lookup();
+
+    await expect(verifiedGroceryCatalog(
+      "synthetic", "vegetable oil", find,
+      undefined, undefined, ingredient
+    )).rejects.toThrow("Preserve the original shopping ingredient");
+
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  test("known conflict prevents shopping evidence transfer", async () => {
+    const capture = jest.fn();
+
+    const result = await verifyDevelopmentScanResult(
+      "synthetic",
+      { ...scan(), verdictLevel: "skip" },
+      envelope, lookup([product(true)]),
+      ingredient.originalName, undefined, ingredient, capture
+    );
+
+    expect(result.verdictLevel).toBe("skip");
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  test("missing profile prevents shopping evidence transfer", async () => {
+    const capture = jest.fn();
+    const find = lookup([product(true)]);
+
+    await verifyDevelopmentScanResult(
+      "synthetic", scan(), null, find,
+      ingredient.originalName, undefined, ingredient, capture
+    );
+
+    expect(find).not.toHaveBeenCalled();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  test("catalog failure prevents shopping evidence transfer", async () => {
+    const capture = jest.fn();
+    const find = jest.fn(async () => {
+      throw new Error("Synthetic catalog failure");
+    }) as any;
+
+    const result = await verifyDevelopmentScanResult(
+      "synthetic", scan(), envelope, find,
+      ingredient.originalName, undefined, ingredient, capture
+    );
+
+    expect(capture).not.toHaveBeenCalled();
+    expect(result.betterAlternatives).toEqual([]);
+  });
+
+  test("AI fallback retains supported catalog evidence without a grade", async () => {
+    const capture = jest.fn();
+    const find = lookup([product(true)]);
+
+    const result = await verifyDevelopmentScanResult(
+      "synthetic",
+      { ...scan(), fallbackUsed: true, analysisMethod: "by_name" },
+      envelope, find, ingredient.originalName,
+      undefined, ingredient, capture
+    );
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(result.gradeUnavailable).toBe(true);
+    expect(result.catalogBackedAlternatives).toBe(true);
+    expect(result.verdictLevel).toBe("caution");
+  });
+});
+
+
+describe("Shopping failure outcome preservation", () => {
+  const ingredient = {
+    originalName: "olive oil",
+    requirements: [],
+  };
+  const envelope = { userId: "synthetic" } as any;
+
+  test("empty catalog results survive a conflict without granting clearance", async () => {
+    const capture = jest.fn();
+    const find = lookup([]);
+
+    const result = await verifyDevelopmentScanResult(
+      "synthetic",
+      { ...scan(), verdictLevel: "skip", analysisMethod: "by_name" },
+      envelope, find, ingredient.originalName,
+      undefined, ingredient, capture
+    );
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0][0].catalogMatches).toEqual([]);
+    expect(result.verdictLevel).toBe("skip");
+    expect(result.gradeUnavailable).toBe(true);
+    expect(result.betterAlternatives).toEqual([]);
+    expect(result.catalogBackedAlternatives).toBe(false);
+  });
+
+  test("catalog profile failure propagates without transferring evidence", async () => {
+    const capture = jest.fn();
+    const find = jest.fn(async () => {
+      const error = new Error("Synthetic profile unavailable");
+      error.name = "ProductSubjectContextUnavailableError";
+      throw error;
+    }) as any;
+
+    await expect(verifyDevelopmentScanResult(
+      "synthetic", scan(), envelope, find,
+      ingredient.originalName, undefined, ingredient, capture
+    )).rejects.toMatchObject({
+      name: "ProductSubjectContextUnavailableError",
+    });
+
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  test("explicit ingredient requirements reach final catalog verification unchanged", async () => {
+    const request = {
+      originalName: "olive oil",
+      requirements: [
+        { value: "cold pressed", origin: "explicit_request" as const },
+      ],
+    };
+    const capture = jest.fn();
+    const find = lookup([]);
+
+    await verifyDevelopmentScanResult(
+      "synthetic",
+      { ...scan(), analysisMethod: "by_name" },
+      envelope, find, request.originalName,
+      undefined, request, capture
+    );
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledWith("synthetic", request);
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
 });

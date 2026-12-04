@@ -76,7 +76,7 @@ test("all food resources have nonempty matching EN/ES interpolation without chan
 test.each(["en", "es"])("%s meal footer keeps macro payload, serving math and authored names intact", async language => {
   await i18n.changeLanguage(language);
   render(<Footer meal={meal as any} currentServings={2} />);
-  fireEvent.click(screen.getByRole("button", { name: language === "es" ? "Registrar en macros" : "Log to Macros" }));
+  fireEvent.click(screen.getByRole("button", { name: language === "es" ? "Registrar macros" : "Log Macros" }));
   await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
   expect(post).toHaveBeenCalledWith("/api/macros/log", expect.objectContaining({
     mealId: meal.id, mealType: "lunch", source: "template_hub", qty: 2, unit: "serving",

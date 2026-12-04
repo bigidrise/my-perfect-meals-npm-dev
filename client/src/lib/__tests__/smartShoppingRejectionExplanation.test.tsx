@@ -2,7 +2,8 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render as testingLibraryRender, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@testing-library/jest-dom";
 import ShoppingProductPicker from "@/components/shopping/ShoppingProductPicker";
 import { post } from "@/lib/api";
@@ -18,6 +19,25 @@ jest.mock("@/components/ui/universal-modal", () => ({
   PickerModal: ({ open, children, footer }: any) => open
     ? <section role="dialog">{children}{footer}</section> : null,
 }));
+
+function render(ui: React.ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+
+  function Wrapper({ children }: { children: React.ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        {children}
+      </QueryClientProvider>
+    );
+  }
+
+  return testingLibraryRender(ui, { wrapper: Wrapper });
+}
 
 const subject = {
   subjectId: "synthetic-owner", subjectKind: "account", status: "resolved",
@@ -44,7 +64,7 @@ const decision: ProductEligibilityDecision = {
   contractVersion: "product-candidate.v1", status: "needs_verification", presentation: "check_the_label",
   subjectId: subject.subjectId, contextFingerprint: subject.fingerprint,
   productKey: candidate.identity.key, evaluatedAt: "2026-10-21",
-  reasons: [{ code: "context_unavailable", detail: "Current subject requirements could not be resolved." }],
+  reasons: [{ code: "policy_unavailable", detail: "Applicable product verification rules are unavailable or incomplete." }],
   ranking: [], continueDiscovery: true,
 };
 const ingredient = { originalName: "Cream cheese", requirements: [] };

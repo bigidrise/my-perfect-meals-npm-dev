@@ -1,3 +1,4 @@
+import type { ShoppingDiscoveryOutcome } from "@shared/shoppingDiscoveryOutcome";
 import { captureImage } from './photoCaptureBase';
 import { apiUrl } from './resolveApiBase';
 import { getAuthHeaders } from './auth';
@@ -26,6 +27,7 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  catalogProduct?: import("@shared/catalogProductMatch").CatalogProductEvidence;
   nutritionalBenefits?: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit[];
   nutritionalObservations?: import("@shared/productNutritionalBenefits").ProductNutritionalObservation[];
   category: string;
@@ -67,6 +69,7 @@ export interface IngredientScanResult {
   ocrConfidenceLow: boolean;
   fallbackUsed: boolean;
   catalogBackedAlternatives?: boolean;
+  catalogLookupOutcome?: ShoppingDiscoveryOutcome;
   productName: string;
   isFrontLabel: boolean;
   productNameMissing: boolean;

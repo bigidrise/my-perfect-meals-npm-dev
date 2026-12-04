@@ -19,6 +19,7 @@ export function catalogSearchVocabulary(query: string): string {
     [/\b(?:mantequilla|crema) de (?:cacahuate|cacahuete|mani)\b/gi, "peanut butter"],
     [/\baderezo (?:para|de) ensalada\b/gi, "salad dressing"],
     [/\baceite de oliva\b/gi, "olive oil"],
+    [/\byogur(?:t)? griego\b/gi, "greek yogurt"],
     [/\byogur(?:t)?\b/gi, "yogurt"],
     [/\bqueso\b/gi, "cheese"],
     [/\bsalsa (?:para|de) pasta\b/gi, "pasta sauce"],

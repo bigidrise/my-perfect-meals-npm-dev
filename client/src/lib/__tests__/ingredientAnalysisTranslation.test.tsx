@@ -240,9 +240,12 @@ test("fixed product verification messages translate without AI requests", async 
     </IngredientAnalysisTranslation>
   );
 
-  expect(messages).toHaveLength(29);
+  expect(messages).toHaveLength(39);
   for (const text of messages) {
-    expect(rendered.container).toHaveTextContent(productVerificationSpanish[text]);
+    const translated = productVerificationSpanish[text];
+    expect(translated.trim()).not.toBe("");
+    expect(translated).not.toBe(text);
+    expect(rendered.container).toHaveTextContent(translated);
   }
   expect(ingredientAnalysisCopy(null, messages).texts).toEqual([]);
   expect(apiRequest).not.toHaveBeenCalled();
@@ -259,4 +262,61 @@ test("fixed verification messages translate outside the analysis provider", () =
   render(<IngredientAnalysisText text="Applicable product verification rules aren't available. Compatibility is unknown." />);
   expect(screen.getByText("Las reglas de verificación aplicables al producto no están disponibles. Se desconoce su compatibilidad.")).toBeInTheDocument();
   expect(apiRequest).not.toHaveBeenCalled();
+});
+
+test("Spanish presentation translation never sends or mutates structured catalog evidence", async () => {
+  const catalogProduct = {
+    productKey: "private-catalog-key",
+    name: "Rao's Sauce",
+    brand: "Rao's",
+    barcode: "000111222333",
+    ingredients: "Original catalog ingredient declaration",
+    serving: "125 g",
+    catalogDate: "2026-12-01",
+    source: "Open Food Facts",
+    sourceRecordId: "private-source-record",
+    evidenceStatus: "needs_verification" as const,
+    recommendationStatus: "review" as const,
+    verificationMessage: "Original evidence warning",
+    nutrition: [
+      { statement: "Original nutrition evidence 7g", source: "Open Food Facts" },
+    ],
+    allergenInformation: [
+      { statement: "Original allergen evidence", source: "Open Food Facts" },
+    ],
+  };
+
+  const original = {
+    ...fixture,
+    betterAlternatives: fixture.betterAlternatives.map(alt => ({
+      ...alt,
+      productKey: catalogProduct.productKey,
+      catalogProduct,
+    })),
+  };
+
+  const before = JSON.stringify(original);
+  const copy = ingredientAnalysisCopy(original);
+  const request = jest.fn(async content => translation(content));
+  const translated = await translateIngredientAnalysisCopy(
+    copy.texts, copy.names, request
+  );
+
+  expect(translated[source]).toBe(spanish);
+
+  const outbound = JSON.stringify(request.mock.calls);
+
+  for (const protectedValue of [
+    catalogProduct.productKey,
+    catalogProduct.barcode,
+    catalogProduct.sourceRecordId,
+    catalogProduct.ingredients,
+    catalogProduct.verificationMessage,
+    catalogProduct.nutrition[0].statement,
+    catalogProduct.allergenInformation[0].statement,
+  ]) {
+    expect(outbound).not.toContain(protectedValue);
+  }
+
+  expect(JSON.stringify(original)).toBe(before);
 });

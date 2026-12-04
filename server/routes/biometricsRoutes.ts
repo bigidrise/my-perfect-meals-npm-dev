@@ -1,3 +1,4 @@
+import { boundedPreviousProductKeys } from "../../shared/productRefresh";
 import express from 'express';
 import { db } from '../db';
 import { biometricPayloadSchema, biometricSample, biometricSource } from '../../shared/biometricsSchema';
@@ -843,7 +844,10 @@ router.post('/ingredient-scan-by-name', requireAuth, requireActiveAccess, async 
     const userId = getAuthUserId(req);
     const { analyzeProductByName } = await import('../services/ingredientScanService');
     const result = req.body.findNewOptions === true
-      ? await analyzeProductByName(productName.trim(), String(userId), { findNewOptions: true })
+      ? await analyzeProductByName(productName.trim(), String(userId), {
+          findNewOptions: true,
+          previousProductKeys: boundedPreviousProductKeys(req.body.previousProductKeys),
+        })
       : await analyzeProductByName(productName.trim(), String(userId));
     return res.json({ ok: true, result });
   } catch (error: any) {

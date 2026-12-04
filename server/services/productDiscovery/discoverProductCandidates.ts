@@ -11,6 +11,7 @@ import {
   productCandidateSignature,
 } from "./evaluateProductCandidate";
 import {
+  canonicalGtin,
   normalizeProductEvidence,
   type ProductEvidenceAdapter,
 } from "./productEvidenceAdapters";
@@ -29,6 +30,7 @@ import {
 } from "./subjectAuthority";
 
 import type { ProductDiscoveryDiagnosticSink } from "./productDiscoveryDiagnostics";
+import { boundedPreviousProductKeys } from "../../../shared/productRefresh";
 
 export interface ProductRuleAssessor {
   /** Only a trusted server validator may make a claim; no AI proofs. */
@@ -61,7 +63,7 @@ export interface ProductDiscoveryResult {
   sourceFailures: { source: string; sourceRecordId?: string; reason: string; kind?: CatalogFailureKind; stage?: "search" | "exact" | "enrichment" }[];
   diagnostics: {
     references: number; retrieved: number; exactIdentitiesVerified: number; relevanceExcluded: number;
-    duplicates: number; knownConflicts: number; verificationRejected: number;
+    duplicates: number; knownConflicts: number; verificationRejected: number; refreshExcluded: number;
     providers: Record<string, { pages: number; references: number; retrieved: number; failures: number }>;
   };
   successfulSearchPages: number;
@@ -92,6 +94,8 @@ export async function discoverProductCandidates(input: {
   maxEvaluatedCandidates?: number;
   /** Additional source-lead relevance filter; cannot establish eligibility. */
   acceptCandidate?: (candidate: ProductCandidate) => boolean;
+  /** Request-scoped presentation exclusions; never eligibility evidence. */
+  previousProductKeys?: readonly string[];
   onSubjectResolved?: (milliseconds: number) => void;
   diagnosticSink?: ProductDiscoveryDiagnosticSink;
 }): Promise<ProductDiscoveryResult> {
@@ -116,7 +120,7 @@ export async function discoverProductCandidates(input: {
     inspectedCount: 0,
     sourceFailures: [],
     diagnostics: { references: 0, retrieved: 0, exactIdentitiesVerified: 0, relevanceExcluded: 0, duplicates: 0,
-      knownConflicts: 0, verificationRejected: 0, providers: {} },
+      knownConflicts: 0, verificationRejected: 0, refreshExcluded: 0, providers: {} },
     successfulSearchPages: 0,
     knownConflicts: [],
     subject,
@@ -129,6 +133,37 @@ export async function discoverProductCandidates(input: {
   }
   const assessor = input.assessor ?? unimplementedProductAssessor;
   const seen = new Set<string>();
+  const previousProductKeys = new Set(
+    boundedPreviousProductKeys(input.previousProductKeys),
+  );
+
+  // Commercial identity exclusions are request-local presentation rules.
+  // Never use them to merge evidence or establish product eligibility.
+  const commercialIdentity = (market?: string, barcode?: string): string | null => {
+    const normalizedMarket = market?.trim().toUpperCase();
+    const gtin = barcode ? canonicalGtin(barcode) : null;
+    if (!normalizedMarket || normalizedMarket === "UNKNOWN-MARKET" || !gtin) return null;
+    return JSON.stringify([normalizedMarket, gtin]);
+  };
+
+  const previousCommercialIdentities = new Set<string>();
+  for (const key of previousProductKeys) {
+    try {
+      const parts = key.split(":").map(part => decodeURIComponent(part));
+      if (parts.length !== 6 ||
+          !["usda_branded", "open_food_facts", "manufacturer", "current_package_label"].includes(parts[0])) continue;
+      const identity = commercialIdentity(parts[2], parts[3]);
+      if (identity) previousCommercialIdentities.add(identity);
+    } catch {
+      // Malformed client keys cannot establish a commercial identity.
+    }
+  }
+
+  const previouslyDisplayed = (candidate: ProductCandidate): boolean => {
+    if (previousProductKeys.has(candidate.identity.key)) return true;
+    const identity = commercialIdentity(candidate.identity.market, candidate.identity.barcode);
+    return identity !== null && previousCommercialIdentities.has(identity);
+  };
   const emitDiagnostic: ProductDiscoveryDiagnosticSink = (event) => {
     try {
       input.diagnosticSink?.(event);
@@ -213,6 +248,10 @@ export async function discoverProductCandidates(input: {
           continue;
         }
         if (input.acceptCandidate && !input.acceptCandidate(candidate)) { result.diagnostics.relevanceExcluded++; emitDiagnostic({ provider: adapter.source, reason: "relevance_excluded", candidateOrdinal }); continue; }
+        if (previouslyDisplayed(candidate)) {
+          result.diagnostics.refreshExcluded++;
+          continue;
+        }
         // Never combine facts from separate source versions or conflicting
         // variants merely because the barcode or display name is similar.
         const signature = productCandidateSignature(candidate);
@@ -267,6 +306,17 @@ export async function discoverProductCandidates(input: {
             source: step.source, stage: "enrichment", kind: step.failureKind,
             reason: "Exact product research failed; catalog facts were retained.",
           });
+        }
+        // Exact-record enrichment must not invalidate the original
+        // culinary relevance decision.
+        if (adapter.enrich && input.acceptCandidate && !input.acceptCandidate(candidate)) {
+          result.diagnostics.relevanceExcluded++;
+          emitDiagnostic({ provider: adapter.source, reason: "relevance_excluded", candidateOrdinal });
+          continue;
+        }
+        if (previouslyDisplayed(candidate)) {
+          result.diagnostics.refreshExcluded++;
+          continue;
         }
         const enrichedConflict = input.knownConflict?.(candidate, subject);
         if (enrichedConflict) {

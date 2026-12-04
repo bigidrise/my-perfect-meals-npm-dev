@@ -8,6 +8,7 @@ import type { ShoppingIngredientMetadata } from '@shared/shoppingIngredientMetad
 import { groceryCoachProductMetadata, parseIngredientMetadata } from '@shared/shoppingIngredientMetadata';
 import { shoppingMetadataEnabled } from '@/lib/shoppingMetadataGate';
 import { createDevelopmentShoppingListStore } from './developmentShoppingListStore';
+import { isDevelopmentRuntime } from '@/lib/developmentRuntimeFlag';
 
 // ── Cross-unit conversion tables ──────────────────────────────────────────────
 const VOLUME_TO_ML: Record<string, number> = {
@@ -261,7 +262,7 @@ function serverPatch(serverId: string, quantity: number, unit: string) {
   }).catch(() => {});
 }
 
-export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = import.meta.env.DEV ? createDevelopmentShoppingListStore() : create<ShoppingListStore>()(
+export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = isDevelopmentRuntime ? createDevelopmentShoppingListStore() : create<ShoppingListStore>()(
   persist(
     (set, get) => ({
       items: [],

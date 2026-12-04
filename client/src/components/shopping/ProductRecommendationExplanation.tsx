@@ -8,11 +8,12 @@ import { ProductNutritionalObservations } from "./ProductNutritionalObservations
 import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
-export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, nutritionalBenefits, nutritionalObservations, productKey }: {
+export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, observationsInDetails = false, nutritionalBenefits, nutritionalObservations, productKey }: {
   whyBetter: readonly string[];
   targetCriteria: string;
   marker?: string;
   highlightAvailability?: boolean;
+  observationsInDetails?: boolean;
   nutritionalBenefits?: readonly ProductNutritionalBenefit[];
   nutritionalObservations?: readonly ProductNutritionalObservation[];
   productKey?: string;
@@ -42,7 +43,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
     text !== "An exact catalog product with ingredient and nutrition information is available for comparison.");
 
   return <>
-    <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />
+    {!observationsInDetails && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
     {reasons.length > 0 && (
       <div className="space-y-1.5 mb-2">
         {reasons.map((why, index) => (
@@ -52,13 +53,14 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
         ))}
       </div>
     )}
-    {(evidence.length > 0 || !!nutritionalBenefits?.length) && (
+    {(evidence.length > 0 || !!nutritionalBenefits?.length || (observationsInDetails && nutritionalObservations !== undefined)) && (
       <details className="mb-2 rounded-lg border border-white/10 p-2">
         <summary className="cursor-pointer text-xs font-medium text-orange-300">
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
           <CatalogClassificationAttribution />
+          {observationsInDetails && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
           <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
           {evidence.map((fact, index) => (
             <p key={`${index}-${fact}`} className="text-xs text-white/70 leading-relaxed break-words">

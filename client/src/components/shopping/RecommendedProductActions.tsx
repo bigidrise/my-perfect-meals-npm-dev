@@ -10,7 +10,7 @@ import {
   groceryProductLabel, recommendationIdentity, recommendationProductKey,
   recommendationSavePayload,
 } from "@/lib/savedGroceryRecommendation";
-import type { CatalogProductMatch } from "./GroceryStoreCoachSheet";
+import type { CatalogProductEvidence } from "@shared/catalogProductMatch";
 
 interface SavedProduct {
   id: string;
@@ -27,7 +27,7 @@ export default function RecommendedProductActions({ alternative, query, educatio
   source?: "scanner" | "grocery-coach";
   subjectKind?: string;
   /** Optional Shopping adapter. Scanner/Coach callers retain their original behavior. */
-  catalogProduct?: CatalogProductMatch;
+  catalogProduct?: CatalogProductEvidence;
   label?: string;
   contextKey?: string;
   disabled?: boolean;

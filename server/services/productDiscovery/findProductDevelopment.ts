@@ -344,6 +344,7 @@ export async function findProductDevelopment(
     catalogFirstShopping?: boolean;
     /** Only scan verification supplies this; generic shopping never excludes itself. */
     scanIdentity?: { name: string; productKey?: string };
+    previousProductKeys?: readonly string[];
     onStageTiming?: ShoppingStageTimer;
   } = {},
 ): Promise<{
@@ -437,7 +438,9 @@ export async function findProductDevelopment(
     : [
       createOpenFoodFactsSearchAdapter(catalogProviderFetch, options.recommendationLeads ? 1 : catalogFirstShopping ? 2 : intent.searchCategories.length === 1 ? 4 : 1,
         options.recommendationLeads ? 3 : 8),
-      createUsdaBrandedAdapter(),
+      createUsdaBrandedAdapter(catalogProviderFetch, {
+        broadenRetrieval: catalogFirstShopping && !options.recommendationLeads,
+      }),
     ];
   const transports = options.recommendationLeads || catalogFirstShopping
     ? adapters.map(adapter => shoppingEvidenceAdapter(adapter, options.onStageTiming, catalogFirstShopping ? 8 : 3)) : [];
@@ -459,6 +462,7 @@ export async function findProductDevelopment(
     maxCandidates: options.recommendationLeads ? 18 : 40, maxPages: 6,
     targetCount: options.recommendationLeads ? 3 : 9,
     maxEvaluatedCandidates: options.recommendationLeads ? 18 : 24,
+    previousProductKeys: options.previousProductKeys,
     acceptCandidate: practicalSelectionEnabled() && !options.recommendationLeads
       ? candidate => !catalogDeclarationContradictsFood(candidate) &&
         (!catalogFirstShopping || (options.recommendationLeads ? intent : buildIntent(food, initial)).searchCategories.some(category =>

@@ -12,7 +12,10 @@ export function formatCatalogNutrient(raw: string): string {
  * null means this is not owned catalog copy; existing generic rendering applies.
  */
 export function shoppingCatalogPresentation(source: string, t: (key: string) => string): string | null {
-  if (source === "Retailer availability is not verified. Search for this exact brand and product.") return t(source);
+  if (
+    source === "Retailer availability is not verified. Search for this exact brand and product." ||
+    source === "Product details not fully verified."
+  ) return t(source);
   const wrapper = source.match(/^Catalog (ingredient declaration|nutrition) \((usda_branded|open_food_facts|USDA|USDA Branded|USDA FoodData Central|Open Food Facts)\): ([\s\S]*)$/);
   if (!wrapper) return null;
   let evidence = wrapper[3];

@@ -213,6 +213,9 @@ describe("catalog-first Development shopping options", () => {
         result.catalogMatches.map(product => product.productKey));
       expect(shared.alternatives).toHaveLength(conflict ? 0 : 3);
       expect(shared.alternatives.every(option => option.evidenceStatus === "needs_verification")).toBe(true);
+      expect(result.recommendations.every(
+        option => option.evidenceStatus === "needs_verification"
+      )).toBe(true);
       expect(shared.alternatives.every(option => !option.targetCriteria.includes("Passed"))).toBe(true);
     },
   );
@@ -703,4 +706,105 @@ test("reports an offline comparison of the former broad scan and the targeted bo
     broadScanMs: Math.round(broadScanMs), oldReads: 9,
     integrated: result.lookupTiming, integratedReads: 3, maxConcurrentReads: integrated.maxActive(),
   }));
+});
+
+
+describe("shared Shopping adapter contract", () => {
+  test.each(["development", "production"])(
+    "preserves exact catalog evidence and disables search memory in %s",
+    async runtime => {
+      const previous = process.env.NODE_ENV;
+      const f = fixture();
+      const request = {
+        originalName: "olive oil",
+        requirements: [],
+      };
+      const analyze = analyzeProductByName as jest.Mock;
+
+      // Remove queued implementations left by earlier legacy workflow tests.
+      analyze.mockReset();
+
+      try {
+        process.env.NODE_ENV = runtime;
+
+        analyze.mockImplementationOnce(async (name, userId, options) => {
+          expect(name).toBe(request.originalName);
+          expect(userId).toBe(owner);
+          expect(options.shoppingIngredient).toEqual(request);
+          expect(options.ingredient).toEqual(request);
+          expect(options.memoryStore).toBeNull();
+          expect(typeof options.catalogLookup).toBe("function");
+
+          const catalog = await verifiedGroceryCatalog(
+            userId, name, options.catalogLookup,
+            undefined, undefined, options.shoppingIngredient
+          );
+
+          options.onVerifiedCatalog(catalog);
+
+          return {
+            ...analysis(catalog.alternatives),
+            verdictLevel: "caution",
+          };
+        });
+
+        const result = await lookup(owner, request, {
+          useSharedWorkflow: true,
+          discoveryOptions: {
+            sources: f.sources,
+            adapter: f.adapter,
+          },
+        });
+
+        expect(analyze).toHaveBeenCalledTimes(1);
+        expect(f.adapter.search).toHaveBeenCalled();
+        expect(result.catalogMatches.length).toBeGreaterThan(0);
+        expect(result).not.toHaveProperty("products");
+        expect(result).not.toHaveProperty("alternatives");
+        expect(result).toHaveProperty("ingredientIntelligence");
+
+        for (const match of result.catalogMatches) {
+          const check = result.recommendationChecks.find(
+            item => item.catalogProductKey === match.productKey
+          );
+
+          expect(check).toBeDefined();
+
+          const recommendation = result.recommendations.find(
+            item => item.productKey === match.productKey
+          );
+
+          expect(recommendation).toBeDefined();
+
+          const compatible =
+            match.evidenceStatus === "eligible" &&
+            match.shoppingSelection?.eligible === true &&
+            !match.needsProfileReview &&
+            !match.policyUnresolved;
+
+          expect(recommendation!.evidenceStatus).toBe(
+            compatible ? "eligible" : "needs_verification"
+          );
+
+          expect(recommendation!.nutritionalBenefits).toEqual(
+            match.nutritionalBenefits
+          );
+
+          expect(recommendation!.nutritionalObservations).toEqual(
+            match.nutritionalObservations
+          );
+
+          const selected = check!.status === "eligible"
+            ? parseShoppingProductSelection(match.shoppingSelection!.selection!)
+            : parseShoppingProductReference(check!.reference);
+
+          expect(selected.ingredient).toEqual(request);
+          expect(selected.product.productKey).toBe(match.productKey);
+        }
+      } finally {
+        if (previous === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previous;
+      }
+    }
+  );
 });

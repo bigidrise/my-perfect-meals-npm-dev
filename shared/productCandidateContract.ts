@@ -115,7 +115,7 @@ export interface ProductEvaluationContext {
   contextFingerprint: string; // current protocol/clinical/plan snapshot
   policyVersion: string; // changes to evidence requirements invalidate assessments
   resolved: boolean;
-  /** Opt-in Development diagnostics; does not change eligibility. */
+  /** Distinguishes profile and policy verification failures without changing eligibility. */
   distinctVerificationReasons?: boolean;
   /** From the authoritative resolver. If absent or incomplete, do not approve. */
   policyStatus: "resolved" | "unresolved";

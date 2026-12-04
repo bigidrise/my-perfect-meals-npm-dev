@@ -1,4 +1,5 @@
 import type { IngredientScanResult } from "../ingredientScanService";
+import type { GroceryCatalog } from "./developmentGroceryVerification";
 import { canonicalShoppingIngredient, type ShoppingIngredientRequest } from "../../../shared/shoppingProductSelection";
 import { findProductDevelopment } from "./findProductDevelopment";
 import type { ShoppingLookupStage } from "./shoppingEvidenceAdapter";
@@ -17,13 +18,56 @@ export async function findShoppingProductRecommendationsDevelopment(
     recommend?: (name: string, userId: string) => Promise<IngredientScanResult>;
     discoveryOptions?: Pick<NonNullable<Parameters<typeof findProductDevelopment>[2]>, "sources" | "adapter" | "fallbackAdapter">;
     findNewOptions?: boolean;
+    previousProductKeys?: readonly string[];
+    useSharedWorkflow?: boolean;
   } = {},
 ) {
   // Released Shopping Product Options uses this same governed pipeline in every
   // runtime. The historical function name does not imply a release restriction.
   const ingredient = canonicalShoppingIngredient(input);
+
+  if (options.useSharedWorkflow) {
+    const { analyzeProductByName } = await import("../ingredientScanService");
+    const captured: { catalog?: GroceryCatalog } = {};
+    const analysis = await analyzeProductByName(ingredient.originalName, userId, {
+      shoppingIngredient: ingredient,
+      ingredient,
+      memoryStore: null,
+      catalogLookup: options.discoveryOptions
+        ? (owner, request, lookupOptions) =>
+            catalogShoppingOptionsDevelopment(owner, request, {
+              ...options.discoveryOptions,
+              ...lookupOptions,
+            })
+        : undefined,
+      findNewOptions: options.findNewOptions,
+      previousProductKeys: options.previousProductKeys,
+      onVerifiedCatalog: catalog => { captured.catalog = catalog; },
+    });
+
+    if (!captured.catalog ||
+        (analysis.verdictLevel === "skip" && captured.catalog.catalogMatches.length > 0)) {
+      throw new Error("Shopping product verification could not be completed.");
+    }
+
+    const {
+      products: _internalProducts,
+      alternatives: _internalAlternatives,
+      ...shoppingResponse
+    } = captured.catalog;
+
+    return {
+      ...shoppingResponse,
+      ingredientIntelligence: analysis,
+    };
+  }
+
   if (true) {
-    return catalogShoppingOptionsDevelopment(userId, ingredient, options.discoveryOptions);
+    return catalogShoppingOptionsDevelopment(userId, ingredient, {
+      ...options.discoveryOptions,
+      previousProductKeys: options.findNewOptions
+        ? options.previousProductKeys : undefined,
+    });
   }
   const started = performance.now();
   const recommend = options.recommend ?? (async (name, owner) =>

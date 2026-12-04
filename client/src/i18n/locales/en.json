@@ -3434,6 +3434,7 @@
       "savedTitle": "Saved to Groceries",
       "savedDesc": "{{name}} is in your grocery bookmarks.",
       "saveFailTitle": "Could not save",
+      "addFailTitle": "Could not add this product to your grocery list. Please try again.",
       "addedToList": "Added to your grocery list"
     }
   },

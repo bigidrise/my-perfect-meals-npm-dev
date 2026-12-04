@@ -371,6 +371,8 @@ export const consumerFeatureSpanish: Record<string, string> = {
   "Unresolved review items": "Aspectos pendientes de revisión",
   "Cancel shopping reference": "Cancelar referencia de compra",
   "Saved with review required": "Guardado con revisión pendiente",
+  "Not medical or restricted-diet clearance.": "No constituye una autorización médica ni confirma la compatibilidad con restricciones alimentarias.",
+  "Historical shopping choice; not a current safety assessment": "Selección de compra anterior; no constituye una evaluación de seguridad actual.",
   "Why Find a Product suggested it · knowledge-based guidance": "Por qué Buscar un producto lo sugirió · orientación basada en conocimientos",
   "Studio access could not be verified. Please refresh and try again.": "No se pudo verificar el acceso a Studio. Actualiza la página e inténtalo de nuevo.",
   "Studio access is not authorized or ready. Recognizing a workspace does not grant patient access.": "El acceso a Studio no está autorizado o no está listo. Reconocer un espacio de trabajo no concede acceso a pacientes.",

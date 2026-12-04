@@ -1037,6 +1037,64 @@ describe("Phase 2B internal authority and product evidence foundation", () => {
     expect(result.rejected).toBe(1);
     expect(result.catalogMatches.map((item) => item.sourceRecordId)).toEqual(["ragu-2"]);
   });
+  test("culinary relevance is enforced again after exact-product enrichment", async () => {
+    const first = record({
+      name: "Crushed Tomatoes",
+      category: "Canned Tomatoes",
+      sourceRecordId: "tomato-1",
+      variant: "28 oz",
+      barcode: "0123456789012",
+      facts: [{
+        kind: "ingredients",
+        originalStatement: "Tomatoes, tomato juice",
+        completeness: "complete",
+      }],
+    });
+    const second = record({
+      name: "Crushed Tomatoes in Puree",
+      category: "Canned Tomatoes",
+      sourceRecordId: "tomato-2",
+      variant: "15 oz",
+      barcode: "0123456789029",
+      facts: [{
+        kind: "ingredients",
+        originalStatement: "Tomatoes, tomato puree",
+        completeness: "complete",
+      }],
+    });
+    const provider = adapter([first, second]);
+    provider.enrich = async (_, original) =>
+      original.sourceRecordId === "tomato-1"
+        ? { ...original, name: "Tomato Sauce" }
+        : original;
+
+    const result = await discoverProductCandidates({
+      subject: SUBJECT,
+      intent: {
+        requestedFood: "canned crushed tomatoes",
+        purpose: "unknown",
+        searchCategories: [{
+          category: "canned crushed tomatoes",
+          preservesPurpose: true,
+          adaptationReasonRequirementIds: [],
+        }],
+      },
+      sources: sources(),
+      registry: EMPTY_REVIEW,
+      adapters: [provider],
+      evaluatedAt: NOW,
+      maxCandidates: 4,
+      maxPages: 4,
+      targetCount: 3,
+      acceptCandidate: candidate =>
+        candidate.identity.name.startsWith("Crushed Tomatoes"),
+    });
+
+    expect(result.diagnostics.relevanceExcluded).toBe(1);
+    expect(result.evaluatedCandidates.map(item =>
+      item.candidate.identity.provenance.sourceRecordId))
+      .toEqual(["tomato-2"]);
+  });
   test("a positive catalog allergen declaration excludes milk for a milk-allergic subject", async () => {
     const provider = adapter([record({ name: "Milk Drink", facts: [] })]);
     provider.enrich = async (_, initial) => ({
@@ -1236,4 +1294,179 @@ describe("Product discovery diagnostic cross-provider", () => {
     expect(reasons).toContain("provider_exhausted");
     expect(reasons).not.toContain("page_budget_exhausted");
   });
+});
+
+describe("USDA bounded candidate prioritization", () => {
+  test.each(["canned crushed tomatoes", "tomates triturados en lata"])(
+    "prioritizes strong matches while retaining bounded search leads: %s",
+    async requestedFood => {
+      const fetcher = jest.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          foods: [
+            { fdcId: 1, description: "Crushed Tomatoes in Puree", foodCategory: "Canned Tomatoes" },
+            { fdcId: 2, description: "Crushed Tomatoes", foodCategory: "Canned Tomatoes" },
+            { fdcId: 3, description: "Tomato Sauce", foodCategory: "Canned Tomatoes" },
+            { fdcId: 0, description: "Crushed Tomatoes", foodCategory: "Canned Tomatoes" },
+            { fdcId: 4, description: "   " },
+          ],
+        }),
+      })) as unknown as typeof fetch;
+
+      const provider = createUsdaBrandedAdapter(fetcher, {
+        broadenRetrieval: true,
+      });
+      const intent = {
+        requestedFood,
+        purpose: "unknown" as const,
+        searchCategories: [{
+          category: "canned crushed tomatoes",
+          preservesPurpose: true,
+          adaptationReasonRequirementIds: [],
+        }],
+      };
+
+      const page = await provider.search(intent, null, 2);
+      expect(page.references.map(ref => ref.sourceRecordId))
+        .toEqual(["2", "1"]);
+
+      const expanded = await provider.search(intent, null, 12);
+      expect(expanded.references.map(ref => ref.sourceRecordId))
+        .toEqual(["2", "1", "3"]);
+
+      const conservative = createUsdaBrandedAdapter(fetcher);
+      const strictPage = await conservative.search(intent, null, 12);
+      expect(strictPage.references.map(ref => ref.sourceRecordId))
+        .toEqual(["2", "1"]);
+    },
+  );
+});
+
+
+describe("Request-scoped product refresh", () => {
+  test("excludes previous products before reaching the qualified target", async () => {
+    const records = [
+      record({ sourceRecordId: "123456", barcode: "0123456789012" }),
+      record({ sourceRecordId: "654321", barcode: "0123456789029" }),
+    ];
+    const run = (previousProductKeys: string[] = []) =>
+      discoverProductCandidates({
+        subject: SUBJECT,
+        intent: INTENT,
+        sources: sources(),
+        registry: EMPTY_REVIEW,
+        adapters: [adapter(records)],
+        evaluatedAt: NOW,
+        maxCandidates: 4,
+        maxPages: 4,
+        targetCount: 1,
+        previousProductKeys,
+      });
+
+    const initial = await run();
+    expect(initial.qualified).toHaveLength(1);
+    const previousKey = initial.evaluatedCandidates[0].candidate.identity.key;
+
+    const refreshed = await run([previousKey]);
+    expect(refreshed.qualified).toHaveLength(1);
+    expect(refreshed.evaluatedCandidates[0].candidate.identity.key)
+      .not.toBe(previousKey);
+    expect(refreshed.inspectedCount).toBeLessThanOrEqual(4);
+
+    const normal = await run();
+    expect(normal.evaluatedCandidates[0].candidate.identity.key)
+      .toBe(previousKey);
+  });
+
+  test("does not recycle an excluded product when no additional records exist", async () => {
+    const records = [record({ sourceRecordId: "123456" })];
+    const initial = await discovery({ records });
+    expect(initial.qualified).toHaveLength(1);
+    const previousKey = initial.evaluatedCandidates[0].candidate.identity.key;
+
+    const refreshed = await discoverProductCandidates({
+      subject: SUBJECT,
+      intent: INTENT,
+      sources: sources(),
+      registry: EMPTY_REVIEW,
+      adapters: [adapter(records)],
+      evaluatedAt: NOW,
+      maxCandidates: 4,
+      maxPages: 4,
+      targetCount: 1,
+      previousProductKeys: [previousKey],
+    });
+
+    expect(refreshed.qualified).toHaveLength(0);
+    expect(refreshed.evaluatedCandidates).toHaveLength(0);
+  });
+});
+
+describe("Cross-provider product refresh exclusions", () => {
+  const previous = record({
+    sourceRecordId: "123456",
+    barcode: "0123456789012",
+    market: "US",
+  });
+
+  test.each([
+    ["same commercial product", "00123456789012", "US", 0],
+    ["different commercial product", "0123456789029", "US", 1],
+    ["different market", "00123456789012", "CA", 1],
+    ["missing commercial identifier", undefined, "US", 1],
+  ] as const)(
+    "%s is handled without merging source evidence",
+    async (_label, barcode, market, expected) => {
+      const initial = await discoverProductCandidates({
+        subject: SUBJECT,
+        intent: INTENT,
+        sources: sources(),
+        registry: EMPTY_REVIEW,
+        adapters: [adapter([previous])],
+        evaluatedAt: NOW,
+        maxCandidates: 4,
+        maxPages: 4,
+        targetCount: 1,
+      });
+
+      expect(initial.evaluatedCandidates).toHaveLength(1);
+
+      const alternative = record({
+        source: "open_food_facts",
+        sourceRecordId: "987654",
+        barcode,
+        market,
+      });
+
+      const provider: ProductEvidenceAdapter = {
+        source: "open_food_facts",
+        search: async () => ({
+          references: [{
+            source: "open_food_facts",
+            sourceRecordId: alternative.sourceRecordId,
+          }],
+          nextCursor: null,
+        }),
+        read: async () => alternative,
+      };
+
+      const refreshed = await discoverProductCandidates({
+        subject: SUBJECT,
+        intent: INTENT,
+        sources: sources(),
+        registry: EMPTY_REVIEW,
+        adapters: [provider],
+        evaluatedAt: NOW,
+        maxCandidates: 4,
+        maxPages: 4,
+        targetCount: 1,
+        previousProductKeys: [
+          initial.evaluatedCandidates[0].candidate.identity.key,
+        ],
+      });
+
+      expect(refreshed.evaluatedCandidates).toHaveLength(expected);
+      expect(refreshed.inspectedCount).toBeLessThanOrEqual(4);
+    },
+  );
 });

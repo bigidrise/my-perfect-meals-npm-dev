@@ -242,3 +242,49 @@ describe("Broad catalog parent category regression", () => {
     expect(shoppingCatalogPreservesIntent(query, { name, category })).toBe(expected);
   });
 });
+
+
+test.each([
+  ["Greek yogurt", "Yogurt"],
+  ["Yogur griego", "Yogurt"],
+  ["Shredded mozzarella", "Mozzarella"],
+  ["Canned black beans", "Black beans"],
+  ["Low-sodium pasta sauce", "Pasta sauce"],
+])("final category lookup preserves %s instead of generated %s", async (query, generatedName) => {
+  const find = jest.fn(async () => catalog([]) as any);
+
+  await verifyDevelopmentScanResult(
+    "synthetic-c2",
+    analysis({
+      productName: generatedName,
+      categoryGuidance: true,
+    }),
+    envelope as any,
+    find,
+    query,
+  );
+
+  expect(find).toHaveBeenCalledTimes(1);
+  expect(find.mock.calls[0]).toBeDefined();
+  expect(find).toHaveBeenCalledWith(
+    "synthetic-c2",
+    expect.objectContaining({ originalName: query }),
+  );
+});
+
+test.each([
+  ["Greek yogurt", "Greek Yogurt", "en:yogurts", true],
+  ["Greek yogurt", "Plain Yogurt", "en:yogurts", false],
+  ["Yogur griego", "Greek Yogurt", "en:yogurts", true],
+  ["Yogur griego", "Plain Yogurt", "en:yogurts", false],
+  ["Shredded mozzarella", "Shredded Mozzarella", "Cheese", true],
+  ["Shredded mozzarella", "Mozzarella", "Cheese", false],
+  ["Canned black beans", "Black Beans", "Canned Beans", true],
+  ["Canned black beans", "Black Beans", "Dried Beans", false],
+  ["Low-sodium pasta sauce", "Low Sodium Pasta Sauce", "Pasta Sauce", true],
+  ["Low-sodium pasta sauce", "Pasta Sauce", "Pasta Sauce", false],
+  ["Frozen blueberries", "Frozen Blueberries", "Frozen Fruit", true],
+  ["Frozen blueberries", "Fresh Blueberries", "Fresh Fruit", false],
+])("specific ingredient %s versus %s (%s): %s", (query, name, category, expected) => {
+  expect(shoppingCatalogPreservesIntent(query, { name, category })).toBe(expected);
+});

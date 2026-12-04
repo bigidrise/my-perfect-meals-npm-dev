@@ -1,5 +1,14 @@
 /** @jest-environment jsdom */
 jest.mock("@/lib/shoppingMetadataGate", () => ({ shoppingMetadataEnabled: false }));
+jest.mock("@/lib/developmentRuntimeFlag", () => ({ isDevelopmentRuntime: false }));
+
+let mockCompactActions = true;
+jest.mock("@/lib/shoppingProductActionsGate", () => ({
+  get shoppingProductActionsDevelopmentEnabled() {
+    return mockCompactActions;
+  },
+}));
+
 jest.mock("@/lib/apiRequest", () => ({ apiRequest: jest.fn() }));
 
 import React from "react";
@@ -26,6 +35,7 @@ function selected(item = "Whole wheat spaghetti", product = "Example pasta", rec
 }
 let rows: any[];
 beforeEach(() => {
+  mockCompactActions = true;
   localStorage.clear();
   rows = [];
   useShoppingListStore.setState({ items: [], isHydrating: false });
@@ -98,7 +108,8 @@ test("ordinary shopping additions retain their existing merge behavior", async (
   expect(useShoppingListStore.getState().items[0].quantity).toBe(5);
 });
 
-test("saved Coach choices remain visible without activating catalog Change/Clear/Choose experiments", () => {
+test("legacy presentation preserves saved Coach choices and review warnings without selection controls", () => {
+  mockCompactActions = false;
   render(<SmartShoppingProductChoice item={{ ...selected(), id: "local", normalizedName: "pasta", category: "Grains & Starches", isPantryStaple: false, isChecked: false } as any}
     enabled={false} hasAccess onChoose={jest.fn()} onUpgrade={jest.fn()} onClear={jest.fn()} />);
   expect(screen.getByText("Example pasta")).toBeInTheDocument();

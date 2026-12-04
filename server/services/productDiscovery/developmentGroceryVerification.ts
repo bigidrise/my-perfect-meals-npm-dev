@@ -1,4 +1,5 @@
 import type { IngredientScanResult, BetterAlternative } from "../ingredientScanService";
+import { canonicalShoppingIngredient, type ShoppingIngredientRequest } from "../../../shared/shoppingProductSelection";
 import type { UserProtocolEnvelope } from "../protocolEnvelope";
 import type { catalogShoppingOptionsDevelopment } from "./catalogShoppingOptionsDevelopment";
 import { createHash } from "node:crypto";
@@ -19,7 +20,7 @@ export function scannedAlternativeCategory(name: string) {
 // Retain the existing export for callers; verification is no longer preview-only.
 export const developmentGroceryVerificationEnabled = approvedProductDiscoveryEnabled;
 
-type Lookup = typeof catalogShoppingOptionsDevelopment;
+export type Lookup = typeof catalogShoppingOptionsDevelopment;
 export type GroceryCatalog = Awaited<ReturnType<typeof verifiedGroceryCatalog>>;
 
 export function nutritionalEvidenceFingerprint(product: DevelopmentProductMatch) {
@@ -42,10 +43,23 @@ export function exactNutritionalProduct(query: string, products: readonly Develo
 /** One exact-catalog path for every approved human grocery recommendation caller. */
 export async function verifiedGroceryCatalog(
   userId: string, query: string, lookup?: Lookup, scanIdentity?: { name: string; productKey?: string },
+  previousProductKeys?: readonly string[],
+  shoppingIngredient?: ShoppingIngredientRequest,
 ) {
   const find = lookup ?? (await import("./catalogShoppingOptionsDevelopment")).catalogShoppingOptionsDevelopment;
-  const ingredient = { originalName: query.trim(), requirements: [] };
-  const result = scanIdentity ? await find(userId, ingredient, { scanIdentity }) : await find(userId, ingredient);
+  const ingredient = shoppingIngredient
+    ? canonicalShoppingIngredient(shoppingIngredient)
+    : { originalName: query.trim(), requirements: [] };
+  if (ingredient.originalName.trim() !== query.trim()) {
+    throw new Error("Preserve the original shopping ingredient in the lookup.");
+  }
+  const options = {
+    ...(scanIdentity ? { scanIdentity } : {}),
+    ...(previousProductKeys?.length ? { previousProductKeys } : {}),
+  };
+  const result = Object.keys(options).length
+    ? await find(userId, ingredient, options)
+    : await find(userId, ingredient);
   const products = result.catalogMatches.filter(product =>
     product.shoppingDisplay !== "hidden" &&
     (product.shoppingSelection?.eligible === true || !!product.shoppingReference)).slice(0, 3);
@@ -67,6 +81,31 @@ export async function verifiedGroceryCatalog(
         : "Product details not fully verified. Compatibility is not confirmed.",
       evidenceStatus: compatible ? "eligible" : "needs_verification",
       productKey: product.productKey,
+      catalogProduct: {
+        productKey: product.productKey,
+        name: product.name,
+        brand: product.brand,
+        barcode: product.barcode,
+        ingredients: product.ingredients,
+        serving: product.serving,
+        catalogDate: product.catalogDate,
+        source: product.source,
+        sourceRecordId: product.sourceRecordId,
+        evidenceStatus: compatible ? "eligible" : "needs_verification",
+        recommendationStatus: "review",
+        verificationMessage: product.verificationMessage,
+        needsProfileReview: product.needsProfileReview,
+        policyUnresolved: product.policyUnresolved,
+        nutrition: product.nutrition,
+        allergenInformation: product.allergenInformation,
+        variant: product.variant,
+        packageSize: product.packageSize,
+        shoppingReference: product.shoppingReference,
+        shoppingDisplay: product.shoppingDisplay,
+        shoppingCaution: product.shoppingCaution,
+        nutritionalBenefits: product.nutritionalBenefits,
+        nutritionalObservations: product.nutritionalObservations,
+      },
       nutritionalBenefits: product.nutritionalBenefits,
       nutritionalObservations: product.nutritionalObservations,
     };
@@ -78,8 +117,13 @@ export async function verifiedGroceryCatalog(
 export async function verifyDevelopmentScanResult(
   userId: string, result: IngredientScanResult, envelope: UserProtocolEnvelope | null,
   lookup?: Lookup,
+  originalQuery?: string,
+  previousProductKeys?: readonly string[],
+  shoppingIngredient?: ShoppingIngredientRequest,
+  onVerifiedCatalog?: (catalog: GroceryCatalog) => void,
 ): Promise<IngredientScanResult> {
   let alternatives: BetterAlternative[] = [];
+  let catalogLookupOutcome: IngredientScanResult["catalogLookupOutcome"];
   let compatible = false;
   const hasGeneratedGrade = !result.fallbackUsed && !result.gradeUnavailable &&
     ["A", "B", "C", "D"].includes(result.alignmentGrade);
@@ -101,9 +145,21 @@ export async function verifyDevelopmentScanResult(
       currentProfileChecked = true;
       // One bounded lookup, not separate brand and alternative searches. Exact
       // scan matches are retained separately before selecting other-brand cards.
-      const catalog = await verifiedGroceryCatalog(userId, scannedAlternativeCategory(result.productName), lookup,
-        result.categoryGuidance ? undefined : { name: result.productName, productKey: result.nutritionEvidenceProductKey });
+      // Preserve the member's original category request rather than
+      // broadening it through an AI-generated product name.
+      const catalogQuery = shoppingIngredient
+        ? shoppingIngredient.originalName.trim()
+        : result.analysisMethod === "by_name" &&
+          result.categoryGuidance === true && originalQuery?.trim()
+          ? originalQuery.trim()
+          : scannedAlternativeCategory(result.productName);
+      const catalog = await verifiedGroceryCatalog(userId, catalogQuery, lookup,
+        shoppingIngredient || result.categoryGuidance
+          ? undefined
+          : { name: result.productName, productKey: result.nutritionEvidenceProductKey },
+        previousProductKeys, shoppingIngredient);
       alternatives = catalog.alternatives;
+      catalogLookupOutcome = catalog.lookupOutcome;
       const primaryProducts = [...catalog.products, ...(catalog.scannedProduct ? [catalog.scannedProduct] : [])];
       const exact = exactNutritionalProduct(result.productName, primaryProducts);
       nutritionGradeSupported ||= hasGeneratedGrade && result.analysisMethod === "by_name" &&
@@ -118,12 +174,21 @@ export async function verifyDevelopmentScanResult(
       if (!compatible) notice = catalog.catalogMatches.some(product => product.policyUnresolved)
         ? "Applicable product verification rules aren't available. Compatibility is unknown."
         : "Product identity or ingredient/nutrition evidence is insufficient. Compatibility is unknown.";
+      if (shoppingIngredient && (!conflict || catalog.catalogMatches.length === 0)) {
+        onVerifiedCatalog?.(catalog);
+      }
     }
   } catch (error) {
-    if (error instanceof Error && error.name === "ProductSubjectContextUnavailableError")
+    if (error instanceof Error && error.name === "ProductSubjectContextUnavailableError") {
+      if (shoppingIngredient) {
+        const { ProductSubjectContextUnavailableError } = await import("./findProductDevelopment");
+        throw new ProductSubjectContextUnavailableError();
+      }
       notice = "Your current food profile could not be confirmed. Compatibility is unknown.";
+    }
     // No raw model alternatives survive a failed verification request.
     alternatives = [];
+    catalogLookupOutcome = undefined;
     compatible = false;
     // Without current subject authority, even a past nutrition assessment is not current guidance.
     if (!currentProfileChecked ||
@@ -149,6 +214,8 @@ export async function verifyDevelopmentScanResult(
         ? [result.productName] : []),
     ])],
     catalogBackedAlternatives: alternatives.length > 0,
+    catalogLookupOutcome: currentProfileChecked && !conflict
+      ? catalogLookupOutcome : undefined,
     ...(result.fallbackUsed || !compatible || conflict ? {
       gradeUnavailable: !nutritionGradeSupported || conflict,
       ocrConfidenceLow: result.analysisMethod === "by_name" && alternatives.length
