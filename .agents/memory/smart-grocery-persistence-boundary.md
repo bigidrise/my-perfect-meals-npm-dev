@@ -87,6 +87,9 @@ label or conflict is not an aggregate verdict on independently evaluated alterna
 alternative's own evidence, selection status and current-subject safeguards.
 Exercise the real shared final verifier under active support in parity tests;
 mocking the completed analyzer only establishes response-mapping coverage.
+For visible-card parity, compare the same ingredient/profile with and without
+comparative benefits. Check that standalone nutritional explanations are visible
+without expanding details; payload equality alone cannot establish that.
 
 **Why:** The user explicitly approved this simpler Development-only direction and
 prohibited a new engine, clinical-rule system, additional migrations, automatic
