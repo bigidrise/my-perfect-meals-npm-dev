@@ -240,7 +240,7 @@ test("fixed product verification messages translate without AI requests", async 
     </IngredientAnalysisTranslation>
   );
 
-  expect(messages).toHaveLength(39);
+  expect(messages).toHaveLength(62);
   for (const text of messages) {
     const translated = productVerificationSpanish[text];
     expect(translated.trim()).not.toBe("");

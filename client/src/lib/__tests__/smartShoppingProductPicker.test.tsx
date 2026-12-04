@@ -289,13 +289,22 @@ test("review-only cards preserve original explanations and the exact unresolved 
   expect(onCommit).not.toHaveBeenCalled();
 });
 
-test("one click selects an identifiable unverified product and retains its assessment only in the payload", async () => {
+test("one click selects an identifiable unverified product after displaying its unresolved warnings and preserves the original assessment", async () => {
   const response = referenceResponse();
   const onCommitReference = jest.fn().mockResolvedValue(undefined);
   (post as jest.Mock).mockResolvedValue(response);
   renderPicker({ open: true, ingredient: { originalName: "olive oil", requirements: [] }, onCommitReference });
 
-  fireEvent.click(await screen.findByRole("button", { name: "Choose Product" }));
+  const chooseButton = await screen.findByRole("button", { name: "Choose Product" });
+  const reference = response.recommendationChecks[0].reference;
+  expect(reference).toBeDefined();
+  for (const warning of reference!.product.assessment.unresolvedRequirements) {
+    const warningElement = screen.getByText(`Unresolved: ${warning}`);
+    expect(warningElement).toBeVisible();
+    expect(warningElement.compareDocumentPosition(chooseButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  expect(onCommitReference).not.toHaveBeenCalled();
+  fireEvent.click(chooseButton);
   await waitFor(() => expect(onCommitReference).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("button", { name: "Confirm shopping reference" })).not.toBeInTheDocument();
   expect(screen.queryByText("Review product identity and label evidence")).not.toBeInTheDocument();

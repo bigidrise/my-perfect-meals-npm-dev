@@ -1,3 +1,4 @@
+import { ProductVerificationWarnings } from "./ProductVerificationWarnings";
 import { useState } from "react";
 import type { ShoppingListItem } from "@/stores/shoppingListStore";
 import { catalogProductLabel, packagedProductEligibility } from "@/lib/groceryCoachPackagedIngredients";
@@ -56,8 +57,9 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, l
           ? t("Shopping reference — Unverified")
           : t("Saved with review required")}</p>
         <p>{t("Not medical or restricted-diet clearance.")}</p>
-        {product.assessment.unresolvedRequirements.map((warning, index) =>
-          <p key={`${index}-${warning}`}>{t("Unresolved:")} {warning}</p>)}
+        <ProductVerificationWarnings
+          warnings={product.assessment.unresolvedRequirements}
+        />
         <p>{t("Historical shopping choice; not a current safety assessment")}</p>
       </div>
     )}
@@ -89,8 +91,11 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, l
           {!isShoppingReference && product.assessment.status === "review_required" && <span className="text-amber-100/75">{t("Saved with review required")}</span>}
           {isShoppingReference && <>
             <span className="basis-full text-amber-100/75">{t("Not medical or restricted-diet clearance.")}</span>
-            {product.assessment.unresolvedRequirements.map((warning, index) =>
-              <span key={`${index}-${warning}`} className="basis-full text-amber-100/75">{t("Unresolved:")} {warning}</span>)}
+            <div className="basis-full">
+              <ProductVerificationWarnings
+                warnings={product.assessment.unresolvedRequirements}
+              />
+            </div>
           </>}
           <span className="text-white/40">{t("Historical shopping choice; not a current safety assessment")}</span>
           {showChoiceActions && <button type="button" onClick={beginChoose} disabled={loading} aria-busy={loading} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10">{loading ? <span className="inline-flex items-center gap-2">

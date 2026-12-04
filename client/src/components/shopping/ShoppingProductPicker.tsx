@@ -1,3 +1,4 @@
+import { ProductVerificationWarnings } from "./ProductVerificationWarnings";
 import { boundedPreviousProductKeys } from "@shared/productRefresh";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { post } from "@/lib/api";
@@ -360,18 +361,22 @@ export default function ShoppingProductPicker({
           className="shopping-recommendation-action min-h-11 w-full whitespace-normal bg-orange-600 text-white hover:bg-orange-500"
         >{t(shoppingProductActionsDevelopmentEnabled ? "Choose Product" : "Choose for My List")}</Button> : shoppingReference && shoppingProductActionsDevelopmentEnabled ? <div>
           <p className="mb-2 text-xs text-white/75">{t("Product details not fully verified.")}</p>
+          <div className="mb-2">
+            <ProductVerificationWarnings
+              warnings={shoppingReference.product.assessment.unresolvedRequirements}
+            />
+          </div>
           <Button type="button" disabled={saving} onClick={() => void commitReference(shoppingReference)}
             className="min-h-11 w-full whitespace-normal bg-orange-600 text-white hover:bg-orange-500">{t("Choose Product")}</Button>
         </div> : shoppingReference ? <div className="space-y-2">
           {pendingReferenceCategory === category ? <>
             <div className="rounded-lg border border-amber-200/25 bg-amber-100/[0.07] p-3 text-xs leading-relaxed text-amber-50/90">
               <p className="font-semibold">{t("Shopping reference — Unverified")}</p>
-              <p className="mt-1">This records shopping intent only. It is not medical or restricted-diet clearance.</p>
+              <p className="mt-1">{t("This records shopping intent only. It is not medical or restricted-diet clearance.")}</p>
               <p className="mt-2 font-medium">{t("Unresolved review items")}</p>
-              <ul className="mt-1 list-disc space-y-1 pl-5">
-                {shoppingReference.product.assessment.unresolvedRequirements.map((warning, index) =>
-                  <li key={`${index}-${warning}`}>{warning}</li>)}
-              </ul>
+              <ProductVerificationWarnings
+                warnings={shoppingReference.product.assessment.unresolvedRequirements}
+              />
               <p className="mt-2">{t("Product:")} {shoppingReference.product.brand} {shoppingReference.product.name}
                 {shoppingReference.product.variant ? ` · ${shoppingReference.product.variant}` : ""}
                 {shoppingReference.product.packageDescription
