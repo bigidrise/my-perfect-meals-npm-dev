@@ -71,6 +71,10 @@ export interface ProductFact {
     unit: string;
     basis: "per_100g" | "per_100ml" | "per_serving";
     servingSize?: string;
+    /** Explicit source evidence only; never inferred from a product name. */
+    preparationState?: "as_sold" | "as_prepared" | "unknown";
+    /** Original source statement supporting the preparation state. */
+    preparationStatement?: string;
   };
   /** Only for precautionary_allergens; no statement supplied is always unknown. */
   precautionaryStatus?: "explicitly_absent_for_target" | "declared_present" | "unknown";

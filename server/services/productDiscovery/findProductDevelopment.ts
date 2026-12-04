@@ -20,8 +20,8 @@ import { shoppingRecommendationNamesProduct } from "../../../shared/shoppingReco
 import { shoppingCatalogPreservesIntent } from "./shoppingCatalogIntent";
 import { catalogProviderFetch } from "./catalogProviderFetch";
 import type { ShoppingProductReference } from "../../../shared/shoppingProductSelection";
-import { practicalSelectionEnabled, catalogSearchVocabulary, catalogDeclarationContradictsFood, compareProductOptimization } from "./practicalProductSelection";
-import { buildProductNutritionalBenefits, buildProductNutritionalObservations } from "./productNutritionalBenefits";
+import { practicalSelectionEnabled, catalogSearchVocabulary, catalogDeclarationContradictsFood, productWholeFoodPreferenceScore, productPersonalPreferenceScore, productNutritionalEvidenceCoverage } from "./practicalProductSelection";
+import { buildProductNutritionalObservations } from "./productNutritionalBenefits";
 import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "../../../shared/productNutritionalBenefits";
 import { canonicalGtin } from "./productEvidenceAdapters";
 import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
@@ -157,12 +157,16 @@ function selectDistinctProducts(
       item,
       completeness: Number(item.candidate.facts.some(f => f.kind === "ingredients")) +
         Number(item.candidate.facts.some(f => f.kind === "nutrition")),
-      // A fixed request-local score avoids non-transitive pairwise sorting.
-      preference: products.reduce((sum, other) =>
-        sum + compareProductOptimization(item.candidate, other.candidate, subject), 0),
+      // Independent preferences do not establish nutritional superiority.
+      nutritionalEvidenceCoverage: productNutritionalEvidenceCoverage(item.candidate, subject),
+      wholeFoodPreference: productWholeFoodPreferenceScore(item.candidate),
+      personalPreference: productPersonalPreferenceScore(item.candidate, subject),
     }));
     while (pool.length && chosen.length < 3) {
-      pool.sort((a, b) => b.completeness - a.completeness || a.preference - b.preference ||
+      pool.sort((a, b) => b.completeness - a.completeness ||
+        b.nutritionalEvidenceCoverage - a.nutritionalEvidenceCoverage ||
+        b.wholeFoodPreference - a.wholeFoodPreference ||
+        b.personalPreference - a.personalPreference ||
         Number(!brandKey(a.item.candidate.identity.brand, a.item.candidate.identity.name) ||
           seenBrands.has(brandKey(a.item.candidate.identity.brand, a.item.candidate.identity.name)!)) -
         Number(!brandKey(b.item.candidate.identity.brand, b.item.candidate.identity.name) ||
@@ -604,8 +608,8 @@ export async function findProductDevelopment(
     return {
       productKey: candidate.identity.key,
       category: candidate.identity.category,
-      nutritionalBenefits: buildProductNutritionalBenefits(candidate,
-        presentationCandidates.map(other => other.candidate), evaluated.subject!, query),
+      nutritionalBenefits: [],
+      // Individual verified measurements remain available without comparisons.
       nutritionalObservations: buildProductNutritionalObservations(candidate, evaluated.subject!),
       ...(options.recommendationLeads ? {
         recommendationLead, recommendationIdentityVerified,
@@ -636,8 +640,7 @@ export async function findProductDevelopment(
       evidenceStatus: decision.status === "eligible" ? "eligible" : "needs_verification",
        recommendationStatus: recommendation,
        ...(practicalSelectionEnabled() ? {
-         nutritionalAdvantageObserved: presentationCandidates.some(other => other !== item &&
-           compareProductOptimization(candidate, other.candidate, evaluated.subject!, false) < 0),
+         nutritionalAdvantageObserved: false,
        } : {}),
        needsProfileReview: evaluated.subject!.status !== "resolved",
        policyUnresolved: decision.status !== "eligible" && unresolvedHard.length > 0,

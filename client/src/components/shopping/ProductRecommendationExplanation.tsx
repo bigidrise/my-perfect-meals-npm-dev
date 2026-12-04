@@ -18,10 +18,10 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
   nutritionalObservations?: readonly ProductNutritionalObservation[];
   productKey?: string;
 }) {
-  const { t } = useConsumerCopy();
+  const { t, i18n } = useConsumerCopy();
   const translation = useIngredientAnalysisTranslationContext();
   const explanation = (text: string) => {
-    const catalog = shoppingCatalogPresentation(text, t);
+    const catalog = shoppingCatalogPresentation(text, t, i18n?.resolvedLanguage ?? i18n?.language ?? "en");
     if (catalog === null) return <IngredientAnalysisText text={text} />;
     if (text.startsWith("Catalog ingredient declaration (")) {
       const translated = translation.text(text);

@@ -2,7 +2,7 @@ import type { ProductCandidate } from "../../../shared/productCandidateContract"
 import type { ProductSubjectSnapshot } from "./subjectAuthority";
 import { evaluateWholeFoodCandidate } from "../wholeFoodStandard";
 import { resolveProductNutritionalPriorities } from "./productNutritionalPriorities";
-import { compareProductNutrient } from "./productNutritionalComparison";
+import { compareProductNutrient, readProductNutrientMeasurement } from "./productNutritionalComparison";
 import { catalogCategorySearchVocabulary } from "../../../shared/catalogFoodCategories";
 import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
 
@@ -53,6 +53,78 @@ export function productOptimizationDirections(subject: ProductSubjectSnapshot): 
   return resolveProductNutritionalPriorities(subject).map(p => ({
     target: p.nutrient, sign: p.direction === "higher" ? 1 : -1,
   }));
+}
+
+/**
+ * Independent personal preference score.
+ * Higher values indicate a closer match to explicit personal tastes.
+ * Never establishes nutritional superiority, compatibility or safety.
+ */
+export function productPersonalPreferenceScore(
+  candidate: ProductCandidate,
+  subject: ProductSubjectSnapshot,
+): number {
+  const normalize = (value: string) =>
+    value.normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+
+  const name = ` ${normalize(candidate.identity.name)} `;
+  const hasPhrase = (phrase: string) => {
+    const text = normalize(phrase);
+    return !!text && name.includes(` ${text} `);
+  };
+
+  return (subject.preferences ?? []).filter(hasPhrase).length -
+    (subject.dislikes ?? []).filter(hasPhrase).length;
+}
+
+/**
+ * Soft grocery preference only.
+ * Missing composition evidence remains neutral.
+ * Never rejects a product or establishes medical suitability.
+ */
+export function productWholeFoodPreferenceScore(
+  candidate: ProductCandidate,
+): number {
+  const declaration = candidate.facts.find(
+    fact => fact.kind === "ingredients" &&
+      fact.statement.trim() &&
+      fact.provenance.identityKey === candidate.identity.key &&
+      fact.provenance.exactVariantMatch &&
+      fact.completeness === "complete"
+  );
+
+  if (!declaration) return 0;
+
+  const decision = evaluateWholeFoodCandidate({
+    name: candidate.identity.name,
+    isPackagedProduct: true,
+    ingredientLabel: [declaration.statement],
+  }, {
+    recommendationSurface: "grocery_product_selection",
+    practicalAlternativeAvailable: false,
+  });
+
+  return decision.classification === "substitute_when_practical" ? -1 : 0;
+}
+
+/**
+ * Prefer evidence relevant to established nutritional priorities.
+ * Coverage measures available information, not nutritional quality.
+ * Never establishes eligibility or compares preparation states.
+ */
+export function productNutritionalEvidenceCoverage(
+  candidate: ProductCandidate,
+  subject: ProductSubjectSnapshot,
+): number {
+  if (subject.status !== "resolved") return 0;
+
+  return resolveProductNutritionalPriorities(subject).filter(
+    priority => readProductNutrientMeasurement(candidate, priority.nutrient) !== null
+  ).length;
 }
 
 /** Relative preference only; no cutoffs, health grade, eligibility or new search. */
