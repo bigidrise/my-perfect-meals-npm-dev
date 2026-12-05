@@ -249,6 +249,8 @@ function OutcomeCardsGrid({ cards }: { cards: IngredientScanResult['outcomeCards
   );
 }
 
+import { ProductDietaryGuidance } from "@/components/shopping/ProductDietaryGuidance";
+
 export function BetterAlternativesSection({
   alternatives,
   branded,
@@ -347,6 +349,7 @@ export function BetterAlternativesSection({
                   ? formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))
                   : <IngredientAnalysisText text={alt.category} />}</p>
                 <ProductNutritionalBenefitLabels benefits={alt.nutritionalBenefits} productKey={alt.productKey} />
+                <ProductDietaryGuidance guidance={alt.dietaryGuidance ?? alt.catalogProduct?.dietaryGuidance} productKey={alt.productKey} />
               </div>
               {!renderAction && onAddToList && (
                 <button

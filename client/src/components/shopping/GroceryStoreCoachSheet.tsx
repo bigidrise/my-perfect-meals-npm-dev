@@ -1,6 +1,7 @@
 import { boundedPreviousProductKeys } from "@shared/productRefresh";
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
 import { catalogAssessmentPresentation } from "@/lib/catalogAssessmentPresentation";
+import { ProductDietaryGuidance } from "./ProductDietaryGuidance";
 import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
 import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
@@ -153,7 +154,8 @@ interface ProductAdviceResult {
     research?: { source: string; result: string; phase?: string }[];
     nutrition?: { statement: string; source: string }[];
     allergenInformation?: { statement: string; source: string }[];
-    profileInsight?: string;
+    dietaryGuidance?: import("@shared/productDietaryGuidance").ProductDietaryGuidance[];
+  profileInsight?: string;
     recommendationExplanation?: { whyBetter: string[]; targetCriteria: string };
     recommendationIdentityVerified?: boolean;
     variant?: string;
@@ -689,6 +691,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
             verificationMessage: message,
             nutritionalBenefits: undefined,
             nutritionalObservations: undefined,
+            dietaryGuidance: undefined,
             profileInsight: undefined,
             recommendationExplanation: undefined,
             shoppingSelection: undefined,
@@ -1418,6 +1421,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                           style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)" }}>
                           <div style={{ color: "white", fontWeight: 700, fontSize: 14 }}>{product.brand} · {product.name}</div>
                           <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                          <ProductDietaryGuidance guidance={product.dietaryGuidance} productKey={product.productKey} />
                           <ProductNutritionalObservations observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
                            <div style={{ color: catalogAssessmentPresentation(product).matched ? "#d1d5db" : "#fb923c", fontSize: 11, fontWeight: 700, marginTop: 5 }}>
                              {t(catalogAssessmentPresentation(product).label)}
@@ -1558,6 +1562,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                     <div>
                                       <span style={{ color: "white", fontWeight: 600, fontSize: 14 }}>{brand.brand}</span>
                                       <ProductNutritionalBenefitLabels benefits={brand.catalogProduct?.nutritionalBenefits} productKey={brand.catalogProduct?.productKey} />
+                                      <ProductDietaryGuidance guidance={brand.catalogProduct?.dietaryGuidance} productKey={brand.catalogProduct?.productKey} />
                                     </div>
                                     <BrandAssessmentBadge brand={brand} />
                                   </div>
@@ -2693,6 +2698,7 @@ export function SmartCartAdviceBody({
                     <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.4 }}>
                       {brand.reason}
                     </div>
+                    <ProductDietaryGuidance guidance={brand.catalogProduct?.dietaryGuidance} productKey={brand.catalogProduct?.productKey} />
                     {brand.wholeFoodNote && (
                       <div style={{ color: "rgba(251,191,36,0.8)", fontSize: 11, lineHeight: 1.4, marginTop: 6 }}>
                         {brand.wholeFoodNote}

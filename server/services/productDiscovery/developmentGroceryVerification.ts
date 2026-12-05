@@ -105,6 +105,7 @@ export async function verifiedGroceryCatalog(
         shoppingCaution: product.shoppingCaution,
         nutritionalBenefits: product.nutritionalBenefits,
         nutritionalObservations: product.nutritionalObservations,
+        dietaryGuidance: product.dietaryGuidance,
       },
       nutritionalBenefits: product.nutritionalBenefits,
       nutritionalObservations: product.nutritionalObservations,

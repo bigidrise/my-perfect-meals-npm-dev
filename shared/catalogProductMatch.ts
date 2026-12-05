@@ -10,6 +10,7 @@ import type { ShoppingProductReference } from "./shoppingProductSelection";
  * Assessment information must be treated as historical when persisted.
  */
 export interface CatalogProductEvidence {
+  dietaryGuidance?: import("./productDietaryGuidance").ProductDietaryGuidance[];
   productKey: string;
   name: string;
   brand: string;

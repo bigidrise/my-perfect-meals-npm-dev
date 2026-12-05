@@ -42,6 +42,7 @@ export async function catalogShoppingOptionsDevelopment(
         ? "eligible" as const : "needs_verification" as const,
     nutritionalBenefits: match.nutritionalBenefits,
     nutritionalObservations: match.nutritionalObservations,
+    dietaryGuidance: match.dietaryGuidance,
     whyBetter: [
       ...(match.ingredients ? [`Catalog ingredient declaration (${match.source}): ${match.ingredients.slice(0, 500)}`] : []),
       ...match.nutrition.map(fact => `Catalog nutrition (${match.source}): ${fact.statement}`),

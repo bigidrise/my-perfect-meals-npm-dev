@@ -5,6 +5,7 @@ import { BetterAlternativesSection } from "@/components/biometrics/IngredientInt
 import type { ReactNode } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { catalogAssessmentPresentation } from "@/lib/catalogAssessmentPresentation";
+import { ProductDietaryGuidance } from "./ProductDietaryGuidance";
 import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
 import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
@@ -41,6 +42,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
       alternatives={visible.map(product => ({
         category: catalogProductLabel(product),
         productKey: product.productKey,
+        dietaryGuidance: product.dietaryGuidance,
         nutritionalBenefits: product.nutritionalBenefits,
         nutritionalObservations: product.nutritionalObservations,
         whyBetter: product.recommendationExplanation?.whyBetter ?? [],
@@ -82,6 +84,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
               <div>
                 <h3 className="font-semibold text-white">{label}</h3>
                 <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                <ProductDietaryGuidance guidance={product.dietaryGuidance} productKey={product.productKey} />
                 <ProductNutritionalObservations observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
                 <p className={`mt-1 text-xs ${assessment.matched ? "text-white/75" : "text-orange-300"}`}>
                   {shoppingOnly && !product.needsProfileReview && !product.policyUnresolved

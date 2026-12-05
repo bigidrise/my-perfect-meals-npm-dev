@@ -26,7 +26,11 @@ import type { ProductNutritionalBenefit, ProductNutritionalObservation } from ".
 import { canonicalGtin } from "./productEvidenceAdapters";
 import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
 
+import { assessProductDietaryGuidance } from "./productDietaryGuidance";
+import type { ProductDietaryGuidance } from "../../../shared/productDietaryGuidance";
+
 export interface DevelopmentProductMatch {
+  dietaryGuidance?: ProductDietaryGuidance[];
   category?: string;
   nutritionalBenefits?: ProductNutritionalBenefit[];
   nutritionalObservations?: ProductNutritionalObservation[];
@@ -611,6 +615,9 @@ export async function findProductDevelopment(
       nutritionalBenefits: [],
       // Individual verified measurements remain available without comparisons.
       nutritionalObservations: buildProductNutritionalObservations(candidate, evaluated.subject!),
+      dietaryGuidance: evaluated.subject!.status === "resolved"
+        ? assessProductDietaryGuidance(candidate, evaluated.subject!.dietaryIdentity)
+        : [],
       ...(options.recommendationLeads ? {
         recommendationLead, recommendationIdentityVerified,
         variant: candidate.identity.variant, packageSize: candidate.identity.packageSize,

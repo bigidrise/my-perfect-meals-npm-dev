@@ -27,6 +27,7 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  dietaryGuidance?: import("@shared/productDietaryGuidance").ProductDietaryGuidance[];
   catalogProduct?: import("@shared/catalogProductMatch").CatalogProductEvidence;
   nutritionalBenefits?: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit[];
   nutritionalObservations?: import("@shared/productNutritionalBenefits").ProductNutritionalObservation[];
