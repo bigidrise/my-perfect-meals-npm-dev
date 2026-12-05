@@ -69,24 +69,29 @@ test("original grade and Chef copy localizes into Spanish", async () => {
 
 const catalogFixture = (extra: Partial<IngredientScanResult> = {}) => fixture({ categoryGuidance: true, gradeUnavailable: true, catalogBackedAlternatives: true, productName: "pasta sauce", verdictLevel: "caution", betterAlternatives: [{ category: "Example Brand Pasta Sauce", productKey: "catalog-test-product", whyBetter: [], targetCriteria: "Check the current package.", evidenceStatus: "needs_verification" }], ...extra });
 
-test.each(["en", "es"])("shows discovery-only presentation in %s", async language => {
+test.each(["en", "es"])("simplifies catalog presentation in %s while retaining restrictions", async language => {
   await i18n.changeLanguage(language);
   const { container } = render(<IngredientIntelligenceSheet open embedded hideCategoryAssessment result={catalogFixture()} onClose={() => {}} />);
   expect(screen.getByText("pasta sauce")).toBeTruthy();
   expect(screen.getByText("Example Brand Pasta Sauce")).toBeTruthy();
   expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
   expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).toBeNull();
-  expect(screen.queryByText("Compare portions for your next meal.")).toBeNull();
-  expect(screen.queryByText("Check the current label for allergens.")).toBeNull();
+  expect(screen.getByTestId("catalog-caution").textContent).toBe("Compare portions for your next meal.");
+  expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
 });
 
-test.each([{ verdictLevel: "buy" }, { verdictLevel: "caution" }, { verdictLevel: "skip" }, { categoryGuidance: false, productName: "Example Brand Sauce" }, { gradeUnavailable: false }, { catalogBackedAlternatives: false }] as Partial<IngredientScanResult>[])("caller-selected discovery presentation remains independent of assessment fields: %j", extra => {
+test.each([
+  { verdictLevel: "skip" },
+  { categoryGuidance: false },
+  { gradeUnavailable: false },
+  { catalogBackedAlternatives: false },
+  { betterAlternatives: [] },
+  { analysisMethod: "by_label" },
+] as Partial<IngredientScanResult>[])("retains assessment outside simplified catalog conditions: %j", extra => {
   const { container } = render(<IngredientIntelligenceSheet open embedded hideCategoryAssessment result={catalogFixture(extra)} onClose={() => {}} />);
-  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
-  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).toBeNull();
-  expect(screen.queryByText("Compare portions for your next meal.")).toBeNull();
-  expect(screen.queryByText("A")).toBeNull();
-  expect(screen.getByText("Example Brand Pasta Sauce")).toBeTruthy();
+  expect(container.querySelector("[data-testid=analysis-source]")).not.toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
+  expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
 });
 
 test("default Product Scan presentation remains unchanged", () => {
@@ -95,7 +100,7 @@ test("default Product Scan presentation remains unchanged", () => {
   expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
 });
 
-test.each(["en", "es"])("Build a Meal product lookup preserves catalog options without the assessment in %s", async language => {
+test.each(["en", "es"])("Build a Meal product lookup preserves catalog options and conflict assessment in %s", async language => {
   await i18n.changeLanguage(language);
   const result = catalogFixture({
     productName: "Mozzarella cheese",
@@ -114,14 +119,33 @@ test.each(["en", "es"])("Build a Meal product lookup preserves catalog options w
   fireEvent.click(screen.getByRole("button", { name: "Find brands" }));
   await waitFor(() => expect(screen.getByText("Example Brand Mozzarella")).toBeTruthy());
   expect(screen.getByText("Mozzarella cheese")).toBeTruthy();
-  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
-  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).toBeNull();
-  expect(screen.queryByText("A")).toBeNull();
-  expect(screen.queryByText("Check the current label for allergens.")).toBeNull();
-  expect(screen.queryByText(/Chef says:|El chef dice:/)).toBeNull();
+  expect(container.querySelector("[data-testid=analysis-source]")).not.toBeNull();
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
+  expect(screen.getByText("A")).toBeTruthy();
+  expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
+  expect(screen.getByText(/Chef says:|El chef dice:/)).toBeTruthy();
   expect(post).toHaveBeenLastCalledWith("/api/biometrics/ingredient-scan-by-name", {
     productName: "Mozzarella cheese",
   });
   expect(JSON.stringify(result)).toBe(before);
+  expect(onAddProduct).not.toHaveBeenCalled();
+});
+
+test.each(["en", "es"])("Build a Meal empty catalog results retain assessment in %s", async language => {
+  await i18n.changeLanguage(language);
+  const result = catalogFixture({
+    productName: "Mozzarella cheese",
+    betterAlternatives: [],
+  });
+  (post as jest.Mock).mockResolvedValueOnce({ ok: true, result });
+  const onAddProduct = jest.fn();
+  const { container } = render(<MealIngredientBrands
+    ingredient={{ item: "Mozzarella cheese", quantity: "2", unit: "cups" }}
+    servings={2} onSelect={jest.fn()} onAddProduct={onAddProduct}
+  />);
+  fireEvent.click(screen.getByRole("button", { name: "Find brands" }));
+  await waitFor(() => expect(screen.getByText("Check the current label for allergens.")).toBeTruthy());
+  expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
+  expect(screen.getByText("Compare portions for your next meal.")).toBeTruthy();
   expect(onAddProduct).not.toHaveBeenCalled();
 });

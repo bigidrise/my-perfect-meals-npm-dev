@@ -773,7 +773,17 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
   const verdictCfg = activeResult ? VERDICT_CONFIG[activeResult.verdictLevel ?? 'caution'] : null;
   const hasOutcomeCards = !!(activeResult?.outcomeCards && activeResult.outcomeCards.length > 0);
   const isByName = activeResult?.analysisMethod === 'by_name';
-  const catalogDiscoveryOnly = hideCategoryAssessment;
+  const catalogDiscoveryOnly = hideCategoryAssessment &&
+    isByName &&
+    activeResult?.categoryGuidance === true &&
+    activeResult.gradeUnavailable === true &&
+    activeResult.catalogBackedAlternatives === true &&
+    !!activeResult.betterAlternatives?.length &&
+    activeResult.betterAlternatives.every(alt => !!alt.productKey) &&
+    activeResult.verdictLevel !== "skip" &&
+    !activeResult.highRiskFindings?.length &&
+    !activeResult.ingredientDecoder?.some(item => item.flag === "avoid") &&
+    !activeResult.outcomeCards?.some(card => card.verdict === "conflicts");
   const isSavedRecommendation = savedAnalysisKind === "recommendation" && savedRecommendationReasons !== undefined;
   const showFrontLabelChoice = !savedAnalysisKind && !!(result?.isFrontLabel && !byNameResult && !byNameLoading);
 
@@ -990,6 +1000,11 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     <p className="text-sm text-white/70 mb-4">{t('ingredientSheet.simple.noGrade', { defaultValue: "A grade is not available from the information provided." })}</p>
                   ) : null)}
 
+                  {catalogDiscoveryOnly && activeResult.verdictLevel === "caution" && activeResult.verdict && (
+                    <p className="text-xs text-amber-200 mb-3" data-testid="catalog-caution">
+                      <IngredientAnalysisText text={activeResult.verdict} />
+                    </p>
+                  )}
                   {/* Chef verdict */}
                   {!catalogDiscoveryOnly && verdictCfg && activeResult.verdict && (
                     <div className={`rounded-xl border p-3.5 mb-4 flex items-start gap-3 ${verdictCfg.bg}`}>
@@ -1009,10 +1024,10 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   {!isSavedRecommendation && savedAnalysisAction}
 
                   {/* Hard restrictions remain visible even when supporting analysis is collapsed. */}
-                  {!catalogDiscoveryOnly && <Section title={t('ingredientSheet.simple.restrictions', { defaultValue: "Important for You" })}
+                  <Section title={t('ingredientSheet.simple.restrictions', { defaultValue: "Important for You" })}
                     items={visibleAnalysisRestrictions(isSavedRecommendation
                       ? { ...activeResult, ingredientConsiderations: savedRecommendationReasons }
-                      : activeResult)} icon="!" />}
+                      : catalogDiscoveryOnly ? { ...activeResult, verdict: "", whatMattersMost: [] } : activeResult)} icon="!" />
                   {savedRestriction && <p className="text-sm text-amber-200 mb-4"><IngredientAnalysisText text={savedRestriction} /></p>}
 
                   {/* Four existing, differentiated assessments stay visible above alternatives. */}
