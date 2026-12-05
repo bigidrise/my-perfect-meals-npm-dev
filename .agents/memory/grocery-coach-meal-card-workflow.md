@@ -58,19 +58,26 @@ Product cards in Find a Product, Build a Meal, Shopping List and Product Scan mu
 
 ## Product Scan's distinct purpose
 
-Product Scan assesses the actual scanned product, gives an evidence-supported
-A/B/C/D nutrition grade, and seeks three better commercial alternatives even
-when the original product is acceptable. The other three grocery workflows
-discover products from a general ingredient or category request.
+Product Scan's intended A/B/C/D grade is a personal-fit assessment of the actual
+scanned product against the person's allergies, medications, dietary preferences
+and active clinical protocols, including blood-work-informed protocols. Explain
+why, then seek three better commercial alternatives using those same reasons,
+even when the original product is acceptable. The grade is advisory: people can
+still choose what they buy. The other three grocery workflows discover products
+from a general ingredient or category request.
 
 **Why:** The founder explicitly distinguished assessing one scanned product and
-comparing alternatives from generic three-choice product discovery.
+comparing alternatives from generic three-choice product discovery, then clarified
+that a nutrition-only letter is not the intended overall personalized assessment.
 
 **How to apply:** Keep scanned-product assessment and alternative discovery
 separate. A card-summary simplification must not remove Product Scan's grading
 or comparison purpose. Grades do not override allergy, dietary or clinical
 restrictions, and missing evidence must not become invented measurements or
-unverified recommendations.
+unverified recommendations. This product intent is not proof of comprehensive
+medication-interaction coverage; verify established rules before claiming it.
+Changes to grading meaning do not authorize weakening existing safeguards or
+changing purchase controls.
 
 Product Scan may explain evidence-supported comparisons or mandatory dietary
 substitutions inside Product Details; its primary cards keep the approved actual
