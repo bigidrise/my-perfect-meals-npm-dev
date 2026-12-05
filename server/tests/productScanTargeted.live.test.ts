@@ -11,11 +11,53 @@ import * as protocol from "../services/protocolEnvelope";
 import * as catalog from "../services/productDiscovery/catalogShoppingOptionsDevelopment";
 import { createUsdaBrandedAdapter } from "../services/productDiscovery/usdaBrandedAdapter";
 import { catalogProviderFetch } from "../services/productDiscovery/catalogProviderFetch";
-import { analyzeFullProduct } from "../services/ingredientScanService";
+import { analyzeFullProduct, analyzeProductByName } from "../services/ingredientScanService";
+import * as model from "../utils/openaiSafe";
 import * as scanResearch from "../services/productDiscovery/productScanResearch";
 import { writeFileSync } from "node:fs";
 
 const live = process.env.PRODUCT_SCAN_TARGETED_LIVE === "1" ? test : test.skip;
+live("by-name Ragú grade and existing alternatives use their own source evidence", async () => {
+  const userId = "synthetic-ragu-by-name";
+  const envelope = { ...buildGuestEnvelope(), userId, personalAntiInflammatorySupport: true };
+  const sources = {
+    async resolveFoodContext() { return {
+      actorUserId:userId,subjectUserId:userId,status:"resolved",internalFingerprint:"synthetic-ragu",
+      diet:{stored:[],source:"profile"},
+      safety:{allergies:[],avoidedFoods:[],dislikedFoods:[],glp1MealAuthorityActive:false},
+      nutrition:null,gaps:[],
+    } as any; },
+    async loadEnvelope() { return envelope; },
+    async activeHouseholdProfileId() { return null; },
+  };
+  const originalLookup = catalog.catalogShoppingOptionsDevelopment;
+  const envelopeSpy = jest.spyOn(protocol,"loadUserProtocolEnvelope").mockResolvedValue(envelope);
+  const modelSpy = jest.spyOn(model,"chatJson");
+  const catalogSpy = jest.spyOn(catalog,"catalogShoppingOptionsDevelopment")
+    .mockImplementation((user,ingredient,options)=>originalLookup(user,ingredient,{...options,sources}));
+  try {
+    const result = await analyzeProductByName("Ragú Old World Style Traditional Sauce",userId,
+      {productScan:true,memoryStore:null});
+    const generated = await modelSpy.mock.results[0]?.value;
+    writeFileSync(".local/verification/scan-ragu-grade-live.json",JSON.stringify({
+      grade:result.alignmentGrade,gradeUnavailable:result.gradeUnavailable,categoryGuidance:result.categoryGuidance,
+      method:result.analysisMethod,fallbackUsed:result.fallbackUsed,
+      generatedGrade:generated?.alignmentGrade,gradeReason:result.gradeReason,
+      sourceGradeSupported:scanResearch.sufficientScannedNutrition(result.scannedNutritionReference),
+      originalIdentity:result.scannedNutritionReference?.identity,
+      alternatives:result.betterAlternatives.map(product=>product.category),
+      verdict:result.verdict,intent:result.productScanResearch,
+      result,
+    },null,2));
+    expect(result.analysisMethod).toBe("by_name");
+    expect(result.fallbackUsed).toBe(false);
+    expect(result.categoryGuidance).not.toBe(true);
+    expect(result.gradeUnavailable).toBe(false);
+    expect(result.alignmentGrade).toMatch(/^[ABCD]$/);
+    expect(result.betterAlternatives).toHaveLength(3);
+    expect(modelSpy).toHaveBeenCalledTimes(1);
+  } finally { envelopeSpy.mockRestore();catalogSpy.mockRestore();modelSpy.mockRestore(); }
+},180000);
 live("real catalog → text assessment → progressive alternative research, with no member writes", async () => {
   const userId = "synthetic-live-product-scan";
   const envelope = { ...buildGuestEnvelope(), userId, goalType: "maintain" as const };

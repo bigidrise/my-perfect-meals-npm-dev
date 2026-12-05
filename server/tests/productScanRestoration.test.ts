@@ -21,6 +21,7 @@ import { openai, chatJson } from "../utils/openaiSafe";
 import * as protocolService from "../services/protocolEnvelope";
 import * as catalogService from "../services/productDiscovery/catalogShoppingOptionsDevelopment";
 import { analyzeIngredientContent, analyzeFullProduct } from "../services/ingredientScanService";
+import { findOriginalProductEvidence, matchesOriginalProduct, originalProductFingerprint } from "../services/productDiscovery/originalProductScanEvidence";
 
 const now = () => new Date().toISOString();
 function sources(extra: Record<string, unknown> = {}) {
@@ -94,6 +95,44 @@ const milkIntent = research("milk", "liquid", ["oat milk", "soy milk", "almond m
   .map(category => ({ category, substitutionFor: "milk" })));
 const milks = [record(1, "Oat milk", "Water, oats"), record(2, "Soy milk", "Water, soybeans"),
   record(3, "Almond milk", "Water, almonds"), record(4, "Whole milk", "Milk")];
+
+function originalRagu() {
+  return { ...record(50, "RAGU, OLD WORLD STYLE, TRADITIONAL SAUCE",
+    "Tomatoes, soybean oil, sugar", {}, "per_100g"), brand: "RAGU" };
+}
+test("original-product research matches accents/punctuation, not a similar variant or another brand", async () => {
+  const exact = originalRagu();
+  const provider = adapter([
+    { ...exact, sourceRecordId: "51", name: "RAGU OLD WORLD STYLE MEAT SAUCE" },
+    { ...exact, sourceRecordId: "52", brand: "OTHER BRAND" }, exact,
+  ]);
+  const found = await findOriginalProductEvidence("Ragú Old World Style Traditional Sauce", [provider]);
+  expect(found?.identity.provenance.sourceRecordId).toBe("50");
+  expect(matchesOriginalProduct("spaghetti sauce", found!)).toBe(false);
+  expect(matchesOriginalProduct("Ragu Old World Style Meat Sauce", found!)).toBe(false);
+  expect((provider.search as jest.Mock).mock.calls[0][0].requestedFood).toBe("Ragu Old World Style Traditional Sauce");
+});
+
+test.each(["valid", "changed fingerprint", "different named product"])(
+  "by-name grade uses only bound original evidence, independent of alternatives: %s", async scenario => {
+    const original = (await findOriginalProductEvidence("Ragú Old World Style Traditional Sauce", [adapter([originalRagu()])]))!;
+    const input: IngredientScanResult = {
+      ...scan("Ragú Old World Style Traditional Sauce", ["Tomatoes", "soybean oil", "sugar"],
+        research("pasta sauce", "ready_to_eat")),
+      analysisMethod: "by_name", alignmentGrade: "C", gradeUnavailable: false,
+      scannedNutritionReference: original, nutritionEvidenceProductKey: original.identity.key,
+      nutritionEvidenceFingerprint: scenario === "changed fingerprint" ? "changed" : originalProductFingerprint(original),
+      ...(scenario === "different named product" ? {productName:"Ragu Old World Style Meat Sauce"} : {}),
+    };
+    const { result } = await run(input, [1,2,3].map(id=>record(id,"Pasta sauce","Tomatoes, olive oil",{},"per_100g")),
+      {personalAntiInflammatorySupport:true});
+    expect(result.betterAlternatives).toHaveLength(3);
+    expect(result.gradeUnavailable).toBe(scenario !== "valid");
+    if (scenario === "valid") {
+      expect(result.alignmentGrade).toBe("C");
+      expect(result.verdictLevel).toBe("skip");
+    }
+  });
 
 test("dairy milk conflict retains its independent nutrition grade and discovers three real non-dairy products", async () => {
   const { result, provider } = await run(scan("Cow Brand Whole Milk", ["Milk"], milkIntent), milks, { allergies: ["milk"] });

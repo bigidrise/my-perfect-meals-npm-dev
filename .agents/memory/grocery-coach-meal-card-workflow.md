@@ -106,6 +106,12 @@ Verify Product Scan through the assessment path actually dispatched by its UI; a
 
 **How to apply:** Identify the real request and its grade-suppression flags before claiming restoration or asking the founder to scan again. Treat working alternative selection separately from evidence for the original product.
 
+Original-product grade evidence must be separate from eligible shopping alternatives. An unsuitable product must remain assessable; its assessment evidence never makes it a selectable recommendation.
+
+**Why:** Restricting the grading context to already-eligible alternatives removes the very original product that needs a negative assessment. Passing full provider taxonomy/fact objects to the model also changed retrieval intent; concise declared ingredients/nutrient statements preserve its purpose.
+
+**How to apply:** Bind grades to the independently matched original identity and source evidence, using the existing assessment call. Preserve original-source attribution and current-label uncertainty; do not borrow another brand's facts or weaken alternative eligibility.
+
 ## Shopping product actions
 
 Shopping List rows containing an already-selected Grocery Coach product must hide

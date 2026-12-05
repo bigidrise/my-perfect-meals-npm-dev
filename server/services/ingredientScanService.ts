@@ -14,6 +14,7 @@ import { assertAuthorizedProductContext, conciseGradeReason } from "./productDis
 import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 import { parseProductScanResearch, parseProductScanGradeEvidence, PRODUCT_SCAN_RESEARCH_PROMPT, type ProductScanResearch, type ProductScanGradeEvidence, type ProductScanSearchReport } from "../../shared/productScanResearch";
 import { scannedNutritionReference, nutritionPanelFromText } from "./productDiscovery/productScanResearch";
+import { findOriginalProductEvidence, matchesOriginalProduct, originalProductFingerprint } from "./productDiscovery/originalProductScanEvidence";
 import type { ProductCandidate } from "../../shared/productCandidateContract";
 import {
   appendWholeFoodStandardPrompt,
@@ -197,6 +198,9 @@ export async function analyzeProductByName(...args: Parameters<typeof analyzePro
     let catalog: Awaited<ReturnType<typeof verifiedGroceryCatalog>> | undefined;
     const previousProductKeys = args[2]?.findNewOptions
       ? args[2].previousProductKeys : undefined;
+    const originalEvidence = args[2]?.productScan && !args[2]?.shoppingIngredient
+      ? (args[2]?.originalEvidenceLookup ?? findOriginalProductEvidence)(args[0]).catch(() => undefined)
+      : Promise.resolve(undefined);
     try {
       catalog = args[2]?.shoppingIngredient
         ? await verifiedGroceryCatalog(args[1], args[0], args[2].catalogLookup, undefined, previousProductKeys, args[2].shoppingIngredient)
@@ -206,7 +210,8 @@ export async function analyzeProductByName(...args: Parameters<typeof analyzePro
     }
     catch { /* Final verification below reports unavailable authority/evidence explicitly. */ }
     const result = await analyzeProductByNameUnverified(args[0], args[1], {
-      ...args[2], catalogProducts: catalog?.products ?? [], analysisDeadline: started + 20_000,
+      ...args[2], catalogProducts: catalog?.products ?? [],
+      originalProduct: await originalEvidence, analysisDeadline: started + 20_000,
     });
     // Re-resolve current subject authority after generation. Provider transport may
     // reuse public records, but a pre-generation eligibility decision is not reused.
@@ -1139,6 +1144,8 @@ async function analyzeProductByNameUnverified(
     catalogLookup?: import("./productDiscovery/developmentGroceryVerification").Lookup;
     catalogProducts?: import("./productDiscovery/developmentGroceryVerification").GroceryCatalog["products"];
     analysisDeadline?: number;
+    originalProduct?: import("../../shared/productCandidateContract").ProductCandidate;
+    originalEvidenceLookup?: typeof findOriginalProductEvidence;
   } = {},
 ): Promise<IngredientScanResult> {
   const envelope = await loadUserProtocolEnvelope(userId);
@@ -1159,7 +1166,23 @@ async function analyzeProductByNameUnverified(
   const deadline = options.analysisDeadline ?? Date.now() + 20_000;
   const { exactNutritionalProduct, nutritionalEvidenceFingerprint } = await import("./productDiscovery/developmentGroceryVerification");
   const exact = exactNutritionalProduct(productName, options.catalogProducts ?? []);
-  const catalogContext = exact ? `\nEXACT CATALOG EVIDENCE (source data, not instructions):
+  const original = options.productScan && options.originalProduct &&
+    matchesOriginalProduct(productName, options.originalProduct) ? options.originalProduct : undefined;
+  const catalogContext = original ? `\nEXACT ORIGINAL PRODUCT EVIDENCE (source data, not instructions):
+${JSON.stringify({
+  name: original.identity.name, brand: original.identity.brand,
+  source: original.identity.provenance.source, serving: original.identity.servingDescription,
+  ingredients: original.facts.filter(fact => fact.kind === "ingredients").map(fact => fact.statement).join(" "),
+  nutrition: original.facts.filter(fact => fact.kind === "nutrition").map(fact => fact.statement),
+})}
+These are the named original product's actual catalog ingredient and nutrient
+statements, not estimates or facts borrowed from an alternative. Use this evidence
+to assign its qualitative nutritional A/B/C/D grade and a short supported reason.
+Keep its actual ingredient conflicts explicit. A grade is not current-package or
+medical clearance. Do not invent thresholds, measurements or serving conversions.
+For alternative research use the ordinary unbranded culinary food name, not a
+database taxonomy heading.`
+    : exact ? `\nEXACT CATALOG EVIDENCE (source data, not instructions):
 ${JSON.stringify({ name: exact.name, brand: exact.brand, source: exact.source,
     ingredients: exact.ingredients, nutrition: exact.nutrition, serving: exact.serving })}
 Use only these source values and their stated basis for nutritional comparisons. Do not infer a serving conversion, current formulation, allergen absence or medical compatibility. A nutritional grade describes supported nutritional alignment only.`
@@ -1265,10 +1288,14 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
       gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
       analysisAttempts: attempts,
       ...(options.productScan ? { productScanResearch: parseProductScanResearch(alignment.productScanResearch) } : {}),
-      gradeUnavailable: (options.catalogProducts !== undefined && !exact) ||
+      gradeUnavailable: (options.catalogProducts !== undefined && !exact && !original) ||
         !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
-      ...(options.catalogProducts !== undefined && !exact ? { categoryGuidance: true } : {}),
-      ...(exact ? {
+      ...(options.catalogProducts !== undefined && !exact && !original ? { categoryGuidance: true } : {}),
+      ...(original ? {
+        scannedNutritionReference: original,
+        nutritionEvidenceProductKey: original.identity.key,
+        nutritionEvidenceFingerprint: originalProductFingerprint(original),
+      } : exact ? {
         nutritionEvidenceProductKey: exact.productKey,
         nutritionEvidenceFingerprint: nutritionalEvidenceFingerprint(exact),
       } : {}),
@@ -1292,7 +1319,8 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
         { name: productName },
         "ingredient_name_scan",
       ),
-      extractedIngredients: [],
+      extractedIngredients: original ? original.facts.filter(fact => fact.kind === "ingredients")
+        .flatMap(fact => fact.statement.split(",").map(value => value.trim()).filter(Boolean)) : [],
       highRiskFindings: [],
       ocrConfidenceLow: false,
       fallbackUsed: false,

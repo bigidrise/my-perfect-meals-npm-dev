@@ -1,6 +1,69 @@
 # Product Scan targeted restoration — Development review
 
-## Follow-up: founder's live by-name grade remains unresolved
+## Current checkpoint: by-name grade correction
+
+Following the founder's instruction to continue **the grade only**, a narrower
+correction was implemented. The existing alternatives lookup, eligibility,
+ranking, renderer and card layout were not rewritten.
+
+The by-name assessment now receives original-product catalog evidence separately
+from the three eligible alternatives. Retrieval reuses the existing USDA/OFF
+adapters; commercial identity matching ignores accents and punctuation, not
+different brand or variant words. A conflicting original remains assessable but
+is never inserted into the eligible alternatives by this evidence path.
+
+The existing assessment engine still authors the grade, in the **same single
+model call**. It receives a concise declaration and actual nutrient statements,
+not a database taxonomy heading or invented quantities. The final verifier binds
+the grade to the original identity and evidence fingerprint, preserves current
+profile enforcement, and leaves unsupported grades unavailable.
+
+**Observed live result for “Ragú Old World Style Traditional Sauce”:**
+
+- Original source: USDA record **1853181**, **RAGU, OLD WORLD STYLE, TRADITIONAL SAUCE**.
+- Existing by-name API service: **C**, `gradeUnavailable: false`,
+  `gradeAvailable: true`, no category-only guidance, no fallback.
+- Three source-backed alternatives remained present.
+- One model call; the measured service run took approximately **9.1 seconds**.
+- The live test used a synthetic Anti-Inflammatory profile and prohibited member
+  database access/writes. It did not authenticate as the founder or use their
+  camera.
+
+**Visible-grade verification:** front-label → Analyze This Product → mocked
+by-name API response → actual Ingredient Intelligence component. The existing
+large **C** banner and all three product cards rendered in **English and Spanish**.
+This confirms the component transition, not a signed-in camera end-to-end session.
+
+**Focused verification:** **302/302 tests across eight suites passed**, including
+the above interface transition, original identity, accent handling, wrong
+brand/variant rejection, changed fingerprint rejection, independently retained
+restrictions, generic Find Product presentation and existing nutrient summaries.
+The server bundle compiled. The final release type gate **passed against the
+existing 103-diagnostic reviewed baseline** without changing its acceptance
+rules. The Development workflow was restarted and `/api/health` returned
+**HTTP 200** through the preview domain.
+
+An anonymous 402×874 preview capture reached the expected loading/authentication
+transition (React mounted, Vite connected, unauthenticated profile request 401).
+It could not verify the protected founder session or camera; the visible-letter
+claim above refers specifically to the component tests, not that screenshot.
+
+Files changed for this grade-only correction:
+
+- `server/services/productDiscovery/originalProductScanEvidence.ts`
+- `server/services/ingredientScanService.ts`
+- `server/services/productDiscovery/developmentGroceryVerification.ts`
+- `server/tests/productScanRestoration.test.ts`
+- `server/tests/productScanTargeted.live.test.ts`
+- `client/src/lib/__tests__/phaseHIngredientSheet.test.tsx`
+
+The existing platform-impact matrix below still applies. No routes, access
+controls, subscriptions, navigation, native UI, safe-area ownership, translation
+pipeline or customer-facing frontend component source was changed. Native iOS
+and the founder's authenticated camera session remain **unverified**. No
+Production change, migration, publication or GitHub push was performed.
+
+## Earlier failed attempt and its diagnosis
 
 The founder's fresh Ragú result reached **By-Name Analysis**, not the full-text
 assessment exercised by the earlier passing live check. Server logs recorded
@@ -20,7 +83,7 @@ test changes from that unfinished attempt were removed. Application source was
 restored exactly to its pre-attempt state; 68 focused regressions then passed.
 That is a cleanup check, not proof that the live grade now works.
 
-**Current status: the by-name grade is not fixed.** The earlier text-path B and
+**At that earlier checkpoint, the by-name grade was not fixed.** The text-path B and
 three choices do not establish restoration of the founder's actual workflow.
 No further live scan by the founder is needed just to rediscover this known
 failure. No Production or publication change was made.

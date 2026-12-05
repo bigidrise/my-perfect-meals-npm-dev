@@ -6,6 +6,7 @@ import { IngredientIntelligenceSheet } from "@/components/biometrics/IngredientI
 import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 import MealIngredientBrands from "@/components/shopping/MealIngredientBrands";
 import { post } from "@/lib/api";
+import { apiRequest } from "@/lib/queryClient";
 jest.mock("@/lib/api", () => ({ post: jest.fn() }));
 jest.mock("@/lib/queryClient", () => ({ apiRequest: jest.fn(), queryClient: { invalidateQueries: jest.fn() } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { items: [] } }) }));
@@ -32,6 +33,28 @@ const fixture = (extra: Partial<IngredientScanResult> = {}): IngredientScanResul
 });
 afterEach(cleanup);
 beforeEach(async () => { await i18n.changeLanguage("en"); });
+test.each(["en","es"])("front-label Analyze This Product renders the returned by-name grade and existing options in %s", async language => {
+  await i18n.changeLanguage(language);
+  const alternatives = [1,2,3].map(id=>({
+    category:`Verified Sauce ${id}`,productKey:`sauce-${id}`,whyBetter:[],targetCriteria:"Check the current label.",
+    evidenceStatus:"eligible" as const,
+  }));
+  (apiRequest as jest.Mock).mockReset().mockResolvedValue({ok:true,result:fixture({
+    productName:"Ragú Old World Style Traditional Sauce",alignmentGrade:"C",
+    gradeReason:"The original catalog declaration contains soybean oil and sugar.",
+    gradeUnavailable:false,analysisMethod:"by_name",verdictLevel:"skip",
+    betterAlternatives:alternatives,catalogBackedAlternatives:true,
+  })});
+  const {container}=render(<IngredientIntelligenceSheet open embedded onClose={()=>{}} result={fixture({
+    productName:"Ragú Old World Style Traditional Sauce",isFrontLabel:true,gradeUnavailable:true,
+  })} />);
+  fireEvent.click(screen.getByRole("button",{name:i18n.t("ingredientSheet.analyzeThisProduct")}));
+  await waitFor(()=>expect(container.querySelector(".text-6xl")?.textContent).toBe("C"));
+  expect(apiRequest).toHaveBeenCalledWith("/api/biometrics/ingredient-scan-by-name",expect.objectContaining({
+    body:JSON.stringify({productName:"Ragú Old World Style Traditional Sauce",productScan:true}),
+  }));
+  for(const alternative of alternatives) expect(screen.getByText(alternative.category)).toBeTruthy();
+});
 test.each(["en", "es"])("Product Scan shows translated research feedback and keeps a favorable grade separate from a restriction in %s", async language => {
   await i18n.changeLanguage(language);
   const { rerender } = render(<IngredientIntelligenceSheet open embedded result={fixture({

@@ -11,6 +11,7 @@ import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscover
 import { parseProductScanResearch } from "../../../shared/productScanResearch";
 import { sufficientScannedNutrition } from "./productScanResearch";
 import { optionalAntiInflammatoryAssessment } from "../healthProtocols/antiInflammatorySupportValidation";
+import { matchesOriginalProduct, originalProductFingerprint } from "./originalProductScanEvidence";
 
 /** Search intent only. Never rename/verify the commercial scanned identity. */
 export function scannedAlternativeCategory(name: string) {
@@ -142,7 +143,12 @@ export async function verifyDevelopmentScanResult(
   let compatible = false;
   const hasGeneratedGrade = !result.fallbackUsed && !result.gradeUnavailable &&
     ["A", "B", "C", "D"].includes(result.alignmentGrade);
-  let nutritionGradeSupported = hasGeneratedGrade && result.analysisMethod !== "by_name" &&
+  const original = result.scannedNutritionReference;
+  const originalGradeEvidence = result.analysisMethod === "by_name" && !!original &&
+    matchesOriginalProduct(result.productName, original) &&
+    result.nutritionEvidenceProductKey === original.identity.key &&
+    result.nutritionEvidenceFingerprint === originalProductFingerprint(original);
+  let nutritionGradeSupported = hasGeneratedGrade && (result.analysisMethod !== "by_name" || originalGradeEvidence) &&
     !result.ocrConfidenceLow && !result.isFrontLabel && !result.productNameMissing &&
     !!result.productName.trim() &&
     sufficientScannedNutrition(result.scannedNutritionReference, result.productScanGradeEvidence);
@@ -280,7 +286,7 @@ export async function verifyDevelopmentScanResult(
     catalogLookupOutcome: currentProfileChecked && !conflict
       ? catalogLookupOutcome : undefined,
     ...(result.fallbackUsed || !compatible || conflict || unresolvedSupport.length ? {
-      gradeUnavailable: !nutritionGradeSupported || (conflict && !isProductScan && !scanDiscovery),
+      gradeUnavailable: !nutritionGradeSupported || (conflict && !isProductScan && !scanDiscovery && !originalGradeEvidence),
       ocrConfidenceLow: result.analysisMethod === "by_name" && alternatives.length
         ? false : result.ocrConfidenceLow,
       verdictLevel: conflict ? "skip" as const : "caution" as const,
