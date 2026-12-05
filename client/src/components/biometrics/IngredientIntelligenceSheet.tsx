@@ -773,17 +773,9 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
   const verdictCfg = activeResult ? VERDICT_CONFIG[activeResult.verdictLevel ?? 'caution'] : null;
   const hasOutcomeCards = !!(activeResult?.outcomeCards && activeResult.outcomeCards.length > 0);
   const isByName = activeResult?.analysisMethod === 'by_name';
-  const catalogDiscoveryOnly = hideCategoryAssessment &&
-    isByName &&
-    activeResult?.categoryGuidance === true &&
-    activeResult.gradeUnavailable === true &&
-    activeResult.catalogBackedAlternatives === true &&
-    !!activeResult.betterAlternatives?.length &&
-    activeResult.betterAlternatives.every(alt => !!alt.productKey) &&
-    activeResult.verdictLevel !== "skip" &&
-    !activeResult.highRiskFindings?.length &&
-    !activeResult.ingredientDecoder?.some(item => item.flag === "avoid") &&
-    !activeResult.outcomeCards?.some(card => card.verdict === "conflicts");
+  // The caller chooses discovery presentation; an empty or conflicting result
+  // must not switch grocery discovery back into the full Product Scan UI.
+  const catalogDiscoveryOnly = hideCategoryAssessment;
   const isSavedRecommendation = savedAnalysisKind === "recommendation" && savedRecommendationReasons !== undefined;
   const showFrontLabelChoice = !savedAnalysisKind && !!(result?.isFrontLabel && !byNameResult && !byNameLoading);
 
@@ -1000,9 +992,9 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     <p className="text-sm text-white/70 mb-4">{t('ingredientSheet.simple.noGrade', { defaultValue: "A grade is not available from the information provided." })}</p>
                   ) : null)}
 
-                  {catalogDiscoveryOnly && activeResult.verdictLevel === "caution" && activeResult.verdict && (
-                    <p className="text-xs text-amber-200 mb-3" data-testid="catalog-caution">
-                      <IngredientAnalysisText text={activeResult.verdict} />
+                  {catalogDiscoveryOnly && !activeResult.betterAlternatives?.length && (
+                    <p className="text-sm text-white/80 mb-3" role="status" data-testid="catalog-empty">
+                      {t('groceryDiscoveryEmpty')}
                     </p>
                   )}
                   {/* Chef verdict */}

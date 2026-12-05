@@ -1,4 +1,5 @@
 {
+  "groceryDiscoveryEmpty": "No product options are available for this search. Your ingredient and saved choice are unchanged.",
   "restaurantOrdering": {
     "instruction01": "Ask if the restaurant is kosher-certified or uses kosher-certified ingredients",
     "instruction02": "Confirm meat and dairy are not served together in the same dish",

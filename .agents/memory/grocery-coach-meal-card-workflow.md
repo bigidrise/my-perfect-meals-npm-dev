@@ -24,6 +24,16 @@ entry points; they are proposing products, not assessing a product already chose
 Do not change generation, classification, evidence, product-card warnings or safety
 rules to achieve this presentation.
 
+Empty recommendations, incomplete verification and conflicting assessments must
+never switch grocery discovery back to legacy Product Scan panels. Explain an
+empty result concisely without guessing exclusion reasons; retain safety notices.
+
+**Why:** The founder explicitly authorized restoring the simplified interface
+after a conditional fallback brought back the removed assessment panels.
+
+**How to apply:** Treat discovery presentation as caller intent, independent of
+verdict or product count; test empty and conflicting results in English and Spanish.
+
 Build a Meal and Find a Product share sourced catalog discovery, but ordinary ingredients do not need brand recommendations. Meal-row lookups must be user-initiated for eligible ingredients to buy, not automatic across the recipe or owned ingredients. Approved core product discovery must operate equivalently across Development and Production runtimes; implementation stays in Development and publication requires separate explicit approval.
 
 **Why:** The founder explicitly clarified that Development is the testing environment, not the exclusive destination for completed customer-facing discovery. The user requested useful packaged-product choices without rebuilding generation, weakening profile restrictions, changing servings, or implying that choosing a brand medically revalidates the finished meal.

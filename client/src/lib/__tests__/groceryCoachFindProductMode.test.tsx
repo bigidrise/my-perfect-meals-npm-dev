@@ -219,11 +219,11 @@ describe('Find a Product mode navigation', () => {
 
     // The actual shared Product Scan result component renders options and warnings.
     await screen.findByText('Carbone Marinara');
-    expect(screen.getByText('Check current sodium and serving size.')).toBeInTheDocument();
+    expect(screen.queryByText('Check current sodium and serving size.')).not.toBeInTheDocument();
     expect(screen.getByText('Carbone Marinara')).toBeInTheDocument();
     expect(screen.getByText("Rao's Marinara")).toBeInTheDocument();
     expect(screen.getByText('Victoria Marinara')).toBeInTheDocument();
-    expect(screen.getByText('B')).toBeInTheDocument();
+    expect(screen.queryByText('B')).not.toBeInTheDocument();
     expect(screen.getByText(/Unverified options/)).toBeInTheDocument();
     expect(screen.getByTestId('tab-build-meal')).toBeInTheDocument();
   });
@@ -237,7 +237,7 @@ describe('Find a Product mode navigation', () => {
     expect(post).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getByTestId('input-find-product'), { key: 'Enter' });
     await screen.findByText('Carbone Marinara');
-    expect(screen.getByText('Check current sodium and serving size.')).toBeInTheDocument();
+    expect(screen.queryByText('Check current sodium and serving size.')).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/api/biometrics/ingredient-scan-by-name', {
       productName: "I'm looking for spaghetti sauce.",
     });
@@ -420,18 +420,14 @@ test.each([
   }
 });
 
-test.each(["buy", "caution", "skip"])("Grocery Coach preserves warnings and conflict assessment: %s", async verdictLevel => {
+test.each(["buy", "caution", "skip"])("Grocery Coach keeps discovery presentation and safety notices: %s", async verdictLevel => {
   (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result, categoryGuidance: true, gradeUnavailable: true, catalogBackedAlternatives: true, verdictLevel, betterAlternatives: PRODUCT_RESULT.result.betterAlternatives.map((alt, index) => ({ ...alt, productKey: `catalog-test-${index}`, evidenceStatus: "eligible" })) } });
   const { container } = render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
   fireEvent.click(screen.getByTestId("tab-find-product"));
   fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
   fireEvent.click(screen.getByTestId("button-product-search"));
   await screen.findByText("Carbone Marinara");
-  if (verdictLevel === "skip") {
-    expect(container.querySelector("[data-testid=analysis-source]")).not.toBeNull();
-  } else {
-    expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
-  }
+  expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
   expect(screen.getByText(/Unverified options/)).toBeInTheDocument();
   expect(screen.queryByText("B")).not.toBeInTheDocument();
   expect(post).toHaveBeenCalledTimes(1);

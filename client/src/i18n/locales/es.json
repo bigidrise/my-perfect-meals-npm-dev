@@ -1,4 +1,5 @@
 {
+  "groceryDiscoveryEmpty": "No hay opciones de productos disponibles para esta búsqueda. Tu ingrediente y tu selección guardada no han cambiado.",
   "restaurantOrdering": {
     "instruction01": "Pregunta si el restaurante tiene certificación kosher o utiliza ingredientes certificados como kosher",
     "instruction02": "Confirma que la carne y los lácteos no se sirvan juntos en el mismo plato",
