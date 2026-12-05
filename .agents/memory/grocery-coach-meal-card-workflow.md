@@ -56,6 +56,22 @@ Product cards in Find a Product, Build a Meal, Shopping List and Product Scan mu
 
 **How to apply:** Reuse one product-card nutrient summary across all four workflows. Localize English/Spanish numbers and labels, retain known zero, omit unavailable evidence rather than inventing numbers, and never change eligibility, ranking or calculations for display. Product Scan's separate full assessment remains intact.
 
+## Product Scan's distinct purpose
+
+Product Scan assesses the actual scanned product, gives an evidence-supported
+A/B/C/D nutrition grade, and seeks three better commercial alternatives even
+when the original product is acceptable. The other three grocery workflows
+discover products from a general ingredient or category request.
+
+**Why:** The founder explicitly distinguished assessing one scanned product and
+comparing alternatives from generic three-choice product discovery.
+
+**How to apply:** Keep scanned-product assessment and alternative discovery
+separate. A card-summary simplification must not remove Product Scan's grading
+or comparison purpose. Grades do not override allergy, dietary or clinical
+restrictions, and missing evidence must not become invented measurements or
+unverified recommendations.
+
 ## Shopping product actions
 
 Shopping List rows containing an already-selected Grocery Coach product must hide
