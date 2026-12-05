@@ -1,5 +1,143 @@
 # Product Scan targeted restoration — Development review
 
+## Approved personal-fit grading checkpoint
+
+New Product Scan assessments now distinguish **personal fit** from historical
+nutrition-only grades. The source changes are active in Development preview;
+nothing was pushed, merged or published, and no real member record was written
+by verification.
+
+### Grade meaning and evidence
+
+- **A:** strong personal fit; **B:** good fit with a minor supported tradeoff;
+  **C:** consider another choice because of an established nutritional drawback;
+  **D:** a confirmed requirement conflict.
+- The existing AI assessment proposes the qualitative letter and reason. The
+  server independently binds the original product's evidence, checks the current
+  profile, and makes a confirmed declared allergy, mandatory diet or established
+  food-rule conflict control the grade. A milk conflict cannot remain A.
+- A source-supported ingredient conflict can produce D without a complete
+  Nutrition Facts panel. Missing identity, ingredients, required allergy/clinical
+  checks, nutrition evidence or medication review produces **no invented letter**
+  and a specific explanation.
+- This is not a comprehensive medication-interaction service. Disclosed
+  medications lacking the required review prevent a favorable overall grade;
+  an independent confirmed food conflict can still produce D. No interaction,
+  diagnosis-based prohibition, clinical nutrient limit or protocol activation
+  was invented.
+- New assessments have explicit versioned meaning. Existing saved nutrition
+  letters retain their original meaning; they are not silently reinterpreted.
+  Saving/restoring a new assessment preserves its version and explanation.
+  A fresh scan/recheck is needed to apply the new grading approach to an old result.
+- Barcode assessments, explicit saved-product rechecks and Product Scan's
+  request-for-more-options path now preserve Product Scan intent. Generic
+  discovery remains a separate workflow.
+
+### Alternatives follow the same requirements
+
+Current-profile ingredient checks now run **inside Product Scan discovery**.
+Products with the same confirmed soybean-oil or sugar conflict are excluded
+before they consume one of the three result slots; the existing bounded search
+can continue to appropriate records. Missing optional evidence is review-needed,
+not a made-up conflict. Other allergy, dietary, evidence and shopping rules
+remain in place.
+
+Only a measured comparison to the **original** on an assessment-relevant
+nutrient can be called an improvement. Other options are described as alternatives
+to consider, not automatically healthier. Comparison qualifications remain in
+Product Details; the main cards retain actual protein/carbohydrate summaries.
+No generic comparative badges, fake products or fixed brand/substitution table
+were added.
+
+The live check also exposed copied schema placeholder text being used as a food
+search category. Research validation now rejects that text, and missing/invalid
+by-name research retains the established bounded lookup rather than installing
+a bogus category.
+
+### Verification performed
+
+- **318/318 server checks in production mode** across nine suites: personal-fit
+  policy, source-bound assessment, original-versus-alternative identity,
+  same-cause exclusions and three-slot filling, dietary/allergy substitution,
+  numeric comparison basis, medication/clinical unknowns, current actor/owner
+  routing, saved-analysis contracts and unsupported-medical-claim protection.
+- **107/107 client checks** across four suites: A/B/C/D visibility, English/Spanish
+  allergy reasons and missing-information framing, historical-grade distinction,
+  versioned save/restore payloads, readable score cards, Product Details placement
+  and unchanged generic discovery/nutrient summaries.
+- **One final opt-in live provider/model scenario passed:** the real catalog
+  Ragú record, assessed for a synthetic Anti-Inflammatory profile, returned **D**
+  and **three sourced tomato-sauce alternatives**, using one assessment-model
+  call. The member database was forbidden by the test harness. This is a real
+  public-source/service check, not a camera capture or authenticated UI session.
+  The separate full-text live scenario was not rerun.
+- The compiled client and server builds passed. The release type gate matched
+  the reviewed **103-diagnostic baseline** without changing it. Existing bundle
+  size warnings remain warnings.
+- All **27** new personal-fit English/Spanish framing strings have matching keys
+  and interpolation variables. Dynamic model/catalog wording continues through
+  the existing translation mechanism; this is not a new all-language audit.
+- Static markup from the real component rendered the final live result with
+  built CSS at **320, 390, 768 and 1280px**: four visible score cards, white
+  14px-or-larger labels/reasons, contained text and no horizontal overflow.
+  Images/network were blocked in this isolated capture. This does not prove
+  authenticated modal touch, keyboard, safe-area or native behavior.
+- The Development workflow restarted once after the source batch. Logs showed
+  safe-startup mode, skipped automatic maintenance and a listening server;
+  preview-domain health returned **HTTP 200**. The anonymous app capture did not
+  verify the protected Product Scan interface.
+
+The save/restore and route tests use fixtures/mocked stores. No real-account
+save, edit, deletion, account switch or installed-iOS end-to-end persistence claim
+is made. API authentication and purchase controls were not bypassed or relaxed.
+
+### Platform impact and outstanding verification
+
+| Area | Status | Outcome |
+|---|---|---|
+| Copilot | Not Applicable | Remains paused; no knowledge/actions activated. |
+| Ask Chef | Not Applicable | No new knowledge connection, route or handoff. |
+| App Library | Not Applicable | Existing Product Scan entry unchanged. |
+| Academy | Not Applicable | No tutorial or course change. |
+| Onboarding/first use | Not Applicable | No new entry or onboarding requirement. |
+| Dashboard shortcuts | Not Applicable | No shortcut added or changed. |
+| Profile/settings | Applicable | Existing subject rules consumed read-only; no preferences or protocols changed. |
+| Subscriptions/access | Applicable | Existing guards retained; mocked route contracts are not real paid-state verification. |
+| Navigation/deep links | Requires Follow-up | Existing Analyze click/API contracts passed; authenticated shell and device flow remain unverified. |
+| Notifications/reminders | Not Applicable | No behavior changed. |
+| Help/errors/translations | Applicable | Personal-fit framing, explicit unknowns and EN/ES conflict templates added. |
+| Clinical/dietary/ownership safeguards | Applicable | Canonical checks reused for original and alternatives; no new clinical rules or cross-account authority. |
+
+No destination was added or renamed. The sheet still owns standalone scrolling;
+the existing host owns embedded scrolling. No safe-area ownership, global font
+setting or inset padding changed. **Native iOS, authenticated touch/keyboard and
+modal scrolling, actual-account persistence, and Published Development review
+remain outstanding.** Production-mode contracts/builds passed, but those gaps
+prevent an unqualified Production-ready claim. Publication requires separate
+founder approval.
+
+### Files changed for this checkpoint
+
+- Shared: `shared/productPersonalFit.ts`, `shared/productScanResearch.ts`.
+- Server assessment/discovery: `server/services/ingredientScanService.ts`,
+  `server/services/productDiscovery/productPersonalFit.ts`,
+  `developmentGroceryVerification.ts`, `originalProductScanEvidence.ts`,
+  `productScanResearch.ts`, `findProductDevelopment.ts`,
+  `catalogShoppingOptionsDevelopment.ts` in that discovery directory.
+- Routes: `server/routes/biometricsRoutes.ts`, `server/routes/savedGroceries.ts`.
+- Client: `client/src/components/biometrics/IngredientIntelligenceSheet.tsx`,
+  new `ProductPersonalFitReason.tsx`, shared shopping
+  `ProductRecommendationExplanation.tsx`, `client/src/lib/photoIngredientCapture.ts`,
+  `client/src/i18n/locales/en.json`, `client/src/i18n/locales/es.json`.
+- Tests: `server/tests/productPersonalFit.test.ts`,
+  `productScanRestoration.test.ts`, `productScanTargeted.live.test.ts`,
+  `productNutritionalBenefits.test.ts`, `macroScanRoute.test.ts`,
+  `savedGroceryAnalysisRoute.test.ts`; client `phaseHIngredientSheet.test.tsx`
+  and `savedGroceryAnalysis.test.ts`.
+- This checkpoint and the existing project-context note. Local verification
+  captures/logs remain ignored; no generated build or screenshot asset was added
+  to application source.
+
 ## Assessment readability and plain-language follow-up
 
 The founder confirmed the grade is visible. This follow-up changes **presentation

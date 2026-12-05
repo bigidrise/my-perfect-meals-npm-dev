@@ -47,8 +47,7 @@ export async function findOriginalProductEvidence(
         try {
           const candidate = normalizeProductEvidence(await provider.read(reference));
           if (matchesOriginalProduct(name, candidate) &&
-              candidate.facts.some(fact => fact.kind === "ingredients" && fact.statement.trim()) &&
-              candidate.facts.some(fact => fact.kind === "nutrition" && fact.nutritionMeasurement)) return candidate;
+              candidate.facts.some(fact => fact.kind === "ingredients" && fact.statement.trim())) return candidate;
         } catch { /* Invalid/unavailable evidence does not identify the original. */ }
       }
     } catch { /* Try the other existing provider without inventing an identity. */ }

@@ -180,7 +180,7 @@ router.post("/:id/analyze", requireActiveAccess, async (req, res) => {
   try {
     const generate = createSavedGroceryAnalyzer(savedGroceryAnalysisStore, async (name, userId) => {
       const { analyzeProductByName } = await import("../services/ingredientScanService");
-      return analyzeProductByName(name, userId);
+      return analyzeProductByName(name, userId, { productScan: true });
     });
     const output = await generate(owner, req.params.id, req.body ?? {});
     return res.json({ ...output, item: { ...output.item, evidenceRevision: savedEvidenceRevision(output.item) } });

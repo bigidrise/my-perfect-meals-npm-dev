@@ -21,6 +21,8 @@ import { distinctAnalysisText, primaryAnalysisPoints, visibleAnalysisRestriction
 import { useConsumerCopy } from '@/i18n/useConsumerCopy';
 import { IngredientAnalysisTranslation, IngredientAnalysisText, IngredientAnalysisTranslationStatus, useIngredientAnalysisTranslationContext } from './IngredientAnalysisTranslation';
 import { ProductScanAssessmentText } from './ProductScanAssessmentText';
+import { ProductPersonalFitReason } from './ProductPersonalFitReason';
+import { parsePersonalFitAssessment } from '@shared/productPersonalFit';
 
 interface Props {
   /** Original human recommendation reasons; undefined preserves other presentations. */
@@ -381,6 +383,7 @@ export function BetterAlternativesSection({
               nutritionalBenefits={alt.nutritionalBenefits}
               nutritionalObservations={alt.nutritionalObservations}
               productKey={alt.productKey}
+              personalFitComparison={alt.personalFitComparison}
               nutritionStatements={alt.catalogProduct?.productKey === alt.productKey ? alt.catalogProduct?.nutrition?.map(fact => fact.statement) : undefined}
             />
             {renderAction
@@ -437,9 +440,10 @@ function ProfileFactorsSection({ factors }: { factors: string[] }) {
   );
 }
 
-function LegacyScoreCardsGrid({ scoreCards, analysisProfile }: {
+function LegacyScoreCardsGrid({ scoreCards, analysisProfile, personalFit }: {
   scoreCards: IngredientScanResult['scoreCards'];
   analysisProfile: string[];
+  personalFit?: IngredientScanResult["personalFitAssessment"];
 }) {
   const { t } = useTranslation();
   const SCORE_CARDS_META = [
@@ -462,7 +466,9 @@ function LegacyScoreCardsGrid({ scoreCards, analysisProfile }: {
                 <LegacyScoreIcon verdict={card.verdict} />
               </div>
               {card.reason && (
-                <p className="text-sm text-white leading-relaxed"><ProductScanAssessmentText text={card.reason} analysisProfile={analysisProfile} /></p>
+                <p className="text-sm text-white leading-relaxed">{key === "diet" && personalFit?.grade === "D"
+                  ? <ProductPersonalFitReason assessment={personalFit} analysisProfile={analysisProfile} />
+                  : <ProductScanAssessmentText text={card.reason} analysisProfile={analysisProfile} />}</p>
               )}
             </div>
           );
@@ -770,8 +776,11 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
   }
 
   const activeResult = byNameResult ?? result;
+  const personalFit = parsePersonalFitAssessment(activeResult?.personalFitAssessment);
   const grade = activeResult && !activeResult.gradeUnavailable && !activeResult.categoryGuidance &&
     !activeResult.productNameMissing && savedAnalysisKind !== "recommendation"
+    && ((!activeResult.gradeKind && !activeResult.personalFitAssessment) || (personalFit?.status === "assessed" &&
+      personalFit.grade === activeResult.alignmentGrade))
     ? GRADE_CONFIG[activeResult.alignmentGrade] ?? null : null;
   const verdictCfg = activeResult ? VERDICT_CONFIG[activeResult.verdictLevel ?? 'caution'] : null;
   const hasOutcomeCards = !!(activeResult?.outcomeCards && activeResult.outcomeCards.length > 0);
@@ -965,7 +974,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   )}
 
                   {/* Grade banner — only shown when a grade was actually calculated */}
-                  {!catalogDiscoveryOnly && (activeResult.fallbackUsed && (!savedAnalysisKind || savedAnalysisKind === "full") ? (
+                  {!catalogDiscoveryOnly && (activeResult.fallbackUsed && !personalFit?.grade && (!savedAnalysisKind || savedAnalysisKind === "full") ? (
                     <div className="rounded-2xl border border-white/15 bg-white/5 p-4 mb-3 flex items-start gap-3">
                       <div className="text-2xl shrink-0">🔍</div>
                       <div>
@@ -984,11 +993,14 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     <div className={`rounded-2xl border p-4 mb-3 flex items-center gap-4 ${grade.bg} shadow-lg ${grade.glow}`}>
                       <div className={`text-6xl shrink-0 font-black leading-none ${grade.color}`}>{activeResult.alignmentGrade}</div>
                       <div className="min-w-0 break-words">
-                        <p className="font-bold text-lg text-white">{t(grade.descKey)}</p>
-                        <p className="mt-1 text-sm text-white leading-relaxed">{t("productScanNutritionGradeNotice")}</p>
+                        <p className="font-bold text-lg text-white">{t(personalFit
+                          ? `productPersonalFit.grades.${personalFit.grade}` : grade.descKey)}</p>
+                        <p className="mt-1 text-sm text-white leading-relaxed">{t(personalFit
+                          ? "productPersonalFit.notice" : "productScanNutritionGradeNotice")}</p>
                         {(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason?.trim() &&
                           <p className="text-sm text-white mt-1 leading-relaxed">
-                            <IngredientAnalysisText text={(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason!} />
+                            {personalFit ? <ProductPersonalFitReason assessment={personalFit} analysisProfile={activeResult.analysisProfile} />
+                              : <ProductScanAssessmentText text={(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason!} analysisProfile={activeResult.analysisProfile} />}
                           </p>}
                         {activeResult.productScanGradeEvidence?.limitations && (
                           <p className="mt-1 text-sm text-white leading-relaxed">
@@ -998,7 +1010,10 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       </div>
                     </div>
                   ) : (!savedAnalysisKind || savedAnalysisKind === "full") && !activeResult.fallbackUsed ? (
-                    <p className="text-sm text-white/70 mb-4">{t('ingredientSheet.simple.noGrade', { defaultValue: "A grade is not available from the information provided." })}</p>
+                    <p className="text-sm text-white leading-relaxed mb-4" data-testid="product-scan-missing-grade">
+                      {personalFit ? <ProductPersonalFitReason assessment={personalFit} analysisProfile={activeResult.analysisProfile} />
+                        : t('ingredientSheet.simple.noGrade', { defaultValue: "A grade is not available from the information provided." })}
+                    </p>
                   ) : null)}
 
                   {catalogDiscoveryOnly && !activeResult.betterAlternatives?.length && (
@@ -1014,7 +1029,9 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                         <p className="text-sm text-white font-bold uppercase tracking-wide mb-1">
                           {t(verdictCfg.labelKey)}
                         </p>
-                        <p className="text-base text-white leading-relaxed"><ProductScanAssessmentText text={activeResult.verdict} analysisProfile={activeResult.analysisProfile} /></p>
+                        <p className="text-base text-white leading-relaxed">{personalFit?.grade === "D"
+                          ? <ProductPersonalFitReason assessment={personalFit} analysisProfile={activeResult.analysisProfile} />
+                          : <ProductScanAssessmentText text={activeResult.verdict} analysisProfile={activeResult.analysisProfile} />}</p>
                       </div>
                     </div>
                   )}
@@ -1033,7 +1050,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
 
                   {/* Four existing, differentiated assessments stay visible above alternatives. */}
                   {!catalogDiscoveryOnly && !hideLegacyScoreCards && activeResult.scoreCards &&
-                    <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} analysisProfile={activeResult.analysisProfile} />}
+                    <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} analysisProfile={activeResult.analysisProfile} personalFit={personalFit} />}
 
                   {recommendationHeader}
 

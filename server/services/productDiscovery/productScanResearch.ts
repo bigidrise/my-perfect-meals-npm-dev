@@ -11,6 +11,11 @@ export interface ProductScanDiscovery {
   research: ProductScanResearch;
   reference?: ProductCandidate;
 }
+/** Server-owned current-profile checks; never supplied by a browser or a model. */
+export type ProductScanRequirementCheck = (candidate: ProductCandidate) => {
+  knownConflict: string | null;
+  missingEvidence?: string;
+};
 
 export function sufficientScannedNutrition(reference: ProductCandidate | undefined, evidence?: unknown): boolean {
   if (!reference) return false;

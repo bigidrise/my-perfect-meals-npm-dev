@@ -12,6 +12,7 @@ import { parseProductScanResearch } from "../../../shared/productScanResearch";
 import { sufficientScannedNutrition } from "./productScanResearch";
 import { optionalAntiInflammatoryAssessment } from "../healthProtocols/antiInflammatorySupportValidation";
 import { matchesOriginalProduct, originalProductFingerprint } from "./originalProductScanEvidence";
+import { assessProductPersonalFit, personalFitAlternatives } from "./productPersonalFit";
 
 /** Search intent only. Never rename/verify the commercial scanned identity. */
 export function scannedAlternativeCategory(name: string) {
@@ -50,6 +51,7 @@ export async function verifiedGroceryCatalog(
   previousProductKeys?: readonly string[],
   shoppingIngredient?: ShoppingIngredientRequest,
   scanDiscovery?: import("./productScanResearch").ProductScanDiscovery,
+  scanRequirementCheck?: import("./productScanResearch").ProductScanRequirementCheck,
 ) {
   const find = lookup ?? (await import("./catalogShoppingOptionsDevelopment")).catalogShoppingOptionsDevelopment;
   const ingredient = shoppingIngredient
@@ -60,6 +62,7 @@ export async function verifiedGroceryCatalog(
   }
   const options = {
     ...(scanDiscovery ? { scanDiscovery } : {}),
+    ...(scanRequirementCheck ? { scanRequirementCheck } : {}),
     ...(scanIdentity ? { scanIdentity } : {}),
     ...(previousProductKeys?.length ? { previousProductKeys } : {}),
   };
@@ -132,9 +135,10 @@ export async function verifyDevelopmentScanResult(
 ): Promise<IngredientScanResult> {
   let alternatives: BetterAlternative[] = [];
   let catalogLookupOutcome: IngredientScanResult["catalogLookupOutcome"];
-  const isProductScan = !shoppingIngredient && result.analysisMethod !== "by_name";
+  const isProductScan = !shoppingIngredient &&
+    (result.analysisMethod !== "by_name" || result.gradeKind === "personal_fit_v1");
   const research = parseProductScanResearch(result.productScanResearch) ??
-    (isProductScan && result.productName.trim() ? {
+    (isProductScan && result.analysisMethod !== "by_name" && result.productName.trim() ? {
       category: scannedAlternativeCategory(result.productName).slice(0, 80),
       purpose: "unknown" as const, form: "unknown" as const, alternatives: [],
     } : undefined);
@@ -148,6 +152,15 @@ export async function verifyDevelopmentScanResult(
     matchesOriginalProduct(result.productName, original) &&
     result.nutritionEvidenceProductKey === original.identity.key &&
     result.nutritionEvidenceFingerprint === originalProductFingerprint(original);
+  const labelIdentityBound = result.analysisMethod !== "by_name" && !!original &&
+    original.identity.provenance.source === "current_package_label" &&
+    original.identity.provenance.captureConfidence === "high" &&
+    normalizeCatalogFoodText(original.identity.name) === normalizeCatalogFoodText(result.productName);
+  let originalBound = originalGradeEvidence || labelIdentityBound;
+  let personalFitIngredients = originalBound && original
+    ? original.facts.filter(fact => fact.kind === "ingredients")
+      .flatMap(fact => fact.statement.split(",").map(value => value.trim()).filter(Boolean))
+    : [];
   let nutritionGradeSupported = hasGeneratedGrade && (result.analysisMethod !== "by_name" || originalGradeEvidence) &&
     !result.ocrConfidenceLow && !result.isFrontLabel && !result.productNameMissing &&
     !!result.productName.trim() &&
@@ -198,11 +211,34 @@ export async function verifyDevelopmentScanResult(
           result.categoryGuidance === true && originalQuery?.trim()
           ? originalQuery.trim()
           : scannedAlternativeCategory(result.productName);
+      type ScanRequirementCheck = import("./productScanResearch").ProductScanRequirementCheck;
+      const requirementCache = new WeakMap<object, ReturnType<ScanRequirementCheck>>();
+      const scanRequirementCheck: ScanRequirementCheck | undefined = scanSpecific && envelope.userId === userId
+        ? candidate => {
+          const previous = requirementCache.get(candidate);
+          if (previous) return previous;
+          const ingredients = candidate.facts.filter(fact => fact.kind === "ingredients")
+            .flatMap(fact => fact.statement.split(",").map(value => value.trim()).filter(Boolean));
+          const candidateSupport = optionalAntiInflammatoryAssessment({ ingredients },
+            (envelope.antiInflammatoryAuthorityActive ?? envelope.personalAntiInflammatorySupport) === true);
+          const check = scanGeneratedOutput({ name: "", ingredients }, envelope,
+            { generatorName: "grocery_product_advisor" });
+          const violations = candidateSupport.status === "unresolved"
+            ? check.violations.filter(violation => violation.category !== "anti-inflammatory-support")
+            : check.violations;
+          const assessed = {
+            knownConflict: violations.length ? violations.map(violation => violation.reason).join(" ") : null,
+            ...(candidateSupport.status === "unresolved"
+              ? { missingEvidence: candidateSupport.reasons.join(" ") } : {}),
+          };
+          requirementCache.set(candidate, assessed);
+          return assessed;
+        } : undefined;
       const catalog = await verifiedGroceryCatalog(userId, catalogQuery, lookup,
         shoppingIngredient || result.categoryGuidance
           ? undefined
           : { name: result.productName, productKey: result.nutritionEvidenceProductKey },
-        previousProductKeys, shoppingIngredient, scanDiscovery);
+        previousProductKeys, shoppingIngredient, scanDiscovery, scanRequirementCheck);
       alternatives = catalog.alternatives;
       scanSearchReport = catalog.scanSearchReport ? { ...catalog.scanSearchReport, returned: alternatives.length } : undefined;
       catalogLookupOutcome = catalog.lookupOutcome;
@@ -211,10 +247,17 @@ export async function verifyDevelopmentScanResult(
       nutritionGradeSupported ||= hasGeneratedGrade && result.analysisMethod === "by_name" &&
         !!exact && result.nutritionEvidenceProductKey === exact.productKey &&
         result.nutritionEvidenceFingerprint === nutritionalEvidenceFingerprint(exact);
+      if (exact && result.nutritionEvidenceProductKey === exact.productKey &&
+          result.nutritionEvidenceFingerprint === nutritionalEvidenceFingerprint(exact)) {
+        originalBound = true;
+        personalFitIngredients = exact.ingredients?.split(",").map(value => value.trim()).filter(Boolean) ?? [];
+      }
       const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       compatible = primaryProducts.some(product =>
-        [product.name, `${product.brand} ${product.name}`].some(name =>
-          normalize(name) === normalize(result.productName)) &&
+        ([product.name, `${product.brand} ${product.name}`].some(name =>
+          normalize(name) === normalize(result.productName)) ||
+          ((isProductScan || !!scanDiscovery) && originalBound && !!original &&
+            product.productKey === original.identity.key)) &&
         product.shoppingSelection?.eligible === true && product.evidenceStatus === "eligible" &&
         !product.needsProfileReview && !product.policyUnresolved);
       if (!compatible) notice = catalog.catalogMatches.some(product => product.policyUnresolved)
@@ -259,7 +302,7 @@ export async function verifyDevelopmentScanResult(
     currentProfileChecked && !result.fallbackUsed && (keepNutritionGuidance || keepScanAssessment) && (!conflict || isProductScan || !!scanDiscovery));
   if (conflict && (isProductScan || scanDiscovery) && conflictDescription)
     cards.diet = { verdict: "thumbsDown", reason: conflictDescription };
-  return {
+  const verifiedResult: IngredientScanResult = {
     ...result, betterAlternatives: alternatives,
     ...((isProductScan || scanDiscovery) ? {
       gradeUnavailable: !nutritionGradeSupported,
@@ -321,4 +364,36 @@ export async function verifyDevelopmentScanResult(
       }),
     } : {}),
   };
+  if (isProductScan || scanDiscovery) {
+    const profileVerified = currentProfileChecked && envelope?.userId === userId;
+    // Reuse the established checker against source-bound DECLARED ingredients.
+    // A marketing name, model-generated warning or another brand cannot establish D.
+    const { scanGeneratedOutput } = await import("../protocolEnvelope");
+    const declaredCheck = profileVerified && originalBound && envelope
+      ? scanGeneratedOutput({ name: "", ingredients: personalFitIngredients }, envelope,
+        { generatorName: "grocery_product_advisor" })
+      : undefined;
+    const assessment = assessProductPersonalFit(
+      { ...result, extractedIngredients: personalFitIngredients },
+      { profileVerified, envelope, originalBound, nutritionSupported: nutritionGradeSupported,
+        originalCompatibilityVerified: compatible,
+        unresolvedRequirements: unresolvedSupport.length > 0 || (conflict && !declaredCheck?.violations.length),
+        ingredientViolations: (declaredCheck?.violations ?? []).filter(violation =>
+          !(unresolvedSupport.length && violation.category === "anti-inflammatory-support")) },
+    );
+    return {
+      ...verifiedResult, gradeKind: "personal_fit_v1", personalFitAssessment: assessment,
+      alignmentGrade: assessment.grade ?? verifiedResult.alignmentGrade,
+      gradeUnavailable: assessment.grade === null,
+      gradeReason: assessment.reason,
+      ...(assessment.grade ? { categoryGuidance: false } : {}),
+      ...(assessment.grade === "D" ? {
+        verdictLevel: "skip" as const, verdict: assessment.reason,
+        scoreCards: { ...verifiedResult.scoreCards, diet: { verdict: "thumbsDown" as const, reason: assessment.reason } },
+      } : {}),
+      betterAlternatives: personalFitAlternatives(verifiedResult.betterAlternatives, assessment, original?.identity.key),
+      educationalFooter: "Personal fit is based on verified product information and the profile used for this assessment. It is not medical clearance. Medication interactions are not comprehensively checked.",
+    };
+  }
+  return verifiedResult;
 }

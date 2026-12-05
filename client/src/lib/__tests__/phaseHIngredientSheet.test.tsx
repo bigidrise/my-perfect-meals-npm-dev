@@ -8,6 +8,7 @@ import MealIngredientBrands from "@/components/shopping/MealIngredientBrands";
 import { post } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
 import { productScanBlockedIngredients } from "@/lib/ingredientAnalysisPresentation";
+import type { PersonalFitAssessment } from "@shared/productPersonalFit";
 jest.mock("@/lib/api", () => ({ post: jest.fn() }));
 jest.mock("@/lib/queryClient", () => ({ apiRequest: jest.fn(), queryClient: { invalidateQueries: jest.fn() } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { items: [] } }) }));
@@ -31,6 +32,62 @@ const fixture = (extra: Partial<IngredientScanResult> = {}): IngredientScanResul
   extractedIngredients: [], highRiskFindings: [], ocrConfidenceLow: false, fallbackUsed: false,
   isFrontLabel: false, productNameMissing: false, analysisMethod: "by_name",
   profileFactorsUsed: [], whatMattersMost: [], ...extra,
+});
+
+const personalAssessment = (grade: PersonalFitAssessment["grade"] = "D"): PersonalFitAssessment => ({
+  version:"personal-fit.v1",grade,status:grade ? "assessed":"needs_information",
+  reasonCode:grade === "D" ? "confirmed_conflict" : grade ? "supported_fit":"original_product",
+  reason:grade === "D" ? "Contains milk, which conflicts with your milk allergy." : "Verified product evidence supports the assessment.",
+  requirements:grade === "D" ? [{category:"allergy:milk",term:"milk",reason:"Confirmed milk allergy."}]:[],
+  nutrientFocus:[],medicationCoverage:"established_profile_rules_only",
+});
+test.each(["en","es"])("new personal-fit D displays its actual allergy reason consistently in %s", async language => {
+  await i18n.changeLanguage(language);
+  const assessment=personalAssessment();
+  render(<IngredientIntelligenceSheet open embedded result={fixture({
+    gradeKind:"personal_fit_v1",personalFitAssessment:assessment,alignmentGrade:"D",
+    gradeReason:assessment.reason,verdict:assessment.reason,verdictLevel:"skip",
+  })} onClose={()=>{}} />);
+  expect(screen.getByText("D")).toBeTruthy();
+  expect(screen.getByText(language === "es" ? "No cumple tus requisitos":"Conflicts with your requirements")).toBeTruthy();
+  expect(screen.getAllByText(language === "es"
+    ? "Contiene leche, lo que entra en conflicto con tu alergia a la leche."
+    : "Contains milk, which conflicts with your milk allergy.")).toHaveLength(3);
+  expect(screen.queryByText("A nutrition grade is not allergy, dietary or medical safety clearance.")).toBeNull();
+});
+test.each(["A","B","C"] as const)("new personal-fit %s keeps a visible letter and the versioned meaning", grade => {
+  const assessment=personalAssessment(grade);
+  render(<IngredientIntelligenceSheet open embedded result={fixture({
+    gradeKind:"personal_fit_v1",personalFitAssessment:assessment,alignmentGrade:grade,
+  })} onClose={()=>{}} />);
+  expect(screen.getByText(grade)).toBeTruthy();
+  expect(screen.getByText(/Medication interactions are not comprehensively checked/)).toBeTruthy();
+});
+test.each(["en","es"])("missing original facts explain the absent personal-fit letter in %s", async language => {
+  await i18n.changeLanguage(language);
+  render(<IngredientIntelligenceSheet open embedded result={fixture({
+    gradeKind:"personal_fit_v1",personalFitAssessment:personalAssessment(null),gradeUnavailable:true,
+  })} onClose={()=>{}} />);
+  expect(screen.queryByText("A")).toBeNull();
+  expect(screen.getByTestId("product-scan-missing-grade").textContent).toMatch(language === "es"
+    ? /marca y el nombre exactos/ : /exact brand and product name/);
+});
+test("a personal-fit marker without valid assessment metadata cannot expose an old default letter", () => {
+  render(<IngredientIntelligenceSheet open embedded result={fixture({gradeKind:"personal_fit_v1"})} onClose={()=>{}} />);
+  expect(screen.queryByText("A")).toBeNull();
+});
+test("same-concern comparison qualifications stay inside Product Details", () => {
+  render(<IngredientIntelligenceSheet open embedded result={fixture({
+    gradeKind:"personal_fit_v1",personalFitAssessment:personalAssessment("C"),alignmentGrade:"C",
+    betterAlternatives:[{
+      category:"Source Brand Sauce",whyBetter:["Catalog nutrition (usda): Protein: 2 g per 100 g"],
+      targetCriteria:"Check the current label.",
+      personalFitComparison:{version:"personal-fit.v1",status:"improvement_not_established",nutrients:[]},
+    }],
+  })} onClose={()=>{}} />);
+  const qualification=screen.getByTestId("personal-fit-comparison");
+  expect(qualification.textContent).toMatch(/improvement on the original concern was not established/);
+  expect(qualification.closest("details")).not.toBeNull();
 });
 afterEach(cleanup);
 beforeEach(async () => { await i18n.changeLanguage("en"); });

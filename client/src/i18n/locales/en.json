@@ -22,11 +22,38 @@
     "unattempted": "Paths not completed:"
   },
   "productScanNutritionGradeNotice": "A nutrition grade is not allergy, dietary or medical safety clearance.",
+  "productPersonalFit": {
+    "grades": { "A": "Strong personal fit", "B": "Good personal fit", "C": "Consider another choice", "D": "Conflicts with your requirements" },
+    "notice": "Personal fit with your saved requirements, not medical clearance. Medication interactions are not comprehensively checked.",
+    "allergyConflict": "Contains {{ingredient}}, which conflicts with your {{requirement}} allergy.",
+    "dietConflict": "Contains {{ingredient}}, which conflicts with your {{requirement}} dietary requirement.",
+    "requirements": { "milk": "milk", "dairy": "dairy", "soy": "soy", "vegan": "vegan", "vegetarian": "vegetarian", "gluten": "gluten", "gluten-free": "gluten-free" },
+    "missing": {
+      "current_profile": "Your current food requirements could not be verified. A personal-fit grade is not available.",
+      "original_product": "The original product and its label facts could not be verified. Scan its ingredient and Nutrition Facts labels, or provide its exact brand and product name.",
+      "ingredients": "The original product's ingredient declaration is needed to check your applicable food requirements.",
+      "allergy_review": "No declared allergy conflict was established, but this original product has not passed the required allergy checks. Missing allergen evidence does not confirm that it is suitable.",
+      "clinical_review": "The original product's fit with your established clinical requirements could not be verified. No clinical limit or clearance was invented.",
+      "nutrition": "There is not enough verified product evidence to assess its nutritional fit with your saved guidance. No grade was invented.",
+      "medication_review": "Medication-related food requirements need review before a personal-fit grade can be assigned. Product Scan does not comprehensively check medication interactions.",
+      "supported_assessment": "A supported personal-fit assessment was not established. Missing information is not a D grade.",
+      "confirmed_conflict": "A confirmed conflict with your saved requirements was found.",
+      "supported_fit": "The assessment uses the verified product facts and your saved requirements."
+    },
+    "comparison": {
+      "supported_improvement": "A measured improvement matches this assessment's priorities. See the nutrient comparison below; current-label checks still apply.",
+      "same_requirements": "Reviewed against the same saved food requirements. This is an alternative to consider, not a claim of superior nutrition or safety.",
+      "improvement_not_established": "Reviewed against the same saved food requirements, but improvement on the original concern was not established."
+    }
+  },
   "productScanBlockedIngredient_one": "This product contains {{ingredients}}, which doesn’t fit your current food requirements.",
   "productScanBlockedIngredient_other": "This product contains {{ingredients}}, which don’t fit your current food requirements.",
   "productScanBlockedAntiInflammatory_one": "This product contains {{ingredients}}, which doesn’t fit your current Anti-Inflammatory plan.",
   "productScanBlockedAntiInflammatory_other": "This product contains {{ingredients}}, which don’t fit your current Anti-Inflammatory plan.",
   "productScanConflictIngredients": {
+    "milk": "milk",
+    "dairy": "dairy",
+    "butter": "butter",
     "soybean oil": "soybean oil",
     "sugar": "sugar"
   },

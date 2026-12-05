@@ -53,7 +53,8 @@ live("by-name Ragú grade and existing alternatives use their own source evidenc
     expect(result.fallbackUsed).toBe(false);
     expect(result.categoryGuidance).not.toBe(true);
     expect(result.gradeUnavailable).toBe(false);
-    expect(result.alignmentGrade).toMatch(/^[ABCD]$/);
+    expect(result.alignmentGrade).toBe("D");
+    expect(result.personalFitAssessment?.reasonCode).toBe("confirmed_conflict");
     expect(result.betterAlternatives).toHaveLength(3);
     expect(modelSpy).toHaveBeenCalledTimes(1);
   } finally { envelopeSpy.mockRestore();catalogSpy.mockRestore();modelSpy.mockRestore(); }

@@ -28,6 +28,7 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  personalFitComparison?: import("@shared/productPersonalFit").PersonalFitComparison;
   dietaryGuidance?: import("@shared/productDietaryGuidance").ProductDietaryGuidance[];
   catalogProduct?: import("@shared/catalogProductMatch").CatalogProductEvidence;
   nutritionalBenefits?: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit[];
@@ -43,6 +44,8 @@ export interface BetterAlternative {
 }
 
 export interface IngredientScanResult {
+  gradeKind?: "personal_fit_v1";
+  personalFitAssessment?: import("@shared/productPersonalFit").PersonalFitAssessment;
   productScanGradeEvidence?: import("../../../shared/productScanResearch").ProductScanGradeEvidence;
   productScanSearchReport?: import("../../../shared/productScanResearch").ProductScanSearchReport;
   productScanAlternativeOutcome?: ScanAlternativeOutcome;

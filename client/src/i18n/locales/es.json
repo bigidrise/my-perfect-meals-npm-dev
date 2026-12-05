@@ -22,11 +22,38 @@
     "unattempted": "Vías no completadas:"
   },
   "productScanNutritionGradeNotice": "Una calificación nutricional no confirma la seguridad frente a alergias ni la idoneidad dietética o médica.",
+  "productPersonalFit": {
+    "grades": { "A": "Muy adecuado para ti", "B": "Buena adecuación personal", "C": "Considera otra opción", "D": "No cumple tus requisitos" },
+    "notice": "Adecuación a tus requisitos guardados, no autorización médica. Las interacciones con medicamentos no se comprueban de forma exhaustiva.",
+    "allergyConflict": "Contiene {{ingredient}}, lo que entra en conflicto con tu alergia a {{requirement}}.",
+    "dietConflict": "Contiene {{ingredient}}, lo que entra en conflicto con tu requisito alimentario {{requirement}}.",
+    "requirements": { "milk": "la leche", "dairy": "los lácteos", "soy": "la soja", "vegan": "vegano", "vegetarian": "vegetariano", "gluten": "el gluten", "gluten-free": "sin gluten" },
+    "missing": {
+      "current_profile": "No se pudieron verificar tus requisitos alimentarios actuales. No hay una calificación de adecuación personal disponible.",
+      "original_product": "No se pudieron verificar el producto original ni los datos de su etiqueta. Escanea sus etiquetas de ingredientes e información nutricional, o proporciona la marca y el nombre exactos.",
+      "ingredients": "Se necesita la declaración de ingredientes del producto original para comprobar tus requisitos alimentarios aplicables.",
+      "allergy_review": "No se confirmó un conflicto con una alergia declarada, pero el producto original no ha superado las comprobaciones de alergias necesarias. La falta de datos sobre alérgenos no confirma que sea adecuado.",
+      "clinical_review": "No se pudo verificar la adecuación del producto original a tus requisitos clínicos establecidos. No se inventaron límites ni autorizaciones clínicas.",
+      "nutrition": "No hay suficientes datos verificados del producto para evaluar su adecuación nutricional a tus pautas guardadas. No se inventó una calificación.",
+      "medication_review": "Los requisitos alimentarios relacionados con medicamentos necesitan revisión antes de asignar una calificación personal. Product Scan no comprueba exhaustivamente las interacciones con medicamentos.",
+      "supported_assessment": "No se pudo establecer una evaluación personal respaldada. La falta de información no significa una calificación D.",
+      "confirmed_conflict": "Se encontró un conflicto confirmado con tus requisitos guardados.",
+      "supported_fit": "La evaluación utiliza los datos verificados del producto y tus requisitos guardados."
+    },
+    "comparison": {
+      "supported_improvement": "Una mejora medida coincide con las prioridades de esta evaluación. Consulta la comparación nutricional; sigue siendo necesario comprobar la etiqueta actual.",
+      "same_requirements": "Revisado según los mismos requisitos alimentarios guardados. Es una alternativa a considerar, no una afirmación de superioridad nutricional ni de seguridad.",
+      "improvement_not_established": "Revisado según los mismos requisitos alimentarios guardados, pero no se pudo demostrar una mejora respecto a la preocupación original."
+    }
+  },
   "productScanBlockedIngredient_one": "Este producto contiene {{ingredients}}, un ingrediente que no cumple tus requisitos alimentarios actuales.",
   "productScanBlockedIngredient_other": "Este producto contiene {{ingredients}}, ingredientes que no cumplen tus requisitos alimentarios actuales.",
   "productScanBlockedAntiInflammatory_one": "Este producto contiene {{ingredients}}, un ingrediente que no encaja en tu plan antiinflamatorio actual.",
   "productScanBlockedAntiInflammatory_other": "Este producto contiene {{ingredients}}, ingredientes que no encajan en tu plan antiinflamatorio actual.",
   "productScanConflictIngredients": {
+    "milk": "leche",
+    "dairy": "lácteos",
+    "butter": "mantequilla",
     "soybean oil": "aceite de soja",
     "sugar": "azúcar"
   },

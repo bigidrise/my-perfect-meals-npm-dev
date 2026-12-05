@@ -129,17 +129,18 @@ test.each(["valid", "changed fingerprint", "different named product"])(
     expect(result.betterAlternatives).toHaveLength(3);
     expect(result.gradeUnavailable).toBe(scenario !== "valid");
     if (scenario === "valid") {
-      expect(result.alignmentGrade).toBe("C");
+      expect(result.alignmentGrade).toBe("D");
       expect(result.verdictLevel).toBe("skip");
     }
   });
 
-test("dairy milk conflict retains its independent nutrition grade and discovers three real non-dairy products", async () => {
+test("dairy milk conflict controls the personal-fit grade and discovers three real non-dairy products", async () => {
   const { result, provider } = await run(scan("Cow Brand Whole Milk", ["Milk"], milkIntent), milks, { allergies: ["milk"] });
   expect(result.verdictLevel).toBe("skip");
   expect(result.verdict).toMatch(/milk|dairy/i);
   expect(result.gradeUnavailable).toBe(false);
-  expect(result.alignmentGrade).toBe("A");
+  expect(result.alignmentGrade).toBe("D");
+  expect(result.personalFitAssessment?.reasonCode).toBe("confirmed_conflict");
   expect(result.betterAlternatives).toHaveLength(3);
   expect(result.betterAlternatives.every(alt => alt.productKey && alt.evidenceStatus === "needs_verification")).toBe(true);
   expect(result.betterAlternatives.map(alt => alt.category).join(" ")).not.toMatch(/Whole milk/i);
@@ -152,6 +153,22 @@ test("a combined dairy and tree-nut allergy excludes almond milk without padding
   const { result } = await run(scan("Cow Brand Whole Milk", ["Milk"], milkIntent), milks, { allergies: ["milk", "tree nuts"] });
   expect(result.betterAlternatives).toHaveLength(2);
   expect(result.betterAlternatives.map(alt => alt.category).join(" ")).not.toMatch(/almond|Whole milk/i);
+});
+test("a source-bound declared allergy conflict gives D even when the model withheld a grade for missing nutrients", async () => {
+  const input=scan("Cow Brand Whole Milk",["Milk"],milkIntent,null);
+  input.gradeUnavailable=true;
+  const {result}=await run(input,milks,{allergies:["milk"]});
+  expect(result.gradeUnavailable).toBe(false);
+  expect(result.alignmentGrade).toBe("D");
+  expect(result.personalFitAssessment?.requirements.some(item=>item.category==="allergy:milk")).toBe(true);
+  expect(result.betterAlternatives).toHaveLength(3);
+});
+test("a model-extracted ingredient not in the bound source cannot establish a personal-fit conflict", async () => {
+  const input=scan("Original Brand Oat Drink",["Oats","water"],milkIntent);
+  input.extractedIngredients=["Milk"];
+  const {result}=await run(input,milks,{allergies:["milk"]});
+  expect(result.personalFitAssessment?.grade).toBeNull();
+  expect(result.personalFitAssessment?.reasonCode).not.toBe("confirmed_conflict");
 });
 test.each([
   ["vegan", "mozzarella cheese", "ready_to_eat", "Milk, cultures", "Plant based mozzarella", "Water, coconut oil, starch"],
@@ -166,14 +183,46 @@ test.each([
   expect(result.betterAlternatives[0].category).toContain(alternative);
 });
 test("cardiac sodium guidance compares canned beans only, not dried beans with superficially better numbers", async () => {
-  const { result } = await run(scan("Original Brand Canned Black Beans", ["Black beans", "salt"],
-    research("canned black beans", "ready_to_eat"), panel({ sodium: 960 }, "g")),
+  const input=scan("Original Brand Canned Black Beans", ["Black beans", "salt"],
+    research("canned black beans", "ready_to_eat"), panel({ sodium: 960 }, "g"));
+  input.alignmentGrade="C";
+  input.gradeReason="Measured sodium is a drawback against your established lower-sodium guidance.";
+  input.productScanGradeEvidence={basis:"nutrition",nutrients:["sodium"],ingredients:[],
+    limitations:"A sodium comparison is not medical clearance."};
+  const { result } = await run(input,
   [record(1, "Canned black beans", "Black beans, water", { sodium: 20 }, "per_100g"),
     record(2, "Dried black beans", "Black beans", { sodium: 1 }, "per_100g")],
   { medicalOptimization: ["Cardiac"], conditionGuidanceBlocks: ["Reduce sodium."] });
   expect(result.betterAlternatives).toHaveLength(1);
   expect(result.betterAlternatives[0].nutritionalBenefits?.[0].nutrient).toBe("sodium");
   expect(result.betterAlternatives[0].nutritionalBenefits?.[0].comparison.referenceValue).toBe(400);
+  expect(result.personalFitAssessment?.grade).toBe("C");
+  expect(result.betterAlternatives[0].personalFitComparison).toMatchObject({
+    status:"supported_improvement",nutrients:["sodium"],
+  });
+});
+test("Anti-Inflammatory alternatives do not repeat the original soybean-oil or sugar conflict", async () => {
+  const {result}=await run(scan("Original Brand Pasta Sauce",["Tomatoes","soybean oil","sugar"],
+    research("pasta sauce","ready_to_eat")),
+    [record(1,"Pasta sauce","Tomatoes, olive oil",{},"per_100g"),
+      record(2,"Pasta sauce","Tomatoes, soybean oil",{},"per_100g"),
+      record(3,"Pasta sauce","Tomatoes, sugar",{},"per_100g")],
+    {personalAntiInflammatorySupport:true});
+  expect(result.alignmentGrade).toBe("D");
+  expect(result.betterAlternatives.map(item=>item.category)).toEqual(["Brand 1 Pasta sauce"]);
+});
+test("excluded same-cause conflicts do not consume the three alternative slots", async () => {
+  const {result}=await run(scan("Original Brand Pasta Sauce",["Tomatoes","soybean oil"],
+    research("pasta sauce","ready_to_eat")),
+    [record(1,"Pasta sauce","Tomatoes, soybean oil",{},"per_100g"),
+      record(2,"Pasta sauce","Tomatoes, sugar",{},"per_100g"),
+      ...[3,4,5].map(id=>record(id,"Pasta sauce","Tomatoes, olive oil",{},"per_100g"))],
+    {personalAntiInflammatorySupport:true});
+  expect(result.betterAlternatives).toHaveLength(3);
+  expect(result.betterAlternatives.map(item=>item.category)).toEqual([
+    "Brand 3 Pasta sauce","Brand 4 Pasta sauce","Brand 5 Pasta sauce",
+  ]);
+  expect(result.productScanSearchReport?.returned).toBe(3);
 });
 test("diabetic added-sugar guidance compares spaghetti sauces across brands", async () => {
   const { result, provider } = await run(scan("Ragú Chunky Garden Combination Sauce", ["Tomatoes", "sugar"],

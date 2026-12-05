@@ -7,9 +7,11 @@ import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDet
 import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
 import { ProductNutrientSummary } from "./ProductNutrientSummary";
 import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
+import type { PersonalFitComparison } from "@shared/productPersonalFit";
+import { useTranslation } from "react-i18next";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
-export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, observationsInDetails = false, nutritionalBenefits, nutritionalObservations, productKey, nutritionStatements }: {
+export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, observationsInDetails = false, nutritionalBenefits, nutritionalObservations, productKey, nutritionStatements, personalFitComparison }: {
   whyBetter: readonly string[];
   targetCriteria: string;
   marker?: string;
@@ -19,8 +21,10 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
   nutritionalObservations?: readonly ProductNutritionalObservation[];
   productKey?: string;
   nutritionStatements?: readonly string[];
+  personalFitComparison?: PersonalFitComparison;
 }) {
   const { t, i18n } = useConsumerCopy();
+  const { t: translate } = useTranslation();
   const translation = useIngredientAnalysisTranslationContext();
   const explanation = (text: string) => {
     const catalog = shoppingCatalogPresentation(text, t, i18n?.resolvedLanguage ?? i18n?.language ?? "en");
@@ -55,12 +59,17 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
         ))}
       </div>
     )}
-    {(evidence.length > 0 || !!nutritionalBenefits?.length || (observationsInDetails && nutritionalObservations !== undefined)) && (
+    {(evidence.length > 0 || !!nutritionalBenefits?.length || personalFitComparison || (observationsInDetails && nutritionalObservations !== undefined)) && (
       <details className="mb-2 rounded-lg border border-white/10 p-2">
         <summary className="cursor-pointer text-xs font-medium text-orange-300">
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
+          {personalFitComparison?.version === "personal-fit.v1" && (
+            <p className="text-sm text-white leading-relaxed" data-testid="personal-fit-comparison">
+              {translate(`productPersonalFit.comparison.${personalFitComparison.status}`)}
+            </p>
+          )}
           <CatalogClassificationAttribution />
           {observationsInDetails && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
           <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />

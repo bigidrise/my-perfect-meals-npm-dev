@@ -93,6 +93,33 @@ Keep real catalog verification and the complete current profile authoritative.
 When a captured package supports nutrition comparisons, use its measurements,
 not a randomly selected catalog peer or model recollection.
 
+Historical nutrition letters and fresh personal-fit grades have different
+meanings. Never silently turn an old saved nutrition A into allergy, diet or
+clinical approval. A confirmed declared conflict controls the fresh grade even
+without unrelated numeric facts; unknown requirements are not a fabricated D.
+
+**Why:** The founder approved personal-fit grading after learning that the former
+nutrition-only contract could preserve A alongside a milk-allergy conflict.
+
+**How to apply:** Preserve the assessment's meaning when saving/restoring it.
+Use an explicit new assessment to apply the newer meaning. Recorded medications
+without supported interaction review must not receive favorable overall clearance;
+an independently confirmed food conflict can still justify D.
+
+Use the same established current-profile ingredient checks for the original and
+for alternatives during discovery, before unsuitable candidates consume the
+three choices. Feed individual declared ingredients into those checks, not an
+entire comma-delimited declaration as one ingredient.
+
+**Why:** Catalog-only selection missed the optional Anti-Inflammatory conflicts
+found by the original's validator; combined declarations could also conceal a
+secondary sugar conflict from ingredient-level interpretation.
+
+**How to apply:** Reuse canonical validators without creating new clinical rules,
+changing generic discovery or treating missing evidence as a positive conflict.
+Research fields must contain actual culinary intent, never copied schema
+placeholder wording; structural JSON validity alone does not establish that.
+
 ## Product Scan restoration constraints
 
 Preserve the current Product Scan architecture and improved discovery, dietary intelligence and verification. Historical commits are customer-experience references only, not permission to restore older engines, prompts or filtering. Every completed scan must actively target three appropriate alternatives, including when the original is aligned; an appropriate equivalent choice need not prove numerical superiority. Exhaust reasonable supported paths and explain shortfalls without inventing products.

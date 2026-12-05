@@ -1,17 +1,20 @@
 import { z } from "zod";
 
 /** Culinary search hints, never evidence of identity, compatibility or nutrition. */
+const researchCategory = z.string().trim().min(2).max(80).refine(value =>
+  !/^(?:unbranded culinary food category|unbranded search category|specific unbranded search wording)$/i.test(value),
+  "Research requires an actual food category, not prompt placeholder text.");
 export const productScanResearchSchema = z.object({
-  category: z.string().trim().min(2).max(80),
+  category: researchCategory,
   purpose: z.enum(["drink", "cooking", "baking", "other", "unknown"]),
   form: z.enum(["liquid", "ready_to_eat", "dry", "as_prepared", "unknown"]),
   alternatives: z.array(z.object({
-    category: z.string().trim().min(2).max(80),
+    category: researchCategory,
     substitutionFor: z.string().trim().max(100),
   })).max(3),
   searchPaths: z.array(z.object({
     stage: z.enum(["category", "variant", "nutrition", "substitute"]),
-    category: z.string().trim().min(2).max(80),
+    category: researchCategory,
     substitutionFor: z.string().trim().max(100),
   })).max(5).optional(),
 });
@@ -53,29 +56,41 @@ export function parseProductScanResearch(value: unknown): ProductScanResearch | 
 }
 
 export const PRODUCT_SCAN_RESEARCH_PROMPT = `
-PRODUCT SCAN GRADING:
-An A/B/C/D nutrition grade is NOT allergy, dietary or clinical clearance.
-Assess nutritional evidence separately; do not lower a nutritional grade solely
-because a nutritionally favorable food contains this person's allergen.
-Keep the conflict in the Chef verdict, diet card and explicit restriction text.
-If the supplied nutrition evidence is insufficient, return an empty alignmentGrade.
-An ingredient-profile grade may be given only when the actual declaration supports
-that limited assessment. Do not imply a complete nutrient assessment from ingredients.
+PRODUCT SCAN PERSONAL-FIT GRADING:
+For Product Scan, the letter is PERSONAL FIT with this person's saved requirements,
+not a nutrition-only score. These rules specialize any nutrition-only wording in
+the base prompt. Use the same profile-backed reasons for the grade and alternatives.
+A = strong fit with applicable requirements and supported goals.
+B = fits the requirements with a minor, evidence-supported nutritional tradeoff.
+C = meaningful drawback against established guidance, without a confirmed hard conflict.
+D = a confirmed allergy, mandatory dietary or established clinical-rule conflict.
+A confirmed declared allergen or dietary conflict must not receive A/B/C because
+its nutrient profile is favorable. State the exact food and applicable requirement.
+A definite ingredient conflict can support D without a complete Nutrition Facts panel.
+Do not turn taste dislikes, missing evidence, condition names, medications or
+unresolved thresholds into a medical prohibition or D.
+Never invent medication interactions or claim comprehensive medication review.
+Without enough original-product evidence for a meaningful assessment, return an
+empty alignmentGrade and explain precisely what is missing. Never default to B.
+Keep every independent safety warning. An A is not a guarantee of medical safety.
 With any grade return "productScanGradeEvidence":
 {"basis":"nutrition|ingredients","nutrients":["exact nutrient keys actually used"],
 "ingredients":["exact declared ingredients actually used"],
 "limitations":"Explain missing information and the limited scope; never claim safety clearance."}.
-For nutrition cite only measured nutrients actually supplied; for ingredient-profile
-grading cite actual declared ingredients. Unsupported grades must remain empty.
+For nutrition cite only measured nutrients actually supplied; for an ingredient
+conflict cite actual declared ingredients. Unsupported grades must remain empty.
 The final response JSON MUST include productScanGradeEvidence at the ROOT, beside
 alignmentGrade, gradeReason, scoreCards and productScanResearch (not nested inside
 another object). Use null when no grade is supported. For an ingredient-only grade
 explicitly use basis "ingredients", nutrients [], and the actual ingredient strings.
 PRODUCT SCAN RESEARCH (search intent only, never safety or nutrition evidence):
 Return a "productScanResearch" object:
-{"category":"unbranded culinary food category","purpose":"drink|cooking|baking|other|unknown",
+{"category":"","purpose":"drink|cooking|baking|other|unknown",
 "form":"liquid|ready_to_eat|dry|as_prepared|unknown",
-"alternatives":[{"category":"unbranded search category","substitutionFor":""}]}
+"alternatives":[]}
+Fill category with the actual edible food group, not a description of this schema.
+Never copy example/placeholder wording as a search term. If the actual category
+cannot be identified, use null for productScanResearch.
 Recognize the actual food and intended culinary use, not just the exact brand/title.
 Preserve preparation state: canned beans are not dried beans, beverage milk is not
 canned cooking cream. For ordinary nutritional improvement search the same food

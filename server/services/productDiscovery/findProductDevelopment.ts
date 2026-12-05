@@ -345,6 +345,7 @@ export async function findProductDevelopment(
   options: {
     /** Server-generated culinary hints and captured-label reference; never client evidence. */
     scanDiscovery?: ProductScanDiscovery;
+    scanRequirementCheck?: import("./productScanResearch").ProductScanRequirementCheck;
     sources?: ProductSubjectSources;
     adapter?: ProductEvidenceAdapter;
     fallbackAdapter?: ProductEvidenceAdapter;
@@ -541,8 +542,10 @@ export async function findProductDevelopment(
     onSubjectResolved: milliseconds => options.onStageTiming?.("profile", milliseconds),
     diagnosticSink: diagnosticCollector?.record,
     allowUnresolvedLeads: true,
-    knownConflict: shoppingIngredient
-      ? (candidate, subject) => {
+    knownConflict: (candidate, subject) => {
+        const scanConflict = options.scanRequirementCheck?.(candidate).knownConflict;
+        if (scanConflict) return scanConflict;
+        if (!shoppingIngredient) return knownIngredientConflict(candidate, subject);
         const conflict = knownIngredientConflict(candidate, {
           ...subject,
           // Reuse established dietary-conflict checks for explicit recipe requests.
@@ -556,13 +559,14 @@ export async function findProductDevelopment(
           if (shoppingRecommendationMatches(lead, candidate)) excludedRecommendationLeads.add(lead);
         });
         return conflict;
-      }
-      : knownIngredientConflict,
+      },
     minimumEvidence: (candidate) => {
       const missing = [
         !candidate.facts.some((fact) => fact.kind === "ingredients" && fact.statement.trim()) && "ingredients",
         !candidate.facts.some((fact) => fact.kind === "nutrition" && fact.statement.trim()) && "nutrition",
       ].filter(Boolean);
+      const scanReview = options.scanRequirementCheck?.(candidate).missingEvidence;
+      if (!missing.length && scanReview) return scanReview;
       return missing.length
         ? `The exact catalog record is missing ${missing.join(" and ")} needed to describe this product. Check the current package label.`
         : options.recommendationLeads && !options.recommendationLeads.some(lead =>

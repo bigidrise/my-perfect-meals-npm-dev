@@ -824,7 +824,7 @@ router.post('/ingredient-scan-by-barcode', requireAuth, requireActiveAccess, asy
     }
     const userId = getAuthUserId(req);
     const { analyzeProductByName } = await import('../services/ingredientScanService');
-    const result = await analyzeProductByName(productName, String(userId));
+    const result = await analyzeProductByName(productName, String(userId), { productScan: true });
     return res.json({ ok: true, result, resolvedFromDb, resolvedName: productName });
   } catch (error: any) {
     console.error('Barcode scan error:', error);
@@ -846,6 +846,7 @@ router.post('/ingredient-scan-by-name', requireAuth, requireActiveAccess, async 
     const result = req.body.findNewOptions === true
       ? await analyzeProductByName(productName.trim(), String(userId), {
           findNewOptions: true,
+          ...(req.body.productScan === true ? { productScan: true } : {}),
           previousProductKeys: boundedPreviousProductKeys(req.body.previousProductKeys),
         })
       : await analyzeProductByName(productName.trim(), String(userId), { productScan: req.body.productScan === true });
