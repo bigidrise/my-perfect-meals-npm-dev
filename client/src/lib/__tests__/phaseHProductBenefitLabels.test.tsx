@@ -240,7 +240,7 @@ test.each(["en", "es"])(
   }
 );
 
-test("default Coach presentation retains neutral observations outside details", () => {
+test("default Coach presentation omits sodium attribution from the protein and carb summary", () => {
   const { container } = render(
     <ProductRecommendationExplanation
       whyBetter={["Catalog nutrition (usda_branded): Sodium: 100 mg per 100g"]}
@@ -251,7 +251,6 @@ test("default Coach presentation retains neutral observations outside details", 
   );
   const details = container.querySelector("details")!;
   expect(details).not.toBeNull();
-  expect(details.contains(
-    screen.getByTestId("product-nutritional-observations")
-  )).toBe(false);
+  expect(screen.queryByTestId("product-nutritional-observations")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("product-nutrient-summary")).not.toBeInTheDocument();
 });

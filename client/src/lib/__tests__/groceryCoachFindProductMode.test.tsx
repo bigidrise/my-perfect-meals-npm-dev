@@ -358,7 +358,7 @@ test("catalog options remain visible after an unsuccessful initial analysis", as
   expect(screen.getByText("Product details not fully verified.")).toBeInTheDocument();
 });
 
-test("Find a Product renders evidence-backed benefits from its normal by-name response without another request", async () => {
+test("Find a Product retains comparison evidence in details without a comparative card badge or another request", async () => {
   const benefit = {
     version: "product-benefit.v1", productKey: "sauce-benefit", nutrient: "sodium", direction: "lower",
     priority: { subjectFingerprint: "subject", guidance: "Reduce sodium" },
@@ -380,9 +380,9 @@ test("Find a Product renders evidence-backed benefits from its normal by-name re
   fireEvent.click(screen.getByTestId("tab-find-product"));
   fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
   fireEvent.click(screen.getByTestId("button-product-search"));
-  expect(await screen.findByText("Lower sodium")).toBeInTheDocument();
-  expect(screen.getByText("Original Brand Sauce").parentElement?.contains(
-    screen.getByTestId("product-nutritional-benefits"))).toBe(true);
+  expect(await screen.findByText("Original Brand Sauce")).toBeInTheDocument();
+  expect(screen.queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
+  expect(screen.getByTestId("product-nutritional-benefit-details").closest("details")).not.toHaveAttribute("open");
   expect(screen.getByText(/TOMATOES, OLIVE OIL/).closest("details")).not.toHaveAttribute("open");
   expect(post).toHaveBeenCalledTimes(1);
 });

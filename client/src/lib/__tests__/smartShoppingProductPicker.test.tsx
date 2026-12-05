@@ -1156,12 +1156,9 @@ test("shared Ingredient Intelligence opens after lookup and commits the exact ex
   for (const recommendation of response.recommendations) {
     expect(within(dialog).getByText(recommendation.category)).toBeInTheDocument();
   }
-  // Supported comparisons survive the shared presentation. The other cards
-  // have no comparison evidence, so they must not acquire green labels.
-  const benefits = within(dialog).getAllByTestId("product-nutritional-benefits");
-  expect(benefits).toHaveLength(1);
-  expect(benefits[0]).toHaveTextContent("Lower sodium");
-  expect(benefits[0]).toHaveTextContent("200 mg less per 100 g");
+  // Cards show absolute protein/carbohydrate facts, not comparative badges.
+  // Comparison evidence remains available inside Product Details.
+  expect(within(dialog).queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
   expect(dialog).toHaveTextContent(
     "Passed the current product checks. Check the current package for changes."
   );

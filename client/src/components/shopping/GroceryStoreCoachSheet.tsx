@@ -2,9 +2,8 @@ import { boundedPreviousProductKeys } from "@shared/productRefresh";
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
 import { catalogAssessmentPresentation } from "@/lib/catalogAssessmentPresentation";
 import { ProductDietaryGuidance } from "./ProductDietaryGuidance";
-import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
+import { ProductNutrientSummary } from "./ProductNutrientSummary";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
-import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
 import { genericShoppingActionName } from "@/lib/shoppingCatalogPresentation";
 import { ProductRecommendationExplanation } from "./ProductRecommendationExplanation";
 import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
@@ -1420,9 +1419,8 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                         <div key={product.productKey} data-testid="catalog-product-match"
                           style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)" }}>
                           <div style={{ color: "white", fontWeight: 700, fontSize: 14 }}>{product.brand} · {product.name}</div>
-                          <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
                           <ProductDietaryGuidance guidance={product.dietaryGuidance} productKey={product.productKey} />
-                          <ProductNutritionalObservations observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                          <ProductNutrientSummary statements={product.nutrition?.map(fact => fact.statement)} observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
                            <div style={{ color: catalogAssessmentPresentation(product).matched ? "#d1d5db" : "#fb923c", fontSize: 11, fontWeight: 700, marginTop: 5 }}>
                              {t(catalogAssessmentPresentation(product).label)}
                           </div>
@@ -1561,7 +1559,6 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, flexWrap: "wrap" }}>
                                     <div>
                                       <span style={{ color: "white", fontWeight: 600, fontSize: 14 }}>{brand.brand}</span>
-                                      <ProductNutritionalBenefitLabels benefits={brand.catalogProduct?.nutritionalBenefits} productKey={brand.catalogProduct?.productKey} />
                                       <ProductDietaryGuidance guidance={brand.catalogProduct?.dietaryGuidance} productKey={brand.catalogProduct?.productKey} />
                                     </div>
                                     <BrandAssessmentBadge brand={brand} />

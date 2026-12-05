@@ -50,11 +50,11 @@ Approval for Grocery Coach mobile layout corrections covers both Build a Meal an
 
 ## Shopping options presentation
 
-Shopping product options must look like Product Scan's compact recommendation output, not a catalog dump of ingredients, carbohydrate/fat figures, source statements or catalog serving sizes. Preserve that presentation during loading, retry and remembered-choice work.
+Product cards in Find a Product, Build a Meal, Shopping List and Product Scan must show actual protein and carbohydrate amounts with their measurement basis. Do not show comparative green badges, differences, percentages, reference-product names or vague nutritional-priority attribution above Product Details. Keep other supporting information inside Product Details; preserve safety warnings and shopping actions.
 
-**Why:** The founder explicitly corrected a regression that exposed raw catalog cards instead of the existing Product Scan-style product options.
+**Why:** The founder explicitly chose “Protein: 11.3 g per 100 g” and carbohydrate amounts over “higher protein,” comparative differences and “relevant to your nutritional priorities.”
 
-**How to apply:** Reuse the existing Product Scan recommendation presentation across Shopping result paths. Keep evidence checks authoritative behind the presentation, and communicate necessary review warnings without treating missing evidence as approval or inventing recommendation benefits.
+**How to apply:** Reuse one product-card nutrient summary across all four workflows. Localize English/Spanish numbers and labels, retain known zero, omit unavailable evidence rather than inventing numbers, and never change eligibility, ranking or calculations for display. Product Scan's separate full assessment remains intact.
 
 ## Shopping product actions
 
