@@ -18,6 +18,7 @@ import { buildHumanFoodPromptBlock } from "../services/humanFoodContext/buildHum
 import { validateHumanFoodResult } from "../services/humanFoodContext/validateHumanFoodResult";
 import { findProductDevelopment, ProductSubjectContextUnavailableError } from "../services/productDiscovery/findProductDevelopment";
 import { canonicalShoppingIngredient } from "../../shared/shoppingProductSelection";
+import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 import { GROCERY_COACH_CARB_PROMPT, groceryCoachCarbBreakdown, groceryCoachPerServingMacros } from "@shared/groceryCoachCarbs";
 import { repairGroceryCoachCarbs } from "../services/groceryCoachCarbRepair";
 import { groceryCoachGLP1Issue, groceryCoachGLP1IssueMessage } from "../services/groceryCoachGLP1Verification";
@@ -723,11 +724,10 @@ router.post("/product-advisor", async (req, res) => {
       return res.status(400).json({ error: "ingredients array is required" });
     }
 
-    // Shopping Product Options is released in every runtime. The unrelated
-    // generic Find a Product tab keeps its existing Development-only behavior.
+    // Approved catalog discovery is shared across preview and deployed runtimes.
     // Original ingredient validation and all evidence checks remain mandatory.
     if (req.body.mode === "find_product" &&
-        (process.env.NODE_ENV === "development" || req.body.shoppingIngredient !== undefined)) {
+        (approvedProductDiscoveryEnabled() || req.body.shoppingIngredient !== undefined)) {
       if (ingredients.length !== 1 || typeof ingredients[0] !== "string" ||
           !ingredients[0].trim() || ingredients[0].trim().length > 80) {
         return res.status(400).json({ error: "Enter one product category (up to 80 characters)." });

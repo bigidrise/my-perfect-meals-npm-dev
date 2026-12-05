@@ -4,9 +4,10 @@ import vm from "node:vm";
 import { transformSync } from "esbuild";
 import { canonicalShoppingIngredient } from "../../shared/shoppingProductSelection";
 import { groceryChoiceKey } from "../services/groceryChoiceMemory";
+import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 
 // Exercise the real route registration/handler with synthetic dependencies only.
-function productionRoute(mode = "production") {
+function productionRoute(mode = "production", deployment?: string) {
   const handlers = new Map<string, Function>();
   const shopping = jest.fn().mockResolvedValue({ catalogMatches: [], searched: 0 });
   const generic = jest.fn().mockResolvedValue({ catalogMatches: [] });
@@ -21,9 +22,10 @@ function productionRoute(mode = "production") {
   const module = { exports: {} };
   vm.runInNewContext(code, {
     module, exports: module.exports, console,
-    process: { env: { NODE_ENV: mode } },
+    process: { env: { NODE_ENV: mode, REPLIT_DEPLOYMENT: deployment } },
     require: (name: string) => {
       if (name === "express") return { Router: () => router };
+      if (name.endsWith("/productDiscoveryCapability")) return { approvedProductDiscoveryEnabled };
       if (name.endsWith("/shoppingProductSelection")) return { canonicalShoppingIngredient };
       if (name.endsWith("/findShoppingProductRecommendationsDevelopment")) {
         return { findShoppingProductRecommendationsDevelopment: shopping };
@@ -102,10 +104,28 @@ test.each([
   expect(f.legacy).not.toHaveBeenCalled();
 });
 
-test("unrelated generic Production advisor keeps its existing engine", async () => {
-  const f = productionRoute();
+test.each([
+  ["development", undefined], ["production", undefined],
+  ["development", "1"], ["production", "1"],
+])("generic catalog discovery uses the governed path: %s / %s", async (mode, deployment) => {
+  const f = productionRoute(mode, deployment);
   await f.request({ mode: "find_product", ingredients: ["olive oil"] });
   expect(f.shopping).not.toHaveBeenCalled();
+  expect(f.generic).toHaveBeenCalledWith("synthetic-owner", "olive oil");
+  expect(f.legacy).not.toHaveBeenCalled();
+});
+
+test("generic Production catalog lookup preserves authentication and bounded input", async () => {
+  const f = productionRoute();
+  expect((await f.request({ mode: "find_product", ingredients: ["cheese"] }, false)).status).toHaveBeenCalledWith(401);
+  expect((await f.request({ mode: "find_product", ingredients: ["cheese", "milk"] })).status).toHaveBeenCalledWith(400);
+  expect(f.generic).not.toHaveBeenCalled();
+  expect(f.legacy).not.toHaveBeenCalled();
+});
+
+test("ordinary meal advisor dispatch remains separate from explicit product discovery", async () => {
+  const f = productionRoute();
+  await f.request({ ingredients: ["olive oil"] });
   expect(f.generic).not.toHaveBeenCalled();
   expect(f.legacy).toHaveBeenCalledWith("synthetic-owner", ["olive oil"], undefined);
 });

@@ -6,6 +6,7 @@ import { catalogFoodCategory, normalizeCatalogFoodText } from "../../../shared/c
 import { catalogSearchVocabulary } from "./practicalProductSelection";
 import type { DevelopmentProductMatch } from "./findProductDevelopment";
 import { educationalScanCards } from "./productScanAssessment";
+import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
 
 /** Search intent only. Never rename/verify the commercial scanned identity. */
 export function scannedAlternativeCategory(name: string) {
@@ -15,8 +16,8 @@ export function scannedAlternativeCategory(name: string) {
   return catalogFoodCategory(catalogSearchVocabulary(name))?.search ?? name;
 }
 
-export const developmentGroceryVerificationEnabled = () =>
-  process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT;
+// Retain the existing export for callers; verification is no longer preview-only.
+export const developmentGroceryVerificationEnabled = approvedProductDiscoveryEnabled;
 
 type Lookup = typeof catalogShoppingOptionsDevelopment;
 export type GroceryCatalog = Awaited<ReturnType<typeof verifiedGroceryCatalog>>;
@@ -38,7 +39,7 @@ export function exactNutritionalProduct(query: string, products: readonly Develo
     !!product.ingredients?.trim() && product.nutrition.length > 0);
 }
 
-/** One exact-catalog path for every Development grocery recommendation caller. */
+/** One exact-catalog path for every approved human grocery recommendation caller. */
 export async function verifiedGroceryCatalog(
   userId: string, query: string, lookup?: Lookup, scanIdentity?: { name: string; productKey?: string },
 ) {

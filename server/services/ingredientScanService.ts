@@ -10,6 +10,7 @@ import type { ShoppingIngredientRequest } from "../../shared/shoppingProductSele
 import { GLP1_CHEESE_PRODUCT_GUIDANCE } from "../../shared/glp1CheesePolicy";
 import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels } from "./productDiscovery/productAnalysisContext";
 import { assertAuthorizedProductContext, conciseGradeReason } from "./productDiscovery/productScanAssessment";
+import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 import {
   appendWholeFoodStandardPrompt,
   evaluateWholeFoodCandidate,
@@ -152,8 +153,8 @@ function enforceWholeFoodProductVerdict(
 // Human-readable list of what data points were used in this scan. Shown in the
 // UI so users understand why their result is personalised to them specifically.
 
-async function verifyScanInDevelopment(userId: string, result: IngredientScanResult) {
-  if (process.env.NODE_ENV !== "development" || process.env.REPLIT_DEPLOYMENT) return result;
+async function verifyGroceryScanResult(userId: string, result: IngredientScanResult) {
+  if (!approvedProductDiscoveryEnabled()) return result;
   const { verifyDevelopmentScanResult } = await import("./productDiscovery/developmentGroceryVerification");
   let envelope: UserProtocolEnvelope | null = null;
   try { envelope = await loadUserProtocolEnvelope(userId); } catch { /* explicit unknown below */ }
@@ -161,7 +162,7 @@ async function verifyScanInDevelopment(userId: string, result: IngredientScanRes
 }
 
 export async function analyzeProductByName(...args: Parameters<typeof analyzeProductByNameUnverified>) {
-  if (process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT) {
+  if (approvedProductDiscoveryEnabled()) {
     const started = Date.now();
     const { verifiedGroceryCatalog } = await import("./productDiscovery/developmentGroceryVerification");
     let catalog: Awaited<ReturnType<typeof verifiedGroceryCatalog>> | undefined;
@@ -172,8 +173,8 @@ export async function analyzeProductByName(...args: Parameters<typeof analyzePro
     });
     // Re-resolve current subject authority after generation. Provider transport may
     // reuse public records, but a pre-generation eligibility decision is not reused.
-    const verified = await verifyScanInDevelopment(args[1], result);
-    console.info("[GroceryScan/Development]", {
+    const verified = await verifyGroceryScanResult(args[1], result);
+    console.info("[GroceryScan/Discovery]", {
       durationMs: Date.now() - started, analysisFallback: result.fallbackUsed,
       analysisAttempts: result.analysisAttempts ?? 0,
       failureReason: result.failureReason ?? null, catalogOptions: verified.betterAlternatives.length,
@@ -181,17 +182,17 @@ export async function analyzeProductByName(...args: Parameters<typeof analyzePro
     });
     return verified;
   }
-  return verifyScanInDevelopment(args[1], await analyzeProductByNameUnverified(...args));
+  return verifyGroceryScanResult(args[1], await analyzeProductByNameUnverified(...args));
 }
 
 export async function analyzeFullProduct(...args: Parameters<typeof analyzeFullProductUnverified>) {
-  return verifyScanInDevelopment(args[2], await analyzeFullProductUnverified(...args));
+  return verifyGroceryScanResult(args[2], await analyzeFullProductUnverified(...args));
 }
 
 export async function analyzeIngredientContent(...args: Parameters<typeof analyzeIngredientContentUnverified>) {
   const result = await analyzeIngredientContentUnverified(...args);
   // Companion scanning has a different nutrition subject and is not grocery work.
-  return args[2] ? result : verifyScanInDevelopment(args[0], result);
+  return args[2] ? result : verifyGroceryScanResult(args[0], result);
 }
 
 export function buildAnalysisProfile(envelope: UserProtocolEnvelope): string[] {

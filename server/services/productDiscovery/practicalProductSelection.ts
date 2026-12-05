@@ -4,10 +4,10 @@ import { evaluateWholeFoodCandidate } from "../wholeFoodStandard";
 import { resolveProductNutritionalPriorities } from "./productNutritionalPriorities";
 import { compareProductNutrient } from "./productNutritionalComparison";
 import { catalogCategorySearchVocabulary } from "../../../shared/catalogFoodCategories";
+import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
 
-/** Assignment 2 is approved for Development review, not Production activation. */
-export const practicalSelectionEnabled = () =>
-  ["development", "test"].includes(process.env.NODE_ENV ?? "") && !process.env.REPLIT_DEPLOYMENT;
+/** Runtime-independent approval; candidate evidence and safety remain separate. */
+export const practicalSelectionEnabled = approvedProductDiscoveryEnabled;
 
 /** Search vocabulary only. Never translate or rewrite a manufacturer's evidence. */
 export function catalogSearchVocabulary(query: string): string {
