@@ -112,6 +112,12 @@ Original-product grade evidence must be separate from eligible shopping alternat
 
 **How to apply:** Bind grades to the independently matched original identity and source evidence, using the existing assessment call. Preserve original-source attribution and current-label uncertainty; do not borrow another brand's facts or weaken alternative eligibility.
 
+Product Scan explanations should name the ingredients and explain their conflict with the person's eating requirements in ordinary language, not expose validator jargon such as “Blocked ingredient.”
+
+**Why:** The founder found that wording confusing and asked for an understandable explanation of soybean oil and sugar in the active plan, not a universal claim that the ingredients are unhealthy.
+
+**How to apply:** Preserve original evidence and independent allergy/medical warnings. Name a particular plan only when its attribution is established; otherwise explain the person's food-requirement conflict without guessing. Keep readability changes scoped to the requested panel rather than changing app-wide font preferences without approval.
+
 ## Shopping product actions
 
 Shopping List rows containing an already-selected Grocery Coach product must hide

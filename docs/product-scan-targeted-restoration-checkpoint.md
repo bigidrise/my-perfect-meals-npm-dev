@@ -1,6 +1,67 @@
 # Product Scan targeted restoration — Development review
 
-## Current checkpoint: by-name grade correction
+## Assessment readability and plain-language follow-up
+
+The founder confirmed the grade is visible. This follow-up changes **presentation
+only**, not grade calculation, provider research, eligibility, clinical rules,
+allergy checks, saving, or product selection.
+
+- Grade heading, nutrition-grade notice, reason, limitations, source note and
+  warning are brighter white and larger. The letter keeps its grade-specific
+  color. “How It Scores for You” keeps its size and is now white.
+- Both score-grid variants keep two columns, with wider gaps, natural card
+  height, wrapping and nonshrinking verdict icons. Score labels and explanations
+  are white and at least 14px at the default font setting. Global text preferences,
+  sheet width/height, safe-area insets and scrolling architecture were not changed.
+- A complete legacy `Blocked ingredient: …` list now reads as a sentence under
+  Chef’s verdict and Your Diet. For a saved assessment listing only the
+  Anti-Inflammatory protocol: **“This product contains soybean oil and sugar,
+  which don’t fit your current Anti-Inflammatory plan.”**
+- For missing/ambiguous rule attribution, the sentence says “your current food
+  requirements” instead of guessing a plan. Other warnings, including text with
+  separate allergy or medical instructions, pass through unchanged. The original
+  assessment and stored evidence are never rewritten.
+- English/Spanish templates and the two named ingredient translations are
+  included. Other ingredient names remain the declared names rather than being
+  guessed. No extra AI calls or runtime-mode restrictions were added.
+
+**Verification:** 85/85 focused component tests passed across three suites,
+including existing front-label assessment, grade visibility and generic catalog
+presentation plus the new contrast/typography, bilingual wording, ambiguous-plan
+fallback and warning-preservation cases. The client production-mode build passed,
+and the release type check passed against the reviewed baseline.
+
+Static, script-free markup from the **real component**, with the built stylesheet
+and all browser network requests blocked, was measured at **320, 390, 768 and
+1280px**. All four cards had positive bounds, white labels/reasons, 14px-or-larger
+score text, contained text and no horizontal page/card overflow. The passive
+fixture uses a representative scroll host; it is not the authenticated Grocery
+Coach shell and does not prove actual modal touch/keyboard or native scrolling.
+
+The Development workflow was restarted; preview-domain health returned HTTP 200.
+The normal unauthenticated app screenshot reached the sign-in screen; it did
+**not** verify the founder’s protected session. Existing component click tests
+still exercise Analyze This Product. No navigation/action destination changed.
+Standalone sheet scrolling remains owned by `IngredientIntelligenceSheet`;
+embedded scrolling remains owned by the existing host. No safe-area ownership
+was moved. **Native iOS, actual authenticated modal scrolling/touch/keyboard and
+Published Development review remain unverified.** This is a Development review
+checkpoint, not a Production-ready or published claim.
+
+Files changed: `IngredientIntelligenceSheet.tsx`, new
+`ProductScanAssessmentText.tsx`, `ingredientAnalysisPresentation.ts`,
+`i18n/locales/en.json`, `i18n/locales/es.json`, and
+`phaseHIngredientSheet.test.tsx`, plus this report and the existing project-context
+note. The local static capture harness is verification-only and is not app code.
+
+**Platform impact:** reuse the full matrix below. For this follow-up, Help text
+and translations are **Applicable** (updated); clinical/dietary safeguards are
+**Applicable** (original evidence and warnings preserved; display only). Copilot,
+Ask Chef, App Library, Academy, onboarding, dashboard shortcuts, profile/settings,
+subscriptions, navigation/deep links, and notifications are **Not Applicable**:
+no feature, route, action, entitlement or setting changed.
+
+## By-name grade correction
 
 Following the founder's instruction to continue **the grade only**, a narrower
 correction was implemented. The existing alternatives lookup, eligibility,

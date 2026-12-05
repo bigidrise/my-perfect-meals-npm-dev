@@ -22,6 +22,14 @@
     "unattempted": "Vías no completadas:"
   },
   "productScanNutritionGradeNotice": "Una calificación nutricional no confirma la seguridad frente a alergias ni la idoneidad dietética o médica.",
+  "productScanBlockedIngredient_one": "Este producto contiene {{ingredients}}, un ingrediente que no cumple tus requisitos alimentarios actuales.",
+  "productScanBlockedIngredient_other": "Este producto contiene {{ingredients}}, ingredientes que no cumplen tus requisitos alimentarios actuales.",
+  "productScanBlockedAntiInflammatory_one": "Este producto contiene {{ingredients}}, un ingrediente que no encaja en tu plan antiinflamatorio actual.",
+  "productScanBlockedAntiInflammatory_other": "Este producto contiene {{ingredients}}, ingredientes que no encajan en tu plan antiinflamatorio actual.",
+  "productScanConflictIngredients": {
+    "soybean oil": "aceite de soja",
+    "sugar": "azúcar"
+  },
   "productScanAlternatives": {
     "no_appropriate_alternatives": "No se pudieron confirmar alternativas apropiadas entre los productos revisados. Consulta los detalles de búsqueda para ver información faltante, exclusiones o investigación pendiente. Esto no hace adecuado un producto escaneado que entra en conflicto con tus requisitos.",
     "no_improvement": "No se pudo demostrar una mejora significativa entre los productos revisados. Esto no confirma que el producto escaneado sea seguro para ti.",

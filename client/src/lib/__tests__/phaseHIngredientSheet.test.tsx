@@ -7,6 +7,7 @@ import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 import MealIngredientBrands from "@/components/shopping/MealIngredientBrands";
 import { post } from "@/lib/api";
 import { apiRequest } from "@/lib/queryClient";
+import { productScanBlockedIngredients } from "@/lib/ingredientAnalysisPresentation";
 jest.mock("@/lib/api", () => ({ post: jest.fn() }));
 jest.mock("@/lib/queryClient", () => ({ apiRequest: jest.fn(), queryClient: { invalidateQueries: jest.fn() } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { items: [] } }) }));
@@ -84,6 +85,80 @@ test.each(["A", "B", "C", "D"] as const)("shows the original %s banner and four 
   expect(screen.getByText(/\bYour Goal$/)).toBeTruthy();
   expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
   expect(container.querySelector("#ingredient-analysis-details")).toBeNull();
+});
+test.each(["en", "es"])("keeps the scan assessment readable without hiding grade, restrictions or score cards in %s", async language => {
+  await i18n.changeLanguage(language);
+  const result = fixture({
+    alignmentGrade: "D",
+    verdictLevel: "skip",
+    verdict: "Blocked ingredient: SOYBEAN OIL. Blocked ingredient: SUGAR.",
+    gradeReason: "Contains soybean oil, which conflicts with the active protocol.",
+    productScanGradeEvidence: {
+      limitations: "Current package not verified.",
+    } as IngredientScanResult["productScanGradeEvidence"],
+  });
+  const { container } = render(<IngredientIntelligenceSheet open embedded result={result} onClose={() => {}} />);
+  expect(container.querySelector(".text-6xl")?.textContent).toBe("D");
+  expect(screen.getByText(i18n.t("ingredientSheet.grade.d")).classList.contains("text-white")).toBe(true);
+  for (const text of [
+    i18n.t("productScanNutritionGradeNotice"),
+    result.gradeReason!,
+    result.productScanGradeEvidence!.limitations!,
+  ]) {
+    const paragraph = screen.getByText(text).closest("p")!;
+    expect(paragraph.classList.contains("text-sm")).toBe(true);
+    expect(paragraph.classList.contains("text-white")).toBe(true);
+  }
+  const verdictCopy = i18n.t("productScanBlockedIngredient", {
+    count: 2, ingredients: language === "es" ? "aceite de soja y azúcar" : "soybean oil and sugar",
+  });
+  expect(screen.getByText(verdictCopy).closest("p")!.classList.contains("text-base")).toBe(true);
+  const grid = screen.getByTestId("product-scan-score-grid");
+  expect(grid.classList.contains("grid-cols-2")).toBe(true);
+  expect(grid.children).toHaveLength(4);
+  for (const card of Array.from(grid.children)) {
+    expect(card.classList.contains("min-w-0")).toBe(true);
+    expect(card.classList.contains("break-words")).toBe(true);
+    for (const text of [card.querySelector("span")!, card.querySelector("p")!]) {
+      expect(text.classList.contains("text-sm")).toBe(true);
+      expect(text.classList.contains("text-white")).toBe(true);
+    }
+  }
+  expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
+});
+test.each(["en", "es"])("explains ingredient conflicts in plain language without changing the assessment in %s", async language => {
+  await i18n.changeLanguage(language);
+  const rawReason = "Blocked ingredient: SOYBEAN OIL Blocked ingredient: SUGAR";
+  const result = fixture({
+    analysisProfile: ["Anti-inflammatory protocol"], verdict: rawReason, verdictLevel: "skip",
+    scoreCards: { ...fixture().scoreCards, diet: { verdict: "thumbsDown", reason: rawReason } },
+  });
+  const { rerender } = render(<IngredientIntelligenceSheet open embedded result={result} onClose={() => {}} />);
+  const ingredients = language === "es" ? "aceite de soja y azúcar" : "soybean oil and sugar";
+  expect(screen.getAllByText(i18n.t("productScanBlockedAntiInflammatory", { ingredients, count: 2 }))).toHaveLength(2);
+  expect(screen.queryByText(rawReason)).toBeNull();
+  expect(result.verdict).toBe(rawReason);
+  expect(result.scoreCards.diet?.reason).toBe(rawReason);
+  rerender(<IngredientIntelligenceSheet open embedded result={{
+    ...result, analysisProfile: ["Anti-inflammatory protocol", "Liver support"],
+  }} onClose={() => {}} />);
+  expect(screen.getAllByText(i18n.t("productScanBlockedIngredient", { ingredients, count: 2 }))).toHaveLength(2);
+});
+test.each([
+  "Contains milk: conflicts with your milk allergy.",
+  "Blocked ingredient: SOYBEAN OIL. Do not use if you have a soy allergy.",
+  "Blocked ingredient: SUGAR. Medical review is required.",
+])("does not paraphrase or erase separate safety warnings: %s", warning => {
+  expect(productScanBlockedIngredients(warning)).toBeNull();
+  render(<IngredientIntelligenceSheet open embedded result={fixture({ verdict: warning })} onClose={() => {}} />);
+  expect(screen.getByText(warning)).toBeTruthy();
+});
+test.each([
+  ["Blocked ingredient: SOYBEAN OIL Blocked ingredient: SUGAR", ["soybean oil", "sugar"]],
+  ["Blocked ingredient: SOYBEAN OIL. Blocked ingredient: SUGAR.", ["soybean oil", "sugar"]],
+  ["Blocked ingredient: SUGAR; Blocked ingredient: SUGAR", ["sugar"]],
+])("recognizes only complete legacy ingredient lists: %s", (text, names) => {
+  expect(productScanBlockedIngredients(text as string)).toEqual(names);
 });
 test("scan-specific substitution rationale stays inside Product Details, not the simple nutrient summary", () => {
   const rationale = "Product Scan rationale: Functional alternative to review for your milk requirement; not safety clearance.";

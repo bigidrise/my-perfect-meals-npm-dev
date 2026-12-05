@@ -20,6 +20,7 @@ import { PillButton } from '@/components/ui/pill-button';
 import { distinctAnalysisText, primaryAnalysisPoints, visibleAnalysisRestrictions } from '@/lib/ingredientAnalysisPresentation';
 import { useConsumerCopy } from '@/i18n/useConsumerCopy';
 import { IngredientAnalysisTranslation, IngredientAnalysisText, IngredientAnalysisTranslationStatus, useIngredientAnalysisTranslationContext } from './IngredientAnalysisTranslation';
+import { ProductScanAssessmentText } from './ProductScanAssessmentText';
 
 interface Props {
   /** Original human recommendation reasons; undefined preserves other presentations. */
@@ -115,21 +116,21 @@ const LEGACY_SCORE_BG: Record<ScoreVerdict, string> = {
 const FLAG_DOT = { ok: 'bg-emerald-400', watch: 'bg-amber-400', avoid: 'bg-rose-400' };
 
 function LegacyScoreIcon({ verdict }: { verdict: ScoreVerdict }) {
-  if (verdict === 'thumbsUp') return <span className="text-2xl">👍</span>;
-  if (verdict === 'thumbsDown') return <span className="text-2xl">👎</span>;
-  return <span className="text-2xl">🤔</span>;
+  if (verdict === 'thumbsUp') return <span className="text-2xl shrink-0">👍</span>;
+  if (verdict === 'thumbsDown') return <span className="text-2xl shrink-0">👎</span>;
+  return <span className="text-2xl shrink-0">🤔</span>;
 }
 
 function Section({ title, items, icon }: { title: string; items: string[]; icon: string }) {
   if (!items.length) return null;
   return (
     <div className="mb-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-white/40 mb-2">{icon} {title}</p>
+      <p className="text-sm font-bold uppercase tracking-wide text-white mb-2">{icon} {title}</p>
       <ul className="space-y-1">
         {items.map((item, i) => (
-          <li key={i} className="text-sm text-white/75 flex items-start gap-2">
-            <span className="text-white/25 mt-0.5">•</span>
-            <span><IngredientAnalysisText text={item} /></span>
+          <li key={i} className="text-sm text-white leading-relaxed flex items-start gap-2">
+            <span className="text-white mt-0.5 shrink-0">•</span>
+            <span className="min-w-0 break-words"><IngredientAnalysisText text={item} /></span>
           </li>
         ))}
       </ul>
@@ -224,21 +225,21 @@ function OutcomeCardsGrid({ cards }: { cards: IngredientScanResult['outcomeCards
   if (!cards || cards.length === 0) return null;
   return (
     <div className="mb-5">
-      <p className="text-xs font-bold uppercase tracking-wide text-white/40 mb-2">{t('ingredientSheet.howItScores')}</p>
-      <div className="grid grid-cols-2 gap-2">
+      <p className="text-xs font-bold uppercase tracking-wide text-white mb-2">{t('ingredientSheet.howItScores')}</p>
+      <div className="grid grid-cols-2 gap-3">
         {cards.map((card) => {
           const cfg = OUTCOME_CONFIG[card.verdict];
           const icon = PROTOCOL_ICONS[card.protocolKey] ?? '📊';
           return (
-            <div key={card.protocolKey} className={`rounded-xl border p-3 ${cfg.bg} ${cfg.border}`}>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-semibold text-white/65 leading-tight">{icon} <IngredientAnalysisText text={card.label} /></span>
+            <div key={card.protocolKey} className={`min-w-0 break-words rounded-xl border p-3 ${cfg.bg} ${cfg.border}`}>
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <span className="min-w-0 text-sm font-semibold text-white leading-snug">{icon} <IngredientAnalysisText text={card.label} /></span>
                 <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full shrink-0 ml-1 ${cfg.badgeBg} ${cfg.badgeText}`}>
                   {cfg.label}
                 </span>
               </div>
               {card.reason && (
-                <p className="text-[11px] text-white/50 leading-snug"><IngredientAnalysisText text={card.reason} /></p>
+                <p className="text-sm text-white leading-relaxed"><IngredientAnalysisText text={card.reason} /></p>
               )}
             </div>
           );
@@ -436,7 +437,10 @@ function ProfileFactorsSection({ factors }: { factors: string[] }) {
   );
 }
 
-function LegacyScoreCardsGrid({ scoreCards }: { scoreCards: IngredientScanResult['scoreCards'] }) {
+function LegacyScoreCardsGrid({ scoreCards, analysisProfile }: {
+  scoreCards: IngredientScanResult['scoreCards'];
+  analysisProfile: string[];
+}) {
   const { t } = useTranslation();
   const SCORE_CARDS_META = [
     { key: 'kids' as const, labelKey: 'ingredientSheet.scoreCards.kids', icon: '🧒' },
@@ -446,19 +450,19 @@ function LegacyScoreCardsGrid({ scoreCards }: { scoreCards: IngredientScanResult
   ];
   return (
     <div className="mb-5">
-      <p className="text-xs font-bold uppercase tracking-wide text-white/40 mb-2">{t('ingredientSheet.howItScoresForYou')}</p>
-      <div className="grid grid-cols-2 gap-2">
+      <p className="text-xs font-bold uppercase tracking-wide text-white mb-2">{t('ingredientSheet.howItScoresForYou')}</p>
+      <div className="grid grid-cols-2 gap-3" data-testid="product-scan-score-grid">
         {SCORE_CARDS_META.map(({ key, labelKey, icon }) => {
           const card = scoreCards[key];
           if (!card) return null;
           return (
-            <div key={key} className={`rounded-xl border p-3 ${LEGACY_SCORE_BG[card.verdict]}`}>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-semibold text-white/60">{icon} {t(labelKey)}</span>
+            <div key={key} className={`min-w-0 break-words rounded-xl border p-3 ${LEGACY_SCORE_BG[card.verdict]}`}>
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <span className="min-w-0 text-sm font-semibold text-white leading-snug">{icon} {t(labelKey)}</span>
                 <LegacyScoreIcon verdict={card.verdict} />
               </div>
               {card.reason && (
-                <p className="text-[11px] text-white/55 leading-snug"><IngredientAnalysisText text={card.reason} /></p>
+                <p className="text-sm text-white leading-relaxed"><ProductScanAssessmentText text={card.reason} analysisProfile={analysisProfile} /></p>
               )}
             </div>
           );
@@ -930,7 +934,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       items={distinctAnalysisText(savedRecommendationReasons.length ? savedRecommendationReasons : [activeResult.overallSummary])} icon="" />
                     {savedAnalysisAction}
                   </>}
-                  {!catalogDiscoveryOnly && <p className="text-xs text-white/70 mb-4" data-testid="analysis-source">
+                  {!catalogDiscoveryOnly && <p className="text-sm text-white leading-relaxed mb-4" data-testid="analysis-source">
                     {isSavedRecommendation
                       ? t('ingredientSheet.simple.recommendationSource', { defaultValue: "Recommendation based on product knowledge. Check the current label for exact ingredients and nutrition." })
                       : isByName
@@ -978,16 +982,16 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     </div>
                   ) : grade ? (
                     <div className={`rounded-2xl border p-4 mb-3 flex items-center gap-4 ${grade.bg} shadow-lg ${grade.glow}`}>
-                      <div className={`text-6xl font-black leading-none ${grade.color}`}>{activeResult.alignmentGrade}</div>
-                      <div>
-                        <p className={`font-bold text-base ${grade.color}`}>{t(grade.descKey)}</p>
-                        <p className="mt-1 text-xs text-white/80">{t("productScanNutritionGradeNotice")}</p>
+                      <div className={`text-6xl shrink-0 font-black leading-none ${grade.color}`}>{activeResult.alignmentGrade}</div>
+                      <div className="min-w-0 break-words">
+                        <p className="font-bold text-lg text-white">{t(grade.descKey)}</p>
+                        <p className="mt-1 text-sm text-white leading-relaxed">{t("productScanNutritionGradeNotice")}</p>
                         {(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason?.trim() &&
-                          <p className="text-xs text-white/55 mt-0.5 leading-snug">
+                          <p className="text-sm text-white mt-1 leading-relaxed">
                             <IngredientAnalysisText text={(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason!} />
                           </p>}
                         {activeResult.productScanGradeEvidence?.limitations && (
-                          <p className="mt-1 text-xs text-white/80">
+                          <p className="mt-1 text-sm text-white leading-relaxed">
                             <IngredientAnalysisText text={activeResult.productScanGradeEvidence.limitations} />
                           </p>
                         )}
@@ -1006,11 +1010,11 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   {!catalogDiscoveryOnly && verdictCfg && activeResult.verdict && (
                     <div className={`rounded-xl border p-3.5 mb-4 flex items-start gap-3 ${verdictCfg.bg}`}>
                       <img src="/icons/ChefMascotLogo.png" alt="" className="w-7 h-7 rounded-full shrink-0 mt-0.5 border border-orange-500/30" />
-                      <div>
-                        <p className={`text-xs font-bold uppercase tracking-wide mb-0.5 ${verdictCfg.color}`}>
+                      <div className="min-w-0 break-words">
+                        <p className="text-sm text-white font-bold uppercase tracking-wide mb-1">
                           {t(verdictCfg.labelKey)}
                         </p>
-                        <p className="text-sm text-white/85 leading-snug"><IngredientAnalysisText text={activeResult.verdict} /></p>
+                        <p className="text-base text-white leading-relaxed"><ProductScanAssessmentText text={activeResult.verdict} analysisProfile={activeResult.analysisProfile} /></p>
                       </div>
                     </div>
                   )}
@@ -1029,7 +1033,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
 
                   {/* Four existing, differentiated assessments stay visible above alternatives. */}
                   {!catalogDiscoveryOnly && !hideLegacyScoreCards && activeResult.scoreCards &&
-                    <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} />}
+                    <LegacyScoreCardsGrid scoreCards={activeResult.scoreCards} analysisProfile={activeResult.analysisProfile} />}
 
                   {recommendationHeader}
 

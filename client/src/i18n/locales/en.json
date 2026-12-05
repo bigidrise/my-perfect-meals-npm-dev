@@ -22,6 +22,14 @@
     "unattempted": "Paths not completed:"
   },
   "productScanNutritionGradeNotice": "A nutrition grade is not allergy, dietary or medical safety clearance.",
+  "productScanBlockedIngredient_one": "This product contains {{ingredients}}, which doesn’t fit your current food requirements.",
+  "productScanBlockedIngredient_other": "This product contains {{ingredients}}, which don’t fit your current food requirements.",
+  "productScanBlockedAntiInflammatory_one": "This product contains {{ingredients}}, which doesn’t fit your current Anti-Inflammatory plan.",
+  "productScanBlockedAntiInflammatory_other": "This product contains {{ingredients}}, which don’t fit your current Anti-Inflammatory plan.",
+  "productScanConflictIngredients": {
+    "soybean oil": "soybean oil",
+    "sugar": "sugar"
+  },
   "productScanAlternatives": {
     "no_appropriate_alternatives": "No appropriate alternatives could be confirmed among the products reviewed. See the search details for missing evidence, exclusions or unfinished research. This does not make a conflicting scanned product suitable.",
     "no_improvement": "No meaningful improvement was established among the products checked. This is not safety clearance for the scanned product.",
