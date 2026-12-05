@@ -86,6 +86,14 @@ Keep real catalog verification and the complete current profile authoritative.
 When a captured package supports nutrition comparisons, use its measurements,
 not a randomly selected catalog peer or model recollection.
 
+## Product Scan restoration constraints
+
+Preserve the current Product Scan architecture and improved discovery, dietary intelligence and verification. Historical commits are customer-experience references only, not permission to restore older engines, prompts or filtering. Every completed scan must actively target three appropriate alternatives, including when the original is aligned; an appropriate equivalent choice need not prove numerical superiority. Exhaust reasonable supported paths and explain shortfalls without inventing products.
+
+**Why:** The founder explicitly required targeted functional restoration, an initial read-only wiring investigation and a proposed implementation before proceeding.
+
+**How to apply:** Keep scan assessment separate from simplified grocery discovery. Preserve approved protein/carbohydrate cards, safety, English/Spanish parity and the live Development approval checkpoint; no Performance Nutrition reactivation or publication.
+
 ## Shopping product actions
 
 Shopping List rows containing an already-selected Grocery Coach product must hide
