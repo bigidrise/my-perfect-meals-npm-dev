@@ -100,6 +100,12 @@ Do not make source-backed assessment depend solely on an optional model-generate
 
 **How to apply:** Use the existing assessment engine, bind its grade to independently validated available evidence, and distinguish fresh assessments from restored historical results. Keep unsupported or ambiguous evidence unresolved.
 
+Verify Product Scan through the assessment path actually dispatched by its UI; a passing full-text assessment is not proof of front-label/by-name grade restoration.
+
+**Why:** The founder's fresh scan still had no grade through the by-name path after a different live text-input path passed.
+
+**How to apply:** Identify the real request and its grade-suppression flags before claiming restoration or asking the founder to scan again. Treat working alternative selection separately from evidence for the original product.
+
 ## Shopping product actions
 
 Shopping List rows containing an already-selected Grocery Coach product must hide

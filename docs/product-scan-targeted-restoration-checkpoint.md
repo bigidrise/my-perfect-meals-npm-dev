@@ -1,5 +1,30 @@
 # Product Scan targeted restoration — Development review
 
+## Follow-up: founder's live by-name grade remains unresolved
+
+The founder's fresh Ragú result reached **By-Name Analysis**, not the full-text
+assessment exercised by the earlier passing live check. Server logs recorded
+three alternatives and `gradeAvailable: false`; alternatives were working.
+
+The original-product lookup did not establish evidence for the named Ragú.
+Generation therefore received category-only instructions and the interface
+suppressed the letter. Exact matching also retains accents, so “Ragú” does not
+match “RAGU” under that helper. A separate read-only real-source query established
+that an actual USDA original record exists, including its ingredients and
+nutrition. Existence in the source does not mean the present by-name flow supplied
+that record to the assessment.
+
+An experimental correction did **not** pass live verification consistently and
+also disturbed alternative retrieval in that isolated test. All application and
+test changes from that unfinished attempt were removed. Application source was
+restored exactly to its pre-attempt state; 68 focused regressions then passed.
+That is a cleanup check, not proof that the live grade now works.
+
+**Current status: the by-name grade is not fixed.** The earlier text-path B and
+three choices do not establish restoration of the founder's actual workflow.
+No further live scan by the founder is needed just to rediscover this known
+failure. No Production or publication change was made.
+
 ## Status and approval boundary
 
 Targeted implementation is ready for founder live Development review, not an
