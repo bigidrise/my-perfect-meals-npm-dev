@@ -72,6 +72,20 @@ or comparison purpose. Grades do not override allergy, dietary or clinical
 restrictions, and missing evidence must not become invented measurements or
 unverified recommendations.
 
+Product Scan may explain evidence-supported comparisons or mandatory dietary
+substitutions inside Product Details; its primary cards keep the approved actual
+protein/carbohydrate summaries. This is not permission to restore comparative
+ranking or legacy assessment panels in generic grocery discovery.
+
+**Why:** The founder authorized a Product-Scan-only correction and explicitly
+required preserving the other grocery workflows. Culinary examples illustrate
+open-ended reasoning, not a fixed substitution list.
+
+**How to apply:** Treat semantic category suggestions as retrieval hints only.
+Keep real catalog verification and the complete current profile authoritative.
+When a captured package supports nutrition comparisons, use its measurements,
+not a randomly selected catalog peer or model recollection.
+
 ## Shopping product actions
 
 Shopping List rows containing an already-selected Grocery Coach product must hide

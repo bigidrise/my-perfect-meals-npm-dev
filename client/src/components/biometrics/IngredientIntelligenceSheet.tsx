@@ -784,7 +784,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
     try {
       const data = await apiRequest('/api/biometrics/ingredient-scan-by-name', {
         method: 'POST',
-        body: JSON.stringify({ productName: result.productName }),
+        body: JSON.stringify({ productName: result.productName, ...(!catalogDiscoveryOnly ? { productScan: true } : {}) }),
         headers: { 'Content-Type': 'application/json' },
       }) as { ok: boolean; result: IngredientScanResult };
       if (data.ok && data.result) {
@@ -981,6 +981,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                       <div className={`text-6xl font-black leading-none ${grade.color}`}>{activeResult.alignmentGrade}</div>
                       <div>
                         <p className={`font-bold text-base ${grade.color}`}>{t(grade.descKey)}</p>
+                        <p className="mt-1 text-xs text-white/80">{t("productScanNutritionGradeNotice")}</p>
                         {(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason?.trim() &&
                           <p className="text-xs text-white/55 mt-0.5 leading-snug">
                             <IngredientAnalysisText text={(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason!} />
@@ -1028,6 +1029,12 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   {recommendationHeader}
 
                   {/* Better Product Options — always shown immediately after verdict */}
+                  {!catalogDiscoveryOnly && activeResult.productScanAlternativeOutcome &&
+                    activeResult.productScanAlternativeOutcome !== "available" && (
+                    <p role="status" className="text-sm text-white/80" data-testid="product-scan-alternative-status">
+                      {t(`productScanAlternatives.${activeResult.productScanAlternativeOutcome}`)}
+                    </p>
+                  )}
                   <BetterAlternativesSection
                     alternatives={activeResult.betterAlternatives ?? []}
                     query={activeResult.productName}

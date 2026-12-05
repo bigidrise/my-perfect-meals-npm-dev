@@ -1895,3 +1895,17 @@ mtime_ms = 1796414746446
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/121bd722-4d6b-4525-88f3-1fa52bcc89a1/4eae37d2-cc6a-431e-adfd-5ff576ddf6e9"
 storage_version_token = "1796414760049571"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "kWgsQSNw7UIPGscaUEdJY"
+uri = "file://docs/product-scan-development-checkpoint.md"
+type = "text"
+title = "Product Scan Development checkpoint"
+description = "Implementation, affected files, tests, baseline failures and required live-scan review. No Production changes."
+logical_id = "5563230f-5402-4ac2-b838-ba588805772f"
+content_hash = "sha256:6f88e5c329de589d98c3d1163803d67e3b55aadc018d21f77c6316f379402218"
+size = 11844
+mtime_ms = 1796447228230
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/5563230f-5402-4ac2-b838-ba588805772f/cd5b778e-ae4d-4d61-aaa7-34e0451d6ec6"
+storage_version_token = "1796447249733108"
+content_type = "text/markdown"

@@ -39,7 +39,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
     return catalog;
   };
   const isCatalogEvidence = (text: string) =>
-    /^(Catalog ingredient declaration|Catalog ingredients|Catalog nutrition) \(/.test(text);
+    /^(?:(Catalog ingredient declaration|Catalog ingredients|Catalog nutrition) \(|Product Scan rationale:)/.test(text);
   const evidence = whyBetter.filter(isCatalogEvidence);
   const reasons = whyBetter.filter(text => !isCatalogEvidence(text) &&
     text !== "An exact catalog product with ingredient and nutrition information is available for comparison.");

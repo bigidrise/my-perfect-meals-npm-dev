@@ -1,4 +1,11 @@
 {
+  "productScanNutritionGradeNotice": "A nutrition grade is not allergy, dietary or medical safety clearance.",
+  "productScanAlternatives": {
+    "no_appropriate_alternatives": "No appropriate alternatives passed the required profile and evidence checks among the products reviewed. This does not make a conflicting scanned product suitable.",
+    "no_improvement": "No meaningful improvement was established among the products checked. This is not safety clearance for the scanned product.",
+    "insufficient_evidence": "There is not enough comparable nutrition evidence to establish a better option. Check the scanned product’s full Nutrition Facts and ingredient labels.",
+    "unavailable": "Alternative-product research could not be completed. Please try again; this does not mean the scanned product is suitable."
+  },
   "groceryDiscoveryEmpty": "No product options are available for this search. Your ingredient and saved choice are unchanged.",
   "restaurantOrdering": {
     "instruction01": "Ask if the restaurant is kosher-certified or uses kosher-certified ingredients",

@@ -4,6 +4,7 @@ import { apiUrl } from './resolveApiBase';
 import { getAuthHeaders } from './auth';
 
 export type ScoreVerdict = 'thumbsUp' | 'thumbsDown' | 'neutral';
+type ScanAlternativeOutcome = "available" | "no_improvement" | "insufficient_evidence" | "no_appropriate_alternatives" | "unavailable";
 
 export interface ScoreCard {
   verdict: ScoreVerdict;
@@ -42,6 +43,7 @@ export interface BetterAlternative {
 }
 
 export interface IngredientScanResult {
+  productScanAlternativeOutcome?: ScanAlternativeOutcome;
   categoryGuidance?: boolean;
   commercialProductNames?: string[];
   alignmentGrade: 'A' | 'B' | 'C' | 'D';

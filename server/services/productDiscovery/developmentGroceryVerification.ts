@@ -8,6 +8,8 @@ import { catalogSearchVocabulary } from "./practicalProductSelection";
 import type { DevelopmentProductMatch } from "./findProductDevelopment";
 import { educationalScanCards } from "./productScanAssessment";
 import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
+import { parseProductScanResearch } from "../../../shared/productScanResearch";
+import { sufficientScannedNutrition } from "./productScanResearch";
 
 /** Search intent only. Never rename/verify the commercial scanned identity. */
 export function scannedAlternativeCategory(name: string) {
@@ -45,6 +47,7 @@ export async function verifiedGroceryCatalog(
   userId: string, query: string, lookup?: Lookup, scanIdentity?: { name: string; productKey?: string },
   previousProductKeys?: readonly string[],
   shoppingIngredient?: ShoppingIngredientRequest,
+  scanDiscovery?: import("./productScanResearch").ProductScanDiscovery,
 ) {
   const find = lookup ?? (await import("./catalogShoppingOptionsDevelopment")).catalogShoppingOptionsDevelopment;
   const ingredient = shoppingIngredient
@@ -54,6 +57,7 @@ export async function verifiedGroceryCatalog(
     throw new Error("Preserve the original shopping ingredient in the lookup.");
   }
   const options = {
+    ...(scanDiscovery ? { scanDiscovery } : {}),
     ...(scanIdentity ? { scanIdentity } : {}),
     ...(previousProductKeys?.length ? { previousProductKeys } : {}),
   };
@@ -73,6 +77,7 @@ export async function verifiedGroceryCatalog(
       // The shared renderer collapses the original evidence under Product Details.
       // A declaration is not a comparative advantage.
       whyBetter: [
+        ...(product.scanRationale ?? []).map(reason => `Product Scan rationale: ${reason}`),
         ...(product.ingredients ? [`Catalog ingredient declaration (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
         ...product.nutrition.map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),
       ],
@@ -125,13 +130,19 @@ export async function verifyDevelopmentScanResult(
 ): Promise<IngredientScanResult> {
   let alternatives: BetterAlternative[] = [];
   let catalogLookupOutcome: IngredientScanResult["catalogLookupOutcome"];
+  const research = parseProductScanResearch(result.productScanResearch);
+  const isProductScan = !shoppingIngredient && result.analysisMethod !== "by_name";
+  const scanDiscovery = !shoppingIngredient && research
+    ? { research, reference: result.scannedNutritionReference } : undefined;
   let compatible = false;
   const hasGeneratedGrade = !result.fallbackUsed && !result.gradeUnavailable &&
     ["A", "B", "C", "D"].includes(result.alignmentGrade);
   let nutritionGradeSupported = hasGeneratedGrade && result.analysisMethod !== "by_name" &&
     !result.ocrConfidenceLow && !result.isFrontLabel && !result.productNameMissing &&
-    !!result.productName.trim() && result.extractedIngredients.length > 0;
+    !!result.productName.trim() && result.extractedIngredients.length > 0 &&
+    sufficientScannedNutrition(result.scannedNutritionReference);
   let conflict = result.verdictLevel === "skip";
+  let conflictDescription = conflict ? result.verdict : "";
   let currentProfileChecked = false;
   let notice = "Product details could not be verified. Compatibility is unknown.";
   try {
@@ -140,15 +151,17 @@ export async function verifyDevelopmentScanResult(
       notice = "Your current food profile could not be confirmed. Compatibility is unknown.";
     } else {
       const { scanGeneratedOutput } = await import("../protocolEnvelope");
-      conflict ||= !scanGeneratedOutput({
+      const originalCheck = scanGeneratedOutput({
         name: result.productName, ingredients: result.extractedIngredients,
-      }, envelope, { generatorName: "grocery_product_advisor" }).passed;
+      }, envelope, { generatorName: "grocery_product_advisor" });
+      conflict ||= !originalCheck.passed;
+      if (!originalCheck.passed) conflictDescription = originalCheck.message.replace(/^This meal\b/, "This product");
       currentProfileChecked = true;
       // One bounded lookup, not separate brand and alternative searches. Exact
       // scan matches are retained separately before selecting other-brand cards.
       // Preserve the member's original category request rather than
       // broadening it through an AI-generated product name.
-      const catalogQuery = shoppingIngredient
+      const catalogQuery = scanDiscovery ? scanDiscovery.research.category : shoppingIngredient
         ? shoppingIngredient.originalName.trim()
         : result.analysisMethod === "by_name" &&
           result.categoryGuidance === true && originalQuery?.trim()
@@ -158,7 +171,7 @@ export async function verifyDevelopmentScanResult(
         shoppingIngredient || result.categoryGuidance
           ? undefined
           : { name: result.productName, productKey: result.nutritionEvidenceProductKey },
-        previousProductKeys, shoppingIngredient);
+        previousProductKeys, shoppingIngredient, scanDiscovery);
       alternatives = catalog.alternatives;
       catalogLookupOutcome = catalog.lookupOutcome;
       const primaryProducts = [...catalog.products, ...(catalog.scannedProduct ? [catalog.scannedProduct] : [])];
@@ -192,7 +205,7 @@ export async function verifyDevelopmentScanResult(
     }
     // No raw model alternatives survive a failed verification request.
     alternatives = [];
-    catalogLookupOutcome = undefined;
+    catalogLookupOutcome = isProductScan || scanDiscovery ? "provider_unavailable" : undefined;
     compatible = false;
     // Without current subject authority, even a past nutrition assessment is not current guidance.
     if (!currentProfileChecked ||
@@ -203,13 +216,28 @@ export async function verifyDevelopmentScanResult(
   if (result.fallbackUsed && alternatives.length && !conflict) {
     notice = "Personalized analysis is unavailable. Catalog product checks are not a nutritional grade.";
   }
+  nutritionGradeSupported &&= currentProfileChecked;
   const keepCategoryGuidance = result.categoryGuidance === true && !result.fallbackUsed &&
     currentProfileChecked && !conflict;
   const keepNutritionGuidance = nutritionGradeSupported || keepCategoryGuidance;
+  const keepScanAssessment = !!(isProductScan || scanDiscovery) && currentProfileChecked &&
+    !result.fallbackUsed && !result.ocrConfidenceLow && !result.isFrontLabel &&
+    !result.productNameMissing && !!result.productName.trim() && result.extractedIngredients.length > 0;
   const cards = educationalScanCards(result, currentProfileChecked ? envelope : null, conflict,
-    currentProfileChecked && !result.fallbackUsed && keepNutritionGuidance && !conflict);
+    currentProfileChecked && !result.fallbackUsed && (keepNutritionGuidance || keepScanAssessment) && (!conflict || isProductScan || !!scanDiscovery));
+  if (conflict && (isProductScan || scanDiscovery) && conflictDescription)
+    cards.diet = { verdict: "thumbsDown", reason: conflictDescription };
   return {
     ...result, betterAlternatives: alternatives,
+    ...((isProductScan || scanDiscovery) ? {
+      gradeUnavailable: !nutritionGradeSupported,
+      productScanAlternativeOutcome: alternatives.length ? "available" as const :
+        !currentProfileChecked || ["provider_unavailable", "provider_timeout"].includes(catalogLookupOutcome ?? "")
+          ? "unavailable" as const
+          : ["profile_excluded", "verification_failed"].includes(catalogLookupOutcome ?? "")
+            ? "no_appropriate_alternatives" as const
+            : !sufficientScannedNutrition(result.scannedNutritionReference) ? "insufficient_evidence" as const : "no_improvement" as const,
+    } : {}),
     commercialProductNames: [...new Set([
       ...alternatives.map(alt => alt.category),
       ...(!result.categoryGuidance &&
@@ -221,16 +249,16 @@ export async function verifyDevelopmentScanResult(
     catalogLookupOutcome: currentProfileChecked && !conflict
       ? catalogLookupOutcome : undefined,
     ...(result.fallbackUsed || !compatible || conflict ? {
-      gradeUnavailable: !nutritionGradeSupported || conflict,
+      gradeUnavailable: !nutritionGradeSupported || (conflict && !isProductScan && !scanDiscovery),
       ocrConfidenceLow: result.analysisMethod === "by_name" && alternatives.length
         ? false : result.ocrConfidenceLow,
       verdictLevel: conflict ? "skip" as const : "caution" as const,
-      verdict: conflict ? "Available information shows a conflict with your food requirements."
+      verdict: conflict ? ((isProductScan || scanDiscovery) && conflictDescription) || "Available information shows a conflict with your food requirements."
         : keepCategoryGuidance ? "Personalized category guidance; individual package compatibility still needs verification."
         : notice,
-      overallSummary: conflict ? "This product conflicts with your food requirements."
-        : keepNutritionGuidance ? result.overallSummary : notice,
-      ...(!conflict && keepNutritionGuidance ? {
+      overallSummary: conflict && !nutritionGradeSupported && !keepScanAssessment ? "This product conflicts with your food requirements."
+        : keepNutritionGuidance || keepScanAssessment ? result.overallSummary : notice,
+      ...(keepNutritionGuidance || keepScanAssessment ? {
         // Preserve useful category education, not package-compatibility badges.
         scoreCards: cards,
         betterFor: [],

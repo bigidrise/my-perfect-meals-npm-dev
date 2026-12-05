@@ -1,4 +1,11 @@
 {
+  "productScanNutritionGradeNotice": "Una calificación nutricional no confirma la seguridad frente a alergias ni la idoneidad dietética o médica.",
+  "productScanAlternatives": {
+    "no_appropriate_alternatives": "Ninguna alternativa apropiada superó las verificaciones necesarias de tu perfil y de la información disponible entre los productos revisados. Esto no hace adecuado un producto escaneado que entra en conflicto con tus requisitos.",
+    "no_improvement": "No se pudo demostrar una mejora significativa entre los productos revisados. Esto no confirma que el producto escaneado sea seguro para ti.",
+    "insufficient_evidence": "No hay suficiente información nutricional comparable para establecer una opción mejor. Revisa las etiquetas completas de información nutricional e ingredientes del producto escaneado.",
+    "unavailable": "No se pudo completar la búsqueda de productos alternativos. Inténtalo de nuevo; esto no significa que el producto escaneado sea adecuado para ti."
+  },
   "groceryDiscoveryEmpty": "No hay opciones de productos disponibles para esta búsqueda. Tu ingrediente y tu selección guardada no han cambiado.",
   "restaurantOrdering": {
     "instruction01": "Pregunta si el restaurante tiene certificación kosher o utiliza ingredientes certificados como kosher",

@@ -18,6 +18,21 @@ import { loadUserProtocolEnvelope, scanGeneratedOutput } from "../services/proto
 import { catalogShoppingOptionsDevelopment } from "../services/productDiscovery/catalogShoppingOptionsDevelopment";
 import { shoppingCatalogPreservesIntent } from "../services/productDiscovery/shoppingCatalogIntent";
 import { exactNutritionalProduct, nutritionalEvidenceFingerprint, verifyDevelopmentScanResult, verifiedGroceryCatalog } from "../services/productDiscovery/developmentGroceryVerification";
+import { scannedNutritionReference } from "../services/productDiscovery/productScanResearch";
+
+// A readable ingredient list alone cannot support a nutritional grade.
+const capturedLabelNutrition = () => {
+  const rows = [
+    { nutrient: "calories", value: 100, unit: "kcal", text: "Calories 100kcal" },
+    { nutrient: "protein", value: 0, unit: "g", text: "Protein 0g" },
+    { nutrient: "carbs", value: 3, unit: "g", text: "Carbohydrates 3g" },
+    { nutrient: "fat", value: 10, unit: "g", text: "Fat 10g" },
+    { nutrient: "sodium", value: 100, unit: "mg", text: "Sodium 100mg" },
+  ];
+  return scannedNutritionReference("Example Salad Dressing", ["Oil", "vinegar", "salt"], {
+    text: `Per 100g\n${rows.map(row => row.text).join("\n")}`, basis: "per_100g", rows,
+  }, "high", new Date().toISOString());
+};
 
 const envelope = {
   userId: "synthetic-c2", dietaryIdentity: [], allergies: [], medicalHardLimits: [],
@@ -106,6 +121,7 @@ test.each(["by_label", "full_product_advisor"] as const)(
   "%s keeps supported nutritional assessment separate from missing catalog approval", async method => {
     const result = await verifyDevelopmentScanResult("synthetic-c2", analysis({
       analysisMethod: method, extractedIngredients: ["Oil", "Vinegar"],
+      scannedNutritionReference: capturedLabelNutrition(),
     }), envelope as any, lookup);
     expect(result.alignmentGrade).toBe("B");
     expect(result.gradeUnavailable).toBe(false);
@@ -114,7 +130,8 @@ test.each(["by_label", "full_product_advisor"] as const)(
 );
 
 test("catalog outage does not erase readable label evidence, but unavailable authority does", async () => {
-  const input = analysis({ analysisMethod: "by_label", extractedIngredients: ["Oil", "Vinegar"] });
+  const input = analysis({ analysisMethod: "by_label", extractedIngredients: ["Oil", "Vinegar"],
+    scannedNutritionReference: capturedLabelNutrition() });
   const outage = await verifyDevelopmentScanResult("synthetic-c2", input, envelope as any, async () => { throw new Error("offline"); });
   expect(outage.gradeUnavailable).toBe(false);
   expect(outage.betterAlternatives).toEqual([]);

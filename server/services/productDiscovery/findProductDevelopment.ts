@@ -27,6 +27,7 @@ import { canonicalGtin } from "./productEvidenceAdapters";
 import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
 
 import { assessProductDietaryGuidance } from "./productDietaryGuidance";
+import { authorizedScanSubstitutions, buildProductScanBenefits, productScanSearchIntent, type ProductScanDiscovery } from "./productScanResearch";
 import type { ProductDietaryGuidance } from "../../../shared/productDietaryGuidance";
 
 export interface DevelopmentProductMatch {
@@ -64,6 +65,7 @@ export interface DevelopmentProductMatch {
   variant?: string;
   packageSize?: string;
   shoppingReference?: ShoppingProductReference;
+  scanRationale?: readonly string[];
 }
 
 export class ProductSubjectContextUnavailableError extends Error {
@@ -341,6 +343,8 @@ export async function findProductDevelopment(
   userId: string,
   query: string,
   options: {
+    /** Server-generated culinary hints and captured-label reference; never client evidence. */
+    scanDiscovery?: ProductScanDiscovery;
     sources?: ProductSubjectSources;
     adapter?: ProductEvidenceAdapter;
     fallbackAdapter?: ProductEvidenceAdapter;
@@ -410,7 +414,17 @@ export async function findProductDevelopment(
   if (initial.status !== "resolved") {
     throw new ProductSubjectContextUnavailableError();
   }
+  // A model cannot manufacture the need for an allergy/diet substitution.
+  // Culinary hints only broaden categories after the existing authoritative
+  // positive-ingredient scanner establishes a conflict with this subject.
+  const scanResearch = options.scanDiscovery ? {
+    ...options.scanDiscovery.research,
+    alternatives: options.scanDiscovery.reference && knownIngredientConflict(options.scanDiscovery.reference, initial)
+      ? options.scanDiscovery.research.alternatives
+      : options.scanDiscovery.research.alternatives.filter(option => !option.substitutionFor.trim()),
+  } : undefined;
   const makeIntent = (subject: ProductSubjectSnapshot) => {
+    if (scanResearch) return productScanSearchIntent(scanResearch, subject);
     const original = buildIntent(food, subject);
     // Broaden retrieval wording only, never the original ingredient identity.
     if (options.catalogFirstShopping && shoppingIngredient &&
@@ -450,6 +464,9 @@ export async function findProductDevelopment(
         broadenRetrieval: catalogFirstShopping && !options.recommendationLeads,
       }),
     ];
+  // Scan substitutions may span several categories. Reserve the bounded
+  // request budget for exact USDA records before a rate-limited OFF provider.
+  if (options.scanDiscovery && !options.adapter) adapters.reverse();
   const transports = options.recommendationLeads || catalogFirstShopping
     ? adapters.map(adapter => shoppingEvidenceAdapter(adapter, options.onStageTiming, catalogFirstShopping ? 8 : 3)) : [];
   const excludedRecommendationLeads = new Set<string>();
@@ -468,15 +485,15 @@ export async function findProductDevelopment(
     useCurrentEvaluationTime: true,
     // Explore beyond the first same-brand variants; keep source requests bounded.
     maxCandidates: options.recommendationLeads ? 18 : 40, maxPages: 6,
-    targetCount: options.recommendationLeads ? 3 : 9,
+    targetCount: options.scanDiscovery ? 40 : options.recommendationLeads ? 3 : 9,
     maxEvaluatedCandidates: options.recommendationLeads ? 18 : 24,
     previousProductKeys: options.previousProductKeys,
     acceptCandidate: practicalSelectionEnabled() && !options.recommendationLeads
       ? candidate => !catalogDeclarationContradictsFood(candidate) &&
-        (!catalogFirstShopping || (options.recommendationLeads ? intent : buildIntent(food, initial)).searchCategories.some(category =>
+        (!catalogFirstShopping || (options.scanDiscovery || options.recommendationLeads ? intent : buildIntent(food, initial)).searchCategories.some(category =>
           shoppingCatalogPreservesIntent(category.category, candidate.identity)))
       : catalogFirstShopping
-      ? candidate => (options.recommendationLeads ? intent : buildIntent(food, initial)).searchCategories.some(category =>
+      ? candidate => (options.scanDiscovery || options.recommendationLeads ? intent : buildIntent(food, initial)).searchCategories.some(category =>
         shoppingCatalogPreservesIntent(category.category, candidate.identity))
       : options.recommendationLeads
       ? candidate => options.recommendationLeads!.some(lead => shoppingRecommendationMatches(lead, candidate))
@@ -559,10 +576,23 @@ export async function findProductDevelopment(
   // A rejected scan still identifies what NOT to recommend. Its facts/verdict
   // must not return as a usable primary product or a cross-provider alternative.
   const scanned = identifiedScan?.decision.status !== "rejected" ? identifiedScan : undefined;
+  const scanReference = options.scanDiscovery?.reference ?? scanned?.candidate;
+  const scanBenefits = (candidate: ProductCandidate) => options.scanDiscovery
+    ? buildProductScanBenefits(candidate, scanReference, options.scanDiscovery.research, evaluated.subject!)
+    : [];
+  const scanSubstitutions = scanResearch
+    ? authorizedScanSubstitutions(scanResearch, evaluated.subject!) : [];
   const scanGtin = identifiedScan?.candidate.identity.barcode ? canonicalGtin(identifiedScan.candidate.identity.barcode) : null;
   if (options.scanIdentity) presentationCandidates = presentationCandidates.filter(({ candidate }) =>
     !scanMatches(candidate) && !(scanGtin && candidate.identity.barcode &&
       canonicalGtin(candidate.identity.barcode) === scanGtin));
+  if (options.scanDiscovery) {
+    // An acceptable original does not end research. Only a demonstrated
+    // improvement or an independently checked mandatory-substitution lead is
+    // an alternative, never an arbitrary peer to fill a third result slot.
+    presentationCandidates = presentationCandidates.filter(({ candidate }) =>
+      scanSubstitutions.length > 0 || scanBenefits(candidate).length > 0);
+  }
   // A hidden record must never consume one of the three visible result slots.
   if (shoppingIngredient) presentationCandidates = presentationCandidates.filter(({ candidate, decision }) => {
     const selection = shoppingSelectionBridge(candidate, decision, evaluated.subject!, evaluated.unresolved, shoppingIngredient);
@@ -612,7 +642,14 @@ export async function findProductDevelopment(
     return {
       productKey: candidate.identity.key,
       category: candidate.identity.category,
-      nutritionalBenefits: [],
+      nutritionalBenefits: options.scanDiscovery ? scanBenefits(candidate) : [],
+      ...(options.scanDiscovery ? { scanRationale: [
+        ...(scanSubstitutions.length ? [
+          `Functional alternative to review for your ${[...new Set(scanSubstitutions.map(option => option.substitutionFor))].join(", ")} requirement. Check the current ingredients, allergen and cross-contact statements; this is not safety clearance.`,
+        ] : []),
+        ...scanBenefits(candidate).map(benefit =>
+          `${benefit.direction === "lower" ? "Lower" : "Higher"} ${benefit.nutrient.replace(/_/g, " ")} than the scanned product, relevant to ${benefit.priority.origins?.map(origin => origin.label).join(", ") || benefit.priority.guidance}.`),
+      ] } : {}),
       // Individual verified measurements remain available without comparisons.
       nutritionalObservations: buildProductNutritionalObservations(candidate, evaluated.subject!),
       dietaryGuidance: evaluated.subject!.status === "resolved"

@@ -32,6 +32,26 @@ const fixture = (extra: Partial<IngredientScanResult> = {}): IngredientScanResul
 });
 afterEach(cleanup);
 beforeEach(async () => { await i18n.changeLanguage("en"); });
+test.each(["en", "es"])("Product Scan shows translated research feedback and keeps a favorable grade separate from a restriction in %s", async language => {
+  await i18n.changeLanguage(language);
+  const { rerender } = render(<IngredientIntelligenceSheet open embedded result={fixture({
+    analysisMethod: "by_label", verdictLevel: "skip", verdict: "Contains milk: conflicts with your milk allergy.",
+    productScanAlternativeOutcome: "insufficient_evidence",
+  })} onClose={() => {}} />);
+  expect(screen.getByText("A")).toBeTruthy();
+  expect(screen.getByText("Contains milk: conflicts with your milk allergy.")).toBeTruthy();
+  expect(screen.getByText(language === "es"
+    ? "Una calificación nutricional no confirma la seguridad frente a alergias ni la idoneidad dietética o médica."
+    : "A nutrition grade is not allergy, dietary or medical safety clearance.")).toBeTruthy();
+  expect(screen.getByTestId("product-scan-alternative-status").textContent).toMatch(language === "es"
+    ? /suficiente información nutricional/ : /enough comparable nutrition evidence/);
+  rerender(<IngredientIntelligenceSheet open embedded hideCategoryAssessment result={fixture({
+    productScanAlternativeOutcome: "insufficient_evidence",
+  })} onClose={() => {}} />);
+  expect(screen.queryByTestId("product-scan-alternative-status")).toBeNull();
+  expect(screen.queryByText("A")).toBeNull();
+  expect(screen.queryByText(/\bKids$/)).toBeNull();
+});
 test.each(["A", "B", "C", "D"] as const)("shows the original %s banner and four cards without expanding details", grade => {
   const { container } = render(<IngredientIntelligenceSheet open embedded result={fixture({ alignmentGrade: grade })} onClose={() => {}} />);
   expect(screen.getByText(grade)).toBeTruthy();
@@ -41,6 +61,16 @@ test.each(["A", "B", "C", "D"] as const)("shows the original %s banner and four 
   expect(screen.getByText(/\bYour Goal$/)).toBeTruthy();
   expect(screen.getByText("Check the current label for allergens.")).toBeTruthy();
   expect(container.querySelector("#ingredient-analysis-details")).toBeNull();
+});
+test("scan-specific substitution rationale stays inside Product Details, not the simple nutrient summary", () => {
+  const rationale = "Product Scan rationale: Functional alternative to review for your milk requirement; not safety clearance.";
+  render(<IngredientIntelligenceSheet open embedded result={fixture({
+    betterAlternatives: [{ category: "Oat Milk", whyBetter: [rationale,
+      "Catalog nutrition (usda_branded): Protein: 3.3 g per 100ml",
+      "Catalog nutrition (usda_branded): Carbohydrate, by difference: 5 g per 100ml"],
+      targetCriteria: "Check the current label." }],
+  })} onClose={() => {}} />);
+  expect(screen.getByText(rationale).closest("details")).toBeTruthy();
 });
 test.each([
   ["buy", "Chef says: Go for it!"], ["caution", "Chef says: Just a heads up..."],

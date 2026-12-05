@@ -848,7 +848,7 @@ router.post('/ingredient-scan-by-name', requireAuth, requireActiveAccess, async 
           findNewOptions: true,
           previousProductKeys: boundedPreviousProductKeys(req.body.previousProductKeys),
         })
-      : await analyzeProductByName(productName.trim(), String(userId));
+      : await analyzeProductByName(productName.trim(), String(userId), { productScan: req.body.productScan === true });
     return res.json({ ok: true, result });
   } catch (error: any) {
     console.error('Ingredient by-name scan error:', error);
