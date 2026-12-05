@@ -860,7 +860,11 @@ router.post('/ingredient-scan-by-name', requireAuth, requireActiveAccess, async 
 // Called when the user has scanned the label AND identified the product name.
 router.post('/ingredient-scan-full', requireAuth, requireActiveAccess, async (req, res) => {
   try {
-    const { productName, ingredients } = req.body;
+    const { productName, ingredients, nutritionLabelText } = req.body;
+    if (nutritionLabelText !== undefined &&
+        (typeof nutritionLabelText !== "string" || nutritionLabelText.length > 12000)) {
+      return res.status(400).json({ ok: false, error: 'nutritionLabelText must be label text up to 12000 characters' });
+    }
     if (!productName || typeof productName !== 'string' || !productName.trim()) {
       return res.status(400).json({ ok: false, error: 'productName is required' });
     }
@@ -869,7 +873,7 @@ router.post('/ingredient-scan-full', requireAuth, requireActiveAccess, async (re
     }
     const userId = getAuthUserId(req);
     const { analyzeFullProduct } = await import('../services/ingredientScanService');
-    const result = await analyzeFullProduct(productName.trim(), ingredients.trim(), String(userId));
+    const result = await analyzeFullProduct(productName.trim(), ingredients.trim(), String(userId), nutritionLabelText ?? "");
     return res.json({ ok: true, result });
   } catch (error: any) {
     console.error('Full Product Advisor error:', error);

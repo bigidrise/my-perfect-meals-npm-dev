@@ -1909,3 +1909,17 @@ mtime_ms = 1796447228230
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/5563230f-5402-4ac2-b838-ba588805772f/cd5b778e-ae4d-4d61-aaa7-34e0451d6ec6"
 storage_version_token = "1796447249733108"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "j-PErSLF3KcmsknIroNNC"
+uri = "file://docs/product-scan-targeted-restoration-checkpoint.md"
+type = "text"
+title = "Product Scan Development checkpoint"
+description = "Historical findings, targeted repairs, real model/catalog result, verification results and remaining camera/iOS review."
+logical_id = "1ff87b5a-2015-4fe1-bb68-727b25e33686"
+content_hash = "sha256:c57599f521a76a30d396c1ec9e35e2410bc34c15578f93f09fc52370e00cfb6c"
+size = 17328
+mtime_ms = 1796450101387
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/1ff87b5a-2015-4fe1-bb68-727b25e33686/9e46a7be-fe0a-4399-b356-14e394b814b3"
+storage_version_token = "1796450110351171"
+content_type = "text/markdown"

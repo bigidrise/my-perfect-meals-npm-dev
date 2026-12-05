@@ -43,6 +43,8 @@ export interface BetterAlternative {
 }
 
 export interface IngredientScanResult {
+  productScanGradeEvidence?: import("../../../shared/productScanResearch").ProductScanGradeEvidence;
+  productScanSearchReport?: import("../../../shared/productScanResearch").ProductScanSearchReport;
   productScanAlternativeOutcome?: ScanAlternativeOutcome;
   categoryGuidance?: boolean;
   commercialProductNames?: string[];

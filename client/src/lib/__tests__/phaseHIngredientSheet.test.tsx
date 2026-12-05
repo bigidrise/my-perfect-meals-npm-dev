@@ -148,6 +148,30 @@ test("default Product Scan presentation remains unchanged", () => {
   expect(container.querySelector("[aria-controls=ingredient-analysis-details]")).not.toBeNull();
 });
 
+test.each(["en", "es"])("scan shortfalls explain actual research paths without changing discovery screens in %s", async language => {
+  await i18n.changeLanguage(language);
+  const result = fixture({
+    productScanGradeEvidence: { basis: "ingredients", nutrients: [], ingredients: ["Tomatoes"],
+      limitations: "Ingredient-profile assessment only; nutrient measurements are unavailable." },
+    productScanSearchReport: { target: 3, returned: 0, stopReason: "provider_unavailable",
+      unattemptedPaths: ["low sodium pasta sauce (usda_branded)"],
+      attempts: [{ category: "pasta sauce", stage: "category", provider: "usda_branded",
+        inspected: 1, evaluated: 0, stopReason: "provider_unavailable", failure: "rate_limited",
+        exclusions: [{ product: "Example Sauce", reason: "culinary_purpose_or_form_mismatch" }] }] },
+  });
+  const { rerender } = render(<IngredientIntelligenceSheet open embedded result={result} onClose={() => {}} />);
+  const report = screen.getByTestId("product-scan-search-report");
+  expect(report.textContent).toContain(i18n.t("productScanSearch.summary", { count: 0 }));
+  expect(report.textContent).toContain(i18n.t("productScanSearch.provider_unavailable"));
+  expect(report.textContent).toContain(i18n.t("productScanSearch.reasons.rate_limited"));
+  expect(report.textContent).toContain(i18n.t("productScanSearch.reasons.culinary_purpose_or_form_mismatch"));
+  expect(report.textContent).toContain("usda_branded");
+  expect(screen.getByText(result.productScanGradeEvidence!.limitations)).toBeTruthy();
+  rerender(<IngredientIntelligenceSheet open embedded hideCategoryAssessment result={result} onClose={() => {}} />);
+  expect(screen.queryByTestId("product-scan-search-report")).toBeNull();
+  expect(screen.queryByText("A")).toBeNull();
+});
+
 test.each(["en", "es"])("Build a Meal preserves catalog options without legacy conflict assessment in %s", async language => {
   await i18n.changeLanguage(language);
   const result = catalogFixture({

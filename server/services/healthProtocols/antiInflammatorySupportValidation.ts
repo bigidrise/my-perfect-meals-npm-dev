@@ -24,3 +24,17 @@ export function optionalAntiInflammatoryViolations(food: Food, active: boolean):
     instructions: Array.isArray(food.instructions) ? [...food.instructions] : food.instructions as string | undefined,
   }).violations;
 }
+
+/** Product assessment needs a typed unknown, not a synthetic ingredient.
+ * Existing meal-generation enforcement above remains unchanged. */
+export function optionalAntiInflammatoryAssessment(food: Food, active: boolean) {
+  if (!active) return { status: "not_applicable" as const, reasons: [] as string[] };
+  const hasIngredients = (food.ingredients ?? []).some(item =>
+    (typeof item === "string" ? item : item.name ?? item.item ?? "").trim());
+  if (!hasIngredients) return {
+    status: "unresolved" as const,
+    reasons: ["Ingredient details are required to review Anti-Inflammatory support; no ingredient conflict was established."],
+  };
+  const reasons = optionalAntiInflammatoryViolations(food, true);
+  return { status: reasons.length ? "conflict" as const : "aligned" as const, reasons };
+}

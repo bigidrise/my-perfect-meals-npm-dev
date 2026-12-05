@@ -1,7 +1,29 @@
 {
+  "productScanSearch": {
+    "reasons": {
+      "culinary_purpose_or_form_mismatch": "Different food category, culinary purpose or preparation form.",
+      "duplicate_candidate": "This product was already reviewed.",
+      "original_scanned_product": "This is the original scanned product, not an alternative.",
+      "insufficient_product_evidence": "There is not enough product evidence to qualify this option.",
+      "rate_limited": "The source temporarily limited requests.",
+      "timeout": "The source did not respond in time.",
+      "unavailable": "The source was unavailable.",
+      "invalid_response": "The source returned unusable information."
+    },
+    "summary": "Why fewer than three options? Returned: {{count}}",
+    "target_reached": "Three appropriate product options were found.",
+    "paths_exhausted": "The supported searches completed without finding more qualifying options.",
+    "budget_exhausted": "The bounded research limit was reached. Some options may remain unreviewed; this was not an exhaustive catalog search.",
+    "per_path_budget": "This search reached its allocated limit so other supported paths could be explored.",
+    "provider_unavailable": "A product source was unavailable. Research could not be completed.",
+    "profile_unavailable": "Your current food profile could not be confirmed.",
+    "attempt": "Records inspected: {{inspected}}. Evaluated: {{evaluated}}.",
+    "failure": "Source failure: {{reason}}",
+    "unattempted": "Paths not completed:"
+  },
   "productScanNutritionGradeNotice": "A nutrition grade is not allergy, dietary or medical safety clearance.",
   "productScanAlternatives": {
-    "no_appropriate_alternatives": "No appropriate alternatives passed the required profile and evidence checks among the products reviewed. This does not make a conflicting scanned product suitable.",
+    "no_appropriate_alternatives": "No appropriate alternatives could be confirmed among the products reviewed. See the search details for missing evidence, exclusions or unfinished research. This does not make a conflicting scanned product suitable.",
     "no_improvement": "No meaningful improvement was established among the products checked. This is not safety clearance for the scanned product.",
     "insufficient_evidence": "There is not enough comparable nutrition evidence to establish a better option. Check the scanned product’s full Nutrition Facts and ingredient labels.",
     "unavailable": "Alternative-product research could not be completed. Please try again; this does not mean the scanned product is suitable."

@@ -94,6 +94,12 @@ Preserve the current Product Scan architecture and improved discovery, dietary i
 
 **How to apply:** Keep scan assessment separate from simplified grocery discovery. Preserve approved protein/carbohydrate cards, safety, English/Spanish parity and the live Development approval checkpoint; no Performance Nutrition reactivation or publication.
 
+Do not make source-backed assessment depend solely on an optional model-generated transcription object when explicit nutrition text is already supplied. Independently validate literal source rows and units; model omissions are not proof that the input lacked evidence. Never infer missing measurements or default a failed assessment to B.
+
+**Why:** A live model returned a grade and real catalog alternatives but omitted auxiliary transcription metadata, causing a supported grade to be hidden.
+
+**How to apply:** Use the existing assessment engine, bind its grade to independently validated available evidence, and distinguish fresh assessments from restored historical results. Keep unsupported or ambiguous evidence unresolved.
+
 ## Shopping product actions
 
 Shopping List rows containing an already-selected Grocery Coach product must hide

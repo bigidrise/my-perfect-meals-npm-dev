@@ -12,7 +12,7 @@ jest.mock("../utils/openaiSafe", () => ({
 import { buildGuestEnvelope } from "../services/protocolEnvelope";
 import { catalogShoppingOptionsDevelopment } from "../services/productDiscovery/catalogShoppingOptionsDevelopment";
 import { verifyDevelopmentScanResult } from "../services/productDiscovery/developmentGroceryVerification";
-import { scannedNutritionReference, sufficientScannedNutrition, productScanSearchIntent, scanComparisonFormMatches } from "../services/productDiscovery/productScanResearch";
+import { scannedNutritionReference, sufficientScannedNutrition, productScanSearchIntent, scanComparisonFormMatches, nutritionPanelFromText } from "../services/productDiscovery/productScanResearch";
 import { parseProductScanResearch, type ProductScanResearch } from "../../shared/productScanResearch";
 import type { SourceProductRecord, ProductEvidenceAdapter } from "../services/productDiscovery/productEvidenceAdapters";
 import type { IngredientScanResult } from "../services/ingredientScanService";
@@ -20,7 +20,7 @@ import { CatalogProviderError } from "../services/productDiscovery/catalogProvid
 import { openai, chatJson } from "../utils/openaiSafe";
 import * as protocolService from "../services/protocolEnvelope";
 import * as catalogService from "../services/productDiscovery/catalogShoppingOptionsDevelopment";
-import { analyzeIngredientContent } from "../services/ingredientScanService";
+import { analyzeIngredientContent, analyzeFullProduct } from "../services/ingredientScanService";
 
 const now = () => new Date().toISOString();
 function sources(extra: Record<string, unknown> = {}) {
@@ -106,7 +106,8 @@ test("dairy milk conflict retains its independent nutrition grade and discovers 
   expect(result.betterAlternatives.map(alt => alt.category).join(" ")).not.toMatch(/Whole milk/i);
   expect(result.betterAlternatives[0].whyBetter.join(" ")).toMatch(/not safety clearance/);
   expect((provider.search as jest.Mock).mock.calls[0][0].searchCategories.map((c: any) => c.category))
-    .toEqual(["oat milk", "soy milk", "almond milk"]);
+    .toEqual(["oat milk"]);
+  expect(result.productScanSearchReport?.returned).toBe(3);
 });
 test("a combined dairy and tree-nut allergy excludes almond milk without padding the results", async () => {
   const { result } = await run(scan("Cow Brand Whole Milk", ["Milk"], milkIntent), milks, { allergies: ["milk", "tree nuts"] });
@@ -142,7 +143,7 @@ test("diabetic added-sugar guidance compares spaghetti sauces across brands", as
     record(2, "Pasta sauce", "Tomatoes, sugar", { added_sugars: 12, carbs: 15, calories: 100 }, "per_100g")],
   { medicalOptimization: ["Diabetes"], conditionGuidanceBlocks: ["Limit added sugar."] });
   expect((provider.search as jest.Mock).mock.calls[0][0].requestedFood).toBe("pasta sauce");
-  expect(result.betterAlternatives).toHaveLength(1);
+  expect(result.betterAlternatives).toHaveLength(2);
   expect(result.betterAlternatives[0].nutritionalBenefits?.[0].nutrient).toBe("added_sugars");
 });
 test("an acceptable A-grade original still receives meaningful, profile-supported alternatives", async () => {
@@ -150,10 +151,10 @@ test("an acceptable A-grade original still receives meaningful, profile-supporte
     [record(1, "Oat milk", "Oats, water", { protein: 6 }), record(2, "Oat milk", "Oats, water", { protein: 3 })],
     { conditionGuidanceBlocks: ["Increase protein."] });
   expect(result.gradeUnavailable).toBe(false);
-  expect(result.betterAlternatives).toHaveLength(1);
+  expect(result.betterAlternatives).toHaveLength(2);
   expect(result.betterAlternatives[0].nutritionalBenefits?.[0].comparison.productName).toBe("Original Brand Oat Milk");
 });
-test("research does not stop at the first nine acceptable but unimproved catalog products", async () => {
+test("comparable choices count toward three without requiring a superior eleventh product", async () => {
   const records = Array.from({ length: 11 }, (_, index) => record(index + 1, "Oat milk", "Oats, water",
     { protein: index === 10 ? 6 : 3 }));
   const paged = { ...adapter(records), search: jest.fn(async (_intent, cursor) => ({
@@ -163,8 +164,8 @@ test("research does not stop at the first nine acceptable but unimproved catalog
   })) };
   const { result } = await run(scan("Original Brand Oat Milk", ["Oats", "water"], research("oat milk", "liquid")),
     records, { conditionGuidanceBlocks: ["Increase protein."] }, paged);
-  expect(result.betterAlternatives).toHaveLength(1);
-  expect(result.betterAlternatives[0].category).toContain("Brand 11");
+  expect(result.betterAlternatives).toHaveLength(3);
+  expect(result.betterAlternatives.every(alt => !alt.nutritionalBenefits?.length)).toBe(true);
 });
 test("unknown and explicitly different preparation states cannot establish a comparison", () => {
   const captured = scan("Canned Black Beans", ["Black beans"], research("canned black beans", "ready_to_eat")).scannedNutritionReference!;
@@ -177,7 +178,8 @@ test("absent numerical evidence never creates a grade or an invented nutritional
   const { result } = await run(scan("Original Brand Oat Milk", ["Oats"], research("oat milk", "liquid"), null),
     [record(1, "Oat milk", "Oats", { protein: 6 })], { conditionGuidanceBlocks: ["Increase protein."] });
   expect(result.gradeUnavailable).toBe(true);
-  expect(result.betterAlternatives).toHaveLength(0);
+  expect(result.betterAlternatives).toHaveLength(1);
+  expect(result.betterAlternatives[0].nutritionalBenefits).toEqual([]);
 });
 test("contradictory label rows suppress both grading and the affected comparison", async () => {
   const evidence = panel();
@@ -188,7 +190,8 @@ test("contradictory label rows suppress both grading and the affected comparison
   const { result } = await run(input, [record(1, "Oat milk", "Oats", { sodium: 1 })],
     { conditionGuidanceBlocks: ["Reduce sodium."] });
   expect(result.gradeUnavailable).toBe(true);
-  expect(result.betterAlternatives).toHaveLength(0);
+  expect(result.betterAlternatives).toHaveLength(1);
+  expect(result.betterAlternatives[0].nutritionalBenefits).toEqual([]);
 });
 test("unanchored measurements and unsupported serving conversions are not nutritional evidence", () => {
   const evidence = panel();
@@ -197,6 +200,27 @@ test("unanchored measurements and unsupported serving conversions are not nutrit
   evidence.serving.text = "One cup";
   expect(sufficientScannedNutrition(scannedNutritionReference("Milk", ["Milk"], evidence, "high", now()))).toBe(false);
   expect(scannedNutritionReference("Milk", ["Milk"], panel(), "low", now())).toBeUndefined();
+});
+
+test("literal English/Spanish text nutrition does not depend on model retranscription", () => {
+  const english = "Protein: 3.33 g per 100g\nTotal lipid (fat): 3.33 g per 100g\nCarbohydrate, by difference: 5 g per 100g\nEnergy: 62 kcal per 100g\nSodium, Na: 44 mg per 100g";
+  const spanish = "Proteína 3,33 g por 100g\nGrasa 3,33 g por 100g\nCarbohidratos 5 g por 100g\nCalorías 62 kcal por 100g\nSodio 44 mg por 100g";
+  for (const text of [english, spanish]) {
+    const reference = scannedNutritionReference("Whole Milk", ["Milk"], nutritionPanelFromText(text), "high", now(), text);
+    expect(sufficientScannedNutrition(reference)).toBe(true);
+  }
+  expect(sufficientScannedNutrition(scannedNutritionReference("Milk", ["Milk"],
+    nutritionPanelFromText(english.replace("62 kcal", "250 kJ")), "high", now()))).toBe(false);
+  expect(nutritionPanelFromText(`${english}\nProtein 4g per 100ml`)).toBeUndefined();
+  expect(nutritionPanelFromText(`${english}\nAs prepared`)).toMatchObject({ preparationState: "as_prepared" });
+});
+
+test("the per-100 basis cannot be mistaken for a nutrient value", () => {
+  const text = "Protein: 3 g per 100g";
+  const reference = scannedNutritionReference("Milk", ["Milk"], {
+    text, basis: "per_100g", rows: [{ nutrient: "protein", value: 100, unit: "g", text }],
+  }, "high", now(), text);
+  expect(reference?.facts.some(fact => fact.kind === "nutrition")).toBe(false);
 });
 test("missing catalog ingredient declarations cannot become safe substitution recommendations", async () => {
   const missing = record(1, "Oat milk", "");
@@ -229,7 +253,7 @@ test("partial catalog availability retains one real alternative without padding 
   expect(result.productScanAlternativeOutcome).toBe("available");
   expect(limited.search).toHaveBeenCalledTimes(1);
 });
-test("hints cannot invent an active allergy or force a substitution for an acceptable food", async () => {
+test("hints cannot invent an active allergy, but comparable dairy-free choices remain valid", async () => {
   const noRestriction = sources();
   const resolved = await import("../services/productDiscovery/subjectAuthority").then(module =>
     module.resolveProductSubjectAuthority({ actorUserId: "synthetic-scan", subjectUserId: "synthetic-scan",
@@ -237,7 +261,226 @@ test("hints cannot invent an active allergy or force a substitution for an accep
   expect(productScanSearchIntent(milkIntent, resolved).searchCategories.map(c => c.category)).toEqual(["milk"]);
   expect(parseProductScanResearch({ ...milkIntent, purpose: "activate protocol" })).toBeUndefined();
   const { result } = await run(scan("Original Brand Oat Milk", ["Water", "oats"], milkIntent), milks, { allergies: ["milk"] });
+  expect(result.betterAlternatives).toHaveLength(3);
+  expect(result.betterAlternatives.map(alt => alt.category).join(" ")).not.toContain("Whole milk");
+});
+
+test("an A-grade product receives three comparable brands with no invented nutritional advantage", async () => {
+  const { result } = await run(scan("Original Brand Oat Milk", ["Oats", "water"], research("oat milk", "liquid")),
+    [1, 2, 3].map(id => record(id, "Oat milk", "Oats, water")));
+  expect(result.gradeUnavailable).toBe(false);
+  expect(result.alignmentGrade).toBe("A");
+  expect(result.betterAlternatives).toHaveLength(3);
+  expect(result.betterAlternatives.every(alt => !alt.nutritionalBenefits?.length)).toBe(true);
+  expect(result.betterAlternatives.every(alt => alt.whyBetter.join(" ").includes("No nutritional superiority"))).toBe(true);
+});
+
+test("progressive paths continue after unsuitable category, brand and optimization candidates", async () => {
+  const intent = { ...milkIntent, searchPaths: [
+    { stage: "nutrition" as const, category: "unsweetened oat milk", substitutionFor: "" },
+    { stage: "substitute" as const, category: "rice beverage", substitutionFor: "milk" },
+  ] };
+  const records = [record(1, "Whole milk", "Milk"), record(2, "Rice beverage", "Water, rice"),
+    record(3, "Rice beverage", "Water, rice"), record(4, "Rice beverage", "Water, rice")];
+  const provider = adapter(records);
+  provider.search = jest.fn(async (intent) => {
+    const selected = intent.searchCategories[0].category === "rice beverage" ? records.slice(1) : records.slice(0, 1);
+    return { references: selected.map(row => ({ source: row.source, sourceRecordId: row.sourceRecordId })), nextCursor: null };
+  });
+  const { result } = await run(scan("Cow Brand Whole Milk", ["Milk"], intent), records, { allergies: ["milk"] }, provider);
+  expect(result.betterAlternatives).toHaveLength(3);
+  expect(result.productScanSearchReport?.attempts.map(attempt => attempt.category))
+    .toEqual(["oat milk", "soy milk", "almond milk", "unsweetened oat milk", "rice beverage"]);
+  expect(result.productScanSearchReport?.attempts[0].exclusions[0].reason).toBe("culinary_purpose_or_form_mismatch");
+});
+
+test("partial results explain exact attempted queries, missing evidence and source exhaustion", async () => {
+  const valid = record(1, "Oat milk", "Oats, water");
+  const missing = record(2, "Oat milk", "");
+  missing.facts = missing.facts.filter(fact => fact.kind !== "ingredients");
+  const { result } = await run(scan("Original Brand Oat Milk", ["Oats"], research("oat milk", "liquid")), [valid, missing]);
+  expect(result.betterAlternatives).toHaveLength(1);
+  expect(result.productScanSearchReport).toMatchObject({ target: 3, returned: 1, stopReason: "paths_exhausted" });
+  expect(result.productScanSearchReport?.attempts[0]).toMatchObject({ category: "oat milk", provider: "usda_branded", inspected: 2 });
+  expect(result.productScanSearchReport?.attempts[0].exclusions.map(item => item.reason).join(" ")).toMatch(/ingredient|evidence/i);
+});
+
+test("progressive search resumes pagination after exploring other supported paths", async () => {
+  const intent = { ...research("oat milk", "liquid"), searchPaths: [
+    { stage: "variant" as const, category: "unsweetened oat milk", substitutionFor: "" },
+    { stage: "nutrition" as const, category: "fortified oat milk", substitutionFor: "" },
+    { stage: "variant" as const, category: "plain oat milk", substitutionFor: "" },
+    { stage: "variant" as const, category: "original oat milk", substitutionFor: "" },
+    { stage: "variant" as const, category: "oat beverage", substitutionFor: "" },
+  ] };
+  const records = Array.from({ length: 9 }, (_, i) => {
+    const row = record(i + 1, "Oat milk", i < 6 ? "" : "Oats, water");
+    if (i < 6) row.facts = row.facts.filter(fact => fact.kind !== "ingredients");
+    return row;
+  });
+  const provider = adapter(records);
+  provider.search = jest.fn(async (query, cursor, limit) => {
+    const offset = Number(cursor ?? 0);
+    const selected = query.searchCategories[0].category === "oat milk" ? records : [];
+    return { references: selected.slice(offset, offset + limit)
+      .map(row => ({ source: row.source, sourceRecordId: row.sourceRecordId })),
+    nextCursor: offset + limit < selected.length ? String(offset + limit) : null };
+  });
+  const { result } = await run(scan("Original Brand Oat Milk", ["Oats"], intent), records, {}, provider);
+  expect(result.betterAlternatives).toHaveLength(3);
+  expect(provider.search).toHaveBeenCalledTimes(7);
+  expect(result.productScanSearchReport?.attempts.at(-1)).toMatchObject({ category: "oat milk", inspected: 3, stopReason: "target_reached" });
+});
+
+test("an original-only catalog result explains why it cannot count as an alternative", async () => {
+  const original = record(1, "Oat milk", "Oats, water");
+  const { result } = await run(scan("Brand 1 Oat milk", ["Oats"], research("oat milk", "liquid")), [original]);
   expect(result.betterAlternatives).toHaveLength(0);
+  expect(result.productScanSearchReport?.attempts[0].exclusions.map(item => item.reason)).toContain("original_scanned_product");
+});
+
+test("a relevant measured nutrient supports a declared limited grade without an arbitrary five-field veto", async () => {
+  const evidence = panel({ sodium: 300 }, "g");
+  evidence.rows = evidence.rows.filter(row => row.nutrient === "sodium");
+  evidence.text = `Serving size 240g\n${evidence.rows[0].text}`;
+  const input = scan("Ragú Pasta Sauce", ["Tomatoes", "salt"], research("pasta sauce", "ready_to_eat"), evidence);
+  input.productScanGradeEvidence = { basis: "nutrition", nutrients: ["sodium"], ingredients: [],
+    limitations: "Limited sodium assessment; other nutrient measurements are unavailable. Not safety clearance." };
+  const { result } = await run(input, [record(1, "Pasta sauce", "Tomatoes", {}, "per_100g")],
+    { medicalOptimization: ["Cardiac"], conditionGuidanceBlocks: ["Reduce sodium."] });
+  expect(result.gradeUnavailable).toBe(false);
+  input.productScanGradeEvidence.nutrients = ["added_sugars"];
+  expect((await run(input, [])).result.gradeUnavailable).toBe(true);
+});
+
+test("ingredient-profile grades cite actual ingredients and explicitly state missing nutrition", async () => {
+  const input = scan("Original Brand Oat Milk", ["Oats", "water"], research("oat milk", "liquid"), null);
+  input.productScanGradeEvidence = { basis: "ingredients", nutrients: [], ingredients: ["Oats"],
+    limitations: "Ingredient-profile assessment only; nutrition measurements are unavailable. Not safety clearance." };
+  expect((await run(input, [])).result.gradeUnavailable).toBe(false);
+  input.productScanGradeEvidence.ingredients = ["Chickpeas"];
+  expect((await run(input, [])).result.gradeUnavailable).toBe(true);
+});
+
+test("Huli Huli missing optional ingredient evidence is unresolved, never a synthetic ingredient conflict", async () => {
+  const input = scan("Huli Huli Chicken", [], research("prepared chicken", "ready_to_eat"), null);
+  input.verdictLevel = "skip";
+  input.verdict = 'This product contains "Anti-Inflammatory ingredient guidance".';
+  const { result } = await run(input, [record(1, "Prepared chicken", "Chicken, ginger", {}, "per_100g")],
+    { personalAntiInflammatorySupport: true });
+  expect(result.gradeUnavailable).toBe(true);
+  expect(result.verdictLevel).toBe("caution");
+  expect(result.verdict).toMatch(/no ingredient conflict was established/i);
+  expect(result.verdict).not.toMatch(/contains.*guidance/i);
+  expect(result.betterAlternatives).toHaveLength(1);
+  expect(result.productScanSearchReport?.attempts).not.toHaveLength(0);
+});
+
+test("established anti-inflammatory ingredient conflicts survive the classification repair", async () => {
+  const input = scan("Huli Huli Chicken", ["Chicken", "soybean oil"], research("prepared chicken", "ready_to_eat"));
+  const { result } = await run(input, [], { personalAntiInflammatorySupport: true });
+  expect(result.verdictLevel).toBe("skip");
+  expect(result.verdict).toMatch(/soybean oil/i);
+  expect(result.verdict).not.toMatch(/contains.*guidance/i);
+});
+
+test("full-product text and photo evidence use the same captured-label grading verifier", async () => {
+  const authority = sources();
+  const envelopeSpy = jest.spyOn(protocolService, "loadUserProtocolEnvelope").mockResolvedValue(authority.envelope);
+  const originalLookup = catalogService.catalogShoppingOptionsDevelopment;
+  const catalogSpy = jest.spyOn(catalogService, "catalogShoppingOptionsDevelopment").mockImplementation((user, ingredient, options) =>
+    originalLookup(user, ingredient, { ...options, sources: authority, adapter: adapter([1, 2, 3].map(id =>
+      record(id, "Oat milk", "Oats, water"))) }));
+  const nutrition = panel();
+  (chatJson as jest.Mock).mockResolvedValue({
+    ...scan("Original Brand Oat Milk", ["Oats", "water"], research("oat milk", "liquid")),
+    nutritionPanel: nutrition,
+    productScanGradeEvidence: { basis: "nutrition", nutrients: ["protein", "carbs"], ingredients: ["Oats"],
+      limitations: "Available label measurements only, not allergy or medical clearance." },
+  });
+  try {
+    const result = await analyzeFullProduct("Original Brand Oat Milk", "Oats, water", "synthetic-scan", nutrition.text);
+    expect(result.gradeUnavailable).toBe(false);
+    expect(result.betterAlternatives).toHaveLength(3);
+    expect(result.scannedNutritionReference?.facts.some(fact => fact.kind === "nutrition")).toBe(true);
+    const unanchored = await analyzeFullProduct("Original Brand Oat Milk", "Oats, water", "synthetic-scan", "");
+    expect(unanchored.gradeUnavailable).toBe(true);
+  } finally { envelopeSpy.mockRestore(); catalogSpy.mockRestore(); }
+});
+
+test.each([
+  { name: "Ragú Pasta Sauce", ingredients: ["Tomatoes", "salt"], category: "pasta sauce", food: "Pasta sauce", declaration: "Tomatoes, olive oil", profile: { medicalOptimization: ["Cardiac"], conditionGuidanceBlocks: ["Reduce sodium."] } },
+  { name: "Huli Huli Chicken", ingredients: ["Chicken", "ginger"], category: "prepared chicken", food: "Prepared chicken", declaration: "Chicken, ginger", profile: { personalAntiInflammatorySupport: true } },
+  { name: "Huli Huli Chicken", ingredients: ["Chicken", "ginger"], category: "prepared chicken", food: "Prepared chicken", declaration: "Chicken, ginger", profile: { personalAntiInflammatorySupport: true }, ingredientProfile: true },
+  { name: "Original Brand Oat Milk", ingredients: ["Oats", "water"], category: "oat milk", food: "Oat milk", declaration: "Oats, water", profile: {} },
+  { name: "Conventional Mozzarella", ingredients: ["Milk", "cultures"], category: "mozzarella cheese", food: "Plant based mozzarella", declaration: "Water, coconut oil, starch", profile: { dietaryIdentity: ["vegan"] }, restriction: "vegan" },
+  { name: "Cow Brand Whole Milk", ingredients: ["Milk"], category: "milk", food: "Oat milk", declaration: "Water, oats", profile: { allergies: ["milk"] }, restriction: "milk" },
+  { name: "Cow Brand Whole Milk", ingredients: ["Milk"], category: "milk", food: "Oat milk", declaration: "Water, oats", profile: { allergies: ["milk", "tree nuts"] }, restriction: "milk" },
+] as const)("photo identification → assessment → sourced alternatives: $name / $profile", async scenario => {
+  const authority = sources(scenario.profile);
+  const originalLookup = catalogService.catalogShoppingOptionsDevelopment;
+  const provider = adapter([1, 2, 3].map(id => record(id, scenario.food, scenario.declaration, {}, "per_100g")));
+  const envelopeSpy = jest.spyOn(protocolService, "loadUserProtocolEnvelope").mockResolvedValue(authority.envelope);
+  const catalogSpy = jest.spyOn(catalogService, "catalogShoppingOptionsDevelopment").mockImplementation((user, ingredient, options) =>
+    originalLookup(user, ingredient, { ...options, sources: authority, adapter: provider }));
+  const intent = research(scenario.category, scenario.category.includes("milk") ? "liquid" : "ready_to_eat",
+    "restriction" in scenario ? [{ category: scenario.food.toLowerCase(), substitutionFor: scenario.restriction }] : []);
+  (openai.chat.completions.create as jest.Mock).mockResolvedValue({ choices: [{ message: { content: JSON.stringify({
+    product_name: scenario.name, ingredients_text: scenario.ingredients.join(", "), confidence: "high",
+    found_ingredients_panel: true, is_front_label: false,
+    nutritionPanel: "ingredientProfile" in scenario ? null : panel({}, "g"),
+  }) } }] });
+  (chatJson as jest.Mock).mockResolvedValue({
+    ...scan(scenario.name, [...scenario.ingredients], intent),
+    ...("ingredientProfile" in scenario ? {
+      alignmentGrade: "B",
+      productScanGradeEvidence: { basis: "ingredients", nutrients: [], ingredients: ["Chicken", "ginger"],
+        limitations: "Ingredient-profile assessment only; nutrient measurements are unavailable. Not safety clearance." },
+    } : {}),
+    betterAlternatives: [{ category: "Invented brand forbidden", whyBetter: [], targetCriteria: "" }],
+  });
+  const beforeCalls = (chatJson as jest.Mock).mock.calls.length;
+  try {
+    const result = await analyzeIngredientContent("synthetic-scan", { imageDataUrl: "data:image/png;base64,c3ludGhldGlj" });
+    expect(result.betterAlternatives).toHaveLength(3);
+    expect(result.betterAlternatives.every(alt => alt.productKey && !alt.category.includes("Invented"))).toBe(true);
+    expect(result.gradeUnavailable).toBe(false);
+    if ("ingredientProfile" in scenario) {
+      expect(result.alignmentGrade).toBe("B");
+      expect(result.scannedNutritionReference?.facts.some(fact => fact.kind === "nutrition")).toBe(false);
+      expect(result.productScanGradeEvidence?.limitations).toMatch(/unavailable/);
+    }
+    expect(result.productScanSearchReport?.returned).toBe(3);
+    expect(provider.search).toHaveBeenCalled();
+    expect((chatJson as jest.Mock).mock.calls.length - beforeCalls).toBe(1);
+  } finally { envelopeSpy.mockRestore(); catalogSpy.mockRestore(); }
+});
+
+test("photo pipeline preserves identified Huli Huli research when ingredient and nutrient panels are missing", async () => {
+  const authority = sources({ personalAntiInflammatorySupport: true });
+  const originalLookup = catalogService.catalogShoppingOptionsDevelopment;
+  const provider = adapter([record(1, "Prepared chicken", "Chicken, ginger", {}, "per_100g")]);
+  const envelopeSpy = jest.spyOn(protocolService, "loadUserProtocolEnvelope").mockResolvedValue(authority.envelope);
+  const catalogSpy = jest.spyOn(catalogService, "catalogShoppingOptionsDevelopment").mockImplementation((user, ingredient, options) =>
+    originalLookup(user, ingredient, { ...options, sources: authority, adapter: provider }));
+  (openai.chat.completions.create as jest.Mock).mockResolvedValue({ choices: [{ message: { content: JSON.stringify({
+    product_name: "Huli Huli Chicken", ingredients_text: "", confidence: "high", found_ingredients_panel: false,
+    is_front_label: false, nutritionPanel: null,
+  }) } }] });
+  (chatJson as jest.Mock).mockResolvedValue({
+    ...scan("Huli Huli Chicken", [], research("prepared chicken", "ready_to_eat"), null),
+    alignmentGrade: "", verdictLevel: "caution", verdict: "Ingredient details are unavailable.",
+  });
+  try {
+    const result = await analyzeIngredientContent("synthetic-scan", { imageDataUrl: "data:image/png;base64,c3ludGhldGlj" });
+    expect(result.productName).toBe("Huli Huli Chicken");
+    expect(result.gradeUnavailable).toBe(true);
+    expect(result.verdictLevel).toBe("caution");
+    expect(result.verdict).not.toMatch(/contains.*guidance/);
+    expect(provider.search).toHaveBeenCalled();
+    expect(result.betterAlternatives).toHaveLength(1);
+    expect(result.productScanSearchReport?.returned).toBe(1);
+  } finally { envelopeSpy.mockRestore(); catalogSpy.mockRestore(); }
 });
 test.each(["production", "development"])("scan correction is available in %s without a preview-only gate", async environment => {
   const previous = process.env.NODE_ENV;

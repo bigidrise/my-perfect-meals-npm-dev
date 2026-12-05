@@ -1,0 +1,287 @@
+# Product Scan targeted restoration — Development review
+
+## Status and approval boundary
+
+Targeted implementation is ready for founder live Development review, not an
+unqualified completion or Production-ready claim. No push, merge, publication,
+deployment, migration, member-record mutation or Production change was performed.
+The current generation engine, providers, product verification, dietary
+intelligence and grocery card design were retained.
+
+Implementation started from the approval received at approximately **05:20 UTC
+on December 5, 2026** (the evening of December 4 in America/Chicago). Final elapsed
+checkpoint was **05:54 UTC**, approximately **34 minutes** later.
+
+## Why refreshing could still show no letter
+
+The shopping page restores the previous account-partitioned analysis from browser
+storage. Refreshing does not rescan, reassess, rewrite or medically revalidate that
+stored result. A fresh assessment is required to exercise the new server path.
+This behavior was inspected in source; the founder's browser storage was not read.
+No saved scans were deleted or silently regenerated.
+
+## Historical source independently verified
+
+All seven supplied references were available locally and were inspected read-only.
+No historical file was restored.
+
+| Reference | Finding |
+| --- | --- |
+| `41a868d068dd0e700e4a8a0e290c59bace20cf78` | Original model-generated A/B/C/D qualitative analysis. Also contained a default B on failed/low-confidence analysis; that unsafe shortcut was not restored. |
+| `823334599f20b2deab2c014dcf26bb4dffa2de7a` | Existing four-card assessment contract. |
+| `aca17d3a631d03b9ebb320d6a8a97b0ed6ea64be` | Original green/lime/amber/rose-red grade styling and Chef verdict presentation. These components already remained in the current interface. |
+| `b26c19f5d190595589139f128bee36f9c9559c24` | Later scan contract included category-level educational alternative suggestions. These were not proof of verified brands or physical-package safety. |
+| `c08d39afd` | Added verification behavior that suppressed grades on original-product incompatibility/conflict and replaced assessment text. |
+| `9cd7c0761` | Introduced a separate supported-grade evidence path, while still suppressing grades on conflicts in that version. |
+| `e3f44a88c` | Removed generic comparative product-benefit presentation. The approved simple nutrient cards were preserved, not reversed. |
+
+## Root causes and targeted repairs
+
+### Grade evidence and presentation
+
+- Kept the existing assessment engine as the grade author. No new deterministic
+  scoring formula, invented grade or automatic B fallback was added.
+- Replaced the universal five-nutrient veto when an explicit, valid limited
+  assessment is grounded in actual source ingredients or cited measured nutrients.
+  The limitation is displayed beside the grade. Missing or contradictory support
+  can still suppress a grade.
+- Preserved Chef verdicts, personalized grade reasons, Kids, Adults, Your Diet and
+  Your Goal assessments. A favorable nutrition grade never overrides restrictions.
+- Connected full-product text nutrition to the same captured-reference validator
+  used by photo assessments. The authenticated existing endpoint can accept
+  optional bounded nutrition-label text.
+- A **real model/provider check found an additional defect**: the model returned a
+  B and three actual brands but omitted the optional nutrition-transcription
+  object, leaving the grade hidden despite available source measurements.
+- Corrected that defect with literal server-side extraction of explicit
+  English/Spanish nutrition rows and printed measurement bases. It does not
+  estimate food nutrition, infer density, convert kJ to kcal, silently choose
+  mixed gram/milliliter bases, or treat a per-100 basis number as a nutrient amount.
+- Strengthened the existing photo response contract to explicitly include its
+  nutrition object for human scans. Companion scanning retains its prior token
+  allowance, prompts and behavior.
+
+### Three appropriate alternatives
+
+- Removed scan-only mandatory numerical-superiority filtering. Appropriate
+  equivalent brands and variants can remain without a fabricated advantage.
+- Added scan-only progressive, model-proposed culinary search paths through the
+  existing discovery adapters. The same assessment call supplies these hints;
+  there is no extra substitution-model call or fixed substitution table.
+- Kept full-profile candidate checks, exact catalog retrieval, original-product
+  exclusion, duplicate handling, review qualifications and product actions.
+- Scheduled supported paths/providers before revisiting pagination, preserving
+  remaining references and source cursors. Research stops after three presentable
+  distinct choices or explicit bounded limits/source exhaustion.
+- Kept bounded research: at most 40 inspected/evaluated candidates and 20 search
+  pages. Ordinary grocery search limits and behavior remain unchanged. Failed
+  staged providers are not repeatedly queried during the same request.
+- Functional hints do not establish compatibility. All other allergies and
+  mandatory restrictions still govern each actual candidate.
+- Added concise reasons for comparable choices without calling them superior;
+  supported numerical comparisons remain tied to the scanned reference and
+  compatible measurement/form evidence. Main cards still show actual protein and
+  carbohydrate amounts; explanations remain in Product Details.
+
+### Anti-Inflammatory classification
+
+- Added a typed optional-support assessment at the product-assessment boundary.
+  Missing ingredient evidence is **unresolved**, not a confirmed prohibited
+  ingredient.
+- Product Scan no longer presents “Anti-Inflammatory ingredient guidance” as an
+  ingredient contained in the food.
+- Independently established allergy, dietary, ingredient and instruction conflicts
+  remain intact. Known positive Anti-Inflammatory ingredient conflicts still
+  receive their actual reason.
+- Existing shared meal-generation enforcement was not changed. Its legacy
+  internal scanner may still log its original generic optional-support term;
+  Product Scan interprets the typed unknown correctly rather than presenting it
+  as a customer-facing conflict.
+
+### Transparent shortfalls
+
+When fewer than three options are returned, the scan includes an expandable,
+English/Spanish search report with actual categories, providers, inspected and
+evaluated counts, source failures, exclusion/review reasons, stopping reasons and
+unattempted provider/category paths. A budget stop is not called exhaustive
+catalog research. The report is hidden in simplified grocery discovery screens.
+
+## Verification results
+
+These runs overlap; their counts must not be added together.
+
+| Check | Result |
+| --- | --- |
+| Product Scan targeted regression suite | **41/41 passed**. Includes original restrictions, comparable choices, staged search, pagination, shortfalls, EN/ES literal nutrition, missing/contradictory evidence, rate limiting, full text/photo adapters and companion isolation. |
+| Final focused service/translation/Anti-Inflammatory set | **399/399 passed across 9 suites**. |
+| Simplified interface and presentation set | **182/182 passed across 6 suites**, including EN/ES scan feedback, Find a Product, Build a Meal/Find Brands, Shopping List product options and nutrient summaries. A subsequently added translation test also passed in the final focused set. |
+| Broader foundation/runtime set | Nine failures remained: one pre-existing punctuation expectation and eight older ranking/benefit expectations. A read-only transformer ran the same tests against exact pre-edit application sources and reproduced all nine failures, with 114 other tests passing. No baselines or assertions were weakened to conceal them. |
+| Live model + real catalog text pipeline | **Passed after the omission defect was fixed**. Real source-backed B with grade available and three actual alternatives; details below. |
+| Release TypeScript gate | **Passed** on the final source: existing 103-diagnostic reviewed baseline, no newly accepted debt. Acceptance rules and baseline were not changed. An interrupted earlier run left an empty temporary lock; no live compiler remained when that orphan was removed, and the unmodified gate was then run to completion. |
+| Client compilation | Passed. |
+| Server compilation after final nutrition repair | Passed. |
+| Source integrity | Existing guard reported ten checksum differences in untouched files and missing legacy Planner page. No truncated-file warning. No checksum baseline was refreshed. |
+| Whitespace/source diff integrity | `git diff --check` passed. |
+
+### Meaningful pipeline scenarios
+
+Fixture-backed tests run the real identification adapter → existing assessment
+service → current protocol enforcement → sourced-record normalization/discovery →
+independent product verification path. External vision/model responses and catalog
+transport are controlled in these tests; these are not live camera or live-catalog
+claims.
+
+- Ragú sauce under Cardiac/Diabetes-oriented guidance, with evidence-bound
+  comparisons and appropriate comparable choices.
+- Huli Huli Chicken with available ingredients and optional Anti-Inflammatory
+  guidance, including a supported ingredient-profile B without invented nutrient
+  measurements.
+- Huli Huli with missing ingredient/nutrition panels: unknown evidence, no false
+  ingredient conflict, active alternative research and a shortfall report.
+- Conventional dairy milk with a milk allergy, and with combined milk/tree-nut
+  allergies. Almond products remain excluded in the combined case.
+- Conventional mozzarella with vegan preferences and actual plant-based catalog
+  alternatives.
+- An A-grade product with three comparable brands and no numerical-superiority
+  claim.
+- Incomplete ingredients, unanchored values, contradictory rows, missing catalog
+  declarations, unavailable providers, partial availability and rate limiting.
+
+### Real provider/model result
+
+The opt-in live test forbids member database access and supplies a synthetic,
+unrestricted profile. It reads a real USDA product record, submits its actual
+ingredient/nutrition text through the full-product assessment, and uses the real
+existing catalog transports for alternatives. It does not manufacture a physical
+label image or assert that the catalog is the current package.
+
+Observed final result:
+
+- Input: **FRESHCHOICE WHOLE MILK**, USDA record **2102008**.
+- Model grade: **B**, with **gradeUnavailable: false** after source validation.
+- Returned real catalog alternatives:
+  1. **7 SELECT WHOLE MILK**
+  2. **LAND O LAKES WHOLE MILK**
+  3. **GOOD & GATHER WHOLE MILK**
+- Search: whole milk, USDA; four records inspected, original product excluded,
+  three alternatives returned, target reached.
+- These are catalog checks, not proof of stock, current formulation, physical
+  package identity, cross-contact absence or individual medical safety.
+
+This establishes the live model/catalog text path, not the founder's camera,
+authenticated browser session or native iOS capture.
+
+### Fewer-than-three discovery examples
+
+Deterministic checks assert actual attempt reports, including:
+
+- Combined dairy/tree-nut allergy: oat/soy/almond paths considered; almond and
+  conventional milk are excluded by the current profile. Two remaining fixture
+  products are returned without invented padding.
+- Missing catalog declaration: the attempted category/provider and missing
+  ingredient/evidence reasons are retained; an unverified product is not promoted
+  to safe.
+- A source returning 429: the actual provider failure is recorded, repeated staged
+  calls to that source are skipped, and independently retrieved partial options
+  remain. Research is reported unfinished, not exhausted.
+- Original-only source result: explicitly excluded as the original scanned product.
+- Late qualifying page: valid pagination is resumed after other supported paths,
+  rather than terminating at the first unsuccessful group.
+
+The founder's exact prior Huli Huli image/request was not available for replay.
+Its reported message path was traced and exercised, but that is not a claim to
+have reproduced the original physical scan.
+
+## Educational generic-food alternatives investigation
+
+The historical analysis could propose educational food categories rather than
+verified commercial brands. The present verifier replaces raw model alternatives
+with checked catalog products. Restoring those raw suggestions as shopping cards
+would incorrectly imply product verification.
+
+Safe coexistence would require a separately labeled educational section, distinct
+from commercial product choices and add/save actions, with current-profile
+governance and no unsupported nutritional superiority or allergy-clearance claims.
+That additional fallback was **investigated, not activated**. No unverified generic
+food was inserted to fill a three-product quota.
+
+## Files changed
+
+Application:
+
+- `shared/productScanResearch.ts`
+- `server/services/ingredientScanService.ts`
+- `server/routes/biometricsRoutes.ts`
+- `server/services/productDiscovery/productScanResearch.ts`
+- `server/services/productDiscovery/developmentGroceryVerification.ts`
+- `server/services/productDiscovery/discoverProductCandidates.ts`
+- `server/services/productDiscovery/findProductDevelopment.ts`
+- `server/services/healthProtocols/antiInflammatorySupportValidation.ts`
+- `client/src/components/biometrics/IngredientIntelligenceSheet.tsx`
+- `client/src/lib/photoIngredientCapture.ts`
+- `client/src/lib/ingredientAnalysisTranslation.ts`
+- `client/src/i18n/locales/en.json`
+- `client/src/i18n/locales/es.json`
+
+Tests:
+
+- `server/tests/productScanRestoration.test.ts`
+- `server/tests/productScanTargeted.live.test.ts`
+- `client/src/lib/__tests__/phaseHIngredientSheet.test.tsx`
+- `client/src/lib/__tests__/ingredientAnalysisTranslation.test.tsx`
+
+Documentation and durable project guidance:
+
+- `docs/product-scan-targeted-restoration-checkpoint.md`
+- `.agents/memory/grocery-coach-meal-card-workflow.md`
+- `.agents/memory/release-type-gate.md`
+
+## Platform impact assessment
+
+| Area | Status | Reason |
+| --- | --- | --- |
+| Copilot knowledge/actions | Not Applicable | Paused features untouched. |
+| Ask Chef knowledge/handoffs | Not Applicable | No new connection or activation. |
+| App Library | Not Applicable | Existing Product Scan entry and purpose retained. |
+| Academy | Not Applicable | No tutorial or curriculum changes. |
+| Onboarding/first use | Not Applicable | No activation or first-run change. |
+| Dashboard shortcuts | Not Applicable | Existing entry unchanged. |
+| Profile/settings | Applicable | Existing authoritative context retained; no settings or member records modified. |
+| Entitlements/access | Applicable | Existing authentication/access middleware retained; no bypass. |
+| Routes/deep links | Applicable | Existing full-product endpoint gained optional bounded text input; no new page route. |
+| Notifications | Not Applicable | No notifications added or changed. |
+| Help/errors/translations | Applicable | Grade limitations, source failure and search-shortfall explanations added to EN/ES and the existing translation batch. |
+| Clinical/dietary/ownership | Applicable | Actual restrictions remain independent from nutrition grades; no numeric clinical rules invented. |
+
+## Navigation, responsive and iOS verification
+
+- Existing shopping entry and scan-sheet callers inspected. No route, back
+  navigation, dashboard shortcut or permission path was replaced.
+- Component tests exercised existing controls and English/Spanish render states.
+  They do not establish a signed-in end-to-end camera journey.
+- The existing nonembedded Ingredient Intelligence sheet owns its `90vh` limit
+  and vertical scrolling; embedded callers retain their parent layout. The new
+  details block adds no nested scroll container or safe-area padding.
+- Desktop/tablet/narrow-mobile signed-in screenshots, real keyboard/touch behavior,
+  camera capture, native iOS safe areas and installed-app delivery remain
+  **unverified**.
+- A 402×874 anonymous preview capture reached the app's loading/authentication
+  transition; it did not show the signed-in grade. Browser logs showed React
+  mounting, Vite connected and the expected unauthenticated 401. This is not a
+  visual pass for the protected sheet.
+- The restarted Development server returned **HTTP 200** from `/api/health`
+  through its proxied preview domain. Safe-restart logs confirmed automatic
+  migrations, seeding and account maintenance remained suppressed.
+- Compilation and fixture Production-mode contracts are not Published Development
+  or Published Production verification.
+
+## Remaining limitations and next checkpoint
+
+Founder review must use a **fresh scan** so the new server assessment runs, not a
+restored historical payload. Grade visibility remains evidence-dependent. Missing
+support must not create a letter merely to make the interface look complete.
+
+Live camera, exact Huli Huli/Ragú packages, restricted-profile provider results,
+signed-in full-device navigation and native iOS remain for the explicit founder
+checkpoint. Existing unrelated test and source-integrity debt remains documented.
+Production readiness is **not approved**.

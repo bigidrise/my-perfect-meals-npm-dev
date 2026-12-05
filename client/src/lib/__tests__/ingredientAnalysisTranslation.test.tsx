@@ -23,6 +23,19 @@ const fixture = {
   scoreCards: {}, outcomeCards: [], ingredientDecoder: [], extractedIngredients: [],
   highRiskFindings: [], ingredientConsiderations: [], whatMattersMost: [source],
 } as unknown as IngredientScanResult;
+test("scan grade limitations and research reasons join the existing translation batch", () => {
+  const result = ingredientAnalysisCopy({ ...fixture,
+    productScanGradeEvidence: { basis: "ingredients", nutrients: [], ingredients: ["Tomatoes"],
+      limitations: "Ingredient-profile assessment only; nutritional measurements are unavailable." },
+    productScanSearchReport: { target: 3, returned: 0, stopReason: "paths_exhausted", unattemptedPaths: [],
+      attempts: [{ stage: "category", category: "pasta sauce", provider: "usda_branded", inspected: 1,
+        evaluated: 1, stopReason: "paths_exhausted",
+        exclusions: [{ product: "Commercial Brand Sauce", reason: "The ingredient declaration is unavailable." }] }] },
+  });
+  expect(result.texts).toContain("Ingredient-profile assessment only; nutritional measurements are unavailable.");
+  expect(result.texts).toContain("The ingredient declaration is unavailable.");
+  expect(result.names).toContain("Commercial Brand Sauce");
+});
 test("nutritional benefit metadata adds no text or requests to inference translation", () => {
   const original = ingredientAnalysisCopy(fixture);
   const enriched = ingredientAnalysisCopy({ ...fixture, betterAlternatives: fixture.betterAlternatives.map(alt => ({

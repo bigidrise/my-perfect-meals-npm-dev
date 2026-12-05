@@ -12,8 +12,8 @@ import { GLP1_CHEESE_PRODUCT_GUIDANCE } from "../../shared/glp1CheesePolicy";
 import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels, productConditionGuidance } from "./productDiscovery/productAnalysisContext";
 import { assertAuthorizedProductContext, conciseGradeReason } from "./productDiscovery/productScanAssessment";
 import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
-import { parseProductScanResearch, PRODUCT_SCAN_RESEARCH_PROMPT, type ProductScanResearch } from "../../shared/productScanResearch";
-import { scannedNutritionReference } from "./productDiscovery/productScanResearch";
+import { parseProductScanResearch, parseProductScanGradeEvidence, PRODUCT_SCAN_RESEARCH_PROMPT, type ProductScanResearch, type ProductScanGradeEvidence, type ProductScanSearchReport } from "../../shared/productScanResearch";
+import { scannedNutritionReference, nutritionPanelFromText } from "./productDiscovery/productScanResearch";
 import type { ProductCandidate } from "../../shared/productCandidateContract";
 import {
   appendWholeFoodStandardPrompt,
@@ -75,6 +75,8 @@ export interface BetterAlternative {
 
 export interface IngredientScanResult {
   productScanResearch?: ProductScanResearch;
+  productScanGradeEvidence?: ProductScanGradeEvidence;
+  productScanSearchReport?: ProductScanSearchReport;
   scannedNutritionReference?: ProductCandidate;
   productScanAlternativeOutcome?: "available" | "no_improvement" | "insufficient_evidence" | "no_appropriate_alternatives" | "unavailable";
   alignmentGrade: 'A' | 'B' | 'C' | 'D';
@@ -624,7 +626,10 @@ Return ONLY valid JSON:
   "confidence": "high" | "medium" | "low",
   "found_ingredients_panel": true | false,
   "product_name": "Brand + Product name as printed, e.g. 'Ragú Old World Style Traditional Sauce' — empty string if not readable",
-  "is_front_label": true | false
+  "is_front_label": true | false${includeNutrition ? `,
+  "nutritionPanel": {"text":"exact printed Nutrition Facts text","basis":"per_100g|per_100ml|per_serving",
+    "serving":{"value":0,"unit":"g|ml","text":"exact serving-size text"},"preparationState":"as_sold|as_prepared",
+    "rows":[{"nutrient":"calories|protein|carbs|fat|saturated_fat|sodium|added_sugars|total_sugars|fiber","value":0,"unit":"kcal|g|mg","text":"exact nutrient row"}]}` : ""}
 }
 
 is_front_label: true when this is clearly the front/decorative face of the product (large logo, product photo, marketing text) and the ingredients panel is NOT visible.
@@ -940,7 +945,7 @@ async function analyzeIngredientContentUnverified(
     if (!isCompanionScan && looksLikeProductName(trimmed)) {
       // The public label wrapper performs the final Development verification.
       // Keep this internal fallback unwrapped to avoid a second catalog search.
-      return analyzeProductByNameUnverified(trimmed, userId);
+      return analyzeProductByNameUnverified(trimmed, userId, { productScan: true });
     }
     extractedText = trimmed;
   } else if (input.imageDataUrl) {
@@ -954,7 +959,9 @@ async function analyzeIngredientContentUnverified(
         if (ocr.isFrontLabel) {
           return makeFrontLabelResult(ocr.productName);
         }
-        return { ...LOW_CONFIDENCE_RESULT };
+        if (!ocr.productName.trim()) return { ...LOW_CONFIDENCE_RESULT };
+        // An identified package still needs assessment and alternative research.
+        // Missing ingredient text stays unknown; never infer it from the brand.
       }
       extractedText = ocr.text;
       if (ocr.confidence === 'low') ocrConfidenceLow = true;
@@ -1043,6 +1050,7 @@ Analyze how this product aligns with this specific user's health profile.`;
       alignmentGrade: enforcedVerdict.alignmentGrade,
       ...(!isCompanionScan ? {
         productScanResearch: parseProductScanResearch(alignment.productScanResearch),
+        productScanGradeEvidence: parseProductScanGradeEvidence(alignment.productScanGradeEvidence),
         scannedNutritionReference: capturedNutrition,
       } : {}),
       gradeUnavailable: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
@@ -1328,6 +1336,7 @@ async function analyzeFullProductUnverified(
   productName: string,
   ingredients: string,
   userId: string,
+  nutritionLabelText = "",
 ): Promise<IngredientScanResult> {
   const envelope = await loadUserProtocolEnvelope(userId);
   const protocolContext = envelope
@@ -1342,6 +1351,16 @@ PRODUCT: ${productName}
 
 VERIFIED INGREDIENTS FROM LABEL (scanned directly — trust this over general knowledge):
 ${ingredients}
+
+NUTRITION LABEL TEXT (if supplied; otherwise unknown):
+${nutritionLabelText || "Not supplied."}
+If Nutrition Facts are present in the supplied text, transcribe "nutritionPanel":
+{"text":"exact supplied panel text","basis":"per_100g|per_100ml|per_serving",
+"serving":{"value":0,"unit":"g|ml","text":"exact serving-size text"},
+"preparationState":"as_sold|as_prepared",
+"rows":[{"nutrient":"calories|protein|carbs|fat|saturated_fat|sodium|added_sugars|total_sugars|fiber",
+"value":0,"unit":"kcal|g|mg","text":"exact nutrient row"}]}.
+Use null when unavailable. Copy exact text; do not infer missing measurements.
 
 Use the supplied label as evidence, not your training knowledge of a product's measurements. Preserve the label's units and basis. Do not invent nutrition quantities, comparisons, missing ingredients, clinical limits or alternatives. Give a qualitative grade only for an identified product with sufficient supplied evidence; otherwise leave alignmentGrade empty. Assess only the explicitly resolved protocols. Kids and Adults are general nutritional observations, not individual safety assurances.`;
 
@@ -1407,6 +1426,10 @@ Use the supplied label as evidence, not your training knowledge of a product's m
       ),
       extractedIngredients: labelIngredients,
       productScanResearch: parseProductScanResearch(alignment.productScanResearch),
+      productScanGradeEvidence: parseProductScanGradeEvidence(alignment.productScanGradeEvidence),
+      scannedNutritionReference: scannedNutritionReference(productName, labelIngredients,
+        nutritionPanelFromText(nutritionLabelText || ingredients) ?? alignment.nutritionPanel,
+        "high", new Date().toISOString(), `${ingredients}\n${nutritionLabelText}`),
       highRiskFindings: [],
       ocrConfidenceLow: false,
       fallbackUsed: !alignment.overallSummary || !alignment.verdict,

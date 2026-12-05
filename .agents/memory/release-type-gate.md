@@ -147,6 +147,14 @@ a diagnostic from raw compiler output to manufacture that agreement.
 
 `onSaveDay` in builder pages must snapshot the same prescription-derived targets the RemainingMacrosFooter displays — **not** `getMacroTargets()` (localStorage cache). localStorage can be absent or stale. Use `prescription?.caloriesTarget` etc. directly, and guard with `if (!prescription || nutritionStateLoading) return` before the lockDay call.
 
+## Do not interrupt the release type gate
+
+Run the release type gate after the coherent source batch and let it finish rather than stopping it to restart during edits.
+
+**Why:** Interrupting a background run can bypass its cleanup, leaving an exclusive temporary lock and temporary generated-build metadata behind even when no compiler remains.
+
+**How to apply:** Wait for the existing run. If an interrupted run left a stale lock, first verify that neither the gate nor its compiler is alive; never disable the gate or remove a live run's lock.
+
 ## Published frontend evidence
 
 Check the routed component's emitted chunk, not only the HTML entry script,

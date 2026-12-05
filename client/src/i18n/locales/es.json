@@ -1,7 +1,29 @@
 {
+  "productScanSearch": {
+    "reasons": {
+      "culinary_purpose_or_form_mismatch": "La categoría, el uso culinario o la forma de preparación son diferentes.",
+      "duplicate_candidate": "Este producto ya se revisó.",
+      "original_scanned_product": "Este es el producto escaneado original, no una alternativa.",
+      "insufficient_product_evidence": "No hay información suficiente del producto para confirmar esta opción.",
+      "rate_limited": "La fuente limitó temporalmente las solicitudes.",
+      "timeout": "La fuente no respondió a tiempo.",
+      "unavailable": "La fuente no estaba disponible.",
+      "invalid_response": "La fuente devolvió información que no se pudo utilizar."
+    },
+    "summary": "¿Por qué hay menos de tres opciones? Encontradas: {{count}}",
+    "target_reached": "Se encontraron tres opciones de productos apropiadas.",
+    "paths_exhausted": "Las búsquedas disponibles finalizaron sin encontrar más opciones que cumplan los requisitos.",
+    "budget_exhausted": "Se alcanzó el límite de investigación. Pueden quedar opciones sin revisar; no fue una búsqueda exhaustiva del catálogo.",
+    "per_path_budget": "Esta búsqueda alcanzó su límite asignado para poder explorar otras vías disponibles.",
+    "provider_unavailable": "Una fuente de productos no estaba disponible. No se pudo completar la investigación.",
+    "profile_unavailable": "No se pudo confirmar tu perfil alimentario actual.",
+    "attempt": "Registros revisados: {{inspected}}. Evaluados: {{evaluated}}.",
+    "failure": "Fallo de la fuente: {{reason}}",
+    "unattempted": "Vías no completadas:"
+  },
   "productScanNutritionGradeNotice": "Una calificación nutricional no confirma la seguridad frente a alergias ni la idoneidad dietética o médica.",
   "productScanAlternatives": {
-    "no_appropriate_alternatives": "Ninguna alternativa apropiada superó las verificaciones necesarias de tu perfil y de la información disponible entre los productos revisados. Esto no hace adecuado un producto escaneado que entra en conflicto con tus requisitos.",
+    "no_appropriate_alternatives": "No se pudieron confirmar alternativas apropiadas entre los productos revisados. Consulta los detalles de búsqueda para ver información faltante, exclusiones o investigación pendiente. Esto no hace adecuado un producto escaneado que entra en conflicto con tus requisitos.",
     "no_improvement": "No se pudo demostrar una mejora significativa entre los productos revisados. Esto no confirma que el producto escaneado sea seguro para ti.",
     "insufficient_evidence": "No hay suficiente información nutricional comparable para establecer una opción mejor. Revisa las etiquetas completas de información nutricional e ingredientes del producto escaneado.",
     "unavailable": "No se pudo completar la búsqueda de productos alternativos. Inténtalo de nuevo; esto no significa que el producto escaneado sea adecuado para ti."

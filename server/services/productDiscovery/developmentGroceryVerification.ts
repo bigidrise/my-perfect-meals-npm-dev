@@ -10,6 +10,7 @@ import { educationalScanCards } from "./productScanAssessment";
 import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscoveryCapability";
 import { parseProductScanResearch } from "../../../shared/productScanResearch";
 import { sufficientScannedNutrition } from "./productScanResearch";
+import { optionalAntiInflammatoryAssessment } from "../healthProtocols/antiInflammatorySupportValidation";
 
 /** Search intent only. Never rename/verify the commercial scanned identity. */
 export function scannedAlternativeCategory(name: string) {
@@ -130,8 +131,12 @@ export async function verifyDevelopmentScanResult(
 ): Promise<IngredientScanResult> {
   let alternatives: BetterAlternative[] = [];
   let catalogLookupOutcome: IngredientScanResult["catalogLookupOutcome"];
-  const research = parseProductScanResearch(result.productScanResearch);
   const isProductScan = !shoppingIngredient && result.analysisMethod !== "by_name";
+  const research = parseProductScanResearch(result.productScanResearch) ??
+    (isProductScan && result.productName.trim() ? {
+      category: scannedAlternativeCategory(result.productName).slice(0, 80),
+      purpose: "unknown" as const, form: "unknown" as const, alternatives: [],
+    } : undefined);
   const scanDiscovery = !shoppingIngredient && research
     ? { research, reference: result.scannedNutritionReference } : undefined;
   let compatible = false;
@@ -139,8 +144,10 @@ export async function verifyDevelopmentScanResult(
     ["A", "B", "C", "D"].includes(result.alignmentGrade);
   let nutritionGradeSupported = hasGeneratedGrade && result.analysisMethod !== "by_name" &&
     !result.ocrConfidenceLow && !result.isFrontLabel && !result.productNameMissing &&
-    !!result.productName.trim() && result.extractedIngredients.length > 0 &&
-    sufficientScannedNutrition(result.scannedNutritionReference);
+    !!result.productName.trim() &&
+    sufficientScannedNutrition(result.scannedNutritionReference, result.productScanGradeEvidence);
+  let scanSearchReport: IngredientScanResult["productScanSearchReport"];
+  let unresolvedSupport: string[] = [];
   let conflict = result.verdictLevel === "skip";
   let conflictDescription = conflict ? result.verdict : "";
   let currentProfileChecked = false;
@@ -154,8 +161,26 @@ export async function verifyDevelopmentScanResult(
       const originalCheck = scanGeneratedOutput({
         name: result.productName, ingredients: result.extractedIngredients,
       }, envelope, { generatorName: "grocery_product_advisor" });
-      conflict ||= !originalCheck.passed;
-      if (!originalCheck.passed) conflictDescription = originalCheck.message.replace(/^This meal\b/, "This product");
+      const support = optionalAntiInflammatoryAssessment({ ingredients: result.extractedIngredients },
+        (envelope.antiInflammatoryAuthorityActive ?? envelope.personalAntiInflammatorySupport) === true);
+      const scanSpecific = isProductScan || !!scanDiscovery;
+      const violations = originalCheck.violations ?? [];
+      const instructionViolations = originalCheck.instructionViolations ?? [];
+      const establishedViolations = scanSpecific && support.status === "unresolved"
+        ? violations.filter(violation => violation.category !== "anti-inflammatory-support")
+        : violations;
+      if (scanSpecific && support.status === "unresolved") {
+        unresolvedSupport = support.reasons;
+        // Unknown optional support is not proof of an ingredient conflict.
+        // Every independently established ingredient/instruction violation survives.
+        conflict = establishedViolations.length > 0 || instructionViolations.length > 0;
+      } else conflict ||= !originalCheck.passed;
+      if (conflict && establishedViolations.length)
+        conflictDescription = scanSpecific
+          ? establishedViolations.map(violation => violation.reason).join(" ")
+          : originalCheck.message.replace(/^This meal\b/, "This product");
+      else if (conflict && instructionViolations.length)
+        conflictDescription = instructionViolations.join(" ");
       currentProfileChecked = true;
       // One bounded lookup, not separate brand and alternative searches. Exact
       // scan matches are retained separately before selecting other-brand cards.
@@ -173,6 +198,7 @@ export async function verifyDevelopmentScanResult(
           : { name: result.productName, productKey: result.nutritionEvidenceProductKey },
         previousProductKeys, shoppingIngredient, scanDiscovery);
       alternatives = catalog.alternatives;
+      scanSearchReport = catalog.scanSearchReport ? { ...catalog.scanSearchReport, returned: alternatives.length } : undefined;
       catalogLookupOutcome = catalog.lookupOutcome;
       const primaryProducts = [...catalog.products, ...(catalog.scannedProduct ? [catalog.scannedProduct] : [])];
       const exact = exactNutritionalProduct(result.productName, primaryProducts);
@@ -231,12 +257,17 @@ export async function verifyDevelopmentScanResult(
     ...result, betterAlternatives: alternatives,
     ...((isProductScan || scanDiscovery) ? {
       gradeUnavailable: !nutritionGradeSupported,
+      productScanSearchReport: scanSearchReport ?? {
+        target: 3, returned: alternatives.length, attempts: [],
+        stopReason: currentProfileChecked ? "provider_unavailable" : "profile_unavailable",
+        unattemptedPaths: research ? [research.category] : [],
+      },
       productScanAlternativeOutcome: alternatives.length ? "available" as const :
         !currentProfileChecked || ["provider_unavailable", "provider_timeout"].includes(catalogLookupOutcome ?? "")
           ? "unavailable" as const
           : ["profile_excluded", "verification_failed"].includes(catalogLookupOutcome ?? "")
             ? "no_appropriate_alternatives" as const
-            : !sufficientScannedNutrition(result.scannedNutritionReference) ? "insufficient_evidence" as const : "no_improvement" as const,
+            : "no_appropriate_alternatives" as const,
     } : {}),
     commercialProductNames: [...new Set([
       ...alternatives.map(alt => alt.category),
@@ -248,15 +279,17 @@ export async function verifyDevelopmentScanResult(
     catalogBackedAlternatives: alternatives.length > 0,
     catalogLookupOutcome: currentProfileChecked && !conflict
       ? catalogLookupOutcome : undefined,
-    ...(result.fallbackUsed || !compatible || conflict ? {
+    ...(result.fallbackUsed || !compatible || conflict || unresolvedSupport.length ? {
       gradeUnavailable: !nutritionGradeSupported || (conflict && !isProductScan && !scanDiscovery),
       ocrConfidenceLow: result.analysisMethod === "by_name" && alternatives.length
         ? false : result.ocrConfidenceLow,
       verdictLevel: conflict ? "skip" as const : "caution" as const,
       verdict: conflict ? ((isProductScan || scanDiscovery) && conflictDescription) || "Available information shows a conflict with your food requirements."
+        : unresolvedSupport.length ? unresolvedSupport.join(" ")
         : keepCategoryGuidance ? "Personalized category guidance; individual package compatibility still needs verification."
         : notice,
-      overallSummary: conflict && !nutritionGradeSupported && !keepScanAssessment ? "This product conflicts with your food requirements."
+      overallSummary: unresolvedSupport.length && !conflict ? unresolvedSupport.join(" ")
+        : conflict && !nutritionGradeSupported && !keepScanAssessment ? "This product conflicts with your food requirements."
         : keepNutritionGuidance || keepScanAssessment ? result.overallSummary : notice,
       ...(keepNutritionGuidance || keepScanAssessment ? {
         // Preserve useful category education, not package-compatibility badges.
@@ -276,7 +309,7 @@ export async function verifyDevelopmentScanResult(
       } : {
         scoreCards: cards,
         outcomeCards: [], betterFor: [], profileFactorsUsed: [],
-        ingredientConsiderations: [conflict
+        ingredientConsiderations: [...unresolvedSupport, conflict
           ? "Do not use this product while the identified conflict applies." : notice],
         educationalFooter: "Catalog information is not permanent medical or current-package approval.",
       }),

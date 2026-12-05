@@ -986,6 +986,11 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                           <p className="text-xs text-white/55 mt-0.5 leading-snug">
                             <IngredientAnalysisText text={(activeResult as IngredientScanResult & { gradeReason?: string }).gradeReason!} />
                           </p>}
+                        {activeResult.productScanGradeEvidence?.limitations && (
+                          <p className="mt-1 text-xs text-white/80">
+                            <IngredientAnalysisText text={activeResult.productScanGradeEvidence.limitations} />
+                          </p>
+                        )}
                       </div>
                     </div>
                   ) : (!savedAnalysisKind || savedAnalysisKind === "full") && !activeResult.fallbackUsed ? (
@@ -1034,6 +1039,34 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     <p role="status" className="text-sm text-white/80" data-testid="product-scan-alternative-status">
                       {t(`productScanAlternatives.${activeResult.productScanAlternativeOutcome}`)}
                     </p>
+                  )}
+                  {!catalogDiscoveryOnly && activeResult.productScanSearchReport &&
+                    activeResult.productScanSearchReport.returned < 3 && (
+                    <details className="my-3 rounded-xl border border-orange-500/30 p-3 text-sm text-gray-200"
+                      data-testid="product-scan-search-report">
+                      <summary className="cursor-pointer text-orange-300">
+                        {t("productScanSearch.summary", { count: activeResult.productScanSearchReport.returned })}
+                      </summary>
+                      <p className="mt-2">{t(`productScanSearch.${activeResult.productScanSearchReport.stopReason}`)}</p>
+                      {activeResult.productScanSearchReport.attempts.map((attempt, index) => (
+                        <div key={`${attempt.provider}-${index}`} className="mt-3 border-t border-white/15 pt-2">
+                          <p>{attempt.category} · {attempt.provider}</p>
+                          <p>{t("productScanSearch.attempt", { inspected: attempt.inspected, evaluated: attempt.evaluated })}</p>
+                          <p>{t(`productScanSearch.${attempt.stopReason}`, { defaultValue: attempt.stopReason })}</p>
+                          {attempt.failure && <p>{t("productScanSearch.failure", {
+                            reason: t(`productScanSearch.reasons.${attempt.failure}`, { defaultValue: attempt.failure }),
+                          })}</p>}
+                          {attempt.exclusions.map((exclusion, n) => (
+                            <p key={n} className="mt-1 text-xs text-gray-200">
+                              {exclusion.product}: <IngredientAnalysisText text={t(`productScanSearch.reasons.${exclusion.reason}`, { defaultValue: exclusion.reason })} />
+                            </p>
+                          ))}
+                        </div>
+                      ))}
+                      {!!activeResult.productScanSearchReport.unattemptedPaths.length && (
+                        <p className="mt-2">{t("productScanSearch.unattempted")} {activeResult.productScanSearchReport.unattemptedPaths.join(", ")}</p>
+                      )}
+                    </details>
                   )}
                   <BetterAlternativesSection
                     alternatives={activeResult.betterAlternatives ?? []}
