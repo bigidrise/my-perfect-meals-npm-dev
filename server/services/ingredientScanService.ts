@@ -9,7 +9,7 @@ import { classifyProductLookupFailure, type ProductLookupFailure } from './produ
 import { developmentGroceryChoiceStore, groceryChoiceKey, groceryMemoryPrompt, orderRememberedChoices, type GroceryChoiceStore } from "./groceryChoiceMemory";
 import type { ShoppingIngredientRequest } from "../../shared/shoppingProductSelection";
 import { GLP1_CHEESE_PRODUCT_GUIDANCE } from "../../shared/glp1CheesePolicy";
-import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels } from "./productDiscovery/productAnalysisContext";
+import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels, productConditionGuidance } from "./productDiscovery/productAnalysisContext";
 import { assertAuthorizedProductContext, conciseGradeReason } from "./productDiscovery/productScanAssessment";
 import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 import {
@@ -395,10 +395,12 @@ export function buildCompactProtocolContext(envelope: UserProtocolEnvelope): str
     lines.push(`Allergies (hard stops): ${envelope.allergies.join(', ')}`);
   if (envelope.medicalHardLimits.length)
     lines.push(`Medical hard limits: ${envelope.medicalHardLimits.join(', ')}`);
-  if (envelope.medicalOptimization.length)
-    lines.push(`Medical optimization goals: ${envelope.medicalOptimization.join(', ')}`);
-  if (envelope.conditionGuidanceBlocks.length)
-    lines.push(`Active health conditions: ${envelope.conditionGuidanceBlocks.join(' | ')}`);
+  const productOptimization = productConditionGuidance(envelope.medicalOptimization);
+  if (productOptimization.length)
+    lines.push(`Medical optimization goals: ${productOptimization.join(', ')}`);
+  const productGuidance = productConditionGuidance(envelope.conditionGuidanceBlocks);
+  if (productGuidance.length)
+    lines.push(`Active health conditions: ${productGuidance.join(' | ')}`);
 
   const active = activeProductProtocols(envelope);
   lines.push(`Resolved profile indicators: ${buildAnalysisProfile(envelope).join(", ") || "none"}`);

@@ -108,11 +108,12 @@ test("ordinary shopping additions retain their existing merge behavior", async (
   expect(useShoppingListStore.getState().items[0].quantity).toBe(5);
 });
 
-test("legacy presentation preserves saved Coach choices and review warnings without selection controls", () => {
+test("legacy presentation shows only the saved Coach product name without selection controls", () => {
   mockCompactActions = false;
   render(<SmartShoppingProductChoice item={{ ...selected(), id: "local", normalizedName: "pasta", category: "Grains & Starches", isPantryStaple: false, isChecked: false } as any}
     enabled={false} hasAccess onChoose={jest.fn()} onUpgrade={jest.fn()} onClear={jest.fn()} />);
   expect(screen.getByText("Example pasta")).toBeInTheDocument();
-  expect(screen.getByText("Saved with review required")).toBeInTheDocument();
+  expect(screen.queryByText("Saved with review required")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Historical shopping choice/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

@@ -852,7 +852,7 @@ test("Change starts a fresh explicit picker action and Clear waits for the save"
   await waitFor(() => expect(onClear).toHaveBeenCalledTimes(1));
 });
 
-test("compact saved unverified reference displays every unresolved safety warning", () => {
+test("compact saved reference keeps review evidence off the row and preserves actions", () => {
   const reference = makeShoppingReference();
   const onChoose = jest.fn();
   const onClear = jest.fn().mockResolvedValue(undefined);
@@ -867,11 +867,11 @@ test("compact saved unverified reference displays every unresolved safety warnin
     onUpgrade={jest.fn()}
     onClear={onClear}
   />);
-  expect(screen.getByText("Shopping reference — Unverified")).toBeInTheDocument();
-  expect(screen.getByText("Not medical or restricted-diet clearance.")).toBeInTheDocument();
-  expect(screen.getByText(/Historical shopping choice/)).toBeInTheDocument();
+  expect(screen.queryByText("Shopping reference — Unverified")).not.toBeInTheDocument();
+  expect(screen.queryByText("Not medical or restricted-diet clearance.")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Historical shopping choice/)).not.toBeInTheDocument();
   for (const warning of reference.product.assessment.unresolvedRequirements) {
-    expect(screen.getByText(`Unresolved: ${warning}`)).toBeInTheDocument();
+    expect(screen.queryByText(`Unresolved: ${warning}`)).not.toBeInTheDocument();
   }
   expect(screen.queryByText("Saved with review required")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Change" }));

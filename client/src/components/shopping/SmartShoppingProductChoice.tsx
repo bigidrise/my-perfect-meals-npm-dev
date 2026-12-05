@@ -1,4 +1,3 @@
-import { ProductVerificationWarnings } from "./ProductVerificationWarnings";
 import { useState } from "react";
 import type { ShoppingListItem } from "@/stores/shoppingListStore";
 import { catalogProductLabel, packagedProductEligibility } from "@/lib/groceryCoachPackagedIngredients";
@@ -34,7 +33,6 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, l
   const label = product
     ? catalogProductLabel({ brand: product.brand || "", name: product.name })
     : "";
-  const isShoppingReference = product?.selectionKind === "unverified_shopping_reference";
 
   async function clearChoice() {
     if (clearing) return;
@@ -51,18 +49,6 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, l
   }
 
   if (shoppingProductActionsDevelopmentEnabled && product) return <div className="shopping-product-choice mt-1">
-    {(isShoppingReference || product.assessment.status === "review_required") && (
-      <div className="mb-1 space-y-1 text-xs text-amber-100/80">
-        <p className="font-medium">{isShoppingReference
-          ? t("Shopping reference — Unverified")
-          : t("Saved with review required")}</p>
-        <p>{t("Not medical or restricted-diet clearance.")}</p>
-        <ProductVerificationWarnings
-          warnings={product.assessment.unresolvedRequirements}
-        />
-        <p>{t("Historical shopping choice; not a current safety assessment")}</p>
-      </div>
-    )}
     <div className="flex items-center gap-2 text-xs">
       {showChoiceActions && <button type="button" onClick={beginChoose} disabled={loading} aria-busy={loading} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-white/80">{loading ? <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-orange-200/30 border-t-orange-200 animate-spin" />
@@ -77,27 +63,7 @@ export default function SmartShoppingProductChoice({ item, enabled, hasAccess, l
     <div className="shopping-product-choice mt-1">
       {product ? (
         <div className="shopping-product-choice-details flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-orange-100/80">
-          {isShoppingReference
-            ? <span className="shopping-product-choice-label font-semibold text-amber-100">{t("Shopping reference — Unverified")}</span>
-            : <span className="shopping-product-choice-label font-medium">{label}</span>}
-          {isShoppingReference && <span className="text-orange-50/85">{label}
-            {product.variant ? ` · ${product.variant}` : ""}
-            {product.packageDescription
-              ? ` · ${product.packageDescription}`
-              : product.retailQuantity !== undefined
-                ? ` · ${product.retailQuantity}${product.servingDescription ? ` ${product.servingDescription}` : ""}`
-                : ""}
-          </span>}
-          {!isShoppingReference && product.assessment.status === "review_required" && <span className="text-amber-100/75">{t("Saved with review required")}</span>}
-          {isShoppingReference && <>
-            <span className="basis-full text-amber-100/75">{t("Not medical or restricted-diet clearance.")}</span>
-            <div className="basis-full">
-              <ProductVerificationWarnings
-                warnings={product.assessment.unresolvedRequirements}
-              />
-            </div>
-          </>}
-          <span className="text-white/40">{t("Historical shopping choice; not a current safety assessment")}</span>
+          <span className="shopping-product-choice-label font-medium">{label}</span>
           {showChoiceActions && <button type="button" onClick={beginChoose} disabled={loading} aria-busy={loading} className="shopping-product-choice-action rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/70 hover:bg-white/10">{loading ? <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-orange-200/30 border-t-orange-200 animate-spin" />
           {t("Finding brands…")}

@@ -104,7 +104,7 @@ test("Spanish catalog explanation preserves product evidence and the exact selec
   expect(select).toHaveBeenCalledWith(product);
 });
 
-test.each([false, true])("Spanish saved-choice label preserves review warnings and clear action; reference=%s", reference => {
+test.each([false, true])("Spanish saved-choice row keeps the product name and clear action without review paragraphs; reference=%s", reference => {
   mockLanguage = "es";
   const clear = jest.fn().mockResolvedValue(undefined);
   const item: any = {
@@ -119,12 +119,10 @@ test.each([false, true])("Spanish saved-choice label preserves review warnings a
     },
   };
   render(<SmartShoppingProductChoice item={item} enabled hasAccess onChoose={jest.fn()} onUpgrade={jest.fn()} onClear={clear} />);
-  expect(screen.getByText(reference ? phrases[3][1] : phrases[6][1])).toBeInTheDocument();
+  expect(screen.queryByText(reference ? phrases[3][1] : phrases[6][1])).not.toBeInTheDocument();
   expect(screen.getByText("Original Brand Original Oil")).toBeInTheDocument();
-  if (reference) {
-    expect(screen.getByText("Not medical or restricted-diet clearance.")).toBeInTheDocument();
-    expect(screen.getByText(/Original unresolved evidence/)).toBeInTheDocument();
-  }
+  expect(screen.queryByText("Not medical or restricted-diet clearance.")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Original unresolved evidence/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
   expect(clear).toHaveBeenCalledTimes(1);
 });
