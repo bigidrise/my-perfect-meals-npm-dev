@@ -106,15 +106,22 @@ test.each(["en", "es"])("all three surfaces and both catalog layouts preserve de
         source={surface === "coach" ? "grocery-coach" : "scanner"} query="Pasta sauce" educationalFooter=""
         renderAction={() => <button onClick={() => select(product)}>Existing Choose Action</button>} />));
     const label = language === "es" ? "Menos sodio" : "Lower sodium";
-    expect(screen.getByText(label)).toBeInTheDocument();
-    expect(screen.getByText(language === "es" ? "Más proteína" : "Higher protein")).toBeInTheDocument();
-    expect(screen.queryByText(language === "es" ? "Más fibra" : "Higher fiber")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
     const title = screen.getByText("Original Brand Original Product");
-    const labels = screen.getByTestId("product-nutritional-benefits");
-    expect(title.parentElement?.contains(labels)).toBe(true);
-    expect(title.compareDocumentPosition(labels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const summary = screen.getByTestId("product-nutrient-summary");
+    expect(title.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summary).not.toHaveTextContent(label);
+    expect(summary).not.toHaveTextContent(language === "es" ? "Más proteína" : "Higher protein");
     const detail = view.container.querySelector("details");
+    expect(detail).not.toBeNull();
     expect(detail).not.toHaveAttribute("open");
+    const evidence = screen.getByTestId("product-nutritional-benefit-details");
+    expect(detail?.contains(evidence)).toBe(true);
+    expect(evidence).toHaveTextContent(label);
+    expect(evidence).toHaveTextContent(language === "es" ? "Más proteína" : "Higher protein");
+    expect(evidence).not.toHaveTextContent(language === "es" ? "Más fibra" : "Higher fiber");
+    expect(evidence).toHaveTextContent("Reference Brand Product");
+    expect(evidence).toHaveTextContent("source-fact, reference-fact");
     expect(view.container).toHaveTextContent("TOMATOES, OLIVE OIL");
     expect(view.container).not.toHaveTextContent("An exact catalog product with ingredient and nutrition information is available for comparison.");
     fireEvent.click(screen.getAllByRole("button").find(button => button.textContent?.includes("Choose") ||
