@@ -639,7 +639,7 @@ export function MealCard({
                     mealSlot: macroMealSlot,
                     servings: 1,
                   }}
-                  label={t("addToMacros", { defaultValue: "Add to Macros", ns: "savedMeals" })}
+                  label={t("addToMacros", { defaultValue: "Log Macros", ns: "savedMeals" })}
                 />
               )}
             </MealCardAction>

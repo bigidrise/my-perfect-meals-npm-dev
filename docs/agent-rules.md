@@ -2,6 +2,12 @@
 
 These rules are mandatory for all agents working on this codebase.
 
+## Permanent Engineering Parity Policy
+
+The [Development-to-Production Functionality Parity policy](engineering-production-parity.md) applies equally to manual Shell work, every Agent, and other developers, including one-line changes. Investigate first, preserve existing work and safety, verify equivalent approved behavior in Development and Production mode, and obtain explicit release approval. Feature gates must reflect documented founder-approved staging rather than silently making completed functionality Development-only.
+
+Follow the policy's exception requirements and nine-item release checklist. Its platform-wide automated gate, registry, and restriction detector remain proposed until separately implemented and verified; this instruction does not activate held features or authorize release operations.
+
 ## Routing
 
 - Routes must only be mounted inside `server/routes.ts` via `registerRoutes(app)`.

@@ -87,7 +87,19 @@ describe("disconnected strict-owner end-to-end resolution", () => {
     expect(result.sources?.glp1_activation.status).toBe("success");
     expect(storage.calls.inserts).toBe(0);
     expect(storage.calls.direct).toEqual([]);
-    expect(storage.calls.client.filter(([sql]: [string]) => sql.includes("health_protocol_sources"))).toHaveLength(1);
+    const authorityReads = storage.calls.client.filter(
+      ([sql]: [string]) => sql.includes("health_protocol_sources")
+    );
+    expect(authorityReads).toHaveLength(2);
+    expect(authorityReads.filter(
+      ([sql]: [string]) => sql.includes("SELECT DISTINCT s.source_kind")
+    )).toHaveLength(1);
+    expect(authorityReads.filter(
+      ([sql]: [string]) => sql.includes("SELECT DISTINCT s.protocol_key")
+    )).toHaveLength(1);
+    for (const [, params] of authorityReads) {
+      expect(params[0]).toBe("synthetic-owner");
+    }
     expect(storage.calls.connects).toBe(1);
     expect(storage.calls.releases).toBe(1);
   });
@@ -182,7 +194,19 @@ describe("disconnected strict-owner end-to-end resolution", () => {
     expect(result.status).toBe("complete");
     expect(result.sources?.daily_state.status).toBe("success");
     expect(storage.calls.inserts).toBe(0);
-    expect(storage.calls.client.filter(([sql]: [string]) => sql.includes("health_protocol_sources"))).toHaveLength(1);
+    const authorityReads = storage.calls.client.filter(
+      ([sql]: [string]) => sql.includes("health_protocol_sources")
+    );
+    expect(authorityReads).toHaveLength(2);
+    expect(authorityReads.filter(
+      ([sql]: [string]) => sql.includes("SELECT DISTINCT s.source_kind")
+    )).toHaveLength(1);
+    expect(authorityReads.filter(
+      ([sql]: [string]) => sql.includes("SELECT DISTINCT s.protocol_key")
+    )).toHaveLength(1);
+    for (const [, params] of authorityReads) {
+      expect(params[0]).toBe("synthetic-owner");
+    }
   });
   test("failed daily ledger cannot silently omit required daily state", async () => {
     const user = prepare({ specialtyConditions: ["performance-nutrition"] });

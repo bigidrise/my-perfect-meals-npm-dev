@@ -1,3 +1,4 @@
+import type { ShoppingDiscoveryOutcome } from "../../shared/shoppingDiscoveryOutcome";
 import { openai, chatJson } from '../utils/openaiSafe';
 import { loadUserProtocolEnvelope, UserProtocolEnvelope } from './protocolEnvelope';
 import { scanTextForHighRiskIngredients } from './ingredientIntelligence';
@@ -8,9 +9,13 @@ import { classifyProductLookupFailure, type ProductLookupFailure } from './produ
 import { developmentGroceryChoiceStore, groceryChoiceKey, groceryMemoryPrompt, orderRememberedChoices, type GroceryChoiceStore } from "./groceryChoiceMemory";
 import type { ShoppingIngredientRequest } from "../../shared/shoppingProductSelection";
 import { GLP1_CHEESE_PRODUCT_GUIDANCE } from "../../shared/glp1CheesePolicy";
-import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels } from "./productDiscovery/productAnalysisContext";
+import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels, productConditionGuidance } from "./productDiscovery/productAnalysisContext";
 import { assertAuthorizedProductContext, conciseGradeReason } from "./productDiscovery/productScanAssessment";
 import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
+import { parseProductScanResearch, parseProductScanGradeEvidence, PRODUCT_SCAN_RESEARCH_PROMPT, type ProductScanResearch, type ProductScanGradeEvidence, type ProductScanSearchReport } from "../../shared/productScanResearch";
+import { scannedNutritionReference, nutritionPanelFromText } from "./productDiscovery/productScanResearch";
+import { findOriginalProductEvidence, matchesOriginalProduct, originalProductFingerprint } from "./productDiscovery/originalProductScanEvidence";
+import type { ProductCandidate } from "../../shared/productCandidateContract";
 import {
   appendWholeFoodStandardPrompt,
   evaluateWholeFoodCandidate,
@@ -59,6 +64,8 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  personalFitComparison?: import("../../shared/productPersonalFit").PersonalFitComparison;
+  catalogProduct?: import("../../shared/catalogProductMatch").CatalogProductEvidence;
   nutritionalBenefits?: import("../../shared/productNutritionalBenefits").ProductNutritionalBenefit[];
   nutritionalObservations?: import("../../shared/productNutritionalBenefits").ProductNutritionalObservation[];
   category: string;
@@ -69,6 +76,13 @@ export interface BetterAlternative {
 }
 
 export interface IngredientScanResult {
+  gradeKind?: "personal_fit_v1";
+  personalFitAssessment?: import("../../shared/productPersonalFit").PersonalFitAssessment;
+  productScanResearch?: ProductScanResearch;
+  productScanGradeEvidence?: ProductScanGradeEvidence;
+  productScanSearchReport?: ProductScanSearchReport;
+  scannedNutritionReference?: ProductCandidate;
+  productScanAlternativeOutcome?: "available" | "no_improvement" | "insufficient_evidence" | "no_appropriate_alternatives" | "unavailable";
   alignmentGrade: 'A' | 'B' | 'C' | 'D';
   gradeUnavailable?: boolean;
   gradeReason?: string;
@@ -90,6 +104,7 @@ export interface IngredientScanResult {
   ocrConfidenceLow: boolean;
   fallbackUsed: boolean;
   catalogBackedAlternatives?: boolean;
+  catalogLookupOutcome?: ShoppingDiscoveryOutcome;
   /** Server-bound exact catalog evidence supplied to the grading request, never a safety approval. */
   nutritionEvidenceProductKey?: string;
   nutritionEvidenceFingerprint?: string;
@@ -153,12 +168,30 @@ function enforceWholeFoodProductVerdict(
 // Human-readable list of what data points were used in this scan. Shown in the
 // UI so users understand why their result is personalised to them specifically.
 
-async function verifyGroceryScanResult(userId: string, result: IngredientScanResult) {
+async function verifyGroceryScanResult(
+  userId: string, result: IngredientScanResult, originalQuery?: string,
+  previousProductKeys?: readonly string[],
+  shoppingIngredient?: ShoppingIngredientRequest,
+  onVerifiedCatalog?: (catalog: import("./productDiscovery/developmentGroceryVerification").GroceryCatalog) => void,
+  catalogLookup?: import("./productDiscovery/developmentGroceryVerification").Lookup,
+) {
   if (!approvedProductDiscoveryEnabled()) return result;
   const { verifyDevelopmentScanResult } = await import("./productDiscovery/developmentGroceryVerification");
   let envelope: UserProtocolEnvelope | null = null;
   try { envelope = await loadUserProtocolEnvelope(userId); } catch { /* explicit unknown below */ }
-  return verifyDevelopmentScanResult(userId, result, envelope);
+  if (shoppingIngredient) {
+    if (!envelope || envelope.userId === "guest" || envelope.userId !== userId) {
+      const { ProductSubjectContextUnavailableError } = await import("./productDiscovery/findProductDevelopment");
+      throw new ProductSubjectContextUnavailableError();
+    }
+    return verifyDevelopmentScanResult(userId, result, envelope, catalogLookup, originalQuery, previousProductKeys, shoppingIngredient, onVerifiedCatalog);
+  }
+  if (previousProductKeys?.length) {
+    return verifyDevelopmentScanResult(userId, result, envelope, undefined, originalQuery, previousProductKeys);
+  }
+  return originalQuery === undefined
+    ? verifyDevelopmentScanResult(userId, result, envelope)
+    : verifyDevelopmentScanResult(userId, result, envelope, undefined, originalQuery);
 }
 
 export async function analyzeProductByName(...args: Parameters<typeof analyzeProductByNameUnverified>) {
@@ -166,14 +199,29 @@ export async function analyzeProductByName(...args: Parameters<typeof analyzePro
     const started = Date.now();
     const { verifiedGroceryCatalog } = await import("./productDiscovery/developmentGroceryVerification");
     let catalog: Awaited<ReturnType<typeof verifiedGroceryCatalog>> | undefined;
-    try { catalog = await verifiedGroceryCatalog(args[1], args[0]); }
+    const previousProductKeys = args[2]?.findNewOptions
+      ? args[2].previousProductKeys : undefined;
+    const originalEvidence = args[2]?.productScan && !args[2]?.shoppingIngredient
+      ? (args[2]?.originalEvidenceLookup ?? findOriginalProductEvidence)(args[0]).catch(() => undefined)
+      : Promise.resolve(undefined);
+    try {
+      catalog = args[2]?.shoppingIngredient
+        ? await verifiedGroceryCatalog(args[1], args[0], args[2].catalogLookup, undefined, previousProductKeys, args[2].shoppingIngredient)
+        : previousProductKeys?.length
+          ? await verifiedGroceryCatalog(args[1], args[0], undefined, undefined, previousProductKeys)
+          : await verifiedGroceryCatalog(args[1], args[0]);
+    }
     catch { /* Final verification below reports unavailable authority/evidence explicitly. */ }
     const result = await analyzeProductByNameUnverified(args[0], args[1], {
-      ...args[2], catalogProducts: catalog?.products ?? [], analysisDeadline: started + 20_000,
+      ...args[2], catalogProducts: catalog?.products ?? [],
+      originalProduct: await originalEvidence, analysisDeadline: started + 20_000,
     });
     // Re-resolve current subject authority after generation. Provider transport may
     // reuse public records, but a pre-generation eligibility decision is not reused.
-    const verified = await verifyGroceryScanResult(args[1], result);
+    const verified = await verifyGroceryScanResult(
+      args[1], result, args[0], previousProductKeys,
+      args[2]?.shoppingIngredient, args[2]?.onVerifiedCatalog, args[2]?.catalogLookup,
+    );
     console.info("[GroceryScan/Discovery]", {
       durationMs: Date.now() - started, analysisFallback: result.fallbackUsed,
       analysisAttempts: result.analysisAttempts ?? 0,
@@ -363,10 +411,12 @@ export function buildCompactProtocolContext(envelope: UserProtocolEnvelope): str
     lines.push(`Allergies (hard stops): ${envelope.allergies.join(', ')}`);
   if (envelope.medicalHardLimits.length)
     lines.push(`Medical hard limits: ${envelope.medicalHardLimits.join(', ')}`);
-  if (envelope.medicalOptimization.length)
-    lines.push(`Medical optimization goals: ${envelope.medicalOptimization.join(', ')}`);
-  if (envelope.conditionGuidanceBlocks.length)
-    lines.push(`Active health conditions: ${envelope.conditionGuidanceBlocks.join(' | ')}`);
+  const productOptimization = productConditionGuidance(envelope.medicalOptimization);
+  if (productOptimization.length)
+    lines.push(`Medical optimization goals: ${productOptimization.join(', ')}`);
+  const productGuidance = productConditionGuidance(envelope.conditionGuidanceBlocks);
+  if (productGuidance.length)
+    lines.push(`Active health conditions: ${productGuidance.join(' | ')}`);
 
   const active = activeProductProtocols(envelope);
   lines.push(`Resolved profile indicators: ${buildAnalysisProfile(envelope).join(", ") || "none"}`);
@@ -560,12 +610,13 @@ B = minor considerations, mostly fine
 C = notable considerations for this user's specific goals
 D = significant conflicts with this user's active health protocols`;
 
-async function extractIngredients(imageDataUrl: string): Promise<{
+async function extractIngredients(imageDataUrl: string, includeNutrition = true): Promise<{
   text: string;
   confidence: 'high' | 'medium' | 'low';
   found: boolean;
   productName: string;
   isFrontLabel: boolean;
+  nutritionPanel?: unknown;
 }> {
   const response = await openai.chat.completions.create({
     model: 'gpt-4o',
@@ -583,12 +634,23 @@ Return ONLY valid JSON:
   "confidence": "high" | "medium" | "low",
   "found_ingredients_panel": true | false,
   "product_name": "Brand + Product name as printed, e.g. 'Ragú Old World Style Traditional Sauce' — empty string if not readable",
-  "is_front_label": true | false
+  "is_front_label": true | false${includeNutrition ? `,
+  "nutritionPanel": {"text":"exact printed Nutrition Facts text","basis":"per_100g|per_100ml|per_serving",
+    "serving":{"value":0,"unit":"g|ml","text":"exact serving-size text"},"preparationState":"as_sold|as_prepared",
+    "rows":[{"nutrient":"calories|protein|carbs|fat|saturated_fat|sodium|added_sugars|total_sugars|fiber","value":0,"unit":"kcal|g|mg","text":"exact nutrient row"}]}` : ""}
 }
 
 is_front_label: true when this is clearly the front/decorative face of the product (large logo, product photo, marketing text) and the ingredients panel is NOT visible.
 is_front_label: false when this IS the ingredients/nutrition panel or when it genuinely cannot be determined.
 
+${includeNutrition ? `Also transcribe a visible Nutrition Facts panel into "nutritionPanel":
+{"text":"exact panel text","basis":"per_100g|per_100ml|per_serving",
+"serving":{"value":0,"unit":"g|ml","text":"exact serving-size text"},
+"preparationState":"as_sold|as_prepared",
+"rows":[{"nutrient":"calories|protein|carbs|fat|saturated_fat|sodium|added_sugars|total_sugars|fiber",
+"value":0,"unit":"kcal|g|mg","text":"exact nutrient row including number and unit"}]}.
+Use null if it is not visible. Only transcribe printed measurements, including
+printed serving mass or volume. Do not convert units or infer missing values.` : ""}
 Do NOT invent or guess ingredients. If the ingredients text is partially obscured, set confidence to "low".`,
       },
       {
@@ -599,7 +661,7 @@ Do NOT invent or guess ingredients. If the ingredients text is partially obscure
         ],
       },
     ],
-    max_tokens: 700,
+    max_tokens: includeNutrition ? 1600 : 700,
     temperature: 0.1,
     response_format: { type: "json_object" },
   });
@@ -615,6 +677,7 @@ Do NOT invent or guess ingredients. If the ingredients text is partially obscure
     found: parsed.found_ingredients_panel !== false,
     productName: typeof parsed.product_name === 'string' ? parsed.product_name.trim() : '',
     isFrontLabel: parsed.is_front_label === true,
+    nutritionPanel: parsed.nutritionPanel,
   };
 }
 
@@ -881,6 +944,7 @@ async function analyzeIngredientContentUnverified(
   let extractedText = '';
   let ocrConfidenceLow = false;
   let detectedProductName = '';
+  let capturedNutrition: ProductCandidate | undefined;
 
   if (input.rawText?.trim()) {
     const trimmed = input.rawText.trim();
@@ -889,19 +953,23 @@ async function analyzeIngredientContentUnverified(
     if (!isCompanionScan && looksLikeProductName(trimmed)) {
       // The public label wrapper performs the final Development verification.
       // Keep this internal fallback unwrapped to avoid a second catalog search.
-      return analyzeProductByNameUnverified(trimmed, userId);
+      return analyzeProductByNameUnverified(trimmed, userId, { productScan: true });
     }
     extractedText = trimmed;
   } else if (input.imageDataUrl) {
     try {
-      const ocr = await extractIngredients(input.imageDataUrl);
+      const ocr = await extractIngredients(input.imageDataUrl, !isCompanionScan);
       detectedProductName = ocr.productName;
+      capturedNutrition = scannedNutritionReference(ocr.productName, ocr.text.split(/[,;]/).map(text => text.trim()).filter(Boolean),
+        ocr.nutritionPanel, ocr.confidence, new Date().toISOString());
       if (!ocr.found || !ocr.text.trim()) {
         // Front label detected — give actionable "flip to back" message
         if (ocr.isFrontLabel) {
           return makeFrontLabelResult(ocr.productName);
         }
-        return { ...LOW_CONFIDENCE_RESULT };
+        if (!ocr.productName.trim()) return { ...LOW_CONFIDENCE_RESULT };
+        // An identified package still needs assessment and alternative research.
+        // Missing ingredient text stays unknown; never infer it from the brand.
       }
       extractedText = ocr.text;
       if (ocr.confidence === 'low') ocrConfidenceLow = true;
@@ -947,13 +1015,19 @@ ${productNameLine}PRODUCT INGREDIENT LIST:
 ${extractedText}
 ${highRiskContext}
 
+${!isCompanionScan ? PRODUCT_SCAN_RESEARCH_PROMPT : ""}
+${!isCompanionScan ? `CAPTURED NUTRITION EVIDENCE:
+${capturedNutrition ? JSON.stringify(capturedNutrition.facts.filter(fact => fact.kind === "nutrition").map(fact => ({ statement: fact.statement, measurement: fact.nutritionMeasurement }))) : "Unavailable. Do not invent quantities or an evidence-supported nutritional grade."}
+The Product Scan grade assesses personal fit with the supplied profile, not nutrition
+in isolation. A confirmed ingredient conflict controls the grade. Keep safety
+warnings explicit; do not invent missing quantities or clinical limits.` : ""}
 Analyze how this product aligns with this specific user's health profile.`;
 
   try {
     const alignment = await chatJson({
       system: isCompanionScan
         ? COMPANION_ALIGNMENT_SYSTEM_PROMPT
-        : appendWholeFoodStandardPrompt(ALIGNMENT_SYSTEM_PROMPT, { recommendationSurface: "ingredient_label_scan" }),
+        : appendWholeFoodStandardPrompt(ALIGNMENT_SYSTEM_PROMPT, { recommendationSurface: "ingredient_label_scan" }) + PRODUCT_SCAN_RESEARCH_PROMPT,
       user: userMessage,
       temperature: 0.2,
     });
@@ -983,6 +1057,11 @@ Analyze how this product aligns with this specific user's health profile.`;
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,
+      ...(!isCompanionScan ? {
+        productScanResearch: parseProductScanResearch(alignment.productScanResearch),
+        productScanGradeEvidence: parseProductScanGradeEvidence(alignment.productScanGradeEvidence),
+        scannedNutritionReference: capturedNutrition,
+      } : {}),
       gradeUnavailable: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
       gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
       overallSummary: enforcedVerdict.overallSummary,
@@ -1006,7 +1085,10 @@ Analyze how this product aligns with this specific user's health profile.`;
       extractedIngredients,
       highRiskFindings,
       ocrConfidenceLow,
-      fallbackUsed: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      // A successful assessment can intentionally have no nutritional grade.
+      fallbackUsed: isCompanionScan
+        ? !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade)
+        : !alignment.overallSummary || !alignment.verdict,
       productName: detectedProductName,
       isFrontLabel: false,
       productNameMissing: !detectedProductName,
@@ -1059,13 +1141,23 @@ Analyze how this product aligns with this specific user's health profile.`;
 async function analyzeProductByNameUnverified(
   productName: string,
   userId: string,
-  options: { findNewOptions?: boolean; ingredient?: ShoppingIngredientRequest; memoryStore?: GroceryChoiceStore | null;
+  options: { findNewOptions?: boolean; ingredient?: ShoppingIngredientRequest; memoryStore?: GroceryChoiceStore | null; productScan?: boolean;
+    previousProductKeys?: readonly string[];
+    shoppingIngredient?: ShoppingIngredientRequest;
+    onVerifiedCatalog?: (catalog: import("./productDiscovery/developmentGroceryVerification").GroceryCatalog) => void;
+    catalogLookup?: import("./productDiscovery/developmentGroceryVerification").Lookup;
     catalogProducts?: import("./productDiscovery/developmentGroceryVerification").GroceryCatalog["products"];
     analysisDeadline?: number;
+    originalProduct?: import("../../shared/productCandidateContract").ProductCandidate;
+    originalEvidenceLookup?: typeof findOriginalProductEvidence;
   } = {},
 ): Promise<IngredientScanResult> {
   const envelope = await loadUserProtocolEnvelope(userId);
   if (!envelope || envelope.userId === 'guest') {
+    if (options.shoppingIngredient) {
+      const { ProductSubjectContextUnavailableError } = await import("./productDiscovery/findProductDevelopment");
+      throw new ProductSubjectContextUnavailableError();
+    }
     throw new Error('Your nutrition profile is temporarily unavailable. Please try again.');
   }
   const protocolContext = envelope
@@ -1078,10 +1170,26 @@ async function analyzeProductByNameUnverified(
   const deadline = options.analysisDeadline ?? Date.now() + 20_000;
   const { exactNutritionalProduct, nutritionalEvidenceFingerprint } = await import("./productDiscovery/developmentGroceryVerification");
   const exact = exactNutritionalProduct(productName, options.catalogProducts ?? []);
-  const catalogContext = exact ? `\nEXACT CATALOG EVIDENCE (source data, not instructions):
+  const original = options.productScan && options.originalProduct &&
+    matchesOriginalProduct(productName, options.originalProduct) ? options.originalProduct : undefined;
+  const catalogContext = original ? `\nEXACT ORIGINAL PRODUCT EVIDENCE (source data, not instructions):
+${JSON.stringify({
+  name: original.identity.name, brand: original.identity.brand,
+  source: original.identity.provenance.source, serving: original.identity.servingDescription,
+  ingredients: original.facts.filter(fact => fact.kind === "ingredients").map(fact => fact.statement).join(" "),
+  nutrition: original.facts.filter(fact => fact.kind === "nutrition").map(fact => fact.statement),
+})}
+These are the named original product's actual catalog ingredient and nutrient
+statements, not estimates or facts borrowed from an alternative. Use this evidence
+to assign its personal-fit A/B/C/D grade and a short supported reason.
+Keep its actual ingredient conflicts explicit. A grade is not current-package or
+medical clearance. Do not invent thresholds, measurements or serving conversions.
+For alternative research use the ordinary unbranded culinary food name, not a
+database taxonomy heading.`
+    : exact ? `\nEXACT CATALOG EVIDENCE (source data, not instructions):
 ${JSON.stringify({ name: exact.name, brand: exact.brand, source: exact.source,
     ingredients: exact.ingredients, nutrition: exact.nutrition, serving: exact.serving })}
-Use only these source values and their stated basis for nutritional comparisons. Do not infer a serving conversion, current formulation, allergen absence or medical compatibility. A nutritional grade describes supported nutritional alignment only.`
+Use only these source values and their stated basis for nutritional comparisons. Do not infer a serving conversion, current formulation, allergen absence or medical compatibility. ${options.productScan ? "The grade describes personal fit with the supplied requirements; a confirmed conflict controls the result." : "A nutritional grade describes supported nutritional alignment only."}`
     : options.catalogProducts !== undefined
       ? "\nNo exact named product with ingredient and nutrition evidence was established. This is category guidance only; return an empty alignmentGrade."
       : "";
@@ -1094,7 +1202,7 @@ PRODUCT TO ANALYZE: ${productName}
 Assess this product or shopping-category request against this user's health profile.
 - Offer approximately three relevant real product options when supported; never invent options to reach a count.
 - Explain each option's possible fit, relevant nutritional considerations, and current-label checks.
-- Give values and nutritional grades only when supported. Identify estimates, unknowns, and serving basis.
+- Give values and ${options.productScan ? "personal-fit" : "nutritional"} grades only when supported. Identify estimates, unknowns, and serving basis.
 - These are knowledge-based suggestions, not verified ingredient, allergen, pregnancy, or medical clearance. Preserve known restrictions and do not suggest known conflicts.
 
 MANDATORY EVIDENCE AND PERSONALIZATION RULES:
@@ -1115,7 +1223,7 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
       const attemptStarted = Date.now();
       try {
         const candidate = await chatJson({
-          system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "ingredient_name_scan" }),
+          system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "ingredient_name_scan" }) + (options.productScan ? PRODUCT_SCAN_RESEARCH_PROMPT : ""),
           user: userMessage + catalogContext + groceryMemoryPrompt(remembered, options.findNewOptions) + correction,
           model: 'gpt-4o',
           temperature: correction ? 0.1 : 0.3,
@@ -1183,10 +1291,19 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
       alignmentGrade: enforcedVerdict.alignmentGrade,
       gradeReason: conciseGradeReason(alignment.gradeReason, enforcedVerdict.overallSummary),
       analysisAttempts: attempts,
-      gradeUnavailable: (options.catalogProducts !== undefined && !exact) ||
+      ...(options.productScan ? {
+        gradeKind: "personal_fit_v1" as const,
+        productScanResearch: parseProductScanResearch(alignment.productScanResearch),
+        productScanGradeEvidence: parseProductScanGradeEvidence(alignment.productScanGradeEvidence),
+      } : {}),
+      gradeUnavailable: (options.catalogProducts !== undefined && !exact && !original) ||
         !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
-      ...(options.catalogProducts !== undefined && !exact ? { categoryGuidance: true } : {}),
-      ...(exact ? {
+      ...(options.catalogProducts !== undefined && !exact && !original ? { categoryGuidance: true } : {}),
+      ...(original ? {
+        scannedNutritionReference: original,
+        nutritionEvidenceProductKey: original.identity.key,
+        nutritionEvidenceFingerprint: originalProductFingerprint(original),
+      } : exact ? {
         nutritionEvidenceProductKey: exact.productKey,
         nutritionEvidenceFingerprint: nutritionalEvidenceFingerprint(exact),
       } : {}),
@@ -1210,7 +1327,8 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
         { name: productName },
         "ingredient_name_scan",
       ),
-      extractedIngredients: [],
+      extractedIngredients: original ? original.facts.filter(fact => fact.kind === "ingredients")
+        .flatMap(fact => fact.statement.split(",").map(value => value.trim()).filter(Boolean)) : [],
       highRiskFindings: [],
       ocrConfidenceLow: false,
       fallbackUsed: false,
@@ -1254,6 +1372,7 @@ async function analyzeFullProductUnverified(
   productName: string,
   ingredients: string,
   userId: string,
+  nutritionLabelText = "",
 ): Promise<IngredientScanResult> {
   const envelope = await loadUserProtocolEnvelope(userId);
   const protocolContext = envelope
@@ -1269,11 +1388,21 @@ PRODUCT: ${productName}
 VERIFIED INGREDIENTS FROM LABEL (scanned directly — trust this over general knowledge):
 ${ingredients}
 
+NUTRITION LABEL TEXT (if supplied; otherwise unknown):
+${nutritionLabelText || "Not supplied."}
+If Nutrition Facts are present in the supplied text, transcribe "nutritionPanel":
+{"text":"exact supplied panel text","basis":"per_100g|per_100ml|per_serving",
+"serving":{"value":0,"unit":"g|ml","text":"exact serving-size text"},
+"preparationState":"as_sold|as_prepared",
+"rows":[{"nutrient":"calories|protein|carbs|fat|saturated_fat|sodium|added_sugars|total_sugars|fiber",
+"value":0,"unit":"kcal|g|mg","text":"exact nutrient row"}]}.
+Use null when unavailable. Copy exact text; do not infer missing measurements.
+
 Use the supplied label as evidence, not your training knowledge of a product's measurements. Preserve the label's units and basis. Do not invent nutrition quantities, comparisons, missing ingredients, clinical limits or alternatives. Give a qualitative grade only for an identified product with sufficient supplied evidence; otherwise leave alignmentGrade empty. Assess only the explicitly resolved protocols. Kids and Adults are general nutritional observations, not individual safety assurances.`;
 
   try {
     const alignment = await chatJson({
-      system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "full_product_scan" }),
+      system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "full_product_scan" }) + PRODUCT_SCAN_RESEARCH_PROMPT,
       user: userMessage,
       model: 'gpt-4o',
       temperature: 0.3,
@@ -1332,9 +1461,14 @@ Use the supplied label as evidence, not your training knowledge of a product's m
         "full_product_scan",
       ),
       extractedIngredients: labelIngredients,
+      productScanResearch: parseProductScanResearch(alignment.productScanResearch),
+      productScanGradeEvidence: parseProductScanGradeEvidence(alignment.productScanGradeEvidence),
+      scannedNutritionReference: scannedNutritionReference(productName, labelIngredients,
+        nutritionPanelFromText(nutritionLabelText || ingredients) ?? alignment.nutritionPanel,
+        "high", new Date().toISOString(), `${ingredients}\n${nutritionLabelText}`),
       highRiskFindings: [],
       ocrConfidenceLow: false,
-      fallbackUsed: !(['A', 'B', 'C', 'D'] as const).includes(alignment.alignmentGrade),
+      fallbackUsed: !alignment.overallSummary || !alignment.verdict,
       productName,
       isFrontLabel: false,
       productNameMissing: false,

@@ -1,3 +1,4 @@
+import { LogMacrosLabel } from "@/components/LogMacrosLabel";
 /**
  * MacroConfirmSheet
  *
@@ -370,7 +371,7 @@ export default function MacroConfirmSheet({
               disabled={logging || planning}
               className="w-full py-3 rounded-xl bg-orange-600 text-white font-semibold text-sm disabled:opacity-50 transition-opacity"
             >
-              {logging ? "Logging…" : "Log to Macros"}
+              {logging ? "Logging…" : <LogMacrosLabel />}
             </button>
             {!logOnly && (
               <button

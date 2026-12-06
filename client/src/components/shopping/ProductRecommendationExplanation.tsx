@@ -5,22 +5,29 @@ import { shoppingCatalogPresentation } from "@/lib/shoppingCatalogPresentation";
 import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
 import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
+import { ProductNutrientSummary } from "./ProductNutrientSummary";
 import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
+import type { PersonalFitComparison } from "@shared/productPersonalFit";
+import { useTranslation } from "react-i18next";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
-export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, nutritionalBenefits, nutritionalObservations, productKey }: {
+export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, observationsInDetails = false, nutritionalBenefits, nutritionalObservations, productKey, nutritionStatements, personalFitComparison }: {
   whyBetter: readonly string[];
   targetCriteria: string;
   marker?: string;
   highlightAvailability?: boolean;
+  observationsInDetails?: boolean;
   nutritionalBenefits?: readonly ProductNutritionalBenefit[];
   nutritionalObservations?: readonly ProductNutritionalObservation[];
   productKey?: string;
+  nutritionStatements?: readonly string[];
+  personalFitComparison?: PersonalFitComparison;
 }) {
-  const { t } = useConsumerCopy();
+  const { t, i18n } = useConsumerCopy();
+  const { t: translate } = useTranslation();
   const translation = useIngredientAnalysisTranslationContext();
   const explanation = (text: string) => {
-    const catalog = shoppingCatalogPresentation(text, t);
+    const catalog = shoppingCatalogPresentation(text, t, i18n?.resolvedLanguage ?? i18n?.language ?? "en");
     if (catalog === null) return <IngredientAnalysisText text={text} />;
     if (text.startsWith("Catalog ingredient declaration (")) {
       const translated = translation.text(text);
@@ -36,13 +43,13 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
     return catalog;
   };
   const isCatalogEvidence = (text: string) =>
-    /^(Catalog ingredient declaration|Catalog ingredients|Catalog nutrition) \(/.test(text);
+    /^(?:(Catalog ingredient declaration|Catalog ingredients|Catalog nutrition) \(|Product Scan rationale:)/.test(text);
   const evidence = whyBetter.filter(isCatalogEvidence);
   const reasons = whyBetter.filter(text => !isCatalogEvidence(text) &&
     text !== "An exact catalog product with ingredient and nutrition information is available for comparison.");
 
   return <>
-    <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />
+    <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />
     {reasons.length > 0 && (
       <div className="space-y-1.5 mb-2">
         {reasons.map((why, index) => (
@@ -52,13 +59,19 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
         ))}
       </div>
     )}
-    {(evidence.length > 0 || !!nutritionalBenefits?.length) && (
+    {(evidence.length > 0 || !!nutritionalBenefits?.length || personalFitComparison || (observationsInDetails && nutritionalObservations !== undefined)) && (
       <details className="mb-2 rounded-lg border border-white/10 p-2">
         <summary className="cursor-pointer text-xs font-medium text-orange-300">
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
+          {personalFitComparison?.version === "personal-fit.v1" && (
+            <p className="text-sm text-white leading-relaxed" data-testid="personal-fit-comparison">
+              {translate(`productPersonalFit.comparison.${personalFitComparison.status}`)}
+            </p>
+          )}
           <CatalogClassificationAttribution />
+          {observationsInDetails && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
           <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
           {evidence.map((fact, index) => (
             <p key={`${index}-${fact}`} className="text-xs text-white/70 leading-relaxed break-words">

@@ -108,7 +108,10 @@ export default function DashboardNew() {
   const { user } = useAuth();
   const { data: effectiveMenuBuilder } = useMyPerfectMenuBuilder();
   const { toast } = useToast();
-  const { t } = useTranslation("dashboard");
+  const { t, i18n } = useTranslation("dashboard");
+  const studioT = (key: string, options?: Record<string, unknown>) =>
+    t(`studioMessages.${key}`, { ...options, ns: "translation" });
+  const messageLocale = i18n.resolvedLanguage || i18n.language;
   const { requestUpgrade } = useUpgradeModal();
   const showMarketplace = useOrgFlag("partnerMarketplace");
   const [showScanner, setShowScanner] = useState(false);
@@ -195,7 +198,7 @@ export default function DashboardNew() {
   tabletOpenRef.current = tabletOpen;
   const tabletSeenRef = useRef<ClientInboxReadState>({ latestAt: 0, ids: [] });
   const isCurrentTabletAccount = (id: string | undefined) =>
-    !developmentClientMessagingEnabled || id === tabletAccountRef.current;
+    id === tabletAccountRef.current;
 
   const markTabletRead = useCallback((messages: any[]) => {
     if (!developmentClientMessagingEnabled || !tabletAccountRef.current) return;
@@ -265,12 +268,49 @@ export default function DashboardNew() {
   const providerScrollNearBottomRef = useRef(true);
   const providerPreviousMessageIdsRef = useRef<readonly string[] | null>(null);
   const providerInitialScrollPendingRef = useRef(false);
+  const translationGeneration = useRef(0);
+
+  useEffect(() => {
+    setTabletMessages([]);
+    setTabletInput("");
+    setTabletError(null);
+    setTabletOpen(false);
+    setTabletHasUnread(false);
+    setProviderMessages([]);
+    setProviderInput("");
+    setProviderError(null);
+    setProviderOpen(false);
+    setProviderHasUnread(false);
+    setProviderHasNewMessagesBelow(false);
+    setProviderSending(false);
+    providerInitialLoad.current = true;
+    providerPreviousMessageIdsRef.current = null;
+    providerInitialScrollPendingRef.current = false;
+    providerScrollNearBottomRef.current = true;
+  }, [user?.id]);
+
+
+  useEffect(() => {
+    translationGeneration.current++;
+    tabletTranslationCache.current.clear();
+    providerTranslationCache.current.clear();
+    setTabletTranslatingId(null);
+    setProviderTranslatingId(null);
+    setTabletMessages(prev => prev.map(entry => ({
+      ...entry, translatedBody: undefined,
+    })));
+    setProviderMessages(prev => prev.map(entry => ({
+      ...entry, translatedBody: undefined,
+    })));
+  }, [user?.id, messageLocale]);
+
 
   const fetchClientTablet = useCallback(async () => {
     const accountId = user?.id;
     const sequence = ++tabletFetchSequence.current;
-    const isCurrent = () => !developmentClientMessagingEnabled ||
-      (tabletAccountRef.current === accountId && tabletFetchSequence.current === sequence);
+    const isCurrent = () =>
+      tabletAccountRef.current === accountId &&
+      (!developmentClientMessagingEnabled || tabletFetchSequence.current === sequence);
     if (tabletInitialLoad.current) {
       setTabletLoading(true);
     }
@@ -308,7 +348,9 @@ export default function DashboardNew() {
         const prevMap = new Map(prev.map((m: any) => [m.id, m]));
         return msgs.map((m: any) => ({
           ...m,
-          translatedBody: prevMap.get(m.id)?.translatedBody,
+          translatedBody: prevMap.get(m.id)?.body === m.body
+            ? prevMap.get(m.id)?.translatedBody
+            : undefined,
         }));
       });
 
@@ -392,11 +434,14 @@ export default function DashboardNew() {
       return;
     }
     if (tabletTranslatingId) return;
-    const cacheKey = `${entry.id}_translate`;
+    const generation = translationGeneration.current;
+    const isCurrentTranslation = () =>
+      generation === translationGeneration.current;
+    const cacheKey = JSON.stringify([entry.id, messageLocale, entry.body]);
     if (tabletTranslationCache.current.has(cacheKey)) {
       setTabletMessages((prev) =>
         prev.map((n: any) =>
-          n.id === entry.id
+          n.id === entry.id && n.body === entry.body
             ? {
                 ...n,
                 translatedBody: n.translatedBody
@@ -416,24 +461,28 @@ export default function DashboardNew() {
         credentials: "include",
         body: JSON.stringify({
           content: { name: "Message", description: entry.body },
-          targetLanguage: navigator.language?.split("-")[0] || "es",
+          targetLanguage: messageLocale, mode: "messaging",
         }),
       });
       if (!res.ok) throw new Error("Translation failed");
       const data = await res.json();
+      if (!isCurrentTranslation()) return;
       if (!isCurrentTabletAccount(accountId)) return;
       const translated =
-        data.translated?.description || data.description || entry.body;
+        data.translated?.description ?? data.description;
+      if (typeof translated !== "string" || !translated.trim()) {
+        throw new Error("Translation failed");
+      }
       tabletTranslationCache.current.set(cacheKey, translated);
       setTabletMessages((prev) =>
         prev.map((n: any) =>
-          n.id === entry.id ? { ...n, translatedBody: translated } : n,
+          n.id === entry.id && n.body === entry.body ? { ...n, translatedBody: translated } : n,
         ),
       );
     } catch {
-      setTabletError("Translation failed");
+      if (isCurrentTranslation()) setTabletError(studioT("translationFailed"));
     } finally {
-      if (isCurrentTabletAccount(accountId)) setTabletTranslatingId(null);
+      if (isCurrentTabletAccount(accountId)) if (isCurrentTranslation()) setTabletTranslatingId(null);
     }
   };
 
@@ -690,6 +739,9 @@ export default function DashboardNew() {
 
   // ── Provider inbox functions (fully independent) ──────────────────────────
   const fetchProviderTablet = useCallback(async () => {
+    const accountId = user?.id;
+    if (!accountId || tabletAccountRef.current !== accountId) return;
+    const isCurrent = () => tabletAccountRef.current === accountId;
     if (providerInitialLoad.current) setProviderLoading(true);
     setProviderError(null);
     try {
@@ -697,6 +749,7 @@ export default function DashboardNew() {
         headers: { ...getAuthHeaders() },
         credentials: "include",
       });
+      if (!isCurrent()) return;
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
           // This endpoint is client-workspace-only. A professional can be
@@ -711,10 +764,16 @@ export default function DashboardNew() {
         return;
       }
       const data = await res.json();
+      if (!isCurrent()) return;
       const msgs = data.messages || [];
       setProviderMessages((prev) => {
-        if (JSON.stringify(prev.map((m: any) => m.id)) === JSON.stringify(msgs.map((m: any) => m.id))) return prev;
-        return msgs;
+        const prevMap = new Map(prev.map((m: any) => [m.id, m]));
+        return msgs.map((m: any) => ({
+          ...m,
+          translatedBody: prevMap.get(m.id)?.body === m.body
+            ? prevMap.get(m.id)?.translatedBody
+            : undefined,
+        }));
       });
       const seenTime = parseInt(localStorage.getItem("mpm.tablet.provider.lastSeen") || "0", 10);
       const proMsgs = msgs.filter((m: any) => m.sender === "pro");
@@ -724,12 +783,14 @@ export default function DashboardNew() {
         setProviderHasUnread(false);
       }
     } catch {
-      setProviderError("Failed to load messages");
+      if (isCurrent()) setProviderError("Failed to load messages");
     } finally {
-      setProviderLoading(false);
-      providerInitialLoad.current = false;
+      if (isCurrent()) {
+        setProviderLoading(false);
+        providerInitialLoad.current = false;
+      }
     }
-  }, []);
+  }, [user?.id]);
 
   const handleProviderSend = async () => {
     if (!hasProviderConnection) return;
@@ -762,11 +823,14 @@ export default function DashboardNew() {
 
   const handleProviderTranslate = async (entry: any) => {
     if (!hasProviderConnection || providerTranslatingId) return;
-    const cacheKey = `${entry.id}_translate`;
+    const generation = translationGeneration.current;
+    const isCurrentTranslation = () =>
+      generation === translationGeneration.current;
+    const cacheKey = JSON.stringify([entry.id, messageLocale, entry.body]);
     if (providerTranslationCache.current.has(cacheKey)) {
       setProviderMessages((prev) =>
         prev.map((n: any) =>
-          n.id === entry.id
+          n.id === entry.id && n.body === entry.body
             ? { ...n, translatedBody: n.translatedBody ? undefined : providerTranslationCache.current.get(cacheKey) }
             : n
         )
@@ -781,20 +845,24 @@ export default function DashboardNew() {
         credentials: "include",
         body: JSON.stringify({
           content: { name: "Message", description: entry.body },
-          targetLanguage: navigator.language?.split("-")[0] || "es",
+          targetLanguage: messageLocale, mode: "messaging",
         }),
       });
       if (!res.ok) throw new Error("Translation failed");
       const data = await res.json();
-      const translated = data.translated?.description || data.description || entry.body;
+      if (!isCurrentTranslation()) return;
+      const translated = data.translated?.description ?? data.description;
+      if (typeof translated !== "string" || !translated.trim()) {
+        throw new Error("Translation failed");
+      }
       providerTranslationCache.current.set(cacheKey, translated);
       setProviderMessages((prev) =>
-        prev.map((n: any) => n.id === entry.id ? { ...n, translatedBody: translated } : n)
+        prev.map((n: any) => n.id === entry.id && n.body === entry.body ? { ...n, translatedBody: translated } : n)
       );
     } catch {
-      setProviderError("Translation failed");
+      if (isCurrentTranslation()) setProviderError(studioT("translationFailed"));
     } finally {
-      setProviderTranslatingId(null);
+      if (isCurrentTranslation()) setProviderTranslatingId(null);
     }
   };
 
@@ -1383,11 +1451,11 @@ export default function DashboardNew() {
                             {entry.sender === "client" ? t("you") : t("coach")}{" "}
                             &middot;{" "}
                             {new Date(entry.createdAt).toLocaleDateString(
-                              undefined,
+                              messageLocale,
                               { month: "short", day: "numeric" },
                             )}{" "}
                             {new Date(entry.createdAt).toLocaleTimeString(
-                              undefined,
+                              messageLocale,
                               { hour: "numeric", minute: "2-digit" },
                             )}
                           </span>
@@ -1413,8 +1481,8 @@ export default function DashboardNew() {
                                 handleTabletDelete(entry);
                               }}
                               className="text-red-500 p-0.5"
-                              title={entry.contentType === "video" ? "Delete for me" : t("delete")}
-                              aria-label={entry.contentType === "video" ? "Delete video from my history" : t("delete")}
+                              title={entry.contentType === "video" ? studioT("deleteForMe") : t("delete")}
+                              aria-label={entry.contentType === "video" ? studioT("deleteVideoFromHistory") : t("delete")}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1426,24 +1494,24 @@ export default function DashboardNew() {
                             {entry.videoMediaState === "expired" || entry.videoMediaState === "deleted" ? (
                               <p className="text-xs text-white/45 italic">
                                 {entry.videoMediaState === "deleted"
-                                   ? "Private video deleted. Its transcript remains available independently, subject to the platform's applicable retention policy."
-                                  : "This video is no longer available. Its transcript remains available independently, subject to the platform's applicable retention policy."}
+                                   ? studioT("videoDeleted")
+                                  : studioT("videoExpired")}
                               </p>
                             ) : entry.videoMediaState === "transcription_failed" ? (
                               <p className="text-xs text-white/45 italic">
-                                This video could not be verified and cannot be played. Its private media is managed automatically.
+                                {studioT("videoVerificationFailed")}
                               </p>
                             ) : entry.videoMediaState === "moderation_failed" ? (
                               <p className="text-xs text-white/45 italic">
-                                This video was blocked during moderation and cannot be played. Its private media is managed automatically.
+                                {studioT("videoModerationFailed")}
                               </p>
                             ) : entry.videoMediaState === "deletion_failed" ? (
                               <p className="text-xs text-white/45 italic">
-                                Automatic private-media cleanup is pending. This video cannot be played.
+                                {studioT("videoCleanupPending")}
                               </p>
                             ) : !["ready", "expiration_pending"].includes(entry.videoMediaState) ? (
                               <p className="text-xs text-white/45 italic">
-                                This video is still being verified and cannot be played yet.
+                                {studioT("videoVerificationPending")}
                               </p>
                             ) : tabletOpenVideoId === entry.id && tabletVideoUrls[entry.id] ? (
                               <video
@@ -1452,7 +1520,7 @@ export default function DashboardNew() {
                                 playsInline
                                 onError={() => {
                                   if (developmentClientMessagingEnabled) {
-                                    setTabletPlaybackError("The video could not be played in this browser");
+                                    setTabletPlaybackError(studioT("browserVideoPlaybackFailed"));
                                     setTabletOpenVideoId(null);
                                   }
                                 }}
@@ -1476,7 +1544,7 @@ export default function DashboardNew() {
                               </span>
                             </div>
                             <p className="text-[10px] text-white/45 leading-snug">
-                              After verified completion, this video is available for 15 more minutes before private media is removed. The transcript remains available independently until you choose Delete for me, subject to the platform's applicable retention policy.
+                              {studioT("clientVideoRetention")}
                             </p>
                             {entry.videoTranscriptStatus === "completed" && entry.transcript && (
                               <p className="text-xs text-white/75 leading-relaxed italic border-l-2 border-violet-400/40 pl-2">
@@ -1487,7 +1555,7 @@ export default function DashboardNew() {
                               <p className="text-[10px] text-white/35 italic">{t("Video transcript unavailable.")}</p>
                             )}
                             {entry.videoMediaState === "expiration_pending" && entry.videoExpiresAt && (
-                              <p className="text-[10px] text-amber-300">Available until {new Date(entry.videoExpiresAt).toLocaleString()}.</p>
+                              <p className="text-[10px] text-amber-300">{studioT("availableUntil", { date: new Date(entry.videoExpiresAt).toLocaleString(messageLocale) })}</p>
                             )}
                           </div>
                         ) : entry.contentType === "voice" ? (
@@ -1586,7 +1654,7 @@ export default function DashboardNew() {
                         size="sm"
                         disabled={tabletVoiceSending}
                         onClick={sendTabletVoice}
-                        aria-label={developmentClientMessagingEnabled ? "Send voice message" : undefined}
+                        aria-label={developmentClientMessagingEnabled ? studioT("sendVoiceMessage") : undefined}
                         className="bg-orange-600 px-3 shrink-0"
                       >
                         {tabletVoiceSending ? (
@@ -1703,8 +1771,8 @@ export default function DashboardNew() {
                           <span className="text-[10px] text-white/40">
                             {entry.sender === "client" ? t("you") : t("provider")}{" "}
                             &middot;{" "}
-                            {new Date(entry.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}{" "}
-                            {new Date(entry.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                            {new Date(entry.createdAt).toLocaleDateString(messageLocale, { month: "short", day: "numeric" })}{" "}
+                            {new Date(entry.createdAt).toLocaleTimeString(messageLocale, { hour: "numeric", minute: "2-digit" })}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button

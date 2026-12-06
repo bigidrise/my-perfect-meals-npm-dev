@@ -544,9 +544,11 @@ export default function AwayFromHomeMealCard({
             ) : (
               <button
                 onClick={logOnly ? handleDirectLog : () => setConfirmOpen(true)}
-                className="w-full py-3 rounded-xl bg-orange-600 text-white font-semibold text-sm"
+                className={`w-full py-3 rounded-xl text-white font-semibold text-sm ${logOnly
+                  ? "bg-gradient-to-r from-zinc-900 via-zinc-800 to-black hover:from-zinc-800 hover:via-zinc-700 hover:to-zinc-900 border border-white/30 shadow-sm"
+                  : "bg-orange-600"}`}
               >
-                {logOnly ? t("Log to Macros") : t("Log or Add to Plan")}
+                {logOnly ? t("Log Macros") : t("Log or Add to Plan")}
               </button>
             )}
           </div>

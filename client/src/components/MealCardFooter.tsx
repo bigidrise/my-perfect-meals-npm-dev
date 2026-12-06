@@ -1,3 +1,4 @@
+import { LogMacrosLabel } from "@/components/LogMacrosLabel";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -190,7 +191,7 @@ export default function MealCardFooter({
             ) : isLogging ? (
               <Loader2 className="h-3 w-3 animate-spin" />
             ) : (
-              <><TrendingUp className="h-3 w-3 mr-1" />Log</>
+              <><TrendingUp className="h-3 w-3 mr-1" /><LogMacrosLabel /></>
             )}
           </Button>
 

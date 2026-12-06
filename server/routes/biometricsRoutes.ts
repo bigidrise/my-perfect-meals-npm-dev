@@ -1,3 +1,4 @@
+import { boundedPreviousProductKeys } from "../../shared/productRefresh";
 import express from 'express';
 import { db } from '../db';
 import { biometricPayloadSchema, biometricSample, biometricSource } from '../../shared/biometricsSchema';
@@ -823,7 +824,7 @@ router.post('/ingredient-scan-by-barcode', requireAuth, requireActiveAccess, asy
     }
     const userId = getAuthUserId(req);
     const { analyzeProductByName } = await import('../services/ingredientScanService');
-    const result = await analyzeProductByName(productName, String(userId));
+    const result = await analyzeProductByName(productName, String(userId), { productScan: true });
     return res.json({ ok: true, result, resolvedFromDb, resolvedName: productName });
   } catch (error: any) {
     console.error('Barcode scan error:', error);
@@ -843,8 +844,12 @@ router.post('/ingredient-scan-by-name', requireAuth, requireActiveAccess, async 
     const userId = getAuthUserId(req);
     const { analyzeProductByName } = await import('../services/ingredientScanService');
     const result = req.body.findNewOptions === true
-      ? await analyzeProductByName(productName.trim(), String(userId), { findNewOptions: true })
-      : await analyzeProductByName(productName.trim(), String(userId));
+      ? await analyzeProductByName(productName.trim(), String(userId), {
+          findNewOptions: true,
+          ...(req.body.productScan === true ? { productScan: true } : {}),
+          previousProductKeys: boundedPreviousProductKeys(req.body.previousProductKeys),
+        })
+      : await analyzeProductByName(productName.trim(), String(userId), { productScan: req.body.productScan === true });
     return res.json({ ok: true, result });
   } catch (error: any) {
     console.error('Ingredient by-name scan error:', error);
@@ -856,7 +861,11 @@ router.post('/ingredient-scan-by-name', requireAuth, requireActiveAccess, async 
 // Called when the user has scanned the label AND identified the product name.
 router.post('/ingredient-scan-full', requireAuth, requireActiveAccess, async (req, res) => {
   try {
-    const { productName, ingredients } = req.body;
+    const { productName, ingredients, nutritionLabelText } = req.body;
+    if (nutritionLabelText !== undefined &&
+        (typeof nutritionLabelText !== "string" || nutritionLabelText.length > 12000)) {
+      return res.status(400).json({ ok: false, error: 'nutritionLabelText must be label text up to 12000 characters' });
+    }
     if (!productName || typeof productName !== 'string' || !productName.trim()) {
       return res.status(400).json({ ok: false, error: 'productName is required' });
     }
@@ -865,7 +874,7 @@ router.post('/ingredient-scan-full', requireAuth, requireActiveAccess, async (re
     }
     const userId = getAuthUserId(req);
     const { analyzeFullProduct } = await import('../services/ingredientScanService');
-    const result = await analyzeFullProduct(productName.trim(), ingredients.trim(), String(userId));
+    const result = await analyzeFullProduct(productName.trim(), ingredients.trim(), String(userId), nutritionLabelText ?? "");
     return res.json({ ok: true, result });
   } catch (error: any) {
     console.error('Full Product Advisor error:', error);

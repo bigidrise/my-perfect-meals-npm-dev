@@ -76,7 +76,7 @@ test("all food resources have nonempty matching EN/ES interpolation without chan
 test.each(["en", "es"])("%s meal footer keeps macro payload, serving math and authored names intact", async language => {
   await i18n.changeLanguage(language);
   render(<Footer meal={meal as any} currentServings={2} />);
-  fireEvent.click(screen.getByRole("button", { name: language === "es" ? "Registrar en macros" : "Log to Macros" }));
+  fireEvent.click(screen.getByRole("button", { name: language === "es" ? "Registrar macros" : "Log Macros" }));
   await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
   expect(post).toHaveBeenCalledWith("/api/macros/log", expect.objectContaining({
     mealId: meal.id, mealType: "lunch", source: "template_hub", qty: 2, unit: "serving",
@@ -212,4 +212,77 @@ test("Spanish Add Other Items preserves user text, numeric quantity and saved un
     name: "My brand My unchanged item", quantity: 3, unit: "unit", category: "Other",
   });
   expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Añadido a tu lista" }));
+});
+
+describe("Product verification warning rendering", () => {
+  const warnings = Object.freeze([
+    "Product verification is incomplete.",
+    "Required ingredients (peanut) evidence is incomplete or unavailable.",
+    "current_profile_reassessment_required",
+    "Unrecognized safety warning.",
+  ]);
+
+  test("renders Spanish warnings without modifying evidence or requesting translations", async () => {
+    await i18n.changeLanguage("es");
+
+    const { ProductVerificationWarnings } = await import(
+      "@/components/shopping/ProductVerificationWarnings"
+    );
+
+    const original = JSON.stringify(warnings);
+
+    render(<ProductVerificationWarnings warnings={warnings} />);
+
+    expect(screen.getByText(/La verificación del producto está incompleta/)).toBeVisible();
+
+    expect(screen.getByText(/La evidencia requerida sobre ingredientes \(peanut\) está incompleta/)).toBeVisible();
+
+    expect(screen.getByText(/Se requiere una nueva evaluación del perfil actual/)).toBeVisible();
+
+    expect(screen.getByText(/Unrecognized safety warning/)).toBeVisible();
+
+    expect(screen.queryByText(/Product verification is incomplete/)).not.toBeInTheDocument();
+
+    expect(JSON.stringify(warnings)).toBe(original);
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(apiRequest).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test("switches warning language without changing the original evidence", async () => {
+    await i18n.changeLanguage("en");
+
+    const { ProductVerificationWarnings } = await import(
+      "@/components/shopping/ProductVerificationWarnings"
+    );
+
+    const original = JSON.stringify(warnings);
+
+    render(<ProductVerificationWarnings warnings={warnings} />);
+
+    expect(screen.getByText("Unresolved: Product verification is incomplete.")).toBeVisible();
+
+    await act(async () => {
+      await i18n.changeLanguage("es");
+    });
+
+    expect(screen.getByText(/La verificación del producto está incompleta/)).toBeVisible();
+
+    expect(screen.queryByText(/Product verification is incomplete/)).not.toBeInTheDocument();
+
+    expect(JSON.stringify(warnings)).toBe(original);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test("renders no warning content when there are no unresolved requirements", async () => {
+    const { ProductVerificationWarnings } = await import(
+      "@/components/shopping/ProductVerificationWarnings"
+    );
+
+    const { container } = render(
+      <ProductVerificationWarnings warnings={[]} />
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
 });

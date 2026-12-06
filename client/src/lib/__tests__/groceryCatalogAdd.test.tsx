@@ -1,4 +1,6 @@
 /** @jest-environment jsdom */
+jest.mock("@/lib/shoppingMetadataGate", () => ({ shoppingMetadataEnabled: true }));
+
 jest.mock('react-dom', () => ({
   ...jest.requireActual('react-dom'),
   createPortal: (node: React.ReactNode) => node,
@@ -40,7 +42,7 @@ jest.mock('@/components/ui/pill-button', () => ({
 }));
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { get, post } from '@/lib/api';
 import { apiRequest, queryClient } from '@/lib/queryClient';
@@ -87,63 +89,175 @@ beforeEach(() => {
   });
 });
 
-test('by-name Add keeps the exact brand, variant and UPC without claiming verified package evidence or inserting duplicates', async () => {
-  renderCoach();
-  fireEvent.click(screen.getByTestId('tab-find-product'));
-  fireEvent.change(screen.getByTestId('input-find-product'), { target: { value: 'peanut butter' } });
-  await act(async () => {
-    fireEvent.click(screen.getByTestId('button-product-search'));
+const catalogProduct = {
+  productKey: "fixture-peanut-butter",
+  name: "Smooth Operator Creamy Peanut Butter",
+  brand: "Peanut Butter & Co",
+  barcode: "0851087000014",
+  variant: "Creamy",
+  packageSize: "16 oz",
+  ingredients: "Peanuts, sugar, salt",
+  serving: "2 tbsp",
+  catalogDate: "2026-12-01",
+  source: "Open Food Facts",
+  sourceRecordId: "fixture-peanut-001",
+  evidenceStatus: "needs_verification",
+  recommendationStatus: "review",
+  verificationMessage: "Check the current label.",
+  needsProfileReview: true,
+  nutrition: [
+    { statement: "Protein: 7 g per serving", source: "Open Food Facts" },
+  ],
+  allergenInformation: [
+    { statement: "Contains peanuts", source: "Open Food Facts" },
+  ],
+};
+
+const catalogLabel = `${catalogProduct.brand} ${catalogProduct.name}`;
+
+function mockCatalogSearch() {
+  (post as jest.Mock).mockResolvedValue({
+    ok: true,
+    result: {
+      ...analysis,
+      productName: "",
+      barcode: undefined,
+      catalogBackedAlternatives: true,
+      betterAlternatives: [{
+        category: catalogLabel,
+        productKey: catalogProduct.productKey,
+        evidenceStatus: catalogProduct.evidenceStatus,
+        whyBetter: ["Compare the current nutrition information."],
+        targetCriteria: catalogProduct.verificationMessage,
+        catalogProduct,
+      }],
+    },
   });
-  const add = await screen.findByRole('button', { name: 'ingredientSheet.addNamedToList' });
-  expect(post).toHaveBeenCalledWith('/api/biometrics/ingredient-scan-by-name', { productName: 'peanut butter' });
-  expect(screen.getByText('Check the current label.')).toBeInTheDocument();
-  fireEvent.click(add);
-  expect(mockAddItems).toHaveBeenCalledWith([expect.objectContaining({
+}
+
+async function searchCatalog() {
+  fireEvent.change(screen.getByTestId("input-find-product"), {
+    target: { value: "peanut butter" },
+  });
+  fireEvent.click(screen.getByTestId("button-product-search"));
+  await screen.findByText(catalogLabel);
+}
+
+test("catalog Add preserves exact product identity and prevents rapid duplicate additions", async () => {
+  mockCatalogSearch();
+  renderCoach();
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  await searchCatalog();
+
+  const button = screen.getByRole("button", { name: "ingredientSheet.add" });
+
+  await act(async () => {
+    fireEvent.click(button);
+    fireEvent.click(button);
+  });
+
+  expect(mockAddItem).toHaveBeenCalledTimes(1);
+  expect(mockAddItems).not.toHaveBeenCalled();
+
+  expect(mockAddItem).toHaveBeenCalledWith(expect.objectContaining({
     name: productName,
     quantity: 1,
-    unit: '',
-    sourceMeals: ['findProduct.tabFindProduct'],
-  })]);
-  fireEvent.click(add);
-  expect(mockAddItems).toHaveBeenCalledTimes(1);
-  expect(mockAddItem).not.toHaveBeenCalled();
-  expect(analysis.extractedIngredients).toEqual([]);
-  expect(analysis.gradeUnavailable).toBe(true);
+    unit: "",
+    sourceMeals: ["findProduct.tabFindProduct"],
+  }));
+
+  const selected = mockAddItem.mock.calls[0][0].ingredientMetadata.selectedProduct;
+
+  expect(selected).toMatchObject({
+    productKey: catalogProduct.productKey,
+    name: catalogProduct.name,
+    brand: catalogProduct.brand,
+    upc: catalogProduct.barcode,
+    source: {
+      source: catalogProduct.source,
+      sourceRecordId: catalogProduct.sourceRecordId,
+    },
+    assessment: {
+      status: "review_required",
+      unresolvedRequirements: ["current_profile_and_label_review"],
+    },
+  });
+
+  expect(selected.evidence).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      kind: "ingredients",
+      statement: catalogProduct.ingredients,
+    }),
+    expect.objectContaining({
+      kind: "nutrition",
+      statement: catalogProduct.nutrition[0].statement,
+    }),
+    expect.objectContaining({
+      kind: "other",
+      statement: catalogProduct.allergenInformation[0].statement,
+    }),
+  ]));
+
+  expect(JSON.parse(selected.sourcePayloadJson)).toEqual(catalogProduct);
+  expect(savedRows).toHaveLength(0);
 });
 
-test('by-name Save retains exact identity and unverified analysis, and retrieves it after reopening without adding to the list', async () => {
+test("catalog Save preserves exact evidence and recognizes the saved product after a fresh search", async () => {
+  mockCatalogSearch();
   const view = renderCoach();
-  fireEvent.click(screen.getByTestId('tab-find-product'));
-  fireEvent.change(screen.getByTestId('input-find-product'), { target: { value: 'peanut butter' } });
-  await act(async () => { fireEvent.click(screen.getByTestId('button-product-search')); });
-  fireEvent.click(await screen.findByRole('button', { name: 'ingredientSheet.saveToGroceries' }));
-  await screen.findByRole('button', { name: 'ingredientSheet.simple.removeSaved' });
-  const saveCall = (apiRequest as jest.Mock).mock.calls.find(([path, options]) =>
-    path === '/api/saved-groceries' && options?.method === 'POST');
-  expect(saveCall).toBeDefined();
-  expect(JSON.parse(saveCall![1].body)).toEqual(expect.objectContaining({
-    productName,
-    barcode: '0851087000014',
-    source: 'grocery-coach',
-    productMeta: expect.objectContaining({
-      analysisSnapshot: expect.objectContaining(analysis),
-      analysisMethod: 'by_name',
-      evidenceStatus: 'unverified',
-      verificationMessage: analysis.educationalFooter,
-    }),
-  }));
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+  await searchCatalog();
+
+  const label = `ingredientSheet.saveToGroceries: ${catalogLabel}`;
+  const button = screen.getByRole("button", { name: label });
+
+  await act(async () => {
+    fireEvent.click(button);
+    fireEvent.click(button);
+  });
+
+  await waitFor(() => expect(button).toHaveAttribute("aria-pressed", "true"));
+
   expect(savedRows).toHaveLength(1);
-  expect(savedRows[0].productMeta.ingredients).toBeUndefined();
+  expect(savedRows[0]).toMatchObject({
+    productKey: "upc::0851087000014",
+    productName: catalogProduct.name,
+    brand: catalogProduct.brand,
+    barcode: catalogProduct.barcode,
+    source: "grocery-coach",
+    productMeta: {
+      ingredients: [catalogProduct.ingredients],
+      nutrition: catalogProduct.nutrition,
+      allergenInformation: catalogProduct.allergenInformation,
+      catalogSource: catalogProduct.source,
+      sourceRecordId: catalogProduct.sourceRecordId,
+      variant: catalogProduct.variant,
+      packageSize: catalogProduct.packageSize,
+      evidenceStatus: "unverified",
+      catalogEvidenceStatus: "needs_verification",
+      verificationMessage: catalogProduct.verificationMessage,
+    },
+  });
+
+  expect(mockAddItem).not.toHaveBeenCalled();
+  expect(mockAddItems).not.toHaveBeenCalled();
+
   view.unmount();
   queryClient.clear();
   renderCoach();
-  fireEvent.click(screen.getByTestId('tab-find-product'));
-  await screen.findByRole('button', { name: 'ingredientSheet.simple.removeSaved' });
-  expect(apiRequest).toHaveBeenCalledWith('/api/saved-groceries');
-  expect(savedRows[0].productMeta.analysisSnapshot).toEqual(analysis);
-  expect((apiRequest as jest.Mock).mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
-  expect(mockAddItems).not.toHaveBeenCalled();
-  expect(mockAddItem).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId("tab-find-product"));
+
+  expect(screen.queryByText(catalogLabel)).not.toBeInTheDocument();
+
+  await searchCatalog();
+
+  await waitFor(() => expect(
+    screen.getByRole("button", { name: label })
+  ).toHaveAttribute("aria-pressed", "true"));
+
+  expect((apiRequest as jest.Mock).mock.calls.filter(
+    ([, options]) => options?.method === "POST"
+  )).toHaveLength(1);
 });
 
 test('different UPC variants remain distinct through shopping-list hydration keys', () => {

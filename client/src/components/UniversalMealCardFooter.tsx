@@ -248,7 +248,7 @@ export default function UniversalMealCardFooter({
           ) : isLoggingMacros ? (
             t("Logging...")
           ) : (
-            t("Log to Macros")
+            t("Log Macros")
           )}
         </Button>
         

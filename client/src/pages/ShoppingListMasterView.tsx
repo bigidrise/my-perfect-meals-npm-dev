@@ -202,12 +202,14 @@ export default function ShoppingListMasterView() {
     currentSelection: ShoppingProductSelection | null;
     sessionKey: string;
   } | null>(null);
+  const [productPickerLoading, setProductPickerLoading] = useState(false);
   const productPickerEnabled = shoppingProductOptionsEnabled;
   const productPickerSessionKey = `${user?.id || "guest"}:${JSON.stringify(user ?? null)}`;
   const previousProductSession = useRef(productPickerSessionKey);
   useEffect(() => {
     if (previousProductSession.current !== productPickerSessionKey) {
       previousProductSession.current = productPickerSessionKey;
+      setProductPickerLoading(false);
       setProductPickerTarget(null);
     }
   }, [productPickerSessionKey]);
@@ -222,7 +224,10 @@ export default function ShoppingListMasterView() {
         return false;
       }
     });
-    if (!stillSameRequest) setProductPickerTarget(null);
+    if (!stillSameRequest) {
+      setProductPickerLoading(false);
+      setProductPickerTarget(null);
+    }
   }, [items, productPickerTarget]);
 
   const persistScan = useCallback((result: IngredientScanResult) => {
@@ -358,13 +363,14 @@ export default function ShoppingListMasterView() {
   const handleShoppingScan = () => setScanModalOpen(true);
 
   const openProductPicker = useCallback((row: ConsolidatedItem) => {
-    if (!productPickerEnabled) return;
+    if (!productPickerEnabled || productPickerTarget || productPickerLoading) return;
     if (!hasProductPickerAccess) {
-      requestUpgrade({ requiredTier: "pro", featureName: "See Product Options" });
+      requestUpgrade({ requiredTier: "pro", featureName: "Find Brands" });
       return;
     }
     const ingredient = shoppingIngredientFor(row);
     if (!ingredient) return;
+    setProductPickerLoading(true);
     setProductPickerTarget({
       ids: row.allIds,
       sessionKey: productPickerSessionKey,
@@ -374,7 +380,7 @@ export default function ShoppingListMasterView() {
         ? { ingredient, product: row.ingredientMetadata.selectedProduct }
         : null,
     });
-  }, [productPickerEnabled, hasProductPickerAccess, requestUpgrade, productPickerSessionKey, measurementSystem]);
+  }, [productPickerEnabled, hasProductPickerAccess, requestUpgrade, productPickerSessionKey, measurementSystem, productPickerTarget, productPickerLoading]);
 
   const commitProductChoice = useCallback(async (selection: ShoppingProductSelection | null, reference = false) => {
     const target = productPickerTarget;
@@ -388,6 +394,7 @@ export default function ShoppingListMasterView() {
       catch { return false; }
     });
     if (!targetIsCurrent) {
+      setProductPickerLoading(false);
       setProductPickerTarget(null);
       throw new Error("Shopping row changed before the choice could be saved");
     }
@@ -1151,8 +1158,10 @@ export default function ShoppingListMasterView() {
                               item={item}
                               enabled={productPickerEnabled}
                               hasAccess={hasProductPickerAccess}
+                              loading={productPickerLoading && !!productPickerTarget &&
+                                productPickerTarget.ids.some(id => item.allIds.includes(id))}
                               onChoose={() => openProductPicker(item as ConsolidatedItem)}
-                              onUpgrade={() => requestUpgrade({ requiredTier: "pro", featureName: "See Product Options" })}
+                              onUpgrade={() => requestUpgrade({ requiredTier: "pro", featureName: "Find Brands" })}
                               onClear={() => clearProductChoice(item as ConsolidatedItem)}
                             />
                           </div>
@@ -1240,8 +1249,10 @@ export default function ShoppingListMasterView() {
                                   item={item}
                                   enabled={productPickerEnabled}
                                   hasAccess={hasProductPickerAccess}
+                              loading={productPickerLoading && !!productPickerTarget &&
+                                productPickerTarget.ids.some(id => item.allIds.includes(id))}
                                   onChoose={() => openProductPicker(item as ConsolidatedItem)}
-                                  onUpgrade={() => requestUpgrade({ requiredTier: "pro", featureName: "See Product Options" })}
+                                  onUpgrade={() => requestUpgrade({ requiredTier: "pro", featureName: "Find Brands" })}
                                   onClear={() => clearProductChoice(item as ConsolidatedItem)}
                                 />
                               </div>
@@ -1525,7 +1536,13 @@ export default function ShoppingListMasterView() {
         {productPickerTarget && productPickerEnabled && (
           <ShoppingProductPicker
             open
-            onOpenChange={(open) => { if (!open) setProductPickerTarget(null); }}
+            onOpenChange={(open) => {
+              if (!open) {
+                setProductPickerLoading(false);
+                setProductPickerTarget(null);
+              }
+            }}
+            onLoadingChange={setProductPickerLoading}
             ingredient={productPickerTarget.ingredient}
             quantityLabel={productPickerTarget.quantityLabel}
             sessionKey={productPickerSessionKey}

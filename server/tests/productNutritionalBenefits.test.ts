@@ -199,7 +199,7 @@ test.each([
     nutritionMeasurement: { value: Number(value), unit: "g", basis: "per_100g" },
   })))).toBe(false);
 });
-test("all three surfaces preserve the same benefits and known-allergy rejection with no AI or database", async () => {
+test("generic surfaces preserve actual nutrient observations without comparative claims and retain allergy rejection", async () => {
   const records = [record(1), record(2, 300)];
   const adapter = { source: "usda_branded" as const, async search() { return {
     references: records.map(r => ({ source: r.source, sourceRecordId: r.sourceRecordId })), nextCursor: null,
@@ -214,8 +214,10 @@ test("all three surfaces preserve the same benefits and known-allergy rejection 
   const lookup = (id: string, ingredient: any) => catalogShoppingOptionsDevelopment(id, ingredient, { sources, adapter });
   const shop = await lookup(envelope.userId, { originalName: "Pasta sauce", requirements: [] });
   const coachAndScan = await verifiedGroceryCatalog(envelope.userId, "Pasta sauce", lookup);
-  expect(shop.recommendations[0].nutritionalBenefits?.[0].nutrient).toBe("sodium");
+  expect(shop.recommendations[0].nutritionalBenefits).toEqual([]);
+  expect(shop.recommendations[0].nutritionalObservations?.[0].nutrient).toBe("sodium");
   expect(coachAndScan.alternatives[0].nutritionalBenefits).toEqual(shop.recommendations[0].nutritionalBenefits);
+  expect(coachAndScan.alternatives[0].nutritionalObservations).toEqual(shop.recommendations[0].nutritionalObservations);
   expect(coachAndScan.alternatives[0].whyBetter.join(" ")).not.toContain("An exact catalog product");
   envelope.allergies = ["peanut"];
   for (const r of records) r.facts = r.facts.map(f => f.kind === "ingredients"

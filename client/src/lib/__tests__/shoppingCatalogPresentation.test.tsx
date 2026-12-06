@@ -8,7 +8,7 @@ import { foodWorkflowSpanish } from "../../i18n/foodWorkflowCopy";
 import { ProductRecommendationExplanation } from "../../components/shopping/ProductRecommendationExplanation";
 let language = "en";
 const translate = (key: string) => language === "es" ? foodWorkflowSpanish[key] ?? key : key;
-jest.mock("@/i18n/useConsumerCopy", () => ({ useConsumerCopy: () => ({ t: (key: string) => translate(key) }) }));
+jest.mock("@/i18n/useConsumerCopy", () => ({ useConsumerCopy: () => ({ t: (key: string) => translate(key), i18n: { language } }) }));
 let mockTranslatedCopy: Record<string, string> = {};
 jest.mock("@/components/biometrics/IngredientAnalysisTranslation", () => ({
   IngredientAnalysisText: ({ text }: { text: string }) => <>{text}</>,
@@ -28,7 +28,7 @@ test.each(["en", "es"])("renders owned catalog explanations in %s without changi
     `Catalog ingredient declaration (usda_branded): ${declaration}`, nutrition,
   ]} targetCriteria="Retailer availability is not verified. Search for this exact brand and product." />);
   expect(screen.getByText(new RegExp(`${translate("Catalog ingredient declaration")}.*${declaration}`))).toBeTruthy();
-  expect(screen.getByText(new RegExp(`${translate("Carbohydrate, by difference")}: 12 g`))).toBeTruthy();
+  expect(screen.getByText(new RegExp(`${translate("Carbohydrate, by difference")}: ${selected === "es" ? "12,3" : "12\\.3"} g`))).toBeTruthy();
   expect(screen.getByText(translate("Retailer availability is not verified. Search for this exact brand and product."))).toBeTruthy();
   expect(nutrition).toContain("USDA exact record"); // Canonical input is unchanged.
 });
@@ -71,9 +71,9 @@ test("preserves original ingredients when dynamic translation is unavailable", (
 
 test("catalog nutrient values use readable display precision", () => {
   expect(formatCatalogNutrient("80.9523809523809")).toBe("81");
-  expect(formatCatalogNutrient("24.783333333")).toBe("25");
-  expect(formatCatalogNutrient("5.678923")).toBe("5.68");
-  expect(formatCatalogNutrient("0.35234")).toBe("0.35");
+  expect(formatCatalogNutrient("24.783333333")).toBe("24.8");
+  expect(formatCatalogNutrient("5.678923")).toBe("5.7");
+  expect(formatCatalogNutrient("0.35234")).toBe("0.4");
   expect(formatCatalogNutrient("0.004")).toBe("0.004");
   expect(formatCatalogNutrient("0")).toBe("0");
 });
@@ -132,4 +132,26 @@ test("keeps verification warnings outside catalog-only details", () => {
   expect(details.open).toBe(false);
   expect(details.contains(screen.getByText(warning))).toBe(false);
   expect(container.textContent).not.toContain("✓");
+});
+
+test("catalog precision preserves fractional and trace measurements", () => {
+  expect(formatCatalogNutrient("12.5")).toBe("12.5");
+  expect(formatCatalogNutrient("12.96")).toBe("13");
+  expect(formatCatalogNutrient("2.0833333333333")).toBe("2.1");
+  expect(formatCatalogNutrient("4.1666666666667")).toBe("4.2");
+  expect(formatCatalogNutrient("0.000004")).toBe("0.000004");
+  expect(formatCatalogNutrient("")).toBe("");
+  expect(formatCatalogNutrient("unknown")).toBe("unknown");
+  expect(formatCatalogNutrient("12.5", "es-ES")).toBe("12,5");
+  expect(formatCatalogNutrient("12.5", "es-MX")).toBe("12.5");
+});
+
+test.each([
+  ["fiber", "2.0833333333333", "Fiber: 2.1"],
+  ["sugars", "4.1666666666667", "Total sugar: 4.2"],
+  ["saturated-fat", "0.35234", "Saturated fat: 0.4"],
+])("formats catalog nutrient %s without modifying source evidence", (name, value, expected) => {
+  const source = `Catalog nutrition (Open Food Facts): ${name}: ${value} g per 100g (OFF record)`;
+  expect(shoppingCatalogPresentation(source, key => key, "en")).toContain(expected);
+  expect(source).toContain(value);
 });

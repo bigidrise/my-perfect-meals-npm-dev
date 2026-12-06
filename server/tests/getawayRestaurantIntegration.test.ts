@@ -38,6 +38,22 @@ import { resolveGetawayRestaurantContext } from "../services/getawayRestaurantCo
 import { getawayRestaurantCards } from "../../shared/getawayRestaurantMeals";
 import { bindRestaurantServing } from "../../shared/restaurantServing";
 import React from "react";
+
+import i18next from "i18next";
+import { I18nextProvider } from "react-i18next";
+import en from "../../client/src/i18n/locales/en.json";
+
+const integrationI18n = i18next.createInstance();
+
+beforeAll(async () => {
+  await integrationI18n.init({
+    lng: "en",
+    fallbackLng: "en",
+    resources: { en: { translation: en } },
+    interpolation: { escapeValue: false },
+  });
+});
+
 import { renderToStaticMarkup } from "react-dom/server";
 import PlateItems from "../../client/src/components/away-from-home/PlateItems";
 import RestaurantPortions from "../../client/src/components/away-from-home/RestaurantPortions";
@@ -273,7 +289,15 @@ test("a realistic model omission is explicitly limited, not a successful Your pl
   const result = response.body.recommendations[0];
   expect(result.serving.status).toBe("model_omitted");
   expect(result.buffetItems).toEqual([]);
-  const html = renderToStaticMarkup(React.createElement(RestaurantPortions, { serving: result.serving, meal: result }));
+  const html = renderToStaticMarkup(
+    React.createElement(I18nextProvider, {
+      i18n: integrationI18n,
+      children: React.createElement(RestaurantPortions, {
+        serving: result.serving,
+        meal: result,
+      }),
+    })
+  );
   expect(html).toContain("limited recommendation");
   expect(html).not.toContain("Your plate");
   expect(html).not.toContain("One restaurant serving");

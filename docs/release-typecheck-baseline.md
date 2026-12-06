@@ -149,3 +149,49 @@ documented smoke-probe warnings and 121 reviewed root diagnostics still present.
 This is not a claim of a clean root compiler, authenticated live AI generation,
 or Production verification. No database/account changes, push, Production
 changes, or publishing were performed.
+
+## December 3, 2026 — Grocery product intelligence reconciliation
+
+Owner explicitly authorized the fingerprint-only correction following
+manual historical-source and current-source diagnostic comparison.
+
+- Historical source examined: `db0cdae09`.
+- Diagnostic count: 103 historical and 103 current.
+- Location-normalized diagnostic comparison: zero added or removed
+  diagnostic entries, including multiplicities.
+- Existing TS2459 diagnostic in QuickLogMacrosButton.tsx moved from
+  line 5 to line 6, column 15.
+- Existing TS2322 diagnostic in SocialRestaurantGuide.tsx moved from
+  line 616 to line 618, column 55.
+
+Previously recorded fingerprint:
+`4e41d794c5e4a3fbcb74619c61a882c0f2a729363549f7e04477fea9b4cbe900`
+
+Historical source fingerprint reproduced in the current environment:
+`20bfc316792d50359c733c49c0b7df563d633d69a414bdb1a5f413eef12e6bdf`
+
+Authorized current fingerprint:
+`df62948f873fdf3eb06fdb9a9b43960a6375dc9d3c0984d91b155fd5c9dc478a`
+
+Limitation: the previously recorded historical fingerprint was not
+reproduced exactly. Its discrepancy remains unexplained. The owner
+authorized the correction based on the historical-source comparison
+and unchanged location-normalized diagnostic set, not an exact
+reconstruction of the previously recorded fingerprint.
+
+Only diagnosticsSha256 was changed. Diagnostic count, compiler
+configuration, validator, diagnostic extraction, and acceptance
+requirements were not changed. No diagnostics were suppressed.
+
+The unchanged release-type validator subsequently passed with exactly
+103 diagnostics, including after the product assessment runtime-parity
+corrections and regression tests.
+
+Temporary investigation evidence:
+- `/tmp/mpm-approved-typecheck.log`
+- `/tmp/mpm-release-typecheck-corrected.log`
+
+These temporary files are not durable repository artifacts.
+
+This reconciliation does not establish a clean root TypeScript build,
+authorize future baseline refreshes, or authorize Production release.

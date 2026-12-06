@@ -95,7 +95,10 @@ function applyWholeFoodStandard(
       return false;
     }
     if (decision.classification === "uncertain") {
-      result.meal.reason = `${result.meal.reason} Processing classification is uncertain because restaurant ingredients and preparation were not verified.`;
+      const processingWarning = "Processing classification is uncertain because restaurant ingredients and preparation were not verified.";
+      if (!result.meal.reason.includes(processingWarning)) {
+        result.meal.reason = `${result.meal.reason} ${processingWarning}`;
+      }
     }
     return true;
   });

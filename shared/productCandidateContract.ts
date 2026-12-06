@@ -71,6 +71,10 @@ export interface ProductFact {
     unit: string;
     basis: "per_100g" | "per_100ml" | "per_serving";
     servingSize?: string;
+    /** Explicit source evidence only; never inferred from a product name. */
+    preparationState?: "as_sold" | "as_prepared" | "unknown";
+    /** Original source statement supporting the preparation state. */
+    preparationStatement?: string;
   };
   /** Only for precautionary_allergens; no statement supplied is always unknown. */
   precautionaryStatus?: "explicitly_absent_for_target" | "declared_present" | "unknown";
@@ -115,7 +119,7 @@ export interface ProductEvaluationContext {
   contextFingerprint: string; // current protocol/clinical/plan snapshot
   policyVersion: string; // changes to evidence requirements invalidate assessments
   resolved: boolean;
-  /** Opt-in Development diagnostics; does not change eligibility. */
+  /** Distinguishes profile and policy verification failures without changing eligibility. */
   distinctVerificationReasons?: boolean;
   /** From the authoritative resolver. If absent or incomplete, do not approve. */
   policyStatus: "resolved" | "unresolved";

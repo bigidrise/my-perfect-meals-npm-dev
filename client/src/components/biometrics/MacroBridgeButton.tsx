@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -28,13 +29,15 @@ function buildFingerprint(p: number, c: number, f: number, cal: number): string 
 
 export default function MacroBridgeButton({
   meal,
-  label = "Add to Macros",
+  label: customLabel,
   source,
 }: {
   meal: MacroSource;
   label?: string;
   source?: MacroSourceSlug;
 }) {
+  const { t } = useConsumerCopy();
+  const label = customLabel ?? t("Log Macros");
   const { user } = useAuth();
   const { toast } = useToast();
   const [status, setStatus] = useState<"idle" | "loading" | "logged">("idle");

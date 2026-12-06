@@ -16,7 +16,7 @@ test.each([true, false])("released olive-oil button renders with subscription ac
     onUpgrade={onUpgrade}
     onClear={jest.fn()}
   />);
-  const button = screen.getByRole("button", { name: "See Product Options" });
+  const button = screen.getByRole("button", { name: "Find Brands" });
   expect(onChoose).not.toHaveBeenCalled();
   fireEvent.click(button);
   expect(onChoose).toHaveBeenCalledTimes(hasAccess ? 1 : 0);

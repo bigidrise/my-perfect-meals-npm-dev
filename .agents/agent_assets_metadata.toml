@@ -1769,3 +1769,157 @@ mtime_ms = 1796013075910
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/18505945-f8a0-422e-8096-8f1471cee67d/b6a2465d-a03d-4dfb-ab72-400d4efa3646"
 storage_version_token = "1796013093277314"
 content_type = "text/html"
+
+[[outputs]]
+id = "35RYwnBH0a3XzMdSbSN1D"
+uri = "file://docs/production-parity-audit.md"
+type = "text"
+title = "Production Parity — Read-only Audit"
+description = "Prioritized source findings, safety differences, protected holds, test expectations, release-gate gaps, and the proposed implementation checkpoint. No application changes or release operations."
+logical_id = "21c62256-28d1-401a-aeb1-8801d1d0dc11"
+content_hash = "sha256:676c029005b8aebd29a9b20389cf7d76a4d7a69899231ed75dce7171894d1602"
+size = 27789
+mtime_ms = 1796232998710
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/21c62256-28d1-401a-aeb1-8801d1d0dc11/f8f7df6f-2409-4023-9b5e-630848e60074"
+storage_version_token = "1796233047311788"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "ja2PKcuhVxDgZVW1ZuTaq"
+uri = "file://generated-artifacts/production-parity/source-inventory.md"
+type = "text"
+title = "Production Parity — Complete Candidate Index"
+description = "All 358 primary candidate files, matching line references, classifications, review depth, and static caller leads. This is audit evidence, not an implemented release gate."
+logical_id = "374f0168-eb63-438e-b519-2ae5f1a35a24"
+content_hash = "sha256:e1d2502ecf1bba99d187545b631e59ca651d96500699b2cd67261945a9430bc8"
+size = 103526
+mtime_ms = 1796233033758
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/374f0168-eb63-438e-b519-2ae5f1a35a24/2602cb48-462e-4d2b-8166-e2094d409a30"
+storage_version_token = "1796233047892929"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "tmP27_AFgUQ3XklziCM0o"
+uri = "file://generated-artifacts/catalog-live-investigation/report.md"
+type = "text"
+title = "Grocery Coach — Live Catalog Investigation"
+description = "Complete read-only report: runtime freshness, request flow, 49 live provider requests, rejection evidence, bilingual gaps, affected functions, proposed priorities and effort. All five manual edits were preserved."
+logical_id = "e8ff2312-8ca7-44b5-a949-c10236f206d9"
+content_hash = "sha256:ae0fb6cc8acd0caf0e37e2708401455f96eca4028bb3c8bfa96e0bc05bd3a6e0"
+size = 23433
+mtime_ms = 1796264861406
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e8ff2312-8ca7-44b5-a949-c10236f206d9/986fb1f3-84e4-4e03-b3dd-30329732a31e"
+storage_version_token = "1796264893096976"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "_8beeg7wAEzcBn0Oxf1n9"
+uri = "file://generated-artifacts/catalog-live-investigation/phase1-report.md"
+type = "text"
+title = "Phase 1 — Restart and Authenticated Tomato Lookup"
+description = "Verified the preserved source is loaded. Real authenticated lookup: 24 references, 17 relevance exclusions, seven exact-read failures, zero cards; 5.567 seconds. Includes preservation proof, remaining reasons, estimate and testing handoff."
+logical_id = "18cef58c-3881-447e-8dd0-153d4189e69b"
+content_hash = "sha256:863b9dce29f962088cd3b46954352741e30b75647e820fb2813e92e2adb7a039"
+size = 10843
+mtime_ms = 1796265953522
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/18cef58c-3881-447e-8dd0-153d4189e69b/dc90b40c-2485-4eee-b697-71cf905cbe0a"
+storage_version_token = "1796265973204758"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "c-rdfWsQW9phxj0GE5cwa"
+uri = "file://generated-artifacts/catalog-live-investigation/architecture-assessment.md"
+type = "text"
+title = "Grocery Coach — Simplification Assessment"
+description = "Read-only review grounded in Phase 1: a four-stage existing-pipeline consolidation, retained safeguards, structural eligibility gaps, affected files, nine-profile bilingual testing matrix and revised conditional estimate."
+logical_id = "f0b75176-1490-49d9-bcc8-dc2942aa58f3"
+content_hash = "sha256:19c44ba31fc19b92d7c32d6621e76a5038173ecf605934a6400f1ea719371b16"
+size = 23326
+mtime_ms = 1796266896818
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/f0b75176-1490-49d9-bcc8-dc2942aa58f3/3e73ab78-c6f3-40db-bde2-92947d2759ad"
+storage_version_token = "1796266946085989"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "W18Arfha1H4rzth8iOFRo"
+uri = "file://generated-artifacts/shopping-presentation/completion-report.md"
+type = "text"
+title = "Shopping List — shared-process correction and verification"
+description = "Updated report: the reproduced category-verification failure, same governed alternatives as Grocery Coach, 477 passing regressions, type/build results and remaining live verification."
+logical_id = "56aace58-1f6a-4cb2-8d56-79591159c3a6"
+content_hash = "sha256:8a032b27c5c3ca947b637c475aea7a532bebbf1aaa05b751f50db8fc1e767a4a"
+size = 7549
+mtime_ms = 1796373335330
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/56aace58-1f6a-4cb2-8d56-79591159c3a6/f57103db-3c6f-4909-9ea3-e29336fc89c3"
+storage_version_token = "1796373398534203"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "YZ2byrA0w3ismLrKEhj-h"
+uri = "file://generated-artifacts/shopping-presentation/ingredient-choice-diagnosis.md"
+type = "text"
+title = "Lasagna and crushed tomato — rejection diagnosis"
+description = "Actual Development counts, specific source records and rejection rules, provider-rate-limit evidence, and safeguards retained. Investigation only; application source unchanged."
+logical_id = "dac8ead6-e161-4f88-84d5-b1ca1876a889"
+content_hash = "sha256:a33123128b13e50f90a0c0676d45f67aff26ee29298f29957bf2a757e036c6b0"
+size = 7460
+mtime_ms = 1796376065989
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/dac8ead6-e161-4f88-84d5-b1ca1876a889/ec220ed5-950f-495a-88ab-78c9777df561"
+storage_version_token = "1796376109780741"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "0-18_MxJMiD_54UiwKJ1f"
+uri = "file://generated-artifacts/shopping-presentation/unified-nutritional-intelligence-phase-1.md"
+type = "text"
+title = "Grocery Coach — Phase 1 architecture audit"
+description = "Full A–K report: four workflow traces, comparison matrix, confirmed defects, synthetic reproductions, safety classifications, proposed phases and verification limits. Investigation only."
+logical_id = "9586848c-89e4-4a75-b7b5-bc014ed173b0"
+content_hash = "sha256:15a9af730a966299c9cd00377fe515857f2cccaf3599cf2f9e27d83e9d6a493a"
+size = 65270
+mtime_ms = 1796413605181
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/9586848c-89e4-4a75-b7b5-bc014ed173b0/8b694f83-9bd9-45a7-889e-86d5638c7815"
+storage_version_token = "1796413615153226"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "UxUfsVSbBaJGkZr26SKEI"
+uri = "file://generated-artifacts/shopping-presentation/personalized-commercial-products-addendum.md"
+type = "text"
+title = "Grocery Coach — practical product recommendations addendum"
+description = "Focused A–H assessment and revised plan: real commercial products, personalized suitability without arbitrary comparisons, safety, bilingual parity and existing shopping actions. No implementation started."
+logical_id = "121bd722-4d6b-4525-88f3-1fa52bcc89a1"
+content_hash = "sha256:c4efee6a2da4fe29d99386e4c52ad2a4b8579b32779723eacd0081987e521a07"
+size = 31935
+mtime_ms = 1796414746446
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/121bd722-4d6b-4525-88f3-1fa52bcc89a1/4eae37d2-cc6a-431e-adfd-5ff576ddf6e9"
+storage_version_token = "1796414760049571"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "kWgsQSNw7UIPGscaUEdJY"
+uri = "file://docs/product-scan-development-checkpoint.md"
+type = "text"
+title = "Product Scan Development checkpoint"
+description = "Implementation, affected files, tests, baseline failures and required live-scan review. No Production changes."
+logical_id = "5563230f-5402-4ac2-b838-ba588805772f"
+content_hash = "sha256:6f88e5c329de589d98c3d1163803d67e3b55aadc018d21f77c6316f379402218"
+size = 11844
+mtime_ms = 1796447228230
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/5563230f-5402-4ac2-b838-ba588805772f/cd5b778e-ae4d-4d61-aaa7-34e0451d6ec6"
+storage_version_token = "1796447249733108"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "j-PErSLF3KcmsknIroNNC"
+uri = "file://docs/product-scan-targeted-restoration-checkpoint.md"
+type = "text"
+title = "Product Scan personal-fit grading review"
+description = "Implemented grading rules, verified results, changed files and remaining authenticated/iOS review limits. No publication."
+logical_id = "1ff87b5a-2015-4fe1-bb68-727b25e33686"
+content_hash = "sha256:d8ca2618b70f73ebb752372bdb84ebf750992cfa43754c4fa9515a9eeca1ddfa"
+size = 35030
+mtime_ms = 1796455776466
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/1ff87b5a-2015-4fe1-bb68-727b25e33686/9f182ff1-011e-469e-9a62-203a1b6ff7f1"
+storage_version_token = "1796455874427654"
+content_type = "text/markdown"

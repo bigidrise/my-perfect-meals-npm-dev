@@ -1,9 +1,9 @@
 {
-  "version": "1795393994292",
-  "gitSha": "475e505f7",
-  "buildTimestamp": "2026-11-23T00:33:14.302Z",
+  "version": "1796237436643",
+  "gitSha": "88650be9e",
+  "buildTimestamp": "2026-12-02T18:50:36.864Z",
   "environment": "production",
-  "storageBucketId": "replit-objstore-3ccef2ce-f691-43ed-bb6e-fd72e925a491",
+  "storageBucketId": "replit-objstore-2a68d585-4c50-4c2e-a7ff-a9973358bc5b",
   "releaseId": "2026-09-19-1",
   "releasedAt": "2026-09-19T05:27:45.639Z",
   "notes": [

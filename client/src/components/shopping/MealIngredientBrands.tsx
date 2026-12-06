@@ -9,7 +9,7 @@ interface Props {
   servings: number;
   selectedLabel?: string;
   onSelect: (product: null) => void;
-  onAddProduct: (name: string, result: IngredientScanResult) => void;
+  onAddProduct: (name: string, result: IngredientScanResult, catalogProduct?: import("@shared/catalogProductMatch").CatalogProductEvidence) => boolean | void | Promise<boolean | void>;
 }
 
 /** Reuse Product Scan guidance, scoped to this recipe ingredient. */
@@ -94,7 +94,9 @@ export default function MealIngredientBrands({ ingredient, servings, selectedLab
           hideCategoryAssessment
           saveSource="grocery-coach"
           onClose={() => setExpanded(false)}
-          onAddProduct={recipeShoppingQuantity(ingredient.quantity) === null ? undefined : (name) => onAddProduct(name, analysis)}
+          onAddProduct={recipeShoppingQuantity(ingredient.quantity) === null ? undefined : (name, catalogProduct) => catalogProduct
+            ? onAddProduct(name, analysis, catalogProduct)
+            : onAddProduct(name, analysis)}
         />}
       </div>}
     </div>

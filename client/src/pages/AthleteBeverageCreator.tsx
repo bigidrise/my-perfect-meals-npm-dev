@@ -1065,7 +1065,7 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
                       }}
                       className="w-full bg-gradient-to-r from-zinc-900 via-zinc-800 to-black hover:from-zinc-800 hover:via-zinc-700 hover:to-zinc-900 text-white flex items-center justify-center text-center border border-white/30"
                     >
-                      Add to Macros
+                      {translateHeading("Log Macros")}
                     </GlassButton></MealCardAction>
 
                     {beverageStarchAlert.show && (

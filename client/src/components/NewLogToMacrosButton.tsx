@@ -1,3 +1,4 @@
+import { LogMacrosLabel } from "@/components/LogMacrosLabel";
 import { Button } from "@/components/ui/button";
 import { logMacros } from "@/lib/logMacros";
 
@@ -37,7 +38,7 @@ export function NewLogToMacrosButton({
 
   return (
     <Button onClick={onClick} className="bg-teal-600 hover:bg-teal-700 overflow-hidden text-ellipsis whitespace-nowrap">
-      Log to Macros
+      <LogMacrosLabel />
     </Button>
   );
 }

@@ -1,8 +1,9 @@
+import { boundedPreviousProductKeys } from "@shared/productRefresh";
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
 import { catalogAssessmentPresentation } from "@/lib/catalogAssessmentPresentation";
-import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
+import { ProductDietaryGuidance } from "./ProductDietaryGuidance";
+import { ProductNutrientSummary } from "./ProductNutrientSummary";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
-import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
 import { genericShoppingActionName } from "@/lib/shoppingCatalogPresentation";
 import { ProductRecommendationExplanation } from "./ProductRecommendationExplanation";
 import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
@@ -152,7 +153,8 @@ interface ProductAdviceResult {
     research?: { source: string; result: string; phase?: string }[];
     nutrition?: { statement: string; source: string }[];
     allergenInformation?: { statement: string; source: string }[];
-    profileInsight?: string;
+    dietaryGuidance?: import("@shared/productDietaryGuidance").ProductDietaryGuidance[];
+  profileInsight?: string;
     recommendationExplanation?: { whyBetter: string[]; targetCriteria: string };
     recommendationIdentityVerified?: boolean;
     variant?: string;
@@ -440,6 +442,12 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
   const [productSearchOwnerKey, setProductSearchOwnerKey] = useState<string | null>(null);
   const [productError, setProductError] = useState<string | null>(null);
   const [productAddedKeys, setProductAddedKeys] = useState<Set<string>>(new Set());
+  const productAddedKeysRef = useRef<Set<string>>(new Set());
+
+  const resetProductAddedKeys = useCallback(() => {
+    productAddedKeysRef.current.clear();
+    setProductAddedKeys(new Set());
+  }, []);
 
   // Same session-restore pattern as the meal result, scoped per user.
   const PRODUCT_SESSION_KEY = useMemo(
@@ -464,6 +472,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
   // requests initiated for user A from landing in user B's session.
   const sessionGenRef = useRef(0);
   const productGenerationRef = useRef(0);
+  const standaloneProductSequence = useRef(0);
   const cardRequestSequence = useRef(0);
   const cardInFlight = useRef<{ key: string; generation: number; sequence: number } | null>(null);
 
@@ -588,6 +597,10 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
       setSwapCustomLoading(false);
       setSwapSelected(null);
       setSwapError(null);
+      standaloneProductSequence.current += 1;
+      // Preserve completed product results across ordinary sheet close/reopen.
+      // Cancel unfinished searches without restoring outdated assessments.
+      setProductPhase(previous => previous === "loading" ? "idle" : previous);
       setProductError(null);
       if (loadingInterval.current) clearInterval(loadingInterval.current);
     }
@@ -617,7 +630,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
     setProductSearch(null);
     setProductQuery("");
     setProductError(null);
-    setProductAddedKeys(new Set());
+    resetProductAddedKeys();
     setProductPhase("idle");
     try {
       const raw = localStorage.getItem(PRODUCT_SESSION_KEY);
@@ -627,12 +640,13 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
         localStorage.removeItem(PRODUCT_SESSION_KEY);
         return;
       }
-      if (session.analysis?.analysisMethod === "by_name" && session.query &&
-          Array.isArray(session.analysis.betterAlternatives) &&
-          session.analysis.betterAlternatives.length > 0) {
-        setProductSearch(session);
-        setProductSearchOwnerKey(PRODUCT_SESSION_KEY); // result now belongs to this user's key
-        setProductPhase("result");
+      if (typeof session.query === "string" && session.query.trim()) {
+        // Restore search intent only; never restore actionable assessments.
+        setProductQuery(session.query);
+        localStorage.setItem(PRODUCT_SESSION_KEY, JSON.stringify({
+          query: session.query,
+          savedAt: session.savedAt,
+        }));
       }
     } catch {}
   }, [PRODUCT_SESSION_KEY]);
@@ -643,7 +657,10 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
   useEffect(() => {
     if (productSearch && productSearchOwnerKey === PRODUCT_SESSION_KEY) {
       try {
-        localStorage.setItem(PRODUCT_SESSION_KEY, JSON.stringify(productSearch));
+        localStorage.setItem(PRODUCT_SESSION_KEY, JSON.stringify({
+          query: productSearch.query,
+          savedAt: productSearch.savedAt,
+        }));
       } catch {}
     }
   }, [productSearch, PRODUCT_SESSION_KEY, productSearchOwnerKey]);
@@ -655,7 +672,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
       setProductSearch(null);
       setProductPhase("idle");
       setProductError(null);
-      setProductAddedKeys(new Set());
+      resetProductAddedKeys();
       setProductAdvice(null);
       setPickedBrands(previous => new Map(Array.from(previous.entries()).map(([key, pick]): [string, BrandRecommendation] => {
         const message = "This earlier assessment does not establish compatibility with your current profile.";
@@ -673,6 +690,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
             verificationMessage: message,
             nutritionalBenefits: undefined,
             nutritionalObservations: undefined,
+            dietaryGuidance: undefined,
             profileInsight: undefined,
             recommendationExplanation: undefined,
             shoppingSelection: undefined,
@@ -693,14 +711,31 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
     const query = (queryOverride ?? productQuery).trim();
     if (!query) return;
     const productGen = productGenerationRef.current;
+    const requestSequence = ++standaloneProductSequence.current;
     const gen = sessionGenRef.current; // capture before first await
     setProductPhase("loading");
     setProductError(null);
-    setProductAddedKeys(new Set());
+    setProductQuery(query);
+    setProductSearch(null);
+    setProductSearchOwnerKey(null);
+    try {
+      localStorage.setItem(PRODUCT_SESSION_KEY, JSON.stringify({
+        query,
+        savedAt: Date.now(),
+      }));
+    } catch {}
+    if (!findNewOptions) resetProductAddedKeys();
     try {
       const data = await post("/api/biometrics/ingredient-scan-by-name", { productName: query,
-        ...(findNewOptions ? { findNewOptions: true } : {}) });
-      if (sessionGenRef.current !== gen || productGenerationRef.current !== productGen) return; // identity changed — discard
+        ...(findNewOptions ? {
+          findNewOptions: true,
+          previousProductKeys: boundedPreviousProductKeys(
+            productSearch?.query === query && productSearch.analysis
+              ? productSearch.analysis.betterAlternatives.map(product => product.productKey)
+              : [],
+          ),
+        } : {}) });
+      if (sessionGenRef.current !== gen || productGenerationRef.current !== productGen || standaloneProductSequence.current !== requestSequence) return; // identity changed — discard
       if (data?.error) throw new Error(data.error);
       if (data?.ok && data?.result?.analysisMethod === "by_name" &&
           Array.isArray(data.result.betterAlternatives) &&
@@ -711,15 +746,27 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
         setProductSearch({ query, analysis: data.result, advice: { advice: [], profileUsed: [] }, savedAt: Date.now() });
         setProductSearchOwnerKey(PRODUCT_SESSION_KEY); // stamp ownership so persist effect may write
         setProductPhase("result");
+      } else if (
+        findNewOptions &&
+        productSearch?.query === query &&
+        data?.ok === true &&
+        data?.result?.analysisMethod === "by_name" &&
+        data.result.catalogLookupOutcome === "no_additional_options" &&
+        Array.isArray(data.result.betterAlternatives) &&
+        data.result.betterAlternatives.length === 0
+      ) {
+        setProductError("No additional product options were found.");
+        setProductPhase("idle");
       } else {
-        setProductError(data?.result?.fallbackUsed
-          ? isProductVerificationCopy(data.result.overallSummary)
-            ? data.result.overallSummary : t("findProduct.errorGeneric")
-          : t("findProduct.noResults"));
+        setProductError(
+          data?.result?.fallbackUsed
+              ? isProductVerificationCopy(data.result.overallSummary)
+                ? data.result.overallSummary : t("findProduct.errorGeneric")
+              : t("findProduct.noResults"));
         setProductPhase("idle");
       }
     } catch (e: any) {
-      if (sessionGenRef.current !== gen || productGenerationRef.current !== productGen) return;
+      if (sessionGenRef.current !== gen || productGenerationRef.current !== productGen || standaloneProductSequence.current !== requestSequence) return;
       // ApiError.message contains the entire HTTP response body; never show
       // that raw JSON in the Coach. A missing product label is not a retryable
       // outage, while unresolved clinical context still needs its own message.
@@ -741,59 +788,74 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
       setProductError(serverMsg || t("findProduct.errorGeneric"));
       setProductPhase("idle");
     }
-  }, [productQuery, t, PRODUCT_SESSION_KEY]);
+  }, [productQuery, productSearch, t, PRODUCT_SESSION_KEY]);
 
   const handleCompareAnother = useCallback(() => {
+    standaloneProductSequence.current += 1;
     try { localStorage.removeItem(PRODUCT_SESSION_KEY); } catch {}
     setProductSearch(null);
     setProductSearchOwnerKey(null); // clear ownership so persist effect doesn't write stale data
     setProductQuery("");
     setProductError(null);
-    setProductAddedKeys(new Set());
+    resetProductAddedKeys();
     setProductPhase("idle");
   }, [PRODUCT_SESSION_KEY]);
 
-  const handleProductAddToList = useCallback((brand: string, ingredient: string) => {
+  const handleProductAddToList = useCallback((brand: string, ingredient: string, notify = true) => {
     brand = genericShoppingActionName(brand,
       productSearch?.analysis?.categoryGuidance === true && brand === productSearch.analysis.productName);
     const key = computeClientProductKey(brand, ingredient);
-    if (productAddedKeys.has(key)) return;
-    addItems([{
-      name: brand,
-      quantity: 1,
-      unit: "",
-      sourceMeals: [t("findProduct.tabFindProduct")],
-      ...(shoppingMetadataEnabled && productSearch?.analysis ? {
-        ingredientMetadata: groceryCoachStandaloneProductMetadata(brand,
-          { name: brand, byNameAnalysis: productSearch.analysis }),
-      } : {}),
-    }]);
+    if (productAddedKeysRef.current.has(key)) return false;
+    productAddedKeysRef.current.add(key);
+    try {
+      addItems([{
+        name: brand,
+        quantity: 1,
+        unit: "",
+        sourceMeals: [t("findProduct.tabFindProduct")],
+        ...(shoppingMetadataEnabled && productSearch?.analysis ? {
+          ingredientMetadata: groceryCoachStandaloneProductMetadata(brand,
+            { name: brand, byNameAnalysis: productSearch.analysis }),
+        } : {}),
+      }]);
+    } catch (error) {
+      productAddedKeysRef.current.delete(key);
+      throw error;
+    }
     setProductAddedKeys((prev) => new Set(Array.from(prev).concat(key)));
     const generation = sessionGenRef.current;
     void post("/api/grocery-coach/product-preference", { query: productSearch?.query ?? ingredient, productName: brand }).catch(() => {
       if (sessionGenRef.current === generation) toast({ title: t("Your item was added, but your usual choice could not be remembered.") });
     });
-    toast({ title: t("findProduct.added") });
-  }, [productAddedKeys, addItems, toast, t, productSearch]);
+    if (notify) toast({ title: t("findProduct.added") });
+    return true;
+  }, [addItems, toast, t, productSearch]);
 
-  const handleCatalogAddToList = useCallback((product: CatalogProductMatch) => {
+  const handleCatalogAddToList = useCallback((product: import("@shared/catalogProductMatch").CatalogProductEvidence, notify = true) => {
     const key = `catalog:${product.productKey}`;
-    if (productAddedKeys.has(key)) return;
+    if (productAddedKeysRef.current.has(key)) return false;
+    productAddedKeysRef.current.add(key);
     const label = product.name.toLowerCase().startsWith(product.brand.toLowerCase())
       ? product.name : `${product.brand} ${product.name}`;
     // The list stores names, not barcode identities. Keep the UPC outside
     // parentheses: list hydration strips parenthetical text for deduplication.
     const name = `${label}${product.barcode ? ` · UPC ${product.barcode}` : ""}`;
-    addItem({
-      name, quantity: 1, unit: "", category: "Other",
-      sourceMeals: [t("findProduct.tabFindProduct")],
-      ...(shoppingMetadataEnabled ? {
-        ingredientMetadata: groceryCoachStandaloneProductMetadata(name, product),
-      } : {}),
-    });
+    try {
+      addItem({
+        name, quantity: 1, unit: "", category: "Other",
+        sourceMeals: [t("findProduct.tabFindProduct")],
+        ...(shoppingMetadataEnabled ? {
+          ingredientMetadata: groceryCoachStandaloneProductMetadata(name, product),
+        } : {}),
+      });
+    } catch (error) {
+      productAddedKeysRef.current.delete(key);
+      throw error;
+    }
     setProductAddedKeys((prev) => new Set([...prev, key]));
-    toast({ title: t("findProduct.added"), description: name });
-  }, [productAddedKeys, addItem, toast, t]);
+    if (notify) toast({ title: t("findProduct.added"), description: name });
+    return true;
+  }, [addItem, toast, t]);
 
   const handleCatalogSave = useCallback(async (product: CatalogProductMatch) => {
     const key = catalogSavedKey(product);
@@ -1248,9 +1310,10 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
             <div style={{ color: "white", fontWeight: 700, fontSize: 15, lineHeight: 1.2 }}>{t("Grocery Store Coach")}</div>
             <div className="grocery-coach-subtitle" style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>{t("Decide what to make. Know what to buy.")}</div>
           </div>
-          {result && (
+          {((mode === "meal" && result) ||
+            (mode === "product" && productPhase === "result" && productSearch)) && (
             <button
-              onClick={handleNewSession}
+              onClick={mode === "product" ? handleCompareAnother : handleNewSession}
               title={t("Start a new session")}
               style={{ padding: "5px 10px", borderRadius: 8, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.45)", fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
             >
@@ -1316,10 +1379,6 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                   <div style={{ color: "#fb923c", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                     {t("findProduct.resultsFor", { query: productSearch.query })}
                   </div>
-                  <button type="button" onClick={() => void handleProductSearch(productSearch.query, true)}
-                    className="min-h-11 self-start rounded-lg border border-white/20 px-3 text-sm text-orange-200">
-                    {t("Find new options")}
-                  </button>
 
                   {productSearch.analysis && (
                     <IngredientIntelligenceSheet
@@ -1329,7 +1388,9 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                       hideCategoryAssessment
                       saveSource="grocery-coach"
                       onClose={handleCompareAnother}
-                      onAddProduct={(name) => handleProductAddToList(name, productSearch.query)}
+                      onAddProduct={(name, catalogProduct) => catalogProduct
+                        ? handleCatalogAddToList(catalogProduct, false)
+                        : handleProductAddToList(name, productSearch.query, false)}
                     />
                   )}
 
@@ -1358,8 +1419,8 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                         <div key={product.productKey} data-testid="catalog-product-match"
                           style={{ padding: "12px 14px", borderRadius: 12, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)" }}>
                           <div style={{ color: "white", fontWeight: 700, fontSize: 14 }}>{product.brand} · {product.name}</div>
-                          <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
-                          <ProductNutritionalObservations observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                          <ProductDietaryGuidance guidance={product.dietaryGuidance} productKey={product.productKey} />
+                          <ProductNutrientSummary statements={product.nutrition?.map(fact => fact.statement)} observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
                            <div style={{ color: catalogAssessmentPresentation(product).matched ? "#d1d5db" : "#fb923c", fontSize: 11, fontWeight: 700, marginTop: 5 }}>
                              {t(catalogAssessmentPresentation(product).label)}
                           </div>
@@ -1498,7 +1559,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, flexWrap: "wrap" }}>
                                     <div>
                                       <span style={{ color: "white", fontWeight: 600, fontSize: 14 }}>{brand.brand}</span>
-                                      <ProductNutritionalBenefitLabels benefits={brand.catalogProduct?.nutritionalBenefits} productKey={brand.catalogProduct?.productKey} />
+                                      <ProductDietaryGuidance guidance={brand.catalogProduct?.dietaryGuidance} productKey={brand.catalogProduct?.productKey} />
                                     </div>
                                     <BrandAssessmentBadge brand={brand} />
                                   </div>
@@ -1562,14 +1623,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                     </div>
                   ))}
 
-                  <button
-                    onClick={handleCompareAnother}
-                    data-testid="button-compare-another"
-                    style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "14px 0", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.7)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}
-                  >
-                    <RefreshCw style={{ width: 16, height: 16 }} />
-                    {t("findProduct.compareAnother")}
-                  </button>
+
                 </>
               )}
             </div>
@@ -1858,7 +1912,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                           ingredient={s}
                                           servings={result.servingCount || result.meal?.servings || 1}
                                           selectedLabel={pickedBrands.get(s.item.toLowerCase())?.brand}
-                                          onAddProduct={(name, analysis) => {
+                                          onAddProduct={(name, analysis, catalogProduct) => {
                                             const quantity = recipeShoppingQuantity(s.quantity);
                                             if (quantity === null) {
                                               throw new Error("Review the recipe amount before adding this product.");
@@ -1868,7 +1922,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                                               sourceMeals: [result.meal?.name || "Grocery Coach"],
                                               notes: `Shopping suggestion: ${name}. For ${s.item}: ${s.quantity} ${s.unit}; ${result.servingCount || result.meal?.servings || 1} servings. Check the current label; not allergy or medical safety clearance. Finished meal not medically revalidated.`,
                                               ingredientMetadata: groceryCoachSelectedProductMetadata(
-                                                s, { name, byNameAnalysis: analysis },
+                                                s, catalogProduct ?? { name, byNameAnalysis: analysis },
                                                 { id: mealCard?.id, name: result.meal?.name || "Grocery Coach" },
                                               ),
                                             }]);
@@ -2168,9 +2222,15 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
               </div>
             </div>
             {productError && (
-              <div role="alert" style={{ marginTop: 12, maxHeight: "15dvh", overflowY: "auto", padding: "12px 14px", borderRadius: 12, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#f87171", fontSize: 13, lineHeight: 1.45 }}>
-                {isProductVerificationCopy(productError) ? t(productError) : productError}
-              </div>
+              productError === "No additional product options were found." ? (
+                <div role="status" className="mt-3 rounded-xl border border-white/20 bg-white/5 p-3 text-sm text-white/80">
+                  {t(productError)}
+                </div>
+              ) : (
+                <div role="alert" style={{ marginTop: 12, maxHeight: "15dvh", overflowY: "auto", padding: "12px 14px", borderRadius: 12, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#f87171", fontSize: 13, lineHeight: 1.45 }}>
+                  {isProductVerificationCopy(productError) ? t(productError) : productError}
+                </div>
+              )
             )}
           </div>
         )}
@@ -2635,6 +2695,7 @@ export function SmartCartAdviceBody({
                     <div style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.4 }}>
                       {brand.reason}
                     </div>
+                    <ProductDietaryGuidance guidance={brand.catalogProduct?.dietaryGuidance} productKey={brand.catalogProduct?.productKey} />
                     {brand.wholeFoodNote && (
                       <div style={{ color: "rgba(251,191,36,0.8)", fontSize: 11, lineHeight: 1.4, marginTop: 6 }}>
                         {brand.wholeFoodNote}

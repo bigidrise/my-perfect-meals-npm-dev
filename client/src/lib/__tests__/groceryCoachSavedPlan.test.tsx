@@ -5,8 +5,15 @@ import SavedMealRow from "@/components/SavedMealRow";
 jest.mock("@/lib/groceryCoachCatalogGate", () => ({ groceryCoachCatalogEnabled: true }));
 jest.mock("@/lib/resolveApiBase", () => ({ apiUrl: (path: string) => path }));
 jest.mock("@/lib/auth", () => ({ getAuthHeaders: () => ({}) }));
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock("react-i18next", () => ({
+  ...jest.requireActual("react-i18next"),
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: "en", resolvedLanguage: "en" },
+  }),
+}));
 jest.mock("@/hooks/useTranslatedMeal", () => ({ useTranslatedMeal: () => ({ data: null }) }));
+jest.mock("@/hooks/useMeasurementSystem", () => ({ useMeasurementSystem: () => "metric" }));
 jest.mock("@/components/ui/MealImageSlot", () => ({ MealImageSlot: () => null }));
 jest.mock("@/components/MealCardActions", () => ({
   __esModule: true,

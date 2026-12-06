@@ -93,3 +93,47 @@ test.each([
 ])("retains the principal culinary identity of %s", (query, name) => {
   expect(shoppingCatalogPreservesIntent(query, { name })).toBe(true);
 });
+
+describe("Commercial culinary identity and broad taxonomy regression", () => {
+  test.each(["canned crushed tomatoes", "tomates triturados en lata"])(
+    "preserves culinary identity for %s",
+    query => {
+      const cases = [
+        ["Crushed Tomatoes in Puree", "Canned Tomatoes", true],
+        ["Crushed Tomatoes in Tomato Purée", "Canned Tomatoes", true],
+        ["Italian Crushed Tomatoes", "Canned Tomatoes", true],
+        ["Crushed Tomatoes", "en:canned-tomatoes, en:vegetable-based-foods-and-beverages", true],
+        ["Crushed Tomatoes", "en:canned-tomatoes, en:plant-based-foods-and-beverages", true],
+        ["Tomato Sauce", "Canned Tomatoes", false],
+        ["Diced Tomatoes", "Canned Tomatoes", false],
+        ["Crushed Tomatoes", "Frozen Tomatoes", false],
+        ["Crushed Tomatoes in Puree", "", false],
+        ["Crushed Tomatoes Pizza Sauce", "Canned Tomatoes", false],
+        ["Crushed Tomatoes", "en:canned-tomatoes, en:beverages", false],
+      ] as const;
+
+      for (const [name, category, expected] of cases) {
+        expect({
+          name,
+          category,
+          accepted: shoppingCatalogPreservesIntent(query, { name, category }),
+        }).toEqual({ name, category, accepted: expected });
+      }
+    },
+  );
+
+  test.each(["canned black beans", "frijoles negros en lata"])(
+    "preserves canned bean preparation for %s",
+    query => {
+      expect(shoppingCatalogPreservesIntent(query, {
+        name: "Black Beans",
+        category: "en:canned-beans, en:vegetable-based-foods-and-beverages",
+      })).toBe(true);
+
+      expect(shoppingCatalogPreservesIntent(query, {
+        name: "Dried Black Beans",
+        category: "Dried Beans",
+      })).toBe(false);
+    },
+  );
+});

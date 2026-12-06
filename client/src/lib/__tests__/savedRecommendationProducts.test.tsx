@@ -240,7 +240,7 @@ test("Shopping saves exact UPC, variant and supporting facts without selecting t
   });
   expect(onCommit).not.toHaveBeenCalled();
   expect(JSON.stringify(input)).toBe(before);
-  expect(screen.getByText(/Original amount: 2 tbsp/)).toBeInTheDocument();
+  expect(screen.queryByText(/Original amount: 2 tbsp/)).not.toBeInTheDocument();
   expect(button).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -911,3 +911,68 @@ test("a late attachment response cannot update the next account's card or cache"
   expect(queryClient.getQueryData<{ items: any[] }>(["/api/saved-groceries", "fixture-b"])?.items).toEqual([]);
   expect(post).not.toHaveBeenCalled();
 });
+
+
+test("pending product addition blocks repeated clicks until completion", async () => {
+  mockAnalysisLanguage = "en";
+  let complete!: (value: boolean) => void;
+  const onAdd = jest.fn(() => new Promise<boolean>(resolve => {
+    complete = resolve;
+  }));
+
+  render(wrap(<BetterAlternativesSection
+    alternatives={alternatives}
+    query="Juice"
+    educationalFooter={warning}
+    onAddToList={onAdd}
+  />));
+
+  const button = screen.getAllByRole("button", { name: "Add" })[0];
+  fireEvent.click(button);
+  fireEvent.click(button);
+
+  expect(onAdd).toHaveBeenCalledTimes(1);
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("aria-busy", "true");
+
+  await act(async () => { complete(true); });
+
+  expect(button).toHaveTextContent("ingredientSheet.added");
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("aria-busy", "false");
+});
+
+test.each(["rejected", "failed"])(
+  "a %s product addition never displays success and permits retry",
+  async outcome => {
+    mockAnalysisLanguage = "en";
+    const onAdd = jest.fn();
+    if (outcome === "rejected") {
+      onAdd.mockResolvedValueOnce(false);
+    } else {
+      onAdd.mockRejectedValueOnce(new Error("Fixture addition failure"));
+    }
+    onAdd.mockResolvedValueOnce(true);
+
+    render(wrap(<BetterAlternativesSection
+      alternatives={alternatives}
+      query="Juice"
+      educationalFooter={warning}
+      onAddToList={onAdd}
+    />));
+
+    const button = screen.getAllByRole("button", { name: "Add" })[0];
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(button).toHaveTextContent("Add");
+    expect(button).not.toHaveTextContent("ingredientSheet.added");
+
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(button).toHaveTextContent("ingredientSheet.added")
+    );
+    expect(onAdd).toHaveBeenCalledTimes(2);
+  }
+);

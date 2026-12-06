@@ -3,7 +3,7 @@ name: Shopping product choice policy
 description: Founder-approved one-click product intent, compact list presentation and identity/safety separation.
 ---
 
-Choosing an identifiable product is a one-click grocery-shopping action, not medical approval. The founder wants only the chosen brand/product name, normal needed quantity and normal shopping controls on the list and in Shop Online. Keep Change/Clear available. Do not put identity expansions, second confirmations, unresolved assessment paragraphs or historical-choice messages in the normal shopping flow.
+Choosing an identifiable product is a one-click grocery-shopping action, not medical approval. The founder wants only the chosen brand/product name, normal needed quantity and normal shopping controls on the list and in Shop Online. Keep Change/Clear available. Do not put identity expansions, second confirmations, unresolved assessment paragraphs or historical-choice messages in the normal shopping flow. This includes previously saved products marked review-required or unverified; those internal statuses are not exceptions to the name-only row policy.
 
 **Why:** The founder explicitly rejected the multi-step reference workflow and verbose shopping rows as unnecessary complexity.
 
@@ -58,3 +58,11 @@ nutritional integrity.
 limits. Preserve original numbers and basis, do not double-normalize standardized
 USDA nutrients, and never assume volume equals mass. An invalid exact-detail
 record must not fall back to an earlier apparently valid search snapshot.
+
+## Flexible discovery and strict personalized safety
+
+The governing principle is: **“Flexible product discovery. Intelligent product identification. Strict personalized safety enforcement.”** Allergies, required dietary identities, religious requirements, explicit ingredient exclusions, physician-mandated restrictions and explicitly requested product qualifiers remain protected. General nutritional guidance, cuisine and brand preferences, package sizes and commercial naming variations should not automatically eliminate otherwise appropriate products.
+
+**Why:** The founder requested simplification of the existing discovery pipeline to prevent unnecessary failures from restrictive search and commercial matching, without weakening safety.
+
+**How to apply:** Evaluate consolidation of existing responsibilities before adding individual exceptions. Recognize naturally vegan products, plant alternatives, reliable category/packaging evidence and English/Spanish food meaning when the original request permits them. Do not require exact textual equivalence when reliable evidence establishes identity, and never assume suitability from missing required evidence. Verification must include positive and negative live cases for unrestricted, vegan, vegetarian, pescatarian, kosher, halal, allergy-restricted, medically restricted and combined profiles; rejecting every product is not success.

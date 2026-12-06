@@ -43,7 +43,10 @@ let mockProductLanguage = "en";
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => mockProductLanguage === "es"
-      ? require("@/i18n/productVerificationCopy").productVerificationSpanish[key] ?? key
+      ? require("@/i18n/productVerificationCopy").productVerificationSpanish[key]
+        ?? require("@/i18n/foodWorkflowCopy").foodWorkflowSpanish[key]
+        ?? require("@/i18n/consumerFeatureCopy").consumerFeatureSpanish[key]
+        ?? key
       : key,
     i18n: {
       resolvedLanguage: mockProductLanguage,
@@ -221,7 +224,7 @@ describe('Find a Product mode navigation', () => {
     expect(screen.getByText("Rao's Marinara")).toBeInTheDocument();
     expect(screen.getByText('Victoria Marinara')).toBeInTheDocument();
     expect(screen.queryByText('B')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Unverified options/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Unverified options/)).toBeInTheDocument();
     expect(screen.getByTestId('tab-build-meal')).toBeInTheDocument();
   });
 
@@ -355,7 +358,7 @@ test("catalog options remain visible after an unsuccessful initial analysis", as
   expect(screen.getByText("Product details not fully verified.")).toBeInTheDocument();
 });
 
-test("Find a Product renders evidence-backed benefits from its normal by-name response without another request", async () => {
+test("Find a Product retains comparison evidence in details without a comparative card badge or another request", async () => {
   const benefit = {
     version: "product-benefit.v1", productKey: "sauce-benefit", nutrient: "sodium", direction: "lower",
     priority: { subjectFingerprint: "subject", guidance: "Reduce sodium" },
@@ -377,9 +380,9 @@ test("Find a Product renders evidence-backed benefits from its normal by-name re
   fireEvent.click(screen.getByTestId("tab-find-product"));
   fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
   fireEvent.click(screen.getByTestId("button-product-search"));
-  expect(await screen.findByText("Lower sodium")).toBeInTheDocument();
-  expect(screen.getByText("Original Brand Sauce").parentElement?.contains(
-    screen.getByTestId("product-nutritional-benefits"))).toBe(true);
+  expect(await screen.findByText("Original Brand Sauce")).toBeInTheDocument();
+  expect(screen.queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
+  expect(screen.getByTestId("product-nutritional-benefit-details").closest("details")).not.toHaveAttribute("open");
   expect(screen.getByText(/TOMATOES, OLIVE OIL/).closest("details")).not.toHaveAttribute("open");
   expect(post).toHaveBeenCalledTimes(1);
 });
@@ -417,7 +420,7 @@ test.each([
   }
 });
 
-test.each(["buy", "caution", "skip"])("Grocery Coach retains discovery-only presentation: %s", async verdictLevel => {
+test.each(["buy", "caution", "skip"])("Grocery Coach keeps discovery presentation and safety notices: %s", async verdictLevel => {
   (post as jest.Mock).mockResolvedValue({ ok: true, result: { ...PRODUCT_RESULT.result, categoryGuidance: true, gradeUnavailable: true, catalogBackedAlternatives: true, verdictLevel, betterAlternatives: PRODUCT_RESULT.result.betterAlternatives.map((alt, index) => ({ ...alt, productKey: `catalog-test-${index}`, evidenceStatus: "eligible" })) } });
   const { container } = render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
   fireEvent.click(screen.getByTestId("tab-find-product"));
@@ -425,7 +428,8 @@ test.each(["buy", "caution", "skip"])("Grocery Coach retains discovery-only pres
   fireEvent.click(screen.getByTestId("button-product-search"));
   await screen.findByText("Carbone Marinara");
   expect(container.querySelector("[data-testid=analysis-source]")).toBeNull();
-  expect(screen.queryByText(/Unverified options/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Unverified options/)).toBeInTheDocument();
+  expect(screen.queryByText("B")).not.toBeInTheDocument();
   expect(post).toHaveBeenCalledTimes(1);
 });
 
@@ -447,3 +451,47 @@ test("empty saved product search does not restore a blank result screen", async 
   expect(await screen.findByTestId("input-find-product")).toBeInTheDocument();
   expect(post).not.toHaveBeenCalled();
 });
+
+test.each(["en", "es"])(
+  "initial product options remain available without refresh: %s",
+  async language => {
+    mockProductLanguage = language;
+    try {
+      (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+
+      render(<GroceryStoreCoachSheet open onOpenChange={jest.fn()} />);
+      fireEvent.click(screen.getByTestId("tab-find-product"));
+      fireEvent.change(screen.getByTestId("input-find-product"), {
+        target: { value: "pasta sauce" },
+      });
+      fireEvent.click(screen.getByTestId("button-product-search"));
+
+      expect(await screen.findByText("Carbone Marinara")).toBeInTheDocument();
+      expect(screen.getByText("Victoria Marinara")).toBeInTheDocument();
+      expect(screen.getByText("Rao's Marinara")).toBeInTheDocument();
+
+      expect(screen.queryByRole("button", {
+        name: "Find new options",
+      })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", {
+        name: "Buscar nuevas opciones",
+      })).not.toBeInTheDocument();
+
+      expect(screen.queryByTestId("input-find-product")).not.toBeInTheDocument();
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post).toHaveBeenCalledWith(
+        "/api/biometrics/ingredient-scan-by-name",
+        { productName: "pasta sauce" },
+      );
+
+      expect(JSON.parse(localStorage.getItem(
+        "grocery-coach-product-search:by-name:test-user-fpm"
+      )!)).toEqual({
+        query: "pasta sauce",
+        savedAt: expect.any(Number),
+      });
+    } finally {
+      mockProductLanguage = "en";
+    }
+  },
+);

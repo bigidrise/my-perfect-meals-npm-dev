@@ -3,8 +3,9 @@
 // This module provides hard-block enforcement for allergies across ALL meal generators
 import { maskNonAnimalDietaryCompounds, proteinSourceIngredientText } from "@shared/semanticDietaryIngredients";
 import {
-  expandFoodRecognitionTerms,
   normalizeFoodRecognitionText,
+  expandFoodRecognitionTerms,
+  containsFoodRecognitionTerm,
   normalizeSpanishPlantCompounds,
 } from "@shared/bilingualFoodRecognition";
 
@@ -967,14 +968,8 @@ export function buildForbiddenIngredients(profile: UserSafetyProfile): string[] 
   
   // Expand allergies
   for (const allergy of profile.allergies || []) {
-    const key = normalize(allergy);
-    const expanded = ALLERGEN_EXPANSION[key];
-    if (expanded) {
-      expanded.forEach(ing => forbidden.add(normalize(ing)));
-    } else {
-      // If no expansion found, add the allergy itself as forbidden
-      forbidden.add(key);
-    }
+    getBilingualAllergenTerms(allergy)
+      .forEach(ing => forbidden.add(normalize(ing)));
   }
   
   // Expand dietary restrictions
@@ -1129,7 +1124,7 @@ export function scanForViolations(
     
     // Use word boundary matching to avoid false positives
     // e.g., "shrimp" should match "shrimp" but not "shrimply"
-    const pattern = new RegExp(`\\b${escapeRegex(forbidden)}\\b`, 'i');
+
     
     // For bare "milk", scan masked text so plant milks don't false-positive
     // For bare "butter", scan masked text so nut butters don't false-positive
@@ -1137,7 +1132,7 @@ export function scanForViolations(
     if (forbidden === "milk") textToScan = milkMasked;
     else if (forbidden === "butter") textToScan = butterMasked;
     
-    if (pattern.test(textToScan)) {
+    if (containsFoodRecognitionTerm(textToScan, forbidden)) {
       violations.push(forbidden);
     }
   }
@@ -1235,15 +1230,13 @@ export function preCheckRequest(
     else if (isBareButter) { textToCheck = butterMaskedRequest; origToCheck = butterMaskedOriginal; }
     
     // Check with word boundaries (handles both original and normalized)
-    const pattern = new RegExp(`\\b${escapeRegex(normalizedForbidden)}\\b`, 'i');
-    if (pattern.test(textToCheck)) {
+    if (containsFoodRecognitionTerm(textToCheck, normalizedForbidden)) {
       violations.push(forbidden);
       continue;
     }
     
     // Also check original request for edge cases
-    const originalPattern = new RegExp(`\\b${escapeRegex(forbidden)}\\b`, 'i');
-    if (originalPattern.test(origToCheck)) {
+    if (containsFoodRecognitionTerm(origToCheck, forbidden)) {
       violations.push(forbidden);
     }
   }
@@ -1407,6 +1400,24 @@ export const ADAPTABLE_DISH_NAME_TERMS = new Set<string>([
  * Expand a list of allergen category names into the full set of forbidden terms.
  * Used by the post-adaptation allergen scan to verify the generated output is safe.
  */
+/**
+ * Shared allergen vocabulary lookup.
+ * Preserve existing category terms and add bilingual equivalents.
+ * This function does not grant exemptions or authorize overrides.
+ */
+export function getBilingualAllergenTerms(allergen: string): string[] {
+  const key = allergen.trim().toLowerCase();
+  const canonical = canonicalAllergenKey(allergen);
+
+  const terms = Object.prototype.hasOwnProperty.call(ALLERGEN_EXPANSION, key)
+    ? ALLERGEN_EXPANSION[key]
+    : Object.prototype.hasOwnProperty.call(ALLERGEN_EXPANSION, canonical)
+      ? ALLERGEN_EXPANSION[canonical]
+      : [allergen];
+
+  return expandFoodRecognitionTerms(terms);
+}
+
 export function buildForbiddenTermsFromAllergens(allergens: string[]): string[] {
   const terms: string[] = [];
   for (const allergen of allergens) {
@@ -1505,15 +1516,27 @@ export function buildAllergenAdaptPromptBlock(allergens: string[], dishName?: st
 /** Negated exclusions are not evidence that the ingredient was added. Inspect
  * each occurrence independently so "without shrimp; add shrimp paste" still fails. */
 export function hasAffirmativeFoodTerm(text: string, term: string): boolean {
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const occurrences = new RegExp(`\\b${escaped}\\b`, "gi");
+  text = normalizeFoodRecognitionText(text);
+  term = normalizeFoodRecognitionText(term);
+
+  if (!term) return false;
+
+  const escaped = escapeRegex(term);
+  const occurrences = new RegExp(
+    `(?<![\\p{L}\\p{N}\\p{M}_])${escaped}(?![\\p{L}\\p{N}\\p{M}_])`,
+    "gu",
+  );
+
   for (const match of text.matchAll(occurrences)) {
     const before = text.slice(Math.max(0, (match.index ?? 0) - 32), match.index).toLowerCase();
     const after = text.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 12).toLowerCase();
+
     if (/(?:^|\b)(?:no|without|free of|exclude|avoid|do not (?:add|use|include)|never (?:add|use|include))\s+$/.test(before) ||
         /^(?:[- ]free)\b/.test(after)) continue;
+
     return true;
   }
+
   return false;
 }
 
@@ -2075,21 +2098,18 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
   meals: T[],
   allergens: string[],
   exemptTerms?: Set<string>,
-  options?: { bilingualRecognition?: boolean },
+  _options?: { bilingualRecognition?: boolean },
 ): AllergenScanResult<T> {
   // Build per-allergen term lists so we can apply selective masking per allergen key.
   // This preserves the allergen-key context that buildForbiddenTermsFromAllergens loses
   // when it flattens everything into one list.
-  type AllergenEntry = { key: string; terms: string[]; regexes: RegExp[] };
+  type AllergenEntry = { key: string; terms: string[] };
   const allergenEntries: AllergenEntry[] = [];
   const seenTerms = new Set<string>(); // deduplicate across allergen keys
   for (const allergen of allergens) {
     const key = allergen.toLowerCase();
-    const expanded = ALLERGEN_EXPANSION[key] ? [...ALLERGEN_EXPANSION[key]] : [allergen];
-    const recognitionTerms = options?.bilingualRecognition
-      ? expandFoodRecognitionTerms(expanded)
-      : expanded;
-    const terms = recognitionTerms.filter(t => {
+    const expanded = getBilingualAllergenTerms(allergen);
+    const terms = expanded.filter(t => {
       const tl = t.toLowerCase();
       if (exemptTerms?.has(tl)) return false;
       if (seenTerms.has(`${key}::${tl}`)) return false;
@@ -2099,9 +2119,6 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
     allergenEntries.push({
       key,
       terms,
-      regexes: terms.map(
-        t => new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
-      ),
     });
   }
 
@@ -2126,17 +2143,12 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
     ].join(" ").toLowerCase();
 
     // Pre-compute masked variants once per meal.
-    const recognitionText = options?.bilingualRecognition
-      ? normalizeFoodRecognitionText(rawMealText)
-      : rawMealText;
-    const compoundText = options?.bilingualRecognition
-      ? normalizeSpanishPlantCompounds(recognitionText)
-      : recognitionText;
+    const compoundText = normalizeSpanishPlantCompounds(rawMealText);
     const plantMilkMasked = maskPlantMilks(compoundText);
     const nutButterMasked = maskNutButters(compoundText);
 
     const hits: string[] = [];
-    for (const { key, terms, regexes } of allergenEntries) {
+    for (const { key, terms } of allergenEntries) {
       const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key);
       const isNutKey   = NUT_ALLERGEN_KEYS.has(key);
       for (let i = 0; i < terms.length; i++) {
@@ -2149,13 +2161,13 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
         //     "almond butter" doesn't trigger a non-nut "butter" term.
         //   • Nut key                            → always use raw text; "almond milk"
         //     and "almond butter" ARE real violations for tree-nut/peanut allergy.
-        let textToScan = recognitionText;
+        let textToScan = rawMealText;
         if (!isNutKey && isDairyKey) {
           textToScan = plantMilkMasked;
         } else if (!isNutKey && termLower === "butter") {
           textToScan = nutButterMasked;
         }
-        if (regexes[i].test(textToScan) && hasAffirmativeFoodTerm(textToScan, term)) {
+        if (hasAffirmativeFoodTerm(textToScan, term)) {
           hits.push(term);
         }
       }
