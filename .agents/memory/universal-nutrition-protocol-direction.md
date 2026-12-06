@@ -14,3 +14,15 @@ The immediate next scope is a precise Phase 1 specification for the universal pr
 **Why:** The founder's follow-on brief explicitly sets these sequencing and preservation boundaries.
 
 **How to apply:** Obtain scoped implementation approval. Keep contract groundwork disconnected from live recommendations until the appropriate later integration and clinical approval steps; preserve legitimate staging restrictions and separate publication approval.
+
+Inspect exact existing clinical directive, hydration and evidence contracts before creating implementation files. Reuse semantically equivalent types; protocol definitions should use supported capabilities rather than individual feature names wherever possible.
+
+**Why:** The founder's Phase 1 clarification explicitly prohibits competing definitions and repeated feature modifications for supported protocols.
+
+**How to apply:** Keep feature-to-capability mappings at adapter boundaries. Once operational, future protocols must use the framework and future nutrition features must connect to standardized nutrition context rather than creating independent clinical interpretation paths.
+
+For this protocol-framework work, Agent responsibilities are architectural design and read-only investigation. Implementation is manual through the Shell, one command at a time, after authorization; automated testing follows each coherent component, and live Development testing begins at the interface stage.
+
+**Why:** The founder specified this workflow in the Phase 1 approval review, which still described implementation as awaiting authorization.
+
+**How to apply:** Updating or accepting a specification must not silently become autonomous source implementation. No commits, pushes, merges or publishing without approval.
