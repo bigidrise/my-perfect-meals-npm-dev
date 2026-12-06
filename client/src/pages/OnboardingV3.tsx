@@ -30,6 +30,7 @@ import { PillButton } from "@/components/ui/pill-button";
 import { HealthContextControls } from "@/components/profile/HealthContextControls";
 import { ConsumerHealthContextSection } from "@/components/profile/ConsumerHealthContextSection";
 import { persistOnboardingHealthInformation } from "@/lib/onboardingHealthPersistence";
+import { resolveOncologyActivation } from "@shared/oncologyActivation";
 import { captureException } from "@/lib/sentry";
 import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
 import { computeTrialDays } from "@shared/trialDays";
@@ -258,8 +259,14 @@ function AccountOnboardingV3() {
     if (user.allergies?.length) setAllergies(user.allergies);
     if (user.avoidedFoods?.length) setAvoidedFoods(user.avoidedFoods);
     if (user.medicalConditions?.length) setMedicalConditions(user.medicalConditions);
-    if ((user as any).specialtyConditions?.length) setSpecialtyConditions((user as any).specialtyConditions);
-    else if (user.specialtyCondition) setSpecialtyConditions([user.specialtyCondition]);
+    const restoredConditions: string[] =
+      (user as any).specialtyConditions?.length
+        ? (user as any).specialtyConditions
+        : user.specialtyCondition ? [user.specialtyCondition] : [];
+    const restoredOncology = resolveOncologyActivation(user);
+    setSpecialtyConditions(restoredOncology.active
+      ? [...new Set([...restoredConditions, "oncology-support"])]
+      : restoredConditions.filter(condition => condition !== "oncology-support"));
     if (user.oncologySupportIntent) {
       setOncologyIntroAnswer("yes");
       setOncologySupportIntentChoice(user.oncologySupportIntent);
@@ -416,6 +423,11 @@ function AccountOnboardingV3() {
           }
           await persistOnboardingHealthInformation({
             medicalConditions, specialtyConditions, thyroidType,
+            ...(user && !oncologySelection.readOnly &&
+                resolveOncologyActivation(user).active !==
+                  specialtyConditions.includes("oncology-support")
+              ? { oncologyEnabled: specialtyConditions.includes("oncology-support") }
+              : {}),
             ...(import.meta.env.DEV ? {
               currentGlp1Use,
               saveCurrentGlp1Use: async (currentUse: boolean) => {

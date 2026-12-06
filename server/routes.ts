@@ -4730,7 +4730,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const authReq = req as AuthenticatedRequest;
       const userId = authReq.authUser.id;
-      let { condition, conditions, oncologySupport } = req.body;
+      let { condition, conditions, oncologySupport, oncologyEnabled } = req.body;
+      if (oncologyEnabled !== undefined && typeof oncologyEnabled !== "boolean") {
+        return res.status(400).json({ error: "invalid_oncology_selection" });
+      }
       if (Array.isArray(conditions)) conditions = normalizeClinicalProtocols(conditions);
       if (typeof condition === "string") condition = normalizeClinicalProtocols([condition])[0];
       if (!PREGNANCY_CUSTOMER_AVAILABLE) {
@@ -4796,10 +4799,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Persist the explicit selection, never automatically activate raw lab signals.
         const merged = Array.from(new Set<string>(conditions));
         if (oncologySymptomPriorityEnabled()) {
-          const saved = await saveConsumerSpecialtySupport(userId, merged, oncologySupport);
+          const saved = await saveConsumerSpecialtySupport(userId, merged, oncologySupport, oncologyEnabled);
           return res.json({ ok: true, specialtyConditions: saved.conditions, specialtyCondition: saved.conditions[0] ?? null, oncologySupportContext: saved.context });
         }
-        const saved = await saveConsumerSpecialtyConditions(userId, merged);
+        const saved = await saveConsumerSpecialtyConditions(userId, merged, oncologyEnabled);
         return res.json({ ok: true, specialtyConditions: saved.conditions, specialtyCondition: saved.conditions[0] ?? null });
       }
       if (condition === "pregnancy-support") {
@@ -4828,10 +4831,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const baseArray = condition ? [condition] : [];
       const newArray = Array.from(new Set(baseArray));
       if (oncologySymptomPriorityEnabled()) {
-        const saved = await saveConsumerSpecialtySupport(userId, newArray, oncologySupport);
+        const saved = await saveConsumerSpecialtySupport(userId, newArray, oncologySupport, oncologyEnabled);
         return res.json({ ok: true, specialtyCondition: saved.conditions[0] ?? null, specialtyConditions: saved.conditions, oncologySupportContext: saved.context });
       }
-      const saved = await saveConsumerSpecialtyConditions(userId, newArray);
+      const saved = await saveConsumerSpecialtyConditions(userId, newArray, oncologyEnabled);
       res.json({ ok: true, specialtyCondition: saved.conditions[0] ?? null, specialtyConditions: saved.conditions });
     } catch (error: any) {
       if (error instanceof ConsumerOncologyError) {

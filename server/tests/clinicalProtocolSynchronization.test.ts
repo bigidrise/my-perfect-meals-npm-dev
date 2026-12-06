@@ -221,3 +221,58 @@ test("six existing builder strips and both professional dashboards use shared ef
     }
   }
 });
+
+describe("Centralized oncology activation integration", () => {
+  test("explicit deactivation overrides legacy oncology indicators", () => {
+    expect(effectiveClinicalProtocols({
+      specialtyConditions: ["oncology-support", "cardiac", "renal"],
+      specialtyCondition: "cancer",
+      healthConditions: ["oncology"],
+      medicalConditions: ["cancer"],
+      oncologySupportContext: { enabled: false },
+    })).toEqual(["cardiac", "renal"]);
+  });
+
+  test("explicit activation works without legacy condition fields", () => {
+    expect(effectiveClinicalProtocols({
+      oncologySupportContext: { enabled: true },
+    })).toEqual(["oncology-support"]);
+  });
+
+  test.each(["cancer", "oncology", "oncology-support"])(
+    "legacy activation remains compatible with %s",
+    condition => {
+      expect(effectiveClinicalProtocols({
+        healthConditions: [condition],
+      })).toEqual(["oncology-support"]);
+    },
+  );
+
+  test("deactivation does not mutate stored medical history", () => {
+    const profile = {
+      healthConditions: ["cancer", "cardiac"],
+      specialtyConditions: ["oncology-support", "renal"],
+      oncologySupportContext: { enabled: false },
+    };
+    const original = JSON.stringify(profile);
+
+    expect(effectiveClinicalProtocols(profile))
+      .not.toContain("oncology-support");
+
+    expect(JSON.stringify(profile)).toBe(original);
+  });
+
+  test("oncology deactivation preserves unrelated clinical modifiers", () => {
+    expect(effectiveClinicalProtocols({
+      specialtyConditions: [
+        "oncology-support", "thyroid-support", "cardiac",
+      ],
+      thyroidType: "hypothyroid",
+      selectedMealBuilder: "anti_inflammatory",
+      oncologySupportContext: { enabled: false },
+    })).toEqual([
+      "thyroid-support", "cardiac",
+      "hypothyroid", "anti-inflammatory",
+    ]);
+  });
+});

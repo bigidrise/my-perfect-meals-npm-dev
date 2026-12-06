@@ -5,6 +5,7 @@ export async function persistOnboardingHealthInformation(input: {
   specialtyConditions: string[];
   thyroidType: "hypothyroid" | "hyperthyroid" | "hashimotos" | null;
   oncologySupport?: { symptoms: string[] };
+  oncologyEnabled?: boolean;
   refreshUser?: () => Promise<unknown>;
   skipUnchangedOwnedSpecialty?: boolean;
   saveMedical: (conditions: string[]) => Promise<void>;
@@ -22,6 +23,9 @@ export async function persistOnboardingHealthInformation(input: {
   if (input.skipUnchangedOwnedSpecialty) return;
   const specialty = await input.patch("/api/user/specialty-condition", {
     conditions: input.specialtyConditions,
+    ...(input.oncologyEnabled !== undefined
+      ? { oncologyEnabled: input.oncologyEnabled }
+      : {}),
     ...(input.oncologySupport !== undefined ? { oncologySupport: input.oncologySupport } : {}),
   });
   if (!specialty.ok) throw new Error("Could not save your health information. Please try again.");

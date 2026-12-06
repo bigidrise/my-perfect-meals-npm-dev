@@ -125,6 +125,7 @@ describe("Production specialty saves with authoritative support retention", () =
       conditions, primaryCondition,
       context: {
         enabled: true, source: "self", locked: false,
+        emphasis: { highProteinNutrientDensity: true },
         symptoms: ["mouth_sensitivity"], updatedAt: "2026-01-01T00:00:00.000Z",
       },
     };
@@ -153,7 +154,9 @@ describe("Production specialty saves with authoritative support retention", () =
   }
 
   test.each(SELF_SELECTABLE_SPECIALTY_CONDITIONS.filter(condition =>
-    condition !== "pregnancy-support" && condition !== "alpha-gal-syndrome",
+    condition !== "pregnancy-support" &&
+    condition !== "alpha-gal-syndrome" &&
+    condition !== "oncology-support",
   ))("saves and removes %s while retaining established supports and leaving Oncology context untouched", async condition => {
     const fixture = storedSubject();
     const oncology = structuredClone(fixture.current().context);
@@ -167,6 +170,40 @@ describe("Production specialty saves with authoritative support retention", () =
     expect(fixture.current().context).toEqual(oncology);
     for (const [value] of fixture.write.mock.calls) expect(value).not.toHaveProperty("oncologySupportContext");
     expect(fixture.audit).toHaveBeenCalledTimes(2);
+  });
+
+  test("oncology omission preserves activation and explicit deactivation retains answers", async () => {
+    const fixture = storedSubject();
+    const selected = await save({
+      conditions: [...fixture.current().conditions, "oncology-support"],
+      oncologyEnabled: true,
+    });
+
+    expect(selected.statusCode).toBe(200);
+    expect(fixture.current().context.enabled).toBe(true);
+
+    const beforeOmission = structuredClone(fixture.current().context);
+    const omitted = await save({ conditions: [] });
+
+    expect(omitted.statusCode).toBe(200);
+    expect(omitted.body.specialtyConditions).toContain("oncology-support");
+    expect(fixture.current().context).toEqual(beforeOmission);
+
+    const disabled = await save({
+      conditions: [],
+      oncologyEnabled: false,
+    });
+
+    expect(disabled.statusCode).toBe(200);
+    expect(disabled.body.specialtyConditions).toEqual([
+      "therapeutic-support", "performance-nutrition",
+    ]);
+    expect(fixture.current().context).toMatchObject({
+      enabled: false,
+      symptoms: beforeOmission.symptoms,
+      emphasis: beforeOmission.emphasis,
+      source: "self",
+    });
   });
 
   test.each([{ condition: "renal" }, { condition: null }, { conditions: ["renal"] }, { conditions: [] }])(

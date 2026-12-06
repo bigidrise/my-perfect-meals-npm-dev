@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useConsumerOncologySelection } from "@/components/OncologySymptomSelector";
 import { OncologySymptomDialog, OncologySymptomSummary } from "@/components/OncologySymptomDialog";
 import { oncologyDevelopmentReviewEnabled } from "@/lib/oncologyDevelopmentGate";
+import { resolveOncologyActivation } from "@shared/oncologyActivation";
 import { useGlycemicSettings } from "@/hooks/useGlycemicSettings";
 import { LOW_RANGE_OPTIONS, MID_RANGE_OPTIONS, HIGH_RANGE_OPTIONS } from "@/types/glycemic";
 import { apiUrl } from "@/lib/resolveApiBase";
@@ -305,8 +306,19 @@ function AccountEditProfilePage() {
       : (form.cuisinePreference || "")
   );
 
+  const oncologyActive = user ? resolveOncologyActivation(user).active : false;
+  const persistedSpecialtyConditions = useMemo(() => {
+    const conditions: string[] =
+      (user as any)?.specialtyConditions ??
+      (user?.specialtyCondition ? [user.specialtyCondition] : []);
+
+    return oncologyActive
+      ? [...new Set([...conditions, "oncology-support"])]
+      : conditions.filter(condition => condition !== "oncology-support");
+  }, [(user as any)?.specialtyConditions, user?.specialtyCondition, oncologyActive]);
+
   const [specialtyConditions, setSpecialtyConditions] = useState<string[]>(
-    (user as any)?.specialtyConditions ?? (user?.specialtyCondition ? [user.specialtyCondition] : [])
+    persistedSpecialtyConditions
   );
   const [pregnancyPersistedActive, setPregnancyPersistedActive] = useState<boolean>(
     ((user as any)?.specialtyConditions ?? (user?.specialtyCondition ? [user.specialtyCondition] : []))
@@ -415,10 +427,9 @@ function AccountEditProfilePage() {
 
   // Sync specialtyConditions from user object — handles async load and protocol persistence
   useEffect(() => {
-    const arr: string[] = (user as any)?.specialtyConditions ?? (user?.specialtyCondition ? [user.specialtyCondition] : []);
-    setSpecialtyConditions(arr);
-    setPregnancyPersistedActive(arr.includes("pregnancy-support"));
-  }, [(user as any)?.specialtyConditions, user?.specialtyCondition]);
+    setSpecialtyConditions(persistedSpecialtyConditions);
+    setPregnancyPersistedActive(persistedSpecialtyConditions.includes("pregnancy-support"));
+  }, [persistedSpecialtyConditions]);
 
   useEffect(() => {
     setCardiacLabOffPending(false);
@@ -609,9 +620,7 @@ function AccountEditProfilePage() {
         throw new Error(profileSaveError(t, failure.code));
       }
 
-      const profileSpecialtyConditions: string[] =
-        (user as any)?.specialtyConditions ??
-        (user?.specialtyCondition ? [user.specialtyCondition] : []);
+      const profileSpecialtyConditions = persistedSpecialtyConditions;
       const savedSpecialtyConditions = pregnancyPersistedActive
         ? Array.from(new Set([...profileSpecialtyConditions, "pregnancy-support"]))
         : profileSpecialtyConditions.filter((condition) => condition !== "pregnancy-support");
@@ -678,6 +687,10 @@ function AccountEditProfilePage() {
           },
           credentials: "include",
           body: JSON.stringify({ conditions: conditionsToSave,
+            ...(savedSpecialtyConditions.includes("oncology-support") !==
+                conditionsToSave.includes("oncology-support")
+              ? { oncologyEnabled: conditionsToSave.includes("oncology-support") }
+              : {}),
             ...(oncologyDevelopment && !oncologySelection.readOnly ? { oncologySupport: oncologySelection.payload() } : {}),
           }),
         });

@@ -7,6 +7,7 @@ import { eq, and, sql } from "drizzle-orm";
 import { logClientActivity } from "./activityLog";
 import { checkLegalAcceptance } from "./legalCheck";
 import { ensureStudioForTrainer } from "./studioBridge";
+import { retireOncologyPhysicianAuthority } from "../../shared/oncologyOwnership";
 
 export class ActivationError extends Error {
   code: string;
@@ -434,6 +435,22 @@ export async function deactivateProCareClient(
   }
 
   await db.transaction(async (tx) => {
+    const [currentUser] = await tx
+      .select({
+        oncologySupportContext: users.oncologySupportContext,
+      })
+      .from(users)
+      .where(eq(users.id, clientUserId))
+      .for("update")
+      .limit(1);
+
+    if (!currentUser) {
+      throw new ActivationError(
+        "CLIENT_NOT_FOUND",
+        "Client profile unavailable",
+      );
+    }
+
     // 1. Archive + revoke the studio membership
     await tx
       .update(studioMemberships)
@@ -473,14 +490,21 @@ export async function deactivateProCareClient(
       .from(clientLinks)
       .where(and(eq(clientLinks.clientUserId, clientUserId), eq(clientLinks.active, true)));
 
-    if (remainingActiveLinks.length === 0) {
-      // Protocol Ownership Model: oncology is high-risk → auto-clear when ProCare ends.
-      // The physician's authority over the user's medical protocol ends with the connection.
+    const oncologyTransition = retireOncologyPhysicianAuthority(
+      currentUser.oncologySupportContext ?? null,
+      proUserId,
+      new Date().toISOString(),
+    );
+
+    if (remainingActiveLinks.length === 0 || oncologyTransition.changed) {
       await tx.update(users).set({
-        isProCare: false,
-        oncologySupportContext: null,
-      } as any).where(eq(users.id, clientUserId));
-      console.log(`🔌 [ProCareDeactivation] Cleared oncologySupportContext for ${clientUserId} — ProCare ended, physician authority removed.`);
+        ...(remainingActiveLinks.length === 0
+          ? { isProCare: false }
+          : {}),
+        ...(oncologyTransition.changed
+          ? { oncologySupportContext: oncologyTransition.context }
+          : {}),
+      }).where(eq(users.id, clientUserId));
     }
   });
 
