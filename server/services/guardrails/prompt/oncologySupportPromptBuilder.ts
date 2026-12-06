@@ -15,21 +15,13 @@
 
 import { applyOncologySymptomPriority } from "./oncologySymptomPriority";
 
-export type OncologySupportSymptom =
-  | "low_appetite"
-  | "nausea"
-  | "mouth_sensitivity"
-  | "fatigue_low_prep"
-  | "gi_sensitivity";
+import type {
+  OncologyLegacySymptom,
+  OncologySupportContext,
+} from "../../../../shared/oncologyProfile";
 
-export interface OncologySupportContext {
-  enabled: boolean;
-  symptoms: OncologySupportSymptom[];
-  emphasis: { highProteinNutrientDensity: boolean };
-  source: "physician" | "self";
-  updatedBy: string | null;
-  updatedAt: string | null;
-}
+export type OncologySupportSymptom = OncologyLegacySymptom;
+export type { OncologySupportContext } from "../../../../shared/oncologyProfile";
 
 const SYMPTOM_GUIDANCE: Record<OncologySupportSymptom, string> = {
   low_appetite:
