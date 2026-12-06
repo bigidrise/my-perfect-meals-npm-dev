@@ -120,6 +120,16 @@ changing generic discovery or treating missing evidence as a positive conflict.
 Research fields must contain actual culinary intent, never copied schema
 placeholder wording; structural JSON validity alone does not establish that.
 
+Diagnose catalog shortfalls by replaying the same source-record identities and
+actual request wording before substituting a broader search.
+
+**Why:** A successful generic search can retrieve entirely different records and
+conceal the rejection that caused the user's empty result.
+
+**How to apply:** Separate retrieval, culinary relevance, source-data integrity
+and personal suitability. A relevance rejection is not evidence that the product
+failed the person's allergy, dietary or clinical requirements.
+
 ## Product Scan restoration constraints
 
 Preserve the current Product Scan architecture and improved discovery, dietary intelligence and verification. Historical commits are customer-experience references only, not permission to restore older engines, prompts or filtering. Every completed scan must actively target three appropriate alternatives, including when the original is aligned; an appropriate equivalent choice need not prove numerical superiority. Exhaust reasonable supported paths and explain shortfalls without inventing products.
