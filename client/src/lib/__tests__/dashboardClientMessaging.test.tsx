@@ -13,10 +13,27 @@ jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: mockUser, l
 jest.mock("@/contexts/OrgContext", () => ({ useOrgFlag: () => false }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined }) }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({
-  t: (key: string, options?: { name?: string }) =>
-    key === "Messages" && mockLanguage === "es" ? require("@/i18n/consumerJourney").consumerSpanish.Messages :
-    key === "greeting" ? `Welcome back, ${options?.name}!` :
-    key === "hubLabel" ? (mockLanguage === "es" ? "Centro" : "Hub") : key,
+  i18n: {
+    language: mockLanguage,
+    resolvedLanguage: mockLanguage,
+  },
+  t: (key: string, options?: { name?: string; date?: string; text?: string; ns?: string }) => {
+    if (key.startsWith("studioMessages.") && options?.ns === "translation") {
+      const catalog = mockLanguage === "es"
+        ? require("@/i18n/locales/es.json")
+        : require("@/i18n/locales/en.json");
+      const value = catalog.studioMessages[key.slice("studioMessages.".length)];
+      if (typeof value !== "string") {
+        throw new Error(`Missing ${mockLanguage} translation: ${key}`);
+      }
+      return value
+        .replace("{{date}}", options?.date ?? "")
+        .replace("{{text}}", options?.text ?? "");
+    }
+    return key === "Messages" && mockLanguage === "es" ? require("@/i18n/consumerJourney").consumerSpanish.Messages :
+      key === "greeting" ? `Welcome back, ${options?.name}!` :
+      key === "hubLabel" ? (mockLanguage === "es" ? "Centro" : "Hub") : key;
+  },
 }) }));
 jest.mock("@/features/coachCornerFlag", () => ({ COACHES_CORNER_ENABLED: false }));
 jest.mock("@/lib/auth", () => ({ getAuthHeaders: () => ({}) }));
@@ -87,6 +104,122 @@ async function openConversation() {
 }
 
 describe("real Dashboard client panel with isolated synthetic dependencies", () => {
+
+  it.each(["en", "es"])(
+    "localizes video states and preserves original transcripts in %s",
+    async language => {
+      mockLanguage = language;
+
+      const catalog = language === "es"
+        ? require("@/i18n/locales/es.json").studioMessages
+        : require("@/i18n/locales/en.json").studioMessages;
+
+      const states = [
+        ["deleted", "videoDeleted"],
+        ["expired", "videoExpired"],
+        ["transcription_failed", "videoVerificationFailed"],
+        ["moderation_failed", "videoModerationFailed"],
+        ["deletion_failed", "videoCleanupPending"],
+        ["pending", "videoVerificationPending"],
+        ["ready", null],
+        ["expiration_pending", null],
+      ] as const;
+
+      const expiresAt = "2026-12-02T12:15:00Z";
+
+      replies = states.map(([state], index) => ({
+        ...incoming,
+        id: `synthetic-video-${index}`,
+        sender: "client",
+        contentType: "video",
+        body: "Synthetic video message",
+        videoMediaState: state,
+        videoTranscriptStatus: "completed",
+        transcript: `Original synthetic transcript ${index}`,
+        videoDurationSec: 30,
+        videoExpiresAt: state === "expiration_pending"
+          ? expiresAt
+          : null,
+      }));
+
+      await openConversation();
+
+      for (const [, key] of states) {
+        if (key) {
+          expect(await screen.findByText(catalog[key]))
+            .toBeInTheDocument();
+        }
+      }
+
+      expect(screen.getAllByText(catalog.clientVideoRetention))
+        .toHaveLength(states.length);
+
+      for (let index = 0; index < states.length; index++) {
+        expect(screen.getByText(
+          `Original synthetic transcript ${index}`
+        )).toBeInTheDocument();
+      }
+
+      expect(screen.getAllByLabelText(
+        catalog.deleteVideoFromHistory
+      )).toHaveLength(states.length);
+
+      expect(screen.getAllByTitle(catalog.deleteForMe))
+        .toHaveLength(states.length);
+
+      expect(screen.getAllByRole("button", {
+        name: "Watch video",
+      })).toHaveLength(2);
+
+      const expectedExpiry = catalog.availableUntil.replace(
+        "{{date}}",
+        new Date(expiresAt).toLocaleString(language)
+      );
+
+      expect(screen.getByText(expectedExpiry))
+        .toBeInTheDocument();
+
+      const created = new Date(incoming.createdAt);
+
+      const expectedTimestamp =
+        created.toLocaleDateString(language, {
+          month: "short",
+          day: "numeric",
+        }) + " " +
+        created.toLocaleTimeString(language, {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+
+      const timestampMatches = screen.getAllByText(
+        (_, element) =>
+          element?.tagName === "SPAN" &&
+          (element.textContent ?? "")
+            .replace(/\\s+/g, " ")
+            .includes(expectedTimestamp.replace(/\\s+/g, " "))
+      );
+
+      expect(timestampMatches.length)
+        .toBeGreaterThanOrEqual(states.length);
+
+      if (language === "es") {
+        const english =
+          require("@/i18n/locales/en.json").studioMessages;
+
+        for (const [, key] of states) {
+          if (key) {
+            expect(screen.queryByText(english[key]))
+              .not.toBeInTheDocument();
+          }
+        }
+
+        expect(screen.queryByText(english.clientVideoRetention))
+          .not.toBeInTheDocument();
+      }
+    }
+  );
+
+
   it.each(["en", "es"])("keeps the %s mobile Hub in one compact header row", async language => {
     mockLanguage = language;
     render(<DashboardNew />);
@@ -237,4 +370,95 @@ describe("real Dashboard client panel with isolated synthetic dependencies", () 
       global.MediaRecorder = originalRecorder;
     }
   });
+});
+
+
+describe("manual studio message translation", () => {
+  it.each([
+    ["es", "en-US", "Please drink more water today.", "Por favor, bebe más agua hoy."],
+    ["en", "es-MX", "Necesito ayuda con mi alimentación.", "I need help with my nutrition."],
+  ])(
+    "translates into application language %s independently of device language %s",
+    async (language, deviceLanguage, original, translated) => {
+      mockLanguage = language;
+      const deviceSpy = jest.spyOn(window.navigator, "language", "get")
+        .mockReturnValue(deviceLanguage);
+
+      const previousImplementation = mockFetch.getMockImplementation();
+
+      mockFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (path === "/api/client/tablet") {
+          return ok({ messages: [{ ...incoming, body: original }] });
+        }
+        if (path === "/api/translate") {
+          return ok({ description: translated });
+        }
+        return previousImplementation!(path, init);
+      });
+
+      try {
+        render(<DashboardNew />);
+        fireEvent.click(screen.getByTestId("client-messages-entry"));
+        await screen.findByText(original);
+
+        const button = screen.getByTitle("translate");
+        fireEvent.click(button);
+
+        expect(await screen.findByText(translated)).toBeInTheDocument();
+
+        const requests = () => mockFetch.mock.calls.filter(
+          ([path]) => path === "/api/translate"
+        );
+
+        expect(requests()).toHaveLength(1);
+
+        const request = JSON.parse(requests()[0][1].body);
+
+        expect(request.targetLanguage).toBe(language);
+        expect(request.mode).toBe("messaging");
+        expect(request.content.description).toBe(original);
+
+        fireEvent.click(button);
+
+        await waitFor(() => {
+          expect(screen.queryByText(translated)).not.toBeInTheDocument();
+          expect(screen.getByText(original)).toBeInTheDocument();
+        });
+
+        fireEvent.click(button);
+
+        expect(await screen.findByText(translated)).toBeInTheDocument();
+        expect(requests()).toHaveLength(1);
+      } finally {
+        deviceSpy.mockRestore();
+      }
+    }
+  );
+
+  it.each(["en", "es"])(
+    "displays a localized error for an invalid translation response in %s",
+    async language => {
+      mockLanguage = language;
+      const previousImplementation = mockFetch.getMockImplementation();
+
+      mockFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (path === "/api/translate") {
+          return ok({ description: "" });
+        }
+        return previousImplementation!(path, init);
+      });
+
+      await openConversation();
+      fireEvent.click(screen.getByTitle("translate"));
+
+      const catalog = language === "es"
+        ? require("@/i18n/locales/es.json").studioMessages
+        : require("@/i18n/locales/en.json").studioMessages;
+
+      expect(await screen.findByText(catalog.translationFailed))
+        .toBeInTheDocument();
+
+      expect(screen.getByText(incoming.body)).toBeInTheDocument();
+    }
+  );
 });

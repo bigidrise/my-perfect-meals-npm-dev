@@ -18,6 +18,21 @@ import { loadUserProtocolEnvelope, scanGeneratedOutput } from "../services/proto
 import { catalogShoppingOptionsDevelopment } from "../services/productDiscovery/catalogShoppingOptionsDevelopment";
 import { shoppingCatalogPreservesIntent } from "../services/productDiscovery/shoppingCatalogIntent";
 import { exactNutritionalProduct, nutritionalEvidenceFingerprint, verifyDevelopmentScanResult, verifiedGroceryCatalog } from "../services/productDiscovery/developmentGroceryVerification";
+import { scannedNutritionReference } from "../services/productDiscovery/productScanResearch";
+
+// A readable ingredient list alone cannot support a nutritional grade.
+const capturedLabelNutrition = () => {
+  const rows = [
+    { nutrient: "calories", value: 100, unit: "kcal", text: "Calories 100kcal" },
+    { nutrient: "protein", value: 0, unit: "g", text: "Protein 0g" },
+    { nutrient: "carbs", value: 3, unit: "g", text: "Carbohydrates 3g" },
+    { nutrient: "fat", value: 10, unit: "g", text: "Fat 10g" },
+    { nutrient: "sodium", value: 100, unit: "mg", text: "Sodium 100mg" },
+  ];
+  return scannedNutritionReference("Example Salad Dressing", ["Oil", "vinegar", "salt"], {
+    text: `Per 100g\n${rows.map(row => row.text).join("\n")}`, basis: "per_100g", rows,
+  }, "high", new Date().toISOString());
+};
 
 const envelope = {
   userId: "synthetic-c2", dietaryIdentity: [], allergies: [], medicalHardLimits: [],
@@ -105,7 +120,13 @@ test("changed source values cannot silently reuse a prior nutritional grade", as
 test.each(["by_label", "full_product_advisor"] as const)(
   "%s keeps supported nutritional assessment separate from missing catalog approval", async method => {
     const result = await verifyDevelopmentScanResult("synthetic-c2", analysis({
-      analysisMethod: method, extractedIngredients: ["Oil", "Vinegar"],
+      analysisMethod: method, extractedIngredients: ["Oil", "vinegar", "salt"],
+      gradeReason: "The captured label lists 100 mg sodium per 100 g; serving size remains relevant to nutritional fit.",
+      productScanGradeEvidence: {
+        basis: "nutrition", nutrients: ["sodium"], ingredients: [],
+        limitations: "Current package compatibility still needs verification.",
+      },
+      scannedNutritionReference: capturedLabelNutrition(),
     }), envelope as any, lookup);
     expect(result.alignmentGrade).toBe("B");
     expect(result.gradeUnavailable).toBe(false);
@@ -114,7 +135,16 @@ test.each(["by_label", "full_product_advisor"] as const)(
 );
 
 test("catalog outage does not erase readable label evidence, but unavailable authority does", async () => {
-  const input = analysis({ analysisMethod: "by_label", extractedIngredients: ["Oil", "Vinegar"] });
+  const input = analysis({
+    analysisMethod: "by_label",
+    extractedIngredients: ["Oil", "vinegar", "salt"],
+    gradeReason: "The captured label lists 100 mg sodium per 100 g; serving size remains relevant to nutritional fit.",
+    productScanGradeEvidence: {
+      basis: "nutrition", nutrients: ["sodium"], ingredients: [],
+      limitations: "Current package compatibility still needs verification.",
+    },
+    scannedNutritionReference: capturedLabelNutrition(),
+  });
   const outage = await verifyDevelopmentScanResult("synthetic-c2", input, envelope as any, async () => { throw new Error("offline"); });
   expect(outage.gradeUnavailable).toBe(false);
   expect(outage.betterAlternatives).toEqual([]);
@@ -224,4 +254,67 @@ test("an almost-exhausted latency budget does not start another regeneration", a
     expect(result.fallbackUsed).toBe(true);
     expect(result.betterAlternatives).toHaveLength(1);
   } finally { clock.mockRestore(); process.env.NODE_ENV = before; }
+});
+
+
+describe("Broad catalog parent category regression", () => {
+  test.each([
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:canned-tomatoes", true],
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:canned-tomatoes, en:plant-based-foods-and-beverages", true],
+    ["canned crushed tomatoes", "Tomato Sauce", "en:canned-tomatoes", false],
+    ["canned crushed tomatoes", "Diced Tomatoes", "en:canned-tomatoes", false],
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:frozen-tomatoes", false],
+    ["canned black beans", "Black Beans", "en:canned-beans, en:plant-based-foods-and-beverages", true],
+    ["black pepper", "Black Pepper Sauce", "", false],
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:canned-tomatoes, en:beverages, en:plant-based-foods-and-beverages", false],
+    ["canned crushed tomatoes", "Crushed Tomatoes", "en:plant-based-foods-and-beverages", false],
+  ] as const)("%s / %s / %s => %s", (query, name, category, expected) => {
+    expect(shoppingCatalogPreservesIntent(query, { name, category })).toBe(expected);
+  });
+});
+
+
+test.each([
+  ["Greek yogurt", "Yogurt"],
+  ["Yogur griego", "Yogurt"],
+  ["Shredded mozzarella", "Mozzarella"],
+  ["Canned black beans", "Black beans"],
+  ["Low-sodium pasta sauce", "Pasta sauce"],
+])("final category lookup preserves %s instead of generated %s", async (query, generatedName) => {
+  const find = jest.fn(async () => catalog([]) as any);
+
+  await verifyDevelopmentScanResult(
+    "synthetic-c2",
+    analysis({
+      productName: generatedName,
+      categoryGuidance: true,
+    }),
+    envelope as any,
+    find,
+    query,
+  );
+
+  expect(find).toHaveBeenCalledTimes(1);
+  expect(find.mock.calls[0]).toBeDefined();
+  expect(find).toHaveBeenCalledWith(
+    "synthetic-c2",
+    expect.objectContaining({ originalName: query }),
+  );
+});
+
+test.each([
+  ["Greek yogurt", "Greek Yogurt", "en:yogurts", true],
+  ["Greek yogurt", "Plain Yogurt", "en:yogurts", false],
+  ["Yogur griego", "Greek Yogurt", "en:yogurts", true],
+  ["Yogur griego", "Plain Yogurt", "en:yogurts", false],
+  ["Shredded mozzarella", "Shredded Mozzarella", "Cheese", true],
+  ["Shredded mozzarella", "Mozzarella", "Cheese", false],
+  ["Canned black beans", "Black Beans", "Canned Beans", true],
+  ["Canned black beans", "Black Beans", "Dried Beans", false],
+  ["Low-sodium pasta sauce", "Low Sodium Pasta Sauce", "Pasta Sauce", true],
+  ["Low-sodium pasta sauce", "Pasta Sauce", "Pasta Sauce", false],
+  ["Frozen blueberries", "Frozen Blueberries", "Frozen Fruit", true],
+  ["Frozen blueberries", "Fresh Blueberries", "Fresh Fruit", false],
+])("specific ingredient %s versus %s (%s): %s", (query, name, category, expected) => {
+  expect(shoppingCatalogPreservesIntent(query, { name, category })).toBe(expected);
 });

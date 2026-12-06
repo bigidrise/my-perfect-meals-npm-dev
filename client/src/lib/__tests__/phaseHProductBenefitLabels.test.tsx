@@ -6,6 +6,7 @@ import i18n from "@/i18n";
 import { ProductNutritionalBenefitLabels } from "@/components/shopping/ProductNutritionalBenefitLabels";
 import { ProductNutritionalBenefitDetails } from "@/components/shopping/ProductNutritionalBenefitDetails";
 import { ProductNutritionalObservations } from "@/components/shopping/ProductNutritionalObservations";
+import { ProductRecommendationExplanation } from "@/components/shopping/ProductRecommendationExplanation";
 import type { ProductNutritionalBenefit } from "@shared/productNutritionalBenefits";
 
 const provenance = (identityKey: string, sourceRecordId: string) => ({
@@ -171,4 +172,85 @@ test("updates both attribution displays when the language changes", async () => 
   await act(async () => { await i18n.changeLanguage("en"); });
   expect(comparison).toHaveTextContent("Supports Authorized professional guidance");
   expect(neutral).toHaveTextContent("Relevant to Authorized professional guidance");
+});
+
+
+test.each(["en", "es"])(
+  "Shopping keeps neutral observations inside Product Details in %s",
+  async language => {
+    await i18n.changeLanguage(language);
+    const { container } = render(
+      <ProductRecommendationExplanation
+        whyBetter={[]}
+        targetCriteria="Product details not fully verified."
+        observationsInDetails
+        nutritionalObservations={[observation]}
+        productKey="candidate-key"
+      />
+    );
+    const details = container.querySelector("details")!;
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    const neutral = screen.getByTestId("product-nutritional-observations");
+    expect(details.contains(neutral)).toBe(true);
+    expect(neutral).toHaveTextContent(
+      language === "es"
+        ? "Sodio: 100,5 mg por 100 g"
+        : "Sodium: 100.5 mg per 100 g"
+    );
+    const warning = screen.getByText(
+      language === "es"
+        ? "Los detalles del producto no están completamente verificados."
+        : "Product details not fully verified."
+    );
+    expect(details.contains(warning)).toBe(false);
+  }
+);
+
+test.each(["en", "es"])(
+  "Shopping preserves valid comparative benefits outside Product Details in %s",
+  async language => {
+    await i18n.changeLanguage(language);
+    const { container } = render(<>
+      <ProductNutritionalBenefitLabels
+        benefits={[benefit]}
+        productKey="candidate-key"
+      />
+      <ProductRecommendationExplanation
+        whyBetter={[]}
+        targetCriteria=""
+        observationsInDetails
+        nutritionalBenefits={[benefit]}
+        nutritionalObservations={[observation]}
+        productKey="candidate-key"
+      />
+    </>);
+    const details = container.querySelector("details")!;
+    const labels = screen.getByTestId("product-nutritional-benefits");
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    expect(details.contains(labels)).toBe(false);
+    expect(labels).toHaveTextContent(
+      language === "es" ? "Menos sodio" : "Lower sodium"
+    );
+    expect(screen.queryByTestId("product-nutritional-observations"))
+      .not.toBeInTheDocument();
+    expect(screen.getByTestId("product-nutritional-benefit-details"))
+      .toBeInTheDocument();
+  }
+);
+
+test("default Coach presentation omits sodium attribution from the protein and carb summary", () => {
+  const { container } = render(
+    <ProductRecommendationExplanation
+      whyBetter={["Catalog nutrition (usda_branded): Sodium: 100 mg per 100g"]}
+      targetCriteria=""
+      nutritionalObservations={[observation]}
+      productKey="candidate-key"
+    />
+  );
+  const details = container.querySelector("details")!;
+  expect(details).not.toBeNull();
+  expect(screen.queryByTestId("product-nutritional-observations")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("product-nutrient-summary")).not.toBeInTheDocument();
 });

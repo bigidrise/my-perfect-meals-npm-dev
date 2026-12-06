@@ -14,6 +14,16 @@ import { consumerDailyDisplaySpanish } from "./consumerDailyDisplayCopy";
 import { approvedTrainingExplanationSpanish } from "./approvedTrainingExplanations";
 
 export const consumerSpanish: Record<string, string> = {
+  "Catalog ingredients appear consistent with your vegan diet.": "Los ingredientes del catálogo parecen compatibles con tu dieta vegana.",
+  "Catalog ingredients indicate a conflict with your vegan diet.": "Los ingredientes del catálogo indican un conflicto con tu dieta vegana.",
+  "Ingredient information is insufficient to assess your vegan diet.": "La información sobre los ingredientes es insuficiente para evaluar su compatibilidad con tu dieta vegana.",
+  "Catalog ingredients appear consistent with your vegetarian diet.": "Los ingredientes del catálogo parecen compatibles con tu dieta vegetariana.",
+  "Catalog ingredients indicate a conflict with your vegetarian diet.": "Los ingredientes del catálogo indican un conflicto con tu dieta vegetariana.",
+  "Ingredient information is insufficient to assess your vegetarian diet.": "La información sobre los ingredientes es insuficiente para evaluar su compatibilidad con tu dieta vegetariana.",
+  "Catalog ingredients appear consistent with your pescatarian diet.": "Los ingredientes del catálogo parecen compatibles con tu dieta pescetariana.",
+  "Catalog ingredients indicate a conflict with your pescatarian diet.": "Los ingredientes del catálogo indican un conflicto con tu dieta pescetariana.",
+  "Ingredient information is insufficient to assess your pescatarian diet.": "La información sobre los ingredientes es insuficiente para evaluar su compatibilidad con tu dieta pescetariana.",
+  "Check the current package label. Dietary guidance does not establish allergy or medical safety.": "Revisa la etiqueta actual del envase. La orientación dietética no confirma la seguridad respecto a alergias ni condiciones médicas.",
   ...productBenefitSpanish,
   ...approvedTrainingExplanationSpanish,
   ...consumerDailyDisplaySpanish,

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Loader2, Check } from "lucide-react";
@@ -12,9 +13,11 @@ type Props = {
 
 export default function QuickLogMacrosButton({
   draft,
-  label = "Add to Macros",
+  label: customLabel,
   className = "bg-emerald-600 hover:bg-emerald-700 text-white",
 }: Props) {
+  const { t } = useConsumerCopy();
+  const label = customLabel ?? t("Log Macros");
   const { toast } = useToast();
   const [status, setStatus] = useState<"idle" | "loading" | "logged">("idle");
 

@@ -4,9 +4,9 @@
  * GroceryStoreCoachSheet — Find-a-Product session persistence
  *
  * Renders the actual component to verify:
- *  1. Product-search results are restored from localStorage within 24 h
+ *  1. Search terms are restored within 24 h without restoring assessments
  *  2. Expired sessions (>24 h) are discarded and the key is removed
- *  3. "Compare Another" clears the localStorage key and resets the UI to idle
+ *  3. "New" clears the localStorage key and resets the UI to idle
  *  4. User A's product session is never shown to user B (key isolation)
  *  5. Switching accounts never writes user A's result under user B's key (owner-key guard)
  *  6. In-flight product-advisor responses for user A are discarded after an account switch
@@ -112,6 +112,7 @@ async function switchToFindProduct() {
 beforeEach(() => {
   localStorage.clear();
   jest.clearAllMocks();
+  (post as jest.Mock).mockReset();
   jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
   (get as jest.Mock).mockResolvedValue({ items: [] });
   (useAuth as jest.Mock).mockReturnValue({ user: { id: USER_A_ID } });
@@ -121,30 +122,69 @@ afterEach(() => jest.restoreAllMocks());
 // ── 1. Restore within 24 h ────────────────────────────────────────────────────
 
 describe('product-search restore within 24 h', () => {
-  it('renders brand picks from the restored session (component reaches result phase)', async () => {
-    localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
+  it('restores the search term without restoring old recommendations or requesting new ones', async () => {
+    const session = makeProductSession();
+    localStorage.setItem(KEY_A, JSON.stringify(session));
+
     renderSheet();
     await switchToFindProduct();
-    // Brand names from PRODUCT_RESULT are the visible signal that results were restored
-    await waitFor(() => expect(screen.getByText('Fage Total')).toBeInTheDocument());
+
+    expect(await screen.findByTestId('input-find-product'))
+      .toHaveValue(session.query);
+    expect(screen.queryByText('Fage Total')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chobani Plain')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('button-compare-another')).not.toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+
+    expect(JSON.parse(localStorage.getItem(KEY_A)!)).toEqual({
+      query: session.query,
+      savedAt: session.savedAt,
+    });
+  });
+
+  it('restores a query-only session across subsequent mounts', async () => {
+    const session = makeProductSession({ query: 'low-sodium crackers' });
+    localStorage.setItem(KEY_A, JSON.stringify(session));
+
+    const first = renderSheet();
+    await switchToFindProduct();
+    expect(await screen.findByTestId('input-find-product'))
+      .toHaveValue(session.query);
+    first.unmount();
+
+    renderSheet();
+    await switchToFindProduct();
+    expect(await screen.findByTestId('input-find-product'))
+      .toHaveValue(session.query);
+    expect(screen.queryByText('Fage Total')).not.toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('shows recommendations only after a fresh user-initiated search', async () => {
+    localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+
+    renderSheet();
+    await switchToFindProduct();
+    expect(await screen.findByTestId('input-find-product'))
+      .toHaveValue('high-protein yogurt');
+
+    fireEvent.click(screen.getByTestId('button-product-search'));
+
+    expect(await screen.findByText('Fage Total')).toBeInTheDocument();
     expect(screen.getByText('Chobani Plain')).toBeInTheDocument();
-  });
+    expect(screen.getByTitle('Start a new session')).toBeInTheDocument();
 
-  it('renders the Compare Another button when a session is restored, confirming result phase', async () => {
-    localStorage.setItem(KEY_A, JSON.stringify(makeProductSession({ query: 'low-sodium crackers' })));
-    renderSheet();
-    await switchToFindProduct();
-    // If the session was restored, productPhase = "result" and Compare Another is visible
-    await waitFor(() => expect(screen.getByTestId('button-compare-another')).toBeInTheDocument());
-    // The idle search input is hidden in result phase
-    expect(screen.queryByTestId('input-find-product')).not.toBeInTheDocument();
-  });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith(
+      '/api/biometrics/ingredient-scan-by-name',
+      { productName: 'high-protein yogurt' }
+    );
 
-  it('shows the Compare Another button when a session is restored', async () => {
-    localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
-    renderSheet();
-    await switchToFindProduct();
-    await waitFor(() => expect(screen.getByTestId('button-compare-another')).toBeInTheDocument());
+    expect(JSON.parse(localStorage.getItem(KEY_A)!)).toEqual({
+      query: 'high-protein yogurt',
+      savedAt: expect.any(Number),
+    });
   });
 });
 
@@ -174,51 +214,57 @@ describe('expired product-search session (>24 h)', () => {
   });
 });
 
-// ── 3. Compare Another clears the session ─────────────────────────────────────
+// ── 3. New clears the session ─────────────────────────────────────
 
-describe('Compare Another resets the session', () => {
-  it('returns to idle state when Compare Another is clicked', async () => {
+describe('New resets the session', () => {
+  it('returns to idle state when New is clicked', async () => {
     localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
     renderSheet();
     await switchToFindProduct();
-    await waitFor(() => expect(screen.getByTestId('button-compare-another')).toBeInTheDocument());
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+    fireEvent.click(await screen.findByTestId('button-product-search'));
+    await waitFor(() => expect(screen.getByTitle('Start a new session')).toBeInTheDocument());
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId('button-compare-another'));
+      fireEvent.click(screen.getByTitle('Start a new session'));
     });
 
     await waitFor(() => expect(screen.getByTestId('input-find-product')).toBeInTheDocument());
     expect(screen.queryByText('Greek Yogurt')).not.toBeInTheDocument();
   });
 
-  it('removes the localStorage key when Compare Another is clicked', async () => {
+  it('removes the localStorage key when New is clicked', async () => {
     localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
     renderSheet();
     await switchToFindProduct();
-    await waitFor(() => expect(screen.getByTestId('button-compare-another')).toBeInTheDocument());
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+    fireEvent.click(await screen.findByTestId('button-product-search'));
+    await waitFor(() => expect(screen.getByTitle('Start a new session')).toBeInTheDocument());
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId('button-compare-another'));
+      fireEvent.click(screen.getByTitle('Start a new session'));
     });
 
     await waitFor(() => expect(localStorage.getItem(KEY_A)).toBeNull());
   });
 
-  it('leaves the meal-session key intact when Compare Another is clicked', async () => {
+  it('leaves the meal-session key intact when New is clicked', async () => {
     const mealKey = `grocery-coach-session:${USER_A_ID}`;
     localStorage.setItem(mealKey, JSON.stringify({ result: null, savedAt: Date.now() }));
     localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
 
     renderSheet();
     await switchToFindProduct();
-    await waitFor(() => expect(screen.getByTestId('button-compare-another')).toBeInTheDocument());
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+    fireEvent.click(await screen.findByTestId('button-product-search'));
+    await waitFor(() => expect(screen.getByTitle('Start a new session')).toBeInTheDocument());
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId('button-compare-another'));
+      fireEvent.click(screen.getByTitle('Start a new session'));
     });
 
     await waitFor(() => expect(localStorage.getItem(KEY_A)).toBeNull());
-    // Meal session must be untouched by Compare Another
+    // Meal session must be untouched by New
     expect(localStorage.getItem(mealKey)).not.toBeNull();
   });
 });
@@ -279,7 +325,9 @@ describe('owner-key guard — account switch does not write stale data', () => {
     // Flush all pending effects
     await act(async () => { await Promise.resolve(); });
 
-    // User B's key must remain empty — the owner-key guard must have blocked the write
+    // User B must not inherit user A's search term or recommendations.
+    expect(await screen.findByTestId('input-find-product')).toHaveValue('');
+    expect(screen.queryByText('Fage Total')).not.toBeInTheDocument();
     expect(localStorage.getItem(KEY_B)).toBeNull();
   });
 });
@@ -325,10 +373,12 @@ describe('same-account profile changes invalidate product assessments', () => {
     'mpm:dietaryUpdated',
     'mpm:therapeuticUpdated',
     'mpm:targetsUpdated',
-  ])('clears restored recommendations after %s', async event => {
+  ])('clears freshly assessed recommendations after %s', async event => {
     localStorage.setItem(KEY_A, JSON.stringify(makeProductSession()));
     renderSheet();
     await switchToFindProduct();
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+    fireEvent.click(await screen.findByTestId('button-product-search'));
     await screen.findByText('Fage Total');
 
     await act(async () => {
@@ -381,6 +431,8 @@ describe('same-account profile changes invalidate product assessments', () => {
 
     renderSheet();
     await switchToFindProduct();
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+    fireEvent.click(await screen.findByTestId('button-product-search'));
     await screen.findByText('Fage Total');
 
     await act(async () => {
@@ -399,5 +451,134 @@ describe('same-account profile changes invalidate product assessments', () => {
     await waitFor(() => {
       expect(localStorage.getItem(KEY_A)).not.toBeNull();
     });
+  });
+});
+
+
+describe('standalone product close/reopen lifecycle', () => {
+  it('preserves completed recommendations across close and reopen', async () => {
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+    const { rerender } = renderSheet();
+
+    await switchToFindProduct();
+    fireEvent.change(await screen.findByTestId('input-find-product'), {
+      target: { value: 'high-protein yogurt' },
+    });
+    fireEvent.click(screen.getByTestId('button-product-search'));
+    await screen.findByText('Fage Total');
+
+    rerender(<GroceryStoreCoachSheet open={false} onOpenChange={jest.fn()} />);
+    rerender(<GroceryStoreCoachSheet open={true} onOpenChange={jest.fn()} />);
+    await switchToFindProduct();
+
+    expect(await screen.findByText('Fage Total')).toBeInTheDocument();
+    expect(screen.getByText('Chobani Plain')).toBeInTheDocument();
+    expect(screen.queryByTestId('input-find-product')).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem(KEY_A)!)).toEqual({
+      query: 'high-protein yogurt',
+      savedAt: expect.any(Number),
+    });
+  });
+
+  it('discards a pending product response after closing and reopening', async () => {
+    let finish!: (value: unknown) => void;
+    (post as jest.Mock).mockReturnValueOnce(
+      new Promise(resolve => { finish = resolve; })
+    );
+
+    const { rerender } = renderSheet();
+    await switchToFindProduct();
+    fireEvent.change(await screen.findByTestId('input-find-product'), {
+      target: { value: 'Greek Yogurt' },
+    });
+    fireEvent.click(screen.getByTestId('button-product-search'));
+    expect(post).toHaveBeenCalledTimes(1);
+
+    rerender(<GroceryStoreCoachSheet open={false} onOpenChange={jest.fn()} />);
+    rerender(<GroceryStoreCoachSheet open={true} onOpenChange={jest.fn()} />);
+    await switchToFindProduct();
+
+    await act(async () => { finish(PRODUCT_RESULT); });
+
+    expect(await screen.findByTestId('input-find-product'))
+      .toHaveValue('Greek Yogurt');
+    expect(screen.queryByText('Fage Total')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chobani Plain')).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows a fresh assessment using New after reopening', async () => {
+    (post as jest.Mock).mockResolvedValue(PRODUCT_RESULT);
+    const { rerender } = renderSheet();
+
+    await switchToFindProduct();
+    fireEvent.change(await screen.findByTestId('input-find-product'), {
+      target: { value: 'Greek Yogurt' },
+    });
+    fireEvent.click(screen.getByTestId('button-product-search'));
+    await screen.findByText('Fage Total');
+
+    rerender(<GroceryStoreCoachSheet open={false} onOpenChange={jest.fn()} />);
+    rerender(<GroceryStoreCoachSheet open={true} onOpenChange={jest.fn()} />);
+    await switchToFindProduct();
+
+    expect(await screen.findByText('Fage Total')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTitle('Start a new session'));
+
+    expect(screen.queryByText('Fage Total')).not.toBeInTheDocument();
+    expect(screen.getByTestId('input-find-product')).toHaveValue('');
+    expect(localStorage.getItem(KEY_A)).toBeNull();
+    expect(post).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByTestId('input-find-product'), {
+      target: { value: 'Greek Yogurt' },
+    });
+    fireEvent.click(screen.getByTestId('button-product-search'));
+
+    expect(await screen.findByText('Fage Total')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not allow an older response to overwrite a newer assessment', async () => {
+    let finishOld!: (value: unknown) => void;
+    const newerResult = {
+      ...PRODUCT_RESULT,
+      result: {
+        ...PRODUCT_ANALYSIS,
+        betterAlternatives: [{
+          ...PRODUCT_ANALYSIS.betterAlternatives[0],
+          category: 'New Yogurt Brand',
+        }],
+      },
+    };
+
+    (post as jest.Mock)
+      .mockReturnValueOnce(new Promise(resolve => { finishOld = resolve; }))
+      .mockResolvedValueOnce(newerResult);
+
+    const { rerender } = renderSheet();
+    await switchToFindProduct();
+    fireEvent.change(await screen.findByTestId('input-find-product'), {
+      target: { value: 'Greek Yogurt' },
+    });
+    fireEvent.click(screen.getByTestId('button-product-search'));
+    expect(post).toHaveBeenCalledTimes(1);
+
+    rerender(<GroceryStoreCoachSheet open={false} onOpenChange={jest.fn()} />);
+    rerender(<GroceryStoreCoachSheet open={true} onOpenChange={jest.fn()} />);
+    await switchToFindProduct();
+
+    fireEvent.click(await screen.findByTestId('button-product-search'));
+    await screen.findByText('New Yogurt Brand');
+
+    await act(async () => { finishOld(PRODUCT_RESULT); });
+
+    expect(screen.getByText('New Yogurt Brand')).toBeInTheDocument();
+    expect(screen.queryByText('Fage Total')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chobani Plain')).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(2);
   });
 });

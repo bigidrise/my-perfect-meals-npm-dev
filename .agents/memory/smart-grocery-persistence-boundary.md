@@ -55,9 +55,15 @@ ingredient without replacing its name or recipe quantity; allow change/clear.
 
 The founder confirmed Find a Product's generic-to-branded personalized
 recommendation experience as the intended source for Shopping List options.
+The Shopping List must do the same product-discovery and verification process,
+with the same guardrails, as Grocery Coach—not an additional Shopping-only
+category-level rejection of independently checked alternatives.
 Reuse that experience rather than treating a parallel catalog-only presentation
 as equivalent. Reuse the actual Find a Product recommendation presentation
 where practical; sharing its service or explanation text alone is not sufficient.
+Sharing a card component also does not establish parity if callers supply
+different verification-stage projections. Compare the final verified data being
+rendered while keeping shopping-row replacement authorization separate.
 The founder explicitly rejected simply restyling ShoppingProductPicker and
 calling it the same experience. Report the reusable components and minimal
 adapter first, then obtain approval before changing that implementation.
@@ -72,6 +78,23 @@ and explicitly distinguished recommendation Add/Save from Shopping List
 replacement. Development integration and offline verification are approved.
 Live paid-provider calls, real-account writes, Production deployment, and GitHub
 push or merge require separate authorization.
+
+**Why:** The founder reiterated process and guardrail parity after live category
+queries failed despite completed catalog checks. An original item's missing
+label or conflict is not an aggregate verdict on independently evaluated alternatives.
+
+**How to apply:** Preserve the original item's uncertainty/conflict and every
+alternative's own evidence, selection status and current-subject safeguards.
+Exercise the real shared final verifier under active support in parity tests;
+mocking the completed analyzer only establishes response-mapping coverage.
+For visible-card parity, compare the same ingredient/profile with and without
+comparative benefits. Verify meaningful benefit payloads and their visible labels;
+do not restore meaningless standalone statistics merely to populate cards.
+Disclosure placement controls neutral observations, not green benefit labels.
+Payload equality alone cannot establish full visible-card parity.
+
+**Why:** The founder explicitly prohibited meaningless nutritional statistics.
+Moving zero-protein oil measurements onto cards would not address that request.
 
 **Why:** The user explicitly approved this simpler Development-only direction and
 prohibited a new engine, clinical-rule system, additional migrations, automatic

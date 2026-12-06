@@ -2,7 +2,8 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render as testingLibraryRender, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@testing-library/jest-dom";
 import { post } from "@/lib/api";
 import ShoppingProductPicker from "@/components/shopping/ShoppingProductPicker";
@@ -19,7 +20,7 @@ jest.mock("@/components/shopping/RecommendedProductActions", () => ({
   default: jest.fn(({ label }) => <button>{label || "Coach Save recommendation"}</button>),
 }));
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string, options?: Record<string, unknown>) => {
+  useTranslation: () => ({ i18n: { language: "en", resolvedLanguage: "en" }, t: (key: string, options?: Record<string, unknown>) => {
     const text = key === "common.cancel" ? "Cancel" : key === "common.tryAgain" ? "Try again" : key;
     return text.replace(/\{\{(\w+)\}\}/g, (match, name) =>
       options?.[name] === undefined ? match : String(options[name]));
@@ -30,6 +31,25 @@ jest.mock("@/components/ui/universal-modal", () => ({
     ? <section role="dialog" aria-label={title}><p>{description}</p>{children}{footer}</section>
     : null,
 }));
+
+function render(ui: React.ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+
+  function Wrapper({ children }: { children: React.ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        {children}
+      </QueryClientProvider>
+    );
+  }
+
+  return testingLibraryRender(ui, { wrapper: Wrapper });
+}
 
 const ingredient: ShoppingIngredientRequest = {
   originalName: "plain milk",
@@ -237,7 +257,7 @@ test.each(["olive oil", "Synthetic Brand Olive Oil"])(
     expect(post).toHaveBeenCalledWith("/api/grocery-coach/product-advisor", {
       mode: "find_product", ingredients: [originalName], shoppingIngredient: { originalName, requirements: [] },
     });
-    expect(screen.getByText(/Original amount: 2 cups/)).toBeInTheDocument();
+    expect(screen.queryByText(/Original amount: 2 cups/)).not.toBeInTheDocument();
     fireEvent.click(choices[1]);
     await waitFor(() => expect(onCommit).toHaveBeenCalledWith(response.catalogMatches[1].shoppingSelection.selection));
     expect(onCommit).toHaveBeenCalledTimes(1);
@@ -245,7 +265,7 @@ test.each(["olive oil", "Synthetic Brand Olive Oil"])(
   },
 );
 
-test("Find a Product retains its original Add and Save action presentation without the adapter", () => {
+test("Find a Product retains its original Add and Save action presentation without the adapter", async () => {
   const response = sharedResponse();
   const add = jest.fn();
   render(<BetterAlternativesSection alternatives={response.recommendations} branded
@@ -253,7 +273,7 @@ test("Find a Product retains its original Add and Save action presentation witho
   expect(screen.getAllByText("Coach Save recommendation")).toHaveLength(3);
   fireEvent.click(screen.getAllByRole("button", { name: "ingredientSheet.add" })[1]);
   expect(add).toHaveBeenCalledWith("Synthetic Beta Olive Oil");
-  expect(screen.getByRole("button", { name: "ingredientSheet.added" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "ingredientSheet.added" })).toBeInTheDocument();
 });
 
 test("review-only cards preserve original explanations and the exact unresolved requirement", async () => {
@@ -269,13 +289,22 @@ test("review-only cards preserve original explanations and the exact unresolved 
   expect(onCommit).not.toHaveBeenCalled();
 });
 
-test("one click selects an identifiable unverified product and retains its assessment only in the payload", async () => {
+test("one click selects an identifiable unverified product after displaying its unresolved warnings and preserves the original assessment", async () => {
   const response = referenceResponse();
   const onCommitReference = jest.fn().mockResolvedValue(undefined);
   (post as jest.Mock).mockResolvedValue(response);
   renderPicker({ open: true, ingredient: { originalName: "olive oil", requirements: [] }, onCommitReference });
 
-  fireEvent.click(await screen.findByRole("button", { name: "Choose Product" }));
+  const chooseButton = await screen.findByRole("button", { name: "Choose Product" });
+  const reference = response.recommendationChecks[0].reference;
+  expect(reference).toBeDefined();
+  for (const warning of reference!.product.assessment.unresolvedRequirements) {
+    const warningElement = screen.getByText(`Unresolved: ${warning}`);
+    expect(warningElement).toBeVisible();
+    expect(warningElement.compareDocumentPosition(chooseButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  expect(onCommitReference).not.toHaveBeenCalled();
+  fireEvent.click(chooseButton);
   await waitFor(() => expect(onCommitReference).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("button", { name: "Confirm shopping reference" })).not.toBeInTheDocument();
   expect(screen.queryByText("Review product identity and label evidence")).not.toBeInTheDocument();
@@ -424,7 +453,7 @@ test("catalog outage keeps recommendations visible with unavailable Choose and a
   expect(screen.getByText("Original personalized Gamma explanation")).toBeInTheDocument();
   expect(screen.getAllByText("This product could not be reliably identified. Choose another option or keep the ingredient generic.")).toHaveLength(3);
   screen.getAllByRole("button", { name: "Choose Product" }).forEach(button => expect(button).toBeDisabled());
-  expect(screen.getByRole("button", { name: "Find new options" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Find new options" })).not.toBeInTheDocument();
 });
 
 beforeEach(() => {
@@ -569,7 +598,7 @@ test.each([
     onClear={jest.fn().mockResolvedValue(undefined)}
   />);
   expect(post).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "See Product Options" }));
+  fireEvent.click(screen.getByRole("button", { name: "Find Brands" }));
   expect(onChoose).toHaveBeenCalledTimes(1);
   expect(post).not.toHaveBeenCalled();
 });
@@ -584,7 +613,7 @@ test.each(["fresh tomatoes", "spinach", "fresh basil", "raw chicken", "homemade 
       onUpgrade={jest.fn()}
       onClear={jest.fn().mockResolvedValue(undefined)}
     />);
-    expect(screen.queryByRole("button", { name: "See Product Options" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Find Brands" })).not.toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
   },
 );
@@ -599,7 +628,7 @@ test("the new action still upgrades a customer without access and never searches
     onUpgrade={onUpgrade}
     onClear={jest.fn().mockResolvedValue(undefined)}
   />);
-  fireEvent.click(screen.getByRole("button", { name: "See Product Options" }));
+  fireEvent.click(screen.getByRole("button", { name: "Find Brands" }));
   expect(onUpgrade).toHaveBeenCalledTimes(1);
   expect(onChoose).not.toHaveBeenCalled();
   expect(post).not.toHaveBeenCalled();
@@ -642,20 +671,23 @@ test.each([0, 1, 2, 3])("renders %i sourced options without filling missing slot
   });
   (post as jest.Mock).mockResolvedValue({ catalogMatches, catalogSearchAvailable: true });
   const { onCommit } = renderPicker({ open: true });
-  expect(screen.getByRole("dialog", { name: "Finding your product options…" })).toBeInTheDocument();
-  await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+  expect(screen.queryByText("ingredientSheet.header.intelligence")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await screen.findByText("ingredientSheet.header.intelligence");
   expect(screen.queryAllByRole("article")).toHaveLength(count);
   expect(screen.queryAllByRole("button", { name: "Choose this option" })).toHaveLength(count);
   expect(post).toHaveBeenCalledTimes(1);
   expect(onCommit).not.toHaveBeenCalled();
 });
 
-test("loading has structured shimmer placeholders and retry works without closing the modal", async () => {
+test("loading shows no intermediate modal or shimmer and retry preserves the lookup session", async () => {
   (post as jest.Mock).mockRejectedValueOnce({ status: 503 })
     .mockResolvedValueOnce({ catalogMatches: [supported], catalogSearchAvailable: true });
   const { container, onCommit, onOpenChange } = renderPicker({ open: true });
-  expect(screen.getByRole("status", { name: "Loading product options" })).toBeInTheDocument();
-  expect(container.querySelectorAll(".shopping-options-skeleton")).toHaveLength(2);
+  expect(screen.queryByRole("status", { name: "Loading product options" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByText("ingredientSheet.header.intelligence")).not.toBeInTheDocument();
+  expect(container.querySelectorAll(".shopping-options-skeleton")).toHaveLength(0);
   await screen.findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await screen.findByTestId("catalog-choice-milk-a");
@@ -664,14 +696,20 @@ test("loading has structured shimmer placeholders and retry works without closin
   expect(onOpenChange).not.toHaveBeenCalled();
 });
 
-test("new options are explicit and never commit or erase the existing choice", async () => {
-  (post as jest.Mock).mockResolvedValue({ catalogMatches: [supported], catalogSearchAvailable: true });
-  const { onCommit } = renderPicker({ open: true, currentSelection: selection });
+test("existing choices remain available without a refresh action or automatic commit", async () => {
+  (post as jest.Mock).mockResolvedValue({
+    catalogMatches: [supported],
+    catalogSearchAvailable: true,
+  });
+  const { onCommit } = renderPicker({
+    open: true,
+    currentSelection: selection,
+  });
   await screen.findByTestId("catalog-choice-milk-a");
-  fireEvent.click(screen.getByRole("button", { name: "Find new options" }));
-  await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
-  expect(post).toHaveBeenLastCalledWith("/api/grocery-coach/product-advisor",
-    expect.objectContaining({ findNewOptions: true, shoppingIngredient: ingredient }));
+  expect(screen.queryByRole("button", {
+    name: "Find new options",
+  })).not.toBeInTheDocument();
+  expect(post).toHaveBeenCalledTimes(1);
   expect(onCommit).not.toHaveBeenCalled();
 });
 
@@ -814,7 +852,7 @@ test("Change starts a fresh explicit picker action and Clear waits for the save"
   await waitFor(() => expect(onClear).toHaveBeenCalledTimes(1));
 });
 
-test("saved unverified reference is distinct, shows variant/package and every unresolved warning", () => {
+test("compact saved reference keeps review evidence off the row and preserves actions", () => {
   const reference = makeShoppingReference();
   const onChoose = jest.fn();
   const onClear = jest.fn().mockResolvedValue(undefined);
@@ -830,9 +868,11 @@ test("saved unverified reference is distinct, shows variant/package and every un
     onClear={onClear}
   />);
   expect(screen.queryByText("Shopping reference — Unverified")).not.toBeInTheDocument();
-  expect(screen.queryByText(/Unresolved:/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Not medical or restricted-diet clearance.")).not.toBeInTheDocument();
   expect(screen.queryByText(/Historical shopping choice/)).not.toBeInTheDocument();
-  expect(reference.product.assessment.unresolvedRequirements).toContain("Current ingredient label not reviewed");
+  for (const warning of reference.product.assessment.unresolvedRequirements) {
+    expect(screen.queryByText(`Unresolved: ${warning}`)).not.toBeInTheDocument();
+  }
   expect(screen.queryByText("Saved with review required")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Change" }));
   expect(onChoose).toHaveBeenCalledTimes(1);
@@ -871,7 +911,7 @@ test("a successful empty result shows one supplied shopping tip without changing
   expect(await screen.findByText("No suitable specific product could be identified. You can keep this ingredient generic.")).toBeInTheDocument();
   expect(screen.getAllByText("Compare sodium and saturated fat using the same serving size.")).toHaveLength(1);
   expect(screen.queryByText(/Long generic medical disclaimer/)).not.toBeInTheDocument();
-  expect(screen.getByText(/plain milk · Original amount: 2 cups/)).toBeInTheDocument();
+  expect(screen.queryByText(/Original amount: 2 cups/)).not.toBeInTheDocument();
   expect(onCommit).not.toHaveBeenCalled();
   expect(post).toHaveBeenCalledTimes(1);
 });
@@ -1017,4 +1057,122 @@ test("Production retains existing Shopping actions without the Development-only 
   renderPicker({ open: true, ingredient: { originalName: "olive oil", requirements: [] } });
   expect(await screen.findAllByRole("button", { name: "Choose for My List" })).toHaveLength(3);
   expect(screen.queryByRole("button", { name: "Save Product" })).not.toBeInTheDocument();
+});
+
+
+test("shared Ingredient Intelligence opens after lookup and commits the exact existing row selection", async () => {
+  const response = sharedResponse("olive oil");
+  const productKey = response.catalogMatches[0].productKey;
+  const provenance = (identityKey: string) => ({
+    source: "manufacturer" as const, sourceRecordId: `${identityKey}-record`,
+    observedAt: "2026-01-01T00:00:00.000Z", identityKey, exactVariantMatch: true,
+  });
+  const benefit: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit = {
+    version: "product-benefit.v1", productKey, nutrient: "sodium", direction: "lower",
+    priority: {
+      subjectFingerprint: "offline-subject", guidance: "Lower sodium",
+      origins: [{ kind: "selected_priority", id: "offline-sodium", label: "Your selected sodium priority" }],
+    },
+    evidence: { factIds: ["candidate-sodium"], provenance: [provenance(productKey)] },
+    comparison: {
+      productKey: "offline-reference", productName: "Synthetic Reference Oil",
+      factIds: ["reference-sodium"], provenance: [provenance("offline-reference")],
+      basis: "per_100g", unit: "mg", value: 100, referenceValue: 300,
+    },
+  };
+  Object.assign(response.recommendations[0], {
+    productKey,
+    nutritionalBenefits: [benefit],
+    targetCriteria: "Passed the current product checks. Check the current package for changes.",
+  });
+  const rowIngredient = { originalName: "olive oil", requirements: [] };
+  const onLoadingChange = jest.fn();
+
+  let resolveLookup!: (value: unknown) => void;
+  (post as jest.Mock).mockImplementationOnce(
+    () => new Promise(resolve => { resolveLookup = resolve; })
+  );
+
+  const { onCommit, onOpenChange } = renderPicker({
+    open: true,
+    ingredient: rowIngredient,
+    quantityLabel: "2 cups",
+    onLoadingChange,
+  });
+
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  expect(onLoadingChange).toHaveBeenCalledWith(true);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+  await act(async () => {
+    resolveLookup({
+      ...response,
+      ingredientIntelligence: {
+        alignmentGrade: "A",
+        gradeReason: "Synthetic assessment",
+        gradeUnavailable: false,
+        productName: "olive oil",
+        overallSummary: "Synthetic educational analysis",
+        verdict: "Compare current labels",
+        verdictLevel: "buy",
+        scoreCards: {
+          kids: { verdict: "neutral", reason: "Synthetic" },
+          adults: { verdict: "neutral", reason: "Synthetic" },
+          diet: { verdict: "neutral", reason: "Synthetic" },
+          fitnessGoal: { verdict: "neutral", reason: "Synthetic" },
+        },
+        outcomeCards: [],
+        analysisProfile: [],
+        betterAlternatives: response.recommendations,
+        ingredientDecoder: [],
+        ingredientConsiderations: [],
+        mayNotAlignWith: [],
+        betterFor: [],
+        householdNotes: [],
+        educationalFooter: "Synthetic educational information",
+        extractedIngredients: [],
+        highRiskFindings: [],
+        ocrConfidenceLow: false,
+        fallbackUsed: false,
+        isFrontLabel: false,
+        productNameMissing: false,
+        analysisMethod: "by_name",
+        profileFactorsUsed: [],
+        whatMattersMost: [],
+        catalogBackedAlternatives: true,
+        categoryGuidance: true,
+      },
+    });
+  });
+
+  const dialog = await screen.findByRole("dialog", {
+    name: "ingredientSheet.header.intelligence",
+  });
+
+  expect(onLoadingChange).toHaveBeenLastCalledWith(false);
+  expect(within(dialog).queryByText(/Original amount: 2 cups/)).not.toBeInTheDocument();
+  expect(within(dialog).queryByText("A")).not.toBeInTheDocument();
+
+  for (const recommendation of response.recommendations) {
+    expect(within(dialog).getByText(recommendation.category)).toBeInTheDocument();
+  }
+  // Cards show absolute protein/carbohydrate facts, not comparative badges.
+  // Comparison evidence remains available inside Product Details.
+  expect(within(dialog).queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
+  expect(dialog).toHaveTextContent(
+    "Passed the current product checks. Check the current package for changes."
+  );
+
+  const choices = within(dialog).getAllByRole("button", { name: "Choose Product" });
+  expect(choices).toHaveLength(3);
+  expect(within(dialog).getAllByRole("button", { name: "Save Product" })).toHaveLength(3);
+
+  fireEvent.click(choices[0]);
+
+  await waitFor(() => expect(onCommit).toHaveBeenCalledTimes(1));
+  expect(onCommit).toHaveBeenCalledWith(
+    response.catalogMatches[0].shoppingSelection.selection
+  );
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+  expect(post).toHaveBeenCalledTimes(1);
 });

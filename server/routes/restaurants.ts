@@ -1,3 +1,4 @@
+import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
 // 🔒 RESTAURANT GUIDE BACKEND - SHARED RESOLVER + AI MEALS 🔒
 // Refactored: Uses shared Restaurant Resolver (January 2026)
 // Phase 2: Restaurant Intelligence Engine integration
@@ -33,7 +34,7 @@ import { buildHumanFoodPromptBlock } from "../services/humanFoodContext/buildHum
 import { applyRestaurantGlucoseProduceAdvisory } from "../services/restaurantGlucoseAdvisory";
 import { resolveGetawayRestaurantContext } from "../services/getawayRestaurantContext";
 import { validateDiabeticMeal } from "../services/guardrails/validators/diabeticValidator";
-import { normalizeRestaurantCuisine, restaurantCuisineNote, restaurantMealHonorsCuisine, type RestaurantCuisineContext } from "../../shared/restaurantCuisine";
+import { normalizeRestaurantCuisine, restaurantCuisineNote, localizedRestaurantCuisineNote, restaurantMealHonorsCuisine, type RestaurantCuisineContext } from "../../shared/restaurantCuisine";
 
 // ── Alpha-gal condition detection keys (mirrors medicalBadges.ts) ─────────────
 const ALPHA_GAL_KEYS = [
@@ -272,7 +273,9 @@ router.post("/guide", async (req, res) => {
         releaseClaimedGovernanceToken();
         return res.status(422).json({
           code: "RESTAURANT_CUISINE_EVIDENCE_CONFLICT",
-          error: "The restaurant listing and menu provider disagree about its cuisine. Please confirm the restaurant or choose another location; no dishes were substituted.",
+          error: resolveRequestLanguagePreference(user?.preferredLanguage) === "es"
+            ? "La información del restaurante y la del proveedor del menú no coinciden en el tipo de cocina. Confirma el restaurante o elige otro establecimiento. No se sustituyó ningún plato."
+            : "The restaurant listing and menu provider disagree about its cuisine. Please confirm the restaurant or choose another location; no dishes were substituted.",
         });
       }
       cuisineContext = {
@@ -283,9 +286,12 @@ router.post("/guide", async (req, res) => {
         note: null,
       };
       cuisineContext.note = restaurantCuisineNote(cuisineContext);
+      const customerCuisineNote = localizedRestaurantCuisineNote(
+        cuisineContext, resolveRequestLanguagePreference(user?.preferredLanguage),
+      );
       restaurantInfo = { ...restaurantInfo,
         cuisineRequestContext: { owner: userId, saved: cuisineContext.saved, explicit: cuisineContext.explicit },
-        cuisineNote: cuisineContext.note,
+        cuisineNote: customerCuisineNote,
       };
       detectedCuisine = cuisineContext.observed || cuisineContext.explicit || "Unknown";
       if (cuisineContext.explicit && cuisineContext.observed &&
@@ -293,7 +299,7 @@ router.post("/guide", async (req, res) => {
         releaseClaimedGovernanceToken();
         return res.status(422).json({
           code: "RESTAURANT_CUISINE_MISMATCH",
-          error: cuisineContext.note,
+          error: customerCuisineNote,
           cuisineContext,
         });
       }
@@ -438,7 +444,9 @@ router.post("/guide", async (req, res) => {
         if (cuisineContext?.explicit) {
           return res.status(422).json({
             code: "RESTAURANT_CUISINE_UNAVAILABLE",
-            error: `No ${cuisineContext.explicit} recommendations could be established for this restaurant under your dietary and clinical requirements. No other cuisine was substituted. Confirm its menu or choose another restaurant.`,
+            error: resolveRequestLanguagePreference(user?.preferredLanguage) === "es"
+              ? "No se pudieron establecer recomendaciones del tipo de cocina solicitado que cumplan tus requisitos dietéticos y clínicos en este restaurante. No se sustituyó por otro tipo de cocina. Confirma su menú o elige otro restaurante."
+              : `No ${cuisineContext.explicit} recommendations could be established for this restaurant under your dietary and clinical requirements. No other cuisine was substituted. Confirm its menu or choose another restaurant.`,
             cuisineContext,
           });
         }
@@ -648,7 +656,9 @@ router.post("/guide", async (req, res) => {
       releaseClaimedGovernanceToken();
       return res.status(422).json({
         code: "RESTAURANT_CUISINE_UNAVAILABLE",
-        error: `No ${cuisineContext.explicit} dishes could be verified against this menu and your dietary and clinical requirements. Choose another restaurant or change the cuisine for this request.`,
+        error: resolveRequestLanguagePreference(user?.preferredLanguage) === "es"
+          ? "No se pudieron verificar platos del tipo de cocina solicitado que coincidan con este menú y cumplan tus requisitos dietéticos y clínicos. Elige otro restaurante o cambia el tipo de cocina para esta solicitud."
+          : `No ${cuisineContext.explicit} dishes could be verified against this menu and your dietary and clinical requirements. Choose another restaurant or change the cuisine for this request.`,
         cuisineContext,
       });
     }

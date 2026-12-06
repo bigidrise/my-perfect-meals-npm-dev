@@ -859,7 +859,7 @@ export default function CoachsCorner() {
                 window.history.back();
               }
             }}
-            className="flex items-center gap-1 h-11 px-2 rounded-full text-white/60 hover:text-white transition-colors"
+            className="flex items-center gap-1 h-11 px-2 rounded-full text-orange-400 font-medium"
             aria-label={t("Go back")}
           >
             <ArrowLeft className="w-4 h-4" />

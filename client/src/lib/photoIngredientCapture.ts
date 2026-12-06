@@ -1,8 +1,10 @@
+import type { ShoppingDiscoveryOutcome } from "@shared/shoppingDiscoveryOutcome";
 import { captureImage } from './photoCaptureBase';
 import { apiUrl } from './resolveApiBase';
 import { getAuthHeaders } from './auth';
 
 export type ScoreVerdict = 'thumbsUp' | 'thumbsDown' | 'neutral';
+type ScanAlternativeOutcome = "available" | "no_improvement" | "insufficient_evidence" | "no_appropriate_alternatives" | "unavailable";
 
 export interface ScoreCard {
   verdict: ScoreVerdict;
@@ -26,6 +28,9 @@ export interface ProtocolOutcomeCard {
 }
 
 export interface BetterAlternative {
+  personalFitComparison?: import("@shared/productPersonalFit").PersonalFitComparison;
+  dietaryGuidance?: import("@shared/productDietaryGuidance").ProductDietaryGuidance[];
+  catalogProduct?: import("@shared/catalogProductMatch").CatalogProductEvidence;
   nutritionalBenefits?: import("@shared/productNutritionalBenefits").ProductNutritionalBenefit[];
   nutritionalObservations?: import("@shared/productNutritionalBenefits").ProductNutritionalObservation[];
   category: string;
@@ -39,6 +44,11 @@ export interface BetterAlternative {
 }
 
 export interface IngredientScanResult {
+  gradeKind?: "personal_fit_v1";
+  personalFitAssessment?: import("@shared/productPersonalFit").PersonalFitAssessment;
+  productScanGradeEvidence?: import("../../../shared/productScanResearch").ProductScanGradeEvidence;
+  productScanSearchReport?: import("../../../shared/productScanResearch").ProductScanSearchReport;
+  productScanAlternativeOutcome?: ScanAlternativeOutcome;
   categoryGuidance?: boolean;
   commercialProductNames?: string[];
   alignmentGrade: 'A' | 'B' | 'C' | 'D';
@@ -67,6 +77,7 @@ export interface IngredientScanResult {
   ocrConfidenceLow: boolean;
   fallbackUsed: boolean;
   catalogBackedAlternatives?: boolean;
+  catalogLookupOutcome?: ShoppingDiscoveryOutcome;
   productName: string;
   isFrontLabel: boolean;
   productNameMissing: boolean;

@@ -12,8 +12,14 @@ import { parseShoppingProductReference, parseShoppingProductSelection } from "..
 import { developmentItemPatch } from "../services/shopping-list/metadataPersistence";
 import { makeIngredientMetadata } from "../../shared/shoppingIngredientMetadata";
 import { writeFileSync } from "node:fs";
-import { verifiedGroceryCatalog } from "../services/productDiscovery/developmentGroceryVerification";
+import { verifiedGroceryCatalog, verifyDevelopmentScanResult } from "../services/productDiscovery/developmentGroceryVerification";
 import { catalogShoppingOptionsDevelopment } from "../services/productDiscovery/catalogShoppingOptionsDevelopment";
+import { buildGuestEnvelope, scanGeneratedOutput } from "../services/protocolEnvelope";
+
+jest.mock("../db", () => ({
+  pool: { query: jest.fn(() => { throw new Error("Live database forbidden in Shopping contract tests"); }) },
+  db: {},
+}));
 
 jest.mock("../services/ingredientScanService", () => ({
   buildAnalysisProfile: jest.fn(() => []),
@@ -213,6 +219,9 @@ describe("catalog-first Development shopping options", () => {
         result.catalogMatches.map(product => product.productKey));
       expect(shared.alternatives).toHaveLength(conflict ? 0 : 3);
       expect(shared.alternatives.every(option => option.evidenceStatus === "needs_verification")).toBe(true);
+      expect(result.recommendations.every(
+        option => option.evidenceStatus === "needs_verification"
+      )).toBe(true);
       expect(shared.alternatives.every(option => !option.targetCriteria.includes("Passed"))).toBe(true);
     },
   );
@@ -703,4 +712,207 @@ test("reports an offline comparison of the former broad scan and the targeted bo
     broadScanMs: Math.round(broadScanMs), oldReads: 9,
     integrated: result.lookupTiming, integratedReads: 3, maxConcurrentReads: integrated.maxActive(),
   }));
+});
+
+
+describe("shared Shopping adapter contract", () => {
+  test.each([
+    ["development", "unrestricted"],
+    ["production", "unrestricted"],
+    ["development", "review_required"],
+    ["production", "review_required"],
+  ])(
+    "preserves verified presentation and selection evidence in %s for %s",
+    async (runtime, assessment) => {
+      const previous = process.env.NODE_ENV;
+      const f = fixture(assessment === "review_required" ? { avoided: ["quinoa"] } : {});
+      const request = {
+        originalName: "olive oil",
+        requirements: [],
+      };
+      const analyze = analyzeProductByName as jest.Mock;
+
+      // Remove queued implementations left by earlier legacy workflow tests.
+      analyze.mockReset();
+
+      try {
+        process.env.NODE_ENV = runtime;
+
+        analyze.mockImplementationOnce(async (name, userId, options) => {
+          expect(name).toBe(request.originalName);
+          expect(userId).toBe(owner);
+          expect(options.shoppingIngredient).toEqual(request);
+          expect(options.ingredient).toEqual(request);
+          expect(options.memoryStore).toBeNull();
+          expect(typeof options.catalogLookup).toBe("function");
+
+          const catalog = await verifiedGroceryCatalog(
+            userId, name, options.catalogLookup,
+            undefined, undefined, options.shoppingIngredient
+          );
+
+          options.onVerifiedCatalog(catalog);
+
+          return {
+            ...analysis(catalog.alternatives),
+            verdictLevel: "caution",
+          };
+        });
+
+        const result = await lookup(owner, request, {
+          useSharedWorkflow: true,
+          discoveryOptions: {
+            sources: f.sources,
+            adapter: f.adapter,
+          },
+        });
+
+        expect(analyze).toHaveBeenCalledTimes(1);
+        expect(f.adapter.search).toHaveBeenCalled();
+        expect(result.catalogMatches.length).toBeGreaterThan(0);
+        expect(result).not.toHaveProperty("products");
+        expect(result).not.toHaveProperty("alternatives");
+        expect(result).toHaveProperty("ingredientIntelligence");
+        // Shopping must display the same final verified cards as Grocery
+        // Coach, rather than the intermediate retailer-warning projection.
+        expect(result).toHaveProperty(
+          "ingredientIntelligence.betterAlternatives", result.recommendations
+        );
+
+        for (const match of result.catalogMatches) {
+          const check = result.recommendationChecks.find(
+            item => item.catalogProductKey === match.productKey
+          );
+
+          expect(check).toBeDefined();
+
+          const recommendation = result.recommendations.find(
+            item => item.productKey === match.productKey
+          );
+
+          expect(recommendation).toBeDefined();
+
+          const compatible =
+            match.evidenceStatus === "eligible" &&
+            match.shoppingSelection?.eligible === true &&
+            !match.needsProfileReview &&
+            !match.policyUnresolved;
+
+          expect(recommendation!.evidenceStatus).toBe(
+            compatible ? "eligible" : "needs_verification"
+          );
+          expect(recommendation!.targetCriteria).toBe(
+            compatible
+              ? "Passed the current product checks. Check the current package for changes."
+              : "Product details not fully verified. Compatibility is not confirmed."
+          );
+
+          expect(recommendation!.nutritionalBenefits).toEqual(
+            match.nutritionalBenefits
+          );
+
+          expect(recommendation!.nutritionalObservations).toEqual(
+            match.nutritionalObservations
+          );
+
+          const selected = check!.status === "eligible"
+            ? parseShoppingProductSelection(match.shoppingSelection!.selection!)
+            : parseShoppingProductReference(check!.reference);
+
+          expect(selected.ingredient).toEqual(request);
+          expect(selected.product.productKey).toBe(match.productKey);
+        }
+      } finally {
+        if (previous === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previous;
+      }
+    }
+  );
+});
+
+describe("real category verification parity", () => {
+  test.each(["development", "production"].flatMap(runtime =>
+    ["category_without_label", "known_product_conflict", "product_without_label"]
+      .map(scenario => [runtime, scenario])
+  ))("%s: Shopping and Grocery Coach retain the same alternatives for %s", async (runtime, scenario) => {
+    const previous = process.env.NODE_ENV;
+    const f = fixture({
+      ...(scenario === "known_product_conflict" ? { avoided: ["quinoa"] } : {}),
+      missing: scenario === "product_without_label",
+    });
+    const envelope = {
+      ...buildGuestEnvelope(), userId: owner,
+      personalAntiInflammatorySupport: true, antiInflammatoryAuthorityActive: true,
+    };
+    (f.sources.loadEnvelope as jest.Mock).mockResolvedValue(envelope);
+    if (scenario === "known_product_conflict") {
+      f.records[0].facts.find(fact => fact.kind === "ingredients")!.originalStatement = "Olive oil, quinoa";
+    }
+    const request = { originalName: "olive oil", requirements: [] };
+    const modelResult: IngredientScanResult = {
+      ...analysis([]), productName: request.originalName, categoryGuidance: true,
+      alignmentGrade: "A", gradeUnavailable: true, verdictLevel: "caution",
+      verdict: "Compare individual labels.", overallSummary: "Category guidance only.",
+      extractedIngredients: [], ingredientConsiderations: [], profileFactorsUsed: [],
+    };
+    const find = (userId: string, ingredient: typeof request, options?: any) =>
+      catalogShoppingOptionsDevelopment(userId, ingredient, {
+        ...options, sources: f.sources, adapter: f.adapter,
+      });
+    const analyze = analyzeProductByName as jest.Mock;
+    analyze.mockReset();
+
+    try {
+      process.env.NODE_ENV = runtime;
+      // Separate lookups must retain complete, equal evidence snapshots; hold
+      // wall-clock time fixed without faking the adapter's asynchronous reads.
+      jest.useFakeTimers({
+        now: new Date(),
+        doNotFake: ["setTimeout", "clearTimeout", "setImmediate", "clearImmediate", "nextTick", "performance"],
+      });
+      // Exercise the actual final scan: the category's missing label must not
+      // be fabricated or treated as proof about each source-bound product.
+      expect(scanGeneratedOutput({
+        name: request.originalName, ingredients: [],
+      }, envelope).passed).toBe(false);
+      const coach = await verifyDevelopmentScanResult(
+        owner, modelResult, envelope, find, request.originalName,
+      );
+      expect(coach.verdictLevel).toBe("skip");
+      expect(coach.gradeUnavailable).toBe(true);
+
+      analyze.mockImplementationOnce((name, userId, options) =>
+        verifyDevelopmentScanResult(
+          userId, modelResult, envelope, options.catalogLookup, name,
+          options.previousProductKeys, options.shoppingIngredient, options.onVerifiedCatalog,
+        )
+      );
+      const shopping = await lookup(owner, request, {
+        useSharedWorkflow: true, discoveryOptions: { sources: f.sources, adapter: f.adapter },
+      });
+      expect(shopping.recommendations).toEqual(coach.betterAlternatives);
+      expect(shopping).toHaveProperty("ingredientIntelligence.verdictLevel", "skip");
+      expect(shopping).toHaveProperty("ingredientIntelligence.gradeUnavailable", true);
+      expect(analyze).toHaveBeenCalledTimes(1);
+      expect(shopping.catalogMatches.map(match => match.productKey)).toEqual(
+        shopping.recommendations.map(alternative => alternative.productKey)
+      );
+      if (scenario === "category_without_label") {
+        expect(shopping.recommendations).toHaveLength(3);
+        expect(shopping.recommendationChecks.every(check => check.status === "eligible")).toBe(true);
+      } else if (scenario === "known_product_conflict") {
+        expect(shopping.recommendations).toHaveLength(2);
+        expect(shopping.recommendations.some(alternative => alternative.brand === "Synthetic Alpha")).toBe(false);
+        expect(shopping.recommendationChecks.every(check => check.status === "review_only")).toBe(true);
+        expect(shopping.catalogMatches.every(match => match.shoppingSelection?.eligible === false)).toBe(true);
+      } else {
+        expect(shopping.recommendations).toEqual([]);
+        expect(shopping.recommendationChecks).toEqual([]);
+      }
+    } finally {
+      jest.useRealTimers();
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
+  });
 });

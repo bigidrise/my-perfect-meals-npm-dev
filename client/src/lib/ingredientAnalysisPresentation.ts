@@ -2,6 +2,15 @@ import type { IngredientScanResult } from "./photoIngredientCapture";
 
 const normalized = (text: string) => text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+/** Recognize only an entire legacy ingredient-conflict list, never discard other warnings. */
+export function productScanBlockedIngredients(text: string): string[] | null {
+  if (!/^\s*Blocked ingredient:/i.test(text)) return null;
+  const names = text.trim().split(/Blocked ingredient:\s*/i).slice(1)
+    .map(name => name.trim().replace(/[.;]+$/, "").trim().replace(/\s+/g, " "));
+  if (!names.length || names.some(name => !/^[\p{L}\p{N}][\p{L}\p{N} '’()/-]{0,119}$/u.test(name))) return null;
+  return [...new Set(names.map(name => name.toLocaleLowerCase("en")))];
+}
+
 /** Presentation only: never mutate, summarize with AI, or overwrite historical evidence. */
 export function distinctAnalysisText(items: string[], alreadyShown: string[] = []): string[] {
   const seen = new Set(alreadyShown.map(normalized));

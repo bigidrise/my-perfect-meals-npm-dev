@@ -5,9 +5,9 @@ import { BetterAlternativesSection } from "@/components/biometrics/IngredientInt
 import type { ReactNode } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { catalogAssessmentPresentation } from "@/lib/catalogAssessmentPresentation";
-import { ProductNutritionalBenefitLabels } from "./ProductNutritionalBenefitLabels";
+import { ProductDietaryGuidance } from "./ProductDietaryGuidance";
+import { ProductNutrientSummary } from "./ProductNutrientSummary";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
-import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
 
 interface Props {
   products: CatalogProductMatch[];
@@ -41,6 +41,8 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
       alternatives={visible.map(product => ({
         category: catalogProductLabel(product),
         productKey: product.productKey,
+        catalogProduct: product,
+        dietaryGuidance: product.dietaryGuidance,
         nutritionalBenefits: product.nutritionalBenefits,
         nutritionalObservations: product.nutritionalObservations,
         whyBetter: product.recommendationExplanation?.whyBetter ?? [],
@@ -81,8 +83,8 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-semibold text-white">{label}</h3>
-                <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
-                <ProductNutritionalObservations observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                <ProductDietaryGuidance guidance={product.dietaryGuidance} productKey={product.productKey} />
+                <ProductNutrientSummary statements={product.nutrition?.map(fact => fact.statement)} observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
                 <p className={`mt-1 text-xs ${assessment.matched ? "text-white/75" : "text-orange-300"}`}>
                   {shoppingOnly && !product.needsProfileReview && !product.policyUnresolved
                     ? t("Evidence-supported catalog option")

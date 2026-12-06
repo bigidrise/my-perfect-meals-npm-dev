@@ -2000,7 +2000,7 @@ export default function CravingCreator() {
                           className="w-full bg-gradient-to-r from-zinc-900 via-zinc-800 to-black hover:from-zinc-800 hover:via-zinc-700 hover:to-zinc-900 text-white flex items-center justify-center border border-white/30"
                           data-testid="button-add-your-macros"
                         >
-                          Add to Macros
+                          {translateHeading("Log Macros")}
                         </GlassButton></MealCardAction>
 
                         {/* Row 2: Add to Plan + Translate (50/50) */}

@@ -11,12 +11,22 @@ export default function RestaurantCuisineFeedback({ previous, current, cuisineNo
   onRegenerate: () => void;
 }) {
   const { t } = useTranslation();
+  const localizeNotice = (notice: string) => {
+    const keys: Record<string, string> = {
+      "This restaurant's cuisine could not be verified. Any suggestions are unverified ideas, not confirmation of its current menu. Confirm availability and ingredients with the venue.": "restaurantPortions.unknownCuisine",
+      "Unverified suggestions, not confirmed menu items. Confirm current availability, complete ingredients, preparation and nutrition with the restaurant.": "restaurantPortions.unverifiedSuggestions",
+      "Menu availability, complete ingredients, preparation, and nutrition were not verified. Nutrition numbers are estimates; confirm details with the restaurant.": "restaurantPortions.unverifiedComposition",
+    };
+    const key = keys[notice.trim()];
+    return key ? t(key) : notice;
+  };
+
   const historical = !restaurantResultContextMatches(previous, current);
   return (
     <div role="status" className="mb-4 space-y-2 rounded-lg border border-orange-300/40 p-3 text-sm text-white">
       {historical && <p>{t("restaurant.historicalCuisineResults", { defaultValue: "Previous recommendations — these were generated with different or unknown cuisine preferences. They have not been refreshed. Your saved meals are unchanged." })}</p>}
-      {cuisineNotice && <p>{cuisineNotice}</p>}
-      <p>{compositionNotice || t("restaurant.restoredEvidenceUnknown", { defaultValue: "Restored recommendations: menu availability and ingredient evidence have not been rechecked." })}</p>
+      {cuisineNotice && <p>{localizeNotice(cuisineNotice)}</p>}
+      <p>{(compositionNotice ? localizeNotice(compositionNotice) : null) || t("restaurant.restoredEvidenceUnknown", { defaultValue: "Restored recommendations: menu availability and ingredient evidence have not been rechecked." })}</p>
       {historical && <Button onClick={onRegenerate} variant="outline" className="text-white border-white/40">
         {t("restaurant.reviewCuisineAndRegenerate", { defaultValue: "Review cuisine and generate again" })}
       </Button>}

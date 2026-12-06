@@ -430,13 +430,15 @@ export default function RestaurantGuidePage() {
     })),
     [generatedMeals],
   );
+  const { user } = useAuth();
   const [initialImageGeneration, setInitialImageGeneration] = useState(false);
   const { imageMap: chefFlowImages, failedSet: chefFlowFailed } = useChefFlowImages(
-    chefFlowMeals, "restaurant", { initialGeneration: initialImageGeneration },
+    chefFlowMeals,
+    "restaurant",
+    { restaurantImageOptimization: true, ownerId: user?.id, initialGeneration: initialImageGeneration },
   );
 
   const { toast } = useToast();
-  const { user } = useAuth();
   const currentCuisineContext: RestaurantResultContext = {
     owner: user?.id || "",
     saved: normalizeRestaurantCuisine(user?.cuisinePreference),
@@ -648,7 +650,9 @@ export default function RestaurantGuidePage() {
       setGeneratedMeals(compliantRecs);
       if (CUISINE_FIDELITY) {
         setResultContext(data.restaurantInfo?.cuisineRequestContext || params.resultContext);
-        setCuisineNotice(data.cuisineContext?.note || null);
+        setCuisineNotice(
+          data.restaurantInfo?.cuisineNote ?? data.cuisineContext?.note ?? null
+        );
         setCompositionNotice(data.compositionNote || null);
       }
       setGuidedStep("results");
@@ -979,7 +983,11 @@ export default function RestaurantGuidePage() {
                       <p className="text-sm text-white/80">
                         {t("restaurant.savedCuisineGuidance", {
                           defaultValue: "Saved cuisine guidance: {{cuisine}}. This is a preference, not a restriction.",
-                          cuisine: user?.cuisinePreference || t("common.notSet", { defaultValue: "Not set" }),
+                          cuisine: user?.cuisinePreference?.trim()
+                            ? t(`restaurant.cuisineLabels.${user.cuisinePreference.trim().toLowerCase()}`, {
+                                defaultValue: user.cuisinePreference,
+                              })
+                            : t("common.notSet", { defaultValue: "Not set" }),
                         })}
                       </p>
                       <label htmlFor="restaurant-requested-cuisine" className="block text-sm font-medium text-white">
@@ -1300,7 +1308,7 @@ export default function RestaurantGuidePage() {
                   </div>
 
                   <p role="note" className="mb-4 text-sm text-amber-200">
-                    Restaurant ingredients, preparation, and nutrition are not fully verified. Nutrition numbers are estimates, not proof of clinical compliance; confirm details with the restaurant.
+                    {t("restaurantPortions.clinicalVerificationNotice")}
                   </p>
                   <div className="grid gap-4">
                     {generatedMeals.map((meal, index) => {
@@ -1382,25 +1390,25 @@ export default function RestaurantGuidePage() {
                                   <div className="font-semibold text-blue-400">
                                     {meal.protein}g
                                   </div>
-                                  <div className="text-white/60 text-xs">Protein</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.protein")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-orange-400">
                                     {meal.starchyCarbs != null ? `${meal.starchyCarbs}g` : "—"}
                                   </div>
-                                  <div className="text-white/60 text-xs">Starchy</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.starchy")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-green-400">
                                     {meal.fibrousCarbs != null ? `${meal.fibrousCarbs}g` : "—"}
                                   </div>
-                                  <div className="text-white/60 text-xs">Fibrous</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.fibrous")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-yellow-400">
                                     {meal.fat}g
                                   </div>
-                                  <div className="text-white/60 text-xs">Fat</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.fat")}</div>
                                 </div>
                               </div>
 
@@ -1438,10 +1446,10 @@ export default function RestaurantGuidePage() {
                                     );
                                     setLocation("/biometrics?from=restaurant-guide&view=macros");
                                   }}
-                                  className="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium"
+                                  className="w-full bg-gradient-to-r from-zinc-900 via-zinc-800 to-black hover:from-zinc-800 hover:via-zinc-700 hover:to-zinc-900 text-white font-medium border border-white/30 shadow-sm"
                                 >
                                   <Plus className="h-4 w-4 mr-2" />
-                                  Add to Macros
+                                  {t("findMeals.addMacros")}
                                 </Button>
                                 <AddToMealPlanButton
                                   meal={{
@@ -1469,7 +1477,7 @@ export default function RestaurantGuidePage() {
                                   {t("restaurant.whyHealthy")}
                                 </h4>
                                 <p className="text-green-200 text-sm">
-                                  {displayMeal.reason}
+                                  {displayMeal.reason?.replaceAll("Processing classification is uncertain because restaurant ingredients and preparation were not verified.", t("restaurantPortions.processingUncertain"))}
                                 </p>
                               </div>
 

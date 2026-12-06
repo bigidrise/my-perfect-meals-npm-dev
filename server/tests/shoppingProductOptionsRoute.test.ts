@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { transformSync } from "esbuild";
 import { canonicalShoppingIngredient } from "../../shared/shoppingProductSelection";
+import { boundedPreviousProductKeys } from "../../shared/productRefresh";
 import { groceryChoiceKey } from "../services/groceryChoiceMemory";
 import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
 
@@ -27,6 +28,7 @@ function productionRoute(mode = "production", deployment?: string) {
       if (name === "express") return { Router: () => router };
       if (name.endsWith("/productDiscoveryCapability")) return { approvedProductDiscoveryEnabled };
       if (name.endsWith("/shoppingProductSelection")) return { canonicalShoppingIngredient };
+      if (name.endsWith("/productRefresh")) return { boundedPreviousProductKeys };
       if (name.endsWith("/findShoppingProductRecommendationsDevelopment")) {
         return { findShoppingProductRecommendationsDevelopment: shopping };
       }
@@ -61,8 +63,16 @@ const input = {
 
 test("explicit new-options requests reach the lookup without changing the ingredient", async () => {
   const f = productionRoute("development");
-  await f.request({ ...input, findNewOptions: true });
-  expect(f.shopping).toHaveBeenCalledWith("synthetic-owner", input.shoppingIngredient, { findNewOptions: true });
+  await f.request({
+    ...input,
+    findNewOptions: true,
+    previousProductKeys: ["product-a", "product-b", "product-c", "product-d"],
+  });
+  expect(f.shopping).toHaveBeenCalledWith("synthetic-owner", input.shoppingIngredient, {
+    useSharedWorkflow: true,
+    findNewOptions: true,
+    previousProductKeys: ["product-a", "product-b", "product-c"],
+  });
 });
 
 test("only an authenticated owner's previously shown name can become a usual choice", async () => {
@@ -76,10 +86,17 @@ test("only an authenticated owner's previously shown name can become a usual cho
   expect((await productionRoute().request(body, true, "/product-preference")).status).toHaveBeenCalledWith(404);
 });
 
-test("Production Product Options dispatches the governed lookup without release flags", async () => {
-  const f = productionRoute();
+test.each([
+  ["development", undefined],
+  ["production", undefined],
+  ["development", "1"],
+  ["production", "1"],
+])("Shopping dispatches the shared workflow: %s / %s", async (mode, deployment) => {
+  const f = productionRoute(mode, deployment);
   const res = await f.request(input);
-  expect(f.shopping).toHaveBeenCalledWith("synthetic-owner", input.shoppingIngredient);
+  expect(f.shopping).toHaveBeenCalledWith("synthetic-owner", input.shoppingIngredient, {
+    useSharedWorkflow: true,
+  });
   expect(f.generic).not.toHaveBeenCalled();
   expect(f.legacy).not.toHaveBeenCalled();
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ catalogMatches: [] }));
