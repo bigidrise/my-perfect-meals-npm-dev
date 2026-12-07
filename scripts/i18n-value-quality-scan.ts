@@ -168,7 +168,15 @@ for (const locale of locales) {
 
   // 6. Clinical strings
   const clinicalEntries = entries.filter(([, v]) => isClinical(v));
-  const clinicalIdentical = clinicalEntries.filter(([k, v]) => enMap.get(k) === v);
+  // Founder-approved brand names retain their identity across languages.
+  // Exact key and value matching prevents exempting clinical guidance.
+  const approvedClinicalBrandNames = new Map<string, string>([
+    ["editProfile.clinicalConditionLabels.pregnancy-support", "🩷 My Perfect Pregnancy"],
+    ["glucoseGuard.title", "GlucoseGuard™"],
+  ]);
+  const clinicalIdentical = clinicalEntries.filter(
+    ([k, v]) => enMap.get(k) === v && approvedClinicalBrandNames.get(k) !== v
+  );
   const clinicalIdenticalKeys = clinicalIdentical.map(([k]) => k);
 
   // Completeness score
