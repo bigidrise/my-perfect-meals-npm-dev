@@ -5,6 +5,7 @@ import { createInstance } from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import { consumerEnglish, consumerSpanish } from "@/i18n/consumerJourney";
 import { oncologyProfileSections } from "../../components/healthProtocols/oncologyProfileDefinition";
+import type { ProtocolProfileSectionDefinition } from "../../components/healthProtocols/protocolProfileTypes";
 import {
   OncologySymptomDialog,
   OncologySymptomSummary,
@@ -245,8 +246,10 @@ test("dialog remains bounded with a shared scrollable body", () => {
 
 test("every expanded assessment label has English and Spanish coverage", () => {
   const keys: string[] = [];
+  const sections: readonly ProtocolProfileSectionDefinition[] =
+    oncologyProfileSections;
 
-  for (const section of oncologyProfileSections) {
+  for (const section of sections) {
     keys.push(section.labelKey);
     if (section.descriptionKey) keys.push(section.descriptionKey);
 

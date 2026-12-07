@@ -5,7 +5,14 @@ export const GETAWAY_INGREDIENT_CAUTION =
 
 /** Only the lack of recipe evidence for OPTIONAL support becomes a caution.
  * Known conflicts and every other dietary/clinical finding remain blocking. */
-export function getawayDiningScan(scan: ProtocolScanResult, optionalSupport: boolean) {
+export const GETAWAY_INGREDIENT_CAUTION_ES =
+  "No se han verificado todos los ingredientes del restaurante. Estas son sugerencias prácticas para comer fuera, no una confirmación de que cumplan con el protocolo antiinflamatorio. Pregunta por la preparación, las salsas y las sustituciones.";
+
+export function getawayDiningScan(
+  scan: ProtocolScanResult,
+  optionalSupport: boolean,
+  language = "en",
+) {
   const isEvidenceOnly = (finding: ProtocolScanResult["violations"][number]) =>
     optionalSupport && finding.category === "anti-inflammatory-support" &&
     finding.reason === "Ingredient details are required to verify optional Anti-Inflammatory support.";
@@ -14,6 +21,10 @@ export function getawayDiningScan(scan: ProtocolScanResult, optionalSupport: boo
   const violations = scan.violations.filter(finding => !isEvidenceOnly(finding));
   return {
     scan: { ...scan, violations, passed: violations.length === 0 && !(scan.instructionViolations ?? []).length },
-    cautions: [GETAWAY_INGREDIENT_CAUTION],
+    cautions: [
+      language.split("-")[0].toLowerCase() === "es"
+        ? GETAWAY_INGREDIENT_CAUTION_ES
+        : GETAWAY_INGREDIENT_CAUTION,
+    ],
   };
 }

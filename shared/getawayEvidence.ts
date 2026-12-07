@@ -4,6 +4,9 @@ import type { GetawayAvailability } from "./getawayAvailability";
 export const GETAWAY_MENU_NOTICE =
   "Illustrative meal ideas — not verified menu offerings. Restaurants, dishes, ingredients, preparation, availability and nutrition have not been verified. Confirm with venue staff, especially for allergies or clinical requirements.";
 
+export const GETAWAY_MENU_NOTICE_ES =
+  "Ideas de comidas ilustrativas, no ofertas verificadas del menú. No se han verificado los restaurantes, platos, ingredientes, preparación, disponibilidad ni información nutricional. Confirma estos datos con el personal del establecimiento, especialmente si tienes alergias o requisitos clínicos.";
+
 export const GETAWAY_EVIDENCE_INSTRUCTIONS = [
   "MENU EVIDENCE LIMIT: No verified menu, ingredient list, preparation record or nutrition data is supplied by this workflow.",
   "Catalog venues and Google Places identify locations only. Named catalog dining areas and general model knowledge are not current menu evidence.",
@@ -13,17 +16,24 @@ export const GETAWAY_EVIDENCE_INSTRUCTIONS = [
   "Never infer an unprovided venue, terminal, deck or dining area. Ask the member to refine an unidentified location.",
 ].join("\n");
 
-function text(value: unknown): string {
+function sanitizeText(value: unknown, language: string): string {
   if (typeof value !== "string") return "";
+  const spanish = language.split("-")[0].toLowerCase() === "es";
+  const warning = spanish ? "[información nutricional no verificada]" : "[nutrition unverified]";
   // Do not pass model-authored numeric nutrition through as menu evidence.
   return value
-    .replace(/\b(?:calories?|energy)\s*[:=]\s*\d+(?:\.\d+)?(?:\s*(?:kcal|kj))?\b/gi, "[nutrition unverified]")
-    .replace(/\b\d+(?:\.\d+)?\s*(?:kcal|calories?|kilojoules?|(?:g|grams?)\s+(?:of\s+)?(?:protein|fat|carb(?:ohydrate)?s?|fiber|sugars?)|(?:mg|milligrams?)\s+(?:of\s+)?(?:sodium|potassium))\b/gi, "[nutrition unverified]")
-    .replace(/\b(?:protein|fat|carb(?:ohydrate)?s?|fiber|sugars?|sodium|potassium)\s*[:=]?\s*\d+(?:\.\d+)?\s*(?:g|mg|grams?|milligrams?)\b/gi, "[nutrition unverified]");
+    .replace(/\b(?:calories?|energy)\s*[:=]\s*\d+(?:\.\d+)?(?:\s*(?:kcal|kj))?\b/gi, warning)
+    .replace(/\b\d+(?:\.\d+)?\s*(?:kcal|calories?|kilojoules?|(?:g|grams?)\s+(?:of\s+)?(?:protein|fat|carb(?:ohydrate)?s?|fiber|sugars?)|(?:mg|milligrams?)\s+(?:of\s+)?(?:sodium|potassium))\b/gi, warning)
+    .replace(/\b(?:protein|fat|carb(?:ohydrate)?s?|fiber|sugars?|sodium|potassium)\s*[:=]?\s*\d+(?:\.\d+)?\s*(?:g|mg|grams?|milligrams?)\b/gi, warning)
+    .replace(/\b(?:calor[ií]as?|energ[ií]a)\s*[:=]\s*\d+(?:[.,]\d+)?(?:\s*(?:kcal|kj))?\b/giu, warning)
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:calor[ií]as?|kilojulios?|(?:g|gramos?)\s*(?:de\s+)?(?:prote[ií]nas?|grasas?|carbohidratos?|hidratos de carbono|fibra|az[uú]cares?)|(?:mg|miligramos?)\s*(?:de\s+)?(?:sodio|potasio))\b/giu, warning)
+    .replace(/\b(?:prote[ií]nas?|grasas?|carbohidratos?|hidratos de carbono|fibra|az[uú]cares?|sodio|potasio)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:g|mg|gramos?|miligramos?)\b/giu, warning);
 }
 
 /** Allowlisted response fields prevent model/cache claims from self-certifying. */
-export function qualifyGetawayAdvice(input: any) {
+export function qualifyGetawayAdvice(input: any, language = "en") {
+  const spanish = language.split("-")[0].toLowerCase() === "es";
+  const text = (value: unknown) => sanitizeText(value, language);
   const strings = (value: unknown): string[] => Array.isArray(value) ? value.map(text).filter(Boolean) : [];
   return {
     ...(input?.availability && typeof input.availability.summary === "string" ? {
@@ -58,7 +68,7 @@ export function qualifyGetawayAdvice(input: any) {
       version: 1 as const,
       menuStatus: "unverified" as const,
       nutritionStatus: "unverified" as const,
-      notice: GETAWAY_MENU_NOTICE,
+      notice: spanish ? GETAWAY_MENU_NOTICE_ES : GETAWAY_MENU_NOTICE,
     },
   };
 }

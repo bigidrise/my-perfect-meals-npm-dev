@@ -247,3 +247,68 @@ test("the grounding prompt makes place identity distinct from menu proof without
   expect(GETAWAY_EVIDENCE_INSTRUCTIONS).toContain("Do not invent calories");
   expect(GETAWAY_EVIDENCE_INSTRUCTIONS).toContain("do not claim allergy safety");
 });
+
+describe("Bilingual Getaway evidence protection", () => {
+  test.each(["es", "es-MX", "es-ES"])(
+    "localizes evidence notices for %s", language => {
+      const result = qualifyGetawayAdvice({
+        venue: "Los Angeles International Airport",
+        bestChoices: [{
+          name: "Pollo a la parrilla",
+          why: "40 gramos de proteína y 440 calorías",
+        }],
+      }, language);
+
+      expect(result.evidence.notice).toContain(
+        "especialmente si tienes alergias o requisitos clínicos"
+      );
+      expect(result.evidence.menuStatus).toBe("unverified");
+      expect(result.evidence.nutritionStatus).toBe("unverified");
+      expect(result.venue).toBe("Los Angeles International Airport");
+      expect(result.bestChoices[0].name).toBe("Pollo a la parrilla");
+      expect(result.bestChoices[0].why).toBe(
+        "[información nutricional no verificada] y [información nutricional no verificada]"
+      );
+    }
+  );
+
+  test.each([
+    "440 calorías",
+    "40 gramos de proteína",
+    "12,5 g de grasa",
+    "300 mg de sodio",
+    "Carbohidratos: 25 g",
+    "Fibra: 8 gramos",
+    "Calorías: 440",
+    "40g protein",
+    "440 calories",
+  ])("removes unsupported nutrition claim: %s", claim => {
+    const result = qualifyGetawayAdvice({
+      coachNote: claim,
+    }, "es");
+
+    expect(result.coachNote).toBe(
+      "[información nutricional no verificada]"
+    );
+  });
+
+  test("English remains the default presentation language", () => {
+    const result = qualifyGetawayAdvice({
+      coachNote: "440 calories",
+    });
+
+    expect(result.coachNote).toBe("[nutrition unverified]");
+    expect(result.evidence.notice).toContain(
+      "allergies or clinical requirements"
+    );
+  });
+
+  test("Spanish food descriptions and ordinary quantities remain intact", () => {
+    const description = "Pregunta si ofrecen dos tacos de pollo.";
+    const result = qualifyGetawayAdvice({
+      coachNote: description,
+    }, "es");
+
+    expect(result.coachNote).toBe(description);
+  });
+});

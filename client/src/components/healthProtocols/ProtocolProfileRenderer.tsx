@@ -4,6 +4,34 @@ import type {
   ProtocolProfileRendererProps,
 } from "./protocolProfileTypes";
 
+function ProfileOption({
+  label,
+  selected,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  selected: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="flex min-w-0 items-center justify-center">
+      <PillButton
+        type="button"
+        active={selected}
+        aria-pressed={selected}
+        disabled={disabled}
+        debounceMs={0}
+        onClick={onClick}
+        className="max-w-full !whitespace-normal break-words px-3 text-center leading-tight disabled:opacity-70"
+      >
+        {label}
+      </PillButton>
+    </div>
+  );
+}
+
 export function ProtocolProfileRenderer({
   sections,
   values,
@@ -55,7 +83,7 @@ export function ProtocolProfileRenderer({
                   </p>
                 )}
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-2">
                   {field.options.map((option) => {
                     const selected = field.kind === "single"
                       ? current === option.value
@@ -63,14 +91,11 @@ export function ProtocolProfileRenderer({
                         current.includes(option.value);
 
                     return (
-                      <PillButton
+                      <ProfileOption
                         key={option.value}
-                        type="button"
-                        active={selected}
-                        aria-pressed={selected}
+                        label={translate(option.labelKey)}
+                        selected={selected}
                         disabled={blocked}
-                        debounceMs={0}
-                        className="w-full !min-h-11 !whitespace-normal break-words px-3 py-2 !text-xs !normal-case !tracking-normal disabled:cursor-default disabled:opacity-70"
                         onClick={() => {
                           if (blocked) return;
 
@@ -92,25 +117,18 @@ export function ProtocolProfileRenderer({
                               : [...previous, option.value],
                           );
                         }}
-                      >
-                        {translate(option.labelKey)}
-                      </PillButton>
+                      />
                     );
                   })}
                   {field.kind === "multiple" && field.emptySelectionLabelKey && (
-                    <PillButton
-                      type="button"
-                      active={Array.isArray(current) && current.length === 0}
-                      aria-pressed={Array.isArray(current) && current.length === 0}
+                    <ProfileOption
+                      label={translate(field.emptySelectionLabelKey)}
+                      selected={Array.isArray(current) && current.length === 0}
                       disabled={blocked}
-                      debounceMs={0}
-                      className="w-full !min-h-11 !whitespace-normal break-words px-3 py-2 !text-xs !normal-case !tracking-normal disabled:cursor-default disabled:opacity-70"
                       onClick={() => {
                         if (!blocked) onFieldChange(field.id, []);
                       }}
-                    >
-                      {translate(field.emptySelectionLabelKey)}
-                    </PillButton>
+                    />
                   )}
                 </div>
               </fieldset>
