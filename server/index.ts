@@ -83,8 +83,6 @@ import mealPlanRouter from "./routes/mealPlan";
 import fitlifeRouter from "./routes/fitlife";
 import mybestlifeRouter from "./routes/mybestlife";
 import { diabetesRouter } from "./routes/diabetes";
-import { constraintsRouter } from "./routes/mealEngineConstraints";
-import { generationRouter } from "./routes/generation";
 import preferencesRouter from "./routes/preferences";
 import onboardingProgressRouter from "./routes/onboardingProgress";
 import { requireDeviceId } from "./middleware/deviceId";
@@ -483,8 +481,6 @@ app.use("/api/my-best-life", mybestlifeRouter);
 
 // Diabetes Support System
 app.use("/api/diabetes", diabetesRouter);
-app.use("/api/meal-engine", constraintsRouter);
-app.use("/api/generation", generationRouter);
 
 // Onboarding Progress System
 app.use("/api", onboardingProgressRouter);

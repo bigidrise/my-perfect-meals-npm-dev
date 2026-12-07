@@ -11750,12 +11750,6 @@ Provide a single exceptional meal recommendation in JSON format with the followi
   const { default: mybestlifeRouterShared } = await import("./routes/mybestlife");
   app.use("/api/my-best-life", mybestlifeRouterShared);
 
-  const { constraintsRouter: constraintsRouterShared } = await import("./routes/mealEngineConstraints");
-  app.use("/api/meal-engine", constraintsRouterShared);
-
-  const { generationRouter: generationRouterShared } = await import("./routes/generation");
-  app.use("/api/generation", generationRouterShared);
-
   const { default: triviaRouterShared } = await import("./routes/trivia");
   app.use("/api/trivia", triviaRouterShared);
 
