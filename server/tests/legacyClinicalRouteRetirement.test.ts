@@ -48,9 +48,33 @@ describe("Legacy clinical route retirement", () => {
     );
   });
 
-  it("preserves the authenticated meal-engine generation endpoint", () => {
-    expect(readServerFile("routes/meal-engine.ts")).toMatch(
-      /router\.post\s*\(\s*["']\/api\/meal-engine\/generate["']\s*,\s*requireAuth/
+  it("preserves the active authenticated meal-engine generation endpoint", () => {
+    expect(readServerFile("routes/mealEngine.routes.ts")).toMatch(
+      /router\.post\s*\(\s*["']\/meal-engine\/generate["']\s*,\s*requireAuth/
+    );
+  });
+
+  it("preserves the active meal-engine import in Development", () => {
+    expect(readServerFile("index.ts")).toContain(
+      'import mealEngineRouter from "./routes/mealEngine.routes";'
+    );
+  });
+
+  it("preserves the active meal-engine mount in Development", () => {
+    expect(readServerFile("index.ts")).toContain(
+      'app.use("/api", mealEngineRouter);'
+    );
+  });
+
+  it("preserves the active meal-engine import in shared routes", () => {
+    expect(readServerFile("routes.ts")).toContain(
+      'const { default: mealEngineRouterShared } = await import("./routes/mealEngine.routes");'
+    );
+  });
+
+  it("preserves the active meal-engine mount in shared routes", () => {
+    expect(readServerFile("routes.ts")).toContain(
+      'app.use("/api", mealEngineRouterShared);'
     );
   });
 
