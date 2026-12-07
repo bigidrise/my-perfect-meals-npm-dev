@@ -157,6 +157,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           dailyCalorieTarget: userData.dailyCalorieTarget ?? null,
           dailyProteinTarget: userData.dailyProteinTarget ?? null,
           dailyCarbsTarget: userData.dailyCarbsTarget ?? null,
+          dailyStarchyCarbsTarget: userData.dailyStarchyCarbsTarget ?? null,
+          dailyFibrousCarbsTarget: userData.dailyFibrousCarbsTarget ?? null,
           dailyFatTarget: userData.dailyFatTarget ?? null,
           oncologySupportIntent: userData.oncologySupportIntent ?? null,
           specialtyCondition: userData.specialtyCondition ?? null,

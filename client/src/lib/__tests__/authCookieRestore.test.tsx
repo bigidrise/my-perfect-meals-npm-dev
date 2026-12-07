@@ -80,6 +80,23 @@ test("restores cookie-backed identity from server after localStorage is cleared,
   expect(mockCachedUser.isProCare).not.toBe(true);
 });
 
+test("verified profile restoration preserves saved macro targets including the starch/fiber split", async () => {
+  (fetch as jest.Mock).mockResolvedValue({
+    ok: true, json: async () => ({
+      id: "synthetic-saved-macros",
+      dailyCalorieTarget: 2200, dailyProteinTarget: 180, dailyCarbsTarget: 150,
+      dailyStarchyCarbsTarget: 100, dailyFibrousCarbsTarget: 50, dailyFatTarget: 70,
+    }),
+  });
+  render(<AuthProvider><Identity /></AuthProvider>);
+  await screen.findByText("synthetic-saved-macros:ordinary");
+  expect(mockCachedUser).toMatchObject({
+    dailyCalorieTarget: 2200, dailyProteinTarget: 180, dailyCarbsTarget: 150,
+    dailyStarchyCarbsTarget: 100, dailyFibrousCarbsTarget: 50, dailyFatTarget: 70,
+  });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
 test("cookie restoration applies saved Spanish and stores only a language hint", async () => {
   (fetch as jest.Mock).mockResolvedValue({
     ok: true, json: async () => ({ id: "synthetic-spanish", preferredLanguage: "es" }),

@@ -156,6 +156,9 @@ export interface User {
 
   dailyCarbsTarget?: number | null;
 
+  dailyStarchyCarbsTarget?: number | null;
+  dailyFibrousCarbsTarget?: number | null;
+
   dailyFatTarget?: number | null;
   // Display preferences
 

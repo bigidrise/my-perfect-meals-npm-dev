@@ -13,6 +13,7 @@
 import { useState } from "react";
 import { Bell, ChevronDown, ChevronUp, ShieldCheck, Layers, FlaskConical, Activity, Droplets } from "lucide-react";
 import { useNutritionSummary } from "@/hooks/useNutritionSummary";
+import { NutritionMacroStrip } from "./NutritionMacroStrip";
 import type { NutritionPersonalizationSummary, NutritionSummaryHealthItem } from "@/types/nutritionSummary";
 import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
 import { useLocation } from "wouter";
@@ -110,12 +111,16 @@ export function NutritionPersonalizationSummaryCard({
 
   if (isLoading || !data) {
     const failed = source === "self" && hook.isError;
+    const savedMacros = source === "self" && isLoading && !failed
+      ? hook.savedProfileMacros
+      : null;
     return (
       <div className={`rounded-2xl bg-black/50 border border-orange-500/25 overflow-hidden${source === "self" ? " min-h-[176px]" : ""}`}>
         <div className="px-4 pt-4 pb-3 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-orange-400 flex-shrink-0" />
           <p className="text-sm font-bold text-white">{t("title")}</p>
         </div>
+        {savedMacros && <NutritionMacroStrip macros={savedMacros} />}
         <div className="px-4 pb-4" aria-busy={isLoading}>
           <p role="status" className="text-xs text-gray-300">
             {isLoading
@@ -124,7 +129,7 @@ export function NutritionPersonalizationSummaryCard({
                 ? t("Your nutrition plan is temporarily unavailable.", { defaultValue: "Your nutrition plan is temporarily unavailable." })
                 : t("No nutrition plan is available yet.", { defaultValue: "No nutrition plan is available yet." })}
           </p>
-          {isLoading && (
+          {isLoading && !savedMacros && (
             <div aria-hidden="true" className="mt-3 grid grid-cols-4 gap-1.5">
               {Array.from({ length: 4 }, (_, index) => (
                 <div key={index} className="h-10 rounded-lg border border-white/10 bg-white/5" />
@@ -229,36 +234,7 @@ export function NutritionPersonalizationSummaryCard({
       )}
 
       {/* ── Macros strip ── */}
-      {activeInputs?.macros && (activeInputs.macros.calories || activeInputs.macros.proteinG) && (() => {
-        const m = activeInputs.macros;
-        const hasCarbSplit = !!(m.starchyCarbsG || m.fibrousCarbsG);
-        const pills = hasCarbSplit
-          ? [
-              { label: t("Cal"),     value: m.calories ? m.calories.toLocaleString() : "—" },
-              { label: t("Protein"), value: m.proteinG ? `${m.proteinG}g`            : "—" },
-              { label: t("Starchy"), value: m.starchyCarbsG ? `${m.starchyCarbsG}g` : "—" },
-              { label: t("Fibrous"), value: m.fibrousCarbsG ? `${m.fibrousCarbsG}g` : "—" },
-              { label: t("Fat"),     value: m.fatG ? `${m.fatG}g`                   : "—" },
-            ]
-          : [
-              { label: t("Cal"),     value: m.calories ? m.calories.toLocaleString() : "—" },
-              { label: t("Protein"), value: m.proteinG ? `${m.proteinG}g`            : "—" },
-              { label: t("Carbs"),   value: m.carbsG   ? `${m.carbsG}g`             : "—" },
-              { label: t("Fat"),     value: m.fatG     ? `${m.fatG}g`               : "—" },
-            ];
-        return (
-          <div className="px-4 pb-3">
-            <div className={`grid gap-1.5 ${hasCarbSplit ? "grid-cols-5" : "grid-cols-4"}`}>
-              {pills.map(p => (
-                <div key={p.label} className="bg-white/5 rounded-lg py-1.5 text-center border border-white/8">
-                  <p className="text-white font-semibold text-xs leading-none">{p.value}</p>
-                  <p className="text-green-400 text-[9px] mt-0.5 uppercase tracking-wide">{p.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })()}
+      <NutritionMacroStrip macros={activeInputs?.macros ?? null} />
 
       {/* ── Expand / Collapse toggle ── */}
       <button

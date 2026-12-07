@@ -4612,6 +4612,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dailyCalorieTarget: user.dailyCalorieTarget ?? null,
         dailyProteinTarget: user.dailyProteinTarget ?? null,
         dailyCarbsTarget: user.dailyCarbsTarget ?? null,
+        dailyStarchyCarbsTarget: user.dailyStarchyCarbsTarget ?? null,
+        dailyFibrousCarbsTarget: user.dailyFibrousCarbsTarget ?? null,
         dailyFatTarget: user.dailyFatTarget ?? null,
         goalType: user.goalType ?? null,
         goalTarget: user.goalTarget ?? null,

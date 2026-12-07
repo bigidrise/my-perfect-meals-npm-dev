@@ -16,3 +16,9 @@ The founder confirmed that this immediate-section approach worked perfectly and 
 **Why:** The founder explicitly authorized the smallest Development-only first-render correction for visibly delayed Dashboard rendering, without changing nutrition calculations, member-specific caching, API contracts, or clinical guardrails.
 
 **How to apply:** Keep static presentation separate from personalized-data readiness, retain truthful loading/error/empty states, and never infer approval for broader caching changes, relaxed freshness, or Production release.
+
+Saved baseline macro pills may render from the current verified self-profile while the full self-summary is pending. This is a display-only projection of the same stored baseline targets, including an explicitly saved starch/fiber split, not a second target resolver.
+
+**Why:** The founder reported that an immediately visible Life Plan shell was not sufficient: the actual macro values still appeared late. Profile verification already obtains those saved targets before the full summary finishes.
+
+**How to apply:** Require completed account verification, prefer the full summary whenever available, and retain error/empty behavior. Never invent numbers or splits, read an unverified localStorage snapshot, seed clinical summary fields, or use the signed-in professional's macros in a provided-client view. This narrow fast path does not relax cache freshness or authorize changes to clinical target semantics.
