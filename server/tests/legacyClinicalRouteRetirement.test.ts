@@ -9,6 +9,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
+import { build } from "esbuild";
 
 const readServerFile = (file: string): string =>
   fs.readFileSync(path.resolve(__dirname, "..", file), "utf-8");
@@ -83,4 +84,53 @@ describe("Legacy clinical route retirement", () => {
       /\bregisterRoutes\s*\(/
     );
   });
+});
+
+
+describe("Compiled clinical route retirement", () => {
+  const root = path.resolve(__dirname, "../..");
+
+  const requiredModules = [
+    "server/routes/mealEngine.routes.ts",
+    "server/middleware/requireAuth.ts",
+    "server/lib/csrfProtection.ts",
+    "server/middleware/requireOrgFlag.ts",
+  ];
+
+  it.each(["server/index.ts", "server/prod.ts"])(
+    "excludes retired implementations from %s while preserving active security modules",
+    async (entrypoint) => {
+      const result = await build({
+        absWorkingDir: root,
+        entryPoints: [entrypoint],
+        bundle: true,
+        packages: "external",
+        platform: "node",
+        format: "esm",
+        write: false,
+        metafile: true,
+        logLevel: "silent",
+      });
+
+      expect(result.metafile).toBeDefined();
+
+      const inputs = Object.keys(result.metafile!.inputs);
+
+      const retiredModules = [
+        "server/routes/mealEngineConstraints.ts",
+        "server/routes/generation.ts",
+      ];
+
+      const retired = inputs.filter((file) =>
+        retiredModules.includes(file)
+      );
+
+      expect(retired).toEqual([]);
+
+      for (const required of requiredModules) {
+        expect(inputs).toContain(required);
+      }
+    },
+    120000
+  );
 });
