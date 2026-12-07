@@ -23,6 +23,7 @@ import path from "path";
 import { registerRoutes } from "./routes";
 import { createGuidedJourneyRouter, guidedJourneyDevelopmentEnabled } from "./routes/guidedJourney";
 import { setupVite, serveStatic, log } from "./vite";
+import { registerDashboardHeroRoutes } from "./staticDelivery";
 import { requestId } from "./middleware/requestId";
 import { requestLanguageContext } from "./utils/languageInstruction";
 import { logger } from "./middleware/logger";
@@ -344,6 +345,7 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 // client/dist/ at build time. This ensures dev and prod resolve images from
 // the same canonical location. Root public/ is intentionally NOT served here;
 // add new images to client/public/images/ so they reach production.
+registerDashboardHeroRoutes(app, path.join(import.meta.dirname, "../client/public"));
 app.use(express.static(path.join(import.meta.dirname, "../client/public")));
 
 // Public marketing routes get meaningful HTML before the client application

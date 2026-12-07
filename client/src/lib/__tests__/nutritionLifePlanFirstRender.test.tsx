@@ -76,6 +76,28 @@ it("renders the actual heading on the first render while baseline and daily cont
   expectHeading();
 });
 
+it("reserves the self plan card height and a stable daily-status row without inventing numbers", async () => {
+  const saved = deferred<Response>();
+  const today = deferred<Response>();
+  (fetch as jest.Mock).mockImplementation((url: string) =>
+    url.endsWith("/baseline") ? saved.promise : today.promise);
+  mount();
+  const card = () => screen.getByText("Your Nutrition Life Plan").closest(".rounded-2xl")!;
+  expect(card().classList.contains("min-h-[176px]")).toBe(true);
+  expect(card().querySelector('div[aria-hidden="true"]')?.children).toHaveLength(4);
+  expect(card().querySelector(".animate-pulse")).toBeNull();
+  expect(screen.queryByText("2,200")).toBeNull();
+  await act(async () => { saved.resolve(response(baseline(2200))); });
+  await waitFor(() => expect(screen.getByText("2,200")).toBeTruthy());
+  expect(card().classList.contains("min-h-[176px]")).toBe(true);
+  const statusRow = screen.getByText("Updating today's context…");
+  expect(statusRow.classList.contains("min-h-[22px]")).toBe(true);
+  await act(async () => { today.resolve(response(dynamic)); });
+  await waitFor(() => expect(screen.queryByText("Updating today's context…")).toBeNull());
+  expect(card().contains(statusRow)).toBe(true);
+  expect(statusRow.textContent).toBe("");
+});
+
 it("retains the heading on baseline failure and retries through the existing query", async () => {
   let fail = true;
   (fetch as jest.Mock).mockImplementation(async (url: string) =>

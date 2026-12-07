@@ -111,13 +111,13 @@ export function NutritionPersonalizationSummaryCard({
   if (isLoading || !data) {
     const failed = source === "self" && hook.isError;
     return (
-      <div className="rounded-2xl bg-black/50 border border-orange-500/25 overflow-hidden">
+      <div className={`rounded-2xl bg-black/50 border border-orange-500/25 overflow-hidden${source === "self" ? " min-h-[176px]" : ""}`}>
         <div className="px-4 pt-4 pb-3 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-orange-400 flex-shrink-0" />
           <p className="text-sm font-bold text-white">{t("title")}</p>
         </div>
         <div className="px-4 pb-4" aria-busy={isLoading}>
-          <p role="status" className="text-xs text-white/60">
+          <p role="status" className="text-xs text-gray-300">
             {isLoading
               ? t("Loading your personalized plan…", { defaultValue: "Loading your personalized plan…" })
               : failed
@@ -125,9 +125,10 @@ export function NutritionPersonalizationSummaryCard({
                 : t("No nutrition plan is available yet.", { defaultValue: "No nutrition plan is available yet." })}
           </p>
           {isLoading && (
-            <div aria-hidden="true" className="mt-3 space-y-2 animate-pulse">
-              <div className="h-3 bg-white/5 rounded w-full" />
-              <div className="h-3 bg-white/5 rounded w-3/4" />
+            <div aria-hidden="true" className="mt-3 grid grid-cols-4 gap-1.5">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="h-10 rounded-lg border border-white/10 bg-white/5" />
+              ))}
             </div>
           )}
           {!isLoading && failed && (
@@ -189,7 +190,7 @@ export function NutritionPersonalizationSummaryCard({
   };
 
   return (
-    <div className="rounded-2xl bg-black/50 border border-orange-500/25 overflow-hidden">
+    <div className={`rounded-2xl bg-black/50 border border-orange-500/25 overflow-hidden${source === "self" ? " min-h-[176px]" : ""}`}>
 
       {/* ── Header ── */}
       <div className="px-4 pt-4 pb-3 flex items-center justify-between">
@@ -203,9 +204,11 @@ export function NutritionPersonalizationSummaryCard({
           </span>
         )}
       </div>
-      {source === "self" && (hook.isDynamicLoading || hook.isDynamicError) && (
-        <p className="px-4 pb-2 text-[10px] text-white/50">
-          {hook.isDynamicError ? t("Today's context is temporarily unavailable.") : t("Updating today's context…")}
+      {source === "self" && (
+        <p className="min-h-[22px] px-4 pb-2 text-[10px] text-gray-300">
+          {hook.isDynamicError
+            ? t("Today's context is temporarily unavailable.")
+            : hook.isDynamicLoading ? t("Updating today's context…") : null}
         </p>
       )}
 
