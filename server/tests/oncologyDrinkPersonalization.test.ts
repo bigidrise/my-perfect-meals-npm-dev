@@ -69,17 +69,17 @@ test("original hard blocks and forbidden medical claims remain checked, includin
   expect(oncologyBeverageViolations({ ...gentle, ingredients: [{ name: "honey" }] }, context([]))).not.toEqual([]);
   expect(oncologyBeverageViolations({ ...gentle, reasoning: "This drink cures cancer." }, context([]))).not.toEqual([]);
 });
-test.each(["production", "test"])("no Production or non-Development behavior changes (%s)", node => {
+test.each(["production", "test"])("symptom-aware beverage and hydration guidance remains active in %s", node => {
   process.env.NODE_ENV = node;
   const option = { description: "Original" };
-  expect(adaptHydrationOption(option, context(["mouth_sensitivity"]))).toBe(option);
-  expect(oncologyBeverageViolations({ ...gentle, ingredients: [{ name: "lemon juice" }] }, context(["mouth_sensitivity"]))).toEqual([]);
+  expect(adaptHydrationOption(option, context(["mouth_sensitivity"])).description).toMatch(/Skip citrus/);
+  expect(oncologyBeverageViolations({ ...gentle, ingredients: [{ name: "lemon juice" }] }, context(["mouth_sensitivity"]))).not.toEqual([]);
 });
-test("published and Production-project Development runtimes are also excluded", () => {
+test("published and Production-project runtimes retain symptom personalization", () => {
   delete process.env.VITE_ONCOLOGY_DEVELOPMENT_REVIEW_ENABLED;
   process.env.REPLIT_DEPLOYMENT = "1";
-  expect(recommendationOncologySymptoms(context(["nausea"]))).toEqual([]);
+  expect(recommendationOncologySymptoms(context(["nausea"]))).toEqual(["nausea"]);
   delete process.env.REPLIT_DEPLOYMENT;
   process.env.VITE_IS_PRODUCTION_PROJECT = "true";
-  expect(recommendationOncologySymptoms(context(["nausea"]))).toEqual([]);
+  expect(recommendationOncologySymptoms(context(["nausea"]))).toEqual(["nausea"]);
 });

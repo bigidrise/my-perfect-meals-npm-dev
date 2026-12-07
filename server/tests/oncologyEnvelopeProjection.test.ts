@@ -45,14 +45,14 @@ const record = {
   emphasis: { highProteinNutrientDensity: true }, locked: false,
   updatedBy: "mock-subject", updatedAt: null,
 };
-test("the real envelope carries the saved record under the explicit Development review opt-in", () => {
+test("the real envelope carries the saved oncology record", () => {
   expect(realEnvelopeProjection({ oncologySupportContext: record }).oncologySupportContext).toBe(record);
 });
-test.each(["production", "published", "review-disabled"])("the real envelope remains closed for %s", runtime => {
+test.each(["production", "published", "review-disabled"])("the real envelope preserves oncology context for %s", runtime => {
   if (runtime === "production") process.env.NODE_ENV = "production";
   if (runtime === "published") process.env.REPLIT_DEPLOYMENT = "1";
   if (runtime === "review-disabled") delete process.env.VITE_ONCOLOGY_DEVELOPMENT_REVIEW_ENABLED;
-  expect(realEnvelopeProjection({ oncologySupportContext: record })).toEqual({});
+  expect(realEnvelopeProjection({ oncologySupportContext: record }).oncologySupportContext).toBe(record);
 });
 test("an absent subject record stays absent, with no synthetic symptoms", () => {
   expect(realEnvelopeProjection({ oncologySupportContext: null })).toEqual({ oncologySupportContext: null });

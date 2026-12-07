@@ -1,25 +1,35 @@
-export const GLUCOSE_GUARD_EXPLANATION_SCRIPT = `Here's how your blood sugar readings directly control the meals we create for you.
+export const GLUCOSE_GUARD_EXPLANATION_SCRIPT = `GlucoseGuard helps personalize meal suggestions using your available blood glucose information, nutritional boundaries, and food preferences.
 
-Every single meal we generate is built around your most recent blood glucose reading. Not an average. Not a guess. Your actual last reading.
+You can choose your preferred carbohydrates for low, in-range, and elevated glucose in the Diabetic Hub under Glycemic Settings.
 
-Here's what happens at each level.
+When a recent glucose reading is available, supported meal-generation tools can adjust carbohydrate choices and portions according to that information.
 
-If your blood sugar is high, above 180 milligrams per deciliter, we generate meals with very low net carbs. We use low glycemic vegetables, eliminate refined carbs, and increase protein and fiber. The goal is to help bring your levels down through food.
+When glucose is elevated, meal guidance may emphasize lower-impact carbohydrate choices, protein, and fiber-rich foods.
 
-If your blood sugar is elevated, between 130 and 180, we generate lower carb meals, around 15 to 25 grams max, with emphasis on protein and fiber-rich foods.
+When glucose is within your target range, balanced meals can include appropriate portions of whole grains, legumes, vegetables, and other preferred foods.
 
-If your blood sugar is in the optimal range, between 80 and 130, we generate a balanced diabetic-friendly meal. Carbs stay moderate, around 20 to 35 grams, with quality complex carbohydrates to help maintain your good control.
+If your blood glucose is below 70 milligrams per deciliter, follow your prescribed hypoglycemia treatment plan promptly. Do not wait for a generated meal to treat low blood sugar.
 
-If your blood sugar is in the lower-normal range, between 70 and 80, we generate a meal with 25 to 35 grams of balanced carbohydrates to keep you stable.
+Missing or outdated glucose readings should not be treated as current measurements.
 
-If your blood sugar is low, below 70 milligrams per deciliter, we generate a meal with adequate carbohydrates, around 30 to 45 grams, to help stabilize your levels while avoiding rapid spikes.
+General meal examples include grilled salmon with vegetables, quinoa with lean protein, and Greek yogurt with berries. Snack examples include apple slices with almond butter, nuts and seeds, and celery with cream cheese. These examples may not be appropriate for everyone.
 
-This is why logging your blood sugar before every meal matters. The reading you enter is the reading we build your next meal around. It directly changes what types of carbohydrates go into your food, how much, and how fast they act.
+Follow your healthcare provider's guidance for glucose monitoring, medications, insulin, and treatment decisions. GlucoseGuard supports nutrition planning and does not replace medical care.`;
 
-Here is something most people don't realize. When your blood sugar changes, your food needs change too. I use your glucose level and your selected foods together to build meals that match what your body needs in that moment. You set your preferred carbs for each range in the Diabetic Hub under Glycemic Settings. When your blood sugar is low, I can include faster-acting fruits and carbs you would normally avoid on a diabetic plan, because getting your levels back up is the priority. When you are in range, I use your balanced options. When you are elevated, I pull from your low-impact list. The system is always reading your current state.
+export const GLUCOSE_GUARD_EXPLANATION_SCRIPT_ES = `GlucoseGuard ayuda a personalizar las sugerencias de comidas utilizando la información disponible sobre tu glucosa, tus límites nutricionales y tus preferencias alimentarias.
 
-If you haven't logged a new reading, we use your last one, and we tell you we're doing so. We never assume. We never guess. We always show you what reading your meal is based on.
+Puedes elegir tus carbohidratos preferidos para los niveles de glucosa bajos, dentro del rango y elevados en la configuración glucémica del centro de diabetes.
 
-This is not medical advice. This is a nutrition tool that responds to the data you provide. Always follow your healthcare provider's guidance for medication, insulin, and treatment decisions.
+Cuando hay una medición reciente de glucosa, las herramientas compatibles de generación de comidas pueden ajustar las opciones y porciones de carbohidratos según esa información.
 
-Log before you eat. That's how you get the most accurate meals from this system.`;
+Cuando la glucosa está elevada, las sugerencias pueden priorizar carbohidratos de menor impacto, proteínas y alimentos ricos en fibra.
+
+Cuando la glucosa está dentro de tu rango objetivo, las comidas equilibradas pueden incluir porciones adecuadas de cereales integrales, legumbres, verduras y otros alimentos preferidos.
+
+Si tu glucosa está por debajo de 70 miligramos por decilitro, sigue de inmediato tu plan de tratamiento para la hipoglucemia. No esperes a que se genere una comida para tratar la glucosa baja.
+
+Las mediciones de glucosa ausentes o antiguas no deben considerarse mediciones actuales.
+
+Algunos ejemplos generales de comidas incluyen salmón a la parrilla con verduras, quinoa con proteína magra y yogur griego con frutos rojos. Los ejemplos de refrigerios incluyen manzana con mantequilla de almendras, frutos secos y semillas, y apio con queso crema. Estos ejemplos pueden no ser adecuados para todas las personas.
+
+Sigue las indicaciones de tu profesional de salud sobre el control de la glucosa, los medicamentos, la insulina y las decisiones de tratamiento. GlucoseGuard apoya la planificación nutricional y no sustituye la atención médica.`;
