@@ -8,6 +8,12 @@ import { biometricsClinicalSpanish } from "./biometricsClinicalCopy";
 /** Ordinary display copy only. Never translate saved records, unknown API errors or safety evidence here. */
 export const consumerFeatureSpanish: Record<string, string> = {
   // Cancer Support Profile
+  "Not sure": "No estoy seguro",
+  "Review your cancer support information.": "Revisa tu información de apoyo oncológico.",
+  "Assessment not yet completed": "Evaluación aún no completada",
+  "{{answered}} of {{total}} assessment fields answered": "{{answered}} de {{total}} campos de la evaluación respondidos",
+  "View assessment": "Ver evaluación",
+  "Review assessment": "Revisar evaluación",
   "Cancer Support Profile": "Perfil de apoyo oncológico",
   "Cancer type and location": "Tipo y localización del cáncer",
   "Which cancer locations have been identified?": "¿En qué partes del cuerpo se ha identificado el cáncer?",

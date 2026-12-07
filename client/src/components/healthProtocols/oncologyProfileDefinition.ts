@@ -112,6 +112,7 @@ export const oncologyProfileSections = [
       {
         id: "reportedSymptoms",
         kind: "multiple",
+        emptySelectionLabelKey: "None currently",
         labelKey: "Which symptoms are you currently experiencing?",
         options: options(ONCOLOGY_REPORTED_SYMPTOMS, {
           low_appetite: "Low appetite",
@@ -138,6 +139,7 @@ export const oncologyProfileSections = [
       {
         id: "nutritionConcerns",
         kind: "multiple",
+        emptySelectionLabelKey: "None currently",
         labelKey: "Are you experiencing any of these nutrition concerns?",
         options: options(ONCOLOGY_NUTRITION_CONCERNS, {
           unintended_weight_loss: "Unintentional weight loss",
@@ -155,6 +157,7 @@ export const oncologyProfileSections = [
       {
         id: "hydrationConcerns",
         kind: "multiple",
+        emptySelectionLabelKey: "None currently",
         labelKey: "Are you experiencing any of these hydration concerns?",
         options: options(ONCOLOGY_HYDRATION_CONCERNS, {
           reduced_fluid_intake: "Drinking less than usual",

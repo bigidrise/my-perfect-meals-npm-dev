@@ -21,6 +21,7 @@ export type ProtocolProfileField =
     })
   | (ProtocolProfileFieldBase & {
       readonly kind: "multiple";
+      readonly emptySelectionLabelKey?: string;
     });
 
 export interface ProtocolProfileSectionDefinition {

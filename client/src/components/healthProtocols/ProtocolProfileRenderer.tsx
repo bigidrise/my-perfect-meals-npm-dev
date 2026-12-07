@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { PillButton } from "@/components/ui/pill-button";
 import type {
   ProtocolProfileRendererProps,
 } from "./protocolProfileTypes";
@@ -37,7 +38,6 @@ export function ProtocolProfileRenderer({
 
           {section.fields.map((field) => {
             const current = values[field.id];
-            const fieldId = `${instanceId}-${section.id}-${field.id}`;
 
             return (
               <fieldset
@@ -63,53 +63,55 @@ export function ProtocolProfileRenderer({
                         current.includes(option.value);
 
                     return (
-                      <label
+                      <PillButton
                         key={option.value}
-                        className={`flex min-h-11 items-center gap-2 rounded-md border p-2 text-sm ${
-                          selected
-                            ? "border-primary bg-primary/10"
-                            : "border-border"
-                        } ${
-                          blocked
-                            ? "cursor-default"
-                            : "cursor-pointer"
-                        }`}
+                        type="button"
+                        active={selected}
+                        aria-pressed={selected}
+                        disabled={blocked}
+                        debounceMs={0}
+                        className="w-full !min-h-11 !whitespace-normal break-words px-3 py-2 !text-xs !normal-case !tracking-normal disabled:cursor-default disabled:opacity-70"
+                        onClick={() => {
+                          if (blocked) return;
+
+                          if (field.kind === "single") {
+                            onFieldChange(field.id, option.value);
+                            return;
+                          }
+
+                          const previous = Array.isArray(current)
+                            ? [...current]
+                            : [];
+
+                          onFieldChange(
+                            field.id,
+                            selected
+                              ? previous.filter(
+                                  (value) => value !== option.value,
+                                )
+                              : [...previous, option.value],
+                          );
+                        }}
                       >
-                        <input
-                          type={field.kind === "single" ? "radio" : "checkbox"}
-                          name={fieldId}
-                          value={option.value}
-                          checked={selected}
-                          disabled={blocked}
-                          className="h-4 w-4 shrink-0 accent-primary"
-                          onChange={() => {
-                            if (blocked) return;
-
-                            if (field.kind === "single") {
-                              onFieldChange(field.id, option.value);
-                              return;
-                            }
-
-                            const previous = Array.isArray(current)
-                              ? [...current]
-                              : [];
-
-                            onFieldChange(
-                              field.id,
-                              selected
-                                ? previous.filter(
-                                    (value) => value !== option.value,
-                                  )
-                                : [...previous, option.value],
-                            );
-                          }}
-                        />
-                        <span className="min-w-0 break-words">
-                          {translate(option.labelKey)}
-                        </span>
-                      </label>
+                        {translate(option.labelKey)}
+                      </PillButton>
                     );
                   })}
+                  {field.kind === "multiple" && field.emptySelectionLabelKey && (
+                    <PillButton
+                      type="button"
+                      active={Array.isArray(current) && current.length === 0}
+                      aria-pressed={Array.isArray(current) && current.length === 0}
+                      disabled={blocked}
+                      debounceMs={0}
+                      className="w-full !min-h-11 !whitespace-normal break-words px-3 py-2 !text-xs !normal-case !tracking-normal disabled:cursor-default disabled:opacity-70"
+                      onClick={() => {
+                        if (!blocked) onFieldChange(field.id, []);
+                      }}
+                    >
+                      {translate(field.emptySelectionLabelKey)}
+                    </PillButton>
+                  )}
                 </div>
               </fieldset>
             );

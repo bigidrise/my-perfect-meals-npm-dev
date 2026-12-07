@@ -1615,10 +1615,10 @@ function AccountEditProfilePage() {
                 )}
                 {oncologyDevelopment && (specialtyConditions.includes("oncology-support") || (oncologySelection.readOnly && oncologySelection.enabled)) && (
                   <>
-                    <OncologySymptomSummary symptoms={oncologySelection.symptoms} onReview={() => setOncologySymptomsOpen(true)}
+                    <OncologySymptomSummary profileValues={oncologySelection.profileValues} onReview={() => setOncologySymptomsOpen(true)}
                       readOnly={oncologySelection.readOnly} error={oncologySelection.error} />
                     <OncologySymptomDialog open={oncologySymptomsOpen} onOpenChange={setOncologySymptomsOpen}
-                      symptoms={oncologySelection.symptoms} onChange={oncologySelection.setSymptoms}
+                      profileValues={oncologySelection.profileValues} onFieldChange={oncologySelection.setProfileField}
                       readOnly={oncologySelection.readOnly} error={oncologySelection.error}
                       saveHint={t("Save your profile to save these choices.")} />
                   </>
