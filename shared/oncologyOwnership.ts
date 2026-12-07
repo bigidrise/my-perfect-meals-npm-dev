@@ -1,6 +1,7 @@
 import type {
   StoredOncologySupportContext,
 } from "./oncologyProfile";
+import { projectLegacyOncologySymptoms } from "./oncologySymptomSynchronization";
 
 export type OncologyOwnershipTransition =
   | {
@@ -35,7 +36,9 @@ export function retireOncologyPhysicianAuthority(
     changed: true,
     context: {
       enabled: false,
-      symptoms: [],
+      symptoms: context.patientReported?.reportedSymptoms
+        ? projectLegacyOncologySymptoms(context.patientReported.reportedSymptoms)
+        : [],
       emphasis: {
         highProteinNutrientDensity: false,
       },

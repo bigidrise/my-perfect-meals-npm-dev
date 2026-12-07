@@ -205,7 +205,7 @@ export default function EditProfilePage() {
 function AccountEditProfilePage() {
   const [, setLocation] = useLocation();
   const { user, refreshUser } = useAuth();
-  const oncologySelection = useConsumerOncologySelection(user?.oncologySupportContext);
+  const oncologySelection = useConsumerOncologySelection(user?.oncologySupportContext, user?.id);
   const oncologyDevelopment = oncologyDevelopmentReviewEnabled();
   const [oncologySymptomsOpen, setOncologySymptomsOpen] = useState(false);
   const { toast } = useToast();
@@ -537,8 +537,16 @@ function AccountEditProfilePage() {
   const canContinueStep3 = true;
 
   const handleSave = async () => {
+    const savingAccountId = user?.id;
+    const assertSavingAccount = () => {
+      if (!savingAccountId || getCurrentUser()?.id !== savingAccountId) {
+        throw new Error("Could not save your health information. Please try again.");
+      }
+    };
+
     setSaving(true);
     try {
+      assertSavingAccount();
       if (nutritionPriorities.isDirty) {
         await nutritionPriorities.save();
       }
@@ -678,7 +686,13 @@ function AccountEditProfilePage() {
           body: JSON.stringify({ enabled: false }),
         });
       }
+      const oncologyChanged =
+        savedSpecialtyConditions.includes("oncology-support") !==
+          conditionsToSave.includes("oncology-support") ||
+        (oncologyDevelopment && oncologySelection.changed);
+
       if (specialtyConditionsChanged || (oncologyDevelopment && oncologySelection.changed)) {
+        assertSavingAccount();
         const condRes = await fetch(apiUrl("/api/user/specialty-condition"), {
           method: "PATCH",
           headers: {
@@ -715,11 +729,25 @@ function AccountEditProfilePage() {
           }
           throw new Error(condErr.message || condErr.error || "Your specialty health settings could not be saved. Please reload and try again.");
         }
+        if (oncologyChanged) {
+          try {
+            assertSavingAccount();
+            const refreshed = await refreshUser({ fresh: true });
+            assertSavingAccount();
+            if (refreshed?.id !== savingAccountId) {
+              throw new Error("transient:account-refresh-unverified");
+            }
+            window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
+          } catch {
+            throw new Error("Your health choices were saved, but could not be refreshed. Please reload to confirm them.");
+          }
+        }
       }
       if (cardiacLabOffPending) setCardiacLabOffPending(false);
 
       // Save thyroid type (only relevant when thyroid-support is active, but always sync)
       if (specialtyConditions.includes("thyroid-support") || thyroidType) {
+        assertSavingAccount();
         await fetch(apiUrl("/api/user/thyroid-type"), {
           method: "PATCH",
           headers: {
@@ -732,6 +760,7 @@ function AccountEditProfilePage() {
       }
 
       // Save thyroid medication (only relevant when thyroid-support is active, but always sync)
+      assertSavingAccount();
       await fetch(apiUrl("/api/user/thyroid-medication"), {
         method: "PATCH",
         headers: {
@@ -742,6 +771,7 @@ function AccountEditProfilePage() {
         body: JSON.stringify({ medication: thyroidMedication.trim() || null }),
       }).catch(() => {});
 
+      assertSavingAccount();
       await saveMeasurementPreferences({
         measurementSystem: localMeasurementSystem, countryCode: localCountryCode, accountId: user!.id,
       }, {
@@ -758,6 +788,7 @@ function AccountEditProfilePage() {
       // Only an explicit changed choice creates or discontinues the personal
       // food source in Development. Never promote an old preference merely
       // because the user saved unrelated profile fields.
+      assertSavingAccount();
       let currentMealPreferenceSaved = !PERSONAL_FOOD_SUPPORT_OVERLAYS_ENABLED || !user?.id || antiInflammatorySupportLoaded;
       if (PERSONAL_FOOD_SUPPORT_OVERLAYS_ENABLED && user?.id && antiInflammatorySupportLoaded) {
         try {
@@ -781,7 +812,9 @@ function AccountEditProfilePage() {
         }
       }
 
+      assertSavingAccount();
       await refreshUser?.();
+      assertSavingAccount();
       window.dispatchEvent(new CustomEvent("mpm:dietaryUpdated")); window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
       queryClient.invalidateQueries({ queryKey: ["nutrition-summary"] });
 
@@ -801,8 +834,10 @@ function AccountEditProfilePage() {
       setLocation("/dashboard");
     } catch (e: any) {
       console.error("EditProfile save error:", e);
+      const healthRefreshFailed =
+        e?.message === "Your health choices were saved, but could not be refreshed. Please reload to confirm them.";
       toast({
-        title: t("Save failed"),
+        title: healthRefreshFailed ? t("Profile partly saved") : t("Save failed"),
         description: t(e?.message || "Could not save your profile. Try again."),
         variant: "destructive",
       });
@@ -1349,9 +1384,18 @@ function AccountEditProfilePage() {
                               onClick={async () => {
                                 setPhysicianProtocolClearing(true);
                                 try {
-                                  await fetch("/api/user/physician-protocol/oncology", { method: "DELETE", credentials: "include" });
+                                  const response = await fetch("/api/user/physician-protocol/oncology", { method: "DELETE", credentials: "include" });
+                                  if (!response.ok) {
+                                    const body = await response.json().catch(() => null);
+                                    throw new Error(body?.message || "Could not save your health information. Please try again.");
+                                  }
                                   window.location.reload();
-                                } catch {
+                                } catch (error) {
+                                  toast({
+                                    title: t("Save failed"),
+                                    description: t(error instanceof Error ? error.message : "Could not save your health information. Please try again."),
+                                    variant: "destructive",
+                                  });
                                   setPhysicianProtocolClearing(false);
                                 }
                               }}

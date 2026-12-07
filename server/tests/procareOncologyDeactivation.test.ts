@@ -157,7 +157,7 @@ describe("ProCare oncology disconnection preservation", () => {
           enabled: false,
           source: "self",
           locked: false,
-          symptoms: [],
+          symptoms: ["fatigue_low_prep"],
           ownerName: null,
           patientReported: physicianContext.patientReported,
         }),

@@ -4,8 +4,8 @@ import { requireLegacyNarration } from "./middleware/legacyNarration";
 import { readRecipePackage, savedMealFavoriteKey } from "../shared/recipePackage";
 import { buildCravingCategoryPrompt } from "../shared/cravingCategories";
 import { resolveCravingSelection } from "./services/craving/categorySelection";
-import { ConsumerOncologyError, saveConsumerSpecialtySupport, saveConsumerSpecialtyConditions } from "./services/consumerOncologySupport";
-import { oncologySymptomPriorityEnabled } from "./services/guardrails/prompt/oncologySymptomPriority";
+import { ConsumerOncologyError, saveConsumerSpecialtySupport } from "./services/consumerOncologySupport";
+import { oncologyDisplayCopy, type OncologyDisplayKey } from "./utils/oncologyDisplayCopy";
 import path from "path";
 import { fileURLToPath } from "url";
 import { validateProfilePayload } from "./guards/profileFieldGuard";
@@ -51,6 +51,9 @@ import { requireMacroProfile } from "./middleware/requireMacroProfile";
 import { insertUserSchema, insertMealPlanSchema, insertMealLogSchema, insertMealReminderSchema, insertUserGlycemicSettingsSchema, aiMealPlanArchive, barcodes, mealLogsEnhanced, mealLog, userMealPrefs, insertUserMealPrefsSchema, meals, users, householdProfiles, mealPlans, shoppingListItems, savedMeals as savedMealsTable, creators } from "@shared/schema";
 import { getTierForLookupKey, getEntitlementsForTier, canAccessProCareStudio, TRIAL_UNLOCKS_TIER } from "@shared/planFeatures";
 import { studioMemberships, studios } from "./db/schema/studio";
+import { clientLinks } from "./db/schema/procare";
+import { careTeamMember } from "./db/schema/careTeam";
+import { retireOncologyPhysicianAuthority } from "../shared/oncologyOwnership";
 import { mealImageCache } from "./db/schema/mealImageCache";
 import { companionProfileImages } from "./db/schema/companionProfiles";
 import { db } from "./db";
@@ -4732,7 +4735,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = authReq.authUser.id;
       let { condition, conditions, oncologySupport, oncologyEnabled } = req.body;
       if (oncologyEnabled !== undefined && typeof oncologyEnabled !== "boolean") {
-        return res.status(400).json({ error: "invalid_oncology_selection" });
+        return res.status(400).json({
+          error: "invalid_oncology_selection",
+          message: oncologyDisplayCopy(
+            "invalid_oncology_selection",
+            authReq.authUser.preferredLanguage,
+          ),
+        });
       }
       if (Array.isArray(conditions)) conditions = normalizeClinicalProtocols(conditions);
       if (typeof condition === "string") condition = normalizeClinicalProtocols([condition])[0];
@@ -4752,16 +4761,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
       }
-      if (oncologySupport !== undefined && !oncologySymptomPriorityEnabled()) {
-        return res.status(400).json({ error: "Consumer oncology symptom editing is available in Development only." });
-      }
-
       // ── Tier 1: Physician lock ────────────────────────────────────────────
-      const physicianLocked = await getPhysicianLockStatus(userId, oncologySymptomPriorityEnabled());
+      const physicianLocked = await getPhysicianLockStatus(userId, true);
       if (physicianLocked) {
         return res.status(403).json({
           error: "physician_locked",
-          message: "Your protocol is controlled by your physician and cannot be changed here.",
+          message: oncologyDisplayCopy(
+            "specialty_physician_locked",
+            authReq.authUser.preferredLanguage,
+          ),
         });
       }
 
@@ -4798,12 +4806,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         // Persist the explicit selection, never automatically activate raw lab signals.
         const merged = Array.from(new Set<string>(conditions));
-        if (oncologySymptomPriorityEnabled()) {
-          const saved = await saveConsumerSpecialtySupport(userId, merged, oncologySupport, oncologyEnabled);
-          return res.json({ ok: true, specialtyConditions: saved.conditions, specialtyCondition: saved.conditions[0] ?? null, oncologySupportContext: saved.context });
-        }
-        const saved = await saveConsumerSpecialtyConditions(userId, merged, oncologyEnabled);
-        return res.json({ ok: true, specialtyConditions: saved.conditions, specialtyCondition: saved.conditions[0] ?? null });
+        const saved = await saveConsumerSpecialtySupport(userId, merged, oncologySupport, oncologyEnabled);
+        return res.json({ ok: true, specialtyConditions: saved.conditions, specialtyCondition: saved.conditions[0] ?? null, oncologySupportContext: saved.context });
       }
       if (condition === "pregnancy-support") {
         const [pregnancy] = await db.select({ stage: users.pregnancyStage })
@@ -4830,15 +4834,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Validate against the locked row, preserving established support settings.
       const baseArray = condition ? [condition] : [];
       const newArray = Array.from(new Set(baseArray));
-      if (oncologySymptomPriorityEnabled()) {
-        const saved = await saveConsumerSpecialtySupport(userId, newArray, oncologySupport, oncologyEnabled);
-        return res.json({ ok: true, specialtyCondition: saved.conditions[0] ?? null, specialtyConditions: saved.conditions, oncologySupportContext: saved.context });
-      }
-      const saved = await saveConsumerSpecialtyConditions(userId, newArray, oncologyEnabled);
-      res.json({ ok: true, specialtyCondition: saved.conditions[0] ?? null, specialtyConditions: saved.conditions });
+      const saved = await saveConsumerSpecialtySupport(userId, newArray, oncologySupport, oncologyEnabled);
+      return res.json({ ok: true, specialtyCondition: saved.conditions[0] ?? null, specialtyConditions: saved.conditions, oncologySupportContext: saved.context });
     } catch (error: any) {
       if (error instanceof ConsumerOncologyError) {
-        return res.status(error.status).json({ error: error.code, message: error.message });
+        const displayKeys: Record<string, OncologyDisplayKey> = {
+          invalid_oncology_selection: "invalid_oncology_selection",
+          invalid_oncology_profile: "invalid_oncology_profile",
+          physician_locked: "physician_locked",
+          unverified_oncology_owner: "unverified_oncology_owner",
+          clinical_review_required: "clinical_review_required",
+          user_not_found: "user_not_found",
+        };
+        const displayKey = error.displayKey ??
+          (Object.prototype.hasOwnProperty.call(displayKeys, error.code)
+            ? displayKeys[error.code]
+            : undefined);
+        const preference =
+          (req as AuthenticatedRequest).authUser?.preferredLanguage;
+
+        return res.status(error.status).json({
+          error: error.code,
+          message: displayKey
+            ? oncologyDisplayCopy(displayKey, preference)
+            : error.message,
+        });
       }
       console.error("[specialty-condition PATCH]", error);
       res.status(500).json({ error: "Failed to save specialty condition" });
@@ -5039,31 +5059,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // DELETE /api/user/physician-protocol/oncology
-  // Protocol Ownership Model: allows a user to clear a physician-set oncology context
-  // ONLY when they are no longer connected to a ProCare physician (isProCare = false).
-  // While connected, the physician retains authority → 403.
+  // Retire former physician authority without deleting patient history.
   app.delete("/api/user/physician-protocol/oncology", requireAuth, async (req: any, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const userId = authReq.authUser.id;
+    const preference = authReq.authUser.preferredLanguage;
+
     try {
-      const authReq = req as AuthenticatedRequest;
-      const userId = authReq.authUser.id;
+      const result = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"procare-client:" + userId}))`);
 
-      const [user] = await db.select({ isProCare: users.isProCare }).from(users).where(eq(users.id, userId)).limit(1);
-      if (!user) return res.status(404).json({ error: "User not found" });
+        const [user] = await tx.select({
+          isProCare: users.isProCare,
+          context: users.oncologySupportContext,
+        }).from(users).where(eq(users.id, userId)).for("update").limit(1);
 
-      if (user.isProCare) {
-        return res.status(403).json({
-          error: "Protocol is managed by your care team. Disconnect from your physician before making changes.",
-          code: "PHYSICIAN_LOCKED",
+        if (!user) return { status: 404, key: "user_not_found" } as const;
+
+        if (user.isProCare) {
+          return { status: 403, key: "physician_locked" } as const;
+        }
+
+        const context = user.context;
+
+        if (!context || (context.source === "self" && !context.locked)) {
+          return { status: 200 } as const;
+        }
+
+        if (context.source !== "physician" || !context.updatedBy) {
+          return { status: 409, key: "unverified_oncology_owner" } as const;
+        }
+
+        const activeLinks = await tx.select({ id: clientLinks.id })
+          .from(clientLinks)
+          .where(and(
+            eq(clientLinks.clientUserId, userId),
+            eq(clientLinks.active, true),
+          )).limit(1);
+
+        const activeMemberships = await tx.select({ id: studioMemberships.id })
+          .from(studioMemberships)
+          .where(and(
+            eq(studioMemberships.clientUserId, userId),
+            eq(studioMemberships.status, "active"),
+          )).limit(1);
+
+        const activeCareTeam = await tx.select({ id: careTeamMember.id })
+          .from(careTeamMember)
+          .where(and(
+            eq(careTeamMember.userId, userId),
+            eq(careTeamMember.proUserId, context.updatedBy),
+            eq(careTeamMember.status, "active"),
+          )).limit(1);
+
+        if (activeLinks.length || activeMemberships.length || activeCareTeam.length) {
+          return { status: 403, key: "physician_locked" } as const;
+        }
+
+        const transition = retireOncologyPhysicianAuthority(
+          context, context.updatedBy, new Date().toISOString(),
+        );
+
+        if (!transition.changed) {
+          return { status: 409, key: "unverified_oncology_owner" } as const;
+        }
+
+        await tx.update(users)
+          .set({ oncologySupportContext: transition.context })
+          .where(eq(users.id, userId));
+
+        return { status: 200 } as const;
+      });
+
+      if (result.status !== 200) {
+        return res.status(result.status).json({
+          error: result.key === "physician_locked" ? "PHYSICIAN_LOCKED" : result.key,
+          message: oncologyDisplayCopy(result.key, preference),
         });
       }
 
-      await db.update(users).set({ oncologySupportContext: null } as any).where(eq(users.id, userId));
-      console.log(`[physician-protocol/oncology DELETE] User ${userId} cleared their physician-set oncology context.`);
-      res.json({ ok: true });
+      return res.json({ ok: true });
     } catch (error: any) {
       console.error("[physician-protocol/oncology DELETE]", error);
-      res.status(500).json({ error: "Failed to clear oncology protocol" });
+      return res.status(500).json({
+        error: "update_failed",
+        message: oncologyDisplayCopy("update_failed", preference),
+      });
     }
   });
 

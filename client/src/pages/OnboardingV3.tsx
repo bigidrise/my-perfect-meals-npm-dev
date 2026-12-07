@@ -179,7 +179,7 @@ function AccountOnboardingV3() {
   const { refreshUser, user, loading } = useAuth();
   const { activeProfileId: guidedHouseholdProfileId } = useHousehold();
   const welcomeExperiment = onboardingWelcomeEligible(IS_DEVELOPMENT, loading, user);
-  const oncologySelection = useConsumerOncologySelection(user?.oncologySupportContext);
+  const oncologySelection = useConsumerOncologySelection(user?.oncologySupportContext, user?.id);
   const oncologyDevelopment = oncologyDevelopmentReviewEnabled();
   const [oncologySymptomsOpen, setOncologySymptomsOpen] = useState(false);
   const { toast } = useToast();
@@ -421,6 +421,14 @@ function AccountOnboardingV3() {
             setSaving(false);
             return;
           }
+          const healthSavingAccountId = user?.id;
+          const assertHealthSavingAccount = () => {
+            if (!healthSavingAccountId || getCurrentUser()?.id !== healthSavingAccountId) {
+              throw new Error("Could not save your health information. Please try again.");
+            }
+          };
+          assertHealthSavingAccount();
+          let oncologyRefreshNotified = false;
           await persistOnboardingHealthInformation({
             medicalConditions, specialtyConditions, thyroidType,
             ...(user && !oncologySelection.readOnly &&
@@ -431,6 +439,7 @@ function AccountOnboardingV3() {
             ...(import.meta.env.DEV ? {
               currentGlp1Use,
               saveCurrentGlp1Use: async (currentUse: boolean) => {
+                assertHealthSavingAccount();
                 const response = await fetchWithTimeout(apiUrl("/api/health-context/glp1/current-use"), {
                   method: "PUT",
                   headers: { "Content-Type": "application/json", ...getAuthHeaders() },
@@ -439,19 +448,43 @@ function AccountOnboardingV3() {
                 if (!response.ok) throw new Error("Could not save current GLP-1 medication use. Please retry.");
               },
             } : {}),
+            refreshUser: async () => {
+              const accountId = user?.id;
+              if (!accountId || getCurrentUser()?.id !== accountId) {
+                throw new Error("transient:account-changed");
+              }
+
+              const refreshed = await refreshUser({ fresh: true });
+
+              if (refreshed?.id !== accountId ||
+                  getCurrentUser()?.id !== accountId) {
+                throw new Error("transient:account-refresh-unverified");
+              }
+
+              window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
+              oncologyRefreshNotified = true;
+              return refreshed;
+            },
             ...(oncologyDevelopment ? {
-              oncologySupport: oncologySelection.payload(), refreshUser,
+              oncologySupport: oncologySelection.payload(),
               skipUnchangedOwnedSpecialty: oncologySelection.readOnly &&
                 JSON.stringify([...specialtyConditions].sort()) === JSON.stringify([...(user?.specialtyConditions ?? (user?.specialtyCondition ? [user.specialtyCondition] : []))].sort()),
             } : {}),
             saveMedical: (conditions) => saveProfile({ medicalConditions: conditions }, "medical_conditions"),
-            patch: (path, body) => fetchWithTimeout(apiUrl(path), {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-              body: JSON.stringify(body),
-            }),
+            patch: (path, body) => {
+              assertHealthSavingAccount();
+
+              return fetchWithTimeout(apiUrl(path), {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+                body: JSON.stringify(body),
+              });
+            },
           });
-          if (oncologyDevelopment) window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
+          assertHealthSavingAccount();
+          if (oncologyDevelopment && !oncologyRefreshNotified) {
+            window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
+          }
           break;
         case 4: {
           const intent = oncologyIntroAnswer === "yes" ? oncologySupportIntentChoice : null;

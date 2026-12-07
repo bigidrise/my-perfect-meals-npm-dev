@@ -107,9 +107,14 @@ export function validateProtocolRegistration(
   }
 
   function localization(
-    value: { en: string; es: string },
+    value: { en?: string; es?: string },
     path: string,
   ): void {
+    if (typeof value.en !== "string" || typeof value.es !== "string") {
+      issue("INVALID_DEFINITION", path, "English and Spanish localization keys are required.");
+      return;
+    }
+
     reference(value.en, catalog.localizationKeys.en, path + ".en");
     reference(value.es, catalog.localizationKeys.es, path + ".es");
   }

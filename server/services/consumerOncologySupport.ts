@@ -13,8 +13,24 @@ import type {
 } from "../../shared/oncologyProfile";
 
 
+import {
+  oncologySymptomsAgree,
+  inspectOncologySymptomState,
+  projectLegacyOncologySymptoms,
+  replaceLegacyOncologySymptoms,
+} from "../../shared/oncologySymptomSynchronization";
+
+import type { OncologyDisplayKey } from "../utils/oncologyDisplayCopy";
+
 export class ConsumerOncologyError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); }
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public readonly displayKey?: OncologyDisplayKey,
+  ) {
+    super(message);
+  }
 }
 
 export const SELF_SELECTABLE_SPECIALTY_CONDITIONS = [
@@ -87,7 +103,7 @@ export function parseConsumerOncologyInput(
       value.patientReported,
     );
 
-    if (!validated.ok) {
+    if (validated.ok === false) {
       throw new ConsumerOncologyError(
         400,
         validated.code,
@@ -96,6 +112,32 @@ export function parseConsumerOncologyInput(
     }
 
     result.patientReported = validated.profile;
+  }
+
+  const locations = result.patientReported?.cancerLocations;
+
+  if (locations?.includes("unknown") && locations.length > 1) {
+    throw new ConsumerOncologyError(
+      400,
+      "invalid_oncology_profile",
+      "Choose known cancer locations or Not sure, not both.",
+      "conflicting_cancer_locations",
+    );
+  }
+
+  const reportedSymptoms = result.patientReported?.reportedSymptoms;
+
+  if (
+    result.symptoms !== undefined &&
+    reportedSymptoms !== undefined &&
+    !oncologySymptomsAgree(result.symptoms, reportedSymptoms)
+  ) {
+    throw new ConsumerOncologyError(
+      400,
+      "invalid_oncology_profile",
+      "Oncology symptom selections must agree.",
+      "conflicting_symptom_selections",
+    );
   }
 
   return result;
@@ -117,21 +159,71 @@ export function consumerOncologyUpdate(previous: typeof users.$inferSelect.oncol
   }
   const stored = readOncologySupportSelection(previous);
   if (!previous && !enabled &&
-      !selected?.symptoms?.length &&
+      selected?.symptoms === undefined &&
       !Object.keys(selected?.patientReported ?? {}).length) {
     return null;
   }
 
-  const patientReported = selected?.patientReported === undefined
+  let patientReported = selected?.patientReported === undefined
     ? previous?.patientReported
     : {
         ...previous?.patientReported,
         ...selected.patientReported,
       };
+
+  let symptoms = stored.symptoms;
+
+  if (selected !== undefined) {
+    const validatedPrevious =
+      validateOncologyPatientReportedProfile(
+        previous?.patientReported ?? {},
+      );
+
+    if (!validatedPrevious.ok) {
+      throw new ConsumerOncologyError(
+        409,
+        "clinical_review_required",
+        "Stored oncology information requires review before editing.",
+        "stored_profile_review_required",
+      );
+    }
+
+    const existingSymptoms = inspectOncologySymptomState(
+      stored.symptoms,
+      validatedPrevious.profile.reportedSymptoms,
+    );
+
+    if (existingSymptoms.status === "reconciliation_required") {
+      throw new ConsumerOncologyError(
+        409,
+        "clinical_review_required",
+        "Stored oncology symptom selections require reconciliation.",
+        "stored_symptom_review_required",
+      );
+    }
+
+    const submittedExpanded =
+      selected.patientReported?.reportedSymptoms;
+
+    if (submittedExpanded !== undefined) {
+      symptoms = projectLegacyOncologySymptoms(submittedExpanded);
+    } else if (selected.symptoms !== undefined) {
+      symptoms = selected.symptoms;
+
+      patientReported = {
+        ...patientReported,
+        reportedSymptoms: replaceLegacyOncologySymptoms(
+          existingSymptoms.reportedSymptoms ?? [],
+          selected.symptoms,
+        ),
+      };
+    }
+  }
+
   return {
     ...previous,
     enabled,
-    symptoms: selected?.symptoms ?? stored.symptoms,
+    symptoms,
     ...(patientReported !== undefined
       ? { profileVersion: 2 as const, patientReported }
       : {}),

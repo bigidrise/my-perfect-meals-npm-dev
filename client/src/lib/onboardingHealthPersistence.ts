@@ -1,10 +1,18 @@
+import type {
+  OncologyLegacySymptom,
+  OncologyPatientReportedProfile,
+} from "@shared/oncologyProfile";
+
 /** Keep the current-meals health fields reliable while support preferences
  * are saved independently through the source-backed controls. */
 export async function persistOnboardingHealthInformation(input: {
   medicalConditions: string[];
   specialtyConditions: string[];
   thyroidType: "hypothyroid" | "hyperthyroid" | "hashimotos" | null;
-  oncologySupport?: { symptoms: string[] };
+  oncologySupport?: {
+    symptoms?: OncologyLegacySymptom[];
+    patientReported?: OncologyPatientReportedProfile;
+  };
   oncologyEnabled?: boolean;
   refreshUser?: () => Promise<unknown>;
   skipUnchangedOwnedSpecialty?: boolean;
@@ -29,7 +37,14 @@ export async function persistOnboardingHealthInformation(input: {
     ...(input.oncologySupport !== undefined ? { oncologySupport: input.oncologySupport } : {}),
   });
   if (!specialty.ok) throw new Error("Could not save your health information. Please try again.");
-  if (input.oncologySupport !== undefined) await input.refreshUser?.();
+  if (input.oncologySupport !== undefined || input.oncologyEnabled !== undefined) {
+    try {
+      if (!input.refreshUser) throw new Error("refresh-unavailable");
+      await input.refreshUser();
+    } catch {
+      throw new Error("Your health choices were saved, but could not be refreshed. Please reload to confirm them.");
+    }
+  }
 
   if (input.specialtyConditions.includes("thyroid-support")) {
     const thyroid = await input.patch("/api/user/thyroid-type", { thyroidType: input.thyroidType });

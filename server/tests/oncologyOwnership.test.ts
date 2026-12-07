@@ -46,7 +46,7 @@ describe("oncology physician ownership retirement", () => {
       ownerName: null,
       updatedBy: null,
       updatedAt: changedAt,
-      symptoms: [],
+      symptoms: ["fatigue_low_prep"],
       emphasis: {
         highProteinNutrientDensity: false,
       },

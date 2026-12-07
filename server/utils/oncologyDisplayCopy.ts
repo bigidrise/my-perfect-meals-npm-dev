@@ -27,6 +27,16 @@ const english = {
     "Your oncology ownership could not be verified.",
   clinical_review_required:
     "Your care team must review changes to physician-directed or unattributed clinical settings.",
+  conflicting_cancer_locations:
+    "Choose known cancer locations or Not sure, not both.",
+  conflicting_symptom_selections:
+    "Oncology symptom selections must agree.",
+  stored_profile_review_required:
+    "Stored oncology information requires review before editing.",
+  stored_symptom_review_required:
+    "Stored oncology symptom selections require reconciliation.",
+  specialty_physician_locked:
+    "Your protocol is controlled by your physician and cannot be changed here.",
   retrieval_failed:
     "Unable to retrieve oncology support information.",
   update_failed:
@@ -60,6 +70,16 @@ const spanish: Record<OncologyDisplayKey, string> = {
     "No se pudo verificar quién administra tu apoyo oncológico.",
   clinical_review_required:
     "Tu equipo de atención médica debe revisar los cambios en las configuraciones clínicas indicadas por un médico o cuyo responsable no se haya identificado.",
+  conflicting_cancer_locations:
+    "Elige las ubicaciones conocidas del cáncer o No estoy seguro, pero no ambas opciones.",
+  conflicting_symptom_selections:
+    "Las selecciones de síntomas oncológicos deben coincidir.",
+  stored_profile_review_required:
+    "La información oncológica guardada debe revisarse antes de editarla.",
+  stored_symptom_review_required:
+    "Es necesario resolver las discrepancias entre los síntomas oncológicos guardados.",
+  specialty_physician_locked:
+    "Tu médico controla tu protocolo y no puedes modificarlo aquí.",
   retrieval_failed:
     "No se pudo obtener la información de apoyo oncológico.",
   update_failed:

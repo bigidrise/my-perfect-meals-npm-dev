@@ -952,7 +952,11 @@ router.put("/oncology-support/:clientUserId", requireAuth, requireProAccess, req
       const previous = current.oncologySupportContext;
 
       const next: StoredOncologySupportContext = {
-        ...body,
+        enabled: body.enabled,
+        symptoms: body.symptoms,
+        emphasis: {
+          highProteinNutrientDensity: body.emphasis.highProteinNutrientDensity,
+        },
         ...(previous?.patientReported !== undefined
           ? {
               profileVersion: 2 as const,

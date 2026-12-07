@@ -118,3 +118,30 @@ test.each(["en", "es"])("%s serving guidance preserves classification, count and
   expect(screen.getByText(language === "es" ? "Reparte por igual en 4 tarros o boles." : "Divide evenly into 4 jars or bowls.")).toBeInTheDocument();
   expect(screen.getByText(/~30%|30 %/)).toBeInTheDocument();
 });
+
+
+describe.each(["en", "es"])("%s health persistence messages", language => {
+  test.each(["onboarding", "editProfile"] as const)(
+    "%s resolves health save and refresh failures",
+    async namespace => {
+      await i18n.changeLanguage(language);
+      const { result } = renderHook(() => useConsumerCopy(namespace));
+
+      expect(result.current.t(
+        "Your health choices were saved, but could not be refreshed. Please reload to confirm them.",
+      )).toBe(language === "es"
+        ? "Tus opciones de salud se guardaron, pero no se pudieron actualizar. Vuelve a cargar la página para confirmarlas."
+        : "Your health choices were saved, but could not be refreshed. Please reload to confirm them.");
+
+      expect(result.current.t(
+        "Could not save your health information. Please try again.",
+      )).toBe(language === "es"
+        ? "No se pudo guardar tu información de salud. Inténtalo de nuevo."
+        : "Could not save your health information. Please try again.");
+
+      expect(result.current.t("Profile partly saved")).toBe(
+        language === "es" ? "Perfil guardado parcialmente" : "Profile partly saved",
+      );
+    },
+  );
+});

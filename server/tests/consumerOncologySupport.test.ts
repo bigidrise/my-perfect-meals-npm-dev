@@ -213,7 +213,10 @@ describe("Expanded oncology profile persistence", () => {
     );
 
     expect(updated?.symptoms).toEqual(["low_appetite"]);
-    expect(updated?.patientReported).toEqual(previous.patientReported);
+    expect(updated?.patientReported).toEqual({
+      ...previous.patientReported,
+      reportedSymptoms: ["low_appetite", "dry_mouth"],
+    });
     expect(updated?.profileVersion).toBe(2);
   });
 
@@ -385,7 +388,7 @@ describe("Expanded oncology transactional persistence", () => {
       userId,
       ["oncology-support"],
       {
-        symptoms: ["nausea", "gi_sensitivity"],
+        symptoms: ["nausea"],
         patientReported,
       },
     );
@@ -410,7 +413,7 @@ describe("Expanded oncology transactional persistence", () => {
       },
     );
 
-    const expectedProfile = {
+    let expectedProfile = {
       ...patientReported,
       diseaseStatus: "remission",
       treatmentStatus: "completed",
@@ -424,6 +427,11 @@ describe("Expanded oncology transactional persistence", () => {
       ["oncology-support"],
       { symptoms: ["low_appetite"] },
     );
+
+    expectedProfile = {
+      ...expectedProfile,
+      reportedSymptoms: ["low_appetite", "diarrhea"],
+    };
 
     expect(store.reload().context.patientReported)
       .toEqual(expectedProfile);
@@ -502,5 +510,205 @@ describe("Expanded oncology transactional persistence", () => {
 
     expect(store.write).not.toHaveBeenCalled();
     expect(store.reload().context).toEqual(physician);
+  });
+});
+
+
+describe("Oncology submission consistency", () => {
+  test("rejects known cancer locations combined with unknown", () => {
+    expect(() => parseConsumerOncologyInput({
+      patientReported: {
+        cancerLocations: ["breast", "unknown"],
+      },
+    })).toThrow();
+  });
+
+  test("accepts unknown as an independent location answer", () => {
+    expect(parseConsumerOncologyInput({
+      patientReported: { cancerLocations: ["unknown"] },
+    })).toEqual({
+      patientReported: { cancerLocations: ["unknown"] },
+    });
+  });
+
+  test("accepts multiple known cancer locations", () => {
+    expect(parseConsumerOncologyInput({
+      patientReported: {
+        cancerLocations: ["breast", "lung"],
+      },
+    })).toEqual({
+      patientReported: {
+        cancerLocations: ["breast", "lung"],
+      },
+    });
+  });
+
+  test("rejects contradictory legacy and expanded symptoms", () => {
+    expect(() => parseConsumerOncologyInput({
+      symptoms: ["nausea"],
+      patientReported: {
+        reportedSymptoms: ["low_appetite", "dry_mouth"],
+      },
+    })).toThrow();
+  });
+
+  test("accepts matching symptoms with additional expanded symptoms", () => {
+    const input = {
+      symptoms: ["nausea"],
+      patientReported: {
+        reportedSymptoms: ["nausea", "dry_mouth"],
+      },
+    };
+
+    expect(parseConsumerOncologyInput(input)).toEqual(input);
+  });
+
+  test("rejects empty legacy symptoms when expanded legacy symptoms exist", () => {
+    expect(() => parseConsumerOncologyInput({
+      symptoms: [],
+      patientReported: {
+        reportedSymptoms: ["nausea"],
+      },
+    })).toThrow();
+  });
+
+  test("accepts explicitly empty symptom selections", () => {
+    const input = {
+      symptoms: [],
+      patientReported: { reportedSymptoms: [] },
+    };
+
+    expect(parseConsumerOncologyInput(input)).toEqual(input);
+  });
+
+  test("rejects contradictory submissions before opening a transaction", async () => {
+    (db.transaction as jest.Mock).mockClear();
+
+    await expect(saveConsumerSpecialtySupport(
+      userId,
+      ["oncology-support"],
+      {
+        symptoms: ["nausea"],
+        patientReported: { reportedSymptoms: ["dry_mouth"] },
+      },
+    )).rejects.toMatchObject({
+      status: 400,
+      code: "invalid_oncology_profile",
+    });
+
+    expect(db.transaction).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("Server oncology symptom synchronization", () => {
+  const previous = {
+    ...self,
+    symptoms: ["nausea"] as any[],
+    profileVersion: 2 as const,
+    patientReported: {
+      reportedSymptoms: ["nausea", "dry_mouth"] as any[],
+      diseaseStatus: "active_disease" as const,
+    },
+  };
+
+  test("expanded-only updates synchronize legacy symptoms", () => {
+    const updated = consumerOncologyUpdate(
+      previous, ["oncology-support"],
+      { patientReported: {
+        reportedSymptoms: ["low_appetite", "diarrhea"],
+      }},
+      userId,
+    );
+
+    expect(updated?.symptoms).toEqual(["low_appetite"]);
+    expect(updated?.patientReported).toEqual({
+      diseaseStatus: "active_disease",
+      reportedSymptoms: ["low_appetite", "diarrhea"],
+    });
+  });
+
+  test("legacy-only clearing preserves additional symptoms", () => {
+    const updated = consumerOncologyUpdate(
+      previous, ["oncology-support"],
+      { symptoms: [] }, userId,
+    );
+
+    expect(updated?.symptoms).toEqual([]);
+    expect(updated?.patientReported?.reportedSymptoms)
+      .toEqual(["dry_mouth"]);
+  });
+
+  test("explicit expanded clearing clears both representations", () => {
+    const updated = consumerOncologyUpdate(
+      previous, ["oncology-support"],
+      { patientReported: { reportedSymptoms: [] } },
+      userId,
+    );
+
+    expect(updated?.symptoms).toEqual([]);
+    expect(updated?.patientReported?.reportedSymptoms)
+      .toEqual([]);
+  });
+
+  test("explicit empty legacy answer survives inactive storage", () => {
+    const updated = consumerOncologyUpdate(
+      null, [], { symptoms: [] }, userId,
+    );
+
+    expect(updated).toMatchObject({
+      enabled: false,
+      symptoms: [],
+      patientReported: { reportedSymptoms: [] },
+    });
+  });
+
+  test("activation alone does not invent symptom answers", () => {
+    const updated = consumerOncologyUpdate(
+      null, ["oncology-support"], undefined, userId,
+    );
+
+    expect(updated?.symptoms).toEqual([]);
+    expect(updated?.patientReported).toBeUndefined();
+  });
+
+  test("historical symptom conflicts block profile edits", () => {
+    const conflicting = {
+      ...previous,
+      symptoms: ["low_appetite"] as any[],
+    };
+
+    expect(() => consumerOncologyUpdate(
+      conflicting, ["oncology-support"],
+      { patientReported: { diseaseStatus: "remission" } },
+      userId,
+    )).toThrow("reconciliation");
+  });
+
+  test("deactivation preserves conflicting historical answers", () => {
+    const conflicting = {
+      ...previous,
+      symptoms: ["low_appetite"] as any[],
+    };
+
+    const updated = consumerOncologyUpdate(
+      conflicting, [], undefined, userId,
+    );
+
+    expect(updated?.enabled).toBe(false);
+    expect(updated?.symptoms).toEqual(conflicting.symptoms);
+    expect(updated?.patientReported)
+      .toEqual(conflicting.patientReported);
+  });
+
+  test("synchronization never mutates the previous record", () => {
+    const original = structuredClone(previous);
+
+    consumerOncologyUpdate(
+      previous, ["oncology-support"],
+      { symptoms: ["low_appetite"] }, userId,
+    );
+
+    expect(previous).toEqual(original);
   });
 });
