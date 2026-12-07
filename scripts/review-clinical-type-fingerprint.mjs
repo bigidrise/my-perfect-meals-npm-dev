@@ -21,6 +21,19 @@ const extract = spawnSync("tar", ["-x", "-C", snapshot], { input: archive.stdout
 if (extract.status !== 0) throw new Error(extract.stderr.toString());
 fs.symlinkSync(path.join(root, "node_modules"), path.join(snapshot, "node_modules"), "dir");
 fs.writeFileSync(path.join(snapshot, "client/src/buildVersion.ts"), 'export const BUILD_VERSION = "dev";\nexport const BUILD_RELEASE_ID = "dev";\n');
+const libraryGenerator = path.join(snapshot, "scripts/feature-intelligence/generateLibraryRuntime.ts");
+if (fs.existsSync(libraryGenerator)) {
+  const generated = spawnSync(
+    path.join(snapshot, "node_modules/.bin/tsx"),
+    [libraryGenerator],
+    { cwd: snapshot, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 }
+  );
+  fs.writeFileSync(path.join(dir, "library-generation.txt"),
+    (generated.stdout ?? "") + (generated.stderr ?? ""));
+  if (generated.error || generated.status !== 0) {
+    throw new Error("Historical Chef library generation failed. No baseline change is authorized.");
+  }
+}
 const tsc = path.join(root, "node_modules/typescript/bin/tsc");
 const old = spawnSync(process.execPath, ["--max-old-space-size=4096", tsc, "--pretty", "false", "--incremental", "false", "-p", "tsconfig.json"],
   { cwd: snapshot, encoding: "utf8", maxBuffer: 50 * 1024 * 1024 });

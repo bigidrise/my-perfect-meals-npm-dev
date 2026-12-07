@@ -19,6 +19,7 @@ import { queryClient as sharedQueryClient } from "@/lib/queryClient";
 import type { NutritionPersonalizationSummary } from "@/types/nutritionSummary";
 import { composeNutritionSummary, type NutritionSummaryDynamicContext } from "@/lib/nutritionSummaryContext";
 import { registerNutritionSummaryCacheClearer } from "./nutritionStateCache";
+import { resolveSavedProfileMacros } from "@/lib/nutritionSummaryDisplay";
 
 const key = ["nutrition-summary"];
 registerNutritionSummaryCacheClearer(() => {
@@ -38,7 +39,7 @@ async function fetchSummary<T>(path: string, signal: AbortSignal): Promise<T> {
 }
 
 export function useNutritionSummary(enabled = true) {
-  const { user } = useAuth();
+  const { user, loading: profileLoading } = useAuth();
   const queryClient = useQueryClient();
   const userId = user?.id;
   const previousUserId = useRef(userId);
@@ -123,6 +124,9 @@ export function useNutritionSummary(enabled = true) {
 
   return {
     ...baseline,
+    savedProfileMacros: enabled && !profileLoading && user && !user.id.startsWith("guest-")
+      ? resolveSavedProfileMacros(user)
+      : null,
     data: baseline.data && composeNutritionSummary(
       baseline.data,
       dynamic.isFetching || dynamic.isError ? undefined : dynamic.data,

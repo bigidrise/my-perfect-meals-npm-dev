@@ -82,3 +82,111 @@ describe("onboarding health writes", () => {
     expect(patch).toHaveBeenCalledWith("/api/user/specialty-condition", { conditions });
   });
 });
+
+describe("oncology post-save synchronization", () => {
+  const base = {
+    medicalConditions: [],
+    specialtyConditions: ["oncology-support"],
+    thyroidType: null,
+    saveMedical: async () => {},
+  };
+
+  it.each([true, false])(
+    "refreshes after explicit oncology activation state %s",
+    async oncologyEnabled => {
+      const order: string[] = [];
+      const specialtyConditions = oncologyEnabled ? ["oncology-support"] : [];
+      const patch = jest.fn(async () => {
+        order.push("write");
+        return { ok: true };
+      });
+      const refreshUser = jest.fn(async () => {
+        order.push("refresh");
+      });
+
+      await persistOnboardingHealthInformation({
+        ...base, specialtyConditions, oncologyEnabled, patch, refreshUser,
+      });
+
+      expect(patch).toHaveBeenCalledWith("/api/user/specialty-condition", {
+        conditions: specialtyConditions, oncologyEnabled,
+      });
+      expect(refreshUser).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(["write", "refresh"]);
+    },
+  );
+
+  it("persists expanded oncology profile changes before refreshing", async () => {
+    const oncologySupport = {
+      patientReported: { treatmentStatus: "ongoing" as const },
+    };
+    const patch = jest.fn().mockResolvedValue({ ok: true });
+    const refreshUser = jest.fn().mockResolvedValue(undefined);
+
+    await persistOnboardingHealthInformation({
+      ...base, oncologySupport, patch, refreshUser,
+    });
+
+    expect(patch).toHaveBeenCalledWith("/api/user/specialty-condition", {
+      conditions: base.specialtyConditions, oncologySupport,
+    });
+    expect(refreshUser).toHaveBeenCalledTimes(1);
+    expect(patch.mock.invocationCallOrder[0])
+      .toBeLessThan(refreshUser.mock.invocationCallOrder[0]);
+  });
+
+  it("does not refresh after a rejected specialty write", async () => {
+    const refreshUser = jest.fn();
+
+    await expect(persistOnboardingHealthInformation({
+      ...base, oncologyEnabled: true, refreshUser,
+      patch: async () => ({ ok: false }),
+    })).rejects.toThrow("Could not save your health information");
+
+    expect(refreshUser).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a successful write from a failed refresh", async () => {
+    const patch = jest.fn().mockResolvedValue({ ok: true });
+    const refreshUser = jest.fn().mockRejectedValue(new Error("network"));
+
+    await expect(persistOnboardingHealthInformation({
+      ...base, oncologyEnabled: true, patch, refreshUser,
+    })).rejects.toThrow(
+      "Your health choices were saved, but could not be refreshed. Please reload to confirm them.",
+    );
+
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(refreshUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires refresh confirmation for explicit oncology changes", async () => {
+    await expect(persistOnboardingHealthInformation({
+      ...base, oncologyEnabled: true,
+      patch: async () => ({ ok: true }),
+    })).rejects.toThrow("Your health choices were saved, but could not be refreshed");
+  });
+
+  it("does not require oncology refresh for unrelated health changes", async () => {
+    const refreshUser = jest.fn();
+
+    await persistOnboardingHealthInformation({
+      ...base, specialtyConditions: ["cardiac"], refreshUser,
+      patch: async () => ({ ok: true }),
+    });
+
+    expect(refreshUser).not.toHaveBeenCalled();
+  });
+
+  it("preserves unchanged provider-owned specialty settings", async () => {
+    const patch = jest.fn();
+    const refreshUser = jest.fn();
+
+    await persistOnboardingHealthInformation({
+      ...base, skipUnchangedOwnedSpecialty: true, patch, refreshUser,
+    });
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(refreshUser).not.toHaveBeenCalled();
+  });
+});

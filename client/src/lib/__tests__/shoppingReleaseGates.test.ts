@@ -46,6 +46,19 @@ for (const development of [false, true]) {
   }
 }
 
+test.each([
+  ["development", true, false],
+  ["production", false, true],
+  ["test", false, false],
+])("ingredient analysis localization remains enabled in %s", (mode, development, production) => {
+  const gate = loadGate("client/src/lib/ingredientAnalysisTranslationGate.ts", {
+    DEV: development,
+    PROD: production,
+    MODE: mode,
+  });
+  expect(gate.ingredientAnalysisTranslationEnabled).toBe(true);
+});
+
 test("Production without opt-in variables still includes Product Options", () => {
   const gate = loadGate("client/src/lib/shoppingProductOptionsGate.ts", { DEV: false });
   expect(gate.shoppingProductOptionsEnabled).toBe(true);

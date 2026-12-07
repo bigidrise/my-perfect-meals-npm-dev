@@ -44,3 +44,71 @@ describe("single-flight requests", () => {
     await expect(singleFlight.run(operation)).resolves.toBe("recovered");
   });
 });
+describe("post-save fresh requests", () => {
+  it("waits for an earlier request and obtains fresh data", async () => {
+    const singleFlight = createSingleFlight<string>();
+    let resolveEarlier!: (value: string) => void;
+
+    const earlier = singleFlight.run(
+      () => new Promise<string>(resolve => {
+        resolveEarlier = resolve;
+      }),
+    );
+
+    const operation = jest.fn(async () => "updated-profile");
+    const fresh = singleFlight.runFresh(operation);
+
+    expect(operation).not.toHaveBeenCalled();
+
+    resolveEarlier("old-profile");
+
+    await expect(earlier).resolves.toBe("old-profile");
+    await expect(fresh).resolves.toBe("updated-profile");
+    expect(operation).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts a fresh request even if the earlier request fails", async () => {
+    const singleFlight = createSingleFlight<string>();
+    let rejectEarlier!: (reason: Error) => void;
+
+    const earlier = singleFlight.run(
+      () => new Promise<string>((_, reject) => {
+        rejectEarlier = reject;
+      }),
+    );
+
+    const failure = expect(earlier).rejects.toThrow("offline");
+    const operation = jest.fn(async () => "recovered-profile");
+    const fresh = singleFlight.runFresh(operation);
+
+    rejectEarlier(new Error("offline"));
+
+    await failure;
+    await expect(fresh).resolves.toBe("recovered-profile");
+    expect(operation).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts immediately when no earlier request exists", async () => {
+    const singleFlight = createSingleFlight<string>();
+    const operation = jest.fn(async () => "fresh-profile");
+
+    await expect(singleFlight.runFresh(operation))
+      .resolves.toBe("fresh-profile");
+
+    expect(operation).toHaveBeenCalledTimes(1);
+  });
+
+  it("serializes overlapping fresh requests without reusing earlier data", async () => {
+    const singleFlight = createSingleFlight<string>();
+    const operation = jest.fn()
+      .mockResolvedValueOnce("first-update")
+      .mockResolvedValueOnce("second-update");
+
+    const first = singleFlight.runFresh(operation);
+    const second = singleFlight.runFresh(operation);
+
+    await expect(first).resolves.toBe("first-update");
+    await expect(second).resolves.toBe("second-update");
+    expect(operation).toHaveBeenCalledTimes(2);
+  });
+});
