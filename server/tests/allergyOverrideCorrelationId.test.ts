@@ -22,7 +22,7 @@
  * - After each route call the test queries safety_override_audit_logs directly
  *   and asserts correlation_id matches the individual request ID.
  *
- * Run: npx jest server/tests/allergyOverrideCorrelationId.test.ts --runInBand
+ * Run: node scripts/test-allergy-audit-isolated.mjs
  */
 
 // ── Generation-side mocks (must be declared before imports) ───────────────────
@@ -183,12 +183,17 @@ jest.mock("../services/ace/buildAcePromptBlock", () => ({
 
 jest.mock("../services/guardrails/beverageMedicalRules", () => ({
   buildBeveragePromptBlocks: jest.fn(() => ""),
+  containsAlcoholContent: jest.fn(() => false),
   validateBeverageOutput: jest.fn(() => ({
     passed: true,
     violations: [],
     retryHint: "",
   })),
   attemptBeverageAutoFix: jest.fn(() => null),
+}));
+
+jest.mock("../services/hydration/liquidNutritionProtocolService", () => ({
+  getCurrentLiquidNutritionProtocol: jest.fn().mockResolvedValue(null),
 }));
 
 jest.mock("../utils/languageInstruction", () => ({
@@ -474,6 +479,7 @@ async function getRequestAuditRow(userId: string, correlationId: string) {
 
 describe("Allergy override audit — correlationId end-to-end (real DB)", () => {
   beforeAll(async () => {
+    process.env.OPENAI_API_KEY = "test-mock-only-not-a-real-key";
     dessertRouter = (await import("../routes/dessert-creator")).default;
     beverageRouter = (await import("../routes/beverage-creator")).default;
   }, 60000);
