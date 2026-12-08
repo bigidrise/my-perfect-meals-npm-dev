@@ -15,6 +15,7 @@ import { LogMacrosLabel } from "@/components/LogMacrosLabel";
  */
 
 import { useState, useCallback } from "react";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import {
   Drawer,
   DrawerContent,
@@ -73,6 +74,7 @@ export default function MacroConfirmSheet({
   onSuccess,
   logOnly = false,
 }: MacroConfirmSheetProps) {
+  const { t, i18n } = useConsumerCopy();
   const todayISO = getTodayISOSafe(TZ);
   const rollingDates = getRolling14Days(todayISO);
 
@@ -168,7 +170,7 @@ export default function MacroConfirmSheet({
       onSuccess?.("logged");
       onClose();
     } catch (e: any) {
-      setError(e?.message ?? "Something went wrong. Please try again.");
+      setError(e?.message ?? t("awayFromHomeMacroConfirm.genericError"));
     } finally {
       setLogging(false);
     }
@@ -199,11 +201,11 @@ export default function MacroConfirmSheet({
           }),
         }
       );
-      if (!res.ok) throw new Error(`Plan add failed: ${res.status}`);
+      if (!res.ok) throw new Error(t("awayFromHomeMacroConfirm.planAddFailed", { status: res.status }));
       onSuccess?.("planned");
       onClose();
     } catch (e: any) {
-      setError(e?.message ?? "Something went wrong. Please try again.");
+      setError(e?.message ?? t("awayFromHomeMacroConfirm.genericError"));
     } finally {
       setPlanning(false);
     }
@@ -227,14 +229,14 @@ export default function MacroConfirmSheet({
               // Buffet mode: protein + carb breakdown + fat; calories auto-derived
               <>
                 <p className="text-xs text-white/50 uppercase tracking-wide mb-3">
-                  Estimated macros — adjust if needed
+                  {t("awayFromHomeMacroConfirm.estimatedMacros")}
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   {([
-                    { label: "Protein (g)",      value: protein,      set: setProtein },
-                    { label: "Fat (g)",           value: fat,          set: setFat },
-                    { label: "Starchy Carbs (g)", value: starchyCarbs, set: setStarchyCarbs },
-                    { label: "Fibrous Carbs (g)", value: fibrousCarbs, set: setFibrousCarbs },
+                    { label: t("awayFromHomeMacroConfirm.proteinGrams"),      value: protein,      set: setProtein },
+                    { label: t("awayFromHomeMacroConfirm.fatGrams"),           value: fat,          set: setFat },
+                    { label: t("awayFromHomeMacroConfirm.starchyCarbs"), value: starchyCarbs, set: setStarchyCarbs },
+                    { label: t("awayFromHomeMacroConfirm.fibrousCarbs"), value: fibrousCarbs, set: setFibrousCarbs },
                   ] as { label: string; value: string; set: (v: string) => void }[]).map(({ label, value, set }) => (
                     <div key={label} className="flex flex-col">
                       <label className="text-[10px] text-white/60 mb-1">{label}</label>
@@ -249,7 +251,7 @@ export default function MacroConfirmSheet({
                   ))}
                 </div>
                 <div className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-black/40 border border-white/10 py-2.5">
-                  <span className="text-white/50 text-xs">Calories</span>
+                  <span className="text-white/50 text-xs">{t("awayFromHomeMacroConfirm.calories")}</span>
                   <span className="text-orange-400 font-bold text-base">
                     ~{Math.round(
                       (Number(protein) || 0) * 4 +
@@ -258,7 +260,7 @@ export default function MacroConfirmSheet({
                       (Number(fat) || 0) * 9
                     )} cal
                   </span>
-                  <span className="text-white/30 text-[10px]">auto-calculated</span>
+                  <span className="text-white/30 text-[10px]">{t("awayFromHomeMacroConfirm.autoCalculated")}</span>
                 </div>
                 <p className="text-[10px] text-white/30 mt-2 leading-relaxed">{disclosure}</p>
               </>
@@ -266,19 +268,19 @@ export default function MacroConfirmSheet({
               // Standard mode (Restaurant / Fast Food / Find Meals): Cal + Protein + Carbs + Fat
               <>
                 <p className="text-xs text-white/50 uppercase tracking-wide mb-2">
-                  {isEditable ? "Adjust macros before logging" : "Nutrition"}
+                  {isEditable ? t("awayFromHomeMacroConfirm.adjustMacros") : t("awayFromHomeMacroConfirm.nutrition")}
                 </p>
                 {recommendation.meal.caloriesRange && (
                   <p className="text-xs text-orange-400/80 mb-2">
-                    Estimated range: {recommendation.meal.caloriesRange.low}–{recommendation.meal.caloriesRange.high} cal
+                    {t("awayFromHomeMacroConfirm.estimatedRange", { low: recommendation.meal.caloriesRange.low, high: recommendation.meal.caloriesRange.high })}
                   </p>
                 )}
                 <div className="grid grid-cols-4 gap-2">
                   {([
-                    { label: "Cal",     value: calories, set: setCalories },
-                    { label: "Protein", value: protein,  set: setProtein },
-                    { label: "Carbs",   value: carbs,    set: setCarbs },
-                    { label: "Fat",     value: fat,      set: setFat },
+                    { label: t("awayFromHomeMacroConfirm.cal"),     value: calories, set: setCalories },
+                    { label: t("awayFromHomeMacroConfirm.protein"), value: protein,  set: setProtein },
+                    { label: t("awayFromHomeMacroConfirm.carbs"),   value: carbs,    set: setCarbs },
+                    { label: t("awayFromHomeMacroConfirm.fat"),     value: fat,      set: setFat },
                   ] as { label: string; value: string; set: (v: string) => void }[]).map(({ label, value, set }) => (
                     <div key={label} className="flex flex-col items-center">
                       <label className="text-[10px] text-white/60 mb-1">{label}</label>
@@ -296,7 +298,7 @@ export default function MacroConfirmSheet({
                         )}
                       />
                       {recommendation.nutritionStatus === "estimated" && (
-                        <span className="text-[9px] text-orange-400/70 mt-0.5">est.</span>
+                        <span className="text-[9px] text-orange-400/70 mt-0.5">{t("awayFromHomeMacroConfirm.estimatedShort")}</span>
                       )}
                     </div>
                   ))}
@@ -309,12 +311,12 @@ export default function MacroConfirmSheet({
           {/* ── Date selector — hidden in buffet mode (logs to today by default) */}
           {!logOnly && (
             <div>
-              <p className="text-xs text-white/50 uppercase tracking-wide mb-2">Date</p>
+              <p className="text-xs text-white/50 uppercase tracking-wide mb-2">{t("awayFromHomeMacroConfirm.date")}</p>
               <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                 {rollingDates.slice(0, 14).map((dateISO) => {
                   const isToday = dateISO === todayISO;
-                  const shortDay = formatDateDisplay(dateISO, { weekday: "short" }, TZ);
-                  const dayNum = formatDateDisplay(dateISO, { day: "numeric" }, TZ);
+                  const shortDay = formatDateDisplay(dateISO, { weekday: "short" }, TZ, i18n.resolvedLanguage || i18n.language);
+                  const dayNum = formatDateDisplay(dateISO, { day: "numeric" }, TZ, i18n.resolvedLanguage || i18n.language);
                   const selected = selectedDate === dateISO;
                   return (
                     <button
@@ -327,7 +329,7 @@ export default function MacroConfirmSheet({
                           : "bg-white/8 text-white/60"
                       )}
                     >
-                      <span className="text-[9px] uppercase">{isToday ? "Today" : shortDay}</span>
+                      <span className="text-[9px] uppercase">{isToday ? t("Today") : shortDay}</span>
                       <span className="text-sm font-semibold">{dayNum}</span>
                     </button>
                   );
@@ -339,9 +341,9 @@ export default function MacroConfirmSheet({
           {/* ── Meal slot selector — hidden in buffet mode */}
           {!logOnly && (
             <div>
-              <p className="text-xs text-white/50 uppercase tracking-wide mb-2">Meal slot</p>
+              <p className="text-xs text-white/50 uppercase tracking-wide mb-2">{t("awayFromHomeMacroConfirm.mealSlot")}</p>
               <div className="flex gap-2 flex-wrap">
-                {SLOT_OPTIONS.map(({ value, label }) => (
+                {SLOT_OPTIONS.map(({ value }) => (
                   <button
                     key={value}
                     onClick={() => setSelectedSlot(value)}
@@ -352,7 +354,13 @@ export default function MacroConfirmSheet({
                         : "bg-white/10 text-white/70"
                     )}
                   >
-                    {label}
+                    {value === "breakfast"
+                      ? t("awayFromHomeMacroConfirm.breakfast")
+                      : value === "lunch"
+                        ? t("awayFromHomeMacroConfirm.lunch")
+                        : value === "dinner"
+                          ? t("awayFromHomeMacroConfirm.dinner")
+                          : t("awayFromHomeMacroConfirm.snack")}
                   </button>
                 ))}
               </div>
@@ -371,7 +379,7 @@ export default function MacroConfirmSheet({
               disabled={logging || planning}
               className="w-full py-3 rounded-xl bg-orange-600 text-white font-semibold text-sm disabled:opacity-50 transition-opacity"
             >
-              {logging ? "Logging…" : <LogMacrosLabel />}
+              {logging ? t("Logging…") : <LogMacrosLabel />}
             </button>
             {!logOnly && (
               <button
@@ -379,7 +387,7 @@ export default function MacroConfirmSheet({
                 disabled={logging || planning}
                 className="w-full py-3 rounded-xl bg-white/10 text-white font-semibold text-sm disabled:opacity-50 transition-opacity"
               >
-                {planning ? "Adding…" : "Add to Meal Plan"}
+                {planning ? t("Adding…") : t("awayFromHomeMacroConfirm.addToPlan")}
               </button>
             )}
           </div>

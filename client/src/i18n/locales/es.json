@@ -222,7 +222,37 @@
     "builderTutorial": "Tutorial del planificador",
     "watchTutorial": "Ver tutorial: {{label}}"
   },
+  "awayFromHomeMacroConfirm": {
+    "genericError": "Algo salió mal. Vuelve a intentarlo.",
+    "planAddFailed": "No se pudo añadir la comida a tu plan ({{status}}). Vuelve a intentarlo.",
+    "breakfast": "Desayuno",
+    "lunch": "Almuerzo",
+    "dinner": "Cena",
+    "snack": "Refrigerio",
+    "estimatedMacros": "Macros estimados — ajusta si es necesario",
+    "proteinGrams": "Proteína (g)",
+    "fatGrams": "Grasa (g)",
+    "starchyCarbs": "Carbohidratos con almidón (g)",
+    "fibrousCarbs": "Carbohidratos fibrosos (g)",
+    "calories": "Calorías",
+    "autoCalculated": "calculado automáticamente",
+    "adjustMacros": "Ajusta los macros antes de registrarlos",
+    "nutrition": "Nutrición",
+    "cal": "Cal",
+    "protein": "Proteína",
+    "carbs": "Carbohidratos",
+    "fat": "Grasa",
+    "estimatedShort": "est.",
+    "date": "Fecha",
+    "mealSlot": "Momento de la comida",
+    "addToPlan": "Añadir al plan de comidas",
+    "estimatedRange": "Rango estimado: {{low}}–{{high}} cal"
+  },
   "getawayDining": {
+    "locationUnverified": "Ubicación sin verificar — precisa tu destino",
+    "savedLocationUnverified": "Ubicación guardada sin verificar — vuelve a buscar tu destino",
+    "mealRequest": "Ayúdame a elegir una comida en {{venue}}.",
+    "noStructuredMeals": "No se encontraron recomendaciones de comidas adecuadas con información estructurada. Los consejos generales para comer fuera no constituyen una ficha de comida.",
     "venuePlaceholder": "Introduce un restaurante o lugar para comer en este destino"
   },
   "nav": {

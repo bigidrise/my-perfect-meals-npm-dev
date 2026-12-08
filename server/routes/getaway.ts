@@ -19,6 +19,8 @@ import { loadUserProtocolEnvelope, enforceBeforeGenerate, scanGeneratedOutput } 
 import { GETAWAY_EVIDENCE_INSTRUCTIONS, qualifyGetawayAdvice } from "../../shared/getawayEvidence";
 import { checkGetawayAvailability, getawayPreferences } from "../services/getawayAvailability";
 import { getawayDiningScan } from "../services/getawayDiningAdvice";
+import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
+import { getGetawayMessage } from "../../shared/getawayMessages";
 import { scanMealsForAllergenViolations, violatesDietaryConstraints } from "../services/allergyGuardrails";
 
 const router = Router();
@@ -30,14 +32,14 @@ router.get("/venues", (_req, res) => {
 router.get("/venues/discover", async (req, res) => {
   const q = (req.query.q as string || "").trim();
   if (!q) {
-    return res.status(400).json({ error: "q is required" });
+    return res.status(400).json({ error: getGetawayMessage(resolveRequestLanguagePreference(null), "venueQueryRequired") });
   }
   try {
     const result = await discoverVenue(q, (req as any).id);
     res.json(result);
   } catch (err: any) {
     console.error("[Getaway] Venue discover error:", err);
-    res.status(500).json({ error: "Failed to discover venue" });
+    res.status(500).json({ error: getGetawayMessage(resolveRequestLanguagePreference(null), "venueDiscoveryFailed") });
   }
 });
 
@@ -49,12 +51,15 @@ router.post("/coach", async (req, res) => {
     const userId = (req as AuthenticatedRequest).authUser.id;
 
     if (!message?.trim()) {
-      return res.status(400).json({ error: "message is required" });
+      return res.status(400).json({ error: getGetawayMessage(resolveRequestLanguagePreference(null), "messageRequired") });
     }
 
     let user: any = null;
     let nutritionContext: any = null;
     const protocolEnvelope = await loadUserProtocolEnvelope(userId);
+    const responseLanguage = resolveRequestLanguagePreference(
+      protocolEnvelope?.preferredLanguage
+    );
     if (!protocolEnvelope) {
       return res.status(503).json({ error: "Nutrition guidance is temporarily unavailable. Please try again.", retryable: true });
     }
@@ -280,7 +285,17 @@ Based on where this person is right now, give them their best food guidance.`;
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
-        { role: "system", content: systemPrompt },
+        {
+          role: "system",
+          content: `${systemPrompt}
+
+RESPONSE LANGUAGE REQUIREMENT:
+Generate all customer-facing narrative content in the resolved customer language (${responseLanguage}).
+Translate food descriptions, explanations, preparation guidance, avoidance reasons, family notes and coach notes.
+Preserve official restaurant names, venue names, geographic names, brand names and verified menu-item identities.
+Keep JSON property names, enumerated values, numbers and null values unchanged.
+Language selection must never weaken allergy protections, dietary requirements, clinical protocols or evidence limitations.`,
+        },
         { role: "user", content: userPrompt }
       ],
       temperature: 0.7,
@@ -294,7 +309,7 @@ Based on where this person is right now, give them their best food guidance.`;
       result = JSON.parse(raw);
     } catch {
       console.error("[Getaway] Failed to parse AI JSON:", raw);
-      return res.status(500).json({ error: "Failed to parse AI response" });
+      return res.status(500).json({ error: getGetawayMessage(responseLanguage, "responseParseFailed") });
     }
 
     if (locationZoneLabel && !result.zone) {
@@ -324,7 +339,7 @@ Based on where this person is right now, give them their best food guidance.`;
         code,
         error: rejectionReasons.length
           ? `No meal suggestions passed the checks for this request. ${[...new Set(rejectionReasons.map(item => item.reason))].join(" ")}`
-          : "The food guidance service returned no meal suggestions. Please try again or refine your request.",
+          : getGetawayMessage(responseLanguage, "noSuggestions"),
         rejectionReasons,
         ...(availability ? { availability } : {}),
         retryable: true,
@@ -383,7 +398,8 @@ Based on where this person is right now, give them their best food guidance.`;
           return false;
         }
         if (decision.classification === "uncertain") {
-          choice.why = `${choice?.why ?? ""} Processing classification is uncertain because venue ingredients and preparation were not verified.`.trim();
+          const processingNotice = getGetawayMessage(responseLanguage, "processingUncertain");
+          choice.why = `${choice?.why ?? ""} ${processingNotice}`.trim();
         }
         dining.cautions.forEach(caution => diningCautions.add(caution));
         return true;
@@ -433,7 +449,7 @@ Based on where this person is right now, give them their best food guidance.`;
     res.json({ ok: true, ...result });
   } catch (error: any) {
     console.error("[Getaway] Error:", error);
-    res.status(500).json({ error: error.message || "Failed to generate getaway guidance" });
+    res.status(500).json({ error: getGetawayMessage(resolveRequestLanguagePreference(null), "generationFailed") });
   }
 });
 

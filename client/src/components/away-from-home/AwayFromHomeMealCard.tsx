@@ -1,5 +1,6 @@
 import { isCustomerLanguage } from "@/i18n/languagePreference";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { usePreferenceDisplay } from "@/lib/preferenceDisplay";
 /**
  * AwayFromHomeMealCard
  *
@@ -174,6 +175,7 @@ export default function AwayFromHomeMealCard({
   mealImage,
 }: AwayFromHomeMealCardProps) {
   const { t } = useConsumerCopy();
+  const { getCuisinePreferenceDisplay } = usePreferenceDisplay();
   const [, setLocation] = useLocation();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -300,7 +302,7 @@ export default function AwayFromHomeMealCard({
                   {rec.restaurantName}
                 </span>
                 {rec.restaurantCuisine && (
-                  <span className="text-[10px] text-white/75">· {rec.restaurantCuisine}</span>
+                  <span className="text-[10px] text-white/75">· {getCuisinePreferenceDisplay(rec.restaurantCuisine)}</span>
                 )}
               </div>
               {rec.restaurantAddress && (
@@ -324,7 +326,13 @@ export default function AwayFromHomeMealCard({
                         : "bg-white/10 text-white/80"
                     )}
                   >
-                    {rec.matchLabel}
+                    {rec.matchLabel === "Exact match"
+                      ? t("findMeals.exactMatch")
+                      : rec.matchLabel === "Matches your diet"
+                        ? t("findMeals.dietMatch")
+                        : rec.matchLabel === "Limited match"
+                          ? t("findMeals.limitedMatch")
+                          : rec.matchLabel}
                   </span>
                 )}
                 {translated && (
@@ -370,7 +378,7 @@ export default function AwayFromHomeMealCard({
         {/* ── Macros ───────────────────────────────────────────────── */}
         <div className="mx-4 mt-3 rounded-xl bg-black/30 border border-white/8 px-4 py-3">
           <div className="grid grid-cols-3 min-[480px]:grid-cols-5 gap-x-2 gap-y-3 text-center">
-            <MacroCell label="Cal"     value={meal.calories}                       unit=""  status={nutritionStatus} />
+            <MacroCell label={t("Cal")}     value={meal.calories}                       unit=""  status={nutritionStatus} />
             <MacroCell label={t("Protein")} value={meal.proteinGrams}                   unit="g" status={nutritionStatus} />
             <MacroCell label={t("Starchy")} value={meal.starchyCarbGrams ?? undefined}  unit="g" status={nutritionStatus} />
             <MacroCell label={t("Fibrous")} value={meal.fibrousCarbGrams ?? undefined}  unit="g" status={nutritionStatus} />

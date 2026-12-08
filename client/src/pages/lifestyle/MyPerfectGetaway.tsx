@@ -695,7 +695,7 @@ export default function MyPerfectGetaway() {
               <div className="px-4 py-3.5 border-b border-orange-500/15 flex items-center justify-between">
                 <div>
                   <p className="text-xs text-orange-300 font-semibold uppercase tracking-wide mb-0.5">
-                    {pendingVenueLabel}
+                    {quickLabels[pendingVenueLabel] ?? pendingVenueLabel}
                   </p>
                   <p className="text-white text-sm font-bold">
                     {t("Which {{area}} are you in?", { area: areaLabels[zoneTypeLabel] })}
@@ -808,7 +808,13 @@ export default function MyPerfectGetaway() {
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-500/15 border border-orange-500/30 rounded-full">
                   <MapPin className="h-3 w-3 text-orange-400" />
-                  <span className="text-orange-200 text-xs font-semibold">{result.venue}</span>
+                  <span className="text-orange-200 text-xs font-semibold">
+                    {result.venue === "Saved location not verified — search your venue again"
+                      ? t("getawayDining.savedLocationUnverified")
+                      : result.venue === "Location not verified — refine your venue"
+                        ? t("getawayDining.locationUnverified")
+                        : result.venue}
+                  </span>
                 </div>
                 {result.zone && (
                   <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white/8 border border-white/15 rounded-full">

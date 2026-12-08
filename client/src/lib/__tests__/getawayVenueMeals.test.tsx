@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 import React from "react";
+import i18n from "@/i18n";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 const mockNavigate = jest.fn();
 const mockRequest = jest.fn();
@@ -28,7 +29,8 @@ const payload = {
   recommendations: [{ id: "meal-1", name: "Burger and vegetables", calories: 380,
     protein: 35, carbs: 18, fat: 12, ingredients: ["beef", "lettuce", "tomato"] }],
 };
-beforeEach(() => {
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
   jest.clearAllMocks();
   // apiRequest returns parsed JSON, not a fetch Response.
   mockRequest.mockResolvedValue(payload);
@@ -116,4 +118,24 @@ test("failed clinical validation and advice-only payloads never show saving or t
   expect(screen.queryByRole("button", { name: "Save to favorites" })).toBeNull();
   expect(mockFavorite).not.toHaveBeenCalled();
   expect(mockQuickView).not.toHaveBeenCalled();
+});
+
+
+test("Spanish venue requests use translated guidance and preserve restaurant identity", async () => {
+  await i18n.changeLanguage("es");
+  render(<GetawayVenueMeals destination={{ destinationName: "Carnival" }} />);
+  fireEvent.change(screen.getByRole("textbox"), {
+    target: { value: "Guy's Burger Joint" },
+  });
+  fireEvent.click(screen.getByRole("button", {
+    name: i18n.t("Recommend meals for this venue", { ns: "consumerJourney" }),
+  }));
+  await screen.findByTestId("getaway-structured-meal");
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  expect(mockRequest.mock.calls[0][0]).toBe("/api/restaurants/guide");
+  expect(JSON.parse(mockRequest.mock.calls[0][1].body)).toEqual({
+    restaurantName: "Guy's Burger Joint",
+    craving: "Ayúdame a elegir una comida en Guy's Burger Joint.",
+    getawayVenue: { destinationName: "Carnival" },
+  });
 });

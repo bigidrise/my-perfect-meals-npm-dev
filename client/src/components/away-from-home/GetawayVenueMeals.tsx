@@ -39,13 +39,13 @@ export default function GetawayVenueMeals({ destination, onRecommendationsChange
       const payload = await apiRequest("/api/restaurants/guide", {
         method: "POST",
         body: JSON.stringify({
-          restaurantName: name.trim(), craving: `Help me choose a meal at ${name.trim()}.`,
+          restaurantName: name.trim(), craving: t("getawayDining.mealRequest", { venue: name.trim() }),
           getawayVenue: destination,
         }),
       });
       if (request.current !== id) return;
       const meals = getawayRestaurantCards(payload);
-      if (!meals.length) throw new Error("No suitable structured meal recommendations were available. General dining advice is not a meal card.");
+      if (!meals.length) throw new Error(t("getawayDining.noStructuredMeals"));
       setCards(meals);
       setEvidence(payload.compositionEvidence === "menu-item-only"
         ? "Menu items were found. Complete ingredients and clinical nutrient compliance remain unverified."

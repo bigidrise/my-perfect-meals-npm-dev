@@ -222,7 +222,37 @@
     "builderTutorial": "Builder Tutorial",
     "watchTutorial": "Watch tutorial: {{label}}"
   },
+  "awayFromHomeMacroConfirm": {
+    "genericError": "Something went wrong. Please try again.",
+    "planAddFailed": "Could not add the meal to your plan ({{status}}). Please try again.",
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "snack": "Snack",
+    "estimatedMacros": "Estimated macros — adjust if needed",
+    "proteinGrams": "Protein (g)",
+    "fatGrams": "Fat (g)",
+    "starchyCarbs": "Starchy Carbs (g)",
+    "fibrousCarbs": "Fibrous Carbs (g)",
+    "calories": "Calories",
+    "autoCalculated": "auto-calculated",
+    "adjustMacros": "Adjust macros before logging",
+    "nutrition": "Nutrition",
+    "cal": "Cal",
+    "protein": "Protein",
+    "carbs": "Carbs",
+    "fat": "Fat",
+    "estimatedShort": "est.",
+    "date": "Date",
+    "mealSlot": "Meal slot",
+    "addToPlan": "Add to Meal Plan",
+    "estimatedRange": "Estimated range: {{low}}–{{high}} cal"
+  },
   "getawayDining": {
+    "locationUnverified": "Location not verified — refine your venue",
+    "savedLocationUnverified": "Saved location not verified — search your venue again",
+    "mealRequest": "Help me choose a meal at {{venue}}.",
+    "noStructuredMeals": "No suitable structured meal recommendations were available. General dining advice is not a meal card.",
     "venuePlaceholder": "Enter a restaurant or dining location at this destination"
   },
   "nav": {
