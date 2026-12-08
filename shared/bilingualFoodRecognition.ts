@@ -209,7 +209,7 @@ export function normalizeSpanishPlantCompounds(
     .join("|");
 
   const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}\\p{M}_])(leche|mantequilla|crema)\\s+de\\s+(${sources})(?![\\p{L}\\p{N}\\p{M}_])`,
+    `(?<![\\p{L}\\p{N}\\p{M}_])(leche|mantequilla|crema)[ \\t]+de[ \\t]+(${sources})(?![\\p{L}\\p{N}\\p{M}_])`,
     "gu",
   );
 

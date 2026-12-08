@@ -99,3 +99,26 @@ describe("Bilingual plant compound evidence preservation", () => {
     }
   );
 });
+
+describe("Plant compound ingredient boundary protection", () => {
+  test.each([
+    ["almond\nmilk", "milk"],
+    ["coconut\ncream", "cream"],
+    ["peanut\nbutter", "butter"],
+    ["almond | milk", "milk"],
+    ["coconut, cream", "cream"],
+    ["leche de\nalmendras", "leche"],
+    ["crema de\ncoco", "crema"],
+    ["mantequilla de\nmani", "mantequilla"],
+    ["leche de | almendras", "leche"],
+    ["crema de, coco", "crema"],
+  ])("preserves separate ingredient evidence in %j",
+    (ingredient, animalTerm) => {
+      const masked = maskNonAnimalDietaryCompounds(ingredient);
+
+      expect(masked).toMatch(
+        new RegExp(`\\b${animalTerm}\\b`, "i")
+      );
+    }
+  );
+});
