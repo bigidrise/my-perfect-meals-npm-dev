@@ -371,13 +371,18 @@ jest.mock("openai", () => {
   return { __esModule: true, default: MockOpenAI };
 });
 
+jest.mock("../bootstrap/developmentStartupMaintenance", () => ({
+  startupMaintenanceEnabled: () => false,
+}));
+
 // ── Imports ───────────────────────────────────────────────────────────────────
 
+import "./allergyIsolation.setup";
 import { randomUUID } from "crypto";
 import request from "supertest";
 import express, { Request, Response, NextFunction } from "express";
 import { eq, and } from "drizzle-orm";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { users, safetyOverrideAuditLogs } from "../../shared/schema";
 import {
   setUserPin,
@@ -473,6 +478,10 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
     beverageRouter = (await import("../routes/beverage-creator")).default;
   }, 60000);
 
+  afterAll(async () => {
+    await pool.end();
+  });
+
   beforeEach(async () => {
     testUserId = randomUUID();
     await seedTestUser(testUserId);
@@ -499,7 +508,7 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       expect(tokenResult.success).toBe(true);
       const overrideToken = tokenResult.overrideToken!;
 
-      const correlationId = randomUUID();
+      const correlationId = `allergy-audit-${randomUUID()}`;
       const app = await buildDessertApp(testUserId, correlationId);
 
       const res = await request(app)
@@ -539,7 +548,7 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       expect(tokenResult.success).toBe(true);
       const overrideToken = tokenResult.overrideToken!;
 
-      const correlationId = randomUUID();
+      const correlationId = `allergy-audit-${randomUUID()}`;
       const app = await buildBeverageApp(testUserId, correlationId);
 
       const res = await request(app)
@@ -575,7 +584,7 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       );
       expect(tokenResult.success).toBe(true);
 
-      const correlationId = randomUUID();
+      const correlationId = `allergy-audit-${randomUUID()}`;
       const app = await buildDessertApp(testUserId, correlationId);
       const res = await request(app)
         .post("/api/dessert-creator")
@@ -608,7 +617,7 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       );
       expect(tokenResult.success).toBe(true);
 
-      const correlationId = randomUUID();
+      const correlationId = `allergy-audit-${randomUUID()}`;
       const app = await buildBeverageApp(testUserId, correlationId);
       const res = await request(app)
         .post("/api/beverage-creator")

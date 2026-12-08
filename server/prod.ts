@@ -1386,7 +1386,8 @@ async function initializeApp() {
         await runFoodsIEnjoyMigration(dbPreflight);
         const { runMyPerfectMenuMigration } = await import("./db/migrations/runMyPerfectMenuMigration");
         await runMyPerfectMenuMigration(dbPreflight);
-        await dbPreflight.execute(sqlPreflight`ALTER TABLE safety_override_audit_logs ADD COLUMN IF NOT EXISTS correlation_id uuid`);
+        const { runSafetyOverrideCorrelationMigration } = await import("./db/migrations/runSafetyOverrideCorrelationMigration");
+        await runSafetyOverrideCorrelationMigration(dbPreflight);
         await dbPreflight.execute(sqlPreflight`ALTER TABLE users ADD COLUMN IF NOT EXISTS procare_training_completed boolean NOT NULL DEFAULT false`);
         await dbPreflight.execute(sqlPreflight`ALTER TABLE users ADD COLUMN IF NOT EXISTS performance_mode_enabled boolean NOT NULL DEFAULT false`);
         await dbPreflight.execute(sqlPreflight`ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_language text DEFAULT 'auto'`);
@@ -1418,6 +1419,8 @@ async function initializeApp() {
       try {
         await assertColumnsExist(dbColGuardEarly, CRITICAL_COLUMNS);
         await assertFoodPreferenceSchema(dbColGuardEarly as any);
+        const { assertCorrelationIdColumn } = await import("./db/migrations/assertCorrelationIdColumn");
+        await assertCorrelationIdColumn(dbColGuardEarly);
         console.log("✅ [INIT] Column guard passed — all critical columns present before route mount");
       } catch (guardErr: any) {
         console.error("🚨 [INIT] Critical column(s) missing — halting process to prevent data loss:", guardErr.message);
@@ -2181,9 +2184,6 @@ async function initializeApp() {
         await dbPre.execute(sqlPre`ALTER TABLE users ADD COLUMN IF NOT EXISTS clinical_context_response text`);
         // Diabetic builder save flow
         await dbPre.execute(sqlPre`ALTER TABLE saved_meals ADD COLUMN IF NOT EXISTS saved_from_diabetic_builder boolean NOT NULL DEFAULT false`);
-        // Safety override correlation ID — guard asserts this; this ALTER ensures
-        // the column exists even if the dedicated migration ran before the table existed
-        await dbPre.execute(sqlPre`ALTER TABLE safety_override_audit_logs ADD COLUMN IF NOT EXISTS correlation_id text`);
         // Clinical Labs Phase 5 — hormone + thyroid panel columns
         // These are asserted by the guard below; add them here so fresh deployments
         // that haven't run the manual Phase 5 migration script still pass the guard.
