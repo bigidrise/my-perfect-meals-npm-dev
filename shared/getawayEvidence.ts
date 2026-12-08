@@ -1,4 +1,4 @@
-import type { GetawayAvailability } from "./getawayAvailability";
+import type { GetawayAvailability, GetawayLocalizedMessage } from "./getawayAvailability";
 
 /** Restaurant listings and menu descriptions are not full recipe evidence. */
 export const GETAWAY_MENU_NOTICE =
@@ -30,23 +30,130 @@ function sanitizeText(value: unknown, language: string): string {
     .replace(/\b(?:prote[ií]nas?|grasas?|carbohidratos?|hidratos de carbono|fibra|az[uú]cares?|sodio|potasio)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:g|mg|gramos?|miligramos?)\b/giu, warning);
 }
 
+/**
+ * Language-independent availability message contracts.
+ * Translation identifiers cannot be supplied arbitrarily by model or cache data.
+ */
+const AVAILABILITY_SUMMARY_MESSAGES = {
+  location_required: {
+    "getawayAvailability.locationRequired": [],
+  },
+  unavailable: {
+    "getawayAvailability.listingsUnavailable": ["location"],
+    "getawayAvailability.searchUnavailable": ["location"],
+  },
+  no_matches_found: {
+    "getawayAvailability.noMatches": ["location"],
+    "getawayAvailability.noMatchesWithAlternatives": ["location"],
+  },
+  listings_found: {
+    "getawayAvailability.listingsFound": ["location"],
+  },
+} as const;
+
+const AVAILABILITY_MENU_MESSAGES = {
+  unverified: {
+    "getawayAvailability.menuUnverified": [],
+    "getawayAvailability.menuOutdated": [],
+  },
+  published: {
+    "getawayAvailability.menuCandidates": ["items"],
+    "getawayAvailability.menuNoConfirmedItems": [],
+  },
+} as const;
+
+function qualifyLocalizedMessage(
+  value: unknown,
+  allowed: Readonly<Record<string, readonly string[]>>,
+  text: (value: unknown) => string,
+): GetawayLocalizedMessage | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+
+  const message = value as Record<string, unknown>;
+  const key = message.key;
+
+  if (
+    typeof key !== "string" ||
+    !Object.prototype.hasOwnProperty.call(allowed, key)
+  ) {
+    return undefined;
+  }
+
+  const required = allowed[key];
+
+  if (required.length === 0) return { key };
+
+  const rawParams = message.params;
+
+  if (
+    !rawParams ||
+    typeof rawParams !== "object" ||
+    Array.isArray(rawParams)
+  ) {
+    return undefined;
+  }
+
+  const inputParams = rawParams as Record<string, unknown>;
+  const params: Record<string, string> = {};
+
+  for (const name of required) {
+    if (!Object.prototype.hasOwnProperty.call(inputParams, name)) {
+      return undefined;
+    }
+
+    const raw = inputParams[name];
+
+    if (typeof raw !== "string" || !raw.trim()) {
+      return undefined;
+    }
+
+    const sanitized = text(raw).trim();
+
+    if (!sanitized) return undefined;
+
+    params[name] = sanitized;
+  }
+
+  return { key, params };
+}
+
 /** Allowlisted response fields prevent model/cache claims from self-certifying. */
 export function qualifyGetawayAdvice(input: any, language = "en") {
   const spanish = language.split("-")[0].toLowerCase() === "es";
   const text = (value: unknown) => sanitizeText(value, language);
   const strings = (value: unknown): string[] => Array.isArray(value) ? value.map(text).filter(Boolean) : [];
+  const rawStatus = input?.availability?.status;
+  const availabilityStatus: GetawayAvailability["status"] =
+    rawStatus === "listings_found" ||
+    rawStatus === "no_matches_found" ||
+    rawStatus === "location_required"
+      ? rawStatus : "unavailable";
+
   return {
     ...(input?.availability && typeof input.availability.summary === "string" ? {
       availability: {
-        status: ["listings_found", "no_matches_found", "unavailable", "location_required"].includes(input.availability.status)
-          ? input.availability.status : "unavailable",
+        status: availabilityStatus,
         summary: text(input.availability.summary),
+        summaryMessage: qualifyLocalizedMessage(
+          input.availability.summaryMessage,
+          AVAILABILITY_SUMMARY_MESSAGES[availabilityStatus],
+          text,
+        ),
         preferences: { cuisine: text(input.availability.preferences?.cuisine) || null,
           diets: strings(input.availability.preferences?.diets) },
         restaurants: Array.isArray(input.availability.restaurants) ? input.availability.restaurants.slice(0, 3).map((item: any) => ({
           name: text(item.name), address: text(item.address),
           menuStatus: item.menuStatus === "published" ? "published" : "unverified",
           menuNote: text(item.menuNote),
+          menuMessage: qualifyLocalizedMessage(
+            item.menuMessage,
+            AVAILABILITY_MENU_MESSAGES[
+              item.menuStatus === "published" ? "published" : "unverified"
+            ],
+            text,
+          ),
         })) : [],
       } as GetawayAvailability,
     } : {}),

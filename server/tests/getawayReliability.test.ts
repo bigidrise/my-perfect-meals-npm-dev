@@ -312,3 +312,247 @@ describe("Bilingual Getaway evidence protection", () => {
     expect(result.coachNote).toBe(description);
   });
 });
+
+
+describe("Getaway structured localization preservation", () => {
+  const fixture = () => ({
+    availability: {
+      status: "listings_found",
+      summary: "Possible dining listings.",
+      summaryMessage: {
+        key: "getawayAvailability.listingsFound",
+        params: { location: "LAX Terminal 6" },
+      },
+      preferences: {
+        cuisine: "american",
+        diets: ["low_carb"],
+      },
+      restaurants: [{
+        name: "Fixture Dining",
+        address: "LAX Terminal 6",
+        menuStatus: "published",
+        menuNote: "Published candidates require confirmation.",
+        menuMessage: {
+          key: "getawayAvailability.menuCandidates",
+          params: { items: "Lentils" },
+        },
+      }],
+    },
+  });
+
+  test.each(["en", "es"])(
+    "preserves structured localization through repeated qualification in %s",
+    language => {
+      const input = fixture();
+      const before = JSON.stringify(input);
+      const first = qualifyGetawayAdvice(input, language);
+      const second = qualifyGetawayAdvice(
+        JSON.parse(JSON.stringify(first)), language
+      );
+
+      for (const result of [first, second]) {
+        expect(result.availability?.summaryMessage)
+          .toEqual(input.availability.summaryMessage);
+        expect(result.availability?.restaurants[0].menuMessage)
+          .toEqual(input.availability.restaurants[0].menuMessage);
+        expect(result.evidence.menuStatus).toBe("unverified");
+        expect(result.evidence.nutritionStatus).toBe("unverified");
+      }
+
+      expect(JSON.stringify(input)).toBe(before);
+    }
+  );
+
+  test("rejects unknown translation identifiers", () => {
+    const input = fixture();
+    input.availability.summaryMessage.key = "unknown.summary";
+    input.availability.restaurants[0].menuMessage.key = "unknown.menu";
+
+    const result = qualifyGetawayAdvice(input);
+
+    expect(result.availability?.summaryMessage).toBeUndefined();
+    expect(result.availability?.restaurants[0].menuMessage).toBeUndefined();
+  });
+
+  test("rejects identifiers used in the wrong message context", () => {
+    const input = fixture();
+    input.availability.summaryMessage.key =
+      "getawayAvailability.menuUnverified";
+    input.availability.restaurants[0].menuMessage.key =
+      "getawayAvailability.locationRequired";
+
+    const result = qualifyGetawayAdvice(input);
+
+    expect(result.availability?.summaryMessage).toBeUndefined();
+    expect(result.availability?.restaurants[0].menuMessage).toBeUndefined();
+  });
+
+  test("rejects invalid required interpolation parameters", () => {
+    const input = fixture();
+    input.availability.summaryMessage.params.location = "   ";
+    input.availability.restaurants[0].menuMessage.params.items = "";
+
+    const result = qualifyGetawayAdvice(input);
+
+    expect(result.availability?.summaryMessage).toBeUndefined();
+    expect(result.availability?.restaurants[0].menuMessage).toBeUndefined();
+  });
+
+  test("discards unexpected parameters and sanitizes nutrition claims", () => {
+    const input = fixture();
+    Object.assign(input.availability.summaryMessage.params, {
+      verified: true,
+      unexpected: "discard me",
+    });
+    input.availability.restaurants[0].menuMessage.params.items =
+      "Lentils, 40g protein";
+
+    const result = qualifyGetawayAdvice(input, "es");
+
+    expect(result.availability?.summaryMessage).toEqual({
+      key: "getawayAvailability.listingsFound",
+      params: { location: "LAX Terminal 6" },
+    });
+    expect(result.availability?.restaurants[0].menuMessage).toEqual({
+      key: "getawayAvailability.menuCandidates",
+      params: {
+        items: "Lentils, [información nutricional no verificada]",
+      },
+    });
+    expect(result.evidence.nutritionStatus).toBe("unverified");
+  });
+
+  test("legacy availability remains compatible without structured messages", () => {
+    const input = fixture();
+    const legacy = {
+      availability: {
+        ...input.availability,
+        summaryMessage: undefined,
+        restaurants: input.availability.restaurants.map(item => ({
+          ...item,
+          menuMessage: undefined,
+        })),
+      },
+    };
+
+    const result = qualifyGetawayAdvice(legacy, "es");
+
+    expect(result.availability?.summary).toBe(legacy.availability.summary);
+    expect(result.availability?.preferences).toEqual(legacy.availability.preferences);
+    expect(result.availability?.restaurants[0].menuNote)
+      .toBe(legacy.availability.restaurants[0].menuNote);
+    expect(result.availability?.summaryMessage).toBeUndefined();
+    expect(result.availability?.restaurants[0].menuMessage).toBeUndefined();
+  });
+});
+
+
+describe("Getaway localization status consistency", () => {
+  test.each([
+    ["location_required", "locationRequired"],
+    ["unavailable", "listingsUnavailable"],
+    ["unavailable", "searchUnavailable"],
+    ["no_matches_found", "noMatches"],
+    ["no_matches_found", "noMatchesWithAlternatives"],
+    ["listings_found", "listingsFound"],
+  ])("preserves valid summary status %s with %s", (status, suffix) => {
+    const message = {
+      key: `getawayAvailability.${suffix}`,
+      ...(suffix === "locationRequired"
+        ? {}
+        : { params: { location: "LAX Terminal 6" } }),
+    };
+
+    const result = qualifyGetawayAdvice({
+      availability: {
+        status,
+        summary: "Fixture summary",
+        summaryMessage: message,
+        restaurants: [],
+      },
+    });
+
+    expect(result.availability?.status).toBe(status);
+    expect(result.availability?.summaryMessage).toEqual(message);
+  });
+
+  test.each([
+    ["unverified", "menuUnverified"],
+    ["unverified", "menuOutdated"],
+    ["published", "menuCandidates"],
+    ["published", "menuNoConfirmedItems"],
+  ])("preserves valid menu status %s with %s", (menuStatus, suffix) => {
+    const message = {
+      key: `getawayAvailability.${suffix}`,
+      ...(suffix === "menuCandidates"
+        ? { params: { items: "Lentils" } }
+        : {}),
+    };
+
+    const result = qualifyGetawayAdvice({
+      availability: {
+        status: "listings_found",
+        summary: "Fixture summary",
+        restaurants: [{
+          name: "Fixture Dining",
+          menuStatus,
+          menuMessage: message,
+        }],
+      },
+    });
+
+    expect(result.availability?.restaurants[0].menuStatus)
+      .toBe(menuStatus);
+    expect(result.availability?.restaurants[0].menuMessage)
+      .toEqual(message);
+    expect(result.evidence.menuStatus).toBe("unverified");
+  });
+
+  test.each([
+    ["unavailable", "listingsFound"],
+    ["location_required", "listingsFound"],
+    ["listings_found", "noMatches"],
+    ["no_matches_found", "searchUnavailable"],
+  ])("rejects contradictory summary status %s with %s", (status, suffix) => {
+    const result = qualifyGetawayAdvice({
+      availability: {
+        status,
+        summary: "Fixture summary",
+        summaryMessage: {
+          key: `getawayAvailability.${suffix}`,
+          params: { location: "LAX Terminal 6" },
+        },
+      },
+    });
+
+    expect(result.availability?.status).toBe(status);
+    expect(result.availability?.summaryMessage).toBeUndefined();
+  });
+
+  test.each([
+    ["unverified", "menuCandidates"],
+    ["unverified", "menuNoConfirmedItems"],
+    ["published", "menuUnverified"],
+    ["published", "menuOutdated"],
+  ])("rejects contradictory menu status %s with %s", (menuStatus, suffix) => {
+    const result = qualifyGetawayAdvice({
+      availability: {
+        status: "listings_found",
+        summary: "Fixture summary",
+        restaurants: [{
+          name: "Fixture Dining",
+          menuStatus,
+          menuMessage: {
+            key: `getawayAvailability.${suffix}`,
+            params: { items: "Lentils" },
+          },
+        }],
+      },
+    });
+
+    expect(result.availability?.restaurants[0].menuStatus)
+      .toBe(menuStatus);
+    expect(result.availability?.restaurants[0].menuMessage)
+      .toBeUndefined();
+  });
+});
