@@ -8,6 +8,7 @@
  * that dairy cream is present in a raw dish request.
  */
 import { resolveExplicitProteinFoodMeanings } from "./foodMeaning";
+import { normalizeSpanishPlantCompounds } from "./bilingualFoodRecognition";
 
 /**
  * A source restriction evaluates the species of an explicitly qualified
@@ -29,20 +30,23 @@ export function maskNonAnimalDietaryCompounds(value: string): string {
   const plantSources =
     "(?:almond|banana|cashew|cocoa|coconut|flax|hazelnut|hemp|macadamia|nut|oat|pea|peanut|pistachio|pumpkin|quinoa|rice|seed|sesame|soy|sunflower|tiger[ -]?nut|walnut)";
   const nonAnimalQualifier =
-    `(?:${plantSources}|plant[ -]?based|dairy[ -]?free|non[ -]?dairy|vegan)`;
+    "(?:plant[ -]?based|dairy[ -]?free|non[ -]?dairy|vegan)";
 
-  return value
-    .toLowerCase()
+  return normalizeSpanishPlantCompounds(value)
     .replace(
-      new RegExp(`\\b${nonAnimalQualifier}\\s+cream\\s+cheese\\b`, "gi"),
+      new RegExp(`\\b(${plantSources})[ \\t]+cream[ \\t]+cheese\\b`, "gi"),
+      "$1",
+    )
+    .replace(
+      new RegExp(`\\b(${plantSources})[ \\t]+(milk|cream|butter|cheese)\\b`, "gi"),
+      "$1",
+    )
+    .replace(
+      new RegExp(`\\b${nonAnimalQualifier}[ \\t]+cream[ \\t]+cheese\\b`, "gi"),
       "__non_animal_compound__",
     )
     .replace(
-      new RegExp(`\\b${nonAnimalQualifier}\\s+(milk|cream|butter|cheese)\\b`, "gi"),
-      "__non_animal_compound__",
-    )
-    .replace(
-      new RegExp(`\\b${plantSources}\\s+butter\\b`, "gi"),
+      new RegExp(`\\b${nonAnimalQualifier}[ \\t]+(milk|cream|butter|cheese)\\b`, "gi"),
       "__non_animal_compound__",
     );
 }

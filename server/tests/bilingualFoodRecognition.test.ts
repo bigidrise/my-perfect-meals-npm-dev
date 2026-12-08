@@ -181,3 +181,92 @@ describe("Spanish plant compound recognition", () => {
     expect(normalizeSpanishPlantCompounds(once)).toBe(once);
   });
 });
+
+describe("Expanded bilingual dietary vocabulary", () => {
+  test.each([
+    ["beef", "carne de bovino"],
+    ["pork", "chancho"],
+    ["pork", "cochino"],
+    ["pork", "carne de puerco"],
+    ["chicken", "carne de pollo"],
+    ["turkey", "carne de pavo"],
+    ["duck", "pato"],
+    ["venison", "venado"],
+    ["bison", "bisonte"],
+    ["rabbit", "conejo"],
+    ["quail", "codorniz"],
+    ["chicken", "gallina"],
+    ["hake", "merluza"],
+    ["tilapia", "tilapia"],
+    ["crayfish", "cangrejo de rio"],
+    ["chorizo", "chorizo"],
+    ["salami", "salami"],
+    ["pepperoni", "peperoni"],
+    ["sausage", "salchichon"],
+    ["lard", "grasa de cerdo"],
+    ["pork fat", "grasa de cerdo"],
+    ["pork fat", "grasa de puerco"],
+    ["bone broth", "caldo de huesos"],
+    ["condensed milk", "leche condensada"],
+    ["evaporated milk", "leche evaporada"],
+    ["cream cheese", "queso crema"],
+    ["yogurt", "yogurt"],
+    ["yogurt", "yogur"],
+  ])("recognizes %s using %s", (english, spanish) => {
+    const terms = expandFoodRecognitionTerms([english]);
+
+    expect(terms.some(term =>
+      containsFoodRecognitionTerm(spanish, term)
+    )).toBe(true);
+  });
+
+  test.each([
+    ["beef", "carne molida"],
+    ["beef", "filete"],
+    ["pork", "chorizo"],
+    ["pork", "salchicha"],
+    ["pork", "gelatina"],
+    ["pork", "manteca"],
+    ["beef", "caldo de huesos"],
+    ["beef", "grasa animal"],
+    ["fish", "mariscos"],
+    ["shrimp", "pescado"],
+    ["milk", "leche de origen desconocido"],
+  ])("does not infer an unsupported source: %s / %s",
+    (english, spanish) => {
+      const terms = expandFoodRecognitionTerms([english]);
+
+      if (english === "milk") {
+        expect(terms).not.toContain(spanish);
+      } else {
+        expect(terms.some(term =>
+          containsFoodRecognitionTerm(spanish, term)
+        )).toBe(false);
+      }
+    }
+  );
+});
+
+describe("Regional vocabulary precision", () => {
+  test.each([
+    ["crayfish", "cangrejos de río"],
+    ["sausage", "salchichones"],
+    ["cream cheese", "queso crema"],
+  ])("recognizes %s using %s", (english, spanish) => {
+    expect(expandFoodRecognitionTerms([english]).some(term =>
+      containsFoodRecognitionTerm(spanish, term)
+    )).toBe(true);
+  });
+
+  test("does not classify every spreadable cheese as cream cheese", () => {
+    expect(expandFoodRecognitionTerms(["cream cheese"]).some(term =>
+      containsFoodRecognitionTerm("queso de untar", term)
+    )).toBe(false);
+  });
+
+  test("preserves general cheese recognition for spreadable cheese", () => {
+    expect(expandFoodRecognitionTerms(["cheese"]).some(term =>
+      containsFoodRecognitionTerm("queso de untar", term)
+    )).toBe(true);
+  });
+});

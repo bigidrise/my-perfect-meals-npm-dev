@@ -54,3 +54,48 @@ describe("semantic dietary ingredient validation", () => {
     ])).toBe("coconut milk | strawberries");
   });
 });
+describe("Bilingual plant compound evidence preservation", () => {
+  test.each([
+    ["almond milk", "almond"],
+    ["leche de almendras", "almond"],
+    ["peanut butter", "peanut"],
+    ["mantequilla de mani", "peanut"],
+    ["coconut cream", "coconut"],
+    ["crema de coco", "coconut"],
+    ["soy milk", "soy"],
+    ["leche de soja", "soy"],
+    ["rice milk", "rice"],
+    ["leche de arroz", "rice"],
+    ["oat milk", "oat"],
+    ["leche de avena", "oat"],
+  ])("preserves plant source evidence in %s",
+    (ingredient, source) => {
+      const masked = maskNonAnimalDietaryCompounds(ingredient);
+
+      expect(masked).toMatch(
+        new RegExp(`\\b${source}\\b`, "i")
+      );
+
+      expect(masked).not.toMatch(
+        /\b(milk|cream|butter|cheese|leche|crema|mantequilla|queso)\b/i
+      );
+    }
+  );
+
+  test.each([
+    ["almond milk with cow's milk", "milk"],
+    ["leche de almendras con leche de vaca", "leche"],
+    ["coconut cream with heavy cream", "cream"],
+    ["crema de coco con crema de leche", "crema"],
+    ["peanut butter with dairy butter", "butter"],
+    ["mantequilla de mani con mantequilla de leche", "mantequilla"],
+  ])("preserves independent animal evidence in %s",
+    (ingredient, animalTerm) => {
+      const masked = maskNonAnimalDietaryCompounds(ingredient);
+
+      expect(masked).toMatch(
+        new RegExp(`\\b${animalTerm}\\b`, "i")
+      );
+    }
+  );
+});
