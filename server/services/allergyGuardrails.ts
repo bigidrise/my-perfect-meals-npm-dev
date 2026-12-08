@@ -939,20 +939,26 @@ export function violatesDietaryConstraints(
 
   const forbidden = RESTRICTION_EXPANSION[diet] || [];
   const lower = foodMeaningDietaryText(text, diet).toLowerCase();
-  // Mask plant milks and nut butters before bare-word checks
-  const milkMasked = maskPlantMilks(lower);
-  const butterMasked = maskNutButters(lower);
+  const recognitionText = normalizeSpanishPlantCompounds(lower);
+
+  const recognitionMilkMasked = maskPlantMilks(recognitionText);
+  const recognitionButterMasked = maskNutButters(recognitionText);
 
   const reasons: string[] = [];
   for (const term of forbidden) {
     if (!term) continue;
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const pattern = new RegExp(`\\b${escaped}\\b`, "i");
-    const textToScan =
-      term === "milk" ? milkMasked :
-      term === "butter" ? butterMasked :
-      lower;
-    if (pattern.test(textToScan)) {
+
+    const bilingualTextToScan =
+      term === "milk" ? recognitionMilkMasked :
+      term === "butter" ? recognitionButterMasked :
+      recognitionText;
+
+    const matched = expandFoodRecognitionTerms([term]).some(
+      alias =>
+        containsFoodRecognitionTerm(bilingualTextToScan, alias)
+    );
+
+    if (matched) {
       reasons.push(term);
     }
   }
