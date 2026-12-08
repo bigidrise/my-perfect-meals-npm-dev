@@ -2,7 +2,7 @@
  * Semantic normalization for dietary compound concepts.
  *
  * This is intentionally separate from general token normalization:
- * "milk", "cream", "butter", and "cheese" are animal-product evidence only
+ * "milk", "cream", "butter", "cheese", and "yogurt" are animal-product evidence only
  * when they are the actual ingredient concept, not merely the head word of a
  * qualified plant compound. The food category "ice cream" is also not proof
  * that dairy cream is present in a raw dish request.
@@ -38,7 +38,7 @@ export function maskNonAnimalDietaryCompounds(value: string): string {
       "$1",
     )
     .replace(
-      new RegExp(`\\b(${plantSources})[ \\t]+(milk|cream|butter|cheese)\\b`, "gi"),
+      new RegExp(`\\b(${plantSources})[ \\t]+(milk|cream|butter|cheese|yogurt|yoghurt)\\b`, "gi"),
       "$1",
     )
     .replace(
@@ -46,7 +46,11 @@ export function maskNonAnimalDietaryCompounds(value: string): string {
       "__non_animal_compound__",
     )
     .replace(
-      new RegExp(`\\b${nonAnimalQualifier}[ \\t]+(milk|cream|butter|cheese)\\b`, "gi"),
+      new RegExp(`\\b${nonAnimalQualifier}[ \\t]+(milk|cream|butter|cheese|yogurt|yoghurt)\\b`, "gi"),
+      "__non_animal_compound__",
+    )
+    .replace(
+      /\b(?:queso[ \t]+crema|leche|crema|mantequilla|queso|yogur|yogurt)[ \t]+(?:vegano|vegana|vegetal)\b/gi,
       "__non_animal_compound__",
     );
 }

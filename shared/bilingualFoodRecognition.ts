@@ -209,7 +209,7 @@ export function normalizeSpanishPlantCompounds(
     .join("|");
 
   const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}\\p{M}_])(leche|mantequilla|crema)[ \\t]+de[ \\t]+(${sources})(?![\\p{L}\\p{N}\\p{M}_])`,
+    `(?<![\\p{L}\\p{N}\\p{M}_])(leche|mantequilla|crema|queso|yogur|yogurt)[ \\t]+de[ \\t]+(${sources})(?![\\p{L}\\p{N}\\p{M}_])`,
     "gu",
   );
 
@@ -217,6 +217,9 @@ export function normalizeSpanishPlantCompounds(
     leche: "milk",
     mantequilla: "butter",
     crema: "cream",
+    queso: "cheese",
+    yogur: "yogurt",
+    yogurt: "yogurt",
   };
 
   return text.replace(pattern, (_, product, source) =>

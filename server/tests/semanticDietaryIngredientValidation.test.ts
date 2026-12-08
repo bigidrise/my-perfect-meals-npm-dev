@@ -122,3 +122,171 @@ describe("Plant compound ingredient boundary protection", () => {
     }
   );
 });
+
+describe("Downstream bilingual dietary restriction enforcement", () => {
+  test.each([
+    "yogurt",
+    "yogur",
+    "queso",
+    "leche de vaca",
+    "leche sin lactosa",
+    "queso sin lactosa",
+    "yogur con almendras",
+    "yogur de leche de vaca",
+    "almond milk with cow's milk",
+    "leche de almendras con leche de vaca",
+  ])("rejects animal-derived ingredients for vegan diets: %s",
+    (ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, "vegan");
+
+      expect(result.isValid).toBe(false);
+      expect(result.blockedIngredients).toContain(ingredient);
+    }
+  );
+
+  test.each([
+    "almond milk",
+    "leche de almendras",
+    "coconut cream",
+    "crema de coco",
+    "soy milk",
+    "leche de soja",
+    "almond yogurt",
+    "yogur de almendras",
+    "soy cheese",
+    "queso de soja",
+    "vegan cheese",
+    "queso vegano",
+  ])("accepts explicitly qualified plant alternatives: %s",
+    (ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, "vegan");
+
+      expect(result.isValid).toBe(true);
+      expect(result.blockedIngredients).toHaveLength(0);
+    }
+  );
+
+  test.each([
+    "coconut milk",
+    "leche de coco",
+    "rice milk",
+    "leche de arroz",
+    "soy milk",
+    "leche de soja",
+  ])("retains prohibited plant evidence for carnivore diets: %s",
+    (ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, "carnivore");
+
+      expect(result.isValid).toBe(false);
+      expect(result.blockedIngredients).toContain(ingredient);
+    }
+  );
+
+  test.each([
+    ["vegetarian", "chicken"],
+    ["vegetarian", "pollo"],
+    ["vegetarian", "shrimp"],
+    ["vegetarian", "camaron"],
+    ["pescatarian", "beef"],
+    ["pescatarian", "carne de res"],
+    ["pescatarian", "pork"],
+    ["pescatarian", "cerdo"],
+  ] as const)("enforces %s restrictions against %s",
+    (diet, ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, diet);
+
+      expect(result.isValid).toBe(false);
+      expect(result.blockedIngredients).toContain(ingredient);
+    }
+  );
+
+  test.each([
+    ["vegetarian", "yogurt"],
+    ["vegetarian", "yogur"],
+    ["vegetarian", "cheese"],
+    ["vegetarian", "queso"],
+    ["pescatarian", "salmon"],
+    ["pescatarian", "salmón"],
+  ] as const)("preserves permitted %s ingredients: %s",
+    (diet, ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, diet);
+
+      expect(result.isValid).toBe(true);
+      expect(result.blockedIngredients).toHaveLength(0);
+    }
+  );
+});
+
+describe("Bilingual plant qualifier safety boundaries", () => {
+  test.each([
+    "vegan cheese",
+    "plant-based yogurt",
+    "dairy-free milk",
+    "queso vegano",
+    "yogur vegetal",
+    "leche vegetal",
+    "crema vegana",
+  ])("accepts declared plant alternatives for vegan diets: %s",
+    (ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, "vegan");
+
+      expect(result.isValid).toBe(true);
+    }
+  );
+
+  test.each([
+    "almond yogurt with cow's milk",
+    "yogur de almendras con leche de vaca",
+    "vegan cheese with butter",
+    "queso vegano con mantequilla",
+    "queso de soja con leche",
+    "yogur vegetal con crema",
+    "queso sin lactosa",
+    "yogur con almendras",
+  ])("preserves separate animal-product evidence: %s",
+    (ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, "vegan");
+
+      expect(result.isValid).toBe(false);
+      expect(result.blockedIngredients).toContain(ingredient);
+    }
+  );
+
+  test.each([
+    "vegan cheese",
+    "plant-based yogurt",
+    "queso vegano",
+    "yogur vegetal",
+    "leche vegetal",
+  ])("rejects explicitly plant-based products for carnivore diets: %s",
+    (ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, "carnivore");
+
+      expect(result.isValid).toBe(false);
+    }
+  );
+});

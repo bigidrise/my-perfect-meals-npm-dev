@@ -3,8 +3,7 @@
  *
  * Post-generation validation for vegan, vegetarian, and pescatarian diets.
  * Uses RESTRICTION_EXPANSION as the single source of truth for forbidden ingredient
- * lists, and applies plant-milk and nut-butter masking before scanning so that
- * compliant ingredients never trigger false positives.
+ * lists, and uses shared bilingual semantic recognition before scanning.
  *
  * Confidence scoring:
  *   high   — every ingredient was identified and none are forbidden
@@ -18,11 +17,11 @@
  */
 
 import type { ValidationResult } from '../types';
+import { RESTRICTION_EXPANSION } from '../../allergyGuardrails';
 import {
-  RESTRICTION_EXPANSION,
-  maskPlantMilks,
-  maskNutButters,
-} from '../../allergyGuardrails';
+  expandFoodRecognitionTerms,
+  containsFoodRecognitionTerm,
+} from '@shared/bilingualFoodRecognition';
 import { maskNonAnimalDietaryCompounds } from '@shared/semanticDietaryIngredients';
 
 export type DietaryMode = 'vegan' | 'vegetarian' | 'pescatarian' | 'carnivore';
@@ -165,7 +164,7 @@ function isOpaque(name: string): boolean {
  * Core post-generation validator for vegan / vegetarian / pescatarian diets.
  *
  * Steps:
- *   1. Mask plant milks and nut butters to prevent false positives
+ *   1. Normalize qualified plant compounds while preserving source evidence
  *   2. Normalize ingredient names through alias table
  *   3. Check normalized names against RESTRICTION_EXPANSION[diet]
  *   4. Assess confidence — opaque ingredients downgrade to 'low'
@@ -183,8 +182,8 @@ export function validateDietaryRestriction(
     const raw = ingredient.name || '';
     if (!raw.trim()) continue;
 
-    // Step 1: mask plant milks and nut butters in the name to avoid false positives
-    const masked = maskNonAnimalDietaryCompounds(maskNutButters(maskPlantMilks(raw)));
+    // Step 1: preserve plant sources while normalizing qualified compounds
+    const masked = maskNonAnimalDietaryCompounds(raw);
 
     // Step 2: check for opaque/unverifiable ingredient names
     if (isOpaque(raw)) {
@@ -197,13 +196,14 @@ export function validateDietaryRestriction(
 
     for (const candidate of candidates) {
       // Mask again in case alias itself introduced a plant-milk token
-      const cleanCandidate = maskNonAnimalDietaryCompounds(maskNutButters(maskPlantMilks(candidate)));
+      const cleanCandidate = maskNonAnimalDietaryCompounds(candidate);
 
       for (const term of forbidden) {
         const termLower = term.toLowerCase();
-        // Word-boundary safe scan — avoid "egg" matching "eggplant"
-        const wordBoundaryPattern = new RegExp(`\\b${termLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-        if (wordBoundaryPattern.test(cleanCandidate)) {
+        const recognizedTerms = expandFoodRecognitionTerms([term]);
+        if (recognizedTerms.some(recognized =>
+          containsFoodRecognitionTerm(cleanCandidate, recognized)
+        )) {
           if (!violated) {
             const severity = getSeverity(termLower, diet);
             dietaryViolations.push({
