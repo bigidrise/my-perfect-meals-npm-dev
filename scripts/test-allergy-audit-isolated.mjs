@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 
 const directory = mkdtempSync(
@@ -15,21 +15,59 @@ const env = {
   TMPDIR: tmpdir(),
 };
 
-const run = (cmd, args, extra = {}, capture = false) => {
-  const result = spawnSync(cmd, args, {
-    stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
-    encoding: "utf8",
-    env: { ...env, ...extra },
-  });
+let activeChild = null;
+let interrupted = null;
 
-  if (result.error || result.status !== 0) {
-    throw new Error(`${cmd} failed (${result.status})`);
+function handleSignal(signal) {
+  if (interrupted) return;
+  interrupted = signal;
+  console.error(`Received ${signal}; stopping isolated test execution.`);
+  if (activeChild) activeChild.kill("SIGTERM");
+}
+
+process.on("SIGINT", () => handleSignal("SIGINT"));
+process.on("SIGTERM", () => handleSignal("SIGTERM"));
+
+const run = async (cmd, args, extra = {}, capture = false) => {
+  if (interrupted) {
+    throw new Error(`Execution interrupted by ${interrupted}`);
   }
 
-  return result.stdout?.trim();
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
+      env: { ...env, ...extra },
+    });
+
+    activeChild = child;
+    let output = "";
+
+    if (capture) {
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", chunk => { output += chunk; });
+    }
+
+    child.once("error", error => {
+      activeChild = null;
+      reject(error);
+    });
+
+    child.once("close", (code, signal) => {
+      activeChild = null;
+
+      if (interrupted || code !== 0) {
+        reject(new Error(
+          `${cmd} failed or interrupted (${code ?? signal})`
+        ));
+        return;
+      }
+
+      resolve(output.trim());
+    });
+  });
 };
 
-let started = false;
+let startupAttempted = false;
 
 try {
   const net = createServer();
@@ -45,7 +83,7 @@ try {
   const databaseUrl =
     `postgresql://allergy_fixture@127.0.0.1:${port}/allergy_audit_isolated`;
 
-  run("initdb", [
+  await run("initdb", [
     "-D", directory,
     "-A", "trust",
     "-U", "allergy_fixture",
@@ -53,23 +91,38 @@ try {
     "-E", "UTF8",
   ]);
 
-  run("pg_ctl", [
+  startupAttempted = true;
+
+  await run("pg_ctl", [
     "-D", directory,
     "-l", join(directory, "server.log"),
     "-o", `-h 127.0.0.1 -p ${port} -k ${directory}`,
     "-w", "start",
   ]);
 
-  started = true;
 
-  run("createdb", [
-    "-h", "127.0.0.1",
+  const bootstrapDirectory = await run("psql", [
+    "-h", directory,
+    "-p", String(port),
+    "-U", "allergy_fixture",
+    "-d", "postgres",
+    "-X", "-A", "-t",
+    "-v", "ON_ERROR_STOP=1",
+    "-c", "SHOW data_directory",
+  ], {}, true);
+
+  if (realpathSync(bootstrapDirectory) !== realpathSync(directory)) {
+    throw new Error("Cluster ownership verification failed before database creation.");
+  }
+
+  await run("createdb", [
+    "-h", directory,
     "-p", String(port),
     "-U", "allergy_fixture",
     "allergy_audit_isolated",
   ]);
 
-  const actualDirectory = run("psql", [
+  const actualDirectory = await run("psql", [
     databaseUrl,
     "-X", "-A", "-t",
     "-v", "ON_ERROR_STOP=1",
@@ -92,12 +145,12 @@ try {
 
   console.log("Verified isolated PostgreSQL cluster.");
 
-  run("./node_modules/.bin/drizzle-kit", [
+  await run("./node_modules/.bin/drizzle-kit", [
     "push",
     "--config=drizzle.config.ts",
   ], testEnv);
 
-  run("./node_modules/.bin/jest", [
+  await run("./node_modules/.bin/jest", [
     "--config", "jest.allergy-isolated.config.ts",
     "--runInBand",
   ], testEnv);
@@ -107,16 +160,21 @@ try {
   process.exitCode = 1;
 
 } finally {
-  let stopped = !started;
+  let stopped = !startupAttempted;
 
-  if (started) {
+  if (startupAttempted) {
     const result = spawnSync("pg_ctl", [
       "-D", directory,
       "-m", "fast",
       "-w", "stop",
     ], { env, stdio: "inherit" });
 
-    stopped = !result.error && result.status === 0;
+    const status = spawnSync("pg_ctl", [
+      "-D", directory,
+      "status",
+    ], { env, stdio: "inherit" });
+
+    stopped = !status.error && status.status === 3;
   }
 
   if (stopped) {
