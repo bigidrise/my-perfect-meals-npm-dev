@@ -22,7 +22,10 @@ import {
   expandFoodRecognitionTerms,
   containsFoodRecognitionTerm,
 } from '@shared/bilingualFoodRecognition';
-import { maskNonAnimalDietaryCompounds } from '@shared/semanticDietaryIngredients';
+import {
+  maskNonAnimalDietaryCompounds,
+  hasExplicitPlantProduct,
+} from '@shared/semanticDietaryIngredients';
 
 export type DietaryMode = 'vegan' | 'vegetarian' | 'pescatarian' | 'carnivore';
 export type ConfidenceLevel = 'high' | 'medium' | 'low';
@@ -188,6 +191,18 @@ export function validateDietaryRestriction(
     // Step 2: check for opaque/unverifiable ingredient names
     if (isOpaque(raw)) {
       hasOpaqueIngredient = true;
+    }
+
+    // Explicit plant-product declarations conflict with carnivore identity.
+    // Dairy-absence claims alone do not establish plant origin.
+    if (diet === 'carnivore' && hasExplicitPlantProduct(raw)) {
+      dietaryViolations.push({
+        ingredient: raw,
+        reason: `"${raw}" contains an explicitly plant-based product incompatible with the carnivore diet`,
+        severity: 'critical',
+      });
+      blockedIngredients.push(raw);
+      continue;
     }
 
     // Step 3: expand via alias table then scan against forbidden list

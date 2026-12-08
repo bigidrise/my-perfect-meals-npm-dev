@@ -26,32 +26,55 @@ export function proteinSourceIngredientText(value: string): string {
   return result + value.slice(offset);
 }
 
+/**
+ * Internal recognition marker for explicitly declared plant products.
+ * Not ingredient evidence, allergen certification, or prompt vocabulary.
+ */
+export const EXPLICIT_PLANT_PRODUCT_MARKER =
+  "__explicit_plant_product__";
+
+export function hasExplicitPlantProduct(value: string): boolean {
+  return maskNonAnimalDietaryCompounds(value)
+    .includes(EXPLICIT_PLANT_PRODUCT_MARKER);
+}
+
 export function maskNonAnimalDietaryCompounds(value: string): string {
   const plantSources =
     "(?:almond|banana|cashew|cocoa|coconut|flax|hazelnut|hemp|macadamia|nut|oat|pea|peanut|pistachio|pumpkin|quinoa|rice|seed|sesame|soy|sunflower|tiger[ -]?nut|walnut)";
-  const nonAnimalQualifier =
-    "(?:plant[ -]?based|dairy[ -]?free|non[ -]?dairy|vegan)";
+  const explicitPlantQualifier =
+    "(?:plant[ -]?based|vegan)";
+  const dairyAbsenceQualifier =
+    "(?:dairy[ -]?free|non[ -]?dairy)";
 
   return normalizeSpanishPlantCompounds(value)
+    .replace(/\bapple[ \t-]+butter\b/gi, "apple")
     .replace(
       new RegExp(`\\b(${plantSources})[ \\t]+cream[ \\t]+cheese\\b`, "gi"),
       "$1",
     )
     .replace(
-      new RegExp(`\\b(${plantSources})[ \\t]+(milk|cream|butter|cheese|yogurt|yoghurt)\\b`, "gi"),
+      new RegExp(`\\b(${plantSources})[ \\t-]+(milk|cream|butter|cheese|yogurt|yoghurt)\\b`, "gi"),
       "$1",
     )
     .replace(
-      new RegExp(`\\b${nonAnimalQualifier}[ \\t]+cream[ \\t]+cheese\\b`, "gi"),
-      "__non_animal_compound__",
+      new RegExp(`\\b${explicitPlantQualifier}[ \\t]+cream[ \\t]+cheese\\b`, "gi"),
+      EXPLICIT_PLANT_PRODUCT_MARKER,
     )
     .replace(
-      new RegExp(`\\b${nonAnimalQualifier}[ \\t]+(milk|cream|butter|cheese|yogurt|yoghurt)\\b`, "gi"),
-      "__non_animal_compound__",
+      new RegExp(`\\b${explicitPlantQualifier}[ \\t]+(milk|cream|butter|cheese|yogurt|yoghurt)\\b`, "gi"),
+      EXPLICIT_PLANT_PRODUCT_MARKER,
+    )
+    .replace(
+      new RegExp(`\\b${dairyAbsenceQualifier}[ \\t]+cream[ \\t]+cheese\\b`, "gi"),
+      "__non_dairy_compound__",
+    )
+    .replace(
+      new RegExp(`\\b${dairyAbsenceQualifier}[ \\t]+(milk|cream|butter|cheese|yogurt|yoghurt)\\b`, "gi"),
+      "__non_dairy_compound__",
     )
     .replace(
       /\b(?:queso[ \t]+crema|leche|crema|mantequilla|queso|yogur|yogurt)[ \t]+(?:vegano|vegana|vegetal)\b/gi,
-      "__non_animal_compound__",
+      EXPLICIT_PLANT_PRODUCT_MARKER,
     );
 }
 

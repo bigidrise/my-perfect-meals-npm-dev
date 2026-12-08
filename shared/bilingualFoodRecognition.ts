@@ -57,12 +57,15 @@ const FOOD_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "mayonnaise": ["mayonesa"],
   "almond": ["almonds", "almendra", "almendras"],
   "almonds": ["almond", "almendra", "almendras"],
-  "walnut": ["nuez"],
-  "walnuts": ["nueces"],
-  "cashew": ["anacardo", "anacardos", "marañon", "marañones", "maranon", "maranones"],
-  "pistachio": ["pistacho", "pistachos"],
+  "walnut": ["walnuts", "nuez", "nueces"],
+  "walnuts": ["walnut", "nuez", "nueces"],
+  "cashew": ["cashews", "anacardo", "anacardos", "marañon", "marañones", "maranon", "maranones"],
+  "cashews": ["cashew", "anacardo", "anacardos", "marañon", "marañones", "maranon", "maranones"],
+  "pistachio": ["pistachios", "pistacho", "pistachos"],
+  "pistachios": ["pistachio", "pistacho", "pistachos"],
   "hazelnut": ["avellana", "avellanas"],
-  "pecan": ["pacana", "pacanas", "pecana", "pecanas"],
+  "pecan": ["pecans", "pacana", "pacanas", "pecana", "pecanas"],
+  "pecans": ["pecan", "pacana", "pacanas", "pecana", "pecanas"],
   "pine nut": ["piñon", "piñones", "pinon", "pinones"],
   "chestnut": ["castaña", "castañas", "castana", "castanas"],
   "soy": ["soja", "soya"],
@@ -92,9 +95,16 @@ const FOOD_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "pork fat": ["grasa de cerdo", "grasa de puerco"],
   "bone broth": ["caldo de huesos"],
   "gelatin": ["gelatina"],
-  "oat": ["avena"],
+  apple: ["apples", "manzana", "manzanas"],
+  apples: ["apple", "manzana", "manzanas"],
+  manzana: ["apple", "apples", "manzanas"],
+  manzanas: ["apple", "apples", "manzana"],
+  "oat": ["oats", "avena"],
+  "oats": ["oat", "avena"],
   "coconut": ["coco"],
   "rice": ["arroz"],
+  "pea": ["peas", "guisante", "guisantes", "chicharo", "chicharos", "arveja", "arvejas"],
+  "peas": ["pea", "guisante", "guisantes", "chicharo", "chicharos", "arveja", "arvejas"],
   "hemp": ["cáñamo", "cañamo", "canamo"],
   "sunflower": ["girasol"],
   "pumpkin": ["calabaza"],
@@ -222,7 +232,12 @@ export function normalizeSpanishPlantCompounds(
     yogurt: "yogurt",
   };
 
-  return text.replace(pattern, (_, product, source) =>
+  return text
+    .replace(
+      /(?<![\p{L}\p{N}\p{M}_])mantequilla[ \t]+de[ \t]+manzanas?(?![\p{L}\p{N}\p{M}_])/gu,
+      "apple butter",
+    )
+    .replace(pattern, (_, product, source) =>
     `${SPANISH_PLANT_SOURCES[source]} ${products[product]}`
   );
 }

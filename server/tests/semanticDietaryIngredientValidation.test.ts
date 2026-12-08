@@ -290,3 +290,53 @@ describe("Bilingual plant qualifier safety boundaries", () => {
     }
   );
 });
+
+describe("Bilingual singular and plural plant-source enforcement", () => {
+  test.each([
+    "almond milk",
+    "leche de almendras",
+    "oat milk",
+    "leche de avena",
+    "walnut butter",
+    "mantequilla de nueces",
+    "cashew cheese",
+    "queso de anacardos",
+    "pistachio milk",
+    "leche de pistachos",
+    "pecan",
+    "pacana",
+    "pea",
+    "peas",
+  ])("rejects prohibited plant sources for carnivore diets: %s",
+    (ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, "carnivore");
+
+      expect(result.isValid).toBe(false);
+      expect(result.blockedIngredients).toContain(ingredient);
+    }
+  );
+
+  test.each([
+    "beef",
+    "carne de res",
+    "eggs",
+    "huevos",
+    "butter",
+    "mantequilla",
+    "dairy-free beef broth",
+    "dairy-free eggs",
+  ])("preserves existing carnivore compatibility: %s",
+    (ingredient) => {
+      const result = validateDietaryRestriction({
+        name: "Test meal",
+        ingredients: [{ name: ingredient }],
+      }, "carnivore");
+
+      expect(result.isValid).toBe(true);
+      expect(result.blockedIngredients).toHaveLength(0);
+    }
+  );
+});
