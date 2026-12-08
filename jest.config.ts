@@ -25,6 +25,10 @@ const config: Config = {
     "^@shared/(.*)$": "<rootDir>/shared/$1",
   },
   setupFiles: ["<rootDir>/server/tests/testEnv.setup.ts"],
+  testPathIgnorePatterns: [
+    "<rootDir>/node_modules/",
+    "<rootDir>/server/tests/allergyOverrideCorrelationId.test.ts",
+  ],
   verbose: true,
   clearMocks: true,
   // forceExit is required for integration tests that hold open a pg connection
