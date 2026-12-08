@@ -4923,7 +4923,7 @@
     "menuUnverified": "No se han confirmado el menú actual, la compatibilidad con tus requisitos alimentarios ni la ubicación dentro de la zona seleccionada. Consulta con el restaurante.",
     "menuOutdated": "Los datos del menú publicado están desactualizados o no tienen fecha. Confirma las opciones actuales y los detalles alimentarios con este establecimiento.",
     "searchUnavailable": "La búsqueda de restaurantes no está disponible temporalmente en {{location}}. No se pudieron consultar los restaurantes ni los menús correspondientes. Las ideas de comidas son sugerencias generales que puedes consultar con el personal.",
-    "menuCandidates": "Posibles opciones del menú publicado de la cadena: {{items}}. Aún deben confirmarse los ingredientes, la idoneidad clínica y la disponibilidad en este establecimiento.",
+    "menuCandidates": "Published chain-menu candidates: {{items}}. Ingredients, clinical suitability and availability at this outlet still need confirmation.",
     "menuNoConfirmedItems": "Se encontraron datos del menú publicado, pero no se pudo confirmar ninguna opción compatible con tus restricciones alimentarias guardadas. Pregunta por preparaciones adecuadas; no supongas que no existen.",
     "noMatches": "No se encontraron opciones confirmadas que coincidan con {{preferences}} en {{location}}. Esta no es una lista completa y no significa que no existan alimentos adecuados. Consulta con el personal sobre las opciones y los ingredientes.",
     "noMatchesWithAlternatives": "No se encontraron opciones confirmadas que coincidan con {{preferences}} en {{location}}. Puedes consultar estos otros establecimientos sin cambiar tus restricciones alimentarias. Esta no es una lista completa y no significa que no existan alimentos adecuados. Consulta con el personal sobre las opciones y los ingredientes.",
@@ -4932,6 +4932,6 @@
     "legacyListingsFound": "A continuación se muestran los establecimientos guardados anteriormente. No se han confirmado el tipo de cocina, la idoneidad alimentaria, los menús actuales ni el acceso dentro de la zona seleccionada. Consulta con el establecimiento.",
     "legacyNoMatches": "La búsqueda anterior no confirmó opciones que coincidieran con tus requisitos. Esto no significa que no existan alimentos adecuados. Consulta con el personal sobre las opciones y los ingredientes.",
     "legacyUnavailable": "No se pudo verificar la disponibilidad de restaurantes. Las ideas de comidas son sugerencias generales, no opciones confirmadas.",
-    "legacyMenuNotice": "La información guardada del menú requiere confirmación. Consulta con el restaurante sobre la disponibilidad actual, los ingredientes, la preparación y la idoneidad para tus requisitos alimentarios y clínicos."
+    "legacyMenuNotice": "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements."
   }
 }

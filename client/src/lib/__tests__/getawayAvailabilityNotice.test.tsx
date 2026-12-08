@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import React from "react";
 import i18n from "@/i18n";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import GetawayAvailabilityNotice from "@/components/away-from-home/GetawayAvailabilityNotice";
 import type { GetawayAvailability } from "@shared/getawayAvailability";
 
@@ -147,7 +147,9 @@ test("language switching preserves existing availability data", async () => {
   const englishNotice = i18n.t("getawayAvailability.menuUnverified");
   expect(screen.getByText(englishNotice)).toBeTruthy();
 
-  await i18n.changeLanguage("es");
+  await act(async () => {
+    await i18n.changeLanguage("es");
+  });
 
   rerender(
     <GetawayAvailabilityNotice availability={structuredAvailability} />
@@ -159,4 +161,52 @@ test("language switching preserves existing availability data", async () => {
 
   expect(screen.queryByText(englishNotice)).toBeNull();
   expect(JSON.stringify(structuredAvailability)).toBe(before);
+});
+
+
+test("Spanish preserves protected chain-menu wording pending clinical approval", async () => {
+  await i18n.changeLanguage("es");
+
+  const fixture: GetawayAvailability = {
+    ...structuredAvailability,
+    restaurants: [{
+      ...structuredAvailability.restaurants[0],
+      menuStatus: "published",
+      menuMessage: {
+        key: "getawayAvailability.menuCandidates",
+        params: { items: "Lentils" },
+      },
+    }],
+  };
+
+  const before = JSON.stringify(fixture);
+  render(<GetawayAvailabilityNotice availability={fixture} />);
+
+  expect(screen.getByText(
+    "Published chain-menu candidates: Lentils. Ingredients, clinical suitability and availability at this outlet still need confirmation."
+  )).toBeTruthy();
+
+  expect(screen.getByText(
+    "La ubicación y el menú necesitan confirmación."
+  )).toBeTruthy();
+
+  expect(JSON.stringify(fixture)).toBe(before);
+});
+
+test("Spanish preserves protected legacy menu wording pending clinical approval", async () => {
+  await i18n.changeLanguage("es");
+
+  const before = JSON.stringify(availability);
+  render(<GetawayAvailabilityNotice availability={availability} />);
+
+  expect(screen.getByText(
+    "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements."
+  )).toBeTruthy();
+
+  expect(screen.getByText("Fixture Dining")).toBeTruthy();
+  expect(screen.getByText(
+    "La ubicación y el menú necesitan confirmación."
+  )).toBeTruthy();
+
+  expect(JSON.stringify(availability)).toBe(before);
 });

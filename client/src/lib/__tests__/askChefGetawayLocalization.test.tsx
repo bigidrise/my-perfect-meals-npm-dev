@@ -105,7 +105,7 @@ describe.each(["en", "es"])("%s actual component copy with offline dependencies"
     expect(screen.getByText(language === "es" ? "La ubicación y el menú necesitan confirmación." : "Location and menu need confirmation.")).toBeVisible();
     expect(screen.getByText("VENUE_IDENTITY")).toBeVisible();
     expect(screen.getByText(language === "es"
-      ? "La información guardada del menú requiere confirmación. Consulta con el restaurante sobre la disponibilidad actual, los ingredientes, la preparación y la idoneidad para tus requisitos alimentarios y clínicos."
+      ? "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements."
       : "MENU_EVIDENCE")).toBeVisible();
 
     expect(screen.getByText(language === "es"

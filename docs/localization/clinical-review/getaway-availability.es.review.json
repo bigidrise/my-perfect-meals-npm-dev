@@ -1,0 +1,37 @@
+{
+  "_meta": {
+    "locale": "es",
+    "status": "pending",
+    "founderWordingReview": {
+      "decision": "pending",
+      "scope": "Founder wording review only. Not qualified clinical approval or authorization to activate."
+    },
+    "description": "Supplemental Getaways availability translation candidates. Existing clinical registry and approval decisions remain unchanged."
+  },
+  "entries": [
+    {
+      "key": "getawayAvailability.menuCandidates",
+      "file": "client/src/components/away-from-home/GetawayAvailabilityNotice.tsx",
+      "sourceText": "Published chain-menu candidates: {{items}}. Ingredients, clinical suitability and availability at this outlet still need confirmation.",
+      "proposedTranslation": "Posibles opciones del menú publicado de la cadena: {{items}}. Aún deben confirmarse los ingredientes, la idoneidad clínica y la disponibilidad en este establecimiento.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve menu evidence, interpolation, dietary restrictions and clinical safeguards. Qualified review required before Spanish runtime activation."
+    },
+    {
+      "key": "getawayAvailability.legacyMenuNotice",
+      "file": "client/src/components/away-from-home/GetawayAvailabilityNotice.tsx",
+      "sourceText": "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements.",
+      "proposedTranslation": "La información guardada del menú requiere confirmación. Consulta con el restaurante sobre la disponibilidad actual, los ingredientes, la preparación y la idoneidad para tus requisitos alimentarios y clínicos.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve menu evidence, interpolation, dietary restrictions and clinical safeguards. Qualified review required before Spanish runtime activation."
+    }
+  ]
+}
