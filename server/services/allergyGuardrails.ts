@@ -945,8 +945,12 @@ export function violatesDietaryConstraints(
   const lower = foodMeaningDietaryText(text, diet).toLowerCase();
   const recognitionText = normalizeSpanishPlantCompounds(lower);
 
-  const recognitionMilkMasked = maskPlantMilks(recognitionText);
-  const recognitionButterMasked = maskNutButters(recognitionText);
+  const recognitionDairyMasked =
+    maskNonAnimalDietaryCompounds(recognitionText);
+  const dairyConceptTerms = new Set([
+    "milk", "butter", "cream", "cheese",
+    "yogurt", "yoghurt", "cream cheese",
+  ]);
 
   const reasons: string[] = [];
 
@@ -960,9 +964,9 @@ export function violatesDietaryConstraints(
     if (!term) continue;
 
     const bilingualTextToScan =
-      term === "milk" ? recognitionMilkMasked :
-      term === "butter" ? recognitionButterMasked :
-      recognitionText;
+      dairyConceptTerms.has(term)
+        ? recognitionDairyMasked
+        : recognitionText;
 
     const matched = expandFoodRecognitionTerms([term]).some(
       alias =>

@@ -18,11 +18,29 @@ const env = {
 let activeChild = null;
 let interrupted = null;
 
+const COMMAND_TIMEOUT_MS = 300_000;
+const TERMINATION_GRACE_MS = 5_000;
+let terminationTimer = null;
+
+function terminateChild(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+
+  child.kill("SIGTERM");
+
+  if (!terminationTimer) {
+    terminationTimer = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGKILL");
+      }
+    }, TERMINATION_GRACE_MS);
+  }
+}
+
 function handleSignal(signal) {
   if (interrupted) return;
   interrupted = signal;
   console.error(`Received ${signal}; stopping isolated test execution.`);
-  if (activeChild) activeChild.kill("SIGTERM");
+  terminateChild(activeChild);
 }
 
 process.on("SIGINT", () => handleSignal("SIGINT"));
@@ -41,6 +59,19 @@ const run = async (cmd, args, extra = {}, capture = false) => {
 
     activeChild = child;
     let output = "";
+    let timedOut = false;
+
+    const commandTimer = setTimeout(() => {
+      timedOut = true;
+      console.error(`${cmd} exceeded its execution timeout.`);
+      terminateChild(child);
+    }, COMMAND_TIMEOUT_MS);
+
+    function clearTimers() {
+      clearTimeout(commandTimer);
+      clearTimeout(terminationTimer);
+      terminationTimer = null;
+    }
 
     if (capture) {
       child.stdout.setEncoding("utf8");
@@ -48,14 +79,16 @@ const run = async (cmd, args, extra = {}, capture = false) => {
     }
 
     child.once("error", error => {
+      clearTimers();
       activeChild = null;
       reject(error);
     });
 
     child.once("close", (code, signal) => {
+      clearTimers();
       activeChild = null;
 
-      if (interrupted || code !== 0) {
+      if (interrupted || timedOut || code !== 0) {
         reject(new Error(
           `${cmd} failed or interrupted (${code ?? signal})`
         ));
@@ -147,7 +180,7 @@ try {
 
   await run("./node_modules/.bin/drizzle-kit", [
     "push",
-    "--config=drizzle.config.ts",
+    "--config=drizzle.allergy-isolated.config.ts",
   ], testEnv);
 
   await run("./node_modules/.bin/jest", [
@@ -167,12 +200,22 @@ try {
       "-D", directory,
       "-m", "fast",
       "-w", "stop",
-    ], { env, stdio: "inherit" });
+    ], {
+      env,
+      stdio: "inherit",
+      timeout: 70_000,
+      killSignal: "SIGKILL",
+    });
 
     const status = spawnSync("pg_ctl", [
       "-D", directory,
       "status",
-    ], { env, stdio: "inherit" });
+    ], {
+      env,
+      stdio: "inherit",
+      timeout: 70_000,
+      killSignal: "SIGKILL",
+    });
 
     stopped = !status.error && status.status === 3;
   }
