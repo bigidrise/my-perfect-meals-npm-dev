@@ -1,8 +1,13 @@
 /** @jest-environment jsdom */
 import React from "react";
+import i18n from "@/i18n";
 import { cleanup, render, screen } from "@testing-library/react";
 import GetawayAvailabilityNotice from "@/components/away-from-home/GetawayAvailabilityNotice";
 import type { GetawayAvailability } from "@shared/getawayAvailability";
+
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
+});
 
 afterEach(cleanup);
 
@@ -23,7 +28,7 @@ test("lists restaurant evidence and saved preferences without certifying termina
   expect(screen.getByRole("region", { name: "Possible dining listings" })).toBeTruthy();
   expect(screen.getByText("Fixture Dining")).toBeTruthy();
   expect(screen.getByText(availability.restaurants[0].address)).toBeTruthy();
-  expect(screen.getByText(/Preferences considered: Korean · vegan/)).toBeTruthy();
+  expect(screen.getByText(/Preferences considered: Korean · Vegan/)).toBeTruthy();
   expect(screen.getByText("Location and menu need confirmation.")).toBeTruthy();
   expect(screen.getByText(availability.restaurants[0].menuNote)).toBeTruthy();
 });
@@ -37,3 +42,121 @@ test.each(["unavailable", "no_matches_found", "location_required"] as const)(
     expect(screen.queryByText("Fixture Dining")).toBeNull();
   },
 );
+
+
+const structuredAvailability: GetawayAvailability = {
+  ...availability,
+  preferences: {
+    cuisine: "american",
+    diets: ["low_carb", "vegan"],
+  },
+  summaryMessage: {
+    key: "getawayAvailability.listingsFound",
+    params: { location: "LAX Terminal 6" },
+  },
+  restaurants: [{
+    ...availability.restaurants[0],
+    menuMessage: {
+      key: "getawayAvailability.menuUnverified",
+    },
+  }],
+};
+
+test.each(["en", "es"])(
+  "%s renders structured availability and dietary labels",
+  async language => {
+    await i18n.changeLanguage(language);
+
+    const before = JSON.stringify(structuredAvailability);
+    render(
+      <GetawayAvailabilityNotice availability={structuredAvailability} />
+    );
+
+    const preferences = [
+      i18n.t("restaurant.cuisineLabels.american"),
+      i18n.t("editProfile.dietOptions.low_carb"),
+      i18n.t("editProfile.dietOptions.vegan"),
+    ].join(" · ");
+
+    expect(screen.getByText(i18n.t(
+      "getawayAvailability.listingsFound",
+      { location: "LAX Terminal 6", preferences }
+    ))).toBeTruthy();
+
+    expect(screen.getByText(i18n.t(
+      "getawayAvailability.menuUnverified"
+    ))).toBeTruthy();
+
+    expect(screen.getByText("Fixture Dining")).toBeTruthy();
+    expect(screen.getByText(
+      structuredAvailability.restaurants[0].address
+    )).toBeTruthy();
+
+    expect(screen.queryByText(
+      structuredAvailability.summary
+    )).toBeNull();
+
+    expect(JSON.stringify(structuredAvailability)).toBe(before);
+  }
+);
+
+test("Spanish safely handles missing translation parameters", async () => {
+  await i18n.changeLanguage("es");
+
+  render(<GetawayAvailabilityNotice availability={{
+    ...structuredAvailability,
+    summaryMessage: {
+      key: "getawayAvailability.listingsFound",
+      params: {},
+    },
+  }} />);
+
+  expect(screen.getByText(i18n.t(
+    "getawayAvailability.legacyListingsFound"
+  ))).toBeTruthy();
+
+  expect(screen.queryByText(structuredAvailability.summary)).toBeNull();
+});
+
+test("unsupported translation identifiers use localized fallback", async () => {
+  await i18n.changeLanguage("es");
+
+  render(<GetawayAvailabilityNotice availability={{
+    ...structuredAvailability,
+    summaryMessage: {
+      key: "getawayAvailability.unsupportedFixture",
+    },
+  }} />);
+
+  expect(screen.getByText(i18n.t(
+    "getawayAvailability.legacyListingsFound"
+  ))).toBeTruthy();
+
+  expect(screen.queryByText(
+    "getawayAvailability.unsupportedFixture"
+  )).toBeNull();
+});
+
+test("language switching preserves existing availability data", async () => {
+  const before = JSON.stringify(structuredAvailability);
+
+  const { rerender } = render(
+    <GetawayAvailabilityNotice availability={structuredAvailability} />
+  );
+
+  const englishNotice = i18n.t("getawayAvailability.menuUnverified");
+  expect(screen.getByText(englishNotice)).toBeTruthy();
+
+  await i18n.changeLanguage("es");
+
+  rerender(
+    <GetawayAvailabilityNotice availability={structuredAvailability} />
+  );
+
+  expect(screen.getByText(i18n.t(
+    "getawayAvailability.menuUnverified"
+  ))).toBeTruthy();
+
+  expect(screen.queryByText(englishNotice)).toBeNull();
+  expect(JSON.stringify(structuredAvailability)).toBe(before);
+});

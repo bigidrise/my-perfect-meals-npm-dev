@@ -810,6 +810,7 @@
       "italian": "Italian",
       "indian": "Indian",
       "chinese": "Chinese",
+      "chinese-american": "Chinese-American",
       "japanese": "Japanese",
       "mediterranean": "Mediterranean",
       "thai": "Thai",
@@ -4639,5 +4640,22 @@
       "macros": "Help adjusting meals and macros",
       "support": "Support when real life gets complicated"
     }
+  },
+  "getawayAvailability": {
+    "locationRequired": "Select a specific destination before looking for dining options.",
+    "listingsUnavailable": "Restaurant listings could not be checked at {{location}}. Any meal ideas are general suggestions, not confirmed offerings.",
+    "menuUnverified": "Current menu, dietary suitability and presence inside your selected area are not confirmed. Ask the restaurant.",
+    "menuOutdated": "Published menu data is outdated or undated. Confirm current items and dietary details with this location.",
+    "searchUnavailable": "Restaurant search is temporarily unavailable at {{location}}. I couldn't check matching restaurants or menus. Any meal ideas are general suggestions to discuss with staff.",
+    "menuCandidates": "Published chain-menu candidates: {{items}}. Ingredients, clinical suitability and availability at this outlet still need confirmation.",
+    "menuNoConfirmedItems": "Published menu data was found, but no item could be confirmed against your saved dietary restrictions. Ask about suitable preparations; don't assume none exist.",
+    "noMatches": "I couldn't find confirmed dining options matching {{preferences}} at {{location}}. This is not a complete inventory; it does not mean no suitable food exists. Ask venue staff about options and ingredients.",
+    "noMatchesWithAlternatives": "I couldn't find confirmed dining options matching {{preferences}} at {{location}}. These other dining listings may be worth checking without changing your dietary restrictions. This is not a complete inventory; it does not mean no suitable food exists. Ask venue staff about options and ingredients.",
+    "listingsFound": "Found possible dining listings for {{preferences}} at {{location}}. Search matches are not proof of the requested cuisine, dietary suitability, or access within your terminal or area. Menu evidence is shown for each restaurant.",
+    "defaultPreferences": "your search",
+    "legacyListingsFound": "Previously saved dining listings are shown below. Cuisine, dietary suitability, current menus and access within your selected area are not confirmed. Check with the venue.",
+    "legacyNoMatches": "The previous search did not confirm matching dining options. This does not mean no suitable food exists. Ask venue staff about options and ingredients.",
+    "legacyUnavailable": "Restaurant availability could not be verified. Any meal ideas are general suggestions, not confirmed offerings.",
+    "legacyMenuNotice": "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements."
   }
 }

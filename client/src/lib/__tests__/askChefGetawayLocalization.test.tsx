@@ -104,7 +104,18 @@ describe.each(["en", "es"])("%s actual component copy with offline dependencies"
     expect(screen.getByRole("region", { name: language === "es" ? "Posibles establecimientos para comer" : "Possible dining listings" })).toBeVisible();
     expect(screen.getByText(language === "es" ? "La ubicación y el menú necesitan confirmación." : "Location and menu need confirmation.")).toBeVisible();
     expect(screen.getByText("VENUE_IDENTITY")).toBeVisible();
-    expect(screen.getByText("MENU_EVIDENCE")).toBeVisible();
+    expect(screen.getByText(language === "es"
+      ? "La información guardada del menú requiere confirmación. Consulta con el restaurante sobre la disponibilidad actual, los ingredientes, la preparación y la idoneidad para tus requisitos alimentarios y clínicos."
+      : "MENU_EVIDENCE")).toBeVisible();
+
+    expect(screen.getByText(language === "es"
+      ? "No se pudo verificar la disponibilidad de restaurantes. Las ideas de comidas son sugerencias generales, no opciones confirmadas."
+      : "UNCHANGED_EVIDENCE")).toBeVisible();
+
+    if (language === "es") {
+      expect(screen.queryByText("MENU_EVIDENCE")).toBeNull();
+      expect(screen.queryByText("UNCHANGED_EVIDENCE")).toBeNull();
+    }
     expect(JSON.stringify(availability)).toBe(before);
     render(<GetawayVenueMeals destination={{ destinationName: "VENUE_IDENTITY", venueId: "CANONICAL-ID" }} />);
     expect(screen.getByRole("button", { name: language === "es" ? "Recomendar comidas para este lugar" : "Recommend meals for this venue" })).toBeDisabled();
