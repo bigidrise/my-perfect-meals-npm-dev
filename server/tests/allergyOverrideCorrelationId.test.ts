@@ -11,16 +11,16 @@
  *   logSafetyOverride, commitOverrideToken) runs against the REAL database —
  *   nothing in that chain is mocked.
  * - A real test user with a peanut allergy and a known Safety PIN is seeded
- *   before the suite and torn down after.
+ *   before each test and torn down after each test.
  * - verifyPinAndIssueOverrideToken is called to produce a live override token,
  *   exactly as the client would do before submitting the generation request.
- * - Middleware injects req.id = TEST_CORRELATION_ID and req.authUser so the
+ * - Middleware injects a unique request correlation ID and req.authUser so the
  *   routes can read the correlation ID they must thread into the audit call.
  * - Only the generation-side dependencies (OpenAI, protocol envelope, GLP-1,
  *   ACE, image generator, etc.) are mocked — they are irrelevant to the
  *   audit-row assertion and would add network latency / require API keys.
  * - After each route call the test queries safety_override_audit_logs directly
- *   and asserts correlation_id === TEST_CORRELATION_ID.
+ *   and asserts correlation_id matches the individual request ID.
  *
  * Run: npx jest server/tests/allergyOverrideCorrelationId.test.ts --runInBand
  */
@@ -115,7 +115,11 @@ jest.mock("../services/nutritionContext/getActiveNutritionContext", () => ({
 }));
 
 jest.mock("../services/humanFoodContext/requestScope", () => ({
-  createHumanFoodRequestScope: jest.fn((input: any) => ({
+  createHumanFoodRequestScope: jest.fn((input: any) => {
+    if (typeof input.correlationId !== "string" || !input.correlationId.trim()) {
+      throw new Error("Missing request correlation ID in audit test");
+    }
+    return {
     executionState: { rejectedCandidateSignatures: [] },
     completeAuthorization: jest.fn().mockResolvedValue(undefined),
     releaseAuthorization: jest.fn().mockResolvedValue(undefined),
@@ -126,7 +130,7 @@ jest.mock("../services/humanFoodContext/requestScope", () => ({
       actorUserId: input.actorUserId,
       subjectUserId: input.subjectUserId,
       generationChainId: "audit-fixture-chain",
-      correlationId: input.correlationId ?? TEST_CORRELATION_ID,
+      correlationId: input.correlationId,
       resolvedAt: "2026-01-01T00:00:00.000Z",
       expiresAt: "2026-01-01T00:05:00.000Z",
       diet: {
@@ -162,7 +166,8 @@ jest.mock("../services/humanFoodContext/requestScope", () => ({
       blockedReasons: [],
       internalFingerprint: "audit-fixture-context",
     }),
-  })),
+    };
+  }),
 }));
 
 jest.mock("../services/glp1/resolveGLP1GlobalContext", () => ({
@@ -251,6 +256,51 @@ jest.mock("../services/guardrails", () => ({
 // OpenAI — preserve the identity and physical form requested by each route.
 function mockMealForPrompt(prompt: string) {
   const normalized = prompt.toLowerCase();
+
+  // Test-only culinary decomposition response.
+  // Preserve the real dish adaptation and conflict resolution services.
+  if (
+    normalized.includes("you are a culinary analyst") &&
+    normalized.includes("definingcomponents") &&
+    normalized.includes("adaptablecomponents")
+  ) {
+    const requestedDish = normalized.match(/for the dish "([^"]+)"/)?.[1];
+
+    if (!requestedDish) {
+      throw new Error("Missing requested dish in decomposition fixture");
+    }
+
+    const isPie = requestedDish.includes("pie");
+    const isCake = requestedDish.includes("cake");
+    const isMilkshake = requestedDish.includes("milkshake");
+
+    const decomposition = isPie
+      ? {
+          definingComponents: ["peanut butter", "pie crust", "set filling"],
+          adaptableComponents: ["sweetener", "crust ingredients", "filling ingredients"],
+          dishForm: "sliceable pie with crust and set filling",
+        }
+      : isCake
+        ? {
+            definingComponents: ["peanut butter", "cake batter", "baked crumb"],
+            adaptableComponents: ["sweetener", "flour", "added fat"],
+            dishForm: "sliceable baked cake",
+          }
+        : isMilkshake
+          ? {
+              definingComponents: ["peanut butter", "creamy base", "blended texture"],
+              adaptableComponents: ["milk base", "sweetener", "flavoring"],
+              dishForm: "thick blended milkshake",
+            }
+          : {
+              definingComponents: ["peanut butter", "blended base", "smooth texture"],
+              adaptableComponents: ["fruit", "liquid base", "sweetener"],
+              dishForm: "blended smoothie",
+            };
+
+    return JSON.stringify(decomposition);
+  }
+
   const isCake = normalized.includes("peanut butter cake");
   const isPie = normalized.includes("peanut butter pie");
   const isMilkshake = normalized.includes("peanut butter milkshake");
@@ -326,7 +376,7 @@ jest.mock("openai", () => {
 import { randomUUID } from "crypto";
 import request from "supertest";
 import express, { Request, Response, NextFunction } from "express";
-import { eq, desc } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { db } from "../db";
 import { users, safetyOverrideAuditLogs } from "../../shared/schema";
 import {
@@ -336,15 +386,15 @@ import {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const TEST_CORRELATION_ID = "corr-test-dessert-beverage-audit-01";
 const TEST_PIN = "4219";
 
 // ── DB test user fixtures ─────────────────────────────────────────────────────
 
 let testUserId: string;
+let dessertRouter: express.Router;
+let beverageRouter: express.Router;
 
-async function seedTestUser(): Promise<string> {
-  const uid = randomUUID();
+async function seedTestUser(uid: string): Promise<void> {
   await db.insert(users).values({
     id: uid,
     username: `test-allergy-override-${uid.slice(0, 8)}`,
@@ -354,7 +404,6 @@ async function seedTestUser(): Promise<string> {
     allergies: ["peanut"],
   });
   await setUserPin(uid, TEST_PIN);
-  return uid;
 }
 
 async function teardownTestUser(uid: string): Promise<void> {
@@ -370,48 +419,49 @@ async function teardownTestUser(uid: string): Promise<void> {
  * Injects req.id (the correlation ID) and req.__testUserId so the auth
  * middleware shim can set req.authUser.id to the correct test user.
  */
-function makeCorrelationMiddleware(userId: string) {
+function makeCorrelationMiddleware(userId: string, correlationId: string) {
   return (req: any, _res: any, next: any) => {
-    req.id = TEST_CORRELATION_ID;
+    req.id = correlationId;
     req.__testUserId = userId;
     req.authUser = { id: userId, planLookupKey: "mpm_ultimate" };
     next();
   };
 }
 
-async function buildDessertApp(userId: string) {
+async function buildDessertApp(userId: string, correlationId: string) {
   const app = express();
   app.use(express.json());
-  app.use(makeCorrelationMiddleware(userId));
-  const router = (await import("../routes/dessert-creator")).default;
-  app.use("/api/dessert-creator", router);
+  app.use(makeCorrelationMiddleware(userId, correlationId));
+  app.use("/api/dessert-creator", dessertRouter);
   app.use((_err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (!res.headersSent) res.status(500).json({ error: "internal" });
   });
   return app;
 }
 
-async function buildBeverageApp(userId: string) {
+async function buildBeverageApp(userId: string, correlationId: string) {
   const app = express();
   app.use(express.json());
-  app.use(makeCorrelationMiddleware(userId));
-  const router = (await import("../routes/beverage-creator")).default;
-  app.use("/api/beverage-creator", router);
+  app.use(makeCorrelationMiddleware(userId, correlationId));
+  app.use("/api/beverage-creator", beverageRouter);
   app.use((_err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (!res.headersSent) res.status(500).json({ error: "internal" });
   });
   return app;
 }
 
-// ── Helper: fetch the most-recent audit row for a user ────────────────────────
+// ── Helper: fetch the exact audit row for a request ────────────────────────
 
-async function getLatestAuditRow(userId: string) {
+async function getRequestAuditRow(userId: string, correlationId: string) {
   const rows = await db
     .select()
     .from(safetyOverrideAuditLogs)
-    .where(eq(safetyOverrideAuditLogs.userId, userId))
-    .orderBy(desc(safetyOverrideAuditLogs.createdAt))
-    .limit(1);
+    .where(and(
+      eq(safetyOverrideAuditLogs.userId, userId),
+      eq(safetyOverrideAuditLogs.correlationId, correlationId),
+    ));
+
+  expect(rows).toHaveLength(1);
   return rows[0] ?? null;
 }
 
@@ -419,11 +469,20 @@ async function getLatestAuditRow(userId: string) {
 
 describe("Allergy override audit — correlationId end-to-end (real DB)", () => {
   beforeAll(async () => {
-    testUserId = await seedTestUser();
+    dessertRouter = (await import("../routes/dessert-creator")).default;
+    beverageRouter = (await import("../routes/beverage-creator")).default;
+  }, 60000);
+
+  beforeEach(async () => {
+    testUserId = randomUUID();
+    await seedTestUser(testUserId);
   });
 
-  afterAll(async () => {
-    await teardownTestUser(testUserId);
+  afterEach(async () => {
+    if (testUserId) {
+      await teardownTestUser(testUserId);
+      testUserId = "";
+    }
   });
 
   // ── dessert-creator ─────────────────────────────────────────────────────────
@@ -440,7 +499,8 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       expect(tokenResult.success).toBe(true);
       const overrideToken = tokenResult.overrideToken!;
 
-      const app = await buildDessertApp(testUserId);
+      const correlationId = randomUUID();
+      const app = await buildDessertApp(testUserId, correlationId);
 
       const res = await request(app)
         .post("/api/dessert-creator")
@@ -458,9 +518,9 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       expect(res.status).toBe(200);
 
       // Query the real DB for the audit row
-      const auditRow = await getLatestAuditRow(testUserId);
+      const auditRow = await getRequestAuditRow(testUserId, correlationId);
       expect(auditRow).not.toBeNull();
-      expect(auditRow!.correlationId).toBe(TEST_CORRELATION_ID);
+      expect(auditRow!.correlationId).toBe(correlationId);
       expect(auditRow!.builderId).toBe("dessert-creator");
       expect(auditRow!.allergenTriggered).toBe("peanut");
     });
@@ -479,7 +539,8 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       expect(tokenResult.success).toBe(true);
       const overrideToken = tokenResult.overrideToken!;
 
-      const app = await buildBeverageApp(testUserId);
+      const correlationId = randomUUID();
+      const app = await buildBeverageApp(testUserId, correlationId);
 
       const res = await request(app)
         .post("/api/beverage-creator")
@@ -494,9 +555,9 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
 
       expect(res.status).toBe(200);
 
-      const auditRow = await getLatestAuditRow(testUserId);
+      const auditRow = await getRequestAuditRow(testUserId, correlationId);
       expect(auditRow).not.toBeNull();
-      expect(auditRow!.correlationId).toBe(TEST_CORRELATION_ID);
+      expect(auditRow!.correlationId).toBe(correlationId);
       expect(auditRow!.builderId).toBe("beverage-creator");
       expect(auditRow!.allergenTriggered).toBe("peanut");
     });
@@ -514,8 +575,9 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       );
       expect(tokenResult.success).toBe(true);
 
-      const app = await buildDessertApp(testUserId);
-      await request(app)
+      const correlationId = randomUUID();
+      const app = await buildDessertApp(testUserId, correlationId);
+      const res = await request(app)
         .post("/api/dessert-creator")
         .send({
           userId: testUserId,
@@ -527,11 +589,14 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
           overrideToken: tokenResult.overrideToken,
         });
 
-      const auditRow = await getLatestAuditRow(testUserId);
+      expect(res.status).toBe(200);
+
+      const auditRow = await getRequestAuditRow(testUserId, correlationId);
       expect(auditRow).not.toBeNull();
       expect(typeof auditRow!.correlationId).toBe("string");
-      expect(auditRow!.correlationId).not.toBeNull();
-      expect(auditRow!.correlationId).not.toBe("");
+      expect(auditRow!.correlationId).toBe(correlationId);
+      expect(auditRow!.builderId).toBe("dessert-creator");
+      expect(auditRow!.allergenTriggered).toBe("peanut");
     });
 
     it("beverage-creator audit row has a string correlationId, not null or undefined", async () => {
@@ -543,8 +608,9 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
       );
       expect(tokenResult.success).toBe(true);
 
-      const app = await buildBeverageApp(testUserId);
-      await request(app)
+      const correlationId = randomUUID();
+      const app = await buildBeverageApp(testUserId, correlationId);
+      const res = await request(app)
         .post("/api/beverage-creator")
         .send({
           beverageCategory: "milkshake",
@@ -555,11 +621,14 @@ describe("Allergy override audit — correlationId end-to-end (real DB)", () => 
           overrideToken: tokenResult.overrideToken,
         });
 
-      const auditRow = await getLatestAuditRow(testUserId);
+      expect(res.status).toBe(200);
+
+      const auditRow = await getRequestAuditRow(testUserId, correlationId);
       expect(auditRow).not.toBeNull();
       expect(typeof auditRow!.correlationId).toBe("string");
-      expect(auditRow!.correlationId).not.toBeNull();
-      expect(auditRow!.correlationId).not.toBe("");
+      expect(auditRow!.correlationId).toBe(correlationId);
+      expect(auditRow!.builderId).toBe("beverage-creator");
+      expect(auditRow!.allergenTriggered).toBe("peanut");
     });
   });
 });
