@@ -4,13 +4,11 @@
 import { type User } from "@shared/schema";
 import type { DailyNutritionState } from "../../shared/dailyNutritionPrescription";
 import OpenAI from 'openai';
-import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
+import { getRestaurantLanguageInstruction } from "../utils/languageInstruction";
 import { bindRestaurantServing, currentRestaurantServing, RESTAURANT_SERVING_INSTRUCTIONS, servingSafetyText, type RestaurantServing } from "../../shared/restaurantServing";
 import { z } from "zod";
 import { requiresVerifiedIngredientEvidence } from "./foodCompositionEvidence";
 import { generateMealImageUnified } from './mealImageGenerator';
-import { generateRestaurantMeals as generateFallbackMeals } from './restaurantMealGenerator';
-import { enforceCarbs } from '../utils/carbClassifier';
 import { buildDietPromptBlock, violatesDietaryConstraints, getPrimaryDiet } from './allergyGuardrails';
 import { loadUserProtocolEnvelope, enforceBeforeGenerate, buildGuestEnvelope, scanGeneratedOutput, UserProtocolEnvelope } from './protocolEnvelope';
 import { resolveAICarbsStrict } from './guardrails/macroTruthContract';
@@ -29,30 +27,6 @@ function getOpenAI(): OpenAI {
   }
   return _openai;
 }
-
-// ─── Duplicate detection helpers ────────────────────────────────────────────
-// Expanded keyword groups — catches pasta by many names, tacos by all variants, etc.
-const FORMAT_GROUPS: Record<string, string[]> = {
-  pasta:     ["pasta", "spaghetti", "fettuccine", "penne", "ravioli", "lasagna", "linguine", "rigatoni", "tagliatelle", "gnocchi", "noodle", "orzo", "carbonara", "alfredo"],
-  taco:      ["taco", "burrito", "quesadilla", "enchilada", "fajita"],
-  bowl:      ["bowl", "rice bowl", "grain bowl"],
-  pizza:     ["pizza", "flatbread"],
-  salad:     ["salad"],
-  risotto:   ["risotto"],
-  wrap:      ["wrap"],
-  sandwich:  ["sandwich", "panini", "sub", "hoagie"],
-  stirfry:   ["stir fry", "stir-fry", "stir fried"],
-  soup:      ["soup", "chowder", "bisque", "stew", "broth"],
-};
-
-function detectFormatGroup(mealName: string): string | null {
-  const normalized = mealName.toLowerCase();
-  for (const [group, keywords] of Object.entries(FORMAT_GROUPS)) {
-    if (keywords.some(kw => normalized.includes(kw))) return group;
-  }
-  return null;
-}
-// ────────────────────────────────────────────────────────────────────────────
 
 interface RestaurantMealRequest {
   cuisineContext?: RestaurantCuisineContext;
@@ -365,17 +339,15 @@ UNIVERSAL RULE FOR ALL MEDICAL CONDITIONS:
 export async function generateRestaurantMealsAI(request: RestaurantMealRequest): Promise<RestaurantMeal[]> {
   const { restaurantName, cuisine, user, cravingContext, skipImages, protocolBlock, protocolEnvelope, builderBlock } = request;
   const development = process.env.NODE_ENV === "development";
-  // Preserve the unreleased Production behavior. Development failures must never
-  // turn rejected food into the legacy generator's unvalidated fixed meals.
+  // Never replace failed or rejected recommendations with unvalidated fixed meals.
   const unavailable = () => {
-    if (!development) return generateFallbackMeals(request);
-    console.warn("[RestaurantRecommendations] unavailable; legacy fallback disabled in Development");
+    console.warn("[RestaurantRecommendations] unavailable; legacy fallback disabled");
     return Promise.resolve([]);
   };
-  if (development && (
+  if (
     !protocolEnvelope || protocolEnvelope.userId === "guest" ||
-    (protocolEnvelope && requiresVerifiedIngredientEvidence(protocolEnvelope))
-  )) return [];
+    requiresVerifiedIngredientEvidence(protocolEnvelope)
+  ) return [];
   const userConditions: string[] = [
     ...(user?.healthConditions || []),
     // Alpha-gal is stored as a dedicated profile object, not in healthConditions.
@@ -533,13 +505,13 @@ CUISINE VARIETY RULES:
 - Fast food: all 3 items must sound like real fast food menu items (burger, sandwich, nuggets, etc.) — not generic bowls.
 - All other cuisines: ensure the 3 meals cover clearly different meal structures and preparation styles — never repeat the same base format.
 
-${cuisineContext ? "Generate up to 3 cuisine-appropriate suggestions to discuss with the restaurant. Availability is unverified; never state that a person can order these today." : "Generate 3 specific meal recommendations that a person could walk into this restaurant and order TODAY."} Each meal should:
+Generate up to 3 cuisine-appropriate suggestions to discuss with the restaurant. Availability is unverified; never state that a person can order these today. Each meal should:
 1. Have a realistic name matching this restaurant type's menu language (see RESTAURANT REALISM RULES above)
 2. Be a healthier choice (grilled, baked, or steamed options preferred)
 3. Include approximate macro estimates (calories, protein, carbs, fat); these are not verified menu nutrition or proof of clinical compliance
 4. Include structured ordering instructions (howToOrder)
 5. List the main ingredients
-${development ? RESTAURANT_SERVING_INSTRUCTIONS : ""}
+${RESTAURANT_SERVING_INSTRUCTIONS}
 6. Be anchored to a real-world recognizable item (menuAnchorItem)
 
 Request ID: ${varietyTimestamp}
@@ -564,11 +536,10 @@ Return ONLY a JSON object with this exact structure (the meals array MUST be wra
     "reason": "How this meal supports the user's energy, satiety, and macro goals",
     "modifications": "Brief summary of key ordering modifications",
     "ingredients": ["ingredient1", "ingredient2", "ingredient3"],
-    ${development ? `"buffetItems": [{"food": "each actual plate component", "portion": "suggested quantity with practical unit and cooked/raw basis", "note": "preparation guidance"}],
+    "buffetItems": [{"food": "each actual plate component", "portion": "suggested quantity with practical unit and cooked/raw basis", "note": "preparation guidance"}],
     "portionGuidance": "Guidance for this entire suggested plate, matching the nutrition estimates",
     "portionStatus": "complete",
     "portionReason": "",
-    ` : ""}
     "menuAnchorItem": "The recognizable real-world menu item this is based on",
     "howToOrder": {
       "askFor": "Exact item name to say at the counter or to the server",
@@ -580,7 +551,7 @@ Return ONLY a JSON object with this exact structure (the meals array MUST be wra
   ]
 }
 
-Make the meals sound like something you would genuinely see on the menu at ${restaurantName}. A person should be able to walk in and order this out loud.`, {
+Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Provide practical wording to ask restaurant staff about these suggestions without claiming that the dishes are on the current menu or available to order.`, {
       purposes: wholeFoodPurposes,
       recommendationSurface: "restaurant_ai_fallback",
     });
@@ -591,18 +562,7 @@ Make the meals sound like something you would genuinely see on the menu at ${res
         {
           role: "system",
           content: (() => {
-            const langNames: Record<string, string> = {
-              es: "Spanish", fr: "French", de: "German", it: "Italian", pt: "Portuguese",
-              zh: "Chinese (Simplified)", ja: "Japanese", ko: "Korean", ar: "Arabic",
-              hi: "Hindi", ru: "Russian", vi: "Vietnamese", tl: "Filipino (Tagalog)",
-            };
-            const rawLang = (request.user as any)?.preferredLanguage || "auto";
-            const baseLang = resolveRequestLanguagePreference(rawLang);
-            const langInstr = baseLang !== "en" && langNames[baseLang]
-              ? cuisineContext
-                ? ` LANGUAGE REQUIREMENT: Generate human-readable content in ${langNames[baseLang]}. Keep JSON keys and the structured cuisine field's required value unchanged. Language does not select cuisine.`
-                : ` 🌐 LANGUAGE REQUIREMENT — MANDATORY: Generate ALL content entirely in ${langNames[baseLang]}. Every word must be in ${langNames[baseLang]}.`
-              : "";
+            const langInstr = getRestaurantLanguageInstruction(request.user?.preferredLanguage);
             return `You are a nutrition expert who provides accurate, restaurant-specific meal recommendations. Return only valid JSON. Always generate unique and varied meal suggestions.${langInstr}`;
           })()
         },
@@ -619,7 +579,7 @@ Make the meals sound like something you would genuinely see on the menu at ${res
     const responseText = completion.choices[0]?.message?.content?.trim();
 
     if (!responseText) {
-      console.warn('⚠️ AI returned empty response, falling back to locked generator');
+      console.warn('⚠️ AI returned empty response, recommendations unavailable');
       return unavailable();
     }
 
@@ -644,13 +604,13 @@ Make the meals sound like something you would genuinely see on the menu at ${res
 
     // Validate and transform AI meals
     if (!Array.isArray(aiMeals) || aiMeals.length === 0) {
-      console.warn('⚠️ AI returned invalid meal array, falling back to locked generator');
+      console.warn('⚠️ AI returned invalid meal array, recommendations unavailable');
       return unavailable();
     }
 
     // One estimated restaurant serving; absence is not permission to fabricate
     // ingredient lists, calories, protein or fat. No new clinical thresholds.
-    if (development) {
+    {
       const estimate = z.object({
         cuisine: z.string().optional(),
         name: z.string().trim().min(1),
@@ -675,8 +635,8 @@ Make the meals sound like something you would genuinely see on the menu at ${res
       const mealId = `${restaurantName.toLowerCase().replace(/\s+/g, '-')}-ai-meal-${index + 1}-${Date.now()}`;
       
       // Extract starchyCarbs and fibrousCarbs from AI response
-      const starchyCarbs = development ? meal.starchyCarbs ?? undefined : meal.starchyCarbs ?? 0;
-      const fibrousCarbs = development ? meal.fibrousCarbs ?? undefined : meal.fibrousCarbs ?? 0;
+      const starchyCarbs = meal.starchyCarbs ?? undefined;
+      const fibrousCarbs = meal.fibrousCarbs ?? undefined;
       const totalCarbs = resolveAICarbsStrict(meal);
       
       const rawHowToOrder = meal.howToOrder;
@@ -693,19 +653,19 @@ Make the meals sound like something you would genuinely see on the menu at ${res
         name: meal.name || `${cuisine} Specialty ${index + 1}`,
         ...(development ? { cuisine: meal.cuisine } : {}),
         description: meal.description || "A delicious and healthy option",
-        calories: development ? meal.calories : meal.calories || 400,
-        protein: development ? meal.protein : meal.protein || 25,
+        calories: meal.calories,
+        protein: meal.protein,
         carbs: totalCarbs ?? 0,
         starchyCarbs: starchyCarbs,
         fibrousCarbs: fibrousCarbs,
-        fat: development ? meal.fat : meal.fat || 12,
+        fat: meal.fat,
         reason: meal.reason || "Balanced nutrition with quality ingredients",
         modifications: meal.modifications || "Request healthy preparation",
-        ingredients: Array.isArray(meal.ingredients) ? meal.ingredients : development ? [] : ["protein", "vegetables", "whole grains"],
-        ...(development ? { serving: bindRestaurantServing(meal, {
+        ingredients: Array.isArray(meal.ingredients) ? meal.ingredients : [],
+        serving: bindRestaurantServing(meal, {
           name: meal.name, calories: meal.calories, protein: meal.protein,
           carbs: totalCarbs ?? 0, fat: meal.fat,
-        }) } : {}),
+        }),
         medicalBadges: getMedicalBadges(meal, userConditions),
         menuAnchorItem: meal.menuAnchorItem || undefined,
         howToOrder,
@@ -715,69 +675,6 @@ Make the meals sound like something you would genuinely see on the menu at ${res
     });
 
     console.log(`✅ AI generated ${meals.length} restaurant-specific meals for ${restaurantName}`);
-
-    // ── Post-generation duplicate check ──────────────────────────────────────
-    // Scan meal names for format group collisions. If two meals share the same
-    // group (e.g. pasta + pasta), regenerate the later one with an explicit
-    // instruction that prevents "different sauce, same dish" tricks.
-    const seenGroups = new Map<string, number>(); // group → first meal index
-    for (let i = 0; !development && i < meals.length; i++) {
-      const group = detectFormatGroup(meals[i].name);
-      if (!group) continue;
-      if (seenGroups.has(group)) {
-        console.warn(`⚠️ [VARIETY] Duplicate format group "${group}" at index ${i} ("${meals[i].name}") — regenerating`);
-        try {
-          const existingNames = meals.map(m => m.name).join(", ");
-          const fixPrompt = appendWholeFoodStandardPrompt(`You are a nutrition expert for ${restaurantName}, a ${cuisine} restaurant.
-The previous meal results contained duplicate meal formats. The current meals are: ${existingNames}.
-The previous result duplicated an existing meal format. Return a meal that is clearly a different type and structure from the previous results.
-It must NOT be another ${group} dish. It must fill the "alternative format" slot — for example a bowl, a wrap, a salad, or another non-traditional option.
-${dietaryContext}${dietBehaviorBlock}
-${development ? RESTAURANT_SERVING_INSTRUCTIONS : ""}
-Return ONLY a single JSON object (not an array) with this exact structure:
-{"name":"...","description":"...","calories":0,"protein":0,"starchyCarbs":0,"fibrousCarbs":0,"fat":0,"reason":"...","modifications":"...","ingredients":[]${development ? ',"buffetItems":[{"food":"actual component","portion":"quantity and practical unit","note":"preparation"}],"portionGuidance":"same-plate guidance"' : ""}}`, {
-            purposes: wholeFoodPurposes,
-            recommendationSurface: "restaurant_ai_fallback",
-          });
-          const fixCompletion = await getOpenAI().chat.completions.create({
-            model: "gpt-4o-mini",
-            messages: [{ role: "user", content: fixPrompt }],
-            temperature: 0.9,
-            max_tokens: 400,
-            response_format: { type: "json_object" },
-          });
-          const fixText = fixCompletion.choices[0]?.message?.content?.trim()
-            ?.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-          if (fixText) {
-            const fixedMeal = JSON.parse(fixText);
-            const starchy = fixedMeal.starchyCarbs ?? 0;
-            const fibrous = fixedMeal.fibrousCarbs ?? 0;
-            meals[i] = {
-              id: `${restaurantName.toLowerCase().replace(/\s+/g, '-')}-ai-meal-${i + 1}-${Date.now()}`,
-              name: fixedMeal.name || meals[i].name,
-              description: fixedMeal.description || meals[i].description,
-              calories: fixedMeal.calories || meals[i].calories,
-              protein: fixedMeal.protein || meals[i].protein,
-              carbs: starchy + fibrous || meals[i].carbs,
-              starchyCarbs: starchy,
-              fibrousCarbs: fibrous,
-              fat: fixedMeal.fat || meals[i].fat,
-              reason: fixedMeal.reason || meals[i].reason,
-              modifications: fixedMeal.modifications || meals[i].modifications,
-              ingredients: Array.isArray(fixedMeal.ingredients) ? fixedMeal.ingredients : meals[i].ingredients,
-              medicalBadges: meals[i].medicalBadges,
-            };
-            console.log(`✅ [VARIETY] Replaced duplicate with "${meals[i].name}"`);
-            if (development) meals[i].serving = bindRestaurantServing(fixedMeal, meals[i]);
-          }
-        } catch (e) {
-          console.warn(`⚠️ [VARIETY] Fallback regeneration failed — keeping original`, e);
-        }
-      } else {
-        seenGroups.set(group, i);
-      }
-    }
-    // ─────────────────────────────────────────────────────────────────────────
 
     if (userAllergies.length > 0) {
       const allergyTerms = userAllergies.map(a => a.toLowerCase());
@@ -800,7 +697,7 @@ Return ONLY a single JSON object (not an array) with this exact structure:
       }
 
       if (safeMeals.length === 0) {
-        console.warn(`⚠️ [ALLERGY FILTER] All meals removed due to allergen matches — falling back to locked generator`);
+        console.warn(`⚠️ [ALLERGY FILTER] All meals removed due to allergen matches — recommendations unavailable`);
         return unavailable();
       }
 
@@ -825,7 +722,7 @@ Return ONLY a single JSON object (not an array) with this exact structure:
       }
 
       if (dietSafeMeals.length === 0) {
-        console.warn(`⚠️ [DIET FILTER] All meals violated dietary constraints — falling back to locked generator`);
+        console.warn(`⚠️ [DIET FILTER] All meals violated dietary constraints — recommendations unavailable`);
         return unavailable();
       }
 
@@ -834,7 +731,7 @@ Return ONLY a single JSON object (not an array) with this exact structure:
     }
 
     // ENFORCE CARBS: If AI returned 0s, derive from ingredients (data-layer enforcement)
-    const enforcedMeals = development ? meals : meals.map(meal => enforceCarbs(meal));
+    const enforcedMeals = meals;
 
     // ── Post-gen protocol scan (filter any meals that slip through the prompt) ──
     if (protocolEnvelope) {
@@ -854,7 +751,7 @@ Return ONLY a single JSON object (not an array) with this exact structure:
         console.log(`🛡️ [PROTOCOL SCAN] Filtered ${enforcedMeals.length - protocolSafeMeals.length} protocol-violating meal(s)`);
       }
       if (protocolSafeMeals.length === 0) {
-        console.warn(`⚠️ [PROTOCOL SCAN] All meals failed protocol scan — falling back to locked generator`);
+        console.warn(`⚠️ [PROTOCOL SCAN] All meals failed protocol scan — recommendations unavailable`);
         return unavailable();
       }
       enforcedMeals.length = 0;
@@ -898,115 +795,17 @@ Return ONLY a single JSON object (not an array) with this exact structure:
           validatedMeals.push(meal);
           continue;
         }
-        // Do not add paid repair calls in the Development reliability path.
-        if (development) continue;
-
-        // Violations found — log and retry with explicit failure context
-        console.warn(`🚫 [DIABETIC VALIDATOR] "${meal.name}" failed: ${result.violations.join('; ')}`);
-
-        const carbLimit = diabeticGlucoseState === 'high-risk' ? 15
-          : diabeticGlucoseState === 'elevated' ? 25
-          : diabeticGlucoseState === 'low' ? 45
-          : 30;
-
-        // If the user had a craving, the retry should still honor it.
-        // Steak is not the glucose problem — potatoes, bread, and rice are.
-        // Priority order: keep the protein → fix the sides → only swap protein if it IS the carb source.
-        const retryProteinInstruction = cravingContext
-          ? `PROTEIN PRIORITY: The user specifically requested "${cravingContext}". The rejection above was caused by high-carb SIDES or SAUCES, not the protein itself. Generate a meal that:
-- KEEPS "${cravingContext}" as the primary protein
-- REMOVES the high-carb sides (potatoes, rice, pasta, tortillas, bread, croutons, sugary sauce)
-- REPLACES them with non-starchy sides: spinach, asparagus, zucchini, broccoli, mixed greens, mushrooms, or salad without croutons
-Only choose a different protein if "${cravingContext}" itself is the direct source of excess carbohydrates (it almost never is for a meat or fish protein).`
-          : `Choose a meal with a lean protein (grilled meat, fish, shrimp, or eggs) paired with non-starchy sides only.`;
-
-        const retryPrompt = appendWholeFoodStandardPrompt(`You are a nutrition expert for ${restaurantName}, a ${cuisine} restaurant.
-${protocolBlock ? `\n${protocolBlock}\n` : ''}
-CRITICAL — PREVIOUS MEAL REJECTED BY DIABETIC SAFETY VALIDATOR.
-The meal "${meal.name}" was rejected. Violations: ${result.violations.join('; ')}
-
-The user's blood glucose is in the "${diabeticGlucoseState}" state.
-
-${retryProteinInstruction}
-
-HARD RULES for this replacement meal:
-- Maximum ${carbLimit}g total carbohydrates — this is a clinical hard limit, not a guideline
-- ABSOLUTELY NO: potatoes, white rice, pasta, bread, tortillas, corn, sugar, mashed potatoes, french fries, hash browns, waffles, pancakes, bagels, or any high-starch/high-GI ingredient
-- Protein must be prominent (minimum 25g)
-- Non-starchy vegetables are required
-
-Return ONLY a single JSON object (not an array):
-${development ? RESTAURANT_SERVING_INSTRUCTIONS : ""}
-{"name":"...","description":"...","calories":0,"protein":0,"starchyCarbs":0,"fibrousCarbs":0,"fat":0,"reason":"...","modifications":"...","ingredients":[],"menuAnchorItem":"...","howToOrder":{"askFor":"...","modify":[],"swap":[]},"medicalWaiterScript":""${development ? ',"buffetItems":[{"food":"actual component","portion":"quantity and practical unit","note":"preparation"}],"portionGuidance":"same-plate guidance"' : ""}}`, {
-          purposes: wholeFoodPurposes,
-          recommendationSurface: "restaurant_ai_fallback",
-        });
-
-        try {
-          const retryCompletion = await getOpenAI().chat.completions.create({
-            model: 'gpt-4o-mini',
-            messages: [{ role: 'user', content: retryPrompt }],
-            temperature: 0.5,
-            max_tokens: 600,
-            response_format: { type: "json_object" },
-          });
-          const retryText = retryCompletion.choices[0]?.message?.content?.trim()
-            ?.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-
-          if (retryText) {
-            const retryMeal = JSON.parse(retryText);
-            const starchy = retryMeal.starchyCarbs ?? 0;
-            const fibrous = retryMeal.fibrousCarbs ?? 0;
-            const retryCarbTotal = starchy + fibrous || retryMeal.carbs || 0;
-
-            // Second-pass validation on the retry
-            const retryForValidation = {
-              name: retryMeal.name || meal.name,
-              description: retryMeal.description || '',
-              ingredients: Array.isArray(retryMeal.ingredients) ? retryMeal.ingredients : [],
-              macros: { carbs: retryCarbTotal },
-            };
-            const retryResult = validateDiabeticMeal(retryForValidation, { glucoseState: diabeticGlucoseState ?? undefined });
-
-            if (retryResult.isValid) {
-              const rawHowToOrder = retryMeal.howToOrder;
-              validatedMeals.push({
-                ...meal,
-                ...(development ? { serving: undefined } : {}),
-                name: retryMeal.name || meal.name,
-                description: retryMeal.description || meal.description,
-                calories: retryMeal.calories || meal.calories,
-                protein: retryMeal.protein || meal.protein,
-                carbs: retryCarbTotal,
-                starchyCarbs: starchy,
-                fibrousCarbs: fibrous,
-                fat: retryMeal.fat || meal.fat,
-                reason: retryMeal.reason || meal.reason,
-                modifications: retryMeal.modifications || meal.modifications,
-                ingredients: Array.isArray(retryMeal.ingredients) ? retryMeal.ingredients : meal.ingredients,
-                menuAnchorItem: retryMeal.menuAnchorItem || undefined,
-                howToOrder: rawHowToOrder && typeof rawHowToOrder === 'object'
-                  ? { askFor: rawHowToOrder.askFor || retryMeal.name, modify: Array.isArray(rawHowToOrder.modify) ? rawHowToOrder.modify : [], swap: Array.isArray(rawHowToOrder.swap) ? rawHowToOrder.swap : [] }
-                  : undefined,
-                medicalWaiterScript: typeof retryMeal.medicalWaiterScript === 'string' ? retryMeal.medicalWaiterScript : undefined,
-              });
-              console.log(`✅ [DIABETIC VALIDATOR] Retry succeeded — replaced with "${retryMeal.name}"`);
-            } else {
-              console.warn(`⚠️ [DIABETIC VALIDATOR] Retry still failed for "${retryMeal.name}" — dropping meal`);
-            }
-          }
-        } catch (retryErr) {
-          console.warn(`⚠️ [DIABETIC VALIDATOR] Retry generation failed for "${meal.name}":`, retryErr);
-        }
+        // Reject invalid meals without additional paid repair calls.
+        console.warn(`[DIABETIC VALIDATOR] Rejected "${meal.name}": ${result.violations.join('; ')}`);
       }
 
       if (validatedMeals.length === 0 && enforcedMeals.length > 0) {
-        console.warn(`⚠️ [DIABETIC VALIDATOR] All meals failed diabetic validation — falling back to locked generator`);
+        console.warn(`⚠️ [DIABETIC VALIDATOR] All meals failed diabetic validation — recommendations unavailable`);
         return unavailable();
       }
 
       if (validatedMeals.length < enforcedMeals.length) {
-        console.log(`🛡️ [DIABETIC VALIDATOR] ${enforcedMeals.length - validatedMeals.length} meal(s) replaced, ${validatedMeals.length} clean meals ready`);
+        console.log(`🛡️ [DIABETIC VALIDATOR] ${enforcedMeals.length - validatedMeals.length} meal(s) rejected, ${validatedMeals.length} clean meals ready`);
       } else {
         console.log(`✅ [DIABETIC VALIDATOR] All ${validatedMeals.length} meals passed diabetic validation`);
       }
@@ -1016,7 +815,7 @@ ${development ? RESTAURANT_SERVING_INSTRUCTIONS : ""}
     }
     // ─────────────────────────────────────────────────────────────────────────
 
-    // Run after every clinical and dietary gate, including diabetic retries.
+    // Run after every clinical and dietary gate.
     // Restaurant composition is often incomplete: disclose uncertainty rather
     // than incorrectly calling an item compliant.
     const wholeFoodSafeMeals = enforcedMeals.filter((meal) => {
@@ -1042,7 +841,7 @@ ${development ? RESTAURANT_SERVING_INSTRUCTIONS : ""}
     }
     enforcedMeals.length = 0;
     enforcedMeals.push(...wholeFoodSafeMeals);
-    if (development) {
+    {
       // Final boundary after every transform/repair. The structured envelope owns
       // diet, avoidances, clinical and provider restrictions; no prompt-only pass.
       const safe = enforcedMeals.filter(meal => {

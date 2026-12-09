@@ -18,6 +18,7 @@
  */
 
 import OpenAI from "openai";
+import { getRestaurantLanguageInstruction } from "../../utils/languageInstruction";
 import type {
   NormalizedMenuItem,
   AwayFromHomeRecommendation,
@@ -241,7 +242,8 @@ export async function generateMenuItemRecommendations(
 
   const cuisineContext = process.env.NODE_ENV === "development" ? request.cuisineContext : undefined;
   const systemPrompt = appendWholeFoodStandardPrompt(`You are a clinical nutrition advisor helping a user choose the healthiest options from a REAL, VERIFIED restaurant menu.
-${cuisineContext ? `${restaurantCuisinePrompt(cuisineContext)}\nWrite explanations in the user's display language (${cuisineContext.displayLanguage}); keep exact provider item IDs and original dish names. Display language is not cuisine.\n` : ""}
+${cuisineContext ? restaurantCuisinePrompt(cuisineContext) : ""}
+${getRestaurantLanguageInstruction(user?.preferredLanguage)}
 CRITICAL RULE: You MUST select ONLY from the exact items listed below. You CANNOT invent, create, or combine items that are not on this list. Every itemId in your response must exactly match an id from the list.
 
 Restaurant: ${restaurantIdentity.displayName}${cravingLine}${allergyLine}${dietLine}${medicalLine}${canonicalProtocolSection}${protocolSection}${builderSection}

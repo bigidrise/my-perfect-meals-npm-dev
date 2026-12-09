@@ -1136,7 +1136,8 @@ async function initializeApp() {
     }
 
     app.use("/api/meals", mealsRouter);
-    app.use("/api/restaurants", requireAuth, resolveCuisineMiddleware, restaurantRoutes);
+    const { requireProAccess } = await import("./middleware/requireProAccess");
+    app.use("/api/restaurants", requireAuth, requireProAccess, resolveCuisineMiddleware, restaurantRoutes);
     app.use("/api", manualMacrosRouter);
     app.use("/api", macroCalculatorRouter);
     app.use("/api/biometrics/labs", requireAuth, requireClinicalLabsAccess, clinicalLabsRouter);
@@ -1303,7 +1304,7 @@ async function initializeApp() {
 
     // My Perfect Getaway — venue-aware dining coach
     const getawayRouter = (await import("./routes/getaway")).default;
-    app.use("/api/getaway", requireAuth, getawayRouter);
+    app.use("/api/getaway", requireAuth, requireProAccess, getawayRouter);
 
     // My Perfect Beginning — kid-friendly recipe generator + Parent's Corner AI
     // (routes/myPerfectBeginning.ts is the canonical file; routes/my-perfect-beginning.ts is the older stub)

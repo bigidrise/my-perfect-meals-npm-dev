@@ -1,0 +1,177 @@
+{
+  "_meta": {
+    "locale": "es",
+    "scope": "Getaways and shared Restaurant Guide safety messages",
+    "runtimeActivation": "blocked_pending_qualified_review"
+  },
+  "entries": [
+    {
+      "key": "restaurant.foodContextUnresolved",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "Food context could not be resolved safely.",
+      "proposedTranslation": "No se pudo determinar de forma segura el contexto alimentario.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "restaurant.acknowledgementExpired",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "This acknowledgement expired or does not match the current food request. Please review the recommendation again.",
+      "proposedTranslation": "Esta confirmación ha caducado o no corresponde a la solicitud alimentaria actual. Vuelve a revisar la recomendación.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "restaurant.safetyInformationUnavailable",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "Your active food-safety information is unavailable. Please try again.",
+      "proposedTranslation": "La información sobre tus requisitos activos de seguridad alimentaria no está disponible. Vuelve a intentarlo.",
+      "category": "allergy_safety",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "restaurant.verifiedIngredientsUnavailable",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "This restaurant has no verified menu ingredients for your active food-safety restrictions. Ask the venue for complete ingredients or choose a restaurant with verified details.",
+      "proposedTranslation": "Este restaurante no dispone de información verificada sobre los ingredientes del menú para tus restricciones activas de seguridad alimentaria. Solicita la lista completa de ingredientes o elige un restaurante con información verificada.",
+      "category": "allergy_safety",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "restaurant.recommendationsUnavailable",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "Suitable meal recommendations could not be verified. Please try again or confirm ingredients with the restaurant.",
+      "proposedTranslation": "No se pudieron verificar recomendaciones de comidas adecuadas. Vuelve a intentarlo o confirma los ingredientes con el restaurante.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "restaurant.menuIngredientsIncomplete",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "This restaurant menu does not provide complete verified ingredients for your active food-safety restrictions. Confirm details with the venue.",
+      "proposedTranslation": "El menú de este restaurante no proporciona información completa y verificada sobre los ingredientes para tus restricciones activas de seguridad alimentaria. Confirma los detalles con el establecimiento.",
+      "category": "allergy_safety",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "restaurant.unverifiedSuggestions",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "Unverified suggestions, not confirmed menu items. Confirm current availability, complete ingredients, preparation and nutrition with the restaurant.",
+      "proposedTranslation": "Sugerencias no verificadas, no platos confirmados del menú. Confirma con el restaurante la disponibilidad actual, todos los ingredientes, la preparación y la información nutricional.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "restaurant.menuCompositionUnverified",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "Menu items were found. Complete ingredients, preparation and clinical nutrient compliance were not verified.",
+      "proposedTranslation": "Se encontraron platos del menú. No se verificaron todos los ingredientes, la preparación ni el cumplimiento de los requisitos clínicos de nutrientes.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "restaurant.alphaGalEvidenceUnavailable",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "The restaurant's complete ingredients and preparation have not been verified for Alpha-gal.",
+      "proposedTranslation": "No se han verificado todos los ingredientes ni la preparación del restaurante con respecto al síndrome alfa-gal.",
+      "category": "allergy_safety",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.rejectedChoices",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "No meal suggestions passed the checks for this request.",
+      "proposedTranslation": "Ninguna sugerencia de comida superó las comprobaciones de esta solicitud.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.dietaryConflict",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "A suggested food conflicts with your required dietary pattern (${diet.reasons.join(\", \")}).",
+      "proposedTranslation": "Un alimento sugerido no cumple tu patrón alimentario obligatorio ({{reasons}}).",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.allergyConflict",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "A suggested food contains a known allergy term (${[...allergens.violations].join(\", \")}).",
+      "proposedTranslation": "Un alimento sugerido contiene un término asociado a un alérgeno conocido ({{allergens}}).",
+      "category": "allergy_safety",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.preparationConflict",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "Preparation conflicts with your active rules: \"${phrase}\".",
+      "proposedTranslation": "La preparación no cumple tus reglas activas: \"{{phrase}}\".",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.glp1FatCeiling",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "A meal's estimated fat (${fat} g) exceeds your active GLP-1 per-meal limit (${t.maximumToleratedFatGrams} g).",
+      "proposedTranslation": "La cantidad estimada de grasa de una comida ({{fat}} g) supera tu límite activo de grasa por comida para GLP-1 ({{limit}} g).",
+      "category": "diabetes_glp1",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+    }
+  ]
+}

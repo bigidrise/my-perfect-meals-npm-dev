@@ -77,6 +77,27 @@ export function getLanguageInstruction(lang: string | null | undefined): string 
   );
 }
 
+
+/**
+ * Restaurant presentation language is independent of cuisine selection.
+ * Preserve provider identities and structured nutrition data.
+ */
+export function getRestaurantLanguageInstruction(
+  preference: string | null | undefined
+): string {
+  const locale = resolveRequestLanguagePreference(preference);
+  const name = LANGUAGE_NAMES[locale] ?? "English";
+
+  return (
+    `\n\nLANGUAGE REQUIREMENT — MANDATORY: Generate customer-facing narrative in ${name}. ` +
+    `Localize descriptions, explanations, ingredients, portion guidance, preparation instructions, ordering modifications and waiter guidance. ` +
+    `Preserve official restaurant names, brand names, geographic names, verified menu-item names and exact provider item IDs. ` +
+    `For unverified meal suggestions, use natural meal names in the requested language while preserving recognizable culinary identities. ` +
+    `Keep JSON keys, structured cuisine identifiers, enumerated values, numbers and null values unchanged. ` +
+    `Language does not select cuisine. Never weaken allergy protections, dietary requirements, clinical restrictions or evidence limitations.`
+  );
+}
+
 /**
  * Supported language codes (for validation in the PATCH endpoint).
  * "auto" means "use device language" — resolved client-side via navigator.language.
