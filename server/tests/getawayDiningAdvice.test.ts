@@ -30,13 +30,15 @@ test("unclassified failures never become approvals", () => {
 
 describe("Bilingual Getaway dining cautions", () => {
   test.each(["es", "es-MX", "es-ES"])(
-    "preserves original caution pending qualified approval for %s", language => {
+    "resolves verified Spanish ingredient caution while preserving scan parity for %s", language => {
       const english = getawayDiningScan(scan(), true, "en");
       const spanish = getawayDiningScan(scan(), true, language);
 
       expect(spanish.scan).toEqual(english.scan);
-      expect(spanish.cautions).toEqual(english.cautions);
-      expect(spanish.cautions[0]).toContain(
+      expect(spanish.cautions).toEqual([
+        "No se ha verificado la lista completa de ingredientes del restaurante. Estas son sugerencias prácticas para comer fuera, no una confirmación de que cumplan con el protocolo antiinflamatorio. Pregunta por la preparación, las salsas y las sustituciones.",
+      ]);
+      expect(english.cautions[0]).toContain(
         "Full restaurant ingredients are unverified"
       );
     }

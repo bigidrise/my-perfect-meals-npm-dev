@@ -27,9 +27,9 @@ describe("Protected Getaway localization", () => {
       .toBe(fallback);
   });
 
-  it("keeps pending Spanish translations inactive while resolving verified evidence notices", () => {
+  it("keeps pending clinical/safety Spanish translations inactive while resolving verified evidence notices", () => {
     expect(getawayApprovedTranslations.es?.["getaway.glp1FatCeiling"]).toBeUndefined();
-    expect(getawayApprovedTranslations.es?.["getaway.ingredientCaution"]).toBeUndefined();
+    expect(getawayApprovedTranslations.es?.["getaway.allergyConflict"]).toBeUndefined();
     expect(
       resolveGetawayLocalizedMessage(
         "es",
@@ -38,6 +38,15 @@ describe("Protected Getaway localization", () => {
       ),
     ).toBe(
       "Ideas de comidas orientativas, no platos de un menú verificado. No se han verificado los restaurantes, los platos, los ingredientes, la preparación, la disponibilidad ni la información nutricional. Confírmalo con el personal del establecimiento, especialmente si tienes alergias o requisitos clínicos.",
+    );
+    expect(
+      resolveGetawayLocalizedMessage(
+        "es",
+        { key: "getaway.ingredientCaution" },
+        getawayProtectedEnglish["getaway.ingredientCaution"],
+      ),
+    ).toBe(
+      "No se ha verificado la lista completa de ingredientes del restaurante. Estas son sugerencias prácticas para comer fuera, no una confirmación de que cumplan con el protocolo antiinflamatorio. Pregunta por la preparación, las salsas y las sustituciones.",
     );
     expect(
       resolveGetawayLocalizedMessage(

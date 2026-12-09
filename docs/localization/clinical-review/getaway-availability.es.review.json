@@ -15,11 +15,24 @@
       "sourceText": "Published chain-menu candidates: {{items}}. Ingredients, clinical suitability and availability at this outlet still need confirmation.",
       "proposedTranslation": "Posibles opciones del menú publicado de la cadena: {{items}}. Aún deben confirmarse los ingredientes, la idoneidad clínica y la disponibilidad en este establecimiento.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve menu evidence, interpolation, dietary restrictions and clinical safeguards. Qualified review required before Spanish runtime activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getawayAvailability.menuCandidates",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "39a06510a398f16f44265d18714b5b06b7675940881f14d6587f6ec9ab1e1411",
+        "translationSha256": "5a4e55ba38a37b2f5f47aa0c85a6a6267dfc430627619b6ecd8e6ca26918e077",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "getawayAvailability.legacyMenuNotice",
@@ -27,11 +40,24 @@
       "sourceText": "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements.",
       "proposedTranslation": "La información guardada del menú requiere confirmación. Consulta con el restaurante sobre la disponibilidad actual, los ingredientes, la preparación y la idoneidad para tus requisitos alimentarios y clínicos.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve menu evidence, interpolation, dietary restrictions and clinical safeguards. Qualified review required before Spanish runtime activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getawayAvailability.legacyMenuNotice",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "bb9cbe7907569bc1c99f5b2467a1558981ed3b33e965f40ac285f2af31ca8c0a",
+        "translationSha256": "3ef9f3c44036ee44443d25835f29c5f3f5a30eee96d7eccb09970f7a47fa9b70",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     }
   ]
 }

@@ -17,11 +17,24 @@
       "sourceText": "Food context could not be resolved safely.",
       "proposedTranslation": "No se pudo determinar de forma segura el contexto alimentario.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.foodContextUnresolved",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "966c4ac7ac7c425048451b9188669fbf52334c18c3d3c4fac0a567428fd1dca1",
+        "translationSha256": "0822113758b08653a82f643a802ef0e870f14aee544a568944a63d2b50d38e1d",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "restaurant.acknowledgementExpired",
@@ -29,11 +42,24 @@
       "sourceText": "This acknowledgement expired or does not match the current food request. Please review the recommendation again.",
       "proposedTranslation": "Esta confirmación ha caducado o no corresponde a la solicitud alimentaria actual. Vuelve a revisar la recomendación.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.acknowledgementExpired",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "115fe67d884cf0caa3ebfa37217c5a6fe0e1f047559e5164b6170db74ee66368",
+        "translationSha256": "37a82655922a0c04da8213b6125bf1492a85d8fc66a68dd23104eb1e5d8daea0",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "restaurant.safetyInformationUnavailable",
@@ -41,11 +67,24 @@
       "sourceText": "Your active food-safety information is unavailable. Please try again.",
       "proposedTranslation": "La información sobre tus requisitos activos de seguridad alimentaria no está disponible. Vuelve a intentarlo.",
       "category": "allergy_safety",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.safetyInformationUnavailable",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "673a6ac89f3a258a8cd33aa9b19e62038651a54cd514cbd9b8c87bbde52ac8b4",
+        "translationSha256": "7a20552e09e33b15f2bc939b677d594a1f7a7cbc5b319e7fbf82fd0c41cb632f",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "restaurant.verifiedIngredientsUnavailable",
@@ -65,11 +104,24 @@
       "sourceText": "Suitable meal recommendations could not be verified. Please try again or confirm ingredients with the restaurant.",
       "proposedTranslation": "No se pudieron verificar recomendaciones de comidas adecuadas. Vuelve a intentarlo o confirma los ingredientes con el restaurante.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.recommendationsUnavailable",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "86747f1663c5b107e02edec73126f90aadb1ff8c82158f76ae5e42a342ccf8a2",
+        "translationSha256": "3f0a3ac74cb841c24f8d36cc9134add8450ed7ff766167612537e9cf6b48515e",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "restaurant.menuIngredientsIncomplete",
@@ -89,11 +141,24 @@
       "sourceText": "Unverified suggestions, not confirmed menu items. Confirm current availability, complete ingredients, preparation and nutrition with the restaurant.",
       "proposedTranslation": "Sugerencias no verificadas, no platos confirmados del menú. Confirma con el restaurante la disponibilidad actual, todos los ingredientes, la preparación y la información nutricional.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.unverifiedSuggestions",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "c0c6efefebe11bfc413e28e924add3b1ec31253fd67d1844def9ea158293bd92",
+        "translationSha256": "a8f4dded925abfc12071b17ca2fe659c7099fdff755c1c3c9cd01b141912dc67",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "restaurant.menuCompositionUnverified",
@@ -101,11 +166,24 @@
       "sourceText": "Menu items were found. Complete ingredients, preparation and clinical nutrient compliance were not verified.",
       "proposedTranslation": "Se encontraron platos del menú. No se verificaron todos los ingredientes, la preparación ni el cumplimiento de los requisitos clínicos de nutrientes.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.menuCompositionUnverified",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "70460899010d03f168a472483597db329370d7303034fd0fa57b955038b13d74",
+        "translationSha256": "e84b27b33cd3427d9c29fd8a515c748fe0ccfb1c6d357709c4bcf866140411bf",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "restaurant.alphaGalEvidenceUnavailable",
@@ -125,11 +203,24 @@
       "sourceText": "No meal suggestions passed the checks for this request. {{reasons}}",
       "proposedTranslation": "Ninguna sugerencia de comida superó las comprobaciones de esta solicitud. {{reasons}}",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Founder wording approval required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.rejectedChoices",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "405f86131484225148ff427b939839eaba0709bd6d8bc8e7ea3bc3788d4f377e",
+        "translationSha256": "15f00a15bc059b167f5f3632f2d46eec9c949b3d06c4610d9f6487102e68b2f9",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "getaway.dietaryConflict",
@@ -185,11 +276,24 @@
       "sourceText": "Processing classification is uncertain because restaurant ingredients and preparation were not verified.",
       "proposedTranslation": "La clasificación del grado de procesamiento es incierta porque no se verificaron los ingredientes ni la preparación del restaurante.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Qualified review required before activation. Preserve all safety enforcement."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.processingUncertain.ai",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "3484255ca13919851eae4687d5a32d4d3c6af03e0238dc0e2bd8601fcdd0dc3d",
+        "translationSha256": "22069e3978920c5216405950c37c590a9711f6035ebd9a2983f8c1fa597fd9b8",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "restaurant.processingUncertain.verifiedMenu",
@@ -197,11 +301,24 @@
       "sourceText": "Processing classification is uncertain because restaurant ingredients and preparation were not verified.",
       "proposedTranslation": "La clasificación del grado de procesamiento es incierta porque no se verificaron los ingredientes ni la preparación del restaurante.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Qualified review required before activation. Preserve all safety enforcement."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.processingUncertain.verifiedMenu",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "3484255ca13919851eae4687d5a32d4d3c6af03e0238dc0e2bd8601fcdd0dc3d",
+        "translationSha256": "22069e3978920c5216405950c37c590a9711f6035ebd9a2983f8c1fa597fd9b8",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "restaurant.glucoseProduceAdvisory",
@@ -221,11 +338,24 @@
       "sourceText": "A clearly ultra-processed product pattern was identified and a stronger practical alternative should be used.",
       "proposedTranslation": "Se identificó un patrón claramente asociado a productos ultraprocesados y se debería utilizar una alternativa práctica nutricionalmente más adecuada.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "wholeFood.clearProductPattern",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "149e522cdf158c5c16358d3faa7f78bf192fae6f596f0c40d020dc7e4731e428",
+        "translationSha256": "35cf1c825dd8b561bd2f3d007e7887a84d8ccbf98cd9eb7ca1ea4ae3734e8388",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "wholeFood.industrialAdditives",
@@ -233,11 +363,24 @@
       "sourceText": "Multiple industrial additive markers suggest an ultra-processed formulation.",
       "proposedTranslation": "Varios indicadores de aditivos industriales sugieren una formulación ultraprocesada.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "wholeFood.industrialAdditives",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "22ada7df3e9f3bbf2382435c1304f5290126c1aedb988b6157c043d8d79d6448",
+        "translationSha256": "434d4215e80c71c381401fb8bd143b0f090322cd33ddf86ed5bfb49214f8c49a",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "wholeFood.undocumentedPurpose",
@@ -245,11 +388,24 @@
       "sourceText": "A processed nutrition product was identified without a documented matching need.",
       "proposedTranslation": "Se identificó un producto nutricional procesado sin una necesidad correspondiente documentada.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "wholeFood.undocumentedPurpose",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "a7dfef22c91ec48fd9d765e3a5eba983d0c0a57bab4f6e17ca4b0bcf3113c8f6",
+        "translationSha256": "83a95f7c17850e3205005430cafbc265e99ce3d2b524f55d65ad73a3da0184b2",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "wholeFood.packagedProductPattern",
@@ -257,11 +413,24 @@
       "sourceText": "A packaged or ultra-processed product pattern was identified and a stronger practical alternative should be used.",
       "proposedTranslation": "Se identificó un patrón asociado a productos envasados o ultraprocesados y se debería utilizar una alternativa práctica nutricionalmente más adecuada.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "wholeFood.packagedProductPattern",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "6f56610212bf30a286364fc23287f10999eeb043508921bdb14598dad0067734",
+        "translationSha256": "78aaf7f7203fe6dffa0198632d0d06e207a8eac4d1740f6ad61a47f59646e82d",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "wholeFood.preserveDishIdentity",
@@ -269,11 +438,24 @@
       "sourceText": "Preserve the dish identity and required nutrition purpose while using a stronger practical form.",
       "proposedTranslation": "Conserva la identidad del plato y su finalidad nutricional requerida utilizando una alternativa práctica nutricionalmente más adecuada.",
       "category": "general_clinical",
-      "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+      "founderWordingStatus": "accepted",
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:15:21.314Z",
+      "notes": "Verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; all clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "wholeFood.preserveDishIdentity",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "da183d73b10bb69c4a9ea7fa49788c8c23227c4eb236d01ec4f2e40000270aea",
+        "translationSha256": "5197916fe511cfbb6841c80203251256b17a0e2dcf7a0df0622f268d48d3ad9e",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:15:21.314Z",
+        "semanticFidelityConfirmed": true
+      }
     },
     {
       "key": "getaway.alphaGalIngredientEvidence",
