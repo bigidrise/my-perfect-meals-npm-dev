@@ -2,7 +2,13 @@
   "_meta": {
     "locale": "es",
     "scope": "Getaways and shared Restaurant Guide safety messages",
-    "runtimeActivation": "blocked_pending_qualified_review"
+    "runtimeActivation": "blocked_pending_qualified_review",
+    "status": "pending",
+    "founderWordingReview": {
+      "decision": "pending",
+      "scope": "Founder wording review only. Not qualified clinical approval or authorization to activate."
+    },
+    "description": "Supplemental restaurant and Getaways safety translation candidates. Existing clinical approval decisions remain unchanged."
   },
   "entries": [
     {
@@ -135,7 +141,10 @@
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation.",
+      "interpolationMapping": {
+        "${diet.reasons.join(\", \")}": "{{reasons}}"
+      }
     },
     {
       "key": "getaway.allergyConflict",
@@ -147,7 +156,10 @@
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation.",
+      "interpolationMapping": {
+        "${[...allergens.violations].join(\", \")}": "{{allergens}}"
+      }
     },
     {
       "key": "getaway.preparationConflict",
@@ -159,7 +171,10 @@
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation.",
+      "interpolationMapping": {
+        "${phrase}": "{{phrase}}"
+      }
     },
     {
       "key": "getaway.glp1FatCeiling",
@@ -171,7 +186,47 @@
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation.",
+      "interpolationMapping": {
+        "${fat}": "{{fat}}",
+        "${t.maximumToleratedFatGrams}": "{{limit}}"
+      }
+    },
+    {
+      "key": "restaurant.processingUncertain.ai",
+      "file": "server/services/restaurantMealGeneratorAI.ts",
+      "sourceText": "Processing classification is uncertain because restaurant ingredients and preparation were not verified.",
+      "proposedTranslation": "La clasificación del grado de procesamiento es incierta porque no se verificaron los ingredientes ni la preparación del restaurante.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Qualified review required before activation. Preserve all safety enforcement."
+    },
+    {
+      "key": "restaurant.processingUncertain.verifiedMenu",
+      "file": "server/services/away-from-home/generateMenuItemRecommendations.ts",
+      "sourceText": "Processing classification is uncertain because restaurant ingredients and preparation were not verified.",
+      "proposedTranslation": "La clasificación del grado de procesamiento es incierta porque no se verificaron los ingredientes ni la preparación del restaurante.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Qualified review required before activation. Preserve all safety enforcement."
+    },
+    {
+      "key": "restaurant.glucoseProduceAdvisory",
+      "file": "server/services/restaurantGlucoseAdvisory.ts",
+      "sourceText": "Restaurant ingredient details were not verified. Ask to use only your approved glucose-state fruits and vegetables, and do not assume unlisted produce is suitable.",
+      "proposedTranslation": "No se verificaron los detalles de los ingredientes del restaurante. Solicita que se utilicen únicamente las frutas y verduras aprobadas para tu estado de glucosa y no des por hecho que otros productos vegetales sean adecuados.",
+      "category": "diabetes_glp1",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Qualified review required before activation. Preserve all safety enforcement."
     }
   ]
 }

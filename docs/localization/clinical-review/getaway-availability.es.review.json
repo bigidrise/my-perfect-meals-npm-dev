@@ -11,7 +11,7 @@
   "entries": [
     {
       "key": "getawayAvailability.menuCandidates",
-      "file": "client/src/components/away-from-home/GetawayAvailabilityNotice.tsx",
+      "file": "client/src/i18n/locales/en.json",
       "sourceText": "Published chain-menu candidates: {{items}}. Ingredients, clinical suitability and availability at this outlet still need confirmation.",
       "proposedTranslation": "Posibles opciones del menú publicado de la cadena: {{items}}. Aún deben confirmarse los ingredientes, la idoneidad clínica y la disponibilidad en este establecimiento.",
       "category": "general_clinical",
@@ -23,7 +23,7 @@
     },
     {
       "key": "getawayAvailability.legacyMenuNotice",
-      "file": "client/src/components/away-from-home/GetawayAvailabilityNotice.tsx",
+      "file": "client/src/i18n/locales/en.json",
       "sourceText": "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements.",
       "proposedTranslation": "La información guardada del menú requiere confirmación. Consulta con el restaurante sobre la disponibilidad actual, los ingredientes, la preparación y la idoneidad para tus requisitos alimentarios y clínicos.",
       "category": "general_clinical",

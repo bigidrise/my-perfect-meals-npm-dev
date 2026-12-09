@@ -4687,5 +4687,26 @@
     "legacyNoMatches": "The previous search did not confirm matching dining options. This does not mean no suitable food exists. Ask venue staff about options and ingredients.",
     "legacyUnavailable": "Restaurant availability could not be verified. Any meal ideas are general suggestions, not confirmed offerings.",
     "legacyMenuNotice": "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements."
+  },
+  "restaurantMenuCategories": {
+    "burgers": "Burgers",
+    "salads": "Salads",
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "sandwiches": "Sandwiches",
+    "appetizers": "Appetizers",
+    "entrees": "Entrées",
+    "sides": "Sides",
+    "desserts": "Desserts",
+    "beverages": "Beverages",
+    "soups": "Soups",
+    "wraps": "Wraps",
+    "pizza": "Pizza",
+    "pasta": "Pasta",
+    "seafood": "Seafood",
+    "chicken": "Chicken",
+    "snacks": "Snacks",
+    "kids": "Kids"
   }
 }

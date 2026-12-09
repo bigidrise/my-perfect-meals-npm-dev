@@ -4963,5 +4963,26 @@
     "legacyNoMatches": "La búsqueda anterior no confirmó opciones que coincidieran con tus requisitos. Esto no significa que no existan alimentos adecuados. Consulta con el personal sobre las opciones y los ingredientes.",
     "legacyUnavailable": "No se pudo verificar la disponibilidad de restaurantes. Las ideas de comidas son sugerencias generales, no opciones confirmadas.",
     "legacyMenuNotice": "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements."
+  },
+  "restaurantMenuCategories": {
+    "burgers": "Hamburguesas",
+    "salads": "Ensaladas",
+    "breakfast": "Desayuno",
+    "lunch": "Almuerzo",
+    "dinner": "Cena",
+    "sandwiches": "Sándwiches",
+    "appetizers": "Entrantes",
+    "entrees": "Platos principales",
+    "sides": "Guarniciones",
+    "desserts": "Postres",
+    "beverages": "Bebidas",
+    "soups": "Sopas",
+    "wraps": "Wraps",
+    "pizza": "Pizza",
+    "pasta": "Pasta",
+    "seafood": "Pescados y mariscos",
+    "chicken": "Pollo",
+    "snacks": "Tentempiés",
+    "kids": "Menú infantil"
   }
 }

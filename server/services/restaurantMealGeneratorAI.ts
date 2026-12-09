@@ -4,7 +4,8 @@
 import { type User } from "@shared/schema";
 import type { DailyNutritionState } from "../../shared/dailyNutritionPrescription";
 import OpenAI from 'openai';
-import { getRestaurantLanguageInstruction } from "../utils/languageInstruction";
+import { getRestaurantLanguageInstruction, resolveRequestLanguagePreference } from "../utils/languageInstruction";
+import { getRestaurantGuideMessage } from "../../shared/restaurantGuideMessages";
 import { bindRestaurantServing, currentRestaurantServing, RESTAURANT_SERVING_INSTRUCTIONS, servingSafetyText, type RestaurantServing } from "../../shared/restaurantServing";
 import { z } from "zod";
 import { requiresVerifiedIngredientEvidence } from "./foodCompositionEvidence";
@@ -652,15 +653,15 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
         id: mealId,
         name: meal.name || `${cuisine} Specialty ${index + 1}`,
         ...(development ? { cuisine: meal.cuisine } : {}),
-        description: meal.description || "A delicious and healthy option",
+        description: meal.description || getRestaurantGuideMessage(resolveRequestLanguagePreference(request.user?.preferredLanguage), "suggestionDescription"),
         calories: meal.calories,
         protein: meal.protein,
         carbs: totalCarbs ?? 0,
         starchyCarbs: starchyCarbs,
         fibrousCarbs: fibrousCarbs,
         fat: meal.fat,
-        reason: meal.reason || "Balanced nutrition with quality ingredients",
-        modifications: meal.modifications || "Request healthy preparation",
+        reason: meal.reason || getRestaurantGuideMessage(resolveRequestLanguagePreference(request.user?.preferredLanguage), "suggestionReason"),
+        modifications: meal.modifications || getRestaurantGuideMessage(resolveRequestLanguagePreference(request.user?.preferredLanguage), "suggestionModifications"),
         ingredients: Array.isArray(meal.ingredients) ? meal.ingredients : [],
         serving: bindRestaurantServing(meal, {
           name: meal.name, calories: meal.calories, protein: meal.protein,

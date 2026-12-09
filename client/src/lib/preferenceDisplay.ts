@@ -47,8 +47,36 @@ export function usePreferenceDisplay() {
     }
   }
 
+
+  /** Display only; preserve unknown provider categories. */
+  function getMenuCategoryDisplay(value: string): string {
+    switch (value.trim().toLowerCase()) {
+      case "burgers": return t("restaurantMenuCategories.burgers", { defaultValue: value });
+      case "salads": return t("restaurantMenuCategories.salads", { defaultValue: value });
+      case "breakfast": return t("restaurantMenuCategories.breakfast", { defaultValue: value });
+      case "lunch": return t("restaurantMenuCategories.lunch", { defaultValue: value });
+      case "dinner": return t("restaurantMenuCategories.dinner", { defaultValue: value });
+      case "sandwiches": return t("restaurantMenuCategories.sandwiches", { defaultValue: value });
+      case "appetizers": return t("restaurantMenuCategories.appetizers", { defaultValue: value });
+      case "entrees": return t("restaurantMenuCategories.entrees", { defaultValue: value });
+      case "sides": return t("restaurantMenuCategories.sides", { defaultValue: value });
+      case "desserts": return t("restaurantMenuCategories.desserts", { defaultValue: value });
+      case "beverages": return t("restaurantMenuCategories.beverages", { defaultValue: value });
+      case "soups": return t("restaurantMenuCategories.soups", { defaultValue: value });
+      case "wraps": return t("restaurantMenuCategories.wraps", { defaultValue: value });
+      case "pizza": return t("restaurantMenuCategories.pizza", { defaultValue: value });
+      case "pasta": return t("restaurantMenuCategories.pasta", { defaultValue: value });
+      case "seafood": return t("restaurantMenuCategories.seafood", { defaultValue: value });
+      case "chicken": return t("restaurantMenuCategories.chicken", { defaultValue: value });
+      case "snacks": return t("restaurantMenuCategories.snacks", { defaultValue: value });
+      case "kids": return t("restaurantMenuCategories.kids", { defaultValue: value });
+      default: return value;
+    }
+  }
+
   return {
     getCuisinePreferenceDisplay,
     getDietPreferenceDisplay,
+    getMenuCategoryDisplay,
   };
 }

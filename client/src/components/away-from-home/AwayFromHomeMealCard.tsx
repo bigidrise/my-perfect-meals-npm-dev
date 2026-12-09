@@ -175,7 +175,7 @@ export default function AwayFromHomeMealCard({
   mealImage,
 }: AwayFromHomeMealCardProps) {
   const { t } = useConsumerCopy();
-  const { getCuisinePreferenceDisplay } = usePreferenceDisplay();
+  const { getCuisinePreferenceDisplay, getMenuCategoryDisplay } = usePreferenceDisplay();
   const [, setLocation] = useLocation();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -368,7 +368,7 @@ export default function AwayFromHomeMealCard({
               )}
               {meal.category && (
                 <span className="inline-block text-[10px] text-white/75 mt-1">
-                  {meal.category}
+                  {getMenuCategoryDisplay(meal.category)}
                 </span>
               )}
             </div>

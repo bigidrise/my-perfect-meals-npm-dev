@@ -19,7 +19,7 @@ import { loadUserProtocolEnvelope, enforceBeforeGenerate, scanGeneratedOutput } 
 import { GETAWAY_EVIDENCE_INSTRUCTIONS, qualifyGetawayAdvice } from "../../shared/getawayEvidence";
 import { checkGetawayAvailability, getawayPreferences } from "../services/getawayAvailability";
 import { getawayDiningScan } from "../services/getawayDiningAdvice";
-import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
+import { resolveRequestLanguagePreference, getRestaurantLanguageInstruction } from "../utils/languageInstruction";
 import { getGetawayMessage } from "../../shared/getawayMessages";
 import { scanMealsForAllergenViolations, violatesDietaryConstraints } from "../services/allergyGuardrails";
 
@@ -287,14 +287,8 @@ Based on where this person is right now, give them their best food guidance.`;
       messages: [
         {
           role: "system",
-          content: `${systemPrompt}
-
-RESPONSE LANGUAGE REQUIREMENT:
-Generate all customer-facing narrative content in the resolved customer language (${responseLanguage}).
-Translate food descriptions, explanations, preparation guidance, avoidance reasons, family notes and coach notes.
-Preserve official restaurant names, venue names, geographic names, brand names and verified menu-item identities.
-Keep JSON property names, enumerated values, numbers and null values unchanged.
-Language selection must never weaken allergy protections, dietary requirements, clinical protocols or evidence limitations.`,
+          content: `${systemPrompt}${getRestaurantLanguageInstruction(responseLanguage)}
+Apply this language requirement to food descriptions, avoidance reasons, family notes and coach notes. Preserve official venue names and addresses. Preserve proper names and structured identifiers even when other prompt instructions request translation of every word.`,
         },
         { role: "user", content: userPrompt }
       ],

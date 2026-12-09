@@ -257,7 +257,7 @@ ${formatMenuItemsForPrompt(menuItems)}
 Select 3–5 items that best fit the user's craving and health profile. For each item:
 
 - reason: Why this item fits the user's goals (1–2 sentences, health-focused)
-- modifications: What to change at ordering time ("Order as-is" if no changes needed)
+- modifications: What to change at ordering time; if no changes are needed, say so in the resolved customer language.
 - howToOrder.askFor: The item name + key modification in one phrase
 - howToOrder.modify: Array of specific modifications to request from staff (e.g., ["grilled not fried", "sauce on the side"])
 - howToOrder.swap: Array of swaps (e.g., ["fries → side salad"]) — empty array if none

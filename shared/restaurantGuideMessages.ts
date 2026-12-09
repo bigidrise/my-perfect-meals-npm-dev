@@ -10,7 +10,10 @@ const messages = {
     "generationFailed": "Failed to generate restaurant recommendations",
     "cuisineMenuUnavailable": "No {{cuisine}} dishes could be verified against this menu and your dietary and clinical requirements. Choose another restaurant or change the cuisine for this request.",
     "cuisineSuggestionsUnavailable": "No {{cuisine}} recommendations could be established for this restaurant under your dietary and clinical requirements. No other cuisine was substituted. Confirm its menu or choose another restaurant.",
-    "cuisineEvidenceConflict": "The restaurant listing and menu provider disagree about its cuisine. Please confirm the restaurant or choose another location; no dishes were substituted."
+    "cuisineEvidenceConflict": "The restaurant listing and menu provider disagree about its cuisine. Please confirm the restaurant or choose another location; no dishes were substituted.",
+    "suggestionDescription": "Suggested meal option",
+    "suggestionReason": "Suggested for your request",
+    "suggestionModifications": "Ask about preparation options"
   },
   "es": {
     "cuisineLength": "Introduce un tipo de cocina de un máximo de 80 caracteres.",
@@ -22,7 +25,10 @@ const messages = {
     "generationFailed": "No se pudieron generar recomendaciones del restaurante.",
     "cuisineMenuUnavailable": "No se pudieron verificar platos del tipo de cocina solicitado que coincidan con este menú y cumplan tus requisitos dietéticos y clínicos. Elige otro restaurante o cambia el tipo de cocina para esta solicitud.",
     "cuisineSuggestionsUnavailable": "No se pudieron establecer recomendaciones del tipo de cocina solicitado que cumplan tus requisitos dietéticos y clínicos en este restaurante. No se sustituyó por otro tipo de cocina. Confirma su menú o elige otro restaurante.",
-    "cuisineEvidenceConflict": "La información del restaurante y la del proveedor del menú no coinciden en el tipo de cocina. Confirma el restaurante o elige otro establecimiento. No se sustituyó ningún plato."
+    "cuisineEvidenceConflict": "La información del restaurante y la del proveedor del menú no coinciden en el tipo de cocina. Confirma el restaurante o elige otro establecimiento. No se sustituyó ningún plato.",
+    "suggestionDescription": "Opción de comida sugerida",
+    "suggestionReason": "Sugerencia para tu solicitud",
+    "suggestionModifications": "Pregunta por las opciones de preparación"
   }
 } as const;
 
