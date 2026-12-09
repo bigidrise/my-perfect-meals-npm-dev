@@ -50,10 +50,18 @@ test.each(["en", "es"])("%s Getaway image fallback retains a clear non-photograp
     : "Flame Chef mascot — not a meal photograph");
 });
 
-test("verified evidence notice is approved while remaining protected candidates stay pending and English sources stay intact", () => {
+test("verified Getaways disclosures are approved while clinical boundaries stay pending and English sources stay intact", () => {
+  const approvedKeys = new Set([
+    "getaway.menu_evidence_notice",
+    "getaway.profile_protocol_intro",
+    "getawayvenuemeals.profile_evidence_intro",
+    "getawayvenuemeals.menu_ingredient_evidence",
+    "getawayvenuemeals.cuisine_evidence",
+    "getawayvenuemeals.nutrition_evidence_footer",
+  ]);
   const manifest = JSON.parse(fs.readFileSync("docs/localization/clinical-review/ask-chef-getaway.es.review.json", "utf8"));
   for (const entry of manifest.entries) {
-    if (entry.key === "getaway.menu_evidence_notice") {
+    if (approvedKeys.has(entry.key)) {
       expect(entry.status).toBe("approved");
       expect(entry.reviewer).toBeTruthy();
       expect(entry.verification?.verificationType).toBe("faithful_translation_integrity");

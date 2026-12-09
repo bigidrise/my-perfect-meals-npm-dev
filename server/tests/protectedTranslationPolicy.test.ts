@@ -60,12 +60,51 @@ describe("Authoritative protected translation policy", () => {
     },
   );
 
-  test("unclassified GLP-1 warning retains clinical review", () => {
-    expect(
-      getProtectedTranslationPolicy(
-        "getaway.glp1FatCeiling",
-        getawayProtectedEnglish["getaway.glp1FatCeiling"],
-      ).risk,
-    ).toBe("clinical_boundary");
-  });
+  test.each([
+    "coachbubble.professional_boundary_notice",
+    "getaway.glp1FatCeiling",
+    "getaway.allergyConflict",
+    "getaway.dietaryConflict",
+    "getaway.preparationConflict",
+    "getaway.alphaGalIngredientEvidence",
+    "getaway.pregnancyIngredientEvidence",
+    "getaway.pregnancyPause",
+    "restaurant.verifiedIngredientsUnavailable",
+    "restaurant.menuIngredientsIncomplete",
+    "restaurant.alphaGalEvidenceUnavailable",
+    "restaurant.glucoseProduceAdvisory",
+    "thyroid.hardBlock",
+    "thyroid.pseudoscience",
+  ] as const)(
+    "genuine safety warning or clinical boundary retains clinical review: %s",
+    key => {
+      expect(
+        getProtectedTranslationPolicy(
+          key,
+          getawayProtectedEnglish[key],
+        ).risk,
+      ).toBe("clinical_boundary");
+    },
+  );
+
+  test.each([
+    ["getaway.profile_protocol_intro", "informational"],
+    ["getawayvenuemeals.profile_evidence_intro", "evidence"],
+    ["getawayvenuemeals.menu_ingredient_evidence", "evidence"],
+    ["getawayvenuemeals.cuisine_evidence", "evidence"],
+    ["getawayvenuemeals.nutrition_evidence_footer", "evidence"],
+    ["awayFromHome.disclosure.official", "evidence"],
+    ["getawayAvailability.menuCandidates", "evidence"],
+    ["getaway.nutritionUnavailable", "informational"],
+    ["getaway.rejectedChoices", "informational"],
+    ["wholeFood.clearProductPattern", "informational"],
+  ] as const)(
+    "classifies eligible Getaways disclosure %s as %s",
+    (key, expectedRisk) => {
+      const source = getawayProtectedEnglish[key];
+      const policy = getProtectedTranslationPolicy(key, source);
+      expect(policy.risk).toBe(expectedRisk);
+      expect(policy.sourceText).toBe(source);
+    },
+  );
 });

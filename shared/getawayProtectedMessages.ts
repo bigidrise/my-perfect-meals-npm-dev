@@ -92,6 +92,36 @@ export const getawayApprovedTranslations: Readonly<Record<string,
       reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
       reviewedAt: "2026-12-09T16:46:06.591Z",
     },
+    "getaway.profile_protocol_intro": {
+      sourceText: getawayProtectedEnglish["getaway.profile_protocol_intro"],
+      translation: "Recibe opciones adaptadas a tu perfil de salud, tus objetivos y los protocolos médicos que sigas",
+      reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
+      reviewedAt: "2026-12-09T17:03:21.433Z",
+    },
+    "getawayvenuemeals.profile_evidence_intro": {
+      sourceText: getawayProtectedEnglish["getawayvenuemeals.profile_evidence_intro"],
+      translation: "Introduce el restaurante o tipo de establecimiento que piensas visitar. Su presencia y su menú actual no se han verificado de forma independiente. Se aplica tu perfil de nutrición guardado.",
+      reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
+      reviewedAt: "2026-12-09T17:03:21.433Z",
+    },
+    "getawayvenuemeals.menu_ingredient_evidence": {
+      sourceText: getawayProtectedEnglish["getawayvenuemeals.menu_ingredient_evidence"],
+      translation: "Se encontraron platos del menú. Los ingredientes completos y el cumplimiento de los requisitos clínicos de nutrientes siguen sin verificarse.",
+      reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
+      reviewedAt: "2026-12-09T17:03:21.433Z",
+    },
+    "getawayvenuemeals.cuisine_evidence": {
+      sourceText: getawayProtectedEnglish["getawayvenuemeals.cuisine_evidence"],
+      translation: "Sugerencias de comidas basadas en el tipo de cocina, no en un menú actual confirmado.",
+      reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
+      reviewedAt: "2026-12-09T17:03:21.433Z",
+    },
+    "getawayvenuemeals.nutrition_evidence_footer": {
+      sourceText: getawayProtectedEnglish["getawayvenuemeals.nutrition_evidence_footer"],
+      translation: "La información nutricional corresponde a una porción; las estimaciones se indican en las tarjetas. Confirma la disponibilidad y la preparación con el establecimiento.",
+      reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
+      reviewedAt: "2026-12-09T17:03:21.433Z",
+    },
   },
 };
 

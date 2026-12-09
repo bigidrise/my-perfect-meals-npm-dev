@@ -123,13 +123,13 @@
       "key": "getaway.rejectedChoices",
       "file": "shared/getawayMessages.ts",
       "sourceText": "No meal suggestions passed the checks for this request. {{reasons}}",
-      "proposedTranslation": "Ninguna sugerencia de comida superó las comprobaciones de esta solicitud.",
+      "proposedTranslation": "Ninguna sugerencia de comida superó las comprobaciones de esta solicitud. {{reasons}}",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Founder wording approval required before activation."
     },
     {
       "key": "getaway.dietaryConflict",

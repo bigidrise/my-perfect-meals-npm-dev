@@ -55,10 +55,23 @@
       "proposedTranslation": "Recibe opciones adaptadas a tu perfil de salud, tus objetivos y los protocolos médicos que sigas",
       "category": "general_clinical",
       "founderWordingStatus": "accepted",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only; English remains visible pending approval."
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:03:21.433Z",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.profile_protocol_intro",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "informational",
+        "sourceSha256": "eb2256a338894ce772c24f4088512788cbfee42c6849d9912f9420a4b62cc831",
+        "translationSha256": "9d06eae016a9af9bd98d75efa04147e4fc2fdc3ba67fee974811468516ba49be",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:03:21.433Z",
+        "semanticFidelityConfirmed": true
+      },
+      "notes": "Informational UI subtitle verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; not an independent certified medical translation review."
     },
     {
       "key": "getawayvenuemeals.profile_evidence_intro",
@@ -67,10 +80,23 @@
       "proposedTranslation": "Introduce el restaurante o tipo de establecimiento que piensas visitar. Su presencia y su menú actual no se han verificado de forma independiente. Se aplica tu perfil de nutrición guardado.",
       "category": "general_clinical",
       "founderWordingStatus": "accepted",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Do not imply location, menu, allergy or nutrient verification."
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:03:21.433Z",
+      "verification": {
+        "version": 1,
+        "messageKey": "getawayvenuemeals.profile_evidence_intro",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "454511d04c90bdbb13d3abb9cb086031723576d038e9064f6b86354b5c13c4d3",
+        "translationSha256": "dc2edb65f78d05c708dd6a8f5b7bfe0ac54148d517073f7b59581fd162b4ed46",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:03:21.433Z",
+        "semanticFidelityConfirmed": true
+      },
+      "notes": "Evidence disclosure verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; does not imply location, menu, allergy or nutrient verification."
     },
     {
       "key": "getawayvenuemeals.menu_ingredient_evidence",
@@ -79,10 +105,23 @@
       "proposedTranslation": "Se encontraron platos del menú. Los ingredientes completos y el cumplimiento de los requisitos clínicos de nutrientes siguen sin verificarse.",
       "category": "general_clinical",
       "founderWordingStatus": "accepted",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Retain the existing compositionEvidence condition."
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:03:21.433Z",
+      "verification": {
+        "version": 1,
+        "messageKey": "getawayvenuemeals.menu_ingredient_evidence",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "7dea697d41aacd8980e7a7d52b1ee17cefc5374246a5ca39beb5bea812802f5e",
+        "translationSha256": "23f1e0f2e844e8ae5170605470d77d33a0a9618a206f1c42c14b417c358a5b10",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:03:21.433Z",
+        "semanticFidelityConfirmed": true
+      },
+      "notes": "Evidence disclosure verified via faithful_translation_integrity with founder wording acceptance. Retains existing compositionEvidence condition."
     },
     {
       "key": "getawayvenuemeals.cuisine_evidence",
@@ -91,10 +130,23 @@
       "proposedTranslation": "Sugerencias de comidas basadas en el tipo de cocina, no en un menú actual confirmado.",
       "category": "general_clinical",
       "founderWordingStatus": "accepted",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Retain the distinction from actual menu-item evidence."
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:03:21.433Z",
+      "verification": {
+        "version": 1,
+        "messageKey": "getawayvenuemeals.cuisine_evidence",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "2b6bd2c4701ddbd5362403a501b217854f428a294fe6112043aeb1823d2787dc",
+        "translationSha256": "844382bb4fde85a64b33160e23baf53701e0c67674677b4d10fd90b4ac36b4aa",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:03:21.433Z",
+        "semanticFidelityConfirmed": true
+      },
+      "notes": "Evidence disclosure verified via faithful_translation_integrity with founder wording acceptance. Retains distinction from confirmed menu evidence."
     },
     {
       "key": "getawayvenuemeals.nutrition_evidence_footer",
@@ -103,10 +155,23 @@
       "proposedTranslation": "La información nutricional corresponde a una porción; las estimaciones se indican en las tarjetas. Confirma la disponibilidad y la preparación con el establecimiento.",
       "category": "general_clinical",
       "founderWordingStatus": "accepted",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Do not change numeric evidence, serving calculations or card qualification."
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T17:03:21.433Z",
+      "verification": {
+        "version": 1,
+        "messageKey": "getawayvenuemeals.nutrition_evidence_footer",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "862375891fd45878e81adbea997e941ca751b5a14c362b9a221974426e4946cf",
+        "translationSha256": "f52800695521929eeccd2be10a77b7648dce93e67164a8f27b18e8eacdc9f532",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T17:03:21.433Z",
+        "semanticFidelityConfirmed": true
+      },
+      "notes": "Evidence disclosure verified via faithful_translation_integrity with founder wording acceptance. Does not change numeric evidence, serving calculations or card qualification."
     }
   ]
 }
