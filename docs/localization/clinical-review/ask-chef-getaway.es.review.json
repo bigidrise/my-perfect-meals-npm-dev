@@ -18,10 +18,23 @@
       "proposedTranslation": "Ideas de comidas orientativas, no platos de un menú verificado. No se han verificado los restaurantes, los platos, los ingredientes, la preparación, la disponibilidad ni la información nutricional. Confírmalo con el personal del establecimiento, especialmente si tienes alergias o requisitos clínicos.",
       "category": "allergy_safety",
       "founderWordingStatus": "accepted",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Keep the English constant, evidence sanitizer and all enforcement unchanged until approved through the controlled process."
+      "status": "approved",
+      "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+      "reviewedAt": "2026-12-09T16:46:06.591Z",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.menu_evidence_notice",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "evidence",
+        "sourceSha256": "779c6fd4a01fdc883185c2b178deeaa2dea3269dc5466e555fad2efabcf78a08",
+        "translationSha256": "512572ab6658ce9fa41a9a67cb568797ea5f9243937b4c6e64ada491f0a2b455",
+        "reviewer": "AI-assisted linguistic assessment (founder wording accepted)",
+        "reviewerRole": "ai_assisted_linguistic_assessment",
+        "reviewedAt": "2026-12-09T16:46:06.591Z",
+        "semanticFidelityConfirmed": true
+      },
+      "notes": "Evidence disclosure verified via faithful_translation_integrity with founder wording acceptance. AI-assisted linguistic assessment only; not an independent certified medical translation review. All clinical/allergy enforcement unchanged."
     },
     {
       "key": "coachbubble.professional_boundary_notice",

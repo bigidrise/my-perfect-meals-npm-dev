@@ -66,6 +66,18 @@ describe("Protected translation manifest integrity", () => {
       expect(runtime.translation).toBe(entry!.proposedTranslation);
       expect(runtime.reviewer).toBe(entry!.reviewer);
       expect(runtime.reviewedAt).toBe(entry!.reviewedAt);
+      expect(entry!.verification).toBeDefined();
+      const sourceText = getawayProtectedEnglish[key as keyof typeof getawayProtectedEnglish];
+      const policy = getProtectedTranslationPolicy(key, sourceText);
+      expect(validateTranslationVerification({
+        messageKey: key,
+        locale: "es",
+        risk: policy.risk,
+        sourceText,
+        translation: runtime.translation,
+        protectedTokens: policy.protectedTokens,
+        record: entry!.verification,
+      })).toEqual({ valid: true, issues: [] });
     }
   });
 

@@ -259,7 +259,9 @@ describe("Bilingual Getaway evidence protection", () => {
         }],
       }, language);
 
-      expect(result.evidence.notice).toBe(GETAWAY_MENU_NOTICE);
+      expect(result.evidence.notice).toBe(
+        "Ideas de comidas orientativas, no platos de un menú verificado. No se han verificado los restaurantes, los platos, los ingredientes, la preparación, la disponibilidad ni la información nutricional. Confírmalo con el personal del establecimiento, especialmente si tienes alergias o requisitos clínicos.",
+      );
       expect(result.evidence.menuStatus).toBe("unverified");
       expect(result.evidence.nutritionStatus).toBe("unverified");
       expect(result.venue).toBe("Los Angeles International Airport");

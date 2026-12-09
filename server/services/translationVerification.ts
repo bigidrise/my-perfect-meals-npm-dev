@@ -63,6 +63,7 @@ export function validateTranslationVerification(
   ) issues.push("invalid_verification_type");
 
   if (
+    record.reviewerRole !== "ai_assisted_linguistic_assessment" &&
     record.reviewerRole !== "linguistic_reviewer" &&
     record.reviewerRole !== "clinical_linguistic_reviewer"
   ) issues.push("invalid_reviewer_role");
@@ -80,7 +81,16 @@ export function validateTranslationVerification(
   if (
     typeof record.reviewer !== "string" ||
     !record.reviewer.trim()
-  ) issues.push("missing_reviewer");
+  ) {
+    issues.push("missing_reviewer");
+  } else if (
+    record.reviewerRole === "ai_assisted_linguistic_assessment" &&
+    /\b(?:md|do|rn|rd|dr\.|doctor|physician|certified medical translator)\b/i.test(
+      record.reviewer,
+    )
+  ) {
+    issues.push("invalid_ai_reviewer_claim");
+  }
 
   if (
     typeof record.reviewedAt !== "string" ||

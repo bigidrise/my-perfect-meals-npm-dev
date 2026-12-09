@@ -27,8 +27,25 @@ describe("Protected Getaway localization", () => {
       .toBe(fallback);
   });
 
-  it("does not activate pending Spanish translations", () => {
-    expect(getawayApprovedTranslations.es).toEqual({});
+  it("keeps pending Spanish translations inactive while resolving verified evidence notices", () => {
+    expect(getawayApprovedTranslations.es?.["getaway.glp1FatCeiling"]).toBeUndefined();
+    expect(getawayApprovedTranslations.es?.["getaway.ingredientCaution"]).toBeUndefined();
+    expect(
+      resolveGetawayLocalizedMessage(
+        "es",
+        { key: "getaway.menu_evidence_notice" },
+        getawayProtectedEnglish["getaway.menu_evidence_notice"],
+      ),
+    ).toBe(
+      "Ideas de comidas orientativas, no platos de un menú verificado. No se han verificado los restaurantes, los platos, los ingredientes, la preparación, la disponibilidad ni la información nutricional. Confírmalo con el personal del establecimiento, especialmente si tienes alergias o requisitos clínicos.",
+    );
+    expect(
+      resolveGetawayLocalizedMessage(
+        "en",
+        { key: "getaway.menu_evidence_notice" },
+        getawayProtectedEnglish["getaway.menu_evidence_notice"],
+      ),
+    ).toBe(getawayProtectedEnglish["getaway.menu_evidence_notice"]);
   });
 
   it.each(["en", "en-US", "fr", "it", "constructor", "__proto__"])(

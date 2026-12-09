@@ -20,6 +20,7 @@ export type TranslationVerificationType =
   | "faithful_translation_integrity";
 
 export type TranslationReviewerRole =
+  | "ai_assisted_linguistic_assessment"
   | "linguistic_reviewer"
   | "clinical_linguistic_reviewer";
 

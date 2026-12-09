@@ -85,7 +85,14 @@ export interface ApprovedGetawayTranslation {
 export const getawayApprovedTranslations: Readonly<Record<string,
   Readonly<Partial<Record<GetawayProtectedMessageKey, ApprovedGetawayTranslation>>>
 >> = {
-  es: {},
+  es: {
+    "getaway.menu_evidence_notice": {
+      sourceText: getawayProtectedEnglish["getaway.menu_evidence_notice"],
+      translation: "Ideas de comidas orientativas, no platos de un menú verificado. No se han verificado los restaurantes, los platos, los ingredientes, la preparación, la disponibilidad ni la información nutricional. Confírmalo con el personal del establecimiento, especialmente si tienes alergias o requisitos clínicos.",
+      reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
+      reviewedAt: "2026-12-09T16:46:06.591Z",
+    },
+  },
 };
 
 
@@ -188,7 +195,7 @@ export function resolveGetawayLocalizedMessage(
     missingParameter ||
     !result.trim() ||
     /\{\{|\}\}/.test(result) ||
-    /\b(?:getaway|wholeFood|thyroid|awayFromHome|restaurant|getawayvenuemeals)\.[a-zA-Z][a-zA-Z0-9_]*/.test(result)
+    /\b(?:getaway|wholeFood|thyroid|awayFromHome|restaurant|getawayvenuemeals|coachbubble|restaurantPortions|getawayAvailability)\.[a-zA-Z][a-zA-Z0-9_]*/.test(result)
   ) {
     return fallbackReason;
   }

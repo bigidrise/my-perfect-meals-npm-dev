@@ -119,6 +119,46 @@ describe("Universal translation verification", () => {
     }).issues).toContain("unsupported_version");
   });
 
+  test("accepts transparent AI-assisted linguistic assessment for evidence disclosures", () => {
+    expect(validate({
+      risk: "evidence",
+      record: {
+        ...record,
+        risk: "evidence",
+        verificationType: "faithful_translation_integrity",
+        reviewerRole: "ai_assisted_linguistic_assessment",
+        reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
+      },
+    })).toEqual({ valid: true, issues: [] });
+  });
+
+  test.each(["safety_warning", "clinical_boundary"] as const)(
+    "rejects AI-assisted linguistic assessment for %s",
+    risk => {
+      expect(validate({
+        risk,
+        record: {
+          ...record,
+          risk,
+          reviewerRole: "ai_assisted_linguistic_assessment",
+          reviewer: "AI-assisted linguistic assessment",
+        },
+      }).issues).toContain("clinical_expertise_required");
+    },
+  );
+
+  test("rejects fabricated medical credentials on AI-assisted verification records", () => {
+    expect(validate({
+      risk: "evidence",
+      record: {
+        ...record,
+        risk: "evidence",
+        reviewerRole: "ai_assisted_linguistic_assessment",
+        reviewer: "Dr. Jane Doe, MD",
+      },
+    }).issues).toContain("invalid_ai_reviewer_claim");
+  });
+
   test("rejects unsupported reviewer role", () => {
     expect(validate({
       record: { ...record, reviewerRole: "unknown" },
