@@ -1,3 +1,4 @@
+import { resolveGetawayLocalizedMessage } from "../../shared/getawayProtectedMessages";
 import { getRestaurantGuideMessage } from "../../shared/restaurantGuideMessages";
 import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
 // 🔒 RESTAURANT GUIDE BACKEND - SHARED RESOLVER + AI MEALS 🔒
@@ -63,7 +64,7 @@ function isAlphaGalActive(user: any): boolean {
  * has alpha-gal active. The badge is authoritative — computed server-side from
  * the meal name + ingredients so the client never has to guess safety.
  */
-function attachAlphaGalBadges(meals: any[], alphaGalActive: boolean): any[] {
+function attachAlphaGalBadges(meals: any[], alphaGalActive: boolean, language: string): any[] {
   if (!alphaGalActive) return meals;
   return meals.map((meal: any) => {
     const ingredients: string[] = Array.isArray(meal.ingredients)
@@ -85,7 +86,7 @@ function attachAlphaGalBadges(meals: any[], alphaGalActive: boolean): any[] {
           status: "verify" as const,
           color: "yellow" as const,
           label: "⚠ Verify Ingredients",
-          reason: "The restaurant's complete ingredients and preparation have not been verified for Alpha-gal.",
+          reason: resolveGetawayLocalizedMessage(language, { key: "restaurant.alphaGalEvidenceUnavailable" }, "The restaurant's complete ingredients and preparation have not been verified for Alpha-gal."),
         }
       : badge;
     return {
@@ -162,7 +163,7 @@ router.post("/guide", async (req, res) => {
     const humanFoodContext = await humanFoodScope.resolve();
     if (humanFoodContext.status === "blocked" || humanFoodContext.status === "review_required") {
       return res.status(409).json({
-        error: "Food context could not be resolved safely.",
+        error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(null), { key: "restaurant.foodContextUnresolved" }, "Food context could not be resolved safely."),
         code: "HUMAN_FOOD_CONTEXT_UNRESOLVED",
       });
     }
@@ -208,7 +209,7 @@ router.post("/guide", async (req, res) => {
       );
       if (!advisoryToken) {
         return res.status(403).json({
-          error: "This acknowledgement expired or does not match the current food request. Please review the recommendation again.",
+          error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.acknowledgementExpired" }, "This acknowledgement expired or does not match the current food request. Please review the recommendation again."),
           code: "FOOD_GOVERNANCE_OVERRIDE_INVALID",
         });
       }
@@ -360,17 +361,17 @@ router.post("/guide", async (req, res) => {
         );
       } catch {
         releaseClaimedGovernanceToken();
-        return res.status(503).json({ error: "Your active food-safety information is unavailable. Please try again.", retryable: true });
+        return res.status(503).json({ error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.safetyInformationUnavailable" }, "Your active food-safety information is unavailable. Please try again."), retryable: true });
       }
       const fallbackEnvelope = fallbackContext?.envelope;
       if (!fallbackEnvelope || fallbackEnvelope.userId === "guest") {
         releaseClaimedGovernanceToken();
-        return res.status(503).json({ error: "Your active food-safety information is unavailable. Please try again.", retryable: true });
+        return res.status(503).json({ error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.safetyInformationUnavailable" }, "Your active food-safety information is unavailable. Please try again."), retryable: true });
       }
       if (requiresVerifiedIngredientEvidence(fallbackEnvelope)) {
         releaseClaimedGovernanceToken();
         return res.status(503).json({
-          error: "This restaurant has no verified menu ingredients for your active food-safety restrictions. Ask the venue for complete ingredients or choose a restaurant with verified details.",
+          error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.verifiedIngredientsUnavailable" }, "This restaurant has no verified menu ingredients for your active food-safety restrictions. Ask the venue for complete ingredients or choose a restaurant with verified details."),
         });
       }
 
@@ -429,11 +430,12 @@ router.post("/guide", async (req, res) => {
 
       // Attach alpha-gal safety badges when user has the condition active.
       const aiRecsWithBadges = attachAlphaGalBadges(
-        applyRestaurantGlucoseProduceAdvisory(filteredAiRecs, humanFoodContext).map((meal: any) => ({
+        applyRestaurantGlucoseProduceAdvisory(filteredAiRecs, humanFoodContext, resolveRequestLanguagePreference(user?.preferredLanguage)).map((meal: any) => ({
           ...meal,
           compositionEvidence: "unverified",
         })),
         isAlphaGalActive(user),
+        resolveRequestLanguagePreference(user?.preferredLanguage),
       );
       if (aiRecsWithBadges.length === 0) {
         releaseClaimedGovernanceToken();
@@ -446,7 +448,7 @@ router.post("/guide", async (req, res) => {
         }
         return res.status(503).json({
           code: "RESTAURANT_RECOMMENDATIONS_UNAVAILABLE",
-          error: "Suitable meal recommendations could not be verified. Please try again or confirm ingredients with the restaurant.",
+          error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.recommendationsUnavailable" }, "Suitable meal recommendations could not be verified. Please try again or confirm ingredients with the restaurant."),
           retryable: true,
         });
       }
@@ -458,13 +460,13 @@ router.post("/guide", async (req, res) => {
         releaseClaimedGovernanceToken();
       }
       if (cuisineFidelity) restaurantInfo.compositionNote =
-        "Unverified suggestions, not confirmed menu items. Confirm current availability, complete ingredients, preparation and nutrition with the restaurant.";
+        resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.unverifiedSuggestions" }, "Unverified suggestions, not confirmed menu items. Confirm current availability, complete ingredients, preparation and nutrition with the restaurant.");
       res.json({
         recommendations: aiRecsWithBadges,
         ...(cuisineContext ? { cuisineContext } : {}),
         ...(selectedVenue ? { selectedVenue } : {}),
         compositionEvidence: "unverified",
-        compositionNote: "Menu availability, complete ingredients, preparation, and nutrition were not verified. Nutrition numbers are estimates; confirm details with the restaurant.",
+        compositionNote: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "getaway.restaurantCompositionEstimated" }, "Menu availability, complete ingredients, preparation, and nutrition were not verified. Nutrition numbers are estimates; confirm details with the restaurant."),
         restaurantInfo,
         restaurantName: restaurantInfo.name,
         craving,
@@ -527,7 +529,7 @@ router.post("/guide", async (req, res) => {
     if (!guideContext?.envelope || guideContext.envelope.userId === "guest") {
       releaseClaimedGovernanceToken();
       return res.status(503).json({
-        error: "Your active food-safety information is unavailable. Please try again.", retryable: true,
+        error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.safetyInformationUnavailable" }, "Your active food-safety information is unavailable. Please try again."), retryable: true,
       });
     }
     const guideGlp1Block = guideGlp1Ctx ? buildGLP1RecommendationBlock(guideGlp1Ctx) : "";
@@ -563,7 +565,7 @@ router.post("/guide", async (req, res) => {
     if (requiresVerifiedIngredientEvidence(guideActionEnvelope)) {
       releaseClaimedGovernanceToken();
       return res.status(503).json({
-        error: "This restaurant menu does not provide complete verified ingredients for your active food-safety restrictions. Confirm details with the venue.",
+        error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.menuIngredientsIncomplete" }, "This restaurant menu does not provide complete verified ingredients for your active food-safety restrictions. Confirm details with the venue."),
       });
     }
 
@@ -630,8 +632,9 @@ router.post("/guide", async (req, res) => {
 
     // Attach alpha-gal safety badges when user has the condition active.
     const finalRecommendations = attachAlphaGalBadges(
-      applyRestaurantGlucoseProduceAdvisory(verifiedFiltered, humanFoodContext),
-      isAlphaGalActive(user)
+      applyRestaurantGlucoseProduceAdvisory(verifiedFiltered, humanFoodContext, resolveRequestLanguagePreference(user?.preferredLanguage)),
+      isAlphaGalActive(user),
+      resolveRequestLanguagePreference(user?.preferredLanguage)
     );
 
     if (finalRecommendations.length > 0 && claimedGovernanceToken) {
@@ -641,7 +644,7 @@ router.post("/guide", async (req, res) => {
       releaseClaimedGovernanceToken();
     }
     if (cuisineFidelity) restaurantInfo.compositionNote =
-      "Menu items were found. Complete ingredients, preparation and clinical nutrient compliance were not verified.";
+      resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.menuCompositionUnverified" }, "Menu items were found. Complete ingredients, preparation and clinical nutrient compliance were not verified.");
     if (cuisineContext?.explicit && finalRecommendations.length === 0) {
       releaseClaimedGovernanceToken();
       return res.status(422).json({
@@ -665,7 +668,7 @@ router.post("/guide", async (req, res) => {
         compositionEvidence: "menu-item-only",
       })),
       compositionEvidence: "menu-item-only",
-      compositionNote: "Menu items were found, but complete ingredients, preparation, and clinical nutrient compliance were not verified. Confirm details with the restaurant.",
+      compositionNote: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "getaway.restaurantCompositionUnverified" }, "Menu items were found, but complete ingredients, preparation, and clinical nutrient compliance were not verified. Confirm details with the restaurant."),
       restaurantInfo,
       restaurantName: restaurantInfo.name,
       craving,
@@ -830,7 +833,7 @@ router.post("/find-nearby", async (req, res) => {
     });
     const nearbyFoodContext = await nearbyFoodScope.resolve();
     if (nearbyFoodContext.status === "blocked" || nearbyFoodContext.status === "review_required") {
-      return res.status(409).json({ error: "Food context could not be resolved safely.", code: "HUMAN_FOOD_CONTEXT_UNRESOLVED" });
+      return res.status(409).json({ error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(null), { key: "restaurant.foodContextUnresolved" }, "Food context could not be resolved safely."), code: "HUMAN_FOOD_CONTEXT_UNRESOLVED" });
     }
     const nearbyGlucoseAdvisory = nearbyFoodContext.diabetesFoodPreferences?.preferencesConfigured
       ? {

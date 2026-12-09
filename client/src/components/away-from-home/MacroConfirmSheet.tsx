@@ -22,7 +22,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { NUTRITION_DISCLOSURE } from "@shared/awayFromHome";
+import { getNutritionDisclosure } from "@shared/awayFromHome";
 import type { AwayFromHomeRecommendation } from "@shared/awayFromHome";
 import {
   toMacroLogPayload,
@@ -125,7 +125,10 @@ export default function MacroConfirmSheet({
   if (!recommendation) return null;
 
   const isEditable = macrosAreEditable(recommendation);
-  const disclosure = NUTRITION_DISCLOSURE[recommendation.nutritionStatus];
+  const disclosure = getNutritionDisclosure(
+    recommendation.nutritionStatus,
+    i18n.resolvedLanguage || i18n.language
+  );
 
   const macroOverrides = {
     calories: calories !== "" ? Number(calories) : undefined,

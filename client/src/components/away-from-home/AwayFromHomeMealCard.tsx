@@ -33,7 +33,7 @@ import type {
   NutritionDataStatus,
   MedicalBadge,
 } from "@shared/awayFromHome";
-import { NUTRITION_DISCLOSURE } from "@shared/awayFromHome";
+import { getNutritionDisclosure } from "@shared/awayFromHome";
 import { macroLabel } from "./awayFromHomeTranslator";
 import MacroConfirmSheet from "./MacroConfirmSheet";
 import { cn } from "@/lib/utils";
@@ -136,7 +136,10 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function DisclosureRow({ status }: { status: NutritionDataStatus }) {
-  const text = NUTRITION_DISCLOSURE[status];
+  const { i18n } = useConsumerCopy();
+  const text = getNutritionDisclosure(
+    status, i18n.resolvedLanguage || i18n.language
+  );
   const color =
     status === "official"
       ? "text-white/70"

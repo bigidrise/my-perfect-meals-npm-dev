@@ -1,3 +1,6 @@
+import { resolveGetawayLocalizedMessage } from "./getawayProtectedMessages";
+import type { GetawayProtectedMessageKey } from "./getawayProtectedMessages";
+
 /**
  * Meals Away From Home — Shared Domain Model
  *
@@ -375,6 +378,19 @@ export const NUTRITION_DISCLOSURE: Record<NutritionDataStatus, string> = {
     "Based on published nutrition with requested modifications applied.",
 };
 
-export function getNutritionDisclosure(status: NutritionDataStatus): string {
-  return NUTRITION_DISCLOSURE[status];
+const NUTRITION_DISCLOSURE_KEYS: Record<NutritionDataStatus, GetawayProtectedMessageKey> = {
+  official: "awayFromHome.disclosure.official",
+  estimated: "awayFromHome.disclosure.estimated",
+  mixed: "awayFromHome.disclosure.mixed",
+};
+
+export function getNutritionDisclosure(
+  status: NutritionDataStatus,
+  language = "en",
+): string {
+  return resolveGetawayLocalizedMessage(
+    language,
+    { key: NUTRITION_DISCLOSURE_KEYS[status] },
+    NUTRITION_DISCLOSURE[status],
+  );
 }

@@ -1,3 +1,5 @@
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
+import type { GetawayProtectedMessageKey } from "@shared/getawayProtectedMessages";
 import { useRef, useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
@@ -17,12 +19,15 @@ export default function GetawayVenueMeals({ destination, onRecommendationsChange
   destination: GetawayDiningDestination; onRecommendationsChange?: (hasMeals: boolean) => void;
 }) {
   const [, navigate] = useLocation();
-  const { t } = useConsumerCopy();
+  const { t, i18n } = useConsumerCopy();
+  const language = i18n.resolvedLanguage || i18n.language || "en";
+  const protectedCopy = (key: GetawayProtectedMessageKey, fallback: string) =>
+    resolveGetawayLocalizedMessage(language, { key }, fallback);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [cards, setCards] = useState<AwayFromHomeRecommendation[]>([]);
-  const [evidence, setEvidence] = useState("");
+  const [evidence, setEvidence] = useState<"" | "menu-item-only" | "unverified">("");
   const request = useRef(0);
   useEffect(() => { onRecommendationsChange?.(cards.length > 0); }, [cards.length, onRecommendationsChange]);
   useEffect(() => () => { request.current++; }, []);
@@ -48,8 +53,8 @@ export default function GetawayVenueMeals({ destination, onRecommendationsChange
       if (!meals.length) throw new Error(t("getawayDining.noStructuredMeals"));
       setCards(meals);
       setEvidence(payload.compositionEvidence === "menu-item-only"
-        ? "Menu items were found. Complete ingredients and clinical nutrient compliance remain unverified."
-        : "Cuisine-based meal suggestions, not a confirmed current menu.");
+        ? "menu-item-only"
+        : "unverified");
     } catch (err) {
       if (request.current === id) setError(err instanceof Error ? err.message : t("Recommendations are unavailable. Please try again."));
     } finally {
@@ -69,7 +74,7 @@ export default function GetawayVenueMeals({ destination, onRecommendationsChange
   return <section className="mt-5 rounded-2xl border border-orange-500/20 bg-black/40 p-4" aria-label={t("Selected venue meals")}>
     <h2 className="font-semibold text-white">{t("Meals at a selected dining venue")}</h2>
     <p className="mt-1 text-sm text-white/65">{destination.destinationName}</p>
-    <p className="mt-2 text-xs text-white/60">Enter the restaurant or dining concept you intend to visit. Its presence and current menu are not independently verified. Your saved nutrition profile applies.</p>
+    <p className="mt-2 text-xs text-white/60">{protectedCopy("getawayvenuemeals.profile_evidence_intro", "Enter the restaurant or dining concept you intend to visit. Its presence and current menu are not independently verified. Your saved nutrition profile applies.")}</p>
     <label htmlFor="getaway-dining-venue" className="mt-3 block text-sm text-white">{t("Restaurant or dining venue")}</label>
     <input id="getaway-dining-venue" maxLength={160} value={name} onChange={e => edit(e.target.value)}
       placeholder={t("getawayDining.venuePlaceholder", { defaultValue: "Enter a restaurant or dining location at this destination" })}
@@ -79,7 +84,7 @@ export default function GetawayVenueMeals({ destination, onRecommendationsChange
       {busy ? t("Finding suitable meals…") : t("Recommend meals for this venue")}
     </button>
     {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
-    {evidence && <p className="mt-3 text-xs text-amber-200">{evidence} Nutrition refers to one serving; estimates are labeled on the cards. Confirm availability and preparation with the venue.</p>}
+    {evidence && <p className="mt-3 text-xs text-amber-200">{evidence === "menu-item-only" ? protectedCopy("getawayvenuemeals.menu_ingredient_evidence", "Menu items were found. Complete ingredients and clinical nutrient compliance remain unverified.") : protectedCopy("getawayvenuemeals.cuisine_evidence", "Cuisine-based meal suggestions, not a confirmed current menu.")} {protectedCopy("getawayvenuemeals.nutrition_evidence_footer", "Nutrition refers to one serving; estimates are labeled on the cards. Confirm availability and preparation with the venue.")}</p>}
     {cards.map(rec => <div key={rec.id} className="mt-4" data-testid="getaway-structured-meal">
       <div className="mb-1 flex items-center justify-between">
         <span className="text-sm text-white">{rec.meal.name}</span>

@@ -1,3 +1,4 @@
+import { resolveGetawayLocalizedMessage } from "../../shared/getawayProtectedMessages";
 // AI-Powered Restaurant Meal Generator
 // Generates restaurant-specific meals using OpenAI GPT-4
 // Falls back to locked generator if AI fails
@@ -829,7 +830,7 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
         return false;
       }
       if (decision.classification === "uncertain") {
-        const processingWarning = "Processing classification is uncertain because restaurant ingredients and preparation were not verified.";
+        const processingWarning = resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(request.user?.preferredLanguage), { key: "restaurant.processingUncertain.ai" }, "Processing classification is uncertain because restaurant ingredients and preparation were not verified.");
       if (!meal.reason.includes(processingWarning)) {
         meal.reason = `${meal.reason} ${processingWarning}`;
       }

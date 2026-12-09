@@ -1,5 +1,6 @@
 import type { GetawayAvailability, GetawayLocalizedMessage } from "@shared/getawayAvailability";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { getawayProtectedEnglish, resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
 import { usePreferenceDisplay } from "@/lib/preferenceDisplay";
 
 export default function GetawayAvailabilityNotice({ availability }: {
@@ -90,7 +91,11 @@ export default function GetawayAvailabilityNotice({ availability }: {
 
       case "getawayAvailability.menuCandidates":
         return typeof items === "string" && items.trim()
-          ? t("getawayAvailability.menuCandidates", { items, defaultValue: fallback })
+          ? resolveGetawayLocalizedMessage(
+              language,
+              { key: "getawayAvailability.menuCandidates", params: { items } },
+              getawayProtectedEnglish["getawayAvailability.menuCandidates"].replace("{{items}}", () => items),
+            )
           : fallback;
 
       default:
@@ -129,7 +134,11 @@ export default function GetawayAvailabilityNotice({ availability }: {
                     restaurant.menuMessage,
                     language === "en"
                       ? restaurant.menuNote
-                      : t("getawayAvailability.legacyMenuNotice"),
+                      : resolveGetawayLocalizedMessage(
+                          language,
+                          { key: "getawayAvailability.legacyMenuNotice" },
+                          getawayProtectedEnglish["getawayAvailability.legacyMenuNotice"],
+                        ),
                   )}
                 </p>
               )}

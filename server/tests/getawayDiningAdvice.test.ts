@@ -30,16 +30,14 @@ test("unclassified failures never become approvals", () => {
 
 describe("Bilingual Getaway dining cautions", () => {
   test.each(["es", "es-MX", "es-ES"])(
-    "localizes optional evidence cautions for %s", language => {
+    "preserves original caution pending qualified approval for %s", language => {
       const english = getawayDiningScan(scan(), true, "en");
       const spanish = getawayDiningScan(scan(), true, language);
 
       expect(spanish.scan).toEqual(english.scan);
+      expect(spanish.cautions).toEqual(english.cautions);
       expect(spanish.cautions[0]).toContain(
-        "No se han verificado todos los ingredientes"
-      );
-      expect(spanish.cautions[0]).toContain(
-        "protocolo antiinflamatorio"
+        "Full restaurant ingredients are unverified"
       );
     }
   );

@@ -1,3 +1,4 @@
+import { resolveGetawayLocalizedMessage } from "./getawayProtectedMessages";
 import type { GetawayAvailability, GetawayLocalizedMessage } from "./getawayAvailability";
 
 /** Restaurant listings and menu descriptions are not full recipe evidence. */
@@ -6,6 +7,14 @@ export const GETAWAY_MENU_NOTICE =
 
 export const GETAWAY_MENU_NOTICE_ES =
   "Ideas de comidas ilustrativas, no ofertas verificadas del menú. No se han verificado los restaurantes, platos, ingredientes, preparación, disponibilidad ni información nutricional. Confirma estos datos con el personal del establecimiento, especialmente si tienes alergias o requisitos clínicos.";
+
+export function getGetawayMenuNotice(language = "en"): string {
+  return resolveGetawayLocalizedMessage(
+    language,
+    { key: "getaway.menu_evidence_notice" },
+    GETAWAY_MENU_NOTICE,
+  );
+}
 
 export const GETAWAY_EVIDENCE_INSTRUCTIONS = [
   "MENU EVIDENCE LIMIT: No verified menu, ingredient list, preparation record or nutrition data is supplied by this workflow.",
@@ -174,7 +183,7 @@ export function qualifyGetawayAdvice(input: any, language = "en") {
       version: 1 as const,
       menuStatus: "unverified" as const,
       nutritionStatus: "unverified" as const,
-      notice: GETAWAY_MENU_NOTICE,
+      notice: getGetawayMenuNotice(language),
     },
   };
 }

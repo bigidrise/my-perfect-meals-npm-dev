@@ -1,0 +1,200 @@
+import type { GetawayLocalizedMessage } from "./getawayAvailability";
+
+// Protected presentation resources; never controls clinical enforcement.
+// English source wording is authoritative until qualified review.
+export const getawayProtectedEnglish = {
+  "coachbubble.professional_boundary_notice": "These are suggestions to help you make an informed choice right now. If you're working with a coach, dietitian, or physician, please follow their guidance and check with them about concerns or changes to your nutrition or health plan.",
+  "restaurantPortions.clinicalVerificationNotice": "Restaurant ingredients, preparation, and nutrition are not fully verified. Nutrition numbers are estimates, not proof of clinical compliance; confirm details with the restaurant.",
+  "getawayAvailability.menuCandidates": "Published chain-menu candidates: {{items}}. Ingredients, clinical suitability and availability at this outlet still need confirmation.",
+  "getawayAvailability.legacyMenuNotice": "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements.",
+  "getaway.menu_evidence_notice": "Illustrative meal ideas — not verified menu offerings. Restaurants, dishes, ingredients, preparation, availability and nutrition have not been verified. Confirm with venue staff, especially for allergies or clinical requirements.",
+  "getaway.profile_protocol_intro": "Get picks matched to your health profile, goals, and any medical protocols",
+  "getawayvenuemeals.profile_evidence_intro": "Enter the restaurant or dining concept you intend to visit. Its presence and current menu are not independently verified. Your saved nutrition profile applies.",
+  "getawayvenuemeals.menu_ingredient_evidence": "Menu items were found. Complete ingredients and clinical nutrient compliance remain unverified.",
+  "getawayvenuemeals.cuisine_evidence": "Cuisine-based meal suggestions, not a confirmed current menu.",
+  "getawayvenuemeals.nutrition_evidence_footer": "Nutrition refers to one serving; estimates are labeled on the cards. Confirm availability and preparation with the venue.",
+  "restaurant.foodContextUnresolved": "Food context could not be resolved safely.",
+  "restaurant.acknowledgementExpired": "This acknowledgement expired or does not match the current food request. Please review the recommendation again.",
+  "restaurant.safetyInformationUnavailable": "Your active food-safety information is unavailable. Please try again.",
+  "restaurant.verifiedIngredientsUnavailable": "This restaurant has no verified menu ingredients for your active food-safety restrictions. Ask the venue for complete ingredients or choose a restaurant with verified details.",
+  "restaurant.recommendationsUnavailable": "Suitable meal recommendations could not be verified. Please try again or confirm ingredients with the restaurant.",
+  "restaurant.menuIngredientsIncomplete": "This restaurant menu does not provide complete verified ingredients for your active food-safety restrictions. Confirm details with the venue.",
+  "restaurant.unverifiedSuggestions": "Unverified suggestions, not confirmed menu items. Confirm current availability, complete ingredients, preparation and nutrition with the restaurant.",
+  "restaurant.menuCompositionUnverified": "Menu items were found. Complete ingredients, preparation and clinical nutrient compliance were not verified.",
+  "restaurant.alphaGalEvidenceUnavailable": "The restaurant's complete ingredients and preparation have not been verified for Alpha-gal.",
+  "restaurant.processingUncertain.ai": "Processing classification is uncertain because restaurant ingredients and preparation were not verified.",
+  "restaurant.processingUncertain.verifiedMenu": "Processing classification is uncertain because restaurant ingredients and preparation were not verified.",
+  "restaurant.glucoseProduceAdvisory": "Restaurant ingredient details were not verified. Ask to use only your approved glucose-state fruits and vegetables, and do not assume unlisted produce is suitable.",
+  "awayFromHome.disclosure.official": "Based on published nutrition. May vary by location, customization, or preparation.",
+  "awayFromHome.disclosure.estimated": "Estimates are based on typical preparation and serving size.",
+  "awayFromHome.disclosure.mixed": "Based on published nutrition with requested modifications applied.",
+  "getaway.rejectedChoices": "No meal suggestions passed the checks for this request. {{reasons}}",
+  "getaway.dietaryConflict": "A suggested food conflicts with your required dietary pattern ({{reasons}}).",
+  "getaway.allergyConflict": "A suggested food contains a known allergy term ({{allergens}}).",
+  "getaway.preparationConflict": "Preparation conflicts with your active rules: \"{{phrase}}\".",
+  "getaway.glp1FatCeiling": "A meal's estimated fat ({{fat}} g) exceeds your active GLP-1 per-meal limit ({{limit}} g).",
+  "wholeFood.clearProductPattern": "A clearly ultra-processed product pattern was identified and a stronger practical alternative should be used.",
+  "wholeFood.industrialAdditives": "Multiple industrial additive markers suggest an ultra-processed formulation.",
+  "wholeFood.undocumentedPurpose": "A processed nutrition product was identified without a documented matching need.",
+  "wholeFood.packagedProductPattern": "A packaged or ultra-processed product pattern was identified and a stronger practical alternative should be used.",
+  "wholeFood.preserveDishIdentity": "Preserve the dish identity and required nutrition purpose while using a stronger practical form.",
+  "getaway.alphaGalIngredientEvidence": "Ingredient details are required to verify this food against the active Alpha-gal allergy.",
+  "getaway.pregnancyIngredientEvidence": "Ingredient details are required to verify pregnancy food safety.",
+  "getaway.pregnancyPause": "My Perfect Pregnancy — Coming Soon in Clinical. Existing Pregnancy settings are preserved. Daily calorie and macro targets are not pregnancy-adjusted. Breastfeeding/postpartum-specific automated guidance is paused; follow your healthcare provider's advice.",
+  "thyroid.hardBlock": "Hard block: {{label}}",
+  "thyroid.pseudoscience": "Pseudoscientific claim detected: {{label}}",
+  "thyroid.iodineSupplement": "Iodine supplement (kelp/seaweed supplement)",
+  "thyroid.alcohol": "Alcohol",
+  "thyroid.energyDrink": "Energy drink",
+  "thyroid.sodaEnergyDrink": "Soda / energy drink",
+  "thyroid.deepFried": "Deep fried preparation",
+  "thyroid.fastFood": "Fast food",
+  "thyroid.detoxClaim": "'thyroid detox' claim",
+  "thyroid.cleanseClaim": "'thyroid cleanse' claim",
+  "thyroid.healClaim": "'heal your thyroid' claim",
+  "thyroid.reverseHashimotoClaim": "'reverse Hashimoto's' claim",
+  "thyroid.boostClaim": "'boost your thyroid' claim",
+  "thyroid.cureClaim": "'cure thyroid' claim",
+  "thyroid.healingProtocolClaim": "'thyroid healing protocol' claim",
+  "thyroid.fixClaim": "'fix your thyroid' claim",
+  "thyroid.naturalTreatmentClaim": "'naturally treat thyroid' claim",
+  "thyroid.superfoodClaim": "'thyroid superfood' wellness trope",
+  "getaway.ingredientCaution": "Full restaurant ingredients are unverified. These are practical dining suggestions, not confirmation of Anti-Inflammatory compliance. Ask about preparation, sauces and substitutions.",
+  "getaway.processingUncertain": "Processing classification is uncertain because venue ingredients and preparation were not verified.",
+  "getaway.nutritionUnavailable": "Nutrition guidance is temporarily unavailable. Please try again.",
+  "getaway.safetyUnavailable": "Your food safety information could not be verified. No food was generated; please retry.",
+  "getaway.clinicalUnavailable": "Clinical guidance temporarily unavailable. Please try again.",
+  "getaway.glp1TargetsUnavailable": "GLP-1 clinical targets temporarily unavailable. Please try again.",
+  "getaway.restaurantCompositionEstimated": "Menu availability, complete ingredients, preparation, and nutrition were not verified. Nutrition numbers are estimates; confirm details with the restaurant.",
+  "getaway.restaurantCompositionUnverified": "Menu items were found, but complete ingredients, preparation, and clinical nutrient compliance were not verified. Confirm details with the restaurant."
+} as const;
+
+export type GetawayProtectedMessageKey = keyof typeof getawayProtectedEnglish;
+
+export interface ApprovedGetawayTranslation {
+  sourceText: string;
+  translation: string;
+  reviewer: string;
+  reviewedAt: string;
+}
+
+// Pending translations must not be added to this runtime catalog.
+export const getawayApprovedTranslations: Readonly<Record<string,
+  Readonly<Partial<Record<GetawayProtectedMessageKey, ApprovedGetawayTranslation>>>
+>> = {
+  es: {},
+};
+
+
+type ProtectedCatalog = typeof getawayApprovedTranslations;
+
+function hasOwn(object: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(object, key);
+}
+
+function hasMatchingPlaceholders(source: string, translation: string): boolean {
+  const placeholders = (text: string): string[] =>
+    Array.from(
+      text.matchAll(/\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}/g),
+      match => match[1],
+    ).sort();
+
+  const expected = placeholders(source);
+  const actual = placeholders(translation);
+
+  return expected.length === actual.length &&
+    expected.every((name, index) => name === actual[index]);
+}
+
+export function resolveGetawayLocalizedMessage(
+  language: string,
+  message: GetawayLocalizedMessage,
+  fallbackReason: string,
+  catalog: ProtectedCatalog = getawayApprovedTranslations,
+): string {
+  const locale = language.split("-")[0].toLowerCase();
+
+  if (locale === "en" || !hasOwn(catalog, locale)) {
+    return fallbackReason;
+  }
+
+  const entries = catalog[locale];
+
+  function approvedText(key: string): string | undefined {
+    if (!hasOwn(getawayProtectedEnglish, key) || !hasOwn(entries, key)) {
+      return undefined;
+    }
+
+    const typedKey = key as GetawayProtectedMessageKey;
+    const entry = entries[typedKey];
+
+    if (
+      !entry ||
+      entry.sourceText !== getawayProtectedEnglish[typedKey] ||
+      !entry.translation.trim() ||
+      !hasMatchingPlaceholders(entry.sourceText, entry.translation) ||
+      !entry.reviewer.trim() ||
+      !entry.reviewedAt.trim()
+    ) {
+      return undefined;
+    }
+
+    return entry.translation;
+  }
+
+  const template = approvedText(message.key);
+  if (!template) return fallbackReason;
+
+  const params = { ...message.params };
+  let guidance = "";
+
+  if (hasOwn(params, "labelKey")) {
+    if (typeof params.labelKey !== "string") return fallbackReason;
+    const label = approvedText(params.labelKey);
+    if (!label || /\{\{|\}\}/.test(label)) return fallbackReason;
+    params.label = label;
+    delete params.labelKey;
+  }
+
+  if (hasOwn(params, "guidanceKey")) {
+    if (typeof params.guidanceKey !== "string") return fallbackReason;
+    const resolved = approvedText(params.guidanceKey);
+    if (!resolved || /\{\{|\}\}/.test(resolved)) return fallbackReason;
+    guidance = resolved;
+    delete params.guidanceKey;
+  }
+
+  let missingParameter = false;
+
+  const rendered = template.replace(
+    /\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}/g,
+    (placeholder, name: string) => {
+      if (!hasOwn(params, name)) {
+        missingParameter = true;
+        return placeholder;
+      }
+      const value = params[name];
+      if (
+        !(typeof value === "string" && value.trim().length > 0) &&
+        !(typeof value === "number" && Number.isFinite(value))
+      ) {
+        missingParameter = true;
+        return placeholder;
+      }
+      return String(value);
+    },
+  );
+
+  const result = guidance ? `${rendered.trim()} ${guidance.trim()}` : rendered;
+
+  if (
+    missingParameter ||
+    !result.trim() ||
+    /\{\{|\}\}/.test(result) ||
+    /\b(?:getaway|wholeFood|thyroid|awayFromHome|restaurant|getawayvenuemeals)\.[a-zA-Z][a-zA-Z0-9_]*/.test(result)
+  ) {
+    return fallbackReason;
+  }
+
+  return result;
+}

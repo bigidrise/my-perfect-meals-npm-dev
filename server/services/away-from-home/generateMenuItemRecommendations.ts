@@ -1,3 +1,4 @@
+import { resolveGetawayLocalizedMessage } from "../../../shared/getawayProtectedMessages";
 /**
  * Menu-Item AI Recommender
  *
@@ -18,7 +19,7 @@
  */
 
 import OpenAI from "openai";
-import { getRestaurantLanguageInstruction } from "../../utils/languageInstruction";
+import { getRestaurantLanguageInstruction, resolveRequestLanguagePreference } from "../../utils/languageInstruction";
 import type {
   NormalizedMenuItem,
   AwayFromHomeRecommendation,
@@ -372,7 +373,7 @@ Return ONLY valid JSON — no commentary, no markdown fences:
       restaurantCuisine: restaurantIdentity.cuisineType,
 
       nutritionStatus,
-      menuSourceDisclosure: getNutritionDisclosure(nutritionStatus),
+      menuSourceDisclosure: getNutritionDisclosure(nutritionStatus, resolveRequestLanguagePreference(user?.preferredLanguage)),
 
       meal: {
         name: item.name,
@@ -387,7 +388,7 @@ Return ONLY valid JSON — no commentary, no markdown fences:
 
       recommendation: {
         reason: wholeFoodDecision.classification === "uncertain"
-          ? `${sel.reason} Processing classification is uncertain because restaurant ingredients and preparation were not verified.`
+          ? `${sel.reason} ${resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.processingUncertain.verifiedMenu" }, "Processing classification is uncertain because restaurant ingredients and preparation were not verified.")}`
           : sel.reason,
         modifications: sel.modifications,
         howToOrder: sel.howToOrder,

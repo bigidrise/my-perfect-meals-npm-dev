@@ -22,6 +22,7 @@ import { getawayDiningScan } from "../services/getawayDiningAdvice";
 import { getUpstreamRejectionMessage } from "../services/getawayRejectionMessages";
 import { resolveRequestLanguagePreference, getRestaurantLanguageInstruction } from "../utils/languageInstruction";
 import { getGetawayMessage } from "../../shared/getawayMessages";
+import { resolveGetawayLocalizedMessage } from "../../shared/getawayProtectedMessages";
 import type { GetawayLocalizedMessage } from "../../shared/getawayAvailability";
 import { scanMealsForAllergenViolations, violatesDietaryConstraints } from "../services/allergyGuardrails";
 
@@ -64,7 +65,7 @@ router.post("/coach", async (req, res) => {
       protocolEnvelope?.preferredLanguage
     );
     if (!protocolEnvelope) {
-      return res.status(503).json({ error: "Nutrition guidance is temporarily unavailable. Please try again.", retryable: true });
+      return res.status(503).json({ error: resolveGetawayLocalizedMessage(responseLanguage, { key: "getaway.nutritionUnavailable" }, "Nutrition guidance is temporarily unavailable. Please try again."), retryable: true });
     }
     try {
       const [found] = await db.select().from(users).where(eq(users.id, userId));
@@ -74,7 +75,7 @@ router.post("/coach", async (req, res) => {
       console.warn("[Getaway] Could not load user profile:", e);
       return res.status(503).json({
         code: "PROTOCOL_CONTEXT_UNRESOLVED",
-        error: "Your food safety information could not be verified. No food was generated; please retry.",
+        error: resolveGetawayLocalizedMessage(responseLanguage, { key: "getaway.safetyUnavailable" }, "Your food safety information could not be verified. No food was generated; please retry."),
         retryable: true,
       });
     }
@@ -243,10 +244,10 @@ Do not describe an unknown restaurant meal as allergy-safe or clinically verifie
     const todayISO = new Date().toISOString().slice(0, 10);
     const glp1Ctx = await resolveGLP1GlobalContext(userId, todayISO).catch(() => null);
     if (glp1Ctx === null) {
-      return res.status(503).json({ error: "Clinical guidance temporarily unavailable. Please try again.", retryable: true });
+      return res.status(503).json({ error: resolveGetawayLocalizedMessage(responseLanguage, { key: "getaway.clinicalUnavailable" }, "Clinical guidance temporarily unavailable. Please try again."), retryable: true });
     }
     if (glp1Ctx.isActive && !glp1Ctx.resolvedTargets) {
-      return res.status(503).json({ error: "GLP-1 clinical targets temporarily unavailable. Please try again.", retryable: true });
+      return res.status(503).json({ error: resolveGetawayLocalizedMessage(responseLanguage, { key: "getaway.glp1TargetsUnavailable" }, "GLP-1 clinical targets temporarily unavailable. Please try again."), retryable: true });
     }
 
     let remainingMacrosBlock = "";
@@ -333,18 +334,30 @@ Apply this language requirement to food descriptions, avoidance reasons, family 
           finding.code === "preparation" ? "preparation" :
           finding.code.startsWith("UPF_") ? "food_quality" : "protocol"))],
       }));
+      const resolvedRejections = rejectionReasons.map(finding => {
+        const message = finding.message ??
+          getUpstreamRejectionMessage(finding.code, finding.reason);
+        if (!message) return finding;
+        return {
+          ...finding,
+          message,
+          reason: resolveGetawayLocalizedMessage(
+            responseLanguage, message, finding.reason
+          ),
+        };
+      });
+      const reasons = [...new Set(resolvedRejections.map(item => item.reason))].join(" ");
+      const fallbackError = getGetawayMessage("en", "rejectedChoices", { reasons });
       return res.status(503).json({
         code,
-        error: rejectionReasons.length
-          ? getGetawayMessage(responseLanguage, "rejectedChoices", {
-              reasons: [...new Set(rejectionReasons.map(item => item.reason))].join(" "),
-            })
+        error: resolvedRejections.length
+          ? resolveGetawayLocalizedMessage(
+              responseLanguage,
+              { key: "getaway.rejectedChoices", params: { reasons } },
+              fallbackError
+            )
           : getGetawayMessage(responseLanguage, "noSuggestions"),
-        rejectionReasons: rejectionReasons.map(finding => {
-          if (finding.message) return finding;
-          const message = getUpstreamRejectionMessage(finding.code, finding.reason);
-          return message ? { ...finding, message } : finding;
-        }),
+        rejectionReasons: resolvedRejections,
         ...(availability ? { availability } : {}),
         retryable: true,
         ...(requestId ? { requestId } : {}),
@@ -359,7 +372,7 @@ Apply this language requirement to food descriptions, avoidance reasons, family 
           ...(reliable ? { preparationEvidence: "unknown" as const } : {}),
         };
         const rawScan = scanGeneratedOutput(candidate, protocolEnvelope, { generatorName: "getaway_coach" });
-        const dining = reliable ? getawayDiningScan(rawScan, (protocolEnvelope.antiInflammatoryAuthorityActive ?? protocolEnvelope.personalAntiInflammatorySupport) === true)
+        const dining = reliable ? getawayDiningScan(rawScan, (protocolEnvelope.antiInflammatoryAuthorityActive ?? protocolEnvelope.personalAntiInflammatorySupport) === true, responseLanguage)
           : { scan: rawScan, cautions: [] };
         const protocolScan = dining.scan;
         if (reliable) {

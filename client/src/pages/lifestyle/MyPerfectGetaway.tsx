@@ -10,7 +10,8 @@ import { getAuthHeaders } from "@/lib/auth";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
-import { GETAWAY_MENU_NOTICE, qualifyGetawayAdvice } from "@shared/getawayEvidence";
+import { getGetawayMenuNotice, qualifyGetawayAdvice } from "@shared/getawayEvidence";
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
 import GetawayVenueMeals from "@/components/away-from-home/GetawayVenueMeals";
 import GetawayAvailabilityNotice from "@/components/away-from-home/GetawayAvailabilityNotice";
 import type { GetawayAvailability } from "@shared/getawayAvailability";
@@ -664,7 +665,7 @@ export default function MyPerfectGetaway() {
                   <div className="space-y-2.5">
                     {[
                       { icon: MapPin, text: t("Search your venue — airport, stadium, theme park, resort, or cruise") },
-                      { icon: Star, text: "Get picks matched to your health profile, goals, and any medical protocols" },
+                      { icon: Star, text: resolveGetawayLocalizedMessage(i18n.resolvedLanguage || i18n.language || "en", { key: "getaway.profile_protocol_intro" }, "Get picks matched to your health profile, goals, and any medical protocols") },
                       { icon: Plane, text: t("Select your terminal or zone for even more precise recommendations") },
                     ].map(({ icon: Icon, text }) => (
                       <div key={text} className="flex items-start gap-2.5">
@@ -825,7 +826,7 @@ export default function MyPerfectGetaway() {
 
               {reliable && (
                 <p role="note" className="rounded-xl border border-orange-400/40 bg-black/50 px-4 py-3 text-sm text-orange-100">
-                  {GETAWAY_MENU_NOTICE}
+                  {getGetawayMenuNotice(i18n.resolvedLanguage || i18n.language || "en")}
                 </p>
               )}
               {reliable && result.diningCautions?.map(caution => (
