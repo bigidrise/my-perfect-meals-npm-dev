@@ -12,7 +12,7 @@ const message = { key, params: { fat: 20, limit: 12 } };
 
 const approved: ApprovedGetawayTranslation = {
   sourceText: source,
-  translation: "Límite: {{limit}} g. Grasa estimada: {{fat}} g.",
+  translation: "Límite GLP-1: {{limit}} g. Grasa estimada: {{fat}} g.",
   reviewer: "Synthetic test reviewer",
   reviewedAt: "2026-12-08",
 };
@@ -22,14 +22,17 @@ function catalog(overrides: Partial<ApprovedGetawayTranslation> = {}) {
 }
 
 describe("Protected Getaway localization", () => {
-  it("retains English when no approved translation exists", () => {
-    expect(resolveGetawayLocalizedMessage("es", message, fallback))
+  it("retains English when no approved translation exists in a catalog", () => {
+    expect(resolveGetawayLocalizedMessage("es", message, fallback, { es: {} }))
       .toBe(fallback);
   });
 
-  it("keeps pending clinical/safety Spanish translations inactive while resolving verified evidence notices", () => {
-    expect(getawayApprovedTranslations.es?.["getaway.glp1FatCeiling"]).toBeUndefined();
-    expect(getawayApprovedTranslations.es?.["getaway.allergyConflict"]).toBeUndefined();
+  it("resolves verified Tier 1, Tier 2, and Tier 3 Spanish Getaways translations in Development", () => {
+    expect(
+      resolveGetawayLocalizedMessage("es", message, fallback),
+    ).toBe(
+      "La cantidad estimada de grasa de una comida (20 g) supera tu límite activo de grasa por comida para GLP-1 (12 g).",
+    );
     expect(
       resolveGetawayLocalizedMessage(
         "es",
@@ -69,7 +72,7 @@ describe("Protected Getaway localization", () => {
     "renders approved translations for %s with reordered parameters",
     language => {
       expect(resolveGetawayLocalizedMessage(language, message, fallback, catalog()))
-        .toBe("Límite: 12 g. Grasa estimada: 20 g.");
+        .toBe("Límite GLP-1: 12 g. Grasa estimada: 20 g.");
     },
   );
 
@@ -104,7 +107,7 @@ describe("Protected Getaway localization", () => {
   it("preserves valid zero-valued parameters", () => {
     expect(resolveGetawayLocalizedMessage(
       "es", { key, params: { fat: 0, limit: 12 } }, fallback, catalog(),
-    )).toBe("Límite: 12 g. Grasa estimada: 0 g.");
+    )).toBe("Límite GLP-1: 12 g. Grasa estimada: 0 g.");
   });
 
   it.each(["unknown.message", "constructor", "__proto__", "toString"])(

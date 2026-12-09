@@ -73,9 +73,12 @@ describe("Protected translation manifest integrity", () => {
         messageKey: key,
         locale: "es",
         risk: policy.risk,
+        tier: policy.tier,
+        policyRegistered: policy.registered,
         sourceText,
         translation: runtime.translation,
         protectedTokens: policy.protectedTokens,
+        glossaryTerms: policy.glossaryTerms,
         record: entry!.verification,
       })).toEqual({ valid: true, issues: [] });
     }
@@ -101,9 +104,12 @@ describe("Protected translation manifest integrity", () => {
         messageKey: entry.key,
         locale: "es",
         risk: policy.risk,
+        tier: policy.tier,
+        policyRegistered: policy.registered,
         sourceText,
         translation: entry.proposedTranslation,
         protectedTokens: policy.protectedTokens,
+        glossaryTerms: policy.glossaryTerms,
         record: entry.verification,
       });
 

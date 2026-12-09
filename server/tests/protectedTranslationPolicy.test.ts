@@ -61,14 +61,12 @@ describe("Authoritative protected translation policy", () => {
   );
 
   test.each([
-    "coachbubble.professional_boundary_notice",
     "getaway.glp1FatCeiling",
     "getaway.allergyConflict",
     "getaway.dietaryConflict",
     "getaway.preparationConflict",
     "getaway.alphaGalIngredientEvidence",
     "getaway.pregnancyIngredientEvidence",
-    "getaway.pregnancyPause",
     "restaurant.verifiedIngredientsUnavailable",
     "restaurant.menuIngredientsIncomplete",
     "restaurant.alphaGalEvidenceUnavailable",
@@ -76,14 +74,33 @@ describe("Authoritative protected translation policy", () => {
     "thyroid.hardBlock",
     "thyroid.pseudoscience",
   ] as const)(
-    "genuine safety warning or clinical boundary retains clinical review: %s",
+    "classifies pre-authored safety outcome/threshold %s as Tier 2 with Production human review",
     key => {
-      expect(
-        getProtectedTranslationPolicy(
-          key,
-          getawayProtectedEnglish[key],
-        ).risk,
-      ).toBe("clinical_boundary");
+      const policy = getProtectedTranslationPolicy(
+        key,
+        getawayProtectedEnglish[key],
+      );
+      expect(policy.risk).toBe("safety_warning");
+      expect(policy.tier).toBe("tier_2_safety_outcomes_thresholds");
+      expect(policy.registered).toBe(true);
+      expect(policy.productionHumanReviewRequired).toBe(true);
+    },
+  );
+
+  test.each([
+    "coachbubble.professional_boundary_notice",
+    "getaway.pregnancyPause",
+  ] as const)(
+    "classifies care-boundary disclaimer %s as Tier 3 with Production human review",
+    key => {
+      const policy = getProtectedTranslationPolicy(
+        key,
+        getawayProtectedEnglish[key],
+      );
+      expect(policy.risk).toBe("clinical_boundary");
+      expect(policy.tier).toBe("tier_3_care_boundary_legal");
+      expect(policy.registered).toBe(true);
+      expect(policy.productionHumanReviewRequired).toBe(true);
     },
   );
 

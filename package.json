@@ -9,7 +9,8 @@
   "scripts": {
     "demo:prepare": "node scripts/build-demo-studio.mjs",
     "test": "jest",
-    "check:translation-verification": "jest server/tests/translationIntegrity.test.ts server/tests/translationVerification.test.ts server/tests/protectedTranslationPolicy.test.ts server/tests/getawayProtectedMessages.test.ts server/tests/getawayProtectedManifest.test.ts --runInBand --no-coverage",
+    "check:translation-verification": "jest server/tests/translationIntegrity.test.ts server/tests/translationVerification.test.ts server/tests/protectedTranslationPolicy.test.ts server/tests/protectedTranslationReuse.test.ts server/tests/getawayProtectedMessages.test.ts server/tests/getawayProtectedManifest.test.ts --runInBand --no-coverage",
+    "report:protected-i18n": "tsx scripts/i18n-protected-coverage.ts",
     "features:runtime": "tsx scripts/feature-intelligence/generateLibraryRuntime.ts",
     "features:discover": "NODE_ENV=development tsx scripts/feature-intelligence/cli.ts",
     "features:check": "NODE_ENV=development tsx scripts/feature-intelligence/cli.ts --check",

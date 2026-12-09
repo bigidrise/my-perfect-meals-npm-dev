@@ -1,7 +1,10 @@
 import type { GetawayLocalizedMessage } from "./getawayAvailability";
-import { validateTranslationIntegrity } from "./translationIntegrity";
-import { getProtectedTranslationPolicy } from "./protectedTranslationPolicy";
-
+import {
+  createProtectedMessageResolver,
+  type ApprovedProtectedTranslation,
+  type ProtectedCatalog,
+  type ProtectedResolveOptions,
+} from "./protectedTranslationResolver";
 
 // Protected presentation resources; never controls clinical enforcement.
 // English source wording is authoritative until qualified review.
@@ -74,23 +77,22 @@ export const getawayProtectedEnglish = {
 
 export type GetawayProtectedMessageKey = keyof typeof getawayProtectedEnglish;
 
-export interface ApprovedGetawayTranslation {
-  sourceText: string;
-  translation: string;
-  reviewer: string;
-  reviewedAt: string;
-}
+export type ApprovedGetawayTranslation = ApprovedProtectedTranslation;
 
 // Pending translations must not be added to this runtime catalog.
-export const getawayApprovedTranslations: Readonly<Record<string,
-  Readonly<Partial<Record<GetawayProtectedMessageKey, ApprovedGetawayTranslation>>>
->> = {
+export const getawayApprovedTranslations: ProtectedCatalog<GetawayProtectedMessageKey> = {
   es: {
     "getaway.menu_evidence_notice": {
       sourceText: getawayProtectedEnglish["getaway.menu_evidence_notice"],
       translation: "Ideas de comidas orientativas, no platos de un menú verificado. No se han verificado los restaurantes, los platos, los ingredientes, la preparación, la disponibilidad ni la información nutricional. Confírmalo con el personal del establecimiento, especialmente si tienes alergias o requisitos clínicos.",
       reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
       reviewedAt: "2026-12-09T16:46:06.591Z",
+    },
+    "coachbubble.professional_boundary_notice": {
+      sourceText: getawayProtectedEnglish["coachbubble.professional_boundary_notice"],
+      translation: "Estas sugerencias te ayudan a tomar una decisión informada en este momento. Si trabajas con un entrenador, dietista o médico, sigue sus indicaciones y consulta con ese profesional cualquier inquietud o cambio en tu plan de nutrición o salud.",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
     },
     "getaway.profile_protocol_intro": {
       sourceText: getawayProtectedEnglish["getaway.profile_protocol_intro"],
@@ -224,11 +226,23 @@ export const getawayApprovedTranslations: Readonly<Record<string,
       reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
       reviewedAt: "2026-12-09T17:15:21.314Z",
     },
+    "restaurant.verifiedIngredientsUnavailable": {
+      sourceText: getawayProtectedEnglish["restaurant.verifiedIngredientsUnavailable"],
+      translation: "Este restaurante no dispone de información verificada sobre los ingredientes del menú para tus restricciones activas de seguridad alimentaria. Solicita la lista completa de ingredientes o elige un restaurante con información verificada.",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
     "restaurant.recommendationsUnavailable": {
       sourceText: getawayProtectedEnglish["restaurant.recommendationsUnavailable"],
       translation: "No se pudieron verificar recomendaciones de comidas adecuadas. Vuelve a intentarlo o confirma los ingredientes con el restaurante.",
       reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
       reviewedAt: "2026-12-09T17:15:21.314Z",
+    },
+    "restaurant.menuIngredientsIncomplete": {
+      sourceText: getawayProtectedEnglish["restaurant.menuIngredientsIncomplete"],
+      translation: "El menú de este restaurante no proporciona información completa y verificada sobre los ingredientes para tus restricciones activas de seguridad alimentaria. Confirma los detalles con el establecimiento.",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
     },
     "restaurant.unverifiedSuggestions": {
       sourceText: getawayProtectedEnglish["restaurant.unverifiedSuggestions"],
@@ -242,11 +256,41 @@ export const getawayApprovedTranslations: Readonly<Record<string,
       reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
       reviewedAt: "2026-12-09T17:15:21.314Z",
     },
+    "restaurant.alphaGalEvidenceUnavailable": {
+      sourceText: getawayProtectedEnglish["restaurant.alphaGalEvidenceUnavailable"],
+      translation: "No se han verificado todos los ingredientes ni la preparación del restaurante con respecto al síndrome alfa-gal.",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
     "getaway.rejectedChoices": {
       sourceText: getawayProtectedEnglish["getaway.rejectedChoices"],
       translation: "Ninguna sugerencia de comida superó las comprobaciones de esta solicitud. {{reasons}}",
       reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
       reviewedAt: "2026-12-09T17:15:21.314Z",
+    },
+    "getaway.dietaryConflict": {
+      sourceText: getawayProtectedEnglish["getaway.dietaryConflict"],
+      translation: "Un alimento sugerido no cumple tu patrón alimentario obligatorio ({{reasons}}).",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "getaway.allergyConflict": {
+      sourceText: getawayProtectedEnglish["getaway.allergyConflict"],
+      translation: "Un alimento sugerido contiene un término asociado a un alérgeno conocido ({{allergens}}).",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "getaway.preparationConflict": {
+      sourceText: getawayProtectedEnglish["getaway.preparationConflict"],
+      translation: "La preparación no cumple tus reglas activas: \"{{phrase}}\".",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "getaway.glp1FatCeiling": {
+      sourceText: getawayProtectedEnglish["getaway.glp1FatCeiling"],
+      translation: "La cantidad estimada de grasa de una comida ({{fat}} g) supera tu límite activo de grasa por comida para GLP-1 ({{limit}} g).",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
     },
     "restaurant.processingUncertain.ai": {
       sourceText: getawayProtectedEnglish["restaurant.processingUncertain.ai"],
@@ -259,6 +303,12 @@ export const getawayApprovedTranslations: Readonly<Record<string,
       translation: "La clasificación del grado de procesamiento es incierta porque no se verificaron los ingredientes ni la preparación del restaurante.",
       reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
       reviewedAt: "2026-12-09T17:15:21.314Z",
+    },
+    "restaurant.glucoseProduceAdvisory": {
+      sourceText: getawayProtectedEnglish["restaurant.glucoseProduceAdvisory"],
+      translation: "No se verificaron los detalles de los ingredientes del restaurante. Solicita que se utilicen únicamente las frutas y verduras aprobadas para tu estado de glucosa y no des por hecho que otros productos vegetales sean adecuados.",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
     },
     "wholeFood.clearProductPattern": {
       sourceText: getawayProtectedEnglish["wholeFood.clearProductPattern"],
@@ -290,113 +340,164 @@ export const getawayApprovedTranslations: Readonly<Record<string,
       reviewer: "AI-assisted linguistic assessment (founder wording accepted)",
       reviewedAt: "2026-12-09T17:15:21.314Z",
     },
+    "getaway.alphaGalIngredientEvidence": {
+      sourceText: getawayProtectedEnglish["getaway.alphaGalIngredientEvidence"],
+      translation: "Se necesitan detalles de los ingredientes para verificar este alimento con respecto a la alergia activa al alfa-gal.",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "getaway.pregnancyIngredientEvidence": {
+      sourceText: getawayProtectedEnglish["getaway.pregnancyIngredientEvidence"],
+      translation: "Se necesitan detalles de los ingredientes para verificar la seguridad alimentaria durante el embarazo.",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "getaway.pregnancyPause": {
+      sourceText: getawayProtectedEnglish["getaway.pregnancyPause"],
+      translation: "My Perfect Pregnancy — Próximamente en Clinical. Se conservan los ajustes existentes de Pregnancy. Los objetivos diarios de calorías y macronutrientes no se ajustan al embarazo. La orientación automatizada específica para la lactancia y el posparto está suspendida; sigue las recomendaciones de tu profesional de la salud.",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.hardBlock": {
+      sourceText: getawayProtectedEnglish["thyroid.hardBlock"],
+      translation: "Restricción obligatoria: {{label}}",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.pseudoscience": {
+      sourceText: getawayProtectedEnglish["thyroid.pseudoscience"],
+      translation: "Se detectó una afirmación pseudocientífica: {{label}}",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.iodineSupplement": {
+      sourceText: getawayProtectedEnglish["thyroid.iodineSupplement"],
+      translation: "Suplemento de yodo (suplemento de algas marinas)",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.alcohol": {
+      sourceText: getawayProtectedEnglish["thyroid.alcohol"],
+      translation: "Alcohol",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.energyDrink": {
+      sourceText: getawayProtectedEnglish["thyroid.energyDrink"],
+      translation: "Bebida energética",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.sodaEnergyDrink": {
+      sourceText: getawayProtectedEnglish["thyroid.sodaEnergyDrink"],
+      translation: "Refresco / bebida energética",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.deepFried": {
+      sourceText: getawayProtectedEnglish["thyroid.deepFried"],
+      translation: "Preparación mediante fritura profunda",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.fastFood": {
+      sourceText: getawayProtectedEnglish["thyroid.fastFood"],
+      translation: "Comida rápida",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.detoxClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.detoxClaim"],
+      translation: "Afirmación de «desintoxicación de la tiroides»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.cleanseClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.cleanseClaim"],
+      translation: "Afirmación de «limpieza de la tiroides»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.healClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.healClaim"],
+      translation: "Afirmación de «sanar la tiroides»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.reverseHashimotoClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.reverseHashimotoClaim"],
+      translation: "Afirmación de «revertir la enfermedad de Hashimoto»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.boostClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.boostClaim"],
+      translation: "Afirmación de «potenciar la función tiroidea»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.cureClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.cureClaim"],
+      translation: "Afirmación de «curar la tiroides»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.healingProtocolClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.healingProtocolClaim"],
+      translation: "Afirmación de «protocolo de curación de la tiroides»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.fixClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.fixClaim"],
+      translation: "Afirmación de «reparar la tiroides»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.naturalTreatmentClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.naturalTreatmentClaim"],
+      translation: "Afirmación de «tratar la tiroides de forma natural»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
+    "thyroid.superfoodClaim": {
+      sourceText: getawayProtectedEnglish["thyroid.superfoodClaim"],
+      translation: "Tópico de bienestar sobre «superalimentos para la tiroides»",
+      reviewer: "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      reviewedAt: "2026-12-09T17:29:45.878Z",
+    },
   },
 };
 
-
-type ProtectedCatalog = typeof getawayApprovedTranslations;
-
-function hasOwn(object: object, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(object, key);
-}
+const getawayResolver = createProtectedMessageResolver<GetawayProtectedMessageKey>({
+  domain: "getaways",
+  englishCatalog: getawayProtectedEnglish,
+  approvedCatalog: getawayApprovedTranslations,
+  rawKeyPrefixes: [
+    "getaway",
+    "wholeFood",
+    "thyroid",
+    "awayFromHome",
+    "restaurant",
+    "getawayvenuemeals",
+    "coachbubble",
+    "restaurantPortions",
+    "getawayAvailability",
+  ],
+});
 
 export function resolveGetawayLocalizedMessage(
   language: string,
   message: GetawayLocalizedMessage,
   fallbackReason: string,
-  catalog: ProtectedCatalog = getawayApprovedTranslations,
+  catalogOrOptions?:
+    | ProtectedCatalog<GetawayProtectedMessageKey>
+    | ProtectedResolveOptions<GetawayProtectedMessageKey>,
 ): string {
-  const locale = language.split("-")[0].toLowerCase();
-
-  if (locale === "en" || !hasOwn(catalog, locale)) {
-    return fallbackReason;
-  }
-
-  const entries = catalog[locale];
-
-  function approvedText(key: string): string | undefined {
-    if (!hasOwn(getawayProtectedEnglish, key) || !hasOwn(entries, key)) {
-      return undefined;
-    }
-
-    const typedKey = key as GetawayProtectedMessageKey;
-    const entry = entries[typedKey];
-
-    if (
-      !entry ||
-      entry.sourceText !== getawayProtectedEnglish[typedKey] ||
-      !entry.translation.trim() ||
-      !validateTranslationIntegrity({
-        sourceText: getawayProtectedEnglish[typedKey],
-        recordedSourceText: entry.sourceText,
-        translation: entry.translation,
-        protectedTokens: getProtectedTranslationPolicy(
-          typedKey,
-          getawayProtectedEnglish[typedKey],
-        ).protectedTokens,
-      }).valid ||
-      !entry.reviewer.trim() ||
-      !entry.reviewedAt.trim()
-    ) {
-      return undefined;
-    }
-
-    return entry.translation;
-  }
-
-  const template = approvedText(message.key);
-  if (!template) return fallbackReason;
-
-  const params = { ...message.params };
-  let guidance = "";
-
-  if (hasOwn(params, "labelKey")) {
-    if (typeof params.labelKey !== "string") return fallbackReason;
-    const label = approvedText(params.labelKey);
-    if (!label || /\{\{|\}\}/.test(label)) return fallbackReason;
-    params.label = label;
-    delete params.labelKey;
-  }
-
-  if (hasOwn(params, "guidanceKey")) {
-    if (typeof params.guidanceKey !== "string") return fallbackReason;
-    const resolved = approvedText(params.guidanceKey);
-    if (!resolved || /\{\{|\}\}/.test(resolved)) return fallbackReason;
-    guidance = resolved;
-    delete params.guidanceKey;
-  }
-
-  let missingParameter = false;
-
-  const rendered = template.replace(
-    /\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}/g,
-    (placeholder, name: string) => {
-      if (!hasOwn(params, name)) {
-        missingParameter = true;
-        return placeholder;
-      }
-      const value = params[name];
-      if (
-        !(typeof value === "string" && value.trim().length > 0) &&
-        !(typeof value === "number" && Number.isFinite(value))
-      ) {
-        missingParameter = true;
-        return placeholder;
-      }
-      return String(value);
-    },
+  return getawayResolver.resolve(
+    language,
+    message,
+    fallbackReason,
+    catalogOrOptions,
   );
-
-  const result = guidance ? `${rendered.trim()} ${guidance.trim()}` : rendered;
-
-  if (
-    missingParameter ||
-    !result.trim() ||
-    /\{\{|\}\}/.test(result) ||
-    /\b(?:getaway|wholeFood|thyroid|awayFromHome|restaurant|getawayvenuemeals|coachbubble|restaurantPortions|getawayAvailability)\.[a-zA-Z][a-zA-Z0-9_]*/.test(result)
-  ) {
-    return fallbackReason;
-  }
-
-  return result;
 }

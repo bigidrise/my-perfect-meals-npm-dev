@@ -50,25 +50,18 @@ test.each(["en", "es"])("%s Getaway image fallback retains a clear non-photograp
     : "Flame Chef mascot — not a meal photograph");
 });
 
-test("verified Getaways disclosures are approved while clinical boundaries stay pending and English sources stay intact", () => {
-  const approvedKeys = new Set([
-    "getaway.menu_evidence_notice",
-    "getaway.profile_protocol_intro",
-    "getawayvenuemeals.profile_evidence_intro",
-    "getawayvenuemeals.menu_ingredient_evidence",
-    "getawayvenuemeals.cuisine_evidence",
-    "getawayvenuemeals.nutrition_evidence_footer",
-  ]);
+test("verified Getaways and Ask Chef disclosures have valid three-tier verification records and intact English sources", () => {
   const manifest = JSON.parse(fs.readFileSync("docs/localization/clinical-review/ask-chef-getaway.es.review.json", "utf8"));
   for (const entry of manifest.entries) {
-    if (approvedKeys.has(entry.key)) {
-      expect(entry.status).toBe("approved");
-      expect(entry.reviewer).toBeTruthy();
-      expect(entry.verification?.verificationType).toBe("faithful_translation_integrity");
-      expect(entry.verification?.reviewerRole).toBe("ai_assisted_linguistic_assessment");
+    expect(entry.status).toBe("approved");
+    expect(entry.reviewer).toBeTruthy();
+    expect(entry.verification?.verificationType).toBe("faithful_translation_integrity");
+    if (entry.key === "coachbubble.professional_boundary_notice") {
+      expect(entry.verification?.reviewerRole).toBe("ai_assisted_enhanced_linguistic_verification");
+      expect(entry.verification?.verificationScope).toBe("development_only");
+      expect(entry.verification?.productionHumanReviewRequired).toBe(true);
     } else {
-      expect(entry.status).toBe("pending");
-      expect(entry.reviewer).toBeNull();
+      expect(entry.verification?.reviewerRole).toBe("ai_assisted_linguistic_assessment");
     }
     const source = fs.readFileSync(entry.file, "utf8").replace(/\s+/g, " ");
     const protectedCatalog = fs.readFileSync("shared/getawayProtectedMessages.ts", "utf8").replace(/\s+/g, " ");

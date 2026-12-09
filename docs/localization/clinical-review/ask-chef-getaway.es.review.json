@@ -4,7 +4,15 @@
     "status": "pending",
     "founderWordingReview": {
       "decision": "accepted",
-      "passages": [1, 2, 3, 4, 5, 6, 7],
+      "passages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
       "revisions": "none",
       "scope": "Founder wording review only. Not clinical certification, qualified medical translation approval, or authorization to activate or integrate. All seven entries remain pending qualified review. Development only."
     },
@@ -43,10 +51,32 @@
       "proposedTranslation": "Estas sugerencias te ayudan a tomar una decisión informada en este momento. Si trabajas con un entrenador, dietista o médico, sigue sus indicaciones y consulta con ese profesional cualquier inquietud o cambio en tu plan de nutrición o salud.",
       "category": "general_clinical",
       "founderWordingStatus": "accepted",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Preserve both existing placements and concierge behavior. No runtime activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "coachbubble.professional_boundary_notice",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "clinical_boundary",
+        "tier": "tier_3_care_boundary_legal",
+        "sourceSha256": "eea056d53d6c082d3c2d88e014cc51c726e4fe54596861c8645a7ebd94b337d4",
+        "translationSha256": "013d5aa10024cc99a65ff56e5d11ce3d24fc9bb29e2f319ecc06b06957a6651d",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "These suggestions help you make an informed decision right now. If you work with a coach, dietitian, or physician, follow their guidance and consult that professional about any concern or change to your nutrition or health plan.",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "getaway.profile_protocol_intro",

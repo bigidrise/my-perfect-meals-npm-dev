@@ -12,6 +12,20 @@ export type TranslationRisk =
   | "clinical_boundary";
 
 /**
+ * Platform-wide three-tier protected translation governance:
+ * - tier_1_informational_evidence: informational copy & evidence disclosures
+ * - tier_2_safety_outcomes_thresholds: pre-authored safety warnings, clinical
+ *   restrictions, and numerical thresholds (enhanced independent linguistic
+ *   verification in Development; qualified human review tracked for Production)
+ * - tier_3_care_boundary_legal: care-boundary / legal scope disclaimers, plus
+ *   unregistered/unknown/modified keys (fail closed)
+ */
+export type TranslationTier =
+  | "tier_1_informational_evidence"
+  | "tier_2_safety_outcomes_thresholds"
+  | "tier_3_care_boundary_legal";
+
+/**
  * Translation verification is separate from clinical source authority.
  * A verification record never authorizes changes to clinical rules.
  */
@@ -21,8 +35,16 @@ export type TranslationVerificationType =
 
 export type TranslationReviewerRole =
   | "ai_assisted_linguistic_assessment"
+  | "ai_assisted_enhanced_linguistic_verification"
   | "linguistic_reviewer"
   | "clinical_linguistic_reviewer";
+
+export interface IndependentVerificationEvidence {
+  backTranslation: string;
+  polarityAndNegationPreserved: true;
+  glossaryVerified: true;
+  secondPassReviewer: string;
+}
 
 export interface TranslationVerificationRecord {
   version: 1;
@@ -30,12 +52,16 @@ export interface TranslationVerificationRecord {
   locale: string;
   verificationType: TranslationVerificationType;
   risk: TranslationRisk;
+  tier?: TranslationTier;
   sourceSha256: string;
   translationSha256: string;
   reviewer: string;
   reviewerRole: TranslationReviewerRole;
   reviewedAt: string;
   semanticFidelityConfirmed: true;
+  verificationScope?: "development_only" | "production_ready";
+  productionHumanReviewRequired?: boolean;
+  independentVerification?: IndependentVerificationEvidence;
 }
 
 export type TranslationIntegrityIssue =

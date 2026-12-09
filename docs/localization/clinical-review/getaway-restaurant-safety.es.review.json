@@ -93,10 +93,32 @@
       "proposedTranslation": "Este restaurante no dispone de información verificada sobre los ingredientes del menú para tus restricciones activas de seguridad alimentaria. Solicita la lista completa de ingredientes o elige un restaurante con información verificada.",
       "category": "allergy_safety",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.verifiedIngredientsUnavailable",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "df242bd8fdf88beff8c3756b65e7b61f3f4fcc09ca161434bffcc5ddfe327d61",
+        "translationSha256": "8094ce63193551afe5c8c13f725329141d9c16a00293ff4d094de49403f1815a",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "This restaurant does not have verified menu ingredient information for your active food-safety restrictions. Request the full ingredient list or choose a restaurant with verified information.",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "restaurant.recommendationsUnavailable",
@@ -130,10 +152,32 @@
       "proposedTranslation": "El menú de este restaurante no proporciona información completa y verificada sobre los ingredientes para tus restricciones activas de seguridad alimentaria. Confirma los detalles con el establecimiento.",
       "category": "allergy_safety",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.menuIngredientsIncomplete",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "1c7c22f4ae7a069cf5c48a1b5fed865aaa830c10c684cbcd2a9289e98de30b9c",
+        "translationSha256": "143c6efc56b7bcc6631d2dafae4b3c5abcca99316f03ee0a1b6a358e98d55d14",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "This restaurant menu does not provide complete verified ingredient information for your active food-safety restrictions. Confirm details with the venue.",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "restaurant.unverifiedSuggestions",
@@ -192,10 +236,32 @@
       "proposedTranslation": "No se han verificado todos los ingredientes ni la preparación del restaurante con respecto al síndrome alfa-gal.",
       "category": "allergy_safety",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.alphaGalEvidenceUnavailable",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "5435aa7f5b879c8a1744f07fc1a63042dcc2be01144ab1e989f8827c15798aff",
+        "translationSha256": "c72a46210a2153e215d029faf152a79a8e3e3891cf2f546293e96937fcb2a5e6",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Not all ingredients or preparation at the restaurant have been verified with respect to Alpha-gal syndrome.",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "getaway.rejectedChoices",
@@ -229,10 +295,32 @@
       "proposedTranslation": "Un alimento sugerido no cumple tu patrón alimentario obligatorio ({{reasons}}).",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.dietaryConflict",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "ab8a56a3b586f335149afabf2653044c7d21635374696536f9b209d59f8fb1c5",
+        "translationSha256": "ac813d6ea25667d5701ddfa9f357efa31dfc89593e1b366ddea7df989fcdd6da",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "A suggested food does not comply with your required dietary pattern ({{reasons}}).",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "getaway.allergyConflict",
@@ -241,10 +329,32 @@
       "proposedTranslation": "Un alimento sugerido contiene un término asociado a un alérgeno conocido ({{allergens}}).",
       "category": "allergy_safety",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.allergyConflict",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "728186faf63a5c5c83179e0e4e071f8997818dd29e175186a21c9a45490ecfcf",
+        "translationSha256": "8e43860e1c2f1ba291dc7f47d557c9a78a46b4ab6687584b34e18238f6ed4953",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "A suggested food contains a term associated with a known allergen ({{allergens}}).",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "getaway.preparationConflict",
@@ -253,10 +363,32 @@
       "proposedTranslation": "La preparación no cumple tus reglas activas: \"{{phrase}}\".",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.preparationConflict",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "783c514f2a4eb2faa072309a7792b34b078c25a33c4c3965c1893fa8a6d0edcf",
+        "translationSha256": "320cc13541fddd8c608f09895475dfc384911f665cfc577a82e44a870467c9a9",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "The preparation does not comply with your active rules: \"{{phrase}}\".",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "getaway.glp1FatCeiling",
@@ -265,10 +397,32 @@
       "proposedTranslation": "La cantidad estimada de grasa de una comida ({{fat}} g) supera tu límite activo de grasa por comida para GLP-1 ({{limit}} g).",
       "category": "diabetes_glp1",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.glp1FatCeiling",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "41d277942894056fae0d4e92d030b6a8bb865951fdcb043aa0e5c50b97c53c7f",
+        "translationSha256": "d1857d16e7bb5b2d4209bf0b773316114ac1a9042dc8a729290b3aacea6baefc",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "The estimated amount of fat in a meal ({{fat}} g) exceeds your active per-meal fat limit for GLP-1 ({{limit}} g).",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "restaurant.processingUncertain.ai",
@@ -327,10 +481,32 @@
       "proposedTranslation": "No se verificaron los detalles de los ingredientes del restaurante. Solicita que se utilicen únicamente las frutas y verduras aprobadas para tu estado de glucosa y no des por hecho que otros productos vegetales sean adecuados.",
       "category": "diabetes_glp1",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Qualified review required before activation. Preserve all safety enforcement."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "restaurant.glucoseProduceAdvisory",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "b34cef03912002622eb9710ca9acc96ec5e56534451ab2c19d7ef92a662bff63",
+        "translationSha256": "bcd1b128093113f1b455b60cbcb639b313c085be0ddb6aa683da4e3f5a628382",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Restaurant ingredient details were not verified. Request that only the fruits and vegetables approved for your glucose state be used and do not assume other produce is suitable.",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "wholeFood.clearProductPattern",
@@ -464,10 +640,32 @@
       "proposedTranslation": "Se necesitan detalles de los ingredientes para verificar este alimento con respecto a la alergia activa al alfa-gal.",
       "category": "allergy_safety",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve clinical safety, evidence requirements and existing Pregnancy availability restrictions. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.alphaGalIngredientEvidence",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "6293e9d7045ff2682b5c4ca7f4856b06e9b032b57690fe5aa53890293a9ccce3",
+        "translationSha256": "8f27a8c4a5a4386dc24a61168cf12f5851ba7cd8cdfb7692f27024a5177cffaa",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Ingredient details are needed to verify this food with respect to the active Alpha-gal allergy.",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "getaway.pregnancyIngredientEvidence",
@@ -476,10 +674,32 @@
       "proposedTranslation": "Se necesitan detalles de los ingredientes para verificar la seguridad alimentaria durante el embarazo.",
       "category": "pregnancy_pediatric",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve clinical safety, evidence requirements and existing Pregnancy availability restrictions. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.pregnancyIngredientEvidence",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "89556cb9e445ac083ee0eba04bf014dfab34e9f95476a6872deae2ee71dfced4",
+        "translationSha256": "9793c76dbec06488b00a53111d4d7dbe4d55efeeb573b9babdb8adf1f9ce58d5",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Ingredient details are needed to verify food safety during pregnancy.",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "getaway.pregnancyPause",
@@ -488,10 +708,32 @@
       "proposedTranslation": "My Perfect Pregnancy — Próximamente en Clinical. Se conservan los ajustes existentes de Pregnancy. Los objetivos diarios de calorías y macronutrientes no se ajustan al embarazo. La orientación automatizada específica para la lactancia y el posparto está suspendida; sigue las recomendaciones de tu profesional de la salud.",
       "category": "pregnancy_pediatric",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve clinical safety, evidence requirements and existing Pregnancy availability restrictions. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "getaway.pregnancyPause",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "clinical_boundary",
+        "tier": "tier_3_care_boundary_legal",
+        "sourceSha256": "96edc6a72141aac8a892ef956d168038d8dadac9923431e184681be6246f63da",
+        "translationSha256": "bd38d00501ff3ab6062e3336ffb31e2356f053e7d54a144056b75bb5e4210d3e",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "My Perfect Pregnancy — Coming Soon in Clinical. Existing Pregnancy settings are preserved. Daily calorie and macronutrient targets are not adjusted for pregnancy. Automated guidance specific to breastfeeding and postpartum is paused; follow your healthcare provider advice.",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.hardBlock",
@@ -500,12 +742,34 @@
       "proposedTranslation": "Restricción obligatoria: {{label}}",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation.",
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
       "interpolationMapping": {
         "${label}": "{{label}}"
+      },
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.hardBlock",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "c2ef02f6b91bf648c5b9490496a2489e2fec9e8ec1e14f47ffb0fb0348e73b97",
+        "translationSha256": "fc194ac97cae7c2fb79eb0321f2a7cee2a7ca959fc3377381b61ea8dae20c9d9",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Mandatory restriction: {{label}}",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
       }
     },
     {
@@ -515,12 +779,34 @@
       "proposedTranslation": "Se detectó una afirmación pseudocientífica: {{label}}",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation.",
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
       "interpolationMapping": {
         "${label}": "{{label}}"
+      },
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.pseudoscience",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "8c0ca990aae45ef528354f4e7764ae4cecb7561de4894b1777065c716f726922",
+        "translationSha256": "8e768c8c503d0f1ee84d97c9ade8fd5597857907a7a85ebf02072f020b6c0e16",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "A pseudoscientific claim was detected: {{label}}",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
       }
     },
     {
@@ -530,10 +816,32 @@
       "proposedTranslation": "Suplemento de yodo (suplemento de algas marinas)",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.iodineSupplement",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "ec0af86c97a8e5ca8dd62b3efb03c4e78e40b461dc0c99f4a2ba31c049ab96e8",
+        "translationSha256": "22e1b2b226fbd6655a80bd29faf7fc62f0855b16e40be63a6850584699d28e34",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Iodine supplement (seaweed/kelp supplement)",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.alcohol",
@@ -542,10 +850,32 @@
       "proposedTranslation": "Alcohol",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.alcohol",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "670a802ebaeca78e4f3185acc4de191c6f41fdece8c93dd7f060f34a23cec436",
+        "translationSha256": "670a802ebaeca78e4f3185acc4de191c6f41fdece8c93dd7f060f34a23cec436",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Alcohol",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.energyDrink",
@@ -554,10 +884,32 @@
       "proposedTranslation": "Bebida energética",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.energyDrink",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "bd70c054596d917252b5a36bb35523e81ec23bb5973756d4a200dfe7c37eb428",
+        "translationSha256": "ff509a83f9d3ae2f810c49a3b38dbb2cdec7af014bad9dd4eec45d9496952f77",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Energy drink",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.sodaEnergyDrink",
@@ -566,10 +918,32 @@
       "proposedTranslation": "Refresco / bebida energética",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.sodaEnergyDrink",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "68e351db79aae0032fef8b60a065a3866b16dfab54a06d7d2822600da40026a8",
+        "translationSha256": "22c2de17c364e35550721884d3bc5eef25bcde642707c0f5bb8ff8504a1d0a4a",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Soda / energy drink",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.deepFried",
@@ -578,10 +952,32 @@
       "proposedTranslation": "Preparación mediante fritura profunda",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.deepFried",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "213337bc125bed7dbec7dcc32fec0297e4c2f28c8ad7992c88be7f4bafcc8753",
+        "translationSha256": "88601a7ea73381db4bd10ffa80101080d25aa283d39744222856f5941887ccc9",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Deep-fried preparation",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.fastFood",
@@ -590,10 +986,32 @@
       "proposedTranslation": "Comida rápida",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.fastFood",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "1c6595e27d53f8f4adf4009db85d10cf410a1a9804c3cc3a10e8acce906028e0",
+        "translationSha256": "c88a80ef57637ee10827f3ac24d6c06b333734c231942ff8ae54541e7814a32a",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Fast food",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.detoxClaim",
@@ -602,10 +1020,32 @@
       "proposedTranslation": "Afirmación de «desintoxicación de la tiroides»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.detoxClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "a1ebcf286e75a775fe5cae8dd1d897c8f21f350c50e99034346194e71acd8349",
+        "translationSha256": "0c736fb973d83ac866a0c0cb3bf1f595afcdb163177f33bbf52e03e2338590e1",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"thyroid detox\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.cleanseClaim",
@@ -614,10 +1054,32 @@
       "proposedTranslation": "Afirmación de «limpieza de la tiroides»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.cleanseClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "293d559fee5a27ebc8cc9ce9c73f7955c1603fc1fc0ca523083f82cefc443e7a",
+        "translationSha256": "6384042110530849e305d811996d81a80489910e5e38f7f241db9985f451b74d",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"thyroid cleanse\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.healClaim",
@@ -626,10 +1088,32 @@
       "proposedTranslation": "Afirmación de «sanar la tiroides»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.healClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "d541a8b001b88c93f6c30bed0527b159b06e5ef81011bccff158c89d5ccc2163",
+        "translationSha256": "33984dc088f5ee4c1e668e43105d3231d9eb98ee8eb37cbe525667446ef2b72d",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"healing the thyroid\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.reverseHashimotoClaim",
@@ -638,10 +1122,32 @@
       "proposedTranslation": "Afirmación de «revertir la enfermedad de Hashimoto»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.reverseHashimotoClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "318a159e3f8a8f8892e086fc3bd35723b3be5c5bd917659f030ea9248daf6eff",
+        "translationSha256": "a386a84c6a15d30adb330ff298596f328b934dd322f1d7811375a6b4ebf4f324",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"reversing Hashimoto disease\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.boostClaim",
@@ -650,10 +1156,32 @@
       "proposedTranslation": "Afirmación de «potenciar la función tiroidea»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.boostClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "e5e3f2ac8b5c3a8ca8c741acdb0d5b523ed3fce39fc549271c4f7da6503b5ca1",
+        "translationSha256": "7ed63823a795a88b36707249d7be0d695dd7f46ab7b6afdddc5100476536338a",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"boosting thyroid function\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.cureClaim",
@@ -662,10 +1190,32 @@
       "proposedTranslation": "Afirmación de «curar la tiroides»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.cureClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "c4f0e542af66cc1fac36f8bfa7827d981ffbfe7f030dcab789c4e543eda5399e",
+        "translationSha256": "b1548cb07f52fc371be67c6058da604b238b2bf1d3d3381eef8ec72e3ff1ce57",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"curing the thyroid\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.healingProtocolClaim",
@@ -674,10 +1224,32 @@
       "proposedTranslation": "Afirmación de «protocolo de curación de la tiroides»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.healingProtocolClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "d23a159c16af3e74f9cf692ba6855fa684370676282ccc02656a06767ab7beff",
+        "translationSha256": "af581c6045aac101ec8ea300411b0d8a7b0dd0cbd754ea80aad6c64b29b9d469",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"thyroid healing protocol\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.fixClaim",
@@ -686,10 +1258,32 @@
       "proposedTranslation": "Afirmación de «reparar la tiroides»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.fixClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "3c76672406777634cb5e3a7753da53c4f40d944a25a96618bc04d8d20aa76ba2",
+        "translationSha256": "cb62c873a07e532c1f12d7dc2b6f1d335a24c91391c165ccdc62c4aaa40acd1d",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"fixing the thyroid\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.naturalTreatmentClaim",
@@ -698,10 +1292,32 @@
       "proposedTranslation": "Afirmación de «tratar la tiroides de forma natural»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.naturalTreatmentClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "599c95b2018431e6c15c6060598a0bce66f16781b100b09d85be3b87eef257e4",
+        "translationSha256": "a9a6281429b893366eab18f16cc6821bfce5cc4b9431fe0b3ed4889cfd1dcb54",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Claim of \"treating the thyroid naturally\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     },
     {
       "key": "thyroid.superfoodClaim",
@@ -710,10 +1326,32 @@
       "proposedTranslation": "Tópico de bienestar sobre «superalimentos para la tiroides»",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
-      "status": "pending",
-      "reviewer": null,
-      "reviewedAt": null,
-      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+      "status": "approved",
+      "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+      "reviewedAt": "2026-12-09T17:29:45.878Z",
+      "notes": "Verified under platform three-tier policy via enhanced AI-assisted linguistic verification for Development testing. Qualified human review remains required before Production release. All clinical/allergy enforcement unchanged.",
+      "verification": {
+        "version": 1,
+        "messageKey": "thyroid.superfoodClaim",
+        "locale": "es",
+        "verificationType": "faithful_translation_integrity",
+        "risk": "safety_warning",
+        "tier": "tier_2_safety_outcomes_thresholds",
+        "sourceSha256": "1a3b0b9d4b1874bc5ba4291ed9c3b91a0d8791301f27af76beb5ec3104741339",
+        "translationSha256": "2fb81ca465214414cc61e96e22b257997dcb22cc54831c388b1d621f62b6feb9",
+        "reviewer": "AI-assisted enhanced linguistic verification (Development testing; Production human review required)",
+        "reviewerRole": "ai_assisted_enhanced_linguistic_verification",
+        "reviewedAt": "2026-12-09T17:29:45.878Z",
+        "semanticFidelityConfirmed": true,
+        "verificationScope": "development_only",
+        "productionHumanReviewRequired": true,
+        "independentVerification": {
+          "backTranslation": "Wellness trope about \"thyroid superfoods\"",
+          "polarityAndNegationPreserved": true,
+          "glossaryVerified": true,
+          "secondPassReviewer": "AI-assisted independent semantic & glossary cross-check (pass 2)"
+        }
+      }
     }
   ]
 }

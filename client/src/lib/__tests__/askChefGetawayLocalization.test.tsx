@@ -121,10 +121,11 @@ describe.each(["en", "es"])("%s actual component copy with offline dependencies"
     expect(screen.getByRole("button", { name: language === "es" ? "Recomendar comidas para este lugar" : "Recommend meals for this venue" })).toBeDisabled();
     expect(mockAPI).not.toHaveBeenCalled();
   });
-  test("Chef professional boundary notice preserves English until qualified translation approval", () => {
+  test("Chef professional boundary notice renders verified Tier 3 Spanish in Development and preserves English in en", () => {
     render(<ProfessionalBoundaryNotice />);
-    expect(screen.getByText("These are suggestions to help you make an informed choice right now. If you're working with a coach, dietitian, or physician, please follow their guidance and check with them about concerns or changes to your nutrition or health plan.")).toBeVisible();
-    expect(screen.queryByText(/Estas sugerencias te ayudan/)).not.toBeInTheDocument();
+    expect(screen.getByText(language === "es"
+      ? "Estas sugerencias te ayudan a tomar una decisión informada en este momento. Si trabajas con un entrenador, dietista o médico, sigue sus indicaciones y consulta con ese profesional cualquier inquietud o cambio en tu plan de nutrición o salud."
+      : "These are suggestions to help you make an informed choice right now. If you're working with a coach, dietitian, or physician, please follow their guidance and check with them about concerns or changes to your nutrition or health plan.")).toBeVisible();
   });
 
   test("Chef navigation localizes the control without changing authorization or route", async () => {
