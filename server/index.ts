@@ -544,7 +544,7 @@ app.use("/api/games", gamesRouter);
 app.use("/api/testimonials", testimonialsRouter);
 
 // Restaurant Guide System - with Google Places API cuisine enrichment
-app.use("/api/restaurants", requireAuth, requireActiveAccess, resolveCuisineMiddleware, restaurantRoutes);
+app.use("/api/restaurants", requireAuth, requireProAccess, resolveCuisineMiddleware, restaurantRoutes);
 console.log("✅ Restaurant routes mounted at /api/restaurants");
 
 // Shopping List V2 - Split into public preview and protected routes (imported at top)

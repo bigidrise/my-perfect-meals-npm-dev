@@ -206,3 +206,23 @@ authorize future baseline refreshes, or authorize Production release.
 - Updated SHA-256: 33a817283858ec13137337861737ff19400a4f0ff4c227414c547e89de77bb06
 - Compiler configuration and release validator remain unchanged.
 - Read-only investigation duration: 529 seconds.
+
+
+### December 9, 2026 — Getaways localization line displacement
+
+The reviewed diagnostic count remains 103.
+
+An added localization resolver import in
+client/src/pages/SocialRestaurantGuide.tsx moved the existing
+TS2322 diagnostic from line 620:55 to 621:55.
+
+Read-only investigation confirmed zero added, removed,
+or changed diagnostic messages. Reversing only that line
+displacement reproduced the previous SHA-256 exactly.
+
+Previous fingerprint: 33a817283858ec13137337861737ff19400a4f0ff4c227414c547e89de77bb06
+
+Current fingerprint: 3d6c8fd1ec58044a5f2c8a8e7d06bc104d5bcbafc67a6689c217c9f28ecf0880
+
+Investigation duration: 173 seconds.
+No additional TypeScript debt accepted.
