@@ -10,15 +10,17 @@ export default function RestaurantPortions({ serving, meal, noticeOnly = false }
   const { t } = useTranslation();
   const current = currentRestaurantServing(serving, meal);
   if (!current) return null;
-  const guidanceKeys: Record<string, string> = {
-    "Suggested quantities and nutrition are estimates for this entire plate, including sides and sauces.": "restaurantPortions.estimatedPlateGuidance",
-    "Portion breakdown unavailable: the model did not supply valid food-by-food quantities. This is a limited recommendation, not an established plate. Confirm portions before using its nutrition estimates.": "restaurantPortions.missingPortionGuidance",
-    "Portion breakdown unavailable in this saved recommendation.": "restaurantPortions.savedPortionUnavailable",
-    "Nutrition is copied from the source menu item. Requested changes have not been nutritionally recalculated; confirm the published serving and preparation.": "restaurantPortions.publishedPortionGuidance",
+  const guidanceKeys: Record<string, () => string> = {
+    "Suggested quantities and nutrition are estimates for this entire plate, including sides and sauces.": () => t("restaurantPortions.estimatedPlateGuidance"),
+    "Portion breakdown unavailable: the model did not supply valid food-by-food quantities. This is a limited recommendation, not an established plate. Confirm portions before using its nutrition estimates.": () => t("restaurantPortions.missingPortionGuidance"),
+    "Portion breakdown unavailable in this saved recommendation.": () => t("restaurantPortions.savedPortionUnavailable"),
+    "Nutrition is copied from the source menu item. Requested changes have not been nutritionally recalculated; confirm the published serving and preparation.": () => t("restaurantPortions.publishedPortionGuidance"),
   };
-  const guidanceKey = guidanceKeys[current.portionGuidance.trim()];
+  const guidanceKey = Object.prototype.hasOwnProperty.call(guidanceKeys, current.portionGuidance.trim())
+    ? guidanceKeys[current.portionGuidance.trim()]
+    : undefined;
   const localizedGuidance = guidanceKey
-    ? t(guidanceKey)
+    ? guidanceKey()
     : current.portionGuidance;
 
   return <section className="mt-3 text-xs text-white/85" aria-label={t("restaurantPortions.recommendedServing")}>

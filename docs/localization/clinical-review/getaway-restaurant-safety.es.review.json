@@ -121,8 +121,8 @@
     },
     {
       "key": "getaway.rejectedChoices",
-      "file": "server/routes/getaway.ts",
-      "sourceText": "No meal suggestions passed the checks for this request.",
+      "file": "shared/getawayMessages.ts",
+      "sourceText": "No meal suggestions passed the checks for this request. {{reasons}}",
       "proposedTranslation": "Ninguna sugerencia de comida superó las comprobaciones de esta solicitud.",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
@@ -133,64 +133,51 @@
     },
     {
       "key": "getaway.dietaryConflict",
-      "file": "server/routes/getaway.ts",
-      "sourceText": "A suggested food conflicts with your required dietary pattern (${diet.reasons.join(\", \")}).",
+      "file": "shared/getawayMessages.ts",
+      "sourceText": "A suggested food conflicts with your required dietary pattern ({{reasons}}).",
       "proposedTranslation": "Un alimento sugerido no cumple tu patrón alimentario obligatorio ({{reasons}}).",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation.",
-      "interpolationMapping": {
-        "${diet.reasons.join(\", \")}": "{{reasons}}"
-      }
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
     },
     {
       "key": "getaway.allergyConflict",
-      "file": "server/routes/getaway.ts",
-      "sourceText": "A suggested food contains a known allergy term (${[...allergens.violations].join(\", \")}).",
+      "file": "shared/getawayMessages.ts",
+      "sourceText": "A suggested food contains a known allergy term ({{allergens}}).",
       "proposedTranslation": "Un alimento sugerido contiene un término asociado a un alérgeno conocido ({{allergens}}).",
       "category": "allergy_safety",
       "founderWordingStatus": "pending",
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation.",
-      "interpolationMapping": {
-        "${[...allergens.violations].join(\", \")}": "{{allergens}}"
-      }
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
     },
     {
       "key": "getaway.preparationConflict",
-      "file": "server/routes/getaway.ts",
-      "sourceText": "Preparation conflicts with your active rules: \"${phrase}\".",
+      "file": "shared/getawayMessages.ts",
+      "sourceText": "Preparation conflicts with your active rules: \"{{phrase}}\".",
       "proposedTranslation": "La preparación no cumple tus reglas activas: \"{{phrase}}\".",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation.",
-      "interpolationMapping": {
-        "${phrase}": "{{phrase}}"
-      }
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
     },
     {
       "key": "getaway.glp1FatCeiling",
-      "file": "server/routes/getaway.ts",
-      "sourceText": "A meal's estimated fat (${fat} g) exceeds your active GLP-1 per-meal limit (${t.maximumToleratedFatGrams} g).",
+      "file": "shared/getawayMessages.ts",
+      "sourceText": "A meal's estimated fat ({{fat}} g) exceeds your active GLP-1 per-meal limit ({{limit}} g).",
       "proposedTranslation": "La cantidad estimada de grasa de una comida ({{fat}} g) supera tu límite activo de grasa por comida para GLP-1 ({{limit}} g).",
       "category": "diabetes_glp1",
       "founderWordingStatus": "pending",
       "status": "pending",
       "reviewer": null,
       "reviewedAt": null,
-      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation.",
-      "interpolationMapping": {
-        "${fat}": "{{fat}}",
-        "${t.maximumToleratedFatGrams}": "{{limit}}"
-      }
+      "notes": "Candidate only. Preserve safety enforcement, evidence limitations and dynamic values. Qualified review required before activation."
     },
     {
       "key": "restaurant.processingUncertain.ai",
@@ -227,6 +214,324 @@
       "reviewer": null,
       "reviewedAt": null,
       "notes": "Candidate only. Qualified review required before activation. Preserve all safety enforcement."
+    },
+    {
+      "key": "wholeFood.clearProductPattern",
+      "file": "server/services/wholeFoodStandard.ts",
+      "sourceText": "A clearly ultra-processed product pattern was identified and a stronger practical alternative should be used.",
+      "proposedTranslation": "Se identificó un patrón claramente asociado a productos ultraprocesados y se debería utilizar una alternativa práctica nutricionalmente más adecuada.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+    },
+    {
+      "key": "wholeFood.industrialAdditives",
+      "file": "server/services/wholeFoodStandard.ts",
+      "sourceText": "Multiple industrial additive markers suggest an ultra-processed formulation.",
+      "proposedTranslation": "Varios indicadores de aditivos industriales sugieren una formulación ultraprocesada.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+    },
+    {
+      "key": "wholeFood.undocumentedPurpose",
+      "file": "server/services/wholeFoodStandard.ts",
+      "sourceText": "A processed nutrition product was identified without a documented matching need.",
+      "proposedTranslation": "Se identificó un producto nutricional procesado sin una necesidad correspondiente documentada.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+    },
+    {
+      "key": "wholeFood.packagedProductPattern",
+      "file": "server/services/wholeFoodStandard.ts",
+      "sourceText": "A packaged or ultra-processed product pattern was identified and a stronger practical alternative should be used.",
+      "proposedTranslation": "Se identificó un patrón asociado a productos envasados o ultraprocesados y se debería utilizar una alternativa práctica nutricionalmente más adecuada.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+    },
+    {
+      "key": "wholeFood.preserveDishIdentity",
+      "file": "server/services/protocolEnvelope.ts",
+      "sourceText": "Preserve the dish identity and required nutrition purpose while using a stronger practical form.",
+      "proposedTranslation": "Conserva la identidad del plato y su finalidad nutricional requerida utilizando una alternativa práctica nutricionalmente más adecuada.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve classification, enforcement, dish identity and nutrition purpose. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.alphaGalIngredientEvidence",
+      "file": "server/services/healthProtocols/clinicalOutputChecks.ts",
+      "sourceText": "Ingredient details are required to verify this food against the active Alpha-gal allergy.",
+      "proposedTranslation": "Se necesitan detalles de los ingredientes para verificar este alimento con respecto a la alergia activa al alfa-gal.",
+      "category": "allergy_safety",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve clinical safety, evidence requirements and existing Pregnancy availability restrictions. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.pregnancyIngredientEvidence",
+      "file": "server/services/healthProtocols/clinicalOutputChecks.ts",
+      "sourceText": "Ingredient details are required to verify pregnancy food safety.",
+      "proposedTranslation": "Se necesitan detalles de los ingredientes para verificar la seguridad alimentaria durante el embarazo.",
+      "category": "pregnancy_pediatric",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve clinical safety, evidence requirements and existing Pregnancy availability restrictions. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.pregnancyPause",
+      "file": "shared/pregnancyAvailability.ts",
+      "sourceText": "My Perfect Pregnancy — Coming Soon in Clinical. Existing Pregnancy settings are preserved. Daily calorie and macro targets are not pregnancy-adjusted. Breastfeeding/postpartum-specific automated guidance is paused; follow your healthcare provider's advice.",
+      "proposedTranslation": "My Perfect Pregnancy — Próximamente en Clinical. Se conservan los ajustes existentes de Pregnancy. Los objetivos diarios de calorías y macronutrientes no se ajustan al embarazo. La orientación automatizada específica para la lactancia y el posparto está suspendida; sigue las recomendaciones de tu profesional de la salud.",
+      "category": "pregnancy_pediatric",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve clinical safety, evidence requirements and existing Pregnancy availability restrictions. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.hardBlock",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "Hard block: ${label}",
+      "proposedTranslation": "Restricción obligatoria: {{label}}",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation.",
+      "interpolationMapping": {
+        "${label}": "{{label}}"
+      }
+    },
+    {
+      "key": "thyroid.pseudoscience",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "Pseudoscientific claim detected: ${label}",
+      "proposedTranslation": "Se detectó una afirmación pseudocientífica: {{label}}",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation.",
+      "interpolationMapping": {
+        "${label}": "{{label}}"
+      }
+    },
+    {
+      "key": "thyroid.iodineSupplement",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "Iodine supplement (kelp/seaweed supplement)",
+      "proposedTranslation": "Suplemento de yodo (suplemento de algas marinas)",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.alcohol",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "Alcohol",
+      "proposedTranslation": "Alcohol",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.energyDrink",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "Energy drink",
+      "proposedTranslation": "Bebida energética",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.sodaEnergyDrink",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "Soda / energy drink",
+      "proposedTranslation": "Refresco / bebida energética",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.deepFried",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "Deep fried preparation",
+      "proposedTranslation": "Preparación mediante fritura profunda",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.fastFood",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "Fast food",
+      "proposedTranslation": "Comida rápida",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.detoxClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'thyroid detox' claim",
+      "proposedTranslation": "Afirmación de «desintoxicación de la tiroides»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.cleanseClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'thyroid cleanse' claim",
+      "proposedTranslation": "Afirmación de «limpieza de la tiroides»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.healClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'heal your thyroid' claim",
+      "proposedTranslation": "Afirmación de «sanar la tiroides»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.reverseHashimotoClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'reverse Hashimoto's' claim",
+      "proposedTranslation": "Afirmación de «revertir la enfermedad de Hashimoto»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.boostClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'boost your thyroid' claim",
+      "proposedTranslation": "Afirmación de «potenciar la función tiroidea»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.cureClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'cure thyroid' claim",
+      "proposedTranslation": "Afirmación de «curar la tiroides»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.healingProtocolClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'thyroid healing protocol' claim",
+      "proposedTranslation": "Afirmación de «protocolo de curación de la tiroides»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.fixClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'fix your thyroid' claim",
+      "proposedTranslation": "Afirmación de «reparar la tiroides»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.naturalTreatmentClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'naturally treat thyroid' claim",
+      "proposedTranslation": "Afirmación de «tratar la tiroides de forma natural»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
+    },
+    {
+      "key": "thyroid.superfoodClaim",
+      "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
+      "sourceText": "'thyroid superfood' wellness trope",
+      "proposedTranslation": "Tópico de bienestar sobre «superalimentos para la tiroides»",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve mandatory restrictions and identification of unsupported claims. Qualified review required before activation."
     }
   ]
 }

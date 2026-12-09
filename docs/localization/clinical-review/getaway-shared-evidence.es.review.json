@@ -140,6 +140,18 @@
       "reviewer": null,
       "reviewedAt": null,
       "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "restaurantPortions.clinicalVerificationNotice",
+      "file": "client/src/i18n/locales/en.json",
+      "sourceText": "Restaurant ingredients, preparation, and nutrition are not fully verified. Nutrition numbers are estimates, not proof of clinical compliance; confirm details with the restaurant.",
+      "proposedTranslation": "Los ingredientes, la preparación y la información nutricional del restaurante no se han verificado por completo. Los valores nutricionales son estimaciones y no demuestran el cumplimiento de los requisitos clínicos; confirma los detalles con el restaurante.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Existing runtime Spanish wording registered for qualified review. Approval history not established. Registration does not constitute approval."
     }
   ]
 }

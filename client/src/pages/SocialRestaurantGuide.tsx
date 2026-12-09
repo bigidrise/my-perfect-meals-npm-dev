@@ -1,4 +1,5 @@
 import { getSafetyDietDisplay } from "@/lib/safetyDietDisplay";
+import { usePreferenceDisplay } from "@/lib/preferenceDisplay";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { isCustomerLanguage } from "@/i18n/languagePreference";
@@ -365,6 +366,7 @@ export default function RestaurantGuidePage() {
   const { t: translatePageTitle } = usePageTitleCopy();
   usePageTitle(translatePageTitle("Restaurant Assistant", { defaultValue: "Restaurant Assistant" }));
   const { t } = useTranslation();
+  const { getCuisinePreferenceDisplay } = usePreferenceDisplay();
   const quickTour = useQuickTour("restaurant-guide");
   const { speak, stop } = useChefVoice();
 
@@ -984,9 +986,7 @@ export default function RestaurantGuidePage() {
                         {t("restaurant.savedCuisineGuidance", {
                           defaultValue: "Saved cuisine guidance: {{cuisine}}. This is a preference, not a restriction.",
                           cuisine: user?.cuisinePreference?.trim()
-                            ? t(`restaurant.cuisineLabels.${user.cuisinePreference.trim().toLowerCase()}`, {
-                                defaultValue: user.cuisinePreference,
-                              })
+                            ? getCuisinePreferenceDisplay(user.cuisinePreference)
                             : t("common.notSet", { defaultValue: "Not set" }),
                         })}
                       </p>
