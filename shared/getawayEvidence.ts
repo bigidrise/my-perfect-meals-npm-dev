@@ -121,7 +121,6 @@ function qualifyLocalizedMessage(
 
 /** Allowlisted response fields prevent model/cache claims from self-certifying. */
 export function qualifyGetawayAdvice(input: any, language = "en") {
-  const spanish = language.split("-")[0].toLowerCase() === "es";
   const text = (value: unknown) => sanitizeText(value, language);
   const strings = (value: unknown): string[] => Array.isArray(value) ? value.map(text).filter(Boolean) : [];
   const rawStatus = input?.availability?.status;
@@ -175,7 +174,7 @@ export function qualifyGetawayAdvice(input: any, language = "en") {
       version: 1 as const,
       menuStatus: "unverified" as const,
       nutritionStatus: "unverified" as const,
-      notice: spanish ? GETAWAY_MENU_NOTICE_ES : GETAWAY_MENU_NOTICE,
+      notice: GETAWAY_MENU_NOTICE,
     },
   };
 }

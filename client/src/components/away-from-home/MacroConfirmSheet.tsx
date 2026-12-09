@@ -46,11 +46,11 @@ const TZ = "America/Chicago";
 
 type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
 
-const SLOT_OPTIONS: { value: MealSlot; label: string }[] = [
-  { value: "breakfast", label: "Breakfast" },
-  { value: "lunch",     label: "Lunch" },
-  { value: "dinner",    label: "Dinner" },
-  { value: "snack",     label: "Snack" },
+const SLOT_OPTIONS: { value: MealSlot }[] = [
+  { value: "breakfast" },
+  { value: "lunch" },
+  { value: "dinner" },
+  { value: "snack" },
 ];
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -258,7 +258,7 @@ export default function MacroConfirmSheet({
                       (Number(starchyCarbs) || 0) * 4 +
                       (Number(fibrousCarbs) || 0) * 4 +
                       (Number(fat) || 0) * 9
-                    )} cal
+                    )} {t("awayFromHomeMacroConfirm.cal")}
                   </span>
                   <span className="text-white/30 text-[10px]">{t("awayFromHomeMacroConfirm.autoCalculated")}</span>
                 </div>

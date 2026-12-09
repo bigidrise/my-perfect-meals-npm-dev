@@ -1,0 +1,145 @@
+{
+  "_meta": {
+    "locale": "es",
+    "status": "pending",
+    "founderWordingReview": {
+      "decision": "pending",
+      "scope": "Wording review only; not qualified clinical approval."
+    },
+    "description": "Supplemental Getaways shared evidence and clinical message translation candidates."
+  },
+  "entries": [
+    {
+      "key": "awayFromHome.disclosure.official",
+      "file": "shared/awayFromHome.ts",
+      "sourceText": "Based on published nutrition. May vary by location, customization, or preparation.",
+      "proposedTranslation": "Basado en información nutricional publicada. Puede variar según el establecimiento, la personalización o la preparación.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "awayFromHome.disclosure.estimated",
+      "file": "shared/awayFromHome.ts",
+      "sourceText": "Estimates are based on typical preparation and serving size.",
+      "proposedTranslation": "Las estimaciones se basan en la preparación habitual y el tamaño de la porción.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "awayFromHome.disclosure.mixed",
+      "file": "shared/awayFromHome.ts",
+      "sourceText": "Based on published nutrition with requested modifications applied.",
+      "proposedTranslation": "Basado en información nutricional publicada, con las modificaciones solicitadas.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.ingredientCaution",
+      "file": "server/services/getawayDiningAdvice.ts",
+      "sourceText": "Full restaurant ingredients are unverified. These are practical dining suggestions, not confirmation of Anti-Inflammatory compliance. Ask about preparation, sauces and substitutions.",
+      "proposedTranslation": "No se han verificado todos los ingredientes del restaurante. Estas son sugerencias prácticas para comer fuera, no una confirmación de que cumplan con el protocolo antiinflamatorio. Pregunta por la preparación, las salsas y las sustituciones.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.processingUncertain",
+      "file": "shared/getawayMessages.ts",
+      "sourceText": "Processing classification is uncertain because venue ingredients and preparation were not verified.",
+      "proposedTranslation": "La clasificación del grado de procesamiento es incierta porque no se han verificado los ingredientes ni la preparación en el establecimiento.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.nutritionUnavailable",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "Nutrition guidance is temporarily unavailable. Please try again.",
+      "proposedTranslation": "La orientación nutricional no está disponible temporalmente. Vuelve a intentarlo.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.safetyUnavailable",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "Your food safety information could not be verified. No food was generated; please retry.",
+      "proposedTranslation": "No se pudo verificar tu información de seguridad alimentaria. No se generaron recomendaciones de alimentos. Vuelve a intentarlo.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.clinicalUnavailable",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "Clinical guidance temporarily unavailable. Please try again.",
+      "proposedTranslation": "La orientación clínica no está disponible temporalmente. Vuelve a intentarlo.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.glp1TargetsUnavailable",
+      "file": "server/routes/getaway.ts",
+      "sourceText": "GLP-1 clinical targets temporarily unavailable. Please try again.",
+      "proposedTranslation": "Los objetivos clínicos de GLP-1 no están disponibles temporalmente. Vuelve a intentarlo.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.restaurantCompositionEstimated",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "Menu availability, complete ingredients, preparation, and nutrition were not verified. Nutrition numbers are estimates; confirm details with the restaurant.",
+      "proposedTranslation": "No se han verificado la disponibilidad del menú, todos los ingredientes, la preparación ni la información nutricional. Los valores nutricionales son estimaciones; confirma los detalles con el restaurante.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    },
+    {
+      "key": "getaway.restaurantCompositionUnverified",
+      "file": "server/routes/restaurants.ts",
+      "sourceText": "Menu items were found, but complete ingredients, preparation, and clinical nutrient compliance were not verified. Confirm details with the restaurant.",
+      "proposedTranslation": "Se encontraron platos del menú, pero no se han verificado todos los ingredientes, la preparación ni el cumplimiento de los requisitos clínicos de nutrientes. Confirma los detalles con el restaurante.",
+      "category": "general_clinical",
+      "founderWordingStatus": "pending",
+      "status": "pending",
+      "reviewer": null,
+      "reviewedAt": null,
+      "notes": "Candidate only. Preserve evidence limitations and all clinical and dietary safeguards. Qualified review required before activation."
+    }
+  ]
+}

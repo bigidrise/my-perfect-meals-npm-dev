@@ -1,3 +1,4 @@
+import { getRestaurantGuideMessage } from "../../shared/restaurantGuideMessages";
 import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
 // 🔒 RESTAURANT GUIDE BACKEND - SHARED RESOLVER + AI MEALS 🔒
 // Refactored: Uses shared Restaurant Resolver (January 2026)
@@ -125,7 +126,7 @@ router.post("/guide", async (req, res) => {
     } = req.body;
     if (process.env.NODE_ENV === "development" && requestedCuisine !== undefined && requestedCuisine !== null &&
       (typeof requestedCuisine !== "string" || requestedCuisine.length > 80)) {
-      return res.status(400).json({ error: "Enter a cuisine name of at most 80 characters." });
+      return res.status(400).json({ error: getRestaurantGuideMessage(resolveRequestLanguagePreference(null), "cuisineLength") });
     }
     let selectedVenue: ReturnType<typeof resolveGetawayRestaurantContext> | undefined;
     if (process.env.NODE_ENV === "development" && req.body.getawayVenue !== undefined) {
@@ -133,7 +134,7 @@ router.post("/guide", async (req, res) => {
         selectedVenue = resolveGetawayRestaurantContext(req.body.getawayVenue, requestedRestaurantName);
       } catch {
         return res.status(400).json({
-          error: "Please select the destination again and enter the restaurant or dining venue you want.",
+          error: getRestaurantGuideMessage(resolveRequestLanguagePreference(null), "selectDestination"),
         });
       }
     }
@@ -141,13 +142,13 @@ router.post("/guide", async (req, res) => {
     
     if (!restaurantName || !craving) {
       return res.status(400).json({ 
-        error: "Restaurant name and craving are required" 
+        error: getRestaurantGuideMessage(resolveRequestLanguagePreference(null), "restaurantAndCravingRequired")
       });
     }
 
     if (!selectedVenue && (!zipCode || !/^\d{5}$/.test(zipCode))) {
       return res.status(400).json({ 
-        error: "Valid 5-digit ZIP code is required" 
+        error: getRestaurantGuideMessage(resolveRequestLanguagePreference(null), "zipRequired")
       });
     }
     const humanFoodScope = createHumanFoodRequestScope({
@@ -188,12 +189,12 @@ router.post("/guide", async (req, res) => {
       }
     } catch (userError) {
       if (process.env.NODE_ENV === "development") {
-        return res.status(503).json({ error: "Your current profile preferences could not be loaded. Please try again." });
+        return res.status(503).json({ error: getRestaurantGuideMessage(resolveRequestLanguagePreference(null), "profileUnavailable") });
       }
       console.warn(`⚠️ [Guide] Could not fetch user profile:`, userError);
     }
     if (process.env.NODE_ENV === "development" && !user) {
-      return res.status(503).json({ error: "Your current profile preferences could not be loaded. Please try again." });
+      return res.status(503).json({ error: getRestaurantGuideMessage(resolveRequestLanguagePreference(null), "profileUnavailable") });
     }
 
     // An acknowledgement is a one-action exception. Claim it against the exact
@@ -309,7 +310,7 @@ router.post("/guide", async (req, res) => {
       if (selectedVenue && !selectedVenue.cuisineKnown) {
         releaseClaimedGovernanceToken();
         return res.status(422).json({
-          error: "This venue's dining category could not be identified. Enter an identifiable restaurant or dining concept, such as a burger restaurant or buffet. General Getaway advice remains available.",
+          error: getRestaurantGuideMessage(resolveRequestLanguagePreference(user?.preferredLanguage), "venueCategoryUnknown"),
         });
       }
       // Engine has no verified menu data for this restaurant.
@@ -719,7 +720,7 @@ router.post("/guide", async (req, res) => {
     releaseClaimedGovernanceToken();
     console.error("[Guide] Error:", error);
     return res.status(500).json({ 
-      error: "Failed to generate restaurant recommendations",
+      error: getRestaurantGuideMessage(resolveRequestLanguagePreference(null), "generationFailed"),
       details: error instanceof Error ? error.message : "Unknown error"
     });
   }

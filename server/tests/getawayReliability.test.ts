@@ -2,7 +2,7 @@ jest.mock("axios", () => ({ __esModule: true, default: { get: jest.fn() } }));
 import axios from "axios";
 import { VENUE_CATALOG } from "../data/venueCatalog";
 import { findVenueByIdentity, findVenueByText, getVenuesPublicPayload } from "../services/locationContext/engine";
-import { GETAWAY_EVIDENCE_INSTRUCTIONS, qualifyGetawayAdvice } from "../../shared/getawayEvidence";
+import { GETAWAY_EVIDENCE_INSTRUCTIONS, GETAWAY_MENU_NOTICE, qualifyGetawayAdvice } from "../../shared/getawayEvidence";
 
 const originalEnvironment = process.env;
 let discoverVenue: typeof import("../services/locationContext/venueDiscovery").discoverVenue;
@@ -250,7 +250,7 @@ test("the grounding prompt makes place identity distinct from menu proof without
 
 describe("Bilingual Getaway evidence protection", () => {
   test.each(["es", "es-MX", "es-ES"])(
-    "localizes evidence notices for %s", language => {
+    "localizes nutrition sanitization while preserving the protected disclosure for %s", language => {
       const result = qualifyGetawayAdvice({
         venue: "Los Angeles International Airport",
         bestChoices: [{
@@ -259,9 +259,7 @@ describe("Bilingual Getaway evidence protection", () => {
         }],
       }, language);
 
-      expect(result.evidence.notice).toContain(
-        "especialmente si tienes alergias o requisitos clínicos"
-      );
+      expect(result.evidence.notice).toBe(GETAWAY_MENU_NOTICE);
       expect(result.evidence.menuStatus).toBe("unverified");
       expect(result.evidence.nutritionStatus).toBe("unverified");
       expect(result.venue).toBe("Los Angeles International Airport");

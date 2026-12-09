@@ -122,7 +122,7 @@ function getStorageKey(userId?: number | string) {
 }
 
 export default function MyPerfectGetaway() {
-  const { t } = useConsumerCopy();
+  const { t, i18n } = useConsumerCopy();
   // Closed UI labels only; venue/zone names and canonical IDs remain untouched.
   const areaLabels: Record<string, string> = {
     area: t("area"), terminal: t("terminal"), concourse: t("concourse"),
@@ -195,7 +195,7 @@ export default function MyPerfectGetaway() {
       if (raw) {
         const saved: PersistedState = JSON.parse(raw);
         if (saved?.result) {
-          const restored = reliable ? qualifyGetawayAdvice(saved.result) : saved.result;
+          const restored = reliable ? qualifyGetawayAdvice(saved.result, i18n.resolvedLanguage || i18n.language || "en") : saved.result;
           if (reliable && saved.result.evidence?.version !== 1) {
             restored.venue = "Saved location not verified — search your venue again";
             restored.zone = null;
@@ -284,7 +284,7 @@ export default function MyPerfectGetaway() {
       }
 
       const payload: GetawayResult = await res.json();
-      const data = reliable ? qualifyGetawayAdvice(payload) : payload;
+      const data = reliable ? qualifyGetawayAdvice(payload, i18n.resolvedLanguage || i18n.language || "en") : payload;
       // Capture venue context for follow-up conversation turns
       setActiveVenueContext({
         venueId: venueId,

@@ -444,7 +444,7 @@ Language selection must never weaken allergy protections, dietary requirements, 
       result.zone = selected?.zone?.name || (typeof discoveredVenue?.zoneName === "string" ? discoveredVenue.zoneName : null);
       result.availability = availability;
       result.diningCautions = [...diningCautions];
-      return res.json({ ok: true, ...qualifyGetawayAdvice(result) });
+      return res.json({ ok: true, ...qualifyGetawayAdvice(result, responseLanguage) });
     }
     res.json({ ok: true, ...result });
   } catch (error: any) {
