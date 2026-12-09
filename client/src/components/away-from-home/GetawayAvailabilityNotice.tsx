@@ -110,16 +110,16 @@ export default function GetawayAvailabilityNotice({ availability }: {
       aria-label={t("Possible dining listings")}
       className="rounded-2xl border border-orange-500/20 bg-black/40 px-4 py-4"
     >
-      <h3 className="text-sm font-bold text-white">{t("Possible dining listings")}</h3>
-      <p className="mt-1 text-xs leading-relaxed text-amber-100/80">
+      <h3 className="text-base lg:text-sm font-bold text-white">{t("Possible dining listings")}</h3>
+      <p className="mt-1 text-sm lg:text-xs leading-relaxed text-amber-100/80">
         {t("Location and menu need confirmation.")}
       </p>
       {showSummary && (
-        <p className="mt-3 text-sm leading-relaxed text-white/75">{localizeMessage(availability.summaryMessage, legacySummary())}</p>
+        <p className="mt-3 text-base lg:text-sm leading-relaxed text-white">{localizeMessage(availability.summaryMessage, legacySummary())}</p>
       )}
 
       {preferences.length > 0 && (
-        <p className="mt-2 text-xs text-white/55">
+        <p className="mt-2 text-sm lg:text-xs text-white">
           {t("Preferences considered: {{preferences}}", { preferences: preferences.join(" · ") })}
         </p>
       )}
@@ -133,12 +133,12 @@ export default function GetawayAvailabilityNotice({ availability }: {
             const showMenuNote = !isRepetitiveUnverifiedNote && Boolean(restaurant.menuNote || restaurant.menuMessage);
             return (
               <li key={`${restaurant.name}-${index}`} className="py-3 first:pt-0 last:pb-0">
-                <p className="text-sm font-semibold text-white">{restaurant.name}</p>
+                <p className="text-base lg:text-sm font-semibold text-white">{restaurant.name}</p>
                 {restaurant.address && (
-                  <p className="mt-0.5 text-xs text-white/55">{restaurant.address}</p>
+                  <p className="mt-0.5 text-sm lg:text-xs text-white">{restaurant.address}</p>
                 )}
                 {showMenuNote && (
-                  <p className="mt-1 text-xs leading-relaxed text-orange-100/75">
+                  <p className="mt-1 text-sm lg:text-xs leading-relaxed text-orange-100/75">
                     {localizeMessage(
                       restaurant.menuMessage,
                       language === "en"
