@@ -1,4 +1,7 @@
 import type { GetawayLocalizedMessage } from "./getawayAvailability";
+import { validateTranslationIntegrity } from "./translationIntegrity";
+import { getProtectedTranslationPolicy } from "./protectedTranslationPolicy";
+
 
 // Protected presentation resources; never controls clinical enforcement.
 // English source wording is authoritative until qualified review.
@@ -92,20 +95,6 @@ function hasOwn(object: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(object, key);
 }
 
-function hasMatchingPlaceholders(source: string, translation: string): boolean {
-  const placeholders = (text: string): string[] =>
-    Array.from(
-      text.matchAll(/\{\{([a-zA-Z][a-zA-Z0-9_]*)\}\}/g),
-      match => match[1],
-    ).sort();
-
-  const expected = placeholders(source);
-  const actual = placeholders(translation);
-
-  return expected.length === actual.length &&
-    expected.every((name, index) => name === actual[index]);
-}
-
 export function resolveGetawayLocalizedMessage(
   language: string,
   message: GetawayLocalizedMessage,
@@ -132,7 +121,15 @@ export function resolveGetawayLocalizedMessage(
       !entry ||
       entry.sourceText !== getawayProtectedEnglish[typedKey] ||
       !entry.translation.trim() ||
-      !hasMatchingPlaceholders(entry.sourceText, entry.translation) ||
+      !validateTranslationIntegrity({
+        sourceText: getawayProtectedEnglish[typedKey],
+        recordedSourceText: entry.sourceText,
+        translation: entry.translation,
+        protectedTokens: getProtectedTranslationPolicy(
+          typedKey,
+          getawayProtectedEnglish[typedKey],
+        ).protectedTokens,
+      }).valid ||
       !entry.reviewer.trim() ||
       !entry.reviewedAt.trim()
     ) {

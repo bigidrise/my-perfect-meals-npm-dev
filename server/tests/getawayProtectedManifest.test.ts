@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { validateTranslationVerification } from "../services/translationVerification";
+import { getProtectedTranslationPolicy } from "../../shared/protectedTranslationPolicy";
+
 import {
   getawayProtectedEnglish,
   getawayApprovedTranslations,
@@ -12,6 +15,7 @@ interface ReviewEntry {
   status: string;
   reviewer: string | null;
   reviewedAt: string | null;
+  verification?: unknown;
 }
 
 const manifestPaths = [
@@ -62,6 +66,43 @@ describe("Protected translation manifest integrity", () => {
       expect(runtime.translation).toBe(entry!.proposedTranslation);
       expect(runtime.reviewer).toBe(entry!.reviewer);
       expect(runtime.reviewedAt).toBe(entry!.reviewedAt);
+    }
+  });
+
+  it("validates universal verification records against authoritative policy", () => {
+    for (const entry of entries) {
+      if (entry.verification === undefined) continue;
+
+      expect(entry.status).toBe("approved");
+
+      expect(Object.prototype.hasOwnProperty.call(
+        getawayProtectedEnglish, entry.key,
+      )).toBe(true);
+
+      const key = entry.key as keyof typeof getawayProtectedEnglish;
+      const sourceText = getawayProtectedEnglish[key];
+      const policy = getProtectedTranslationPolicy(key, sourceText);
+
+      expect(normalizeSource(entry.sourceText)).toBe(sourceText);
+
+      const result = validateTranslationVerification({
+        messageKey: entry.key,
+        locale: "es",
+        risk: policy.risk,
+        sourceText,
+        translation: entry.proposedTranslation,
+        protectedTokens: policy.protectedTokens,
+        record: entry.verification,
+      });
+
+      expect({
+        key: entry.key,
+        ...result,
+      }).toEqual({
+        key: entry.key,
+        valid: true,
+        issues: [],
+      });
     }
   });
 
