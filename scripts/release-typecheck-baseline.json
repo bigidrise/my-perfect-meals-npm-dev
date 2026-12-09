@@ -2,5 +2,5 @@
   "description": "Reviewed strict root TypeScript diagnostic fingerprint. The validator supplies a stable development build-version module during typechecking and restores the workspace afterward, removing generated-file presence and timestamp artifacts without filtering, suppressing, fabricating, or allowlisting diagnostics. Release validation fails on any unreviewed change to this legacy-error set.",
   "command": "node_modules/.bin/tsc --pretty false --incremental false --project tsconfig.json",
   "diagnosticCount": 103,
-  "diagnosticsSha256": "02c5256f3a9999fda0604464d31cffe24f971965c1c7d5deb77d62eb1feca41e"
+  "diagnosticsSha256": "33a817283858ec13137337861737ff19400a4f0ff4c227414c547e89de77bb06"
 }

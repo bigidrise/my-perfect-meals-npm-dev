@@ -195,3 +195,14 @@ These temporary files are not durable repository artifacts.
 
 This reconciliation does not establish a clean root TypeScript build,
 authorize future baseline refreshes, or authorize Production release.
+
+### 2026-12-08 — Reviewed location-only fingerprint refresh
+
+- Diagnostic count remains 103.
+- SocialRestaurantGuide.tsx TS2322 relocated from (618,55) to (620,55) following shared cuisine localization integration.
+- All diagnostic messages, codes, columns and multiplicities remain unchanged.
+- Previous fingerprint reproduced exactly by reversing the single line relocation.
+- Previous SHA-256: 02c5256f3a9999fda0604464d31cffe24f971965c1c7d5deb77d62eb1feca41e
+- Updated SHA-256: 33a817283858ec13137337861737ff19400a4f0ff4c227414c547e89de77bb06
+- Compiler configuration and release validator remain unchanged.
+- Read-only investigation duration: 529 seconds.
