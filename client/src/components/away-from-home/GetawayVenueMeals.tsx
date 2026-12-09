@@ -1,4 +1,4 @@
-import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
+import { getawayProtectedEnglish, resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
 import type { GetawayProtectedMessageKey } from "@shared/getawayProtectedMessages";
 import { useRef, useState, useEffect } from "react";
 import { useLocation } from "wouter";
@@ -13,6 +13,33 @@ import type { AwayFromHomeRecommendation } from "@shared/awayFromHome";
 
 export interface GetawayDiningDestination {
   destinationName: string; venueId?: string; zoneId?: string;
+}
+
+const INTERNAL_PROCESSING_NOTICES = [
+  getawayProtectedEnglish["restaurant.processingUncertain.ai"],
+  resolveGetawayLocalizedMessage("es", { key: "restaurant.processingUncertain.ai" }, getawayProtectedEnglish["restaurant.processingUncertain.ai"]),
+  getawayProtectedEnglish["restaurant.processingUncertain.verifiedMenu"],
+  resolveGetawayLocalizedMessage("es", { key: "restaurant.processingUncertain.verifiedMenu" }, getawayProtectedEnglish["restaurant.processingUncertain.verifiedMenu"]),
+  getawayProtectedEnglish["getaway.processingUncertain"],
+  resolveGetawayLocalizedMessage("es", { key: "getaway.processingUncertain" }, getawayProtectedEnglish["getaway.processingUncertain"]),
+].filter(Boolean);
+
+function sanitizeCardReasonForDefaultView(rec: AwayFromHomeRecommendation): AwayFromHomeRecommendation {
+  const raw = rec.recommendation?.reason;
+  if (!raw) return rec;
+  let cleaned = raw;
+  for (const notice of INTERNAL_PROCESSING_NOTICES) {
+    cleaned = cleaned.replaceAll(notice, "");
+  }
+  cleaned = cleaned.replace(/\s{2,}/g, " ").trim();
+  if (cleaned === raw) return rec;
+  return {
+    ...rec,
+    recommendation: {
+      ...rec.recommendation,
+      reason: cleaned,
+    },
+  };
 }
 
 export default function GetawayVenueMeals({ destination, onRecommendationsChange }: {
@@ -95,7 +122,7 @@ export default function GetawayVenueMeals({ destination, onRecommendationsChange
           serving: rec.meal.serving, imageUrl: rec.meal.imageUrl,
         }} />
       </div>
-      <AwayFromHomeMealCard recommendation={rec}
+      <AwayFromHomeMealCard recommendation={sanitizeCardReasonForDefaultView(rec)}
         mealImage={<GetawayMealImage key={rec.meal.imageUrl || rec.id} src={rec.meal.imageUrl} name={rec.meal.name} />} />
       <button onClick={() => sendToBiometrics(rec)} className="mt-2 text-sm text-orange-300 underline">
         {t("Review in Biometrics")}

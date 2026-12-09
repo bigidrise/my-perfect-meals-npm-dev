@@ -63,7 +63,7 @@ const structuredAvailability: GetawayAvailability = {
 };
 
 test.each(["en", "es"])(
-  "%s renders structured availability and dietary labels",
+  "%s consolidates repetitive unverified listing paragraphs while keeping names, addresses, and preferences",
   async language => {
     await i18n.changeLanguage(language);
 
@@ -78,14 +78,26 @@ test.each(["en", "es"])(
       i18n.t("editProfile.dietOptions.vegan"),
     ].join(" · ");
 
-    expect(screen.getByText(i18n.t(
+    expect(screen.getByText(
+      language === "es"
+        ? "La ubicación y el menú necesitan confirmación."
+        : "Location and menu need confirmation."
+    )).toBeTruthy();
+
+    expect(screen.getByText(
+      language === "es"
+        ? `Preferencias consideradas: ${preferences}`
+        : `Preferences considered: ${preferences}`
+    )).toBeTruthy();
+
+    expect(screen.queryByText(i18n.t(
       "getawayAvailability.listingsFound",
       { location: "LAX Terminal 6", preferences }
-    ))).toBeTruthy();
+    ))).toBeNull();
 
-    expect(screen.getByText(i18n.t(
+    expect(screen.queryByText(i18n.t(
       "getawayAvailability.menuUnverified"
-    ))).toBeTruthy();
+    ))).toBeNull();
 
     expect(screen.getByText("Fixture Dining")).toBeTruthy();
     expect(screen.getByText(
@@ -100,36 +112,40 @@ test.each(["en", "es"])(
   }
 );
 
-test("Spanish safely handles missing translation parameters", async () => {
+test("Spanish safely handles missing translation parameters on non-listings states", async () => {
   await i18n.changeLanguage("es");
 
   render(<GetawayAvailabilityNotice availability={{
     ...structuredAvailability,
+    status: "no_matches_found",
+    restaurants: [],
     summaryMessage: {
-      key: "getawayAvailability.listingsFound",
+      key: "getawayAvailability.noMatches",
       params: {},
     },
   }} />);
 
   expect(screen.getByText(i18n.t(
-    "getawayAvailability.legacyListingsFound"
+    "getawayAvailability.legacyNoMatches"
   ))).toBeTruthy();
 
   expect(screen.queryByText(structuredAvailability.summary)).toBeNull();
 });
 
-test("unsupported translation identifiers use localized fallback", async () => {
+test("unsupported translation identifiers use localized fallback on non-listings states", async () => {
   await i18n.changeLanguage("es");
 
   render(<GetawayAvailabilityNotice availability={{
     ...structuredAvailability,
+    status: "unavailable",
+    restaurants: [],
     summaryMessage: {
       key: "getawayAvailability.unsupportedFixture",
     },
   }} />);
 
   expect(screen.getByText(i18n.t(
-    "getawayAvailability.legacyListingsFound"
+    "getawayAvailability.legacyUnavailable"
   ))).toBeTruthy();
 
   expect(screen.queryByText(
@@ -144,8 +160,7 @@ test("language switching preserves existing availability data", async () => {
     <GetawayAvailabilityNotice availability={structuredAvailability} />
   );
 
-  const englishNotice = i18n.t("getawayAvailability.menuUnverified");
-  expect(screen.getByText(englishNotice)).toBeTruthy();
+  expect(screen.getByText("Location and menu need confirmation.")).toBeTruthy();
 
   await act(async () => {
     await i18n.changeLanguage("es");
@@ -155,16 +170,13 @@ test("language switching preserves existing availability data", async () => {
     <GetawayAvailabilityNotice availability={structuredAvailability} />
   );
 
-  expect(screen.getByText(i18n.t(
-    "getawayAvailability.menuUnverified"
-  ))).toBeTruthy();
-
-  expect(screen.queryByText(englishNotice)).toBeNull();
+  expect(screen.getByText("La ubicación y el menú necesitan confirmación.")).toBeTruthy();
+  expect(screen.queryByText("Location and menu need confirmation.")).toBeNull();
   expect(JSON.stringify(structuredAvailability)).toBe(before);
 });
 
 
-test("Spanish preserves protected chain-menu wording pending clinical approval", async () => {
+test("Spanish renders verified published chain-menu distinction while keeping confirmation notice", async () => {
   await i18n.changeLanguage("es");
 
   const fixture: GetawayAvailability = {
@@ -183,7 +195,7 @@ test("Spanish preserves protected chain-menu wording pending clinical approval",
   render(<GetawayAvailabilityNotice availability={fixture} />);
 
   expect(screen.getByText(
-    "Published chain-menu candidates: Lentils. Ingredients, clinical suitability and availability at this outlet still need confirmation."
+    "Posibles opciones del menú publicado de la cadena: Lentils. Aún deben confirmarse los ingredientes, la idoneidad clínica y la disponibilidad en este establecimiento."
   )).toBeTruthy();
 
   expect(screen.getByText(
@@ -193,14 +205,14 @@ test("Spanish preserves protected chain-menu wording pending clinical approval",
   expect(JSON.stringify(fixture)).toBe(before);
 });
 
-test("Spanish preserves protected legacy menu wording pending clinical approval", async () => {
+test("Spanish renders verified legacy menu notice when legacy note is present", async () => {
   await i18n.changeLanguage("es");
 
   const before = JSON.stringify(availability);
   render(<GetawayAvailabilityNotice availability={availability} />);
 
   expect(screen.getByText(
-    "Saved menu information requires confirmation. Ask the restaurant about current availability, ingredients, preparation and suitability for your dietary and clinical requirements."
+    "La información guardada del menú requiere confirmación. Consulta con el restaurante sobre la disponibilidad actual, los ingredientes, la preparación y la idoneidad para tus requisitos alimentarios y clínicos."
   )).toBeTruthy();
 
   expect(screen.getByText("Fixture Dining")).toBeTruthy();

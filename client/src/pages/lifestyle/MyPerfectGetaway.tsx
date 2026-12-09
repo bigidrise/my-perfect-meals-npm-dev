@@ -11,7 +11,7 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import { getGetawayMenuNotice, qualifyGetawayAdvice } from "@shared/getawayEvidence";
-import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
+import { getawayProtectedEnglish, resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
 import GetawayVenueMeals from "@/components/away-from-home/GetawayVenueMeals";
 import GetawayAvailabilityNotice from "@/components/away-from-home/GetawayAvailabilityNotice";
 import type { GetawayAvailability } from "@shared/getawayAvailability";
@@ -120,6 +120,22 @@ const VENUE_TYPE_ZONE_LABEL: Record<string, string> = {
 
 function getStorageKey(userId?: number | string) {
   return `mpm.getaway.lastResult.v2${userId ? `.${userId}` : ""}`;
+}
+
+const INTERNAL_PROCESSING_NOTICES = [
+  getawayProtectedEnglish["getaway.processingUncertain"],
+  resolveGetawayLocalizedMessage("es", { key: "getaway.processingUncertain" }, getawayProtectedEnglish["getaway.processingUncertain"]),
+  getawayProtectedEnglish["restaurant.processingUncertain.ai"],
+  resolveGetawayLocalizedMessage("es", { key: "restaurant.processingUncertain.ai" }, getawayProtectedEnglish["restaurant.processingUncertain.ai"]),
+].filter(Boolean);
+
+function stripInternalProcessingNotice(text?: string): string {
+  if (!text) return "";
+  let cleaned = text;
+  for (const notice of INTERNAL_PROCESSING_NOTICES) {
+    cleaned = cleaned.replaceAll(notice, "");
+  }
+  return cleaned.replace(/\s{2,}/g, " ").trim();
 }
 
 export default function MyPerfectGetaway() {
@@ -846,43 +862,30 @@ export default function MyPerfectGetaway() {
                     <h3 className="text-sm font-bold text-white">{reliable ? t("Ideas To Ask About — Menu Unverified") : t("Best Choices For You")}</h3>
                   </div>
                   <div className="divide-y divide-white/8">
-                    {result.bestChoices.map((choice, i) => (
-                      <div key={i} className="px-4 py-3.5">
-                        <div className="flex items-start gap-3">
-                          <div className="w-6 h-6 rounded-full bg-orange-600 flex items-center justify-center flex-shrink-0 mt-0.5">
-                            <span className="text-white text-[10px] font-bold">{i + 1}</span>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-white font-semibold text-sm leading-tight">{choice.name}</p>
-                            {reliable && <p className="text-orange-100/80 text-xs mt-1">{t("Illustrative option — confirm whether offered")}</p>}
-                            {choice.where && (
-                              <p className="text-orange-300/80 text-xs mt-0.5 flex items-center gap-1">
-                                <MapPin className="h-2.5 w-2.5 flex-shrink-0" />
-                                {reliable ? t("Possible location to ask about (unverified): {{location}}", { location: choice.where }) : choice.where}
-                              </p>
-                            )}
-                            {choice.why && (
-                              <p className="text-white/60 text-xs mt-1 leading-relaxed">{choice.why}</p>
-                            )}
+                    {result.bestChoices.map((choice, i) => {
+                      const displayWhy = stripInternalProcessingNotice(choice.why);
+                      return (
+                        <div key={i} className="px-4 py-3.5">
+                          <div className="flex items-start gap-3">
+                            <div className="w-6 h-6 rounded-full bg-orange-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                              <span className="text-white text-[10px] font-bold">{i + 1}</span>
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-white font-semibold text-sm leading-tight">{choice.name}</p>
+                              {choice.where && (
+                                <p className="text-orange-300/80 text-xs mt-0.5 flex items-center gap-1">
+                                  <MapPin className="h-2.5 w-2.5 flex-shrink-0" />
+                                  {reliable ? t("Possible location to ask about (unverified): {{location}}", { location: choice.where }) : choice.where}
+                                </p>
+                              )}
+                              {displayWhy && (
+                                <p className="text-white/60 text-xs mt-1 leading-relaxed">{displayWhy}</p>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Why These Fit */}
-              {!venueMealsActive && result.whyTheyFit?.length > 0 && (
-                <div className="rounded-2xl bg-black/30 border border-white/10 px-4 py-4">
-                  <h3 className="text-xs font-bold text-white/60 uppercase tracking-wide mb-3">{t("Why These Fit You")}</h3>
-                  <div className="space-y-2">
-                    {result.whyTheyFit.map((reason, i) => (
-                      <div key={i} className="flex items-start gap-2">
-                        <ChevronRight className="h-3.5 w-3.5 text-orange-400 flex-shrink-0 mt-0.5" />
-                        <p className="text-white/75 text-xs leading-relaxed">{reason}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -903,39 +906,6 @@ export default function MyPerfectGetaway() {
                         </div>
                       </div>
                     ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Family Note */}
-              {result.familyNote && result.familyNote.length > 0 && (
-                <div className="rounded-2xl bg-amber-950/20 border border-amber-500/20 px-4 py-4">
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-lg leading-none">👨‍👩‍👧‍👦</span>
-                    <h3 className="text-xs font-bold text-amber-300/80 uppercase tracking-wide">{t("Family Note")}</h3>
-                  </div>
-                  <div className="space-y-2">
-                    {result.familyNote.map((tip, i) => (
-                      <div key={i} className="flex items-start gap-2">
-                        <ChevronRight className="h-3.5 w-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-                        <p className="text-white/75 text-xs leading-relaxed">{tip}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Coach Note */}
-              {result.coachNote && (
-                <div className="rounded-2xl bg-gradient-to-br from-orange-950/40 to-amber-950/20 border border-orange-500/20 px-4 py-4">
-                  <div className="flex items-start gap-3">
-                    <div className="p-1.5 rounded-lg bg-orange-500/20 flex-shrink-0">
-                      <Ship className="h-4 w-4 text-orange-400" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-orange-300 mb-1">{t("Coach Note")}</p>
-                      <p className="text-white/80 text-sm leading-relaxed">{result.coachNote}</p>
-                    </div>
                   </div>
                 </div>
               )}

@@ -1,3 +1,5 @@
+import { resolveGetawayLocalizedMessage } from "./getawayProtectedMessages";
+
 // Getaway presentation messages, independent of recommendation enforcement.
 // Additional languages belong in this resource, not in route conditionals.
 const messages = {
@@ -46,6 +48,13 @@ export function getGetawayMessage(
   key: GetawayMessageKey,
   params: Record<string, string | number> = {},
 ): string {
+  if (key === "processingUncertain") {
+    return resolveGetawayLocalizedMessage(
+      language,
+      { key: "getaway.processingUncertain" },
+      messages.en.processingUncertain,
+    );
+  }
   const locale = language.split("-")[0].toLowerCase();
   const catalog = Object.prototype.hasOwnProperty.call(messages, locale)
     ? messages[locale as keyof typeof messages]
