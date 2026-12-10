@@ -730,6 +730,15 @@
     "noIngredients": "No se proporcionaron ingredientes",
     "noInstructions": "No se proporcionaron instrucciones",
     "couldNotUpdateFavorites": "No se pudieron actualizar los favoritos. Intenta de nuevo.",
+    "mealSaved": "Guardado en Favoritos",
+    "mealRemoved": "Eliminado de Favoritos",
+    "addedToFavorites": "\"{{name}}\" se agregó a tus favoritos.",
+    "removedFromFavorites": "\"{{name}}\" se eliminó de tus favoritos.",
+    "viewFavorites": "Ver Favoritos",
+    "savedToFavorites": "Guardado en Favoritos",
+    "saveToFavorites": "Guardar en Favoritos",
+    "removeFromFavorites": "Quitar de favoritos",
+    "upgradeToSave": "Actualiza para guardar favoritos",
     "sourceSavedMeal": "Comida guardada"
   },
   "shopping": {

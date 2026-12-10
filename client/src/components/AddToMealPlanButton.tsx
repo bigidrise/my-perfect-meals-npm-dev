@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { CalendarPlus, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { invalidateBoardCacheForWeek } from "@/lib/boardStorage";
+import { buildPlanDestinationUrl, getActiveBuilderNs } from "@/lib/activeBuilderNs";
 import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
 import { useFreeLock } from "@/hooks/useFreeLock";
 import { UpgradeLockModal } from "@/components/upgrade/UpgradeLockModal";
@@ -20,6 +22,7 @@ interface AddToMealPlanButtonProps {
 
 export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanButtonProps) {
   const { t } = useConsumerCopy();
+  const [, setLocation] = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const { isFree, showLockModal, lockMessage, guardAction, closeLockModal } = useFreeLock();
@@ -95,6 +98,12 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
       }));
       setIsOpen(false);
       onSuccess?.();
+      const targetUrl = buildPlanDestinationUrl(
+        result.boardNamespace || destination.builderType || getActiveBuilderNs(),
+        result.dateISO || destination.dateISO,
+        result.slot || destination.slot,
+      );
+      setLocation(targetUrl);
     } catch (error) {
       console.error("Failed to add meal to plan:", error);
       window.dispatchEvent(new CustomEvent("show-toast", {

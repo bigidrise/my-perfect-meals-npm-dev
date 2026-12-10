@@ -75,7 +75,7 @@ import { GuidedMealBoard } from "@/components/guided/GuidedMealBoard";
 import { validPlanningWeek } from "@/lib/guidedJourney/mealBoard";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { BUILDER_NS } from "@shared/builderNamespaces";
-import { setActiveBuilderNs } from "@/lib/activeBuilderNs";
+import { setActiveBuilderNs, getInitialBuilderWeekStart, readInitialDestinationDate } from "@/lib/activeBuilderNs";
 // CHICAGO CALENDAR FIX v1.0: getMondayISO replaced with getWeekStartISOInTZ from midnight.ts
 import { v4 as uuidv4 } from "uuid";
 import { CreateWithChefModal } from "@/components/CreateWithChefModal";
@@ -149,7 +149,7 @@ export default function WeeklyMealBoard() {
   // CHICAGO CALENDAR FIX v1.0: Using noon UTC anchor pattern
   const [weekStartISO, setWeekStartISO] = React.useState<string>(() => {
     const requested = IS_DEVELOPMENT && !proClientId && !householdProfileId ? new URLSearchParams(search).get("week") : null;
-    return validPlanningWeek(requested) ? requested : getWeekStartISOInTZ("America/Chicago");
+    return validPlanningWeek(requested) ? requested : getInitialBuilderWeekStart("America/Chicago");
   });
 
   // Local mutable board state for optimistic updates
@@ -229,7 +229,7 @@ export default function WeeklyMealBoard() {
 
   // NEW: Day/Week planning state
   const [planningMode, setPlanningMode] = React.useState<'day' | 'week'>('day');
-  const [activeDayISO, setActiveDayISO] = React.useState<string>('');
+  const [activeDayISO, setActiveDayISO] = React.useState<string>(() => readInitialDestinationDate() ?? '');
 
   // Why drawer state
   const [boardWhyOpen, setBoardWhyOpen] = React.useState(false);

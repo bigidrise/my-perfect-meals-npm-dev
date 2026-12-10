@@ -15,6 +15,7 @@ import { LogMacrosLabel } from "@/components/LogMacrosLabel";
  */
 
 import { useState, useCallback } from "react";
+import { useLocation } from "wouter";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import {
   Drawer,
@@ -32,7 +33,7 @@ import {
 import { logMacros } from "@/lib/logMacros";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
-import { getActiveBuilderNs } from "@/lib/activeBuilderNs";
+import { buildPlanDestinationUrl, getActiveBuilderNs } from "@/lib/activeBuilderNs";
 import {
   getTodayISOSafe,
   formatDateDisplay,
@@ -75,6 +76,7 @@ export default function MacroConfirmSheet({
   logOnly = false,
 }: MacroConfirmSheetProps) {
   const { t, i18n } = useConsumerCopy();
+  const [, setLocation] = useLocation();
   const todayISO = getTodayISOSafe(TZ);
   const rollingDates = getRolling14Days(todayISO);
 
@@ -219,6 +221,11 @@ export default function MacroConfirmSheet({
       }));
       onSuccess?.("planned");
       onClose();
+      setLocation(buildPlanDestinationUrl(
+        result.boardNamespace || ns,
+        result.dateISO || selectedDate,
+        result.slot || boardSlot,
+      ));
     } catch (e: any) {
       setError(e?.message ?? t("awayFromHomeMacroConfirm.genericError"));
     } finally {

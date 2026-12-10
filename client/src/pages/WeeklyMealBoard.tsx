@@ -106,7 +106,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import ShoppingListPreviewModal from "@/components/ShoppingListPreviewModal";
 import { useWeeklyBoard } from "@/hooks/useWeeklyBoard";
-import { setActiveBuilderNs } from "@/lib/activeBuilderNs";
+import { setActiveBuilderNs, getInitialBuilderWeekStart, readInitialDestinationDate } from "@/lib/activeBuilderNs";
 import { getMondayISO } from "@/../../shared/schema/weeklyBoard";
 import { v4 as uuidv4 } from "uuid";
 import MealPremadePicker from "@/components/pickers/MealPremadePicker";
@@ -227,7 +227,7 @@ export default function WeeklyMealBoard() {
   // 🎯 BULLETPROOF BOARD LOADING: Cache-first, guaranteed to render
   // CHICAGO CALENDAR FIX v1.0: Uses noon UTC anchor pattern
   const [weekStartISO, setWeekStartISO] = React.useState<string>(() =>
-    getWeekStartISOInTZ("America/Chicago"),
+    getInitialBuilderWeekStart("America/Chicago"),
   );
   const {
     board: hookBoard,
@@ -402,7 +402,7 @@ export default function WeeklyMealBoard() {
 
   // NEW: Day/Week planning state
   const [planningMode, setPlanningMode] = React.useState<"day" | "week">("day");
-  const [activeDayISO, setActiveDayISO] = React.useState<string>("");
+  const [activeDayISO, setActiveDayISO] = React.useState<string>(() => readInitialDestinationDate() ?? "");
 
   // Why drawer state
   const [boardWhyOpen, setBoardWhyOpen] = React.useState(false);

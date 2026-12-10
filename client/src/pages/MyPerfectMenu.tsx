@@ -887,10 +887,8 @@ export default function MyPerfectMenu() {
       }));
       const routeParams = new URLSearchParams();
       if (subjectUserId) routeParams.set("householdProfileId", subjectUserId);
-      if (resolvedBuilder.key === "performance_competition") {
-        routeParams.set("destinationDate", destination.dateISO);
-        routeParams.set("destinationSlot", destination.slot);
-      }
+      routeParams.set("destinationDate", destination.dateISO);
+      routeParams.set("destinationSlot", destination.slot);
       routeParams.set("returnTo", buildMyPerfectMenuReturnTarget({
         builderKey: resolvedBuilder.key,
         category: conceptToGenerate.ideaType,
