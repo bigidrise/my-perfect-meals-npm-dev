@@ -1,3 +1,5 @@
+import { scanClinicalFoodSafety } from "../services/healthProtocols/clinicalOutputChecks";
+import type { UserProtocolEnvelope } from "../services/protocolEnvelope";
 import { ONCOLOGY_SYMPTOM_OPTIONS } from "../../shared/oncologySupportSelection";
 import { buildOncologySupportPrompt } from "../services/guardrails/prompt/oncologySupportPromptBuilder";
 import { buildUniversalConditionGuidance } from "../services/universalMedicalGuidance";
@@ -23,6 +25,58 @@ afterAll(() => {
   process.env.NODE_ENV = originalEnv;
   if (originalDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT; else process.env.REPLIT_DEPLOYMENT = originalDeployment;
   if (originalProduction === undefined) delete process.env.VITE_IS_PRODUCTION_PROJECT; else process.env.VITE_IS_PRODUCTION_PROJECT = originalProduction;
+});
+
+
+describe("Oncology requested food preservation", () => {
+  const londonBroil = {
+    name: "Herb-Marinated London Broil",
+    ingredients: [
+      "lean flank steak",
+      "quinoa",
+      "broccoli",
+      "olive oil",
+      "ginger",
+      "parsley",
+    ],
+  };
+
+  it("permits London broil despite a below-premium quality score", () => {
+    const quality = scoreOncologyMealQuality(londonBroil);
+    expect(quality.approvedForDisplay).toBe(false);
+    expect(validateOncologyMealSafety(londonBroil).isValid).toBe(true);
+  });
+
+  it("preserves requested permissible lean proteins in the prompt", () => {
+    const prompt = buildOncologySupportPrompt(context());
+    expect(prompt).toContain("Preserve explicitly requested permissible lean proteins");
+    expect(prompt).toContain("Mandatory safety restrictions remain authoritative");
+    expect(prompt).not.toContain("Must use a green-tier protein as the anchor ingredient");
+  });
+
+  it("retains preferred protein guidance for open-ended requests", () => {
+    const prompt = buildOncologySupportPrompt(context());
+    expect(prompt).toContain("For open-ended meal requests, default to GREEN TIER proteins");
+  });
+
+  it("does not allow requested food identity to bypass prohibited ingredients", () => {
+    for (const ingredient of ["bacon", "honey", "hydrogenated oil"]) {
+      const meal = {
+        ...londonBroil,
+        ingredients: [...londonBroil.ingredients, ingredient],
+      };
+      expect(validateOncologyMealSafety(meal).isValid).toBe(false);
+    }
+  });
+
+  it("preserves symptom-specific restrictions for permissible proteins", () => {
+    const meal = {
+      ...londonBroil,
+      ingredients: [...londonBroil.ingredients, "lemon juice"],
+    };
+    expect(validateOncologyMealSafety(meal).isValid).toBe(true);
+    expect(validateOncologyMealSafety(meal, ["mouth_sensitivity"]).isValid).toBe(false);
+  });
 });
 
 describe("Oncology tolerance precedence across runtimes", () => {
@@ -95,5 +149,51 @@ describe("Oncology tolerance precedence across runtimes", () => {
     delete process.env.REPLIT_DEPLOYMENT;
     process.env.VITE_IS_PRODUCTION_PROJECT = "true";
     expect(buildOncologySupportPrompt(context(["gi_sensitivity"]))).toContain("ONCOLOGY TOLERANCE PRIORITY");
+  });
+});
+
+describe("Shared oncology clinical output enforcement", () => {
+  const meal = {
+    name: "London Broil",
+    ingredients: ["lean flank steak", "quinoa", "broccoli", "olive oil"],
+  };
+
+  const envelope = (symptoms: any[] = [], enabled = true) => ({
+    oncologySupportContext: { ...context(symptoms), enabled },
+  } as UserProtocolEnvelope);
+
+  it("does not reject permissible lean beef on oncology quality grounds", () => {
+    expect(scanClinicalFoodSafety(meal, envelope())).toEqual([]);
+  });
+
+  it("enforces existing oncology ingredient restrictions", () => {
+    const restricted = {
+      ...meal,
+      ingredients: [...meal.ingredients, "bacon"],
+    };
+    expect(scanClinicalFoodSafety(restricted, envelope()))
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ category: "oncology-support" }),
+      ]));
+  });
+
+  it("enforces active oncology symptom restrictions", () => {
+    const citrus = {
+      ...meal,
+      ingredients: [...meal.ingredients, "lemon juice"],
+    };
+    expect(scanClinicalFoodSafety(citrus, envelope(["mouth_sensitivity"])))
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ category: "oncology-support" }),
+      ]));
+  });
+
+  it("does not impose oncology restrictions when support is disabled", () => {
+    const restricted = {
+      ...meal,
+      ingredients: [...meal.ingredients, "bacon"],
+    };
+    expect(scanClinicalFoodSafety(restricted, envelope([], false)))
+      .toEqual([]);
   });
 });

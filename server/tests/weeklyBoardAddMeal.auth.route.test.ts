@@ -42,8 +42,21 @@ jest.mock("../services/canonicalWeeklyMealPlanning", () => ({
 jest.mock("../utils/carbClassifier", () => ({
   enforceCarbs: jest.fn((meal: any) => meal),
 }));
-jest.mock("../db", () => ({ db: {} }));
+jest.mock("../db", () => ({ db: { select: jest.fn() } }));
 jest.mock("../db/schema/procare", () => ({ clientLinks: {} }));
+
+jest.mock("../services/myPerfectMenu/builderResolver", () => ({
+  ...jest.requireActual("../services/myPerfectMenu/builderResolver"),
+  resolveMyPerfectMenuBuilderForActor: jest.fn(),
+}));
+
+jest.mock("../services/healthProtocols/effectiveClinicalProtocolStatus", () => ({
+  resolveEffectiveClinicalProtocolStatus: jest.fn(),
+}));
+
+import { resolveMyPerfectMenuBuilderForActor } from "../services/myPerfectMenu/builderResolver";
+import { resolveEffectiveClinicalProtocolStatus } from "../services/healthProtocols/effectiveClinicalProtocolStatus";
+import { getWeekBoard, upsertWeekBoard } from "../data/weekBoardsRepo";
 
 import express from "express";
 import request from "supertest";
@@ -195,4 +208,249 @@ describe("weekly board add-meal authorization", () => {
       expect(boards.size).toBe(0);
     },
   );
+});
+
+describe("assigned-builder destination authority", () => {
+  beforeEach(() => {
+    auth.user = { id: "owner-a" };
+    jest.clearAllMocks();
+    jest.mocked(resolveEffectiveClinicalProtocolStatus).mockResolvedValue([]);
+  });
+
+  it.each([
+    ["general_nutrition", "generalNutrition"],
+    ["diabetic", "diabetic"],
+    ["glp1", "glp1"],
+    ["anti_inflammatory", "antiInflammatory"],
+  ])("accepts assigned builder %s in namespace %s", async (key, namespace) => {
+    jest.mocked(resolveMyPerfectMenuBuilderForActor).mockResolvedValue({
+      key, namespace,
+    } as any);
+
+    const res = await request(await buildApp())
+      .post("/api/weekly-board/add-meal")
+      .send({
+        ...payload,
+        bt: namespace,
+        destinationAuthority: "assigned-builder",
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.boardNamespace).toBe(namespace);
+    expect(res.body.subjectId).toBe("owner-a");
+    expect([...boards.keys()]).toEqual([
+      `owner-a:2026-02-16:${namespace}`,
+    ]);
+  });
+
+  it.each(["user", "beachBody", "performanceCompetition", "diabetic"])(
+    "rejects incorrect destination %s before board access",
+    async namespace => {
+      jest.mocked(resolveMyPerfectMenuBuilderForActor).mockResolvedValue({
+        key: "general_nutrition",
+        namespace: "generalNutrition",
+      } as any);
+
+      const res = await request(await buildApp())
+        .post("/api/weekly-board/add-meal")
+        .send({
+          ...payload,
+          bt: namespace,
+          destinationAuthority: "assigned-builder",
+        });
+
+      expect(res.status).toBe(409);
+      expect(getWeekBoard).not.toHaveBeenCalled();
+      expect(upsertWeekBoard).not.toHaveBeenCalled();
+      expect(boards.size).toBe(0);
+    }
+  );
+
+  it("rejects a stale destination after the assigned builder changes", async () => {
+    jest.mocked(resolveMyPerfectMenuBuilderForActor).mockResolvedValue({
+      key: "diabetic",
+      namespace: "diabetic",
+    } as any);
+
+    const res = await request(await buildApp())
+      .post("/api/weekly-board/add-meal")
+      .send({
+        ...payload,
+        bt: "generalNutrition",
+        destinationAuthority: "assigned-builder",
+      });
+
+    expect(res.status).toBe(409);
+    expect(getWeekBoard).not.toHaveBeenCalled();
+    expect(upsertWeekBoard).not.toHaveBeenCalled();
+    expect(boards.size).toBe(0);
+  });
+
+  it("blocks clinical transfers when protocol authority is unavailable", async () => {
+    jest.mocked(resolveMyPerfectMenuBuilderForActor).mockResolvedValue({
+      key: "anti_inflammatory",
+      namespace: "antiInflammatory",
+    } as any);
+
+    jest.mocked(resolveEffectiveClinicalProtocolStatus).mockResolvedValue(null);
+
+    const res = await request(await buildApp())
+      .post("/api/weekly-board/add-meal")
+      .send({
+        ...payload,
+        bt: "antiInflammatory",
+        destinationAuthority: "assigned-builder",
+      });
+
+    expect(res.status).toBe(503);
+    expect(getWeekBoard).not.toHaveBeenCalled();
+    expect(upsertWeekBoard).not.toHaveBeenCalled();
+    expect(boards.size).toBe(0);
+  });
+});
+
+
+describe("assigned household destination authority", () => {
+  const profileId = "22222222-2222-4222-8222-222222222222";
+  const { db } = jest.requireMock("../db");
+
+  beforeEach(() => {
+    auth.user = { id: "owner-a" };
+    jest.clearAllMocks();
+    db.select.mockReset();
+  });
+
+  function mockHousehold(activeId: string | null, ownerId: string | null) {
+    const rows = [
+      [{ activeHouseholdProfileId: activeId }],
+      ownerId ? [{ id: profileId, ownerUserId: ownerId }] : [],
+    ];
+
+    db.select.mockImplementation(() => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => rows.shift() ?? [],
+        }),
+      }),
+    }));
+  }
+
+  it("writes only to the active owned household General Nutrition board", async () => {
+    mockHousehold(profileId, "owner-a");
+
+    const res = await request(await buildApp())
+      .post("/api/weekly-board/add-meal")
+      .send({
+        ...payload,
+        householdProfileId: profileId,
+        mpmBuilderKey: "general_nutrition",
+        destinationAuthority: "assigned-builder",
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.subjectId).toBe(profileId);
+    expect(res.body.boardNamespace).toBe(
+      `household:${profileId}:generalNutrition`
+    );
+    expect([...boards.keys()]).toEqual([
+      `owner-a:2026-02-16:household:${profileId}:generalNutrition`,
+    ]);
+  });
+
+  it.each(["inactive", "foreign", "missing"])(
+    "rejects %s household access before board storage",
+    async scenario => {
+      mockHousehold(
+        scenario === "inactive" ? null : profileId,
+        scenario === "missing" ? null :
+          scenario === "foreign" ? "owner-b" : "owner-a"
+      );
+
+      const res = await request(await buildApp())
+        .post("/api/weekly-board/add-meal")
+        .send({
+          ...payload,
+          householdProfileId: profileId,
+          mpmBuilderKey: "general_nutrition",
+          destinationAuthority: "assigned-builder",
+        });
+
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe("Weekly board not found");
+      expect(getWeekBoard).not.toHaveBeenCalled();
+      expect(upsertWeekBoard).not.toHaveBeenCalled();
+      expect(boards.size).toBe(0);
+    }
+  );
+
+  it("rejects an incorrect household builder", async () => {
+    mockHousehold(profileId, "owner-a");
+
+    const res = await request(await buildApp())
+      .post("/api/weekly-board/add-meal")
+      .send({
+        ...payload,
+        householdProfileId: profileId,
+        mpmBuilderKey: "diabetic",
+        destinationAuthority: "assigned-builder",
+      });
+
+    expect(res.status).toBe(409);
+    expect(getWeekBoard).not.toHaveBeenCalled();
+    expect(upsertWeekBoard).not.toHaveBeenCalled();
+    expect(boards.size).toBe(0);
+  });
+});
+
+describe("clinical destination namespace authority", () => {
+  beforeEach(() => {
+    auth.user = { id: "owner-a" };
+    jest.clearAllMocks();
+
+    jest.mocked(resolveMyPerfectMenuBuilderForActor)
+      .mockResolvedValue({
+        key: "anti_inflammatory",
+        namespace: "antiInflammatory",
+      } as any);
+  });
+
+  it.each([
+    ["cardiac", "heartFailure"],
+    ["renal", "kidneyDisease"],
+    ["liver-disease", "liverDisease"],
+    ["liver-support", "antiInflammatory:liverSupport"],
+    ["oncology-support", "antiInflammatory:oncologySupport"],
+  ])("enforces %s destination %s", async (protocol, namespace) => {
+    jest.mocked(resolveEffectiveClinicalProtocolStatus)
+      .mockResolvedValue([protocol]);
+
+    const app = await buildApp();
+
+    const rejected = await request(app)
+      .post("/api/weekly-board/add-meal")
+      .send({
+        ...payload,
+        bt: "antiInflammatory",
+        destinationAuthority: "assigned-builder",
+      });
+
+    expect(rejected.status).toBe(409);
+    expect(getWeekBoard).not.toHaveBeenCalled();
+    expect(upsertWeekBoard).not.toHaveBeenCalled();
+    expect(boards.size).toBe(0);
+
+    const accepted = await request(app)
+      .post("/api/weekly-board/add-meal")
+      .send({
+        ...payload,
+        bt: namespace,
+        destinationAuthority: "assigned-builder",
+      });
+
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.boardNamespace).toBe(namespace);
+    expect([...boards.keys()]).toEqual([
+      `owner-a:2026-02-16:${namespace}`,
+    ]);
+  });
 });

@@ -17,6 +17,25 @@ const mockGuard = jest.fn((_message, action) => { if (!mockFree) action(); });
 jest.mock("@/hooks/useFreeLock", () => ({ useFreeLock: () => ({
   isFree: mockFree, showLockModal: false, lockMessage: "", guardAction: mockGuard, closeLockModal: jest.fn(),
 }) }));
+const mockNavigate = jest.fn();
+const mockRefresh = jest.fn().mockResolvedValue(undefined);
+
+jest.mock("wouter", () => ({
+  useLocation: () => ["/saved-meals", mockNavigate],
+}));
+
+jest.mock("@/hooks/useMealPlanDestinationAuthority", () => ({
+  useMealPlanDestinationAuthority: () => ({
+    ready: true,
+    loading: false,
+    namespace: "generalNutrition",
+    subjectId: "synthetic-owner",
+    builderKey: "general_nutrition",
+    householdProfileId: undefined,
+    refresh: mockRefresh,
+  }),
+}));
+
 jest.mock("@/lib/resolveApiBase", () => ({ apiUrl: (value: string) => value }));
 jest.mock("@/lib/auth", () => ({ getAuthHeaders: () => ({}) }));
 jest.mock("@/lib/groceryCoachCatalogGate", () => ({ groceryCoachCatalogEnabled: false }));
@@ -24,7 +43,7 @@ jest.mock("@/components/upgrade/UpgradeLockModal", () => ({ UpgradeLockModal: ()
 jest.mock("@/components/MealPlanDestinationPicker", () => ({
   MealPlanDestinationPicker: ({ open, busyLabel, onSelect }: any) => open ? <div>
     <span>{busyLabel}</span>
-    <button onClick={() => onSelect({ dateISO: "2026-11-18", slot: "dinner", builderType: "general" })}>Confirm destination</button>
+    <button onClick={() => onSelect({ dateISO: "2026-11-18", slot: "dinner", builderType: "generalNutrition", builderKey: "general_nutrition" })}>Confirm destination</button>
   </div> : null,
 }));
 const instance = createInstance();
@@ -44,6 +63,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   mockFree = false; mockGuard.mockClear();
+  mockNavigate.mockClear();
+  mockRefresh.mockClear();
   await instance.changeLanguage("en");
   global.fetch = jest.fn().mockRejectedValue(new Error("Unexpected offline request"));
 });
@@ -54,7 +75,15 @@ test.each(["en", "es"])("the real Add to Plan control and outcomes use %s withou
   const dispatch = jest.spyOn(window, "dispatchEvent");
   const success = jest.fn(), before = JSON.stringify(meal);
   (global.fetch as jest.Mock).mockResolvedValue({
-    ok: true, json: async () => ({ wasOccupied: false, dateISO: "2026-11-18", slot: "dinner" }),
+    ok: true, json: async () => ({
+      success: true,
+      subjectId: "synthetic-owner",
+      boardNamespace: "generalNutrition",
+      weekStartISO: "2026-11-16",
+      wasOccupied: false,
+      dateISO: "2026-11-18",
+      slot: "dinner",
+    }),
   });
   render(<AddToMealPlanButton meal={meal} onSuccess={success} />, { wrapper: Wrapper });
   fireEvent.click(screen.getByRole("button", { name: language === "es" ? "Añadir al plan" : "Add to Plan" }));
@@ -64,7 +93,7 @@ test.each(["en", "es"])("the real Add to Plan control and outcomes use %s withou
   const [url, options] = (global.fetch as jest.Mock).mock.calls[0];
   expect(url).toBe("/api/weekly-board/add-meal");
   expect(JSON.parse(options.body)).toMatchObject({
-    dateISO: "2026-11-18", slot: "dinner", bt: "general",
+    dateISO: "2026-11-18", slot: "dinner", bt: "generalNutrition", destinationAuthority: "assigned-builder",
     meal: { name: meal.name, ingredients: meal.ingredients, instructions: meal.instructions,
       calories: 480, protein: 30, carbs: 45, fat: 20, starchyCarbs: 25, fibrousCarbs: 20 },
   });
@@ -90,7 +119,15 @@ test.each([true, false])("Spanish replacement/error feedback retains its existin
   await instance.changeLanguage("es");
   const dispatch = jest.spyOn(window, "dispatchEvent"), success = jest.fn();
   jest.spyOn(console, "error").mockImplementation(() => {});
-  (global.fetch as jest.Mock).mockResolvedValue({ ok, json: async () => ({ wasOccupied: true }) });
+  (global.fetch as jest.Mock).mockResolvedValue({ ok, json: async () => ({
+    success: ok,
+    subjectId: "synthetic-owner",
+    boardNamespace: "generalNutrition",
+    weekStartISO: "2026-11-16",
+    dateISO: "2026-11-18",
+    slot: "dinner",
+    wasOccupied: true,
+  }) });
   render(<AddToMealPlanButton meal={meal} onSuccess={success} />, { wrapper: Wrapper });
   fireEvent.click(screen.getByRole("button", { name: "Añadir al plan" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm destination" }));
@@ -203,4 +240,68 @@ test("all canonical protocol/diet labels have Spanish display resources without 
   expect(screen.getByText("Sin gluten")).toBeVisible();
   expect(JSON.stringify({ PROTOCOL_MAP, DIET_MAP })).toBe(canonical);
   expect(global.fetch).not.toHaveBeenCalled();
+});
+
+
+test.each([
+  [409, "en"],
+  [409, "es"],
+  [503, "en"],
+  [503, "es"],
+] as const)("destination recovery for HTTP %s in %s", async (status, language) => {
+  await instance.changeLanguage(language);
+
+  const dispatch = jest.spyOn(window, "dispatchEvent");
+  const success = jest.fn();
+
+  jest.spyOn(console, "error").mockImplementation(() => {});
+
+  (global.fetch as jest.Mock).mockResolvedValue({
+    ok: false,
+    status,
+    json: async () => ({
+      error: "Destination authority unavailable",
+    }),
+  });
+
+  render(
+    <AddToMealPlanButton meal={meal} onSuccess={success} />,
+    { wrapper: Wrapper }
+  );
+
+  fireEvent.click(screen.getByRole("button", {
+    name: language === "es" ? "Añadir al plan" : "Add to Plan",
+  }));
+
+  await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(screen.getByRole("button", {
+    name: "Confirm destination",
+  }));
+
+  await waitFor(() => {
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
+    expect(dispatch.mock.calls.some(
+      ([event]) => event.type === "show-toast"
+    )).toBe(true);
+  });
+
+  const notices = dispatch.mock.calls
+    .map(([event]) => event as CustomEvent)
+    .filter(event => event.type === "show-toast");
+
+  expect(notices).toHaveLength(1);
+  expect(notices[0].detail.description).toBe(
+    language === "es"
+      ? "No se pudo añadir la comida a tu plan. Inténtalo de nuevo."
+      : "Failed to add meal to your plan. Please try again."
+  );
+
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(success).not.toHaveBeenCalled();
+  expect(mockNavigate).not.toHaveBeenCalled();
+
+  expect(screen.getByRole("button", {
+    name: "Confirm destination",
+  })).toBeVisible();
 });

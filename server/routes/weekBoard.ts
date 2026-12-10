@@ -1,3 +1,7 @@
+import { resolveMyPerfectMenuBuilderForActor } from "../services/myPerfectMenu/builderResolver";
+import { resolveEffectiveClinicalProtocolStatus } from "../services/healthProtocols/effectiveClinicalProtocolStatus";
+import { resolveClinicalModeFromProtocols } from "@shared/clinical/clinicalModeResolver";
+import { BUILDER_NS } from "@shared/builderNamespaces";
 import type { Express, Request, Response } from "express";
 import { getWeekStartISO, isValidISODate } from '../utils/week';
 import { buildShoppingList } from '../services/shopping-list/list-builder';
@@ -123,11 +127,14 @@ async function resolveBoardScope(req: Request, actorUserId: string, requestedId?
   const [actor] = await db.select({ activeHouseholdProfileId: users.activeHouseholdProfileId })
     .from(users).where(eq(users.id, actorUserId)).limit(1);
   if (!actor) throw new InaccessibleHouseholdProfileError();
-  const [profile] = await db.select({ id: householdProfiles.id })
+  const [profile] = await db.select({
+    id: householdProfiles.id,
+    ownerUserId: householdProfiles.ownerUserId,
+  })
     .from(householdProfiles)
     .where(and(eq(householdProfiles.id, profileId), eq(householdProfiles.ownerUserId, actorUserId)))
     .limit(1);
-  return deriveBoardScope(actorUserId, profileId, actor.activeHouseholdProfileId, profile?.id, builderNamespace);
+  return deriveBoardScope(actorUserId, profileId, actor.activeHouseholdProfileId, profile?.ownerUserId, builderNamespace);
 }
 
 function requestValue(req: Request, key: string): string | undefined {
@@ -1091,6 +1098,56 @@ export default function weekBoardRoutes(app: Express) {
       const mondayISO = toMondayISO(dateISO);
       const userId = await resolveUserId(req);
       const scope = await resolveBoardScope(req, userId, requested.householdProfileId, requested.builderNamespace);
+      if (req.body.destinationAuthority === "assigned-builder") {
+        let expectedNamespace: string;
+
+        if (requested.householdProfileId) {
+          expectedNamespace = BUILDER_NS.GENERAL_NUTRITION;
+        } else {
+          const assignment = await resolveMyPerfectMenuBuilderForActor(userId);
+
+          switch (assignment.key) {
+            case "general_nutrition":
+              expectedNamespace = BUILDER_NS.GENERAL_NUTRITION;
+              break;
+            case "diabetic":
+              expectedNamespace = BUILDER_NS.DIABETIC;
+              break;
+            case "glp1":
+              expectedNamespace = BUILDER_NS.GLP1;
+              break;
+            case "anti_inflammatory": {
+              const protocols = await resolveEffectiveClinicalProtocolStatus(userId);
+              if (!protocols) {
+                return res.status(503).json({
+                  error: "Clinical protocol status could not be verified.",
+                });
+              }
+              const clinicalNamespace = resolveClinicalModeFromProtocols(protocols).namespace;
+
+              if (!clinicalNamespace) {
+                return res.status(503).json({
+                  error: "Clinical meal plan destination could not be verified.",
+                });
+              }
+
+              expectedNamespace = clinicalNamespace;
+              break;
+            }
+            default:
+              return res.status(409).json({
+                error: "Meal plan destination could not be verified.",
+              });
+          }
+        }
+
+        if (requested.builderNamespace !== expectedNamespace) {
+          return res.status(409).json({
+            error: "Meal plan destination has changed.",
+          });
+        }
+      }
+
       const builderType = scope.builderType;
 
       // Get or create the week board — scoped to the correct builder namespace

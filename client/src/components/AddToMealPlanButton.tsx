@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { invalidateBoardCacheForWeek } from "@/lib/boardStorage";
-import { buildPlanDestinationUrl, getActiveBuilderNs } from "@/lib/activeBuilderNs";
+import { buildPlanDestinationUrl } from "@/lib/activeBuilderNs";
+import { useMealPlanDestinationAuthority } from "@/hooks/useMealPlanDestinationAuthority";
 import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
 import { useFreeLock } from "@/hooks/useFreeLock";
 import { UpgradeLockModal } from "@/components/upgrade/UpgradeLockModal";
@@ -27,16 +28,28 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
   const [isAdding, setIsAdding] = useState(false);
   const { isFree, showLockModal, lockMessage, guardAction, closeLockModal } = useFreeLock();
 
+  const authority = useMealPlanDestinationAuthority();
+
   if (!meal) return null;
 
   const openPicker = (event: React.MouseEvent) => {
     event.stopPropagation();
     guardAction(t("Add meals to your weekly plan and track your nutrition with Essential."), () => {
       setIsOpen(true);
+      void authority.refresh().catch(error => {
+        console.error("Failed to refresh destination authority:", error);
+      });
     });
   };
 
   const addToSelectedDestination = async (destination: MealPlanDestination) => {
+    if (
+      !authority.ready ||
+      destination.builderType !== authority.namespace ||
+      destination.householdProfileId !== authority.householdProfileId ||
+      destination.builderKey !== authority.builderKey
+    ) return;
+
     setIsAdding(true);
     try {
       const response = await fetch(apiUrl("/api/weekly-board/add-meal"), {
@@ -44,9 +57,15 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
         headers: { "Content-Type": "application/json", ...getAuthHeaders() },
         credentials: "include",
         body: JSON.stringify({
+          destinationAuthority: "assigned-builder",
           dateISO: destination.dateISO,
           slot: destination.slot,
-          bt: destination.builderType,
+          ...(destination.householdProfileId
+            ? {
+                householdProfileId: destination.householdProfileId,
+                mpmBuilderKey: destination.builderKey,
+              }
+            : { bt: destination.builderType }),
           meal: {
             id: meal.id,
             name: meal.name || meal.title,
@@ -78,7 +97,28 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
         }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Failed to add meal");
+      if (!response.ok) {
+        if (response.status === 409 || response.status === 503) {
+          await authority.refresh().catch(error => {
+            console.error("Failed to refresh destination authority:", error);
+          });
+        }
+        throw new Error(result.error || "Failed to add meal");
+      }
+
+      const expectedNamespace = destination.householdProfileId
+        ? `household:${destination.householdProfileId}:${destination.builderType}`
+        : destination.builderType;
+
+      if (
+        result.success !== true ||
+        result.subjectId !== authority.subjectId ||
+        result.boardNamespace !== expectedNamespace ||
+        result.dateISO !== destination.dateISO ||
+        result.slot !== destination.slot
+      ) {
+        throw new Error("Meal destination could not be confirmed.");
+      }
 
       invalidateBoardCacheForWeek(result.weekStartISO);
       window.dispatchEvent(new CustomEvent("mpm:board-slot-added", {
@@ -99,7 +139,7 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
       setIsOpen(false);
       onSuccess?.();
       const targetUrl = buildPlanDestinationUrl(
-        result.boardNamespace || destination.builderType || getActiveBuilderNs(),
+        result.boardNamespace,
         result.dateISO || destination.dateISO,
         result.slot || destination.slot,
       );
@@ -108,7 +148,7 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
       console.error("Failed to add meal to plan:", error);
       window.dispatchEvent(new CustomEvent("show-toast", {
         detail: {
-          title: "Error",
+          title: t("Error"),
           description: t("Failed to add meal to your plan. Please try again."),
           variant: "destructive",
         },
@@ -137,6 +177,14 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
         title={meal.name || meal.title}
         busy={isAdding}
         busyLabel={t("Adding…")}
+        authorityRequired
+        authorityReady={authority.ready}
+        authoritySubjectId={authority.subjectId}
+        authorityLoading={authority.loading}
+        onRetryAuthority={authority.refresh}
+        resolvedNamespace={authority.namespace}
+        householdProfileId={authority.householdProfileId}
+        builderKey={authority.builderKey}
         onSelect={addToSelectedDestination}
       />
       <UpgradeLockModal open={showLockModal} onClose={closeLockModal} message={lockMessage} />

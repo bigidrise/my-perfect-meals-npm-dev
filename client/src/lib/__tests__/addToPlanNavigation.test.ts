@@ -10,6 +10,12 @@ describe("Add to Plan destination routing and cache invalidation", () => {
     ["", "/weekly-meal-board"],
     ["user", "/weekly-meal-board"],
     ["antiInflammatory", "/anti-inflammatory-menu-builder"],
+    ["heartFailure", "/anti-inflammatory-menu-builder"],
+    ["kidneyDisease", "/anti-inflammatory-menu-builder"],
+    ["liverDisease", "/anti-inflammatory-menu-builder"],
+    ["antiInflammatory:liverSupport", "/anti-inflammatory-menu-builder"],
+    ["antiInflammatory:oncologySupport", "/anti-inflammatory-menu-builder"],
+    ["household:member-1:generalNutrition", "/general-nutrition-builder/build"],
     ["antiInflammatory:thyroidSupport", "/anti-inflammatory-menu-builder"],
     ["diabetic", "/diabetic-menu-builder"],
     ["glp1", "/glp1-meal-builder"],
@@ -27,6 +33,16 @@ describe("Add to Plan destination routing and cache invalidation", () => {
     );
     expect(buildPlanDestinationUrl("user", "invalid-date", "lunch")).toBe(
       "/weekly-meal-board?destinationSlot=lunch",
+    );
+  });
+
+  it("preserves household identity, destination date and slot during navigation", () => {
+    expect(buildPlanDestinationUrl(
+      "household:member-1:generalNutrition",
+      "2026-12-10",
+      "dinner"
+    )).toBe(
+      "/general-nutrition-builder/build?householdProfileId=member-1&destinationDate=2026-12-10&destinationSlot=dinner"
     );
   });
 

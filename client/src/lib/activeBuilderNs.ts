@@ -36,7 +36,13 @@ export function resolveBuilderRouteForNamespace(boardNamespace?: string | null):
     raw = parts.slice(2).join(':');
   }
   if (!raw || raw === 'user' || raw === 'weekly') return '/weekly-meal-board';
-  if (raw === 'antiInflammatory' || raw.startsWith('antiInflammatory:')) {
+  if (
+    raw === 'antiInflammatory' ||
+    raw.startsWith('antiInflammatory:') ||
+    raw === 'heartFailure' ||
+    raw === 'kidneyDisease' ||
+    raw === 'liverDisease'
+  ) {
     return '/anti-inflammatory-menu-builder';
   }
   if (raw === 'diabetic') return '/diabetic-menu-builder';
@@ -55,6 +61,10 @@ export function buildPlanDestinationUrl(
 ): string {
   const route = resolveBuilderRouteForNamespace(boardNamespace);
   const params = new URLSearchParams();
+  if (boardNamespace?.startsWith("household:")) {
+    const profileId = boardNamespace.split(":")[1];
+    if (profileId) params.set("householdProfileId", profileId);
+  }
   if (dateISO && /^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
     params.set('destinationDate', dateISO);
   }

@@ -173,9 +173,12 @@ export function validateOncologyMealSafety(meal: MealToValidate, symptoms: reado
  * @param meals - Array of meals to validate
  * @returns Filtered array of safe meals
  */
-export function filterOncologySafeMeals<T extends MealToValidate>(meals: T[]): T[] {
+export function filterOncologySafeMeals<T extends MealToValidate>(
+  meals: T[],
+  symptoms: readonly OncologySymptomSelection[] = [],
+): T[] {
   return meals.filter((meal) => {
-    const result = validateOncologyMealSafety(meal);
+    const result = validateOncologyMealSafety(meal, symptoms);
     if (!result.isValid) {
       console.warn(
         `[oncologySupportValidator] REJECTED meal "${meal.name}" — violations: ${result.violations.join("; ")}`
