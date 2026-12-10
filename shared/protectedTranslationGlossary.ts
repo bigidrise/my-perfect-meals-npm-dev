@@ -54,9 +54,9 @@ export const PROTECTED_TRANSLATION_GLOSSARY: Readonly<
     id: "my_perfect_pregnancy",
     sourcePattern: /\bMy Perfect Pregnancy\b/,
     allowedTranslations: {
-      es: [/\bMy Perfect Pregnancy\b/],
+      es: [/\bMi Embarazo Perfecto\b/, /\bMy Perfect Pregnancy\b/],
     },
-    description: "Product feature name must remain verbatim.",
+    description: "Localized feature name with legacy compatibility for previously verified translations.",
   },
   clinical_brand: {
     id: "clinical_brand",

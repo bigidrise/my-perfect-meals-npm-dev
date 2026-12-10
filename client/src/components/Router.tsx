@@ -4,7 +4,6 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { Switch, Route, useLocation } from "wouter";
 import ChefConversationEntry from "./coaching/ChefConversationEntry";
 import { isChefConversationEnabled } from "@/lib/chefCornerExperience";
-import { developmentComingSoonEnabled } from "@/lib/developmentComingSoon";
 import { BUILDER_MAP, type BuilderKey } from "@/lib/builderMap";
 const GeneralNutritionBuilder = lazy(() => import("@/pages/pro/GeneralNutritionBuilder"));
 const GeneralNutritionBuilderEntry = lazy(() => import("@/pages/pro/GeneralNutritionBuilderEntry"));

@@ -23,11 +23,24 @@
   },
   "productScanNutritionGradeNotice": "Una calificación nutricional no confirma la seguridad frente a alergias ni la idoneidad dietética o médica.",
   "productPersonalFit": {
-    "grades": { "A": "Muy adecuado para ti", "B": "Buena adecuación personal", "C": "Considera otra opción", "D": "No cumple tus requisitos" },
+    "grades": {
+      "A": "Muy adecuado para ti",
+      "B": "Buena adecuación personal",
+      "C": "Considera otra opción",
+      "D": "No cumple tus requisitos"
+    },
     "notice": "Adecuación a tus requisitos guardados, no autorización médica. Las interacciones con medicamentos no se comprueban de forma exhaustiva.",
     "allergyConflict": "Contiene {{ingredient}}, lo que entra en conflicto con tu alergia a {{requirement}}.",
     "dietConflict": "Contiene {{ingredient}}, lo que entra en conflicto con tu requisito alimentario {{requirement}}.",
-    "requirements": { "milk": "la leche", "dairy": "los lácteos", "soy": "la soja", "vegan": "vegano", "vegetarian": "vegetariano", "gluten": "el gluten", "gluten-free": "sin gluten" },
+    "requirements": {
+      "milk": "la leche",
+      "dairy": "los lácteos",
+      "soy": "la soja",
+      "vegan": "vegano",
+      "vegetarian": "vegetariano",
+      "gluten": "el gluten",
+      "gluten-free": "sin gluten"
+    },
     "missing": {
       "current_profile": "No se pudieron verificar tus requisitos alimentarios actuales. No hay una calificación de adecuación personal disponible.",
       "original_product": "No se pudieron verificar el producto original ni los datos de su etiqueta. Escanea sus etiquetas de ingredientes e información nutricional, o proporciona la marca y el nombre exactos.",
@@ -1287,7 +1300,7 @@
       "menopause": "Menopausia",
       "perimenopause": "Perimenopausia",
       "metabolic-recovery": "Recuperación metabólica",
-      "pregnancy-support": "🩷 My Perfect Pregnancy"
+      "pregnancy-support": "🩷 Mi Embarazo Perfecto"
     },
     "comingSoonClinicalSuffix": " — Próximamente (Clínico)",
     "comingSoonClinical": "Próximamente (Clínico)",
@@ -4620,7 +4633,7 @@
     "custom": "Dieta personalizada ✓"
   },
   "pregnancySupport": {
-    "title": "Configuración de My Perfect Pregnancy",
+    "title": "Configuración de Mi Embarazo Perfecto",
     "intro": "Esto personaliza tu orientación nutricional. Tu información es privada y adapta cada comida, control de seguridad y respuesta de coaching.",
     "whereAreYou": "¿En qué etapa de tu camino estás?",
     "breastfeedingQuestion": "¿Estás amamantando actualmente?",
@@ -4636,7 +4649,7 @@
     "dueDatePlaceholder": "Fecha de parto (YYYY-MM-DD)",
     "activeSymptoms": "¿Algún síntoma activo?",
     "activeSymptomsHelp": "Selecciona todo lo que aplique; tus comidas se adaptarán para apoyarte.",
-    "disclaimerPart1": "My Perfect Pregnancy solo brinda educación nutricional general y apoyo en la estructura de las comidas. No es",
+    "disclaimerPart1": "Mi Embarazo Perfecto solo brinda educación nutricional general y apoyo en la estructura de las comidas. No es",
     "disclaimerNotSubstitute": "un sustituto",
     "disclaimerPart2": "de tu OB/GYN, partera o dietista titulado. Sigue siempre primero las recomendaciones de tu profesional de salud.",
     "saveButton": "Guardar mi configuración",
@@ -5038,9 +5051,9 @@
     "nutritionTitle": "Nutrición durante el embarazo",
     "pageHeader": "Encabezado de embarazo",
     "comingSoon": "Próximamente",
-    "comingSoonTitle": "My Perfect Pregnancy — Próximamente",
+    "comingSoonTitle": "Mi Embarazo Perfecto — Próximamente",
     "backToLifestyle": "Volver a Estilo de vida",
-    "setupTitle": "Configura My Perfect Pregnancy",
+    "setupTitle": "Configura Mi Embarazo Perfecto",
     "setupButton": "Configurar",
     "week": "Semana {{week}}",
     "dueDate": "Fecha prevista de parto:",
@@ -5059,11 +5072,11 @@
     "postpartumRecovery": "Recuperación posparto",
     "clinicalRequired": "Se requiere el plan Clinical",
     "viewClinical": "Ver plan Clinical",
-    "coachTitle": "Coach de embarazo",
+    "coachTitle": "Asistente de Embarazo",
     "startFresh": "↺ Empezar de nuevo",
     "tryAsking": "Prueba preguntar:",
     "coachPlaceholder": "Pregunta sobre seguridad alimentaria, náuseas, nutrientes…",
-    "voiceInput": "Usar entrada de voz para el coach de embarazo",
+    "voiceInput": "Usar entrada de voz para el Asistente de Embarazo",
     "alwaysAvoid": "Evita siempre durante el embarazo",
     "mercuryGuide": "Guía de pescado y mercurio",
     "listeriaGuide": "Alimentos con riesgo de listeria",

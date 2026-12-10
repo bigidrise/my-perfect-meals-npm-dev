@@ -1,4 +1,5 @@
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
+import { PREGNANCY_PAGE_VISIBLE } from "@shared/familyFeatureVisibility";
 import "@/styles/entry-readability.css";
 import { entryReadabilityClassName } from "@/styles/entryReadabilityGate";
 import { useState, useEffect, useRef } from "react";
@@ -929,7 +930,7 @@ function AccountOnboardingV3() {
                       );
                     }}
                   >
-                    {profileT("clinicalConditionLabels." + opt.value, { defaultValue: opt.label })}{opt.value === "pregnancy-support" && !PREGNANCY_CUSTOMER_AVAILABLE ? " — " + t("Coming Soon (Clinical)") : ""}
+                    {profileT("clinicalConditionLabels." + opt.value, { defaultValue: opt.label })}{opt.value === "pregnancy-support" && !PREGNANCY_PAGE_VISIBLE ? " — " + t("Coming Soon (Clinical)") : ""}
                   </PillButton>
                 ))}
               </div>
@@ -938,8 +939,8 @@ function AccountOnboardingV3() {
                   <div className="flex items-start gap-2">
                     <span className="text-pink-400 text-base mt-0.5">🩷</span>
                     <div>
-                      <p className="text-pink-300 text-xs font-semibold mb-1">My Perfect Pregnancy — {PREGNANCY_CUSTOMER_AVAILABLE ? t("Nutritional Guidance Only") : t("Coming Soon (Clinical)")}</p>
-                      <p className="text-white/70 text-xs leading-relaxed">
+                      <p className="text-pink-300 text-sm lg:text-xs font-semibold mb-1">{profileT("clinicalConditionLabels.pregnancy-support").replace("🩷 ", "")} — {PREGNANCY_PAGE_VISIBLE ? profileT("nutritionalGuidanceOnly") : t("Coming Soon (Clinical)")}</p>
+                      <p className="text-white text-sm lg:text-xs leading-relaxed">
                         {PREGNANCY_CUSTOMER_AVAILABLE ? t("General nutrition education only. Daily calorie and macro targets are not pregnancy-adjusted; follow your healthcare provider's guidance.") : t(PREGNANCY_PAUSE_MESSAGE)}
                       </p>
                     </div>

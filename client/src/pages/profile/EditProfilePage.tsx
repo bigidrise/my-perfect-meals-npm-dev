@@ -1497,7 +1497,7 @@ function AccountEditProfilePage() {
                         }}
                         className={locked ? "opacity-80 cursor-not-allowed" : ""}
                       >
-                        {isLabDriven ? <span className="mr-1 text-[10px]">🔬</span> : null}{t(opt.label)}{opt.value === "pregnancy-support" && !PREGNANCY_PAGE_VISIBLE ? ` — ${t("Coming Soon (Clinical)")}` : ""}
+                        {isLabDriven ? <span className="mr-1 text-[10px]">🔬</span> : null}{opt.value === "pregnancy-support" ? t("clinicalConditionLabels.pregnancy-support") : t(opt.label)}{opt.value === "pregnancy-support" && !PREGNANCY_PAGE_VISIBLE ? ` — ${t("Coming Soon (Clinical)")}` : ""}
                       </PillButton>
                     );
                   })}
@@ -1546,8 +1546,8 @@ function AccountEditProfilePage() {
                     <div className="flex items-start gap-2">
                       <span className="text-pink-400 text-base mt-0.5">🩷</span>
                       <div>
-                        <p className="text-pink-300 text-xs font-semibold mb-1">My Perfect Pregnancy — {t(PREGNANCY_PAGE_VISIBLE ? "Nutritional Guidance Only" : "Coming Soon (Clinical)")}</p>
-                        <p className="text-white/70 text-xs leading-relaxed">
+                        <p className="text-pink-300 text-sm lg:text-xs font-semibold mb-1">{t("clinicalConditionLabels.pregnancy-support").replace("🩷 ", "")} — {PREGNANCY_PAGE_VISIBLE ? t("nutritionalGuidanceOnly") : t("Coming Soon (Clinical)")}</p>
+                        <p className="text-white text-sm lg:text-xs leading-relaxed">
                           {t(PREGNANCY_PAGE_VISIBLE ? PREGNANCY_PAUSE_MESSAGE.replace("My Perfect Pregnancy — Coming Soon in Clinical. ", "") : PREGNANCY_PAUSE_MESSAGE)}
                         </p>
                       </div>

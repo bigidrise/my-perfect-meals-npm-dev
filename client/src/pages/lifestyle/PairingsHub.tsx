@@ -147,11 +147,11 @@ export default function PairingsHub() {
               })}
               <Link
                   href="/lifestyle/ai-pairing-advisor"
-                  className="block rounded-xl border border-white/10 bg-black/10 backdrop-blur-lg shadow-md overflow-hidden p-3 text-sm text-white/80 hover:border-orange-400/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400"
+                  className="block rounded-xl border border-white/10 bg-black/10 backdrop-blur-lg shadow-md overflow-hidden p-3 text-sm text-white hover:border-orange-400/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400"
                   data-testid="pairingshub-advisor-coming-soon"
                 >
-                  <span className="font-semibold text-orange-300">{t("AI Pairing Advisor — Coming Soon")}</span>
-                  <span className="mt-1 block text-xs">{t("A future conversational experience. Existing drink pairing tools remain available above.")}</span>
+                  <span className="text-base lg:text-sm font-semibold text-orange-300">{t("AI Pairing Advisor — Coming Soon")}</span>
+                  <span className="mt-1 block text-sm lg:text-xs text-white">{t("A future conversational experience. Existing drink pairing tools remain available above.")}</span>
               </Link>
             </div>
           </div>
