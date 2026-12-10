@@ -4,7 +4,6 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { Switch, Route, useLocation } from "wouter";
 import ChefConversationEntry from "./coaching/ChefConversationEntry";
 import { isChefConversationEnabled } from "@/lib/chefCornerExperience";
-import { developmentComingSoonEnabled } from "@/lib/developmentComingSoon";
 import { BUILDER_MAP, type BuilderKey } from "@/lib/builderMap";
 const GeneralNutritionBuilder = lazy(() => import("@/pages/pro/GeneralNutritionBuilder"));
 const GeneralNutritionBuilderEntry = lazy(() => import("@/pages/pro/GeneralNutritionBuilderEntry"));
@@ -597,7 +596,6 @@ const PerformanceCompetitionBuilder = lazy(() => import("@/pages/pro/Performance
 
 // Physician Hub Pages
 const DiabeticHub = lazy(() => import("@/pages/physician/DiabeticHub"));
-const DiabetesSupportPage = lazy(() => import("@/pages/physician/DiabetesSupportPage"));
 const DiabeticMenuBuilder = lazy(() => import("@/pages/physician/DiabeticMenuBuilder"));
 const GLP1Hub = lazy(() => import("@/pages/physician/GLP1Hub"));
 const GLP1MealBuilder = lazy(() => import("@/pages/physician/GLP1MealBuilder"));
@@ -758,7 +756,6 @@ const SafeProClientNutritionPlan = withPageErrorBoundary(ProClientNutritionPlan,
 const SafeProBoardViewer = withPageErrorBoundary(ProBoardViewer, "Pro Board Viewer");
 const SafeWorkspaceShell = withPageErrorBoundary(WorkspaceShell, "Client Workspace");
 const SafeDiabeticHub = withPageErrorBoundary(DiabeticHub, "Diabetic Hub");
-const SafeDiabetesSupport = withPageErrorBoundary(DiabetesSupportPage, "Diabetes Support");
 const SafeDiabeticMenuBuilder = withPageErrorBoundary(DiabeticMenuBuilder, "Diabetic Menu Builder");
 const SafeGLP1Hub = withPageErrorBoundary(GLP1Hub, "Metabolic Medication Hub");
 const SafeGLP1MealBuilder = withPageErrorBoundary(GLP1MealBuilder, "Metabolic Medication Builder");
@@ -909,6 +906,16 @@ function LegacyProCareTrainingRedirect() {
 
   useEffect(() => {
     setLocation("/certifications/procare_certification");
+  }, [setLocation]);
+
+  return null;
+}
+
+function LegacyDiabetesSupportRedirect() {
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    setLocation("/diabetic-hub", { replace: true });
   }, [setLocation]);
 
   return null;
@@ -1481,7 +1488,7 @@ export default function Router() {
         <Route path="/pro/clients/:id/beach-body-builder" component={GuardedProBeachBodyBuilder} />
         {/* Physician Hub Routes (Diabetic, GLP-1, Medical Diets, Clinical Lifestyle) */}
         <Route path="/diabetic-hub" component={SafeDiabeticHub} />
-        <Route path="/diabetes-support" component={SafeDiabetesSupport} />
+        <Route path="/diabetes-support" component={LegacyDiabetesSupportRedirect} />
         <Route path="/diabetic-menu-builder" component={GuardedDiabeticBuilder} />
         <Route path="/glp1-hub" component={SafeGLP1Hub} />
         <Route path="/glp1-meal-builder" component={GuardedGLP1Builder} />

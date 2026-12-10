@@ -10,7 +10,8 @@ import { getAuthHeaders } from "@/lib/auth";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
-import { GETAWAY_MENU_NOTICE, qualifyGetawayAdvice } from "@shared/getawayEvidence";
+import { getGetawayMenuNotice, qualifyGetawayAdvice } from "@shared/getawayEvidence";
+import { getawayProtectedEnglish, resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
 import GetawayVenueMeals from "@/components/away-from-home/GetawayVenueMeals";
 import GetawayAvailabilityNotice from "@/components/away-from-home/GetawayAvailabilityNotice";
 import type { GetawayAvailability } from "@shared/getawayAvailability";
@@ -121,8 +122,24 @@ function getStorageKey(userId?: number | string) {
   return `mpm.getaway.lastResult.v2${userId ? `.${userId}` : ""}`;
 }
 
+const INTERNAL_PROCESSING_NOTICES = [
+  getawayProtectedEnglish["getaway.processingUncertain"],
+  resolveGetawayLocalizedMessage("es", { key: "getaway.processingUncertain" }, getawayProtectedEnglish["getaway.processingUncertain"]),
+  getawayProtectedEnglish["restaurant.processingUncertain.ai"],
+  resolveGetawayLocalizedMessage("es", { key: "restaurant.processingUncertain.ai" }, getawayProtectedEnglish["restaurant.processingUncertain.ai"]),
+].filter(Boolean);
+
+function stripInternalProcessingNotice(text?: string): string {
+  if (!text) return "";
+  let cleaned = text;
+  for (const notice of INTERNAL_PROCESSING_NOTICES) {
+    cleaned = cleaned.replaceAll(notice, "");
+  }
+  return cleaned.replace(/\s{2,}/g, " ").trim();
+}
+
 export default function MyPerfectGetaway() {
-  const { t } = useConsumerCopy();
+  const { t, i18n } = useConsumerCopy();
   // Closed UI labels only; venue/zone names and canonical IDs remain untouched.
   const areaLabels: Record<string, string> = {
     area: t("area"), terminal: t("terminal"), concourse: t("concourse"),
@@ -195,7 +212,7 @@ export default function MyPerfectGetaway() {
       if (raw) {
         const saved: PersistedState = JSON.parse(raw);
         if (saved?.result) {
-          const restored = reliable ? qualifyGetawayAdvice(saved.result) : saved.result;
+          const restored = reliable ? qualifyGetawayAdvice(saved.result, i18n.resolvedLanguage || i18n.language || "en") : saved.result;
           if (reliable && saved.result.evidence?.version !== 1) {
             restored.venue = "Saved location not verified — search your venue again";
             restored.zone = null;
@@ -284,7 +301,7 @@ export default function MyPerfectGetaway() {
       }
 
       const payload: GetawayResult = await res.json();
-      const data = reliable ? qualifyGetawayAdvice(payload) : payload;
+      const data = reliable ? qualifyGetawayAdvice(payload, i18n.resolvedLanguage || i18n.language || "en") : payload;
       // Capture venue context for follow-up conversation turns
       setActiveVenueContext({
         venueId: venueId,
@@ -519,10 +536,10 @@ export default function MyPerfectGetaway() {
         {/* Hub Intro — matches Pairings Hub pattern */}
         <div className="text-center mb-6">
           <h2 className="text-2xl font-bold text-white mb-2">{t("Eat Well, Anywhere")}</h2>
-          <p className="text-sm text-white/70">{t("Your personal nutrition coach at theme parks, airports, cruises, and resorts.")}</p>
+          <p className="text-sm text-white">{t("Your personal nutrition coach at theme parks, airports, cruises, and resorts.")}</p>
         </div>
         <div className="flex justify-end">
-          <HowThisWorksLink featureKey="getaway" labelKey="tutorialControl.howItWorks" />
+          <HowThisWorksLink featureKey="getaway" labelKey="tutorialControl.howItWorks" className="[&>span]:!block [&>span]:!text-white [&>span]:!text-sm lg:[&>span]:!text-xs" />
         </div>
 
         {!result && !showZonePicker && (
@@ -532,7 +549,7 @@ export default function MyPerfectGetaway() {
               <label className="block text-xs font-semibold text-orange-300 mb-1 ml-1">
                 {t("WHERE ARE YOU EATING?")}
               </label>
-              <p className="text-xs text-white/50 mb-3 ml-1">
+              <p className="text-sm lg:text-xs text-white mb-3 ml-1">
                 {t("Search any airport, stadium, theme park, resort, cruise ship, or destination.")}
               </p>
               <div className="relative">
@@ -552,7 +569,7 @@ export default function MyPerfectGetaway() {
                   onKeyDown={handleSearchKeyDown}
                   placeholder={t("Search location or venue…")}
                   aria-label={t("Search location or venue…")}
-                  className="w-full bg-black/40 border border-orange-500/30 rounded-xl pl-10 pr-14 py-3.5 text-white text-sm placeholder-white/30 focus:outline-none focus:border-orange-400/60 focus:ring-1 focus:ring-orange-400/30"
+                  className="w-full bg-black/40 border border-orange-500/30 rounded-xl pl-10 pr-14 py-3.5 text-white text-sm placeholder-white/80 focus:outline-none focus:border-orange-400/60 focus:ring-1 focus:ring-orange-400/30"
                   disabled={venueSearchLoading || loading}
                 />
                 <button
@@ -575,20 +592,20 @@ export default function MyPerfectGetaway() {
                   <div className="flex items-center gap-2">
                     <MapPin className="h-3.5 w-3.5 text-orange-400 flex-shrink-0" />
                     <div>
-                      <p className="text-white text-sm font-bold leading-tight">{discoveryResult.name}</p>
+                      <p className="text-white text-base lg:text-sm font-bold leading-tight">{discoveryResult.name}</p>
                       {discoveryResult.address && (
-                        <p className="text-white/40 text-xs leading-tight mt-0.5">{discoveryResult.address}</p>
+                        <p className="text-white text-sm lg:text-xs leading-tight mt-0.5">{discoveryResult.address}</p>
                       )}
                     </div>
                   </div>
                   {venueSourceBadge && (
                     <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/8 border border-white/10 mt-2">
-                      <span className="text-white/50 text-[10px]">{venueSourceBadge}</span>
+                      <span className="text-white text-xs lg:text-[10px]">{venueSourceBadge}</span>
                     </div>
                   )}
                 </div>
                 <div className="px-4 py-4">
-                  <p className="text-xs text-orange-200 font-semibold mb-2.5">
+                  <p className="text-sm lg:text-xs text-orange-200 font-semibold mb-2.5">
                     {t("Which {{area}} are you in?", { area: areaLabels[discoveryZoneLabel] })}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -596,7 +613,7 @@ export default function MyPerfectGetaway() {
                       <button
                         key={zone.id}
                         onClick={() => handleDiscoveredZoneSelect(zone)}
-                        className="px-3 py-1.5 bg-orange-600/20 border border-orange-500/30 rounded-full text-xs text-orange-100 font-medium transition-all active:scale-95 active:bg-orange-600/50"
+                        className="px-3 py-1.5 bg-orange-600/20 border border-orange-500/30 rounded-full text-sm lg:text-xs text-orange-100 font-medium transition-all active:scale-95 active:bg-orange-600/50"
                       >
                         {zone.name}
                       </button>
@@ -604,7 +621,7 @@ export default function MyPerfectGetaway() {
                   </div>
                   <button
                     onClick={() => handleDiscoveredZoneSelect(null)}
-                    className="mt-3 w-full py-2.5 rounded-xl bg-white/6 border border-white/10 text-white/55 text-xs"
+                    className="mt-3 w-full py-2.5 rounded-xl bg-white/6 border border-white/10 text-white text-sm lg:text-xs"
                   >
                     {t("Not sure — skip and show all options")}
                   </button>
@@ -615,7 +632,7 @@ export default function MyPerfectGetaway() {
             {/* Discovery result — not found */}
             {discoveryResult && !discoveryResult.found && (
               <div className="mb-4 rounded-xl bg-black/40 border border-orange-500/20 px-4 py-4">
-                <p className="text-white/60 text-xs mb-3">
+                <p className="text-white text-sm lg:text-xs mb-3">
                   {reliable
                     ? (discoveryResult.uncertainty || t("We couldn't confidently identify this venue. Refine its name and city, or ask for general guidance with an unverified location."))
                     : t("We couldn't find that venue. Your coach can still help — just tap below.")}
@@ -638,7 +655,7 @@ export default function MyPerfectGetaway() {
             {!discoveryResult && (
               <>
                 <div className="mb-6">
-                  <p className="text-xs text-white/50 mb-2 ml-1">{t("QUICK START — TAP TO GO")}</p>
+                  <p className="text-sm lg:text-xs text-white mb-2 ml-1">{t("QUICK START — TAP TO GO")}</p>
                   <div className="flex flex-wrap gap-2">
                     {QUICK_VENUES.map(v => {
                       const venueId = VENUE_ALIAS_MAP[v.label];
@@ -648,11 +665,11 @@ export default function MyPerfectGetaway() {
                           key={v.label}
                           onClick={() => handleQuickVenue(v.label)}
                           disabled={loading || venueSearchLoading}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/8 border border-white/15 rounded-full text-xs text-white/80 transition-all active:scale-95 active:bg-orange-600/20 active:border-orange-500/30 active:text-orange-300 disabled:opacity-40"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/8 border border-white/15 rounded-full text-sm lg:text-xs text-white transition-all active:scale-95 active:bg-orange-600/20 active:border-orange-500/30 active:text-orange-300 disabled:opacity-40"
                         >
                           <span>{v.emoji}</span>
                           <span>{quickLabels[v.label] ?? v.label}</span>
-                          {hasZones && <ChevronDown className="h-3 w-3 text-white/40 flex-shrink-0" />}
+                          {hasZones && <ChevronDown className="h-3 w-3 text-white flex-shrink-0" />}
                         </button>
                       );
                     })}
@@ -660,18 +677,18 @@ export default function MyPerfectGetaway() {
                 </div>
 
                 <div className="rounded-xl bg-black/30 border border-white/8 p-4">
-                  <p className="text-xs font-semibold text-white/50 mb-3">{t("How It Works")}</p>
+                  <p className="text-sm lg:text-xs font-semibold text-white mb-3">{t("How It Works")}</p>
                   <div className="space-y-2.5">
                     {[
                       { icon: MapPin, text: t("Search your venue — airport, stadium, theme park, resort, or cruise") },
-                      { icon: Star, text: "Get picks matched to your health profile, goals, and any medical protocols" },
+                      { icon: Star, text: resolveGetawayLocalizedMessage(i18n.resolvedLanguage || i18n.language || "en", { key: "getaway.profile_protocol_intro" }, "Get picks matched to your health profile, goals, and any medical protocols") },
                       { icon: Plane, text: t("Select your terminal or zone for even more precise recommendations") },
                     ].map(({ icon: Icon, text }) => (
                       <div key={text} className="flex items-start gap-2.5">
                         <div className="p-1 rounded-lg bg-orange-500/15 flex-shrink-0 mt-0.5">
                           <Icon className="h-3 w-3 text-orange-400" />
                         </div>
-                        <p className="text-xs text-white/65 leading-relaxed">{text}</p>
+                        <p className="text-sm lg:text-xs text-white leading-relaxed">{text}</p>
                       </div>
                     ))}
                   </div>
@@ -694,10 +711,10 @@ export default function MyPerfectGetaway() {
             >
               <div className="px-4 py-3.5 border-b border-orange-500/15 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-orange-300 font-semibold uppercase tracking-wide mb-0.5">
-                    {pendingVenueLabel}
+                  <p className="text-sm lg:text-xs text-orange-300 font-semibold uppercase tracking-wide mb-0.5">
+                    {quickLabels[pendingVenueLabel] ?? pendingVenueLabel}
                   </p>
-                  <p className="text-white text-sm font-bold">
+                  <p className="text-white text-base lg:text-sm font-bold">
                     {t("Which {{area}} are you in?", { area: areaLabels[zoneTypeLabel] })}
                   </p>
                 </div>
@@ -707,7 +724,7 @@ export default function MyPerfectGetaway() {
                     setShowZonePicker(false);
                     setPendingVenue(null);
                   }}
-                  className="p-1.5 rounded-lg bg-white/8 text-white/60"
+                  className="p-1.5 rounded-lg bg-white/8 text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -719,7 +736,7 @@ export default function MyPerfectGetaway() {
                     <button
                       key={zone.id}
                       onClick={() => handleZoneSelect(zone)}
-                      className="px-3 py-1.5 bg-orange-600/20 border border-orange-500/30 rounded-full text-xs text-orange-100 font-medium transition-all active:scale-95 active:bg-orange-600/50"
+                      className="px-3 py-1.5 bg-orange-600/20 border border-orange-500/30 rounded-full text-sm lg:text-xs text-orange-100 font-medium transition-all active:scale-95 active:bg-orange-600/50"
                     >
                       {zone.name}
                     </button>
@@ -728,7 +745,7 @@ export default function MyPerfectGetaway() {
 
                 <button
                   onClick={() => handleZoneSelect(null)}
-                  className="mt-3 w-full py-2.5 rounded-xl bg-white/6 border border-white/10 text-white/55 text-xs"
+                  className="mt-3 w-full py-2.5 rounded-xl bg-white/6 border border-white/10 text-white text-sm lg:text-xs"
                 >
                   {t("Not sure — skip and show all options")}
                 </button>
@@ -763,8 +780,8 @@ export default function MyPerfectGetaway() {
                   <div className="absolute -top-1 -right-1 w-3 h-3 bg-orange-500 rounded-full animate-bounce" />
                 </div>
               </div>
-              <p className="text-white font-medium text-sm mb-1">{t("Your Getaway Coach is on it…")}</p>
-              <p className="text-white/50 text-xs mb-4">{t("Checking what's available and what fits your profile")}</p>
+              <p className="text-white font-medium text-base lg:text-sm mb-1">{t("Your Getaway Coach is on it…")}</p>
+              <p className="text-white text-sm lg:text-xs mb-4">{t("Checking what's available and what fits your profile")}</p>
               <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
                 <motion.div
                   className="h-full bg-gradient-to-r from-orange-500 to-amber-400 rounded-full"
@@ -779,8 +796,8 @@ export default function MyPerfectGetaway() {
         {/* Error */}
         {error && (
           <div className="mt-4 rounded-xl bg-red-900/20 border border-red-500/30 p-4">
-            <p className="text-red-300 text-sm">{error}</p>
-            <button onClick={handleReset} className="mt-2 text-orange-400 text-xs underline">
+            <p className="text-red-300 text-base lg:text-sm">{error}</p>
+            <button onClick={handleReset} className="mt-2 text-orange-400 text-sm lg:text-xs underline">
               {t("Try again")}
             </button>
           </div>
@@ -801,32 +818,38 @@ export default function MyPerfectGetaway() {
               transition={{ duration: 0.5 }}
               className="space-y-4"
             >
-              {venueMealsActive && <p className="rounded-xl border border-white/15 p-3 text-xs text-white/70">
+              {venueMealsActive && <p className="rounded-xl border border-white/15 p-3 text-sm lg:text-xs text-white">
                 {t("Earlier destination context — not meal recommendations for the selected dining venue. The personalized meal cards above are your current meal choices.")}
               </p>}
               {/* Venue + zone badge row */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-orange-500/15 border border-orange-500/30 rounded-full">
                   <MapPin className="h-3 w-3 text-orange-400" />
-                  <span className="text-orange-200 text-xs font-semibold">{result.venue}</span>
+                  <span className="text-orange-200 text-sm lg:text-xs font-semibold">
+                    {result.venue === "Saved location not verified — search your venue again"
+                      ? t("getawayDining.savedLocationUnverified")
+                      : result.venue === "Location not verified — refine your venue"
+                        ? t("getawayDining.locationUnverified")
+                        : result.venue}
+                  </span>
                 </div>
                 {result.zone && (
                   <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white/8 border border-white/15 rounded-full">
-                    <span className="text-white/70 text-xs">{result.zone}</span>
+                    <span className="text-white text-sm lg:text-xs">{result.zone}</span>
                   </div>
                 )}
               </div>
 
               {reliable && (
-                <p role="note" className="rounded-xl border border-orange-400/40 bg-black/50 px-4 py-3 text-sm text-orange-100">
-                  {GETAWAY_MENU_NOTICE}
-                </p>
+                <div role="note" className="rounded-xl border border-orange-400/40 bg-black/50 px-4 py-3 text-base lg:text-sm text-orange-100 space-y-2">
+                  <p>{getGetawayMenuNotice(i18n.resolvedLanguage || i18n.language || "en")}</p>
+                  {result.diningCautions?.map(caution => (
+                    <p key={caution} className="text-amber-100">
+                      {caution}
+                    </p>
+                  ))}
+                </div>
               )}
-              {reliable && result.diningCautions?.map(caution => (
-                <p key={caution} role="note" className="rounded-xl border border-amber-400/30 bg-black/40 px-4 py-3 text-sm text-amber-100">
-                  {caution}
-                </p>
-              ))}
               {result.availability && (
                 <GetawayAvailabilityNotice availability={result.availability} />
               )}
@@ -836,46 +859,33 @@ export default function MyPerfectGetaway() {
                 <div className="rounded-2xl bg-black/40 border border-orange-500/20 overflow-hidden">
                   <div className="px-4 py-3 border-b border-orange-500/15 flex items-center gap-2">
                     <Star className="h-4 w-4 text-orange-400" />
-                    <h3 className="text-sm font-bold text-white">{reliable ? t("Ideas To Ask About — Menu Unverified") : t("Best Choices For You")}</h3>
+                    <h3 className="text-base lg:text-sm font-bold text-white">{reliable ? t("Ideas To Ask About — Menu Unverified") : t("Best Choices For You")}</h3>
                   </div>
                   <div className="divide-y divide-white/8">
-                    {result.bestChoices.map((choice, i) => (
-                      <div key={i} className="px-4 py-3.5">
-                        <div className="flex items-start gap-3">
-                          <div className="w-6 h-6 rounded-full bg-orange-600 flex items-center justify-center flex-shrink-0 mt-0.5">
-                            <span className="text-white text-[10px] font-bold">{i + 1}</span>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-white font-semibold text-sm leading-tight">{choice.name}</p>
-                            {reliable && <p className="text-orange-100/80 text-xs mt-1">{t("Illustrative option — confirm whether offered")}</p>}
-                            {choice.where && (
-                              <p className="text-orange-300/80 text-xs mt-0.5 flex items-center gap-1">
-                                <MapPin className="h-2.5 w-2.5 flex-shrink-0" />
-                                {reliable ? t("Possible location to ask about (unverified): {{location}}", { location: choice.where }) : choice.where}
-                              </p>
-                            )}
-                            {choice.why && (
-                              <p className="text-white/60 text-xs mt-1 leading-relaxed">{choice.why}</p>
-                            )}
+                    {result.bestChoices.map((choice, i) => {
+                      const displayWhy = stripInternalProcessingNotice(choice.why);
+                      return (
+                        <div key={i} className="px-4 py-3.5">
+                          <div className="flex items-start gap-3">
+                            <div className="w-6 h-6 rounded-full bg-orange-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                              <span className="text-white text-xs lg:text-[10px] font-bold">{i + 1}</span>
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-white font-semibold text-base lg:text-sm leading-tight">{choice.name}</p>
+                              {choice.where && (
+                                <p className="text-orange-300/80 text-sm lg:text-xs mt-0.5 flex items-center gap-1">
+                                  <MapPin className="h-2.5 w-2.5 flex-shrink-0" />
+                                  {reliable ? t("Possible location to ask about (unverified): {{location}}", { location: choice.where }) : choice.where}
+                                </p>
+                              )}
+                              {displayWhy && (
+                                <p className="text-white text-sm lg:text-xs mt-1 leading-relaxed">{displayWhy}</p>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Why These Fit */}
-              {!venueMealsActive && result.whyTheyFit?.length > 0 && (
-                <div className="rounded-2xl bg-black/30 border border-white/10 px-4 py-4">
-                  <h3 className="text-xs font-bold text-white/60 uppercase tracking-wide mb-3">{t("Why These Fit You")}</h3>
-                  <div className="space-y-2">
-                    {result.whyTheyFit.map((reason, i) => (
-                      <div key={i} className="flex items-start gap-2">
-                        <ChevronRight className="h-3.5 w-3.5 text-orange-400 flex-shrink-0 mt-0.5" />
-                        <p className="text-white/75 text-xs leading-relaxed">{reason}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -883,52 +893,19 @@ export default function MyPerfectGetaway() {
               {/* What to Avoid */}
               {!venueMealsActive && result.avoid?.length > 0 && (
                 <div className="rounded-2xl bg-red-950/20 border border-red-500/20 px-4 py-4">
-                  <h3 className="text-xs font-bold text-red-300/70 uppercase tracking-wide mb-3">{t("What To Avoid")}</h3>
+                  <h3 className="text-sm lg:text-xs font-bold text-red-200 uppercase tracking-wide mb-3">{t("What To Avoid")}</h3>
                   <div className="space-y-2">
                     {result.avoid.map((item, i) => (
                       <div key={i} className="flex items-start gap-2">
                         <div className="w-1.5 h-1.5 rounded-full bg-red-400/60 flex-shrink-0 mt-1.5" />
                         <div>
-                          <span className="text-red-300/80 text-xs font-medium">{item.item}</span>
+                          <span className="text-red-200 text-sm lg:text-xs font-medium">{item.item}</span>
                           {item.reason && (
-                            <span className="text-white/40 text-xs"> — {item.reason}</span>
+                            <span className="text-white text-sm lg:text-xs"> — {item.reason}</span>
                           )}
                         </div>
                       </div>
                     ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Family Note */}
-              {result.familyNote && result.familyNote.length > 0 && (
-                <div className="rounded-2xl bg-amber-950/20 border border-amber-500/20 px-4 py-4">
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-lg leading-none">👨‍👩‍👧‍👦</span>
-                    <h3 className="text-xs font-bold text-amber-300/80 uppercase tracking-wide">{t("Family Note")}</h3>
-                  </div>
-                  <div className="space-y-2">
-                    {result.familyNote.map((tip, i) => (
-                      <div key={i} className="flex items-start gap-2">
-                        <ChevronRight className="h-3.5 w-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-                        <p className="text-white/75 text-xs leading-relaxed">{tip}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Coach Note */}
-              {result.coachNote && (
-                <div className="rounded-2xl bg-gradient-to-br from-orange-950/40 to-amber-950/20 border border-orange-500/20 px-4 py-4">
-                  <div className="flex items-start gap-3">
-                    <div className="p-1.5 rounded-lg bg-orange-500/20 flex-shrink-0">
-                      <Ship className="h-4 w-4 text-orange-400" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-orange-300 mb-1">{t("Coach Note")}</p>
-                      <p className="text-white/80 text-sm leading-relaxed">{result.coachNote}</p>
-                    </div>
                   </div>
                 </div>
               )}
@@ -944,7 +921,7 @@ export default function MyPerfectGetaway() {
                       onKeyDown={handleFollowUpKeyDown}
                       placeholder={t("Ask a follow-up — location context is retained…")}
                       aria-label={t("Ask a follow-up — location context is retained…")}
-                      className="w-full bg-black/40 border border-orange-500/20 rounded-xl pl-4 pr-12 py-3 text-white text-sm placeholder-white/30 focus:outline-none focus:border-orange-400/60 focus:ring-1 focus:ring-orange-400/20"
+                      className="w-full bg-black/40 border border-orange-500/20 rounded-xl pl-4 pr-12 py-3 text-white text-base lg:text-sm placeholder-white/80 focus:outline-none focus:border-orange-400/60 focus:ring-1 focus:ring-orange-400/20"
                     />
                     <button
                       aria-label={t("Send message")}
@@ -955,7 +932,7 @@ export default function MyPerfectGetaway() {
                       <Send className="h-4 w-4" />
                     </button>
                   </div>
-                  <p className="text-[11px] text-white/30 mt-1.5 ml-1">
+                  <p className="text-sm lg:text-[11px] text-white mt-1.5 ml-1">
                     {t("Your venue is still set — or tap New Venue to start over.")}
                   </p>
                 </div>
@@ -965,13 +942,13 @@ export default function MyPerfectGetaway() {
               <div className="pt-2 pb-4 flex flex-col gap-2">
                 <button
                   onClick={handleReset}
-                  className="w-full py-3 rounded-xl bg-orange-600 text-white text-sm font-semibold active:scale-95 transition-transform"
+                  className="w-full py-3 rounded-xl bg-orange-600 text-white text-base lg:text-sm font-semibold active:scale-95 transition-transform"
                 >
                   {t("New Venue")}
                 </button>
                 <button
                   onClick={() => setLocation("/lifestyle")}
-                  className="w-full py-2.5 rounded-xl bg-white/8 border border-white/10 text-white/70 text-sm"
+                  className="w-full py-2.5 rounded-xl bg-white/8 border border-white/10 text-white text-base lg:text-sm"
                 >
                   {t("Back to Lifestyle")}
                 </button>

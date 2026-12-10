@@ -13,7 +13,16 @@ import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/p
 
 import express from "express";
 import OpenAI from "openai";
-import { getLanguageInstruction } from "../utils/languageInstruction";
+import {
+  getLanguageInstruction,
+  resolveRequestLanguagePreference,
+} from "../utils/languageInstruction";
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
+import {
+  pregnancyProtectedEnglish,
+  pregnancyProtectedResolver,
+  type PregnancyProtectedMessageKey,
+} from "@shared/pregnancyProtectedMessages";
 import { db } from "../db";
 import { users } from "@shared/schema";
 import { derivePregnancyStage } from "@shared/pregnancyStage";
@@ -30,6 +39,20 @@ import {
 import { getPhysicianLockStatus } from "../services/labProtocolOwnership";
 
 const router = express.Router();
+
+function localizedPregnancyMessage(
+  req: express.Request,
+  key: PregnancyProtectedMessageKey,
+): string {
+  return pregnancyProtectedResolver.resolve(
+    resolveRequestLanguagePreference(
+      (req as any).authUser?.preferredLanguage
+    ),
+    { key },
+    pregnancyProtectedEnglish[key]
+  );
+}
+
 
 // ─── Conversation persistence helpers ────────────────────────────────────────
 // Table: pregnancy_conversations (user_id TEXT PRIMARY KEY, messages JSONB, updated_at TIMESTAMPTZ)
@@ -126,7 +149,7 @@ function stageLabel(stage: string): string {
 router.get("/bootstrap", async (req, res) => {
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ error: "Not authenticated" });
+    if (!userId) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
 
     // Load conversation and user profile in parallel
     const [msgs, userRows] = await Promise.all([
@@ -180,14 +203,14 @@ router.get("/bootstrap", async (req, res) => {
     });
   } catch (err: any) {
     console.error("[PregnancyCoach] GET /bootstrap error:", err.message);
-    return res.status(500).json({ error: "Failed to load bootstrap data" });
+    return res.status(500).json({ error: localizedPregnancyMessage(req, "pregnancy.status.bootstrapFailed") });
   }
 });
 
 // GET /conversation — load persisted conversation history
 router.get("/conversation", async (req, res) => {
   const userId = resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+  if (!userId) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
   const msgs = await getConversation(userId);
   return res.json({ messages: msgs });
 });
@@ -195,9 +218,9 @@ router.get("/conversation", async (req, res) => {
 // PATCH /conversation — persist conversation turns server-side
 router.patch("/conversation", async (req, res) => {
     const userId = resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+  if (!userId) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
   const { messages } = req.body;
-  if (!Array.isArray(messages)) return res.status(400).json({ error: "messages array required" });
+  if (!Array.isArray(messages)) return res.status(400).json({ error: localizedPregnancyMessage(req, "pregnancy.status.messagesRequired") });
   try {
     await saveConversation(userId, messages);
   } catch { /* non-fatal */ }
@@ -207,7 +230,7 @@ router.patch("/conversation", async (req, res) => {
 // DELETE /conversation — clear conversation history ("Start Fresh")
 router.delete("/conversation", async (req, res) => {
     const userId = resolveUserId(req);
-  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+  if (!userId) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
   try {
     await db.execute(sql`
       DELETE FROM pregnancy_conversations WHERE user_id = ${userId}
@@ -219,16 +242,22 @@ router.delete("/conversation", async (req, res) => {
 // POST /ask — send a message to the Pregnancy Coach
 router.post("/ask", async (req, res) => {
   if (!PREGNANCY_CUSTOMER_AVAILABLE) {
-    if (!resolveUserId(req)) return res.status(401).json({ error: "Not authenticated" });
-    return res.status(403).json({ code: "pregnancy_coming_soon", error: PREGNANCY_PAUSE_MESSAGE });
+    if (!resolveUserId(req)) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
+    return res.status(403).json({ code: "pregnancy_coming_soon", error: resolveGetawayLocalizedMessage(
+      resolveRequestLanguagePreference(
+        (req as any).authUser?.preferredLanguage
+      ),
+      { key: "getaway.pregnancyPause" },
+      PREGNANCY_PAUSE_MESSAGE
+    ) });
   }
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ error: "Not authenticated" });
+    if (!userId) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
     const history = await getConversation(userId);
 
     const { message } = req.body;
-    if (!message) return res.status(400).json({ error: "Message required" });
+    if (!message) return res.status(400).json({ error: localizedPregnancyMessage(req, "pregnancy.status.messageRequired") });
 
     // ── Paywall: pregnancy coach requires Clinical (ultimate) tier ───────────
     // Mirrors requireClinicalAccess middleware — same contract, same error shape.
@@ -241,7 +270,7 @@ router.post("/ask", async (req, res) => {
       // accessTier !== "PAID_FULL" → free/expired/trial — reject immediately
       if (accessTier !== "PAID_FULL") {
         return res.status(403).json({
-          error: "This feature requires a Clinical subscription",
+          error: localizedPregnancyMessage(req, "pregnancy.status.clinicalRequired"),
           code: "CLINICAL_REQUIRED",
           requiredTier: "clinical",
           accessTier,
@@ -252,7 +281,7 @@ router.post("/ask", async (req, res) => {
         const tier = getTierForLookupKey(planLookupKey);
         if (tier !== "ultimate") {
           return res.status(403).json({
-            error: "This feature requires a Clinical subscription",
+            error: localizedPregnancyMessage(req, "pregnancy.status.clinicalRequired"),
             code: "CLINICAL_REQUIRED",
             requiredTier: "clinical",
             accessTier,
@@ -541,7 +570,7 @@ You MUST respond with a JSON object:
       recommendationSurface: "pregnancy_coach",
     }).shouldSubstitute) {
       return res.status(422).json({
-        error: "Unable to provide a food recommendation that meets the Whole-Food Standard.",
+        error: localizedPregnancyMessage(req, "pregnancy.status.wholeFoodRejected"),
       });
     }
 
@@ -564,23 +593,29 @@ You MUST respond with a JSON object:
     console.error("[PregnancyCoach] Error:", error);
     return res
       .status(500)
-      .json({ error: "Pregnancy Coach is temporarily unavailable." });
+      .json({ error: localizedPregnancyMessage(req, "pregnancy.status.coachUnavailable") });
   }
 });
 
 // POST /setup — save pregnancy stage, due date, symptoms, tracking mode
 router.post("/setup", async (req, res) => {
   if (!PREGNANCY_CUSTOMER_AVAILABLE) {
-    if (!resolveUserId(req)) return res.status(401).json({ error: "Not authenticated" });
-    return res.status(403).json({ code: "pregnancy_coming_soon", error: PREGNANCY_PAUSE_MESSAGE });
+    if (!resolveUserId(req)) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
+    return res.status(403).json({ code: "pregnancy_coming_soon", error: resolveGetawayLocalizedMessage(
+      resolveRequestLanguagePreference(
+        (req as any).authUser?.preferredLanguage
+      ),
+      { key: "getaway.pregnancyPause" },
+      PREGNANCY_PAUSE_MESSAGE
+    ) });
   }
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ error: "Not authenticated" });
+    if (!userId) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
     if (await getPhysicianLockStatus(userId)) {
       return res.status(403).json({
         error: "physician_locked",
-        message: "Pregnancy support is controlled by your physician and cannot be changed here.",
+        message: localizedPregnancyMessage(req, "pregnancy.physicianLocked"),
       });
     }
     const history = await getConversation(userId);
@@ -601,7 +636,7 @@ router.post("/setup", async (req, res) => {
       "postpartum",
     ];
     if (!stage || !validStages.includes(stage)) {
-      return res.status(400).json({ error: "Invalid stage" });
+      return res.status(400).json({ error: localizedPregnancyMessage(req, "pregnancy.status.invalidStage") });
     }
 
     const now = new Date().toISOString();
@@ -653,23 +688,29 @@ router.post("/setup", async (req, res) => {
     console.error("[PregnancyCoach] Setup error:", error);
     return res
       .status(500)
-      .json({ error: "Failed to save pregnancy setup" });
+      .json({ error: localizedPregnancyMessage(req, "pregnancy.status.setupFailed") });
   }
 });
 
 // DELETE /setup — deactivate pregnancy support without touching other protocols
 router.delete("/setup", async (req, res) => {
   if (!PREGNANCY_CUSTOMER_AVAILABLE) {
-    if (!resolveUserId(req)) return res.status(401).json({ error: "Not authenticated" });
-    return res.status(403).json({ code: "pregnancy_coming_soon", error: PREGNANCY_PAUSE_MESSAGE });
+    if (!resolveUserId(req)) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
+    return res.status(403).json({ code: "pregnancy_coming_soon", error: resolveGetawayLocalizedMessage(
+      resolveRequestLanguagePreference(
+        (req as any).authUser?.preferredLanguage
+      ),
+      { key: "getaway.pregnancyPause" },
+      PREGNANCY_PAUSE_MESSAGE
+    ) });
   }
   try {
     const userId = resolveUserId(req);
-    if (!userId) return res.status(401).json({ error: "Not authenticated" });
+    if (!userId) return res.status(401).json({ error: localizedPregnancyMessage(req, "pregnancy.status.notAuthenticated") });
     if (await getPhysicianLockStatus(userId)) {
       return res.status(403).json({
         error: "physician_locked",
-        message: "Pregnancy support is controlled by your physician and cannot be changed here.",
+        message: localizedPregnancyMessage(req, "pregnancy.physicianLocked"),
       });
     }
     const history = await getConversation(userId);
@@ -711,7 +752,7 @@ router.delete("/setup", async (req, res) => {
     console.error("[PregnancyCoach] Deactivate error:", error);
     return res
       .status(500)
-      .json({ error: "Failed to deactivate pregnancy support" });
+      .json({ error: localizedPregnancyMessage(req, "pregnancy.status.deactivateFailed") });
   }
 });
 

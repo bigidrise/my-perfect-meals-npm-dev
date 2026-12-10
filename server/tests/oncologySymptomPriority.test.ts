@@ -25,7 +25,7 @@ afterAll(() => {
   if (originalProduction === undefined) delete process.env.VITE_IS_PRODUCTION_PROJECT; else process.env.VITE_IS_PRODUCTION_PROJECT = originalProduction;
 });
 
-describe("Development oncology tolerance precedence", () => {
+describe("Oncology tolerance precedence across runtimes", () => {
   it("leaves the no-symptom protocol unchanged and respects disabling", () => {
     const prompt = buildOncologySupportPrompt(context());
     expect(prompt).toContain("MANDATORY FIBER ANCHOR");
@@ -81,19 +81,19 @@ describe("Development oncology tolerance precedence", () => {
     expect(validateOncologyMealSafety({ name: "Soft eggs", ingredients: ["eggs"] }, ["mouth_sensitivity"]).isValid).toBe(true);
     expect(validateOncologyMealSafety({ name: "Fish with lemon", ingredients: ["fish", "lemon juice"] }).isValid).toBe(true);
   });
-  it.each(["production", "test"])("does not change %s runtime rules", env => {
+  it.each(["production", "test"])("preserves symptom-aware safety rules in %s", env => {
     process.env.NODE_ENV = env;
     const prompt = buildOncologySupportPrompt(context(["gi_sensitivity"]));
-    expect(prompt).toContain("MANDATORY FIBER ANCHOR");
-    expect(prompt).not.toContain("ONCOLOGY TOLERANCE PRIORITY");
-    expect(validateOncologyMealSafety({ name: "Eggs", ingredients: ["eggs", "lemon"] }, ["mouth_sensitivity"]).isValid).toBe(true);
+    expect(prompt).not.toContain("=== MANDATORY FIBER ANCHOR ===");
+    expect(prompt).toContain("ONCOLOGY TOLERANCE PRIORITY");
+    expect(validateOncologyMealSafety({ name: "Eggs", ingredients: ["eggs", "lemon"] }, ["mouth_sensitivity"]).isValid).toBe(false);
   });
-  it("is also disabled in deployments and the Production workspace", () => {
+  it("preserves symptom personalization in deployments and the Production workspace", () => {
     delete process.env.VITE_ONCOLOGY_DEVELOPMENT_REVIEW_ENABLED;
     process.env.REPLIT_DEPLOYMENT = "1";
-    expect(buildOncologySupportPrompt(context(["gi_sensitivity"]))).not.toContain("ONCOLOGY TOLERANCE PRIORITY");
+    expect(buildOncologySupportPrompt(context(["gi_sensitivity"]))).toContain("ONCOLOGY TOLERANCE PRIORITY");
     delete process.env.REPLIT_DEPLOYMENT;
     process.env.VITE_IS_PRODUCTION_PROJECT = "true";
-    expect(buildOncologySupportPrompt(context(["gi_sensitivity"]))).not.toContain("ONCOLOGY TOLERANCE PRIORITY");
+    expect(buildOncologySupportPrompt(context(["gi_sensitivity"]))).toContain("ONCOLOGY TOLERANCE PRIORITY");
   });
 });

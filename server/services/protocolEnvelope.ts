@@ -2672,23 +2672,9 @@ export function scanGeneratedOutput(
       })
     : rawIngredientViolations;
 
-  // ── ALLERGEN_ADAPT dish-name exemption ────────────────────────────────────
-  // When the user picked "Make it safe for me" for a named dish, the adapted
-  // meal intentionally keeps the dish's own name ("gumbo"). That pure
-  // dish-name term must not condemn the meal here — otherwise the universal
-  // filter strips every adapted option before the Phase 3 scan can serve it.
-  // Exact term match only: ingredient/derivative violations are unaffected.
-  if (context?.exemptDishNameTerms?.size) {
-    ingredientViolations = ingredientViolations.filter(v => {
-      if (context.exemptDishNameTerms!.has(v.term.toLowerCase())) {
-        console.log(
-          `[ProtocolEnvelope:${generatorName}] "${meal.name}" — violation term "${v.term}" exempted (ALLERGEN_ADAPT requested-dish name)`
-        );
-        return false;
-      }
-      return true;
-    });
-  }
+  // Dish titles are not structured ingredient evidence.
+  // Never exempt an actual ingredient violation based on a
+  // requested dish name. Independent avoidances remain enforced.
 
   if (wholeFoodDecision.shouldBlock) {
     ingredientViolations.push({

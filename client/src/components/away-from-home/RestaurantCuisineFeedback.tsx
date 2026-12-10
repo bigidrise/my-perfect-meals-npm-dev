@@ -12,13 +12,15 @@ export default function RestaurantCuisineFeedback({ previous, current, cuisineNo
 }) {
   const { t } = useTranslation();
   const localizeNotice = (notice: string) => {
-    const keys: Record<string, string> = {
-      "This restaurant's cuisine could not be verified. Any suggestions are unverified ideas, not confirmation of its current menu. Confirm availability and ingredients with the venue.": "restaurantPortions.unknownCuisine",
-      "Unverified suggestions, not confirmed menu items. Confirm current availability, complete ingredients, preparation and nutrition with the restaurant.": "restaurantPortions.unverifiedSuggestions",
-      "Menu availability, complete ingredients, preparation, and nutrition were not verified. Nutrition numbers are estimates; confirm details with the restaurant.": "restaurantPortions.unverifiedComposition",
+    const keys: Record<string, () => string> = {
+      "This restaurant's cuisine could not be verified. Any suggestions are unverified ideas, not confirmation of its current menu. Confirm availability and ingredients with the venue.": () => t("restaurantPortions.unknownCuisine"),
+      "Unverified suggestions, not confirmed menu items. Confirm current availability, complete ingredients, preparation and nutrition with the restaurant.": () => t("restaurantPortions.unverifiedSuggestions"),
+      "Menu availability, complete ingredients, preparation, and nutrition were not verified. Nutrition numbers are estimates; confirm details with the restaurant.": () => t("restaurantPortions.unverifiedComposition"),
     };
-    const key = keys[notice.trim()];
-    return key ? t(key) : notice;
+    const key = Object.prototype.hasOwnProperty.call(keys, notice.trim())
+    ? keys[notice.trim()]
+    : undefined;
+    return key ? key() : notice;
   };
 
   const historical = !restaurantResultContextMatches(previous, current);

@@ -27,3 +27,54 @@ test("preparation conflicts remain blocking", () => {
 test("unclassified failures never become approvals", () => {
   expect(getawayDiningScan(scan([]), true).scan.passed).toBe(false);
 });
+
+describe("Bilingual Getaway dining cautions", () => {
+  test.each(["es", "es-MX", "es-ES"])(
+    "resolves verified Spanish ingredient caution while preserving scan parity for %s", language => {
+      const english = getawayDiningScan(scan(), true, "en");
+      const spanish = getawayDiningScan(scan(), true, language);
+
+      expect(spanish.scan).toEqual(english.scan);
+      expect(spanish.cautions).toEqual([
+        "No se ha verificado la lista completa de ingredientes del restaurante. Estas son sugerencias prácticas para comer fuera, no una confirmación de que cumplan con el protocolo antiinflamatorio. Pregunta por la preparación, las salsas y las sustituciones.",
+      ]);
+      expect(english.cautions[0]).toContain(
+        "Full restaurant ingredients are unverified"
+      );
+    }
+  );
+
+  test.each([
+    "allergy:milk",
+    "alpha-gal",
+    "pregnancy",
+    "dietary:vegan",
+  ])("Spanish preserves mandatory restriction: %s", category => {
+    const input = scan([
+      missing,
+      { term: "food", category, reason: "Actual conflict" },
+    ]);
+
+    const english = getawayDiningScan(input, true, "en");
+    const spanish = getawayDiningScan(input, true, "es");
+
+    expect(spanish.scan).toEqual(english.scan);
+    expect(spanish.scan.passed).toBe(false);
+    expect(spanish.scan.violations).toHaveLength(1);
+  });
+
+  test("Spanish preserves preparation restrictions", () => {
+    const result = getawayDiningScan(
+      scan([missing], ["forbidden preparation"]),
+      true,
+      "es"
+    );
+    expect(result.scan.passed).toBe(false);
+  });
+
+  test("Spanish does not waive inactive optional support", () => {
+    const result = getawayDiningScan(scan(), false, "es");
+    expect(result.scan.passed).toBe(false);
+    expect(result.cautions).toEqual([]);
+  });
+});

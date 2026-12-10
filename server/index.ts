@@ -83,8 +83,6 @@ import mealPlanRouter from "./routes/mealPlan";
 import fitlifeRouter from "./routes/fitlife";
 import mybestlifeRouter from "./routes/mybestlife";
 import { diabetesRouter } from "./routes/diabetes";
-import { constraintsRouter } from "./routes/mealEngineConstraints";
-import { generationRouter } from "./routes/generation";
 import preferencesRouter from "./routes/preferences";
 import onboardingProgressRouter from "./routes/onboardingProgress";
 import { requireDeviceId } from "./middleware/deviceId";
@@ -483,8 +481,6 @@ app.use("/api/my-best-life", mybestlifeRouter);
 
 // Diabetes Support System
 app.use("/api/diabetes", diabetesRouter);
-app.use("/api/meal-engine", constraintsRouter);
-app.use("/api/generation", generationRouter);
 
 // Onboarding Progress System
 app.use("/api", onboardingProgressRouter);
@@ -548,7 +544,7 @@ app.use("/api/games", gamesRouter);
 app.use("/api/testimonials", testimonialsRouter);
 
 // Restaurant Guide System - with Google Places API cuisine enrichment
-app.use("/api/restaurants", requireAuth, requireActiveAccess, resolveCuisineMiddleware, restaurantRoutes);
+app.use("/api/restaurants", requireAuth, requireProAccess, resolveCuisineMiddleware, restaurantRoutes);
 console.log("✅ Restaurant routes mounted at /api/restaurants");
 
 // Shopping List V2 - Split into public preview and protected routes (imported at top)
@@ -1834,9 +1830,6 @@ async function start() {
     await dbPre.execute(sqlPre`ALTER TABLE users ADD COLUMN IF NOT EXISTS clinical_context_response text`);
     // Diabetic builder save flow (dev path only — prod.ts has this in schemaMigPromise)
     await dbPre.execute(sqlPre`ALTER TABLE saved_meals ADD COLUMN IF NOT EXISTS saved_from_diabetic_builder boolean NOT NULL DEFAULT false`);
-    // Safety override correlation ID — guard asserts this; this ALTER ensures
-    // the column exists even if the dedicated migration ran before the table existed
-    await dbPre.execute(sqlPre`ALTER TABLE safety_override_audit_logs ADD COLUMN IF NOT EXISTS correlation_id text`);
     // Clinical Labs Phase 5 — hormone + thyroid panel columns
     // Must mirror the same ALTERs in prod.ts so the guard fires consistently
     // on both boot paths. Each statement is idempotent (IF NOT EXISTS).

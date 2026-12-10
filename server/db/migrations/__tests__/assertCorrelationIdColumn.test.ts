@@ -181,7 +181,7 @@ async function runTests() {
   // ── 3. Column present — .rows wrapper ──────────────────────────────────────
   section("Column present — DB returns one row (.rows wrapper)");
   try {
-    await assertCorrelationIdColumn(fakeDb([{ column_name: "correlation_id" }]) as any);
+    await assertCorrelationIdColumn(fakeDb([{ column_name: "correlation_id", data_type: "text" }]) as any);
     assert(true, "resolves without throwing when column exists");
   } catch (err: any) {
     assert(false, `should not throw when column exists: ${err.message}`);
@@ -190,7 +190,7 @@ async function runTests() {
   // ── 4. Column present — direct array result ────────────────────────────────
   section("Column present — DB returns one-element direct array");
   try {
-    await assertCorrelationIdColumn(fakeDbDirect([{ column_name: "correlation_id" }]) as any);
+    await assertCorrelationIdColumn(fakeDbDirect([{ column_name: "correlation_id", data_type: "text" }]) as any);
     assert(true, "resolves without throwing when column exists (direct array)");
   } catch (err: any) {
     assert(false, `should not throw when column exists: ${err.message}`);
@@ -205,6 +205,32 @@ async function runTests() {
   } catch (err: any) {
     assert(err instanceof Error, "throws an Error instance");
     assert(err.message.includes("STARTUP GUARD"), 'error message contains "STARTUP GUARD"');
+  }
+
+  section("Invalid correlation_id schema must fail closed");
+
+  const invalidSchemas = [
+    { label: "UUID column", rows: [{ column_name: "correlation_id", data_type: "uuid" }] },
+    { label: "Integer column", rows: [{ column_name: "correlation_id", data_type: "integer" }] },
+    { label: "Missing data type", rows: [{ column_name: "correlation_id" }] },
+    { label: "Wrong column name", rows: [{ column_name: "other_column", data_type: "text" }] },
+    { label: "Null row", rows: [null] },
+    { label: "Duplicate rows", rows: [
+      { column_name: "correlation_id", data_type: "text" },
+      { column_name: "correlation_id", data_type: "uuid" },
+    ] },
+  ];
+
+  for (const fixture of invalidSchemas) {
+    try {
+      await assertCorrelationIdColumn(fakeDb(fixture.rows) as any);
+      assert(false, `${fixture.label} must be rejected`);
+    } catch (err: any) {
+      assert(
+        err instanceof Error && err.message.includes("STARTUP GUARD"),
+        `${fixture.label} correctly rejected`,
+      );
+    }
   }
 
   // ── 6. Source: index.ts guard comes after withBootRetry closes ─────────────
@@ -382,6 +408,51 @@ async function runTests() {
   // Summary
   // ─────────────────────────────────────────────────────────────────────────
   console.log(`\n${"─".repeat(60)}`);
+  section("Production early guard and shared migration contract");
+  {
+    const prod = readServerFile("prod.ts").join("\n");
+    const dev = readServerFile("index.ts").join("\n");
+
+    const releaseStart = prod.indexOf("if (runReleaseMigrations) {");
+    const migration = prod.indexOf(
+      "await runSafetyOverrideCorrelationMigration(dbPreflight);"
+    );
+    const earlyGuard = prod.indexOf(
+      "await assertCorrelationIdColumn(dbColGuardEarly);"
+    );
+    const guardPassed = prod.indexOf(
+      "Column guard passed — all critical columns present before route mount"
+    );
+
+    assert(
+      releaseStart >= 0 && migration > releaseStart,
+      "Production release preflight calls the shared migration"
+    );
+
+    assert(
+      migration >= 0 && earlyGuard > migration,
+      "Production early guard follows release preflight migration"
+    );
+
+    assert(
+      earlyGuard >= 0 && guardPassed > earlyGuard,
+      "Production validates correlation type before declaring startup guard success"
+    );
+
+    assert(
+      earlyGuard >= 0 &&
+        prod.slice(earlyGuard, earlyGuard + 700).includes("process.exit(1)"),
+      "Early Production guard failure is fatal"
+    );
+
+    for (const [name, source] of [["Development", dev], ["Production", prod]]) {
+      assert(
+        !/ADD COLUMN IF NOT EXISTS correlation_id/i.test(source),
+        `${name} has no competing inline correlation column migration`
+      );
+    }
+  }
+
   console.log(`Results: ${passed} passed, ${failed} failed`);
   if (failMessages.length > 0) {
     console.log("Failed:");

@@ -1,5 +1,6 @@
 import { isCustomerLanguage } from "@/i18n/languagePreference";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { usePreferenceDisplay } from "@/lib/preferenceDisplay";
 /**
  * AwayFromHomeMealCard
  *
@@ -32,7 +33,7 @@ import type {
   NutritionDataStatus,
   MedicalBadge,
 } from "@shared/awayFromHome";
-import { NUTRITION_DISCLOSURE } from "@shared/awayFromHome";
+import { getNutritionDisclosure } from "@shared/awayFromHome";
 import { macroLabel } from "./awayFromHomeTranslator";
 import MacroConfirmSheet from "./MacroConfirmSheet";
 import { cn } from "@/lib/utils";
@@ -135,7 +136,10 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function DisclosureRow({ status }: { status: NutritionDataStatus }) {
-  const text = NUTRITION_DISCLOSURE[status];
+  const { i18n } = useConsumerCopy();
+  const text = getNutritionDisclosure(
+    status, i18n.resolvedLanguage || i18n.language
+  );
   const color =
     status === "official"
       ? "text-white/70"
@@ -174,6 +178,7 @@ export default function AwayFromHomeMealCard({
   mealImage,
 }: AwayFromHomeMealCardProps) {
   const { t } = useConsumerCopy();
+  const { getCuisinePreferenceDisplay, getMenuCategoryDisplay } = usePreferenceDisplay();
   const [, setLocation] = useLocation();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -300,7 +305,7 @@ export default function AwayFromHomeMealCard({
                   {rec.restaurantName}
                 </span>
                 {rec.restaurantCuisine && (
-                  <span className="text-[10px] text-white/75">· {rec.restaurantCuisine}</span>
+                  <span className="text-[10px] text-white/75">· {getCuisinePreferenceDisplay(rec.restaurantCuisine)}</span>
                 )}
               </div>
               {rec.restaurantAddress && (
@@ -324,7 +329,13 @@ export default function AwayFromHomeMealCard({
                         : "bg-white/10 text-white/80"
                     )}
                   >
-                    {rec.matchLabel}
+                    {rec.matchLabel === "Exact match"
+                      ? t("findMeals.exactMatch")
+                      : rec.matchLabel === "Matches your diet"
+                        ? t("findMeals.dietMatch")
+                        : rec.matchLabel === "Limited match"
+                          ? t("findMeals.limitedMatch")
+                          : rec.matchLabel}
                   </span>
                 )}
                 {translated && (
@@ -360,7 +371,7 @@ export default function AwayFromHomeMealCard({
               )}
               {meal.category && (
                 <span className="inline-block text-[10px] text-white/75 mt-1">
-                  {meal.category}
+                  {getMenuCategoryDisplay(meal.category)}
                 </span>
               )}
             </div>
@@ -370,7 +381,7 @@ export default function AwayFromHomeMealCard({
         {/* ── Macros ───────────────────────────────────────────────── */}
         <div className="mx-4 mt-3 rounded-xl bg-black/30 border border-white/8 px-4 py-3">
           <div className="grid grid-cols-3 min-[480px]:grid-cols-5 gap-x-2 gap-y-3 text-center">
-            <MacroCell label="Cal"     value={meal.calories}                       unit=""  status={nutritionStatus} />
+            <MacroCell label={t("Cal")}     value={meal.calories}                       unit=""  status={nutritionStatus} />
             <MacroCell label={t("Protein")} value={meal.proteinGrams}                   unit="g" status={nutritionStatus} />
             <MacroCell label={t("Starchy")} value={meal.starchyCarbGrams ?? undefined}  unit="g" status={nutritionStatus} />
             <MacroCell label={t("Fibrous")} value={meal.fibrousCarbGrams ?? undefined}  unit="g" status={nutritionStatus} />

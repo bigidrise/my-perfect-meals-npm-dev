@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ProtocolProfileRenderer } from "../../components/healthProtocols/ProtocolProfileRenderer";
 import type {
   ProtocolProfileSectionDefinition,
@@ -52,32 +52,39 @@ function setup(
   return { ...view, onFieldChange };
 }
 
-function control(label: string): HTMLInputElement {
-  return screen.getByLabelText(label) as HTMLInputElement;
+function control(label: string): HTMLButtonElement {
+  return screen.getByRole("button", { name: label }) as HTMLButtonElement;
+}
+
+function isSelected(button: HTMLElement): boolean {
+  return button.getAttribute("aria-pressed") === "true";
 }
 
 test("renders accessible single and multiple choice groups", () => {
   setup();
   expect(screen.getByRole("group", { name: "Current status" })).toBeTruthy();
   expect(screen.getByRole("group", { name: "Current concerns" })).toBeTruthy();
-  expect(screen.getAllByRole("radio")).toHaveLength(2);
-  expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+  expect(within(screen.getByRole("group", {
+    name: "Current status",
+  })).getAllByRole("button")).toHaveLength(2);
+  expect(within(screen.getByRole("group", {
+    name: "Current concerns",
+  })).getAllByRole("button")).toHaveLength(2);
+  expect(screen.queryAllByRole("radio")).toHaveLength(0);
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
 });
 
 test("unanswered fields remain unanswered without automatic changes", () => {
   const { onFieldChange } = setup();
-  expect(screen.getAllByRole("radio").every(
-    input => !(input as HTMLInputElement).checked,
-  )).toBe(true);
-  expect(screen.getAllByRole("checkbox").every(
-    input => !(input as HTMLInputElement).checked,
+  expect(screen.getAllByRole("button").every(
+    button => button.getAttribute("aria-pressed") === "false",
   )).toBe(true);
   expect(onFieldChange).not.toHaveBeenCalled();
 });
 
 test("single choice reports only the selected field and value", () => {
   const { onFieldChange } = setup({ status: "active" });
-  expect(control("Active").checked).toBe(true);
+  expect(isSelected(control("Active"))).toBe(true);
   fireEvent.click(control("Unknown"));
   expect(onFieldChange).toHaveBeenCalledTimes(1);
   expect(onFieldChange).toHaveBeenCalledWith("status", "unknown");
@@ -115,14 +122,11 @@ test.each([{ readOnly: true }, { disabled: true }])(
       status: "active",
       concerns: ["first"],
     }, flags);
-    expect(control("Active").checked).toBe(true);
-    expect(control("First concern").checked).toBe(true);
-    for (const input of [
-      ...screen.getAllByRole("radio"),
-      ...screen.getAllByRole("checkbox"),
-    ]) {
-      expect((input as HTMLInputElement).disabled).toBe(true);
-      fireEvent.click(input);
+    expect(isSelected(control("Active"))).toBe(true);
+    expect(isSelected(control("First concern"))).toBe(true);
+    for (const button of screen.getAllByRole("button")) {
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(button);
     }
     expect(onFieldChange).not.toHaveBeenCalled();
   },
@@ -154,23 +158,62 @@ test("all visible profile copy passes through the translation function", () => {
   }
 });
 
-test("separate renderer instances have independent radio groups", () => {
+test("separate renderer instances have independent selection callbacks", () => {
+  const firstChange = jest.fn();
+  const secondChange = jest.fn();
+
   const props = {
     sections,
     values: {},
     translate: (key: string) => key,
-    onFieldChange: jest.fn(),
   };
+
   render(
     <>
-      <ProtocolProfileRenderer {...props} />
-      <ProtocolProfileRenderer {...props} />
+      <ProtocolProfileRenderer {...props} onFieldChange={firstChange} />
+      <ProtocolProfileRenderer {...props} onFieldChange={secondChange} />
     </>,
   );
-  const radios = screen.getAllByRole("radio") as HTMLInputElement[];
-  expect(radios[0].name).toBe(radios[1].name);
-  expect(radios[2].name).toBe(radios[3].name);
-  expect(radios[0].name).not.toBe(radios[2].name);
+
+  const groups = screen.getAllByRole("group", {
+    name: "Current status",
+  });
+
+  fireEvent.click(within(groups[0]).getByRole("button", {
+    name: "Active",
+  }));
+
+  expect(firstChange).toHaveBeenCalledWith("status", "active");
+  expect(secondChange).not.toHaveBeenCalled();
+
+  fireEvent.click(within(groups[1]).getByRole("button", {
+    name: "Unknown",
+  }));
+
+  expect(secondChange).toHaveBeenCalledWith("status", "unknown");
+  expect(firstChange).toHaveBeenCalledTimes(1);
+});
+
+test("assessment pills do not submit surrounding forms", () => {
+  const onSubmit = jest.fn(event => event.preventDefault());
+
+  render(
+    <form onSubmit={onSubmit}>
+      <ProtocolProfileRenderer
+        sections={sections}
+        values={{}}
+        translate={key => key}
+        onFieldChange={jest.fn()}
+      />
+    </form>,
+  );
+
+  for (const button of screen.getAllByRole("button")) {
+    expect(button.getAttribute("type")).toBe("button");
+    fireEvent.click(button);
+  }
+
+  expect(onSubmit).not.toHaveBeenCalled();
 });
 
 test("authoritative value updates are reflected without emitting changes", () => {
@@ -183,8 +226,8 @@ test("authoritative value updates are reflected without emitting changes", () =>
       onFieldChange={onFieldChange}
     />,
   );
-  expect(control("Active").checked).toBe(false);
-  expect(control("Unknown").checked).toBe(true);
-  expect(control("Second concern").checked).toBe(true);
+  expect(isSelected(control("Active"))).toBe(false);
+  expect(isSelected(control("Unknown"))).toBe(true);
+  expect(isSelected(control("Second concern"))).toBe(true);
   expect(onFieldChange).not.toHaveBeenCalled();
 });

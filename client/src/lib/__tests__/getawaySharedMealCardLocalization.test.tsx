@@ -50,13 +50,22 @@ test.each(["en", "es"])("%s Getaway image fallback retains a clear non-photograp
     : "Flame Chef mascot — not a meal photograph");
 });
 
-test("protected candidates remain pending and their English sources stay intact", () => {
+test("verified Getaways and Ask Chef disclosures have valid three-tier verification records and intact English sources", () => {
   const manifest = JSON.parse(fs.readFileSync("docs/localization/clinical-review/ask-chef-getaway.es.review.json", "utf8"));
   for (const entry of manifest.entries) {
-    expect(entry.status).toBe("pending");
-    expect(entry.reviewer).toBeNull();
+    expect(entry.status).toBe("approved");
+    expect(entry.reviewer).toBeTruthy();
+    expect(entry.verification?.verificationType).toBe("faithful_translation_integrity");
+    if (entry.key === "coachbubble.professional_boundary_notice") {
+      expect(entry.verification?.reviewerRole).toBe("ai_assisted_enhanced_linguistic_verification");
+      expect(entry.verification?.verificationScope).toBe("development_only");
+      expect(entry.verification?.productionHumanReviewRequired).toBe(true);
+    } else {
+      expect(entry.verification?.reviewerRole).toBe("ai_assisted_linguistic_assessment");
+    }
     const source = fs.readFileSync(entry.file, "utf8").replace(/\s+/g, " ");
-    expect(source).toContain(entry.sourceText);
+    const protectedCatalog = fs.readFileSync("shared/getawayProtectedMessages.ts", "utf8").replace(/\s+/g, " ");
+    expect(source.includes(entry.sourceText) || protectedCatalog.includes(entry.sourceText)).toBe(true);
   }
   expect(GETAWAY_MENU_NOTICE).toContain("especially for allergies or clinical requirements");
 });

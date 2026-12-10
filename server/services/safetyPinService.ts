@@ -80,7 +80,7 @@ setInterval(() => {
       delete pinRateLimits[userId];
     }
   });
-}, 60 * 1000);
+}, 60 * 1000).unref();
 
 function checkRateLimit(userId: string): { allowed: boolean; waitTime?: number } {
   const data = pinRateLimits[userId];

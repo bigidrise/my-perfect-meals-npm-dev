@@ -35,6 +35,8 @@ interface RegistryString {
   proposedKey: string;
 }
 
+import type { TranslationVerificationRecord } from "../shared/translationIntegrity";
+
 export interface ReviewEntry {
   key: string;
   sourceText: string;          // canonical English source (from registry)
@@ -45,6 +47,7 @@ export interface ReviewEntry {
   reviewer: string | null;     // name/credential of the clinical reviewer
   reviewedAt: string | null;   // ISO timestamp when the decision was made
   notes: string | null;        // optional reviewer notes / rejection reason
+  verification?: TranslationVerificationRecord;
 }
 
 export interface ReviewManifest {
@@ -142,6 +145,7 @@ const entries: ReviewEntry[] = strings.map(s => {
         status: "pending",
         reviewer: null,
         reviewedAt: null,
+        verification: undefined,
         notes: `Source text changed since prior review (was: "${prev.sourceText}") — re-review required.`,
       };
     }

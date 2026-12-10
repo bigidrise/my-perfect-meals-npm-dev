@@ -1,4 +1,5 @@
 import { getSafetyDietDisplay } from "@/lib/safetyDietDisplay";
+import { usePreferenceDisplay } from "@/lib/preferenceDisplay";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { isCustomerLanguage } from "@/i18n/languagePreference";
@@ -24,6 +25,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { useTranslation } from "react-i18next";
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
 import { useChefFlowImages, chefFlowMealId } from "@/hooks/useChefFlowImages";
 import { ChefFlowImage } from "@/components/ChefFlowImage";
 import RestaurantPortions from "@/components/away-from-home/RestaurantPortions";
@@ -364,7 +366,8 @@ export default function RestaurantGuidePage() {
   const isDesktop = useIsDesktop();
   const { t: translatePageTitle } = usePageTitleCopy();
   usePageTitle(translatePageTitle("Restaurant Assistant", { defaultValue: "Restaurant Assistant" }));
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { getCuisinePreferenceDisplay } = usePreferenceDisplay();
   const quickTour = useQuickTour("restaurant-guide");
   const { speak, stop } = useChefVoice();
 
@@ -984,9 +987,7 @@ export default function RestaurantGuidePage() {
                         {t("restaurant.savedCuisineGuidance", {
                           defaultValue: "Saved cuisine guidance: {{cuisine}}. This is a preference, not a restriction.",
                           cuisine: user?.cuisinePreference?.trim()
-                            ? t(`restaurant.cuisineLabels.${user.cuisinePreference.trim().toLowerCase()}`, {
-                                defaultValue: user.cuisinePreference,
-                              })
+                            ? getCuisinePreferenceDisplay(user.cuisinePreference)
                             : t("common.notSet", { defaultValue: "Not set" }),
                         })}
                       </p>
@@ -1308,7 +1309,11 @@ export default function RestaurantGuidePage() {
                   </div>
 
                   <p role="note" className="mb-4 text-sm text-amber-200">
-                    {t("restaurantPortions.clinicalVerificationNotice")}
+                    {resolveGetawayLocalizedMessage(
+                      i18n.resolvedLanguage || i18n.language || "en",
+                      { key: "restaurantPortions.clinicalVerificationNotice" },
+                      t("restaurantPortions.clinicalVerificationNotice"),
+                    )}
                   </p>
                   <div className="grid gap-4">
                     {generatedMeals.map((meal, index) => {

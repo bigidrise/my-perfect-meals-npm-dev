@@ -393,6 +393,16 @@ describe("beverage creator three-choice route", () => {
     };
     try {
       const active = await postBeverage(body);
+      if (active.status !== 200) {
+        console.info("LIVE_ONCOLOGY_REJECTION:", JSON.stringify({
+          status: active.status,
+          code: active.body?.code,
+          error: active.body?.error,
+          message: active.body?.message,
+          findings: active.body?.findings,
+          violations: active.body?.violations,
+        }, null, 2));
+      }
       expect(active.status).toBe(200);
       expect(active.body.choices.length).toBeGreaterThan(0);
       const ingredients = (choice: any) => choice.ingredients.map((item: any) => item.name).join(", ");

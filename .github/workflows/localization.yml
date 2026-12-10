@@ -11,6 +11,7 @@ on:
       - "scripts/pseudo-locale-gen.ts"
       - "scripts/localization-check/**"
       - "docs/localization/new-interface-text.json"
+      - "docs/localization/clinical-review/**"
       - "shared/**"
       - "server/**"
       - ".github/workflows/localization.yml"
@@ -24,6 +25,7 @@ on:
       - "scripts/localization-check/**"
       - "scripts/i18n-*.ts"
       - "docs/localization/new-interface-text.json"
+      - "docs/localization/clinical-review/**"
       - "shared/**"
       - "server/**"
       - ".github/workflows/localization.yml"
@@ -67,6 +69,9 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 3
+
+      - name: Verify protected translation contracts
+        run: npm run check:translation-verification
 
       - name: Test incremental interface-text guard
         run: npm run test:i18n:new

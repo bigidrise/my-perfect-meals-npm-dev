@@ -21,6 +21,9 @@ import path from "path";
 import { execSync, execFileSync } from "child_process";
 import { createRequire } from "node:module";
 import { CUSTOMER_UI_LANGUAGES } from "../client/src/i18n/languagePreference";
+import { validateTranslationVerification } from "../server/services/translationVerification";
+import { getProtectedTranslationPolicy } from "../shared/protectedTranslationPolicy";
+
 const requireValidation = createRequire(import.meta.url);
 const { validateSourceDispositions, hasSourceDisposition } = requireValidation("./localization-check/clinical-source.cjs");
 const { loadResources } = requireValidation("./localization-check/resources.cjs");
@@ -244,7 +247,7 @@ if (!fs.existsSync(CLINICAL_REGISTRY)) {
       continue;
     }
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-    const entriesByKey = new Map<string, { sourceText: string; proposedTranslation: string; status: string; reviewer: string | null; reviewedAt: string | null }>(
+    const entriesByKey = new Map<string, { sourceText: string; proposedTranslation: string; status: string; reviewer: string | null; reviewedAt: string | null; verification?: unknown }>(
       (manifest.entries ?? []).map((e: { key: string }) => [e.key, e as never])
     );
 
@@ -256,6 +259,28 @@ if (!fs.existsSync(CLINICAL_REGISTRY)) {
       if (localeVal === src) { ok++; continue; } // untranslated passthrough of English source is allowed
       if (!entry) {
         fail(`[${locale}] Clinical key "${key}" translated without a review manifest entry`);
+      } else if (entry.verification !== undefined) {
+        const policy = getProtectedTranslationPolicy(key, src);
+        const verification = validateTranslationVerification({
+          messageKey: key,
+          locale,
+          risk: policy.risk,
+          sourceText: src,
+          translation: localeVal,
+          protectedTokens: policy.protectedTokens,
+          record: entry.verification,
+        });
+
+        if (
+          entry.status !== "approved" ||
+          entry.sourceText !== src ||
+          entry.proposedTranslation !== localeVal ||
+          !verification.valid
+        ) {
+          fail(`[${locale}] Clinical key "${key}" has invalid translation verification: ${verification.issues.join(", ") || "manifest status or text mismatch"}`);
+        } else {
+          ok++;
+        }
       } else if (entry.status !== "approved") {
         fail(`[${locale}] Clinical key "${key}" translated but manifest status is "${entry.status}" — requires clinical approval`);
       } else if (!entry.reviewer || !entry.reviewedAt) {
@@ -270,7 +295,7 @@ if (!fs.existsSync(CLINICAL_REGISTRY)) {
     }
     if (ok === present.length) pass(`[${locale}] All ${present.length} clinical keys covered by approved review entries (or English passthrough)`);
   }
-  pass("GATE_07 controlled-review enforcement active — clinical translations require approved manifest entries");
+  pass("GATE_07 controlled-review enforcement active — approved legacy or risk-appropriate verified translation entries required");
 }
 
 // ── GATE 08: Hardcoded-string baseline regression ─────────────────────────

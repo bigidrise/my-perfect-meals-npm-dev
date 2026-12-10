@@ -1,7 +1,36 @@
 import { useId } from "react";
+import { PillButton } from "@/components/ui/pill-button";
 import type {
   ProtocolProfileRendererProps,
 } from "./protocolProfileTypes";
+
+function ProfileOption({
+  label,
+  selected,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  selected: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="flex min-w-0 items-center justify-center">
+      <PillButton
+        type="button"
+        active={selected}
+        aria-pressed={selected}
+        disabled={disabled}
+        debounceMs={0}
+        onClick={onClick}
+        className="max-w-full !whitespace-normal break-words px-3 text-center leading-tight disabled:opacity-70"
+      >
+        {label}
+      </PillButton>
+    </div>
+  );
+}
 
 export function ProtocolProfileRenderer({
   sections,
@@ -37,7 +66,6 @@ export function ProtocolProfileRenderer({
 
           {section.fields.map((field) => {
             const current = values[field.id];
-            const fieldId = `${instanceId}-${section.id}-${field.id}`;
 
             return (
               <fieldset
@@ -55,7 +83,7 @@ export function ProtocolProfileRenderer({
                   </p>
                 )}
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-2">
                   {field.options.map((option) => {
                     const selected = field.kind === "single"
                       ? current === option.value
@@ -63,53 +91,45 @@ export function ProtocolProfileRenderer({
                         current.includes(option.value);
 
                     return (
-                      <label
+                      <ProfileOption
                         key={option.value}
-                        className={`flex min-h-11 items-center gap-2 rounded-md border p-2 text-sm ${
-                          selected
-                            ? "border-primary bg-primary/10"
-                            : "border-border"
-                        } ${
-                          blocked
-                            ? "cursor-default"
-                            : "cursor-pointer"
-                        }`}
-                      >
-                        <input
-                          type={field.kind === "single" ? "radio" : "checkbox"}
-                          name={fieldId}
-                          value={option.value}
-                          checked={selected}
-                          disabled={blocked}
-                          className="h-4 w-4 shrink-0 accent-primary"
-                          onChange={() => {
-                            if (blocked) return;
+                        label={translate(option.labelKey)}
+                        selected={selected}
+                        disabled={blocked}
+                        onClick={() => {
+                          if (blocked) return;
 
-                            if (field.kind === "single") {
-                              onFieldChange(field.id, option.value);
-                              return;
-                            }
+                          if (field.kind === "single") {
+                            onFieldChange(field.id, option.value);
+                            return;
+                          }
 
-                            const previous = Array.isArray(current)
-                              ? [...current]
-                              : [];
+                          const previous = Array.isArray(current)
+                            ? [...current]
+                            : [];
 
-                            onFieldChange(
-                              field.id,
-                              selected
-                                ? previous.filter(
-                                    (value) => value !== option.value,
-                                  )
-                                : [...previous, option.value],
-                            );
-                          }}
-                        />
-                        <span className="min-w-0 break-words">
-                          {translate(option.labelKey)}
-                        </span>
-                      </label>
+                          onFieldChange(
+                            field.id,
+                            selected
+                              ? previous.filter(
+                                  (value) => value !== option.value,
+                                )
+                              : [...previous, option.value],
+                          );
+                        }}
+                      />
                     );
                   })}
+                  {field.kind === "multiple" && field.emptySelectionLabelKey && (
+                    <ProfileOption
+                      label={translate(field.emptySelectionLabelKey)}
+                      selected={Array.isArray(current) && current.length === 0}
+                      disabled={blocked}
+                      onClick={() => {
+                        if (!blocked) onFieldChange(field.id, []);
+                      }}
+                    />
+                  )}
                 </div>
               </fieldset>
             );

@@ -1,9 +1,16 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
-import { PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
+import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
+import {
+  pregnancyProtectedEnglish,
+  pregnancyProtectedResolver,
+  type PregnancyProtectedMessageKey,
+} from "@shared/pregnancyProtectedMessages";
 import { PREGNANCY_PAGE_VISIBLE, PREGNANCY_COACH_VISIBLE } from "@shared/familyFeatureVisibility";
 import ComingSoonPresentation from "@/components/coming-soon/ComingSoonPresentation";
 import { developmentComingSoonEnabled } from "@/lib/developmentComingSoon";
 import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
@@ -131,14 +138,21 @@ const MERCURY_AVOID = ["Shark", "Swordfish", "King mackerel", "Tilefish", "Bigey
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function MyPerfectPregnancyPage() {
+  const { t, i18n } = useTranslation();
+  const localizedPauseMessage = resolveGetawayLocalizedMessage(
+    i18n.resolvedLanguage || i18n.language || "en",
+    { key: "getaway.pregnancyPause" },
+    PREGNANCY_PAUSE_MESSAGE,
+  );
   if (!PREGNANCY_PAGE_VISIBLE && developmentComingSoonEnabled) {
     return (
       <ComingSoonPresentation
-        title="My Perfect Pregnancy — Coming Soon"
-        description={PREGNANCY_PAUSE_MESSAGE}
-        headerLabel="My Perfect Pregnancy"
+        title={t("pregnancyPage.comingSoonTitle")}
+        description={localizedPauseMessage}
+        headerLabel={t("routeTitles.pregnancy")}
+        headerAriaLabel={t("pregnancyPage.pageHeader")}
         backHref="/lifestyle"
-        backLabel="Back to Lifestyle"
+        backLabel={t("pregnancyPage.backToLifestyle")}
         testId="pregnancy-coming-soon"
       />
     );
@@ -151,23 +165,98 @@ export default function MyPerfectPregnancyPage() {
     >
       <MobileHeaderGuard>
         <div
-          aria-label="Pregnancy page header"
+          aria-label={t("pregnancyPage.pageHeader")}
           className="border-b border-pink-500/20 bg-black/80 px-4 py-3"
         >
-          <span className="text-sm font-semibold">My Perfect Pregnancy</span>
-          <span className="ml-2 text-xs text-pink-300">Coming Soon</span>
+          <span className="text-base lg:text-sm font-semibold">{t("pregnancyPage.pageHeader")}</span>
+          <span className="ml-2 text-sm lg:text-xs text-pink-300">{t("pregnancyPage.comingSoon")}</span>
         </div>
       </MobileHeaderGuard>
       <div className="mx-auto max-w-xl p-6">
-        <h1 className="text-2xl font-semibold">My Perfect Pregnancy — Coming Soon</h1>
-        <p className="mt-4">{PREGNANCY_PAUSE_MESSAGE}</p>
-        <Link className="mt-6 inline-block underline" href="/lifestyle"><BackNavigationLabel label="Back to Lifestyle" /></Link>
+        <h1 className="text-2xl font-semibold">{t("pregnancyPage.comingSoonTitle")}</h1>
+        <p className="mt-4">{localizedPauseMessage}</p>
+        <Link className="mt-6 inline-block underline" href="/lifestyle"><BackNavigationLabel label={t("pregnancyPage.backToLifestyle")} /></Link>
       </div>
     </section>
   );
 }
 
 function PregnancyPageContent() {
+  const { t, i18n } = useTranslation();
+
+  function localizedPregnancyMessage(
+    key: PregnancyProtectedMessageKey,
+    fallback: string,
+  ) {
+    return pregnancyProtectedResolver.resolve(
+      i18n.resolvedLanguage || i18n.language || "en",
+      { key },
+      fallback,
+    );
+  }
+
+  function localizedPregnancyNutrients(
+    stage: Stage,
+    nutrients: string[],
+  ): string[] {
+    return localizedPregnancyMessage(
+      `pregnancy.stage.${stage}.nutrients`,
+      nutrients.join(" · "),
+    ).split(" · ");
+  }
+
+  function localizedPregnancySymptomSupport(
+    stage: Stage,
+    symptom: string,
+    support: string,
+  ): string {
+    const symptomId = symptom.toLowerCase().replace(/[ _]+/g, "-");
+    const key = `pregnancy.stage.${stage}.symptom.${symptomId}`;
+
+    if (!Object.prototype.hasOwnProperty.call(
+      pregnancyProtectedEnglish, key
+    )) {
+      return support;
+    }
+
+    return localizedPregnancyMessage(
+      key as PregnancyProtectedMessageKey,
+      support,
+    );
+  }
+
+  const stageTranslationKeys: Record<string, string> = {
+    "trying-to-conceive": "pregnancySupport.stage.tryingToConceive.label",
+    "trimester-1": "pregnancySupport.stage.trimester1.label",
+    "trimester-2": "pregnancySupport.stage.trimester2.label",
+    "trimester-3": "pregnancySupport.stage.trimester3.label",
+    "breastfeeding": "pregnancySupport.stage.breastfeeding.label",
+    "postpartum": "pregnancyPage.postpartumRecovery",
+  };
+
+  const symptomTranslationKeys: Record<string, string> = {
+    nausea: "nausea",
+    heartburn: "heartburn",
+    constipation: "constipation",
+    fatigue: "fatigue",
+    foodaversions: "foodAversions",
+    swelling: "swelling",
+    shortnessofbreath: "shortnessOfBreath",
+    lowappetite: "lowAppetite",
+  };
+
+  function localizedStage(stage: string, fallback: string) {
+    const key = stageTranslationKeys[stage];
+    return key ? t(key) : fallback;
+  }
+
+  function localizedSymptom(symptom: string) {
+    const id = symptom.toLowerCase().replace(/[ _-]/g, "");
+    const key = symptomTranslationKeys[id];
+    return key
+      ? t(`pregnancySupport.symptom.${key}`)
+      : symptom.replace(/_/g, " ");
+  }
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
   const { user, refreshUser } = useAuth();
@@ -284,8 +373,8 @@ function PregnancyPageContent() {
   }, [user]);
 
   useEffect(() => {
-    document.title = "My Perfect Pregnancy | My Perfect Meals";
-  }, []);
+    document.title = `${t("routeTitles.pregnancy")} | My Perfect Meals`;
+  }, [t, i18n.resolvedLanguage, i18n.language]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -368,25 +457,57 @@ function PregnancyPageContent() {
         ]);
       } else {
         console.error("[PregnancyCoach] Unexpected response shape:", data);
-        setMessages(prev => [...prev, { role: "assistant", content: "I couldn't generate a response. Please try again." }]);
+        setMessages(prev => [...prev, { role: "assistant", content: t("pregnancyPage.coachEmptyResponse") }]);
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        let errorMsg = "I had trouble responding. Please try again.";
-        if (err.status === 401) {
-          errorMsg = "You need to be signed in to use the Pregnancy Coach.";
-        } else if (err.status === 403) {
-          errorMsg = "Pregnancy Coach requires a pregnancy-enabled plan. Check your subscription settings.";
-        } else if (err.status === 500) {
-          errorMsg = "The Pregnancy Coach had a server error. Please try again in a moment.";
+        let responseCode: string | undefined;
+
+        try {
+          const body = JSON.parse(err.body);
+          if (typeof body?.code === "string") {
+            responseCode = body.code;
+          }
+        } catch {
+          // Non-JSON errors use localized status fallbacks.
+        }
+
+        let errorMsg = t("pregnancyPage.coachResponseError");
+
+        if (
+          err.status === 403 &&
+          responseCode === "pregnancy_coming_soon"
+        ) {
+          errorMsg = resolveGetawayLocalizedMessage(
+            i18n.resolvedLanguage || i18n.language || "en",
+            { key: "getaway.pregnancyPause" },
+            PREGNANCY_PAUSE_MESSAGE
+          );
+        } else if (err.status === 401) {
+          errorMsg = t("pregnancyPage.coachSignInRequired");
+        } else if (
+          err.status === 403 &&
+          responseCode === "CLINICAL_REQUIRED"
+        ) {
+          errorMsg = t("pregnancyPage.coachPlanRequired");
+        } else if (err.status === 422) {
+          errorMsg = pregnancyProtectedResolver.resolve(
+            i18n.resolvedLanguage || i18n.language || "en",
+            { key: "pregnancy.status.wholeFoodRejected" },
+            pregnancyProtectedEnglish["pregnancy.status.wholeFoodRejected"]
+          );
+        } else if (err.status === 0) {
+          errorMsg = t("pregnancyPage.coachNetworkError");
+        } else if (err.status >= 500) {
+          errorMsg = t("pregnancyPage.coachServerError");
         } else {
-          errorMsg = `Something went wrong (${err.status}). Please try again.`;
+          errorMsg = t("pregnancyPage.coachStatusError", { status: err.status });
         }
         console.error("[PregnancyCoach] HTTP error:", err.status);
         setMessages(prev => [...prev, { role: "assistant", content: errorMsg }]);
       } else {
         console.error("[PregnancyCoach] Network error:", err);
-        setMessages(prev => [...prev, { role: "assistant", content: "I had trouble connecting. Please check your internet and try again." }]);
+        setMessages(prev => [...prev, { role: "assistant", content: t("pregnancyPage.coachNetworkError") }]);
       }
     } finally {
       setLoading(false);
@@ -400,12 +521,12 @@ function PregnancyPageContent() {
   const stageInfo = pregnancyData ? STAGE_DATA[pregnancyData.stage] : null;
 
   const SUGGESTED_QUESTIONS: Record<Stage, string[]> = {
-    "trying-to-conceive": ["What foods boost fertility?", "How much folate do I need?", "What should I avoid before conceiving?"],
-    "trimester-1": ["What helps with nausea?", "Is salmon safe right now?", "What foods have the most folate?"],
-    "trimester-2": ["How do I get enough calcium?", "What fish is safe to eat?", "How much protein do I need?"],
-    "trimester-3": ["What foods are high in DHA?", "How do I reduce swelling?", "What should I eat before delivery?"],
-    "breastfeeding": ["Do I need more calories?", "Is coffee safe while breastfeeding?", "What helps milk production?"],
-    "postpartum": ["Why do I need fiber postpartum?", "What foods help with skin recovery?", "Why should I avoid keto postpartum?"],
+    "trying-to-conceive": [t("pregnancyPage.question_ttc1"), t("pregnancyPage.question_ttc2"), t("pregnancyPage.question_ttc3")],
+    "trimester-1": [t("pregnancyPage.question_t1q1"), t("pregnancyPage.question_t1q2"), t("pregnancyPage.question_t1q3")],
+    "trimester-2": [t("pregnancyPage.question_t2q1"), t("pregnancyPage.question_t2q2"), t("pregnancyPage.question_t2q3")],
+    "trimester-3": [t("pregnancyPage.question_t3q1"), t("pregnancyPage.question_t3q2"), t("pregnancyPage.question_t3q3")],
+    "breastfeeding": [t("pregnancyPage.question_bf1"), t("pregnancyPage.question_bf2"), t("pregnancyPage.question_bf3")],
+    "postpartum": [t("pregnancyPage.question_pp1"), t("pregnancyPage.question_pp2"), t("pregnancyPage.question_pp3")],
   };
 
   const suggestions = pregnancyData ? SUGGESTED_QUESTIONS[pregnancyData.stage] : SUGGESTED_QUESTIONS["trimester-2"];
@@ -416,11 +537,11 @@ function PregnancyPageContent() {
         <div className="sticky top-0 z-30 bg-black/80 backdrop-blur-xl border-b border-orange-500/20">
           <div className="flex items-center justify-between px-4 py-3">
             <button onClick={() => setLocation("/lifestyle")} className="p-1">
-              <ArrowLeft className="w-5 h-5 text-white/70" /><span className="sr-only"><BackNavigationLabel /></span>
+              <ArrowLeft className="w-5 h-5 text-white" /><span className="sr-only"><BackNavigationLabel /></span>
             </button>
             <div className="flex items-center gap-2">
               <span className="text-base">🩷</span>
-              <span className="text-white font-semibold text-sm">My Perfect Pregnancy</span>
+              <span className="text-white font-semibold text-base lg:text-sm">{t("pregnancyPage.pageHeader")}</span>
             </div>
             <div className="w-8" />
           </div>
@@ -430,26 +551,26 @@ function PregnancyPageContent() {
             <Baby className="w-10 h-10 text-orange-400" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-2xl font-bold text-white">My Perfect Pregnancy™</h2>
-            <p className="text-white/60 text-sm max-w-xs leading-relaxed">
-              Trimester-aware nutrition, Pregnancy Coach, food safety guidance, and pregnancy-support meal generation.
+            <h2 className="text-2xl font-bold text-white">{t("routeTitles.pregnancy")}™</h2>
+            <p hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="text-white text-base lg:text-sm max-w-xs leading-relaxed">
+              {t("pregnancyPage.paywallDescription")}
             </p>
           </div>
           <div className="bg-orange-950/40 border border-orange-500/30 rounded-2xl px-5 py-4 max-w-xs w-full space-y-3">
-            <p className="text-orange-300 font-semibold text-sm">Clinical Plan Required</p>
-            <ul className="text-white/70 text-xs text-left space-y-1.5">
-              <li>✓ Trimester-specific meal protocols</li>
-              <li>✓ Pregnancy Coach (AI nutrition companion)</li>
-              <li>✓ Food safety — mercury, listeria, raw foods</li>
-              <li>✓ Symptom support: nausea, heartburn, fatigue</li>
-              <li>✓ Postpartum & breastfeeding nutrition</li>
+            <p className="text-orange-300 font-semibold text-base lg:text-sm">{t("pregnancyPage.clinicalRequired")}</p>
+            <ul hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="text-white text-sm lg:text-xs text-left space-y-1.5">
+              <li>✓ {t("pregnancyPage.paywallMealProtocols")}</li>
+              <li>✓ {t("pregnancyPage.paywallCoach")}</li>
+              <li>✓ {t("pregnancyPage.paywallFoodSafety")}</li>
+              <li>✓ {t("pregnancyPage.paywallSymptoms")}</li>
+              <li>✓ {t("pregnancyPage.paywallPostpartum")}</li>
             </ul>
           </div>
           <button
             onClick={() => setLocation("/pricing")}
-            className="bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-xl px-8 py-3 text-sm w-full max-w-xs"
+            className="bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-xl px-8 py-3 text-base lg:text-sm w-full max-w-xs"
           >
-            View Clinical Plan
+            {t("pregnancyPage.viewClinical")}
           </button>
         </div>
       </div>
@@ -473,7 +594,7 @@ function PregnancyPageContent() {
           <div className="flex items-center justify-between px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="text-base">🩷</span>
-              <span className="text-white font-semibold text-sm">My Perfect Pregnancy</span>
+              <span className="text-white font-semibold text-base lg:text-sm">{t("pregnancyPage.pageHeader")}</span>
             </div>
             <MedicalSourcesInfo asPillButton />
           </div>
@@ -487,17 +608,17 @@ function PregnancyPageContent() {
             className="flex items-center gap-1.5 text-orange-400 hover:text-orange-300 transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span className="text-sm font-medium"><BackNavigationLabel /></span>
+            <span className="text-base lg:text-sm font-medium"><BackNavigationLabel /></span>
           </button>
         )}
 
         {/* Hub Intro — matches Pairings Hub pattern */}
         <div className="text-center mb-2">
-          <h2 className="text-2xl font-bold text-white mb-2">Pregnancy Nutrition</h2>
-          <p className="text-sm text-white/70">Trimester-aware meal planning, food safety, and your personal pregnancy coach.</p>
+          <h2 className="text-2xl font-bold text-white mb-2">{t("pregnancyPage.nutritionTitle")}</h2>
+          <p hidden className="text-base lg:text-sm text-white">{t("pregnancyPage.hiddenSubtitle")}</p>
         </div>
         <div className="flex justify-end">
-          <HowThisWorksLink featureKey="pregnancy" labelKey="tutorialControl.howItWorks" />
+          <HowThisWorksLink featureKey="pregnancy" labelKey="tutorialControl.howItWorks" className="[&>span]:!block [&>span]:!text-white [&>span]:!text-sm lg:[&>span]:!text-xs" />
         </div>
 
         {/* Hero card */}
@@ -509,32 +630,32 @@ function PregnancyPageContent() {
           {stageInfo ? (
             <>
               {/* Protocol active indicator */}
-              <div className="flex items-center gap-1.5 mb-3">
+              <div hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="flex items-center gap-1.5 mb-3" style={!PREGNANCY_CUSTOMER_AVAILABLE ? { display: "none" } : undefined}>
                 <span className="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" />
-                <p className="text-green-300 text-xs font-semibold">Pregnancy Nutrition Protocol Active</p>
+                <p className="text-green-300 text-sm lg:text-xs font-semibold">{t("pregnancyPage.protocolActive")}</p>
               </div>
 
               {/* Week + trimester — primary status */}
               {pregnancyData?.weekOfPregnancy ? (
                 <p className="text-white font-bold text-3xl leading-none">
-                  Week {pregnancyData.weekOfPregnancy}
+                  {t("pregnancyPage.week", { week: pregnancyData.weekOfPregnancy })}
                   <span className="text-pink-300 font-medium text-base ml-3">
-                    {stageInfo.emoji} {stageInfo.label}
+                    {stageInfo.emoji} {localizedStage(pregnancyData?.stage ?? "", stageInfo.label)}
                   </span>
                 </p>
               ) : (
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">{stageInfo.emoji}</span>
-                  <p className="text-white font-bold text-xl">{stageInfo.label}</p>
+                  <p className="text-white font-bold text-xl">{localizedStage(pregnancyData?.stage ?? "", stageInfo.label)}</p>
                 </div>
               )}
 
               {/* Due date */}
               {pregnancyData?.dueDate && (
-                <p className="text-white/70 text-xs mt-1.5">
-                  Due Date:{" "}
-                  <span className="text-white/90">
-                    {new Date(pregnancyData.dueDate + "T12:00:00").toLocaleDateString("en-US", {
+                <p className="text-white text-sm lg:text-xs mt-1.5">
+                  {t("pregnancyPage.dueDate")}{" "}
+                  <span className="text-white">
+                    {new Date(pregnancyData.dueDate + "T12:00:00").toLocaleDateString(i18n.resolvedLanguage || i18n.language || "en", {
                       year: "numeric", month: "long", day: "numeric",
                     })}
                   </span>
@@ -543,11 +664,14 @@ function PregnancyPageContent() {
 
               {/* Next milestone */}
               {(() => {
-                const ps = derivePregnancyStatus(user);
+                const ps = derivePregnancyStatus(
+                  user,
+                  (key, count) => t(key, count === undefined ? {} : { count }),
+                );
                 if (!ps?.nextMilestone) return null;
                 return (
-                  <p className="text-pink-300 text-xs mt-1 font-medium">
-                    Next: {ps.nextMilestone}
+                  <p className="text-pink-300 text-sm lg:text-xs mt-1 font-medium">
+                    {t("pregnancyPage.next")} {ps.nextMilestone}
                   </p>
                 );
               })()}
@@ -555,11 +679,11 @@ function PregnancyPageContent() {
               {/* Active symptoms */}
               {pregnancyData?.symptoms && pregnancyData.symptoms.length > 0 && (
                 <div className="mt-3 pt-3 border-t border-white/10">
-                  <p className="text-white/70 text-xs mb-1.5">Symptoms being tracked:</p>
+                  <p className="text-white text-sm lg:text-xs mb-1.5">{t("pregnancyPage.trackedSymptoms")}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {pregnancyData.symptoms.map(s => (
-                      <span key={s} className="text-xs px-2 py-0.5 rounded-full bg-pink-900/40 border border-pink-500/30 text-pink-200">
-                        {s.replace(/_/g, " ")}
+                      <span key={s} className="text-sm lg:text-xs px-2 py-0.5 rounded-full bg-pink-900/40 border border-pink-500/30 text-pink-200">
+                        {localizedSymptom(s)}
                       </span>
                     ))}
                   </div>
@@ -570,31 +694,31 @@ function PregnancyPageContent() {
               <div className="flex gap-2 mt-4 pt-3 border-t border-white/10">
                 {PREGNANCY_COACH_VISIBLE && <button
                   onClick={() => setActiveTab("coach")}
-                  className="flex-1 py-2 rounded-xl text-xs font-semibold bg-pink-700/50 border border-pink-400/40 text-white active:scale-95 transition-all"
+                  className="flex-1 py-2 rounded-xl text-sm lg:text-xs font-semibold bg-pink-700/50 border border-pink-400/40 text-white active:scale-95 transition-all"
                 >
-                  🩷 Ask Coach
+                  {t("pregnancyPage.askCoach")}
                 </button>}
                 <button
                   onClick={() => setSetupOpen(true)}
-                  className="flex-1 py-2 rounded-xl text-xs font-semibold bg-white/8 border border-white/15 text-white/80 active:scale-95 transition-all"
+                  className="flex-1 py-2 rounded-xl text-sm lg:text-xs font-semibold bg-white/8 border border-white/15 text-white active:scale-95 transition-all"
                 >
-                  ✏️ Update Protocol
+                  {t("pregnancyPage.updateProtocol")}
                 </button>
               </div>
             </>
           ) : (
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-white font-bold text-lg">Set Up My Perfect Pregnancy</p>
-                <p className="text-white/60 text-xs mt-1 leading-relaxed">
-                  Tell us your stage and symptoms so every meal, food scan, and coach response understands your journey.
+                <p className="text-white font-bold text-lg">{t("pregnancyPage.setupTitle")}</p>
+                <p hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="text-white text-sm lg:text-xs mt-1 leading-relaxed">
+                  {t("pregnancyPage.setupDescription")}
                 </p>
               </div>
               <button
                 onClick={() => setSetupOpen(true)}
-                className="shrink-0 text-xs px-3 py-1.5 rounded-full bg-pink-600/40 border border-pink-400/40 text-pink-200 active:scale-95 transition-all"
+                className="shrink-0 text-sm lg:text-xs px-3 py-1.5 rounded-full bg-pink-600/40 border border-pink-400/40 text-pink-200 active:scale-95 transition-all"
               >
-                Set Up
+                {t("pregnancyPage.setupButton")}
               </button>
             </div>
           )}
@@ -610,11 +734,14 @@ function PregnancyPageContent() {
           >
             <div className="flex items-center gap-2 mb-2">
               <Leaf className="w-4 h-4 text-green-400" />
-              <p className="text-green-300 text-sm font-semibold">Current Nutrient Priorities</p>
+              <p className="text-green-300 text-base lg:text-sm font-semibold">{t("pregnancyPage.currentNutrients")}</p>
             </div>
             <ul className="space-y-1">
-              {stageInfo.nutrients.map((n, i) => (
-                <li key={i} className="text-white/90 text-xs flex items-start gap-1.5">
+              {localizedPregnancyNutrients(
+                pregnancyData!.stage,
+                stageInfo.nutrients,
+              ).map((n, i) => (
+                <li key={i} className="text-white text-sm lg:text-xs flex items-start gap-1.5">
                   <span className="text-green-400 mt-0.5">•</span> {n}
                 </li>
               ))}
@@ -630,13 +757,13 @@ function PregnancyPageContent() {
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all border ${
+              className={`flex-1 py-2 rounded-xl text-sm lg:text-xs font-semibold transition-all border ${
                 activeTab === tab
                   ? "bg-pink-700/50 border-pink-400/50 text-white"
-                  : "bg-white/5 border-white/10 text-white/60"
+                  : "bg-white/5 border-white/10 text-white"
               }`}
             >
-              {tab === "coach" ? "🩷 Ask Coach" : tab === "learn" ? "📖 Learn" : "🛡️ Food Safety"}
+              {t(tab === "coach" ? "pregnancyPage.askCoach" : tab === "learn" ? "pregnancyPage.learn" : "pregnancyPage.foodSafety")}
             </button>
           ))}
         </div>
@@ -657,9 +784,9 @@ function PregnancyPageContent() {
                   <button
                     onClick={startFresh}
                     disabled={loading}
-                    className="text-xs text-white/40 hover:text-white/60 transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
+                    className="text-sm lg:text-xs text-white hover:text-white transition-colors px-2 py-1 rounded-lg hover:bg-white/5"
                   >
-                    ↺ Start Fresh
+                    {t("pregnancyPage.startFresh")}
                   </button>
                 </div>
               )}
@@ -669,18 +796,18 @@ function PregnancyPageContent() {
                 <div className="rounded-xl bg-gradient-to-br from-pink-950/40 to-black border border-pink-500/20 p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <Baby className="w-5 h-5 text-pink-400" />
-                    <p className="text-pink-300 font-semibold text-sm">Pregnancy Coach</p>
+                    <p className="text-pink-300 font-semibold text-base lg:text-sm">{t("pregnancyPage.coachTitle")}</p>
                   </div>
-                  <p className="text-white/90 text-sm leading-relaxed mb-3">
-                    Hi! I&apos;m your pregnancy nutrition companion. Ask me anything about food safety, nutrients, symptoms, grocery shopping, or meal ideas.
+                  <p className="text-white text-base lg:text-sm leading-relaxed mb-3">
+                    {t("pregnancyPage.coachGreeting")}
                   </p>
-                  <p className="text-white/60 text-xs mb-2">Try asking:</p>
+                  <p className="text-white text-sm lg:text-xs mb-2">{t("pregnancyPage.tryAsking")}</p>
                   <div className="space-y-1.5">
                     {suggestions.map((q, i) => (
                       <button
                         key={i}
                         onClick={() => setInput(q)}
-                        className="w-full text-left text-xs px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white/70 active:bg-white/10 transition-all"
+                        className="w-full text-left text-sm lg:text-xs px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white active:bg-white/10 transition-all"
                       >
                         {q}
                       </button>
@@ -696,10 +823,10 @@ function PregnancyPageContent() {
                       <span className="mr-2 mt-1 text-base flex-shrink-0">🩷</span>
                     )}
                     <div
-                      className={`max-w-[85%] rounded-2xl px-3 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[85%] rounded-2xl px-3 py-2.5 text-base lg:text-sm leading-relaxed whitespace-pre-wrap ${
                         msg.role === "user"
                           ? "bg-orange-600/80 text-white rounded-br-sm"
-                          : "bg-white/10 text-white/90 rounded-bl-sm"
+                          : "bg-white/10 text-white rounded-bl-sm"
                       }`}
                     >
                       {msg.content}
@@ -711,9 +838,9 @@ function PregnancyPageContent() {
                         <button
                           key={ai}
                           onClick={() => handleBuildMeal(action.mealIdea)}
-                          className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-600/80 border border-orange-400/50 text-white text-xs font-semibold active:scale-95 transition-all text-left"
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-600/80 border border-orange-400/50 text-white text-sm lg:text-xs font-semibold active:scale-95 transition-all text-left"
                         >
-                          <span className="text-sm">🍳</span>
+                          <span className="text-base lg:text-sm">🍳</span>
                           <span>{action.label} →</span>
                         </button>
                       ))}
@@ -743,15 +870,15 @@ function PregnancyPageContent() {
                   value={input}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
-                  placeholder="Ask about food safety, nausea, nutrients…"
+                  placeholder={t("pregnancyPage.coachPlaceholder")}
                   rows={2}
-                  className="flex-1 bg-white/10 border border-white/20 rounded-xl px-3 py-2.5 text-white text-sm placeholder-white/30 focus:outline-none focus:border-pink-400/60 resize-none"
+                  className="flex-1 bg-white/10 border border-white/20 rounded-xl px-3 py-2.5 text-white text-base lg:text-sm placeholder-white/80 focus:outline-none focus:border-pink-400/60 resize-none"
                 />
                 <VoiceInputButton
                   value={input}
                   onChange={setInput}
                   disabled={loading}
-                  label="Use voice input for Pregnancy Coach"
+                  label={t("pregnancyPage.voiceInput")}
                   className="shrink-0"
                 />
                 <button
@@ -763,7 +890,7 @@ function PregnancyPageContent() {
                 </button>
               </div>
 
-              <p className="text-white/55 text-xs text-center leading-relaxed">
+              <p className="text-white text-sm lg:text-xs text-center leading-relaxed">
                 Pregnancy Coach provides nutrition education only — not medical advice. Always follow your OB/GYN or midwife&apos;s guidance.
               </p>
             </motion.div>
@@ -779,35 +906,50 @@ function PregnancyPageContent() {
               className="space-y-3"
             >
               {/* How the System Adapts — shown at the top of the Learn tab */}
-              <div className="rounded-xl bg-pink-950/40 border border-pink-500/20 p-4 space-y-3">
+              <div hidden className="rounded-xl bg-pink-950/40 border border-pink-500/20 p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-pink-300 flex-shrink-0" />
-                  <p className="text-pink-200 text-sm font-semibold">How the System Adapts to You</p>
+                  <p className="text-pink-200 text-base lg:text-sm font-semibold">{t("pregnancyPage.adaptsTitle")}</p>
                 </div>
-                <p className="text-white/80 text-xs leading-relaxed">
-                  My Perfect Pregnancy is not just a reference guide. When you activate it and set your stage, these rules run automatically across every meal generator — you don't set them per builder.
+                <p className="text-white text-sm lg:text-xs leading-relaxed">
+                  {localizedPregnancyMessage(
+                      "pregnancy.adaptation.overview",
+                      pregnancyProtectedEnglish["pregnancy.adaptation.overview"],
+                    )}
                 </p>
                 <div className="space-y-2.5">
                   <div>
-                    <p className="text-white/90 text-xs font-semibold mb-1">🛡️ Food safety — enforced everywhere</p>
-                    <p className="text-white/70 text-xs leading-relaxed">Raw fish, mercury-heavy fish, deli meats, unpasteurized cheeses, and alcohol are blocked in every builder simultaneously — Create a Dish, Grocery Coach, Restaurant Guide, Fridge Rescue, Meal Board, and more.</p>
+                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.adaptsFoodSafety")}</p>
+                    <p className="text-white text-sm lg:text-xs leading-relaxed">{localizedPregnancyMessage(
+                      "pregnancy.adaptation.foodSafety",
+                      pregnancyProtectedEnglish["pregnancy.adaptation.foodSafety"],
+                    )}</p>
                   </div>
                   <div>
-                    <p className="text-white/90 text-xs font-semibold mb-1">🌿 Nutrients — shift with your stage</p>
-                    <p className="text-white/70 text-xs leading-relaxed">The app prioritizes what your body needs right now. First trimester: folate and iron. Second: protein and calcium. Third: DHA and choline. Postpartum and breastfeeding have their own separate protocols.</p>
+                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.adaptsNutrients")}</p>
+                    <p className="text-white text-sm lg:text-xs leading-relaxed">{localizedPregnancyMessage(
+                      "pregnancy.adaptation.nutrients",
+                      pregnancyProtectedEnglish["pregnancy.adaptation.nutrients"],
+                    )}</p>
                   </div>
                   <div>
-                    <p className="text-white/90 text-xs font-semibold mb-1">💛 Symptoms — adapt in real time</p>
-                    <p className="text-white/70 text-xs leading-relaxed">The symptoms you set above change what the AI builds for you. Nausea: ginger, B6, bland foods, cool options. Heartburn: no acidic or fried ingredients. Swelling: low sodium, more potassium. Fatigue: iron-rich, complex carbs.</p>
+                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.adaptsSymptoms")}</p>
+                    <p className="text-white text-sm lg:text-xs leading-relaxed">{localizedPregnancyMessage(
+                      "pregnancy.adaptation.symptoms",
+                      pregnancyProtectedEnglish["pregnancy.adaptation.symptoms"],
+                    )}</p>
                   </div>
                   <div>
-                    <p className="text-white/90 text-xs font-semibold mb-1">📋 Stacks with your other protocols</p>
-                    <p className="text-white/70 text-xs leading-relaxed">If you also have Thyroid Support, Cardiac Support, or any other condition active, both protocols run at once. The strictest rule from either always wins.</p>
+                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.adaptsProtocols")}</p>
+                    <p className="text-white text-sm lg:text-xs leading-relaxed">{localizedPregnancyMessage(
+                      "pregnancy.adaptation.protocols",
+                      pregnancyProtectedEnglish["pregnancy.adaptation.protocols"],
+                    )}</p>
                   </div>
                 </div>
               </div>
 
-              <p className="text-white/60 text-xs px-1 pt-1">Nutrition reference by stage</p>
+              <p className="text-white text-sm lg:text-xs px-1 pt-1">{t("pregnancyPage.stageReference")}</p>
 
               {Object.entries(STAGE_DATA).map(([stageKey, data]) => {
                 const isExpanded = expandedSection === stageKey;
@@ -828,29 +970,40 @@ function PregnancyPageContent() {
                       <div className="flex items-center gap-2">
                         <span className="text-lg">{data.emoji}</span>
                         <div>
-                          <p className={`text-sm font-semibold ${isCurrentStage ? "text-pink-200" : "text-white"}`}>
-                            {data.label}
-                            {isCurrentStage && <span className="ml-2 text-xs text-pink-400/80">← You are here</span>}
+                          <p className={`text-base lg:text-sm font-semibold ${isCurrentStage ? "text-pink-200" : "text-white"}`}>
+                            {localizedStage(stageKey, data.label)}
+                            {isCurrentStage && <span className="ml-2 text-sm lg:text-xs text-pink-400">{t("pregnancyPage.youAreHere")}</span>}
                           </p>
-                          <p className="text-white/50 text-xs">{data.focus}</p>
+                          <p className="text-white text-sm lg:text-xs">{localizedPregnancyMessage(
+                            `pregnancy.stage.${stageKey as Stage}.focus`,
+                            data.focus,
+                          )}</p>
                         </div>
                       </div>
                       {isExpanded
-                        ? <ChevronUp className="w-4 h-4 text-white/40 flex-shrink-0" />
-                        : <ChevronDown className="w-4 h-4 text-white/40 flex-shrink-0" />
+                        ? <ChevronUp className="w-4 h-4 text-white flex-shrink-0" />
+                        : <ChevronDown className="w-4 h-4 text-white flex-shrink-0" />
                       }
                     </button>
                     {isExpanded && (
                       <div className="px-3 pb-3 space-y-3 border-t border-white/10 pt-3">
                         <div>
-                          <p className="text-orange-300/80 text-xs font-semibold mb-1">📊 Calorie Guidance</p>
-                          <p className="text-white/70 text-xs">{data.calorieNote}</p>
+                          <p className="text-orange-300 text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.calorieGuidance")}</p>
+                          <p className="text-white text-sm lg:text-xs">
+                            {localizedPregnancyMessage(
+                              `pregnancy.stage.${stageKey as Stage}.calorieNote`,
+                              data.calorieNote,
+                            )}
+                          </p>
                         </div>
                         <div>
-                          <p className="text-green-300/80 text-xs font-semibold mb-1.5">🌿 Priority Nutrients</p>
+                          <p className="text-green-300 text-sm lg:text-xs font-semibold mb-1.5">{t("pregnancyPage.priorityNutrients")}</p>
                           <ul className="space-y-1">
-                            {data.nutrients.map((n, i) => (
-                              <li key={i} className="text-white/70 text-xs flex items-start gap-1.5">
+                            {localizedPregnancyNutrients(
+                              stageKey as Stage,
+                              data.nutrients,
+                            ).map((n, i) => (
+                              <li key={i} className="text-white text-sm lg:text-xs flex items-start gap-1.5">
                                 <span className="text-green-400 mt-0.5 flex-shrink-0">•</span> {n}
                               </li>
                             ))}
@@ -858,12 +1011,18 @@ function PregnancyPageContent() {
                         </div>
                         {data.symptoms.length > 0 && (
                           <div>
-                            <p className="text-yellow-300/80 text-xs font-semibold mb-1.5">💛 Common Symptoms &amp; Support</p>
+                            <p className="text-yellow-300 text-sm lg:text-xs font-semibold mb-1.5">{t("pregnancyPage.symptomSupport")}</p>
                             <ul className="space-y-2">
                               {data.symptoms.map((s, i) => (
-                                <li key={i} className="text-xs">
-                                  <span className="text-white/80 font-medium">{s.symptom}:</span>{" "}
-                                  <span className="text-white/60">{s.support}</span>
+                                <li key={i} className="text-sm lg:text-xs">
+                                  <span className="text-white font-medium">{localizedSymptom(s.symptom)}:</span>{" "}
+                                  <span className="text-white">
+                                    {localizedPregnancySymptomSupport(
+                                      stageKey as Stage,
+                                      s.symptom,
+                                      s.support,
+                                    )}
+                                  </span>
                                 </li>
                               ))}
                             </ul>
@@ -890,84 +1049,144 @@ function PregnancyPageContent() {
               <div className="rounded-xl bg-red-950/30 border border-red-500/30 p-3">
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldCheck className="w-4 h-4 text-red-400" />
-                  <p className="text-red-300 text-sm font-semibold">Always Avoid During Pregnancy</p>
+                  <p className="text-red-300 text-base lg:text-sm font-semibold">{t("pregnancyPage.alwaysAvoid")}</p>
                 </div>
                 <ul className="space-y-1.5">
-                  {[
-                    "Alcohol — zero tolerance (no safe amount)",
-                    "Raw fish, sushi, sashimi, raw shellfish",
-                    "Raw or soft-boiled eggs",
-                    "Deli meats / cold cuts (unless heated to 165°F)",
-                    "Refrigerated smoked salmon / lox",
-                    "Unpasteurized dairy and soft cheeses (brie, camembert, queso fresco, gorgonzola)",
-                    "Raw sprouts (listeria risk)",
-                    "High-mercury fish: shark, swordfish, king mackerel, tilefish, bigeye tuna",
-                  ].map((item, i) => (
-                    <li key={i} className="text-white/85 text-xs flex items-start gap-2">
-                      <span className="text-red-400 flex-shrink-0 mt-0.5">✗</span> {item}
+                  {([
+                    "pregnancy.alwaysAvoid.alcohol",
+                    "pregnancy.alwaysAvoid.rawFish",
+                    "pregnancy.alwaysAvoid.rawEggs",
+                    "pregnancy.alwaysAvoid.deliMeats",
+                    "pregnancy.alwaysAvoid.smokedSeafood",
+                    "pregnancy.alwaysAvoid.unpasteurizedDairy",
+                    "pregnancy.alwaysAvoid.rawSprouts",
+                    "pregnancy.alwaysAvoid.highMercuryFish",
+                  ] as const).map((item, i) => (
+                    <li
+                      key={i}
+                      hidden={
+                        item === "pregnancy.alwaysAvoid.smokedSeafood" ||
+                        item === "pregnancy.alwaysAvoid.highMercuryFish"
+                      }
+                      className="text-white text-sm lg:text-xs gap-2"
+                      style={{ display: (
+                        item === "pregnancy.alwaysAvoid.smokedSeafood" ||
+                        item === "pregnancy.alwaysAvoid.highMercuryFish"
+                      ) ? "none" : "flex" }}
+                    >
+                      <span className="text-red-400 flex-shrink-0 mt-0.5">✗</span>{" "}
+                      {localizedPregnancyMessage(
+                        item,
+                        pregnancyProtectedEnglish[item],
+                      )}
                     </li>
                   ))}
                 </ul>
-                <p className="text-white/60 text-xs mt-2">Source: FDA, CDC, EPA, ACOG</p>
+                <p className="text-white text-sm lg:text-xs mt-2">{t("pregnancyPage.sourceAll")}</p>
               </div>
 
               {/* Mercury tiers */}
               <div className="rounded-xl bg-white/5 border border-white/10 p-3">
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldCheck className="w-4 h-4 text-blue-400" />
-                  <p className="text-blue-300 text-sm font-semibold">Fish &amp; Mercury Guide</p>
+                  <p className="text-blue-300 text-base lg:text-sm font-semibold">{t("pregnancyPage.mercuryGuide")}</p>
                 </div>
                 <div className="space-y-3">
                   <div>
-                    <p className="text-green-300 text-xs font-semibold mb-1">✓ Preferred (2–3 servings/week safe)</p>
-                    <p className="text-white/80 text-xs">{MERCURY_PREFERRED.join(" · ")}</p>
+                    <p className="text-green-300 text-sm lg:text-xs font-semibold mb-1">{localizedPregnancyMessage(
+                      "pregnancy.mercury.preferredHeading",
+                      pregnancyProtectedEnglish["pregnancy.mercury.preferredHeading"],
+                    )}</p>
+                    <p className="text-white text-sm lg:text-xs">{localizedPregnancyMessage(
+                      "pregnancy.mercury.preferredFish",
+                      MERCURY_PREFERRED.join(" · "),
+                    )}</p>
                   </div>
                   <div>
-                    <p className="text-yellow-300 text-xs font-semibold mb-1">⚠ Limit (max 6 oz/week)</p>
-                    <p className="text-white/80 text-xs">{MERCURY_LIMIT.join(" · ")}</p>
+                    <p className="text-yellow-300 text-sm lg:text-xs font-semibold mb-1">{localizedPregnancyMessage(
+                      "pregnancy.mercury.limitHeading",
+                      pregnancyProtectedEnglish["pregnancy.mercury.limitHeading"],
+                    )}</p>
+                    <p className="text-white text-sm lg:text-xs">{localizedPregnancyMessage(
+                      "pregnancy.mercury.limitFish",
+                      MERCURY_LIMIT.join(" · "),
+                    )}</p>
                   </div>
                   <div>
-                    <p className="text-red-300 text-xs font-semibold mb-1">✗ Avoid entirely</p>
-                    <p className="text-white/80 text-xs">{MERCURY_AVOID.join(" · ")}</p>
+                    <p className="text-red-300 text-sm lg:text-xs font-semibold mb-1">{localizedPregnancyMessage(
+                      "pregnancy.mercury.avoidHeading",
+                      pregnancyProtectedEnglish["pregnancy.mercury.avoidHeading"],
+                    )}</p>
+                    <p className="text-white text-sm lg:text-xs">{localizedPregnancyMessage(
+                      "pregnancy.mercury.avoidFish",
+                      MERCURY_AVOID.join(" · "),
+                    )}</p>
                   </div>
                 </div>
-                <p className="text-white/60 text-xs mt-2">Source: FDA/EPA</p>
+                <p className="text-white text-sm lg:text-xs mt-2">{t("pregnancyPage.sourceMercury")}</p>
               </div>
 
               {/* Listeria guide */}
               <div className="rounded-xl bg-amber-950/20 border border-amber-500/20 p-3">
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldCheck className="w-4 h-4 text-amber-400" />
-                  <p className="text-amber-300 text-sm font-semibold">Listeria Risk Foods</p>
+                  <p className="text-amber-300 text-base lg:text-sm font-semibold">{t("pregnancyPage.listeriaGuide")}</p>
                 </div>
                 <ul className="space-y-1.5">
                   {[
-                    "Deli meats — heat to 165°F (steaming hot) before eating",
-                    "Refrigerated pâtés and meat spreads",
-                    "Soft cheeses made with unpasteurized milk",
-                    "Refrigerated smoked seafood",
-                    "Raw sprouts (alfalfa, bean, clover, radish)",
-                    "Unpasteurized milk and juice",
+                    localizedPregnancyMessage(
+                      "pregnancy.listeria.deliMeats",
+                      pregnancyProtectedEnglish["pregnancy.listeria.deliMeats"],
+                    ),
+                    localizedPregnancyMessage(
+                      "pregnancy.listeria.pates",
+                      pregnancyProtectedEnglish["pregnancy.listeria.pates"],
+                    ),
+                    localizedPregnancyMessage(
+                      "pregnancy.listeria.softCheeses",
+                      pregnancyProtectedEnglish["pregnancy.listeria.softCheeses"],
+                    ),
+                    localizedPregnancyMessage(
+                      "pregnancy.listeria.smokedSeafood",
+                      pregnancyProtectedEnglish["pregnancy.listeria.smokedSeafood"],
+                    ),
+                    localizedPregnancyMessage(
+                      "pregnancy.listeria.rawSprouts",
+                      pregnancyProtectedEnglish["pregnancy.listeria.rawSprouts"],
+                    ),
+                    localizedPregnancyMessage(
+                      "pregnancy.listeria.milkJuice",
+                      pregnancyProtectedEnglish["pregnancy.listeria.milkJuice"],
+                    ),
                   ].map((item, i) => (
-                    <li key={i} className="text-white/85 text-xs flex items-start gap-2">
+                    <li key={i} className="text-white text-sm lg:text-xs flex items-start gap-2">
                       <span className="text-amber-400 flex-shrink-0 mt-0.5">⚠</span> {item}
                     </li>
                   ))}
                 </ul>
-                <p className="text-white/60 text-xs mt-2">Source: CDC, FDA</p>
+                <p className="text-white text-sm lg:text-xs mt-2">{t("pregnancyPage.sourceListeria")}</p>
               </div>
 
               {/* Safe cheeses */}
               <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-                <p className="text-green-300 text-xs font-semibold mb-1.5">✓ Safe Cheeses (Pasteurized)</p>
-                <p className="text-white/80 text-xs">
-                  Cheddar, mozzarella, Swiss, Parmesan, Colby, American, pasteurized ricotta, pasteurized cottage cheese, cream cheese, hard cheeses in general.
+                <p className="text-green-300 text-sm lg:text-xs font-semibold mb-1.5">{localizedPregnancyMessage(
+                      "pregnancy.safeCheesesHeading",
+                      pregnancyProtectedEnglish["pregnancy.safeCheesesHeading"],
+                    )}</p>
+                <p className="text-white text-sm lg:text-xs">
+                  {localizedPregnancyMessage(
+                      "pregnancy.safeCheeses",
+                      pregnancyProtectedEnglish["pregnancy.safeCheeses"],
+                    )}
                 </p>
               </div>
 
               <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <p className="text-white/75 text-xs leading-relaxed">
-                  Food safety guidance is based on FDA, CDC, EPA, and ACOG guidelines. When in doubt about a specific food, consult your OB/GYN or midwife.
+                <p className="text-white text-sm lg:text-xs leading-relaxed">
+                  {localizedPregnancyMessage(
+                      "pregnancy.foodSafetyDisclaimer",
+                      pregnancyProtectedEnglish["pregnancy.foodSafetyDisclaimer"],
+                    )}
                 </p>
               </div>
             </motion.div>

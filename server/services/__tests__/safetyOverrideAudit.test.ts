@@ -7,15 +7,20 @@
  *  2. Has correlation_id set to the value passed in SafetyOptions.
  *  3. The returned SafetyAssessment also carries the correlationId field.
  *
- * Requires a live DATABASE_URL.
- * Run: npx tsx server/services/__tests__/safetyOverrideAudit.test.ts
+ * Requires a verified temporary isolated PostgreSQL database.
+ * Run: node scripts/test-allergy-audit-isolated.mjs
  *
  * All inserted rows (user + audit log) are removed on exit.
  */
 
+jest.mock("../../bootstrap/developmentStartupMaintenance", () => ({
+  startupMaintenanceEnabled: () => false,
+}));
+
+import "../../tests/allergyIsolation.setup";
 import bcrypt from "bcryptjs";
 import { randomUUID, randomBytes } from "crypto";
-import { db } from "../../db";
+import { db, pool } from "../../db";
 import { users, safetyOverrideAuditLogs } from "../../../shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 import { verifyPinAndIssueOverrideToken, _resetTokenStoreForTesting } from "../safetyPinService";
@@ -28,7 +33,6 @@ let passed = 0;
 let failed = 0;
 const failMessages: string[] = [];
 let testUserId: string | null = null;
-const cleanupAuditIds: string[] = [];
 
 function assert(condition: boolean, label: string) {
   if (condition) {
@@ -49,22 +53,16 @@ function section(title: string) {
 }
 
 async function cleanup() {
-  try {
-    if (cleanupAuditIds.length > 0) {
-      for (const id of cleanupAuditIds) {
-        await db
-          .delete(safetyOverrideAuditLogs)
-          .where(eq(safetyOverrideAuditLogs.id, id));
-      }
-      console.log(`\n🧹 Cleaned up ${cleanupAuditIds.length} audit log row(s)`);
-    }
-    if (testUserId) {
-      await db.delete(users).where(eq(users.id, testUserId));
-      console.log(`🧹 Cleaned up test user ${testUserId}`);
-    }
-  } catch (err) {
-    console.error("⚠️  Cleanup failed:", err);
-  }
+  if (!testUserId) return;
+
+  await db.delete(safetyOverrideAuditLogs)
+    .where(eq(safetyOverrideAuditLogs.userId, testUserId));
+
+  await db.delete(users)
+    .where(eq(users.id, testUserId));
+
+  console.log("Cleaned up isolated test user and audit records.");
+  testUserId = null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -151,16 +149,14 @@ async function testAuditRowWrittenWithCorrelationId() {
     .select()
     .from(safetyOverrideAuditLogs)
     .where(eq(safetyOverrideAuditLogs.userId, testUserId))
-    .orderBy(desc(safetyOverrideAuditLogs.createdAt))
-    .limit(1);
+    .orderBy(desc(safetyOverrideAuditLogs.createdAt));
+
 
   assert(rows.length === 1, "Exactly one audit row was written to safety_override_audit_logs");
 
   if (rows.length > 0) {
     const row = rows[0];
 
-    // Track for cleanup
-    cleanupAuditIds.push(row.id);
 
     assert(
       row.correlationId === TEST_CORRELATION_ID,
@@ -316,30 +312,24 @@ async function testServerRestartTokenLoss() {
     "No audit row is written when the override token was lost on server restart"
   );
 }
-async function main() {
-  console.log("🔒 Safety Override Audit Row — Integration Tests");
-  console.log(`   DB: ${process.env.DATABASE_URL ? "configured" : "⚠️ DATABASE_URL missing"}\n`);
+describe("Safety override audit lifecycle — isolated real DB", () => {
+  afterAll(async () => {
+    await pool.end();
+  });
 
-  try {
-    await testAuditRowWrittenWithCorrelationId();
-    await testAuditRowNotWrittenOnInvalidToken();
-    await testServerRestartTokenLoss();
-  } finally {
-    await cleanup();
-  }
+  it("audits valid overrides and blocks invalid or lost tokens", async () => {
+    try {
+      await testAuditRowWrittenWithCorrelationId();
+      expect(testUserId).not.toBeNull();
 
-  console.log(`\n${"═".repeat(60)}`);
-  console.log(`Results: ${passed} passed, ${failed} failed`);
-  if (failMessages.length > 0) {
-    console.log("\nFailures:");
-    failMessages.forEach((m) => console.log(m));
-  }
-  console.log("═".repeat(60));
+      await testAuditRowNotWrittenOnInvalidToken();
+      await testServerRestartTokenLoss();
 
-  process.exit(failed > 0 ? 1 : 0);
-}
-
-main().catch((err) => {
-  console.error("Unhandled error:", err);
-  cleanup().finally(() => process.exit(1));
+      expect(failMessages).toEqual([]);
+      expect(failed).toBe(0);
+      expect(passed).toBe(17);
+    } finally {
+      await cleanup();
+    }
+  }, 60000);
 });

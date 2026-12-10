@@ -1,7 +1,7 @@
 /** @jest-environment node */
 // Pure module: no database, application bootstrap, account or paid provider.
 import {
-  getLanguageInstruction, requestLanguageContext, resolveRequestLanguagePreference,
+  getLanguageInstruction, getRestaurantLanguageInstruction, requestLanguageContext, resolveRequestLanguagePreference,
 } from "../utils/languageInstruction";
 
 function inLanguage<T>(header: string | string[] | undefined, operation: () => T): T {
@@ -61,4 +61,19 @@ test("only Spanish is activated; unfinished definitions remain inactive without 
     inLanguage("es", () => expect(getLanguageInstruction(language)).toBe(""));
     inLanguage(language, () => expect(getLanguageInstruction("auto")).toBe(""));
   }
+});
+
+
+test.each([
+  ["es", "en", "Spanish"],
+  ["en", "es", "English"],
+  ["auto", "es-MX", "Spanish"],
+  ["auto", "en", "English"],
+  ["fr", "es", "English"],
+])("restaurant language resolves saved %s and device %s to %s", (saved, device, language) => {
+  const prompt = inLanguage(device, () => getRestaurantLanguageInstruction(saved));
+  expect(prompt).toContain(`customer-facing narrative in ${language}`);
+  expect(prompt).toContain("exact provider item IDs");
+  expect(prompt).toContain("structured cuisine identifiers");
+  expect(prompt).toContain("Never weaken allergy protections");
 });

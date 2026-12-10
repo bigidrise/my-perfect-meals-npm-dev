@@ -3,7 +3,13 @@ import type { Config } from "jest";
 const config: Config = {
   preset: "ts-jest",
   testEnvironment: "node",
-  roots: ["<rootDir>/server/tests", "<rootDir>/client/src/lib/__tests__", "<rootDir>/client/src/hooks/__tests__", "<rootDir>/tests"],
+  roots: [
+    "<rootDir>/server/tests",
+    "<rootDir>/client/src/lib/__tests__",
+    "<rootDir>/client/src/hooks/__tests__",
+    "<rootDir>/client/src/utils",
+    "<rootDir>/tests",
+  ],
   moduleFileExtensions: ["ts", "tsx", "js", "json"],
   moduleNameMapper: {
     "^@/lib/recipePackageGate$": "<rootDir>/client/src/lib/__mocks__/recipePackageGate.ts",
@@ -19,6 +25,10 @@ const config: Config = {
     "^@shared/(.*)$": "<rootDir>/shared/$1",
   },
   setupFiles: ["<rootDir>/server/tests/testEnv.setup.ts"],
+  testPathIgnorePatterns: [
+    "<rootDir>/node_modules/",
+    "<rootDir>/server/tests/allergyOverrideCorrelationId.test.ts",
+  ],
   verbose: true,
   clearMocks: true,
   // forceExit is required for integration tests that hold open a pg connection

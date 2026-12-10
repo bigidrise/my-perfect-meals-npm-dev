@@ -64,6 +64,13 @@ const SPANISH_CUISINE_LABELS: Record<string, string> = {
   "buffet": "bufé",
 };
 
+/** Display translation only; never changes culinary intent. */
+export function getSpanishCuisineDisplay(value: string): string {
+  return Object.prototype.hasOwnProperty.call(SPANISH_CUISINE_LABELS, value)
+    ? SPANISH_CUISINE_LABELS[value]
+    : value;
+}
+
 export function localizedRestaurantCuisineNote(
   context: Omit<RestaurantCuisineContext, "note">,
   language: string,
@@ -74,10 +81,7 @@ export function localizedRestaurantCuisineNote(
 
   const { saved, explicit, observed } = context;
 
-  const label = (value: string) =>
-    Object.prototype.hasOwnProperty.call(SPANISH_CUISINE_LABELS, value)
-      ? SPANISH_CUISINE_LABELS[value]
-      : value;
+  const label = getSpanishCuisineDisplay;
 
   if (explicit && observed && explicit !== observed) {
     return `Solicitaste cocina ${label(explicit)}, pero este restaurante está clasificado como ${label(observed)}. No podemos confirmar que haya platos que coincidan con tu solicitud. Elige otro restaurante o cambia el tipo de cocina para esta solicitud. Tu perfil no se ha modificado.`;
