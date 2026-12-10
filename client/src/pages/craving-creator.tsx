@@ -595,14 +595,17 @@ export default function CravingCreator() {
     setIsPlatingMeal(true);
     try {
       const meal = await conceptMenu.choose<MealData>(conceptId);
+      const completedMeal = { ...meal, servings: meal.servings ?? servings };
       setMealOptions([]);
-      setGeneratedMeals([{ ...meal, servings: meal.servings ?? servings }]);
+      setGeneratedMeals([completedMeal]);
       setSelectedConceptId(conceptId);
       addRecentMeal(meal.name);
       saveCravingCache({
         generatedMeal: meal, craving: cravingInput, servings,
         mealType: "snacks", generatedAtISO: new Date().toISOString(),
       });
+      // Show validated card immediately — hydrate image asynchronously in parallel
+      hydrateImages([completedMeal], { initialGeneration: true });
     } catch (error: any) {
       toast({ title: "Couldn't complete this idea", description: error?.message || "Please try again.", variant: "destructive" });
     } finally {

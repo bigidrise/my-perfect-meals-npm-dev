@@ -667,6 +667,8 @@ export default function CreateDishPage() {
       setGeneratedMeals([]);
       addRecentMeal(meal.name);
       saveDishCache({ generatedMeal: meal, servings, generatedAtISO: new Date().toISOString() });
+      // Show validated card immediately — hydrate image asynchronously in parallel
+      hydrateOptionImages([meal], { initialGeneration: true });
     } catch (error: any) {
       toast({ title: t("Couldn't complete this idea"), description: error?.message || t("Please try again."), variant: "destructive" });
     } finally {

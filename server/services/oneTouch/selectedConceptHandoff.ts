@@ -17,7 +17,6 @@ import { buildAllergenAdaptPromptBlock, getRequestedDishExemptTerms } from "../a
 import { validateMealForDiet } from "../guardrails";
 import { validateDiabeticMeal } from "../guardrails/validators/diabeticValidator";
 import { scaleIngredientQuantity } from "../servingScaling";
-import { generateMealImageUnified, normalizeMealTypeToSourceType } from "../mealImageGenerator";
 import type { GLP1GlobalContext } from "../glp1/resolveGLP1GlobalContext";
 import type { DiabetesGenerationAttempt } from "../diabetesGenerationSnapshot";
 import type { DishAdaptationDirective } from "../dishAdaptation/types";
@@ -153,6 +152,7 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
     cuisine ?? undefined, targets, undefined, directive, false,
     undefined, undefined, input.overriddenDietaryIdentities,
     concept.title, undefined, undefined, diabetesAttempt,
+    undefined, { singleOption: true, preloadedEnvelope: envelope },
   );
   const matches = (meal: UnifiedMeal): boolean => {
     const identity = validateDishIdentity(concept.title, meal, identityDirective);
@@ -334,13 +334,8 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
       }).outcome !== "pass") {
     return { ok: false, code: "final_validation_rejected" };
   }
-  try {
-    meal.imageUrl = await generateMealImageUnified(
-      selected.name, ingredients.map((ingredient) => ingredient.name),
-      normalizeMealTypeToSourceType(concept.occasion),
-    );
-  } catch {
-    // A missing image does not change the validated food.
-  }
+  // Return the validated meal card immediately without blocking on synchronous
+  // image generation; the client hydrates the image asynchronously in parallel
+  // (matching manual Create a Dish). Preserve any already-present imageUrl.
   return { ok: true, meal };
 }

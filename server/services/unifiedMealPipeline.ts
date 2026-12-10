@@ -2259,7 +2259,13 @@ export async function generateCravingMealOptions(
   diabetesAttempt?: DiabetesGenerationAttempt,
   /** Craving-only request authority, retained for every attempt and refill. */
   cravingSelection?: CravingSelection,
+  /** Optional focused-completion controls used by single-concept Menu handoffs. */
+  varietyOptions?: {
+    singleOption?: boolean;
+    preloadedEnvelope?: UserProtocolEnvelope;
+  },
 ): Promise<UnifiedMeal[]> {
+  const singleOption = varietyOptions?.singleOption === true;
   const validMealType = normalizeMealType(mealType);
   const cleanClassificationInput = resolveVarietyClassificationInput(
     cravingInput,
@@ -2371,7 +2377,7 @@ export async function generateCravingMealOptions(
     //   • procedural — preparation, equipment, and forbidden-instruction rules.
     // Both are injected into every generation attempt so Recipe Maker is
     // governed by the same complete Nutrition Life Plan as all other builders.
-    const envelope = await loadGenerationProtocolEnvelope(userId, diabetesAttempt);
+    const envelope = varietyOptions?.preloadedEnvelope ?? await loadGenerationProtocolEnvelope(userId, diabetesAttempt);
     varietyLanguageInstruction = getLanguageInstruction(envelope.preferredLanguage);
     try {
         const effectiveEnvelope = overriddenDietaryIdentities?.length
@@ -2603,6 +2609,9 @@ export async function generateCravingMealOptions(
       ? (await import("./createDish/dishContract")).buildCreateDishContractPrompt(createDishContract) + '\n\n'
       : '';
     const selectionBlock = cravingSelection ? buildCravingSelectionPrompt(cravingSelection) + '\n\n' : '';
+    const singleOptionBlock = singleOption
+      ? "\n\n[SINGLE RECIPE MODE — OVERRIDE COUNT]\nReturn EXACTLY 1 complete recipe object inside the \"options\" array (options.length === 1), NOT 3 options. Put all detail into that single selected dish."
+      : "";
     if (refillSignal?.aborted) throw new Error("Create a Dish refill time budget exceeded");
     const response = await openai.chat.completions.create({
       // fastMode (Try 3 More / skipImages path): use gpt-4o-mini — it's ~3x
@@ -2610,9 +2619,9 @@ export async function generateCravingMealOptions(
       // image-scan already anchored the dish concept, so full gpt-4o quality
       // isn't needed for subsequent swipes.
       model: fastMode ? "gpt-4o-mini" : "gpt-4o",
-      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + preparationCorrection }],
-      temperature: stricterMode ? 0.6 : 0.85,
-      max_tokens: fastMode ? 1500 : 2500,
+      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + preparationCorrection + singleOptionBlock }],
+      temperature: stricterMode ? 0.6 : singleOption ? 0.55 : 0.85,
+      max_tokens: singleOption ? 1300 : fastMode ? 1500 : 2500,
       response_format: { type: "json_object" },
     }, refillSignal ? { signal: refillSignal } : undefined);
     const content = response.choices[0]?.message?.content;
@@ -2687,12 +2696,14 @@ export async function generateCravingMealOptions(
   }
 
   // Server-side validation — check category, dish family, diet for each option
-  const valid = rawOptions.slice(0, 3).filter(opt =>
+  const optionLimit = singleOption ? 1 : 3;
+  const minValidOptions = singleOption ? 1 : 2;
+  const valid = rawOptions.slice(0, optionLimit).filter(opt =>
     validateVarietyOption(opt, category, dishFamily, dietRestrictions)
   );
 
   // If majority fail validation, regenerate once with stricter, targeted prompt
-  if (valid.length < 2) {
+  if (valid.length < minValidOptions) {
     const previousRawOptions = rawOptions;
     console.warn(`[VARIETY ENGINE] Only ${valid.length}/3 options passed validation — regenerating with strict prompt`);
 

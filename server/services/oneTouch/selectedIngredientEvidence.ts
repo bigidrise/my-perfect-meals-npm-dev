@@ -46,6 +46,10 @@ function ingredientWords(value: string): string[] {
     .replace(/\bsichuan peppercorn\b/g, "szechuan peppercorn")
     .replace(/\bbeef top sirloin\b/g, "beef sirloin")
     .replace(/\b(?:top sirloin beef|sirloin beef)\b/g, "beef sirloin")
+    .replace(/\b(?:crushed\s+)?(?:red\s+pepper|red\s+chili|red\s+chile|chile)\s+flake\b/g, "chili flake")
+    .replace(/\bgreen\s+onion\b/g, "scallion")
+    .replace(/\bgarbanzo\s+bean\b/g, "chickpea")
+    .replace(/\bsweet\s+bell\s+pepper\b/g, "bell pepper")
     .split(" ").filter(Boolean);
 }
 

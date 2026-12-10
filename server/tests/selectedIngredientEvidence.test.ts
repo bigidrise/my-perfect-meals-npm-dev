@@ -97,4 +97,15 @@ describe("selected Menu ingredient evidence", () => {
     expect(missingSelectedIngredientPositions(["butter"], ["dairy-free butter"])).toEqual([0]);
     expect(missingSelectedIngredientPositions(["onions"], ["gluten-free onion-free sauce"])).toEqual([0]);
   });
+
+  it("matches reviewed culinary equivalents without triggering unnecessary identity repairs", () => {
+    expect(missingSelectedIngredientPositions(
+      ["chili flakes", "scallions", "chickpeas", "bell peppers"],
+      ["crushed red pepper flakes", "chopped green onions", "garbanzo beans", "diced sweet bell pepper"],
+    )).toEqual([]);
+    expect(missingSelectedIngredientPositions(
+      ["red pepper flakes"],
+      ["chili flakes"],
+    )).toEqual([]);
+  });
 });

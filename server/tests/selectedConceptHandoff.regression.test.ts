@@ -100,6 +100,12 @@ describe("selected Creator Menu concept handoff", () => {
       }), "menu-selected-concept",
         expect.objectContaining({ safetyMode: "STRICT", ignoredDietaryRestrictions: [] }));
       expect(generate.mock.calls[0][0]).toContain("No shellfish ingredients or derivatives.");
+      expect(generate.mock.calls[0][20]).toEqual(expect.objectContaining({
+        singleOption: true,
+        preloadedEnvelope: expect.objectContaining({ allergies: ["shellfish"] }),
+      }));
+      const { generateMealImageUnified } = require("../services/mealImageGenerator");
+      expect(generateMealImageUnified).not.toHaveBeenCalled();
       expect(result.ok).toBe(true);
       expect(result).toMatchObject({ meal: {
         ingredients: expect.arrayContaining([{ name: "cauliflower", quantity: "0.5", unit: "cup" }]),
