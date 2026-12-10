@@ -16,7 +16,7 @@ jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "synt
 jest.mock("@/lib/auth", () => ({ getAuthHeaders: () => ({}), isNativePlatform: () => false }));
 jest.mock("@/lib/resolveApiBase", () => ({ apiUrl: (path: string) => path }));
 jest.mock("@/lib/apiRequest", () => ({ apiRequest: jest.fn() }));
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "en", language: "en" } }) }));
 jest.mock("@/components/ui/sheet", () => {
   const React = require("react");
   const Container = ({ children }: any) => React.createElement("div", null, children);
@@ -138,7 +138,7 @@ describe("Pregnancy setup refreshes the same subject's Life Plan", () => {
     const before = [baselineCalls, dynamicCalls];
     fireEvent.click(screen.getByText("pregnancySupport.stage.trimester3.label"));
     fireEvent.click(screen.getByText("pregnancySupport.saveButton"));
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Synthetic save failure"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("pregnancyPage.setupSaveError"));
     expect(screen.getByTestId("summary").textContent).toBe("Second Trimester");
     expect([baselineCalls, dynamicCalls]).toEqual(before);
     expect(saved).not.toHaveBeenCalled();

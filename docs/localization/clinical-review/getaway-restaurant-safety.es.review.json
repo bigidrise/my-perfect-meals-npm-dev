@@ -738,7 +738,7 @@
     {
       "key": "thyroid.hardBlock",
       "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
-      "sourceText": "Hard block: ${label}",
+      "sourceText": "Hard block: {{label}}",
       "proposedTranslation": "Restricción obligatoria: {{label}}",
       "category": "general_clinical",
       "founderWordingStatus": "pending",
@@ -775,7 +775,7 @@
     {
       "key": "thyroid.pseudoscience",
       "file": "server/services/guardrails/validators/thyroidSupportValidator.ts",
-      "sourceText": "Pseudoscientific claim detected: ${label}",
+      "sourceText": "Pseudoscientific claim detected: {{label}}",
       "proposedTranslation": "Se detectó una afirmación pseudocientífica: {{label}}",
       "category": "general_clinical",
       "founderWordingStatus": "pending",

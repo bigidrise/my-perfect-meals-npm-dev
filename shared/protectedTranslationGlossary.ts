@@ -99,6 +99,52 @@ export const PROTECTED_TRANSLATION_GLOSSARY: Readonly<
     },
     description: "Glucose clinical term must be preserved.",
   },
+
+  listeria: {
+    id: "listeria",
+    sourcePattern: /\blisteria\b/i,
+    allowedTranslations: {
+      es: [/\blisteria\b/i],
+    },
+    description: "Listeria food-safety terminology must be preserved.",
+    explicitOnly: true,
+  },
+  salmonella: {
+    id: "salmonella",
+    sourcePattern: /\bsalmonella\b/i,
+    allowedTranslations: {
+      es: [/\bsalmonella\b/i],
+    },
+    description: "Salmonella food-safety terminology must be preserved.",
+    explicitOnly: true,
+  },
+  pasteurized_unpasteurized: {
+    id: "pasteurized_unpasteurized",
+    sourcePattern: /\b(?:unpasteurized|pasteurized)\b/i,
+    allowedTranslations: {
+      es: [/\bpasteurizad[oa]s?\b/i],
+    },
+    description: "Pasteurization terminology must be preserved; polarity requires separate verification.",
+    explicitOnly: true,
+  },
+  mercury: {
+    id: "mercury",
+    sourcePattern: /\bmercury\b/i,
+    allowedTranslations: {
+      es: [/\bmercurio\b/i],
+    },
+    description: "Mercury food-safety terminology must be preserved.",
+    explicitOnly: true,
+  },
+  iu: {
+    id: "iu",
+    sourcePattern: /\bIU\b/,
+    allowedTranslations: {
+      es: [/\bUI\b/, /\bIU\b/],
+    },
+    description: "International units must retain their meaning and numerical quantity.",
+    explicitOnly: true,
+  },
 };
 
 export type ProtectedGlossaryTermId = keyof typeof PROTECTED_TRANSLATION_GLOSSARY;

@@ -1,5 +1,10 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
-import { PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
+import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
+import {
+  pregnancyProtectedEnglish,
+  pregnancyProtectedResolver,
+} from "@shared/pregnancyProtectedMessages";
 import { PREGNANCY_PAGE_VISIBLE, PREGNANCY_COACH_VISIBLE } from "@shared/familyFeatureVisibility";
 import ComingSoonPresentation from "@/components/coming-soon/ComingSoonPresentation";
 import { developmentComingSoonEnabled } from "@/lib/developmentComingSoon";
@@ -132,13 +137,18 @@ const MERCURY_AVOID = ["Shark", "Swordfish", "King mackerel", "Tilefish", "Bigey
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function MyPerfectPregnancyPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localizedPauseMessage = resolveGetawayLocalizedMessage(
+    i18n.resolvedLanguage || i18n.language || "en",
+    { key: "getaway.pregnancyPause" },
+    PREGNANCY_PAUSE_MESSAGE,
+  );
   if (!PREGNANCY_PAGE_VISIBLE && developmentComingSoonEnabled) {
     return (
       <ComingSoonPresentation
         title={t("pregnancyPage.comingSoonTitle")}
-        description={PREGNANCY_PAUSE_MESSAGE}
-        headerLabel="My Perfect Pregnancy"
+        description={localizedPauseMessage}
+        headerLabel={t("pregnancyPage.pageHeader")}
         backHref="/lifestyle"
         backLabel={t("pregnancyPage.backToLifestyle")}
         testId="pregnancy-coming-soon"
@@ -156,13 +166,13 @@ export default function MyPerfectPregnancyPage() {
           aria-label={t("pregnancyPage.pageHeader")}
           className="border-b border-pink-500/20 bg-black/80 px-4 py-3"
         >
-          <span className="text-base lg:text-sm font-semibold">My Perfect Pregnancy</span>
+          <span className="text-base lg:text-sm font-semibold">{t("pregnancyPage.pageHeader")}</span>
           <span className="ml-2 text-sm lg:text-xs text-pink-300">{t("pregnancyPage.comingSoon")}</span>
         </div>
       </MobileHeaderGuard>
       <div className="mx-auto max-w-xl p-6">
         <h1 className="text-2xl font-semibold">{t("pregnancyPage.comingSoonTitle")}</h1>
-        <p className="mt-4">{PREGNANCY_PAUSE_MESSAGE}</p>
+        <p className="mt-4">{localizedPauseMessage}</p>
         <Link className="mt-6 inline-block underline" href="/lifestyle"><BackNavigationLabel label={t("pregnancyPage.backToLifestyle")} /></Link>
       </div>
     </section>
@@ -404,25 +414,57 @@ function PregnancyPageContent() {
         ]);
       } else {
         console.error("[PregnancyCoach] Unexpected response shape:", data);
-        setMessages(prev => [...prev, { role: "assistant", content: "I couldn't generate a response. Please try again." }]);
+        setMessages(prev => [...prev, { role: "assistant", content: t("pregnancyPage.coachEmptyResponse") }]);
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        let errorMsg = "I had trouble responding. Please try again.";
-        if (err.status === 401) {
-          errorMsg = "You need to be signed in to use the Pregnancy Coach.";
-        } else if (err.status === 403) {
-          errorMsg = "Pregnancy Coach requires a pregnancy-enabled plan. Check your subscription settings.";
-        } else if (err.status === 500) {
-          errorMsg = "The Pregnancy Coach had a server error. Please try again in a moment.";
+        let responseCode: string | undefined;
+
+        try {
+          const body = JSON.parse(err.body);
+          if (typeof body?.code === "string") {
+            responseCode = body.code;
+          }
+        } catch {
+          // Non-JSON errors use localized status fallbacks.
+        }
+
+        let errorMsg = t("pregnancyPage.coachResponseError");
+
+        if (
+          err.status === 403 &&
+          responseCode === "pregnancy_coming_soon"
+        ) {
+          errorMsg = resolveGetawayLocalizedMessage(
+            i18n.resolvedLanguage || i18n.language || "en",
+            { key: "getaway.pregnancyPause" },
+            PREGNANCY_PAUSE_MESSAGE
+          );
+        } else if (err.status === 401) {
+          errorMsg = t("pregnancyPage.coachSignInRequired");
+        } else if (
+          err.status === 403 &&
+          responseCode === "CLINICAL_REQUIRED"
+        ) {
+          errorMsg = t("pregnancyPage.coachPlanRequired");
+        } else if (err.status === 422) {
+          errorMsg = pregnancyProtectedResolver.resolve(
+            i18n.resolvedLanguage || i18n.language || "en",
+            { key: "pregnancy.status.wholeFoodRejected" },
+            pregnancyProtectedEnglish["pregnancy.status.wholeFoodRejected"]
+          );
+        } else if (err.status === 0) {
+          errorMsg = t("pregnancyPage.coachNetworkError");
+        } else if (err.status >= 500) {
+          errorMsg = t("pregnancyPage.coachServerError");
         } else {
-          errorMsg = `Something went wrong (${err.status}). Please try again.`;
+          errorMsg = t("pregnancyPage.coachStatusError", { status: err.status });
         }
         console.error("[PregnancyCoach] HTTP error:", err.status);
         setMessages(prev => [...prev, { role: "assistant", content: errorMsg }]);
       } else {
         console.error("[PregnancyCoach] Network error:", err);
-        setMessages(prev => [...prev, { role: "assistant", content: "I had trouble connecting. Please check your internet and try again." }]);
+        setMessages(prev => [...prev, { role: "assistant", content: t("pregnancyPage.coachNetworkError") }]);
       }
     } finally {
       setLoading(false);
@@ -436,12 +478,12 @@ function PregnancyPageContent() {
   const stageInfo = pregnancyData ? STAGE_DATA[pregnancyData.stage] : null;
 
   const SUGGESTED_QUESTIONS: Record<Stage, string[]> = {
-    "trying-to-conceive": ["What foods boost fertility?", "How much folate do I need?", "What should I avoid before conceiving?"],
-    "trimester-1": ["What helps with nausea?", "Is salmon safe right now?", "What foods have the most folate?"],
-    "trimester-2": ["How do I get enough calcium?", "What fish is safe to eat?", "How much protein do I need?"],
-    "trimester-3": ["What foods are high in DHA?", "How do I reduce swelling?", "What should I eat before delivery?"],
-    "breastfeeding": ["Do I need more calories?", "Is coffee safe while breastfeeding?", "What helps milk production?"],
-    "postpartum": ["Why do I need fiber postpartum?", "What foods help with skin recovery?", "Why should I avoid keto postpartum?"],
+    "trying-to-conceive": [t("pregnancyPage.question_ttc1"), t("pregnancyPage.question_ttc2"), t("pregnancyPage.question_ttc3")],
+    "trimester-1": [t("pregnancyPage.question_t1q1"), t("pregnancyPage.question_t1q2"), t("pregnancyPage.question_t1q3")],
+    "trimester-2": [t("pregnancyPage.question_t2q1"), t("pregnancyPage.question_t2q2"), t("pregnancyPage.question_t2q3")],
+    "trimester-3": [t("pregnancyPage.question_t3q1"), t("pregnancyPage.question_t3q2"), t("pregnancyPage.question_t3q3")],
+    "breastfeeding": [t("pregnancyPage.question_bf1"), t("pregnancyPage.question_bf2"), t("pregnancyPage.question_bf3")],
+    "postpartum": [t("pregnancyPage.question_pp1"), t("pregnancyPage.question_pp2"), t("pregnancyPage.question_pp3")],
   };
 
   const suggestions = pregnancyData ? SUGGESTED_QUESTIONS[pregnancyData.stage] : SUGGESTED_QUESTIONS["trimester-2"];
@@ -456,7 +498,7 @@ function PregnancyPageContent() {
             </button>
             <div className="flex items-center gap-2">
               <span className="text-base">🩷</span>
-              <span className="text-white font-semibold text-base lg:text-sm">My Perfect Pregnancy</span>
+              <span className="text-white font-semibold text-base lg:text-sm">{t("pregnancyPage.pageHeader")}</span>
             </div>
             <div className="w-8" />
           </div>
@@ -467,18 +509,18 @@ function PregnancyPageContent() {
           </div>
           <div className="space-y-2">
             <h2 className="text-2xl font-bold text-white">My Perfect Pregnancy™</h2>
-            <p className="text-white text-base lg:text-sm max-w-xs leading-relaxed">
-              Trimester-aware nutrition, Pregnancy Coach, food safety guidance, and pregnancy-support meal generation.
+            <p hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="text-white text-base lg:text-sm max-w-xs leading-relaxed">
+              {t("pregnancyPage.paywallDescription")}
             </p>
           </div>
           <div className="bg-orange-950/40 border border-orange-500/30 rounded-2xl px-5 py-4 max-w-xs w-full space-y-3">
             <p className="text-orange-300 font-semibold text-base lg:text-sm">{t("pregnancyPage.clinicalRequired")}</p>
-            <ul className="text-white text-sm lg:text-xs text-left space-y-1.5">
-              <li>✓ Trimester-specific meal protocols</li>
-              <li>✓ Pregnancy Coach (AI nutrition companion)</li>
-              <li>✓ Food safety — mercury, listeria, raw foods</li>
-              <li>✓ Symptom support: nausea, heartburn, fatigue</li>
-              <li>✓ Postpartum & breastfeeding nutrition</li>
+            <ul hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="text-white text-sm lg:text-xs text-left space-y-1.5">
+              <li>✓ {t("pregnancyPage.paywallMealProtocols")}</li>
+              <li>✓ {t("pregnancyPage.paywallCoach")}</li>
+              <li>✓ {t("pregnancyPage.paywallFoodSafety")}</li>
+              <li>✓ {t("pregnancyPage.paywallSymptoms")}</li>
+              <li>✓ {t("pregnancyPage.paywallPostpartum")}</li>
             </ul>
           </div>
           <button
@@ -509,7 +551,7 @@ function PregnancyPageContent() {
           <div className="flex items-center justify-between px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="text-base">🩷</span>
-              <span className="text-white font-semibold text-base lg:text-sm">My Perfect Pregnancy</span>
+              <span className="text-white font-semibold text-base lg:text-sm">{t("pregnancyPage.pageHeader")}</span>
             </div>
             <MedicalSourcesInfo asPillButton />
           </div>
@@ -530,7 +572,7 @@ function PregnancyPageContent() {
         {/* Hub Intro — matches Pairings Hub pattern */}
         <div className="text-center mb-2">
           <h2 className="text-2xl font-bold text-white mb-2">{t("pregnancyPage.nutritionTitle")}</h2>
-          <p hidden className="text-base lg:text-sm text-white">Trimester-aware meal planning, food safety, and your personal pregnancy coach.</p>
+          <p hidden className="text-base lg:text-sm text-white">{t("pregnancyPage.hiddenSubtitle")}</p>
         </div>
         <div className="flex justify-end">
           <HowThisWorksLink featureKey="pregnancy" labelKey="tutorialControl.howItWorks" className="[&>span]:!block [&>span]:!text-white [&>span]:!text-sm lg:[&>span]:!text-xs" />
@@ -545,9 +587,9 @@ function PregnancyPageContent() {
           {stageInfo ? (
             <>
               {/* Protocol active indicator */}
-              <div className="flex items-center gap-1.5 mb-3">
+              <div hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="flex items-center gap-1.5 mb-3" style={!PREGNANCY_CUSTOMER_AVAILABLE ? { display: "none" } : undefined}>
                 <span className="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" />
-                <p className="text-green-300 text-sm lg:text-xs font-semibold">Pregnancy Nutrition Protocol Active</p>
+                <p className="text-green-300 text-sm lg:text-xs font-semibold">{t("pregnancyPage.protocolActive")}</p>
               </div>
 
               {/* Week + trimester — primary status */}
@@ -625,8 +667,8 @@ function PregnancyPageContent() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-white font-bold text-lg">{t("pregnancyPage.setupTitle")}</p>
-                <p className="text-white text-sm lg:text-xs mt-1 leading-relaxed">
-                  Tell us your stage and symptoms so every meal, food scan, and coach response understands your journey.
+                <p hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="text-white text-sm lg:text-xs mt-1 leading-relaxed">
+                  {t("pregnancyPage.setupDescription")}
                 </p>
               </div>
               <button
@@ -711,7 +753,7 @@ function PregnancyPageContent() {
                     <p className="text-pink-300 font-semibold text-base lg:text-sm">{t("pregnancyPage.coachTitle")}</p>
                   </div>
                   <p className="text-white text-base lg:text-sm leading-relaxed mb-3">
-                    Hi! I&apos;m your pregnancy nutrition companion. Ask me anything about food safety, nutrients, symptoms, grocery shopping, or meal ideas.
+                    {t("pregnancyPage.coachGreeting")}
                   </p>
                   <p className="text-white text-sm lg:text-xs mb-2">{t("pregnancyPage.tryAsking")}</p>
                   <div className="space-y-1.5">
@@ -821,26 +863,26 @@ function PregnancyPageContent() {
               <div hidden className="rounded-xl bg-pink-950/40 border border-pink-500/20 p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-pink-300 flex-shrink-0" />
-                  <p className="text-pink-200 text-base lg:text-sm font-semibold">How the System Adapts to You</p>
+                  <p className="text-pink-200 text-base lg:text-sm font-semibold">{t("pregnancyPage.adaptsTitle")}</p>
                 </div>
                 <p className="text-white text-sm lg:text-xs leading-relaxed">
                   My Perfect Pregnancy is not just a reference guide. When you activate it and set your stage, these rules run automatically across every meal generator — you don't set them per builder.
                 </p>
                 <div className="space-y-2.5">
                   <div>
-                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">🛡️ Food safety — enforced everywhere</p>
+                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.adaptsFoodSafety")}</p>
                     <p className="text-white text-sm lg:text-xs leading-relaxed">Raw fish, mercury-heavy fish, deli meats, unpasteurized cheeses, and alcohol are blocked in every builder simultaneously — Create a Dish, Grocery Coach, Restaurant Guide, Fridge Rescue, Meal Board, and more.</p>
                   </div>
                   <div>
-                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">🌿 Nutrients — shift with your stage</p>
+                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.adaptsNutrients")}</p>
                     <p className="text-white text-sm lg:text-xs leading-relaxed">The app prioritizes what your body needs right now. First trimester: folate and iron. Second: protein and calcium. Third: DHA and choline. Postpartum and breastfeeding have their own separate protocols.</p>
                   </div>
                   <div>
-                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">💛 Symptoms — adapt in real time</p>
+                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.adaptsSymptoms")}</p>
                     <p className="text-white text-sm lg:text-xs leading-relaxed">The symptoms you set above change what the AI builds for you. Nausea: ginger, B6, bland foods, cool options. Heartburn: no acidic or fried ingredients. Swelling: low sodium, more potassium. Fatigue: iron-rich, complex carbs.</p>
                   </div>
                   <div>
-                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">📋 Stacks with your other protocols</p>
+                    <p className="text-white text-sm lg:text-xs font-semibold mb-1">{t("pregnancyPage.adaptsProtocols")}</p>
                     <p className="text-white text-sm lg:text-xs leading-relaxed">If you also have Thyroid Support, Cardiac Support, or any other condition active, both protocols run at once. The strictest rule from either always wins.</p>
                   </div>
                 </div>
@@ -901,7 +943,7 @@ function PregnancyPageContent() {
                             <ul className="space-y-2">
                               {data.symptoms.map((s, i) => (
                                 <li key={i} className="text-sm lg:text-xs">
-                                  <span className="text-white font-medium">{s.symptom}:</span>{" "}
+                                  <span className="text-white font-medium">{localizedSymptom(s.symptom)}:</span>{" "}
                                   <span className="text-white">{s.support}</span>
                                 </li>
                               ))}

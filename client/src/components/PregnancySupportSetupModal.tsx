@@ -1,4 +1,9 @@
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
+import {
+  pregnancyProtectedEnglish,
+  pregnancyProtectedResolver,
+} from "@shared/pregnancyProtectedMessages";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -51,7 +56,12 @@ const SYMPTOM_OPTIONS: { labelKey: string; value: Symptom; emoji: string }[] = [
 ];
 
 export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: PregnancySupportSetupModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localizedPauseMessage = resolveGetawayLocalizedMessage(
+    i18n.resolvedLanguage || i18n.language || "en",
+    { key: "getaway.pregnancyPause" },
+    PREGNANCY_PAUSE_MESSAGE,
+  );
   const [stage, setStage] = useState<Stage | null>(null);
   const [trackingMode, setTrackingMode] = useState<"due-date" | "manual">("manual");
   const [dueDate, setDueDate] = useState("");
@@ -67,9 +77,52 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
     setSymptoms(prev => prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]);
   }
 
+  function resolveSetupError(
+    err: unknown,
+    fallback: string
+  ): string {
+    if (!PREGNANCY_CUSTOMER_AVAILABLE) {
+      return localizedPauseMessage;
+    }
+
+    if (!(err instanceof Error)) {
+      return fallback;
+    }
+
+    const details = err as Error & {
+      status?: number;
+      code?: string | null;
+      serverMessage?: string | null;
+    };
+
+    if (
+      details.status === 403 &&
+      details.code === "pregnancy_coming_soon"
+    ) {
+      return localizedPauseMessage;
+    }
+
+    if (
+      details.status === 403 &&
+      details.serverMessage === "physician_locked"
+    ) {
+      return pregnancyProtectedResolver.resolve(
+        i18n.resolvedLanguage || i18n.language || "en",
+        { key: "pregnancy.physicianLocked" },
+        pregnancyProtectedEnglish["pregnancy.physicianLocked"]
+      );
+    }
+
+    if (details.status === 401) {
+      return t("pregnancyPage.coachSignInRequired");
+    }
+
+    return fallback;
+  }
+
   async function handleSave() {
     if (!PREGNANCY_CUSTOMER_AVAILABLE) {
-      setError(PREGNANCY_PAUSE_MESSAGE);
+      setError(localizedPauseMessage);
       return;
     }
     if (!stage) return;
@@ -97,7 +150,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
       }, 1200);
     } catch (err) {
       console.error("[PregnancySetup] save failed:", err);
-      setError(err instanceof Error ? err.message : "Could not save pregnancy support. Please try again.");
+      setError(resolveSetupError(err, t("pregnancyPage.setupSaveError")));
     } finally {
       setSaving(false);
     }
@@ -105,7 +158,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
 
   async function handleDeactivate() {
     if (!PREGNANCY_CUSTOMER_AVAILABLE) {
-      setError(PREGNANCY_PAUSE_MESSAGE);
+      setError(localizedPauseMessage);
       return;
     }
     setDeactivating(true);
@@ -118,7 +171,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
       setTimeout(() => onOpenChange(false), 400);
     } catch (err) {
       console.error("[PregnancySetup] deactivate failed:", err);
-      setError(err instanceof Error ? err.message : "Could not turn off pregnancy support. Please try again.");
+      setError(resolveSetupError(err, t("pregnancyPage.setupDeactivateError")));
     } finally {
       setDeactivating(false);
     }
@@ -134,15 +187,15 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
           <SheetTitle className="text-white text-xl flex items-center gap-2">
             🩷 {t("pregnancySupport.title")}
           </SheetTitle>
-          <p className="text-white text-sm lg:text-xs leading-relaxed mt-1">
-            {PREGNANCY_CUSTOMER_AVAILABLE ? t("pregnancySupport.intro") : PREGNANCY_PAUSE_MESSAGE}
+          <p hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="text-white text-sm lg:text-xs leading-relaxed mt-1">
+            {t("pregnancySupport.intro")}
           </p>
         </SheetHeader>
 
         <div className="py-5 space-y-6">
-          {error && (
+          {(error || !PREGNANCY_CUSTOMER_AVAILABLE) && (
             <p role="alert" className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-base lg:text-sm text-red-200">
-              {error}
+              {!PREGNANCY_CUSTOMER_AVAILABLE ? localizedPauseMessage : error}
             </p>
           )}
           {/* Stage selection */}
