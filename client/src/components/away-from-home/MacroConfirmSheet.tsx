@@ -204,7 +204,19 @@ export default function MacroConfirmSheet({
           }),
         }
       );
+      const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(t("awayFromHomeMacroConfirm.planAddFailed", { status: res.status }));
+      const { invalidateBoardCacheForWeek } = await import("@/lib/boardStorage");
+      invalidateBoardCacheForWeek(result.weekStartISO);
+      window.dispatchEvent(new CustomEvent("mpm:board-slot-added", {
+        detail: {
+          weekStartISO: result.weekStartISO,
+          dateISO: result.dateISO,
+          slot: result.slot,
+          updatedDay: result.updatedDay,
+          boardNamespace: result.boardNamespace,
+        },
+      }));
       onSuccess?.("planned");
       onClose();
     } catch (e: any) {

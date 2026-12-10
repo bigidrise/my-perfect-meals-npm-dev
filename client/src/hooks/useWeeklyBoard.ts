@@ -117,6 +117,7 @@ function loadWeeklyBoard({
         const url = apiUrl(buildWeekUrl(weekStartISO, namespace, householdProfileId));
         const res = await fetchWithRetry(url, { 
           credentials: "include",
+          cache: "no-store",
           headers: { ...getAuthHeaders(), ...getAppleReviewHeaders(userId) },
         });
         
@@ -150,6 +151,7 @@ function loadWeeklyBoard({
       const url = apiUrl(`/api/pro/weekly-board/${proClientId}?week=${encodeURIComponent(weekStartISO)}${btPart}`);
       const res = await fetchWithRetry(url, {
         credentials: "include",
+        cache: "no-store",
         headers: { ...getAuthHeaders() },
       });
 

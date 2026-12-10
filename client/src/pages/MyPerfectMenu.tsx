@@ -680,6 +680,8 @@ export default function MyPerfectMenu() {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw responseError(response, result, t("The meal couldn't be added to your plan."));
+    const { invalidateBoardCacheForWeek } = await import("@/lib/boardStorage");
+    invalidateBoardCacheForWeek(result.weekStartISO);
     window.dispatchEvent(new CustomEvent("mpm:board-slot-added", {
       detail: {
         weekStartISO: result.weekStartISO,

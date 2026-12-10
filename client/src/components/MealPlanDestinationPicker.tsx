@@ -110,7 +110,7 @@ export function MealPlanDestinationPicker({
       }
       const response = await fetch(
         apiUrl(`/api/weekly-board?${params.toString()}`),
-        { credentials: "include", headers: getAuthHeaders() },
+        { credentials: "include", cache: "no-store", headers: getAuthHeaders() },
       );
       if (!response.ok) throw new Error("We couldn't check your current meal plan.");
       const payload = await response.json();
@@ -129,6 +129,7 @@ export function MealPlanDestinationPicker({
 
   useEffect(() => {
     if (!open) return;
+    cache.current = {};
     setSelectedDate(todayISO);
     setSelectedSlot(null);
     setConfirming(false);

@@ -4,6 +4,7 @@ import { CalendarPlus, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
+import { invalidateBoardCacheForWeek } from "@/lib/boardStorage";
 import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
 import { useFreeLock } from "@/hooks/useFreeLock";
 import { UpgradeLockModal } from "@/components/upgrade/UpgradeLockModal";
@@ -76,12 +77,14 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Failed to add meal");
 
+      invalidateBoardCacheForWeek(result.weekStartISO);
       window.dispatchEvent(new CustomEvent("mpm:board-slot-added", {
         detail: {
           weekStartISO: result.weekStartISO,
           dateISO: result.dateISO,
           slot: result.slot,
           updatedDay: result.updatedDay,
+          boardNamespace: result.boardNamespace,
         },
       }));
       window.dispatchEvent(new CustomEvent("show-toast", {
