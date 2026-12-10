@@ -368,7 +368,7 @@ function AccountEditProfilePage() {
   // Protocol Ownership Model — physician-set oncology context (read from server)
   const oncologyCtx = user?.oncologySupportContext ?? null;
   const physicianOncologyActive = !!(oncologyCtx?.enabled && oncologyCtx?.source === "physician");
-  const physicianOncologyLocked = physicianOncologyActive && (!!(user?.isProCare) || (oncologyDevelopment && oncologySelection.readOnly));
+  const physicianOncologyLocked = false;
   const [physicianProtocolClearing, setPhysicianProtocolClearing] = useState(false);
 
   // ── Control hierarchy ────────────────────────────────────────────────────

@@ -454,3 +454,64 @@ describe("clinical destination namespace authority", () => {
     ]);
   });
 });
+
+describe("board nutrition round-trip integrity", () => {
+  it.each([1, 2, 4, 6])(
+    "preserves nutrition and recipe metadata for %i servings after retrieval",
+    async recipeServings => {
+      auth.user = { id: "owner-a" };
+      const app = await buildApp();
+      const meal = {
+        ...payload.meal,
+        id: "33333333-3333-4333-8333-333333333333",
+        servings: 1,
+        recipeServings,
+        nutritionBasis: "per-serving",
+        consumedServings: 1,
+        nutrition: {
+          calories: 400,
+          protein: 35,
+          carbs: 20,
+          fat: 20,
+          starchyCarbs: 0,
+          fibrousCarbs: 20,
+        },
+        ingredients: [{
+          name: "Chicken",
+          quantity: recipeServings * 150,
+          unit: "g",
+          notes: "Cook thoroughly",
+        }],
+      };
+
+      const added = await request(app)
+        .post("/api/weekly-board/add-meal")
+        .send({ ...payload, meal, bt: "generalNutrition" });
+
+      expect(added.status).toBe(200);
+
+      const retrieved = await request(app)
+        .get("/api/weekly-board")
+        .query({ week: "2026-02-16", bt: "generalNutrition" });
+
+      expect(retrieved.status).toBe(200);
+      const restored = retrieved.body.week.days[payload.dateISO].dinner[0];
+
+      expect(restored).toMatchObject({
+        servings: 1,
+        recipeServings,
+        nutritionBasis: "per-serving",
+        consumedServings: 1,
+        savedMealId: meal.id,
+        nutrition: meal.nutrition,
+      });
+
+      expect(restored.ingredients[0]).toMatchObject({
+        item: "Chicken",
+        amount: String(recipeServings * 150),
+        unit: "g",
+        notes: "Cook thoroughly",
+      });
+    }
+  );
+});

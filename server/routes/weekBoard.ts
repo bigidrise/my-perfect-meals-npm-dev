@@ -262,9 +262,23 @@ function normalizeBoard(raw: any): any {
     return arr.map((m: any, idx: number) => ({
       id: String(m?.id ?? `m-${idx}`),
       title: String(m?.title ?? 'Untitled'),
-      servings: Number(m?.servings ?? 1),
+      servings: m?.servings === undefined ? undefined : m.servings,
+      recipeServings: m?.recipeServings,
+      recipeYield: m?.recipeYield,
+      shoppingRecipeYield: m?.shoppingRecipeYield,
+      servingCount: m?.servingCount,
+      totalSlices: m?.totalSlices,
+      nutritionBasis: m?.nutritionBasis,
+      consumedServings: m?.consumedServings,
+      servingSize: m?.servingSize,
+      shoppingQuantityBasis: m?.shoppingQuantityBasis,
+      sourceType: m?.sourceType,
+      groceryCoachNutritionHandoff: m?.groceryCoachNutritionHandoff,
+      carbohydrateReview: m?.carbohydrateReview,
+      savedMealId: UUID_RE.test(String(m?.savedMealId ?? "")) ? String(m.savedMealId) : undefined,
       ingredients: Array.isArray(m?.ingredients) ? m.ingredients.map((i: any) => ({
-        item: String(i?.item ?? i?.name ?? ''),
+        ...(i && typeof i === 'object' ? i : {}),
+        item: String(typeof i === 'string' ? i : i?.item ?? i?.name ?? ''),
         amount: String(i?.amount ?? i?.quantity ?? ''),
         unit: String(i?.unit ?? ''),
       })) : [],
@@ -274,10 +288,18 @@ function normalizeBoard(raw: any): any {
           ? m.instructions.map((s: any) => String(s)) 
           : [],
       nutrition: {
-        calories: Number(m?.nutrition?.calories ?? m?.calories ?? 0),
-        protein: Number(m?.nutrition?.protein ?? m?.protein ?? 0),
-        carbs: Number(m?.nutrition?.carbs ?? m?.carbs ?? 0),
-        fat: Number(m?.nutrition?.fat ?? m?.fat ?? 0),
+        ...(m?.nutrition ?? m?.macros ?? {}),
+        ...Object.fromEntries(
+          ["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"].map(key => {
+            const nutrition = m?.nutrition ?? m?.macros ?? {};
+            const raw = Object.prototype.hasOwnProperty.call(nutrition, key)
+              ? nutrition[key] : m?.[key];
+            const value = typeof raw === "number" ||
+              (typeof raw === "string" && raw.trim() !== "")
+              ? Number(raw) : NaN;
+            return [key, Number.isFinite(value) && value >= 0 ? value : null];
+          })
+        ),
       },
       badges: Array.isArray(m?.badges) ? m.badges.map(String) : undefined,
       technique: m?.technique ? String(m.technique) : undefined,

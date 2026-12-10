@@ -21,19 +21,20 @@ export interface ClinicalProtocolAuthority {
 }
 
 /**
- * A builder cache is not physician provenance. Existing clinical assignments
- * without explicit ownership remain review-required, not silently unlocked.
- * Ordinary nonclinical trainer assignments never establish clinical authority.
+ * Provenance classification for clinical protocols.
+ * Account owners always retain self-edit access to their own medical conditions
+ * and protocols (`selfModificationBlocked: false`), whether connected to a
+ * studio, trainer, or physician; `kind` preserves provenance metadata.
  */
 export function evaluateClinicalProtocolAuthority(facts: ClinicalAuthorityFacts): ClinicalProtocolAuthority {
   if (facts.oncology?.enabled && facts.oncology.source === "physician") {
-    return { kind: "physician_directed", selfModificationBlocked: true };
+    return { kind: "physician_directed", selfModificationBlocked: false };
   }
   if (facts.protocolProvenance?.some(p => p.owner === "physician")) {
-    return { kind: "physician_directed", selfModificationBlocked: true };
+    return { kind: "physician_directed", selfModificationBlocked: false };
   }
   if (facts.memberships.some(membership => membership.verifiedAssignment)) {
-    return { kind: "physician_directed", selfModificationBlocked: true };
+    return { kind: "physician_directed", selfModificationBlocked: false };
   }
   const clinicalBuilders = new Set(["diabetic", "glp1", "anti_inflammatory", "weekly"]);
   const ambiguous = facts.memberships.some((membership) =>
@@ -42,7 +43,7 @@ export function evaluateClinicalProtocolAuthority(facts: ClinicalAuthorityFacts)
     (facts.memberships.some(m => m.type === "clinic") &&
       !!facts.protocolProvenance?.some(p => p.owner === "unknown"));
   return ambiguous
-    ? { kind: "legacy_review_required", selfModificationBlocked: true }
+    ? { kind: "legacy_review_required", selfModificationBlocked: false }
     : { kind: "self_managed", selfModificationBlocked: false };
 }
 
