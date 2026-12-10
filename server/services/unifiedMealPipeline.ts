@@ -2609,6 +2609,10 @@ export async function generateCravingMealOptions(
       ? (await import("./createDish/dishContract")).buildCreateDishContractPrompt(createDishContract) + '\n\n'
       : '';
     const selectionBlock = cravingSelection ? buildCravingSelectionPrompt(cravingSelection) + '\n\n' : '';
+    const measurementUnitsBlock =
+      "\n\nMEASUREMENT UNITS: Every ingredient MUST have a positive numeric quantity and an explicit measured unit " +
+      "(oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic; whole for bell peppers; sprigs for fresh herbs; " +
+      'named-size "each" for eggs only). NEVER use "to taste", "pinch", "dash", "slice", "medium", or vague counts.';
     const singleOptionBlock = singleOption
       ? "\n\n[SINGLE RECIPE MODE — OVERRIDE COUNT]\nReturn EXACTLY 1 complete recipe object inside the \"options\" array (options.length === 1), NOT 3 options. Put all detail into that single selected dish."
       : "";
@@ -2619,7 +2623,7 @@ export async function generateCravingMealOptions(
       // image-scan already anchored the dish concept, so full gpt-4o quality
       // isn't needed for subsequent swipes.
       model: fastMode ? "gpt-4o-mini" : "gpt-4o",
-      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + preparationCorrection + singleOptionBlock }],
+      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
       temperature: stricterMode ? 0.6 : singleOption ? 0.55 : 0.85,
       max_tokens: singleOption ? 1300 : fastMode ? 1500 : 2500,
       response_format: { type: "json_object" },

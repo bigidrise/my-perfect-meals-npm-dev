@@ -107,5 +107,9 @@ describe("selected Menu ingredient evidence", () => {
       ["red pepper flakes"],
       ["chili flakes"],
     )).toEqual([]);
+    expect(missingSelectedIngredientPositions(
+      ["jalapeño", "cebollín"],
+      ["diced jalapeno", "chopped cebollin"],
+    )).toEqual([]);
   });
 });

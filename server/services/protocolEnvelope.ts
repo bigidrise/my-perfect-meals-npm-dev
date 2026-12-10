@@ -2237,9 +2237,20 @@ This does not override an avoidance of the product itself, any other dietary rul
   }
 
   if (envelope.preferences.length > 0) {
-    const prefList = envelope.preferences.join(", ");
-    layers.preferences = `\n✅ PREFERENCES (apply last, only within all constraints above):
+    const blocksRefinedSugar =
+      envelope.antiInflammatoryAuthorityActive === true ||
+      envelope.hasDiabetes === true ||
+      envelope.therapeuticSupport === true ||
+      envelope.medicalOptimization.some((m) => /anti.?inflammatory|therapeutic/i.test(m)) ||
+      envelope.medicalHardLimits.some((m) => /diabet|glycemic|low.?sugar/i.test(m));
+    const filteredPrefs = blocksRefinedSugar
+      ? envelope.preferences.filter((p) => !/^(?:regular_sugar|white_sugar|cane_sugar|refined_sugar|sugar)$/i.test(p.trim()))
+      : envelope.preferences;
+    if (filteredPrefs.length > 0) {
+      const prefList = filteredPrefs.join(", ");
+      layers.preferences = `\n✅ PREFERENCES (apply last, only within all constraints above):
 When possible, incorporate: ${prefList}.`;
+    }
   }
 
   // ── CUISINE CULTURAL GROUNDING (culture-first generation — below all safety/diet tiers) ───
