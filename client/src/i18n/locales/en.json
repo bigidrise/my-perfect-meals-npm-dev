@@ -1202,6 +1202,8 @@
     "unableToSwitch": "Unable to Switch"
   },
   "weeklyBoard": {
+    "mealPlanSaveUnconfirmed": "Save not confirmed",
+    "mealPlanSaveUnconfirmedDesc": "Your meal plan changes could not be confirmed. Please check your plan and try again.",
     "title": "Weekly Meal Builder",
     "prevWeek": "Previous week",
     "nextWeek": "Next week",

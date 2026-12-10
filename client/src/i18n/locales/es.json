@@ -1188,6 +1188,8 @@
     "unableToSwitch": "No se Puede Cambiar"
   },
   "weeklyBoard": {
+    "mealPlanSaveUnconfirmed": "Guardado no confirmado",
+    "mealPlanSaveUnconfirmedDesc": "No se pudo confirmar el guardado de los cambios en tu plan de comidas. Revisa tu plan e inténtalo de nuevo.",
     "title": "Constructor Semanal de Comidas",
     "prevWeek": "Semana anterior",
     "nextWeek": "Semana siguiente",

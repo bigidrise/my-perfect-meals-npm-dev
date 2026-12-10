@@ -25,7 +25,6 @@ import {
   removeMealFromCurrentWeek,
   getCurrentWeekBoard,
   getWeekBoardByDate,
-  putWeekBoard,
   type WeekBoard,
   getDayLists,
   setDayLists,
@@ -349,13 +348,18 @@ export default function AntiInflammatoryMenuBuilder() {
         clearDraft();
       } catch (err) {
         console.error("Failed to save board:", err);
-        // Silent retry - no toast during decision-making flows
+        setJustSaved(false);
+        toast({
+          title: t("weeklyBoard.mealPlanSaveUnconfirmed"),
+          description: t("weeklyBoard.mealPlanSaveUnconfirmedDesc"),
+          variant: "destructive",
+        });
       } finally {
         setSaving(false);
         saveInFlightRef.current = false;
       }
     },
-    [saveToHook, clearDraft],
+    [saveToHook, clearDraft, toast, t],
   );
 
   const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -1476,16 +1480,12 @@ export default function AntiInflammatoryMenuBuilder() {
                                   const updatedDayLists = { ...dayLists, [key]: dayLists[key as keyof typeof dayLists].filter((e) => e.id !== meal.id) };
                                   const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
                                   setBoard(updatedBoard);
-                                  putWeekBoard(weekStartISO, updatedBoard, proClientId)
-                                    .then(({ week }) => { if (week) setBoard(week); })
-                                    .catch((err) => {
-                                      console.error("❌ Delete sync failed (Day mode):", err);
-                                      toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                                    });
+                                  void saveBoard(updatedBoard);
                                 } else {
                                   const updatedDayLists = { ...dayLists, [key]: dayLists[key as keyof typeof dayLists].map((e, i) => i === idx ? m : e) };
                                   const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
-                                  putWeekBoard(weekStartISO, updatedBoard, proClientId).then(({ week }) => { if (week) setBoard(week); });
+                                  setBoard(updatedBoard);
+                                  void saveBoard(updatedBoard);
                                 }
                               }}
                             />
@@ -1522,10 +1522,7 @@ export default function AntiInflammatoryMenuBuilder() {
                                 const updatedDayLists = { ...dayLists, snacks: dayLists.snacks.filter((e) => e.id !== meal.id) };
                                 const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
                                 setBoard(updatedBoard);
-                                saveBoard(updatedBoard).catch((err) => {
-                                  console.error("❌ Delete sync failed:", err);
-                                  toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                                });
+                                void saveBoard(updatedBoard);
                               } else {
                                 const updatedDayLists = { ...dayLists, snacks: dayLists.snacks.map((e) => e.id === meal.id ? m : e) };
                                 const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
@@ -1567,10 +1564,7 @@ export default function AntiInflammatoryMenuBuilder() {
                               meta: { ...board.meta, lastUpdatedAt: new Date().toISOString() },
                             };
                             setBoard(updatedBoard);
-                            saveBoard(updatedBoard).catch((err) => {
-                              console.error("❌ Delete sync failed (Board mode):", err);
-                              toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                            });
+                            void saveBoard(updatedBoard);
                           } else {
                             onItemUpdated(key, idx, m);
                           }

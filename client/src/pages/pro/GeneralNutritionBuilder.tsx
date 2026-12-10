@@ -23,7 +23,7 @@ import { useLocation, useRoute, useSearch } from "wouter";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { MealCard } from "@/components/MealCard";
 import type { Meal } from "@/types/meal";
-import { getWeekBoard, saveWeekBoard, removeMealFromCurrentWeek, getCurrentWeekBoard, getWeekBoardByDate, putWeekBoard, type WeekBoard, getDayLists, setDayLists, cloneDayLists, updateMealImageInBoard, getMealImageUrl } from "@/lib/boardApi";
+import { getWeekBoard, saveWeekBoard, removeMealFromCurrentWeek, getCurrentWeekBoard, getWeekBoardByDate, type WeekBoard, getDayLists, setDayLists, cloneDayLists, updateMealImageInBoard, getMealImageUrl } from "@/lib/boardApi";
 import { shouldProtectExistingImage } from "@/lib/imageUrlUtils";
 import { useChefMealImage } from "@/hooks/useChefMealImage";
 import { duplicateAcrossWeeks } from "@/utils/crossWeekDuplicate";
@@ -216,12 +216,16 @@ export default function WeeklyMealBoard() {
       markClean();
     } catch (err) {
       console.error("Failed to save board:", err);
-      // Silent retry - no toast during decision-making flows
-      // Save will auto-retry on next user action
+      setJustSaved(false);
+      toast({
+        title: t("weeklyBoard.mealPlanSaveUnconfirmed"),
+        description: t("weeklyBoard.mealPlanSaveUnconfirmedDesc"),
+        variant: "destructive",
+      });
     } finally {
       setSaving(false);
     }
-  }, [saveToHook, clearDraft, markClean]);
+  }, [saveToHook, clearDraft, markClean, toast, t]);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [pickerList, setPickerList] = React.useState<"breakfast"|"lunch"|"dinner"|"snacks"|null>(null);
   const [showOverview, setShowOverview] = React.useState(false);
@@ -1115,10 +1119,7 @@ export default function WeeklyMealBoard() {
                               };
                               const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
                               setBoard(updatedBoard);
-                              saveBoard(updatedBoard).catch((err) => {
-                                console.error("❌ Delete sync failed (Day mode):", err);
-                                toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                              });
+                              void saveBoard(updatedBoard);
                             } else {
                               const updatedDayLists = {
                                 ...dayLists,
@@ -1127,7 +1128,9 @@ export default function WeeklyMealBoard() {
                                 )
                               };
                               const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
-                              putWeekBoard(weekStartISO, updatedBoard, proClientId).then(({ week }) => setBoard(week));
+                              setBoard(updatedBoard);
+                              boardRef.current = updatedBoard;
+                              void saveBoard(updatedBoard);
                             }
                           }}
                         />
@@ -1175,10 +1178,7 @@ export default function WeeklyMealBoard() {
                               };
                               const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
                               setBoard(updatedBoard);
-                              saveBoard(updatedBoard).catch((err) => {
-                                console.error("❌ Delete sync failed (Day mode):", err);
-                                toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                              });
+                              void saveBoard(updatedBoard);
                             } else {
                               const updatedDayLists = {
                                 ...dayLists,
@@ -1251,10 +1251,7 @@ export default function WeeklyMealBoard() {
                           }
                         };
                         setBoard(updatedBoard);
-                        saveBoard(updatedBoard).catch((err) => {
-                          console.error("❌ Delete sync failed (Board mode):", err);
-                          toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                        });
+                        void saveBoard(updatedBoard);
                       } else {
                         onItemUpdated(key, idx, m);
                       }
