@@ -359,5 +359,161 @@ export default function createOneTouchRouter() {
       });
     }
   });
+  router.post("/craving-meals", requireAuth, async (req, res) => {
+    if (!ONE_TOUCH_CREATE_ENABLED) {
+      return res.status(503).json({
+        code: "ONE_TOUCH_NOT_AVAILABLE",
+        error: "Creator Menus are not available right now.",
+        retryable: true,
+      });
+    }
+    const parsed = oneTouchRequestSchema.safeParse(req.body);
+    if (!parsed.success || parsed.data.creator !== "craving_creator") {
+      return res.status(400).json({ code: "ONE_TOUCH_INVALID_REQUEST", error: "Invalid Craving Menu request." });
+    }
+    const { cuisine } = parsed.data;
+    const overrides = requestOverrides(parsed.data);
+    if (!overrides) {
+      return res.status(400).json({ code: "ONE_TOUCH_INVALID_REQUEST", error: "Choose a listed cuisine and dietary preference." });
+    }
+    const userId = String((req as any).authUser.id);
+    try {
+      const authority = await resolveOneTouchAuthority(userId, parsed.data, (req as any).id);
+      const { scope, context, envelope, profileEnvelope, diabetesAttempt, glp1, contextFingerprint } = authority;
+      const requiredCuisine = cuisine.mode === "surprise"
+        ? null
+        : context.flavor.cuisine.available ? context.flavor.cuisine.value : null;
+      const priorHistory = await readOneTouchHistory(userId);
+      const generatedFingerprints = [
+        ...priorHistory.craving_creator,
+        ...(priorHistory.ideaHistory?.craving_creator ?? []),
+        ...(priorHistory.workingSets?.craving_creator?.concepts ?? []).map(directionToFingerprint),
+      ];
+      const userContext = [
+        buildCreatorHumanFoodPrompt("craving_creator", context, scope.executionState),
+        buildDietPromptBlock(context.diet.effective),
+        enforceBeforeGenerate(envelope, { generatorName: "one-touch-directions" }).combined,
+        buildGLP1RecommendationBlock(glp1),
+      ];
+      const directionsResult = await generateOneTouchDirections({
+        occasion: "snack",
+        menuShape: "craving",
+        cravingType: parsed.data.cravingType ?? "surprise",
+        cravingFeel: parsed.data.cravingFeel ?? "surprise",
+        targetCount: 3,
+        history: generatedFingerprints,
+        humanFoodContext: context,
+        userProtocolEnvelope: envelope,
+        requiredCuisine,
+        validate: () => [],
+        userContext,
+      });
+      const concepts: OneTouchConcept[] = directionsResult.directions.map((direction) => ({ ...direction, id: randomUUID() }));
+      const overriddenDietaryIdentities = overrides.dietOverride
+        ? mutableProfileStyles(profileEnvelope)
+        : [];
+      const completionResults = await Promise.all(
+        concepts.map(async (concept) => {
+          const { id: _conceptId, ...approvedConcept } = concept;
+          const result = await completeSelectedConcept({
+            actorUserId: userId,
+            creator: "craving_creator",
+            concept: approvedConcept,
+            servings: parsed.data.servings,
+            cuisine: overrides.cuisineOverride ?? (cuisine.mode === "surprise" ? concept.cuisine : null),
+            context,
+            envelope,
+            diabetesAttempt,
+            glp1,
+            overriddenDietaryIdentities,
+          });
+          if (result.ok === false) {
+            console.warn("[CreatorMenu] Craving batch concept rejected", {
+              reason: safeCompletionReason(result.code),
+              retryable: result.retryable,
+            });
+            return null;
+          }
+          const completedMeal = result.meal as Record<string, any>;
+          return {
+            concept,
+            meal: {
+              ...completedMeal,
+              id: typeof completedMeal.id === "string" && completedMeal.id ? completedMeal.id : `menu-${randomUUID()}`,
+              servings: parsed.data.servings,
+            } as Record<string, any>,
+          };
+        }),
+      );
+      const completedPairs = completionResults.filter(
+        (pair): pair is NonNullable<typeof pair> => pair !== null,
+      );
+      if (completedPairs.length === 0) {
+        stop(422, "ONE_TOUCH_RECIPE_REJECTED", "We couldn't safely create recipes for these craving ideas. Please try again.");
+      }
+      // Pre-generate images concurrently for all verified meals so picking any
+      // choice displays both the recipe and its image immediately.
+      const imagedMeals = await (async () => {
+        try {
+          const { generateMealImageUnified } = await import("../services/mealImageGenerator");
+          return await Promise.all(
+            completedPairs.map(async ({ meal }) => {
+              if (meal.imageUrl) return meal;
+              const ingNames = (Array.isArray(meal.ingredients) ? meal.ingredients : [])
+                .map((i: any) => (typeof i === "string" ? i : i?.name || i?.item || ""))
+                .filter(Boolean);
+              try {
+                const imageUrl = await generateMealImageUnified(String(meal.name || ""), ingNames, "meal");
+                return imageUrl ? { ...meal, imageUrl } : meal;
+              } catch {
+                return meal;
+              }
+            }),
+          );
+        } catch {
+          return completedPairs.map(({ meal }) => meal);
+        }
+      })();
+      const currentAuthority = await resolveOneTouchAuthority(userId, parsed.data, (req as any).id);
+      if (currentAuthority.contextFingerprint !== contextFingerprint) {
+        if (process.env.NODE_ENV === "development") {
+          console.warn("[CreatorMenu] Authority changed during craving batch completion (field names only):",
+            oneTouchChangedAuthorityBranches(
+              { request: parsed.data, context, envelope, glp1 },
+              { request: parsed.data, context: currentAuthority.context, envelope: currentAuthority.envelope, glp1: currentAuthority.glp1 },
+            ));
+        }
+        stop(409, "ONE_TOUCH_CONTEXT_UNRESOLVED", "Your food protections changed while these meals were being created. Please try again.");
+      }
+      await appendOneTouchHistory(
+        userId,
+        "craving_creator",
+        completedPairs.map(({ concept }) => ({ ...directionToFingerprint(concept), creator: "craving_creator" })),
+      );
+      await scope.completeAuthorization();
+      console.info("[CreatorMenu] craving batch meals", {
+        count: imagedMeals.length,
+        attempts: directionsResult.attemptsCompleted,
+      });
+      return res.json({
+        intentType: "one_touch_delegated",
+        meals: imagedMeals,
+        contextFingerprint,
+      });
+    } catch (error: any) {
+      console.error("[OneTouch] Craving batch could not complete:", error?.code ?? error?.message);
+      const technicalFailure = ["CONCEPT_TECHNICAL_COMPLETION_FAILED", "CONCEPT_PROVIDER_INCOMPLETE"].includes(error?.code);
+      return res.status(error?.oneTouchStop ? error.status : technicalFailure || error?.status === 502 ? 502 : 422).json({
+        code: error?.oneTouchStop ? error.code
+          : error?.code === "ONE_TOUCH_AUTHORITY_COMPLETION_FAILED" ? "ONE_TOUCH_DIRECTION_COMPLETION_FAILED"
+          : technicalFailure ? "ONE_TOUCH_PROVIDER_INCOMPLETE"
+          : error?.code === "ONE_TOUCH_PROVIDER_INCOMPLETE" ? error.code
+          : "ONE_TOUCH_DIRECTION_COMPLETION_FAILED",
+        error: error?.oneTouchStop ? error.message
+          : technicalFailure ? "We couldn't finish creating three craving meals this time. Please try again."
+          : "We couldn't safely create craving meals right now. Please try again.",
+      });
+    }
+  });
   return router;
 }

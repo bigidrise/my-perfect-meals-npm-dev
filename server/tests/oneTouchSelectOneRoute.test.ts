@@ -19,6 +19,9 @@ jest.mock("../middleware/requireAuth", () => ({
   },
 }));
 jest.mock("../services/oneTouch/selectedConceptHandoff", () => ({ completeSelectedConcept: jest.fn() }));
+jest.mock("../services/mealImageGenerator", () => ({
+  generateMealImageUnified: jest.fn(async (name: string) => `/public-objects/mock-${name.toLowerCase().replace(/\s+/g, "-")}.png`),
+}));
 jest.mock("../services/oneTouch/directions", () => ({
   generateOneTouchDirections: jest.fn(),
   validateDishConcept: jest.fn(() => []),
@@ -388,5 +391,37 @@ describe("Creator Menu selects one server-owned concept before completion", () =
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it("POST /api/one-touch-create/craving-meals pre-generates all 3 full recipes and images for Craving Menu", async () => {
+    complete.mockImplementation(async ({ concept }: { concept: OneTouchDirection }) => ({
+      ok: true,
+      meal: {
+        name: concept.title, description: concept.description,
+        ingredients: [{ name: "lentils", quantity: "3", unit: "cups" }],
+        instructions: "Simmer.", cookingTime: "25 minutes",
+        nutrition: { calories: 900, protein: 60, carbs: 75, fat: 15, starchyCarbs: 60 },
+        servingSize: "3 servings", nutritionSource: "model_estimate",
+      },
+    }));
+    const res = await request(app)
+      .post("/api/one-touch-create/craving-meals")
+      .send(choices("craving_creator"));
+
+    expect(res.status).toBe(200);
+    expect(res.body.meals).toHaveLength(3);
+    expect(res.body.contextFingerprint).toBe(mockFingerprint);
+    expect(complete).toHaveBeenCalledTimes(3);
+    expect(res.body.meals.every((m: any) => typeof m.imageUrl === "string" && m.imageUrl.startsWith("/public-objects/"))).toBe(true);
+    expect(history).toHaveBeenCalledWith("menu-person", "craving_creator", expect.any(Array));
+  });
+
+  it("POST /api/one-touch-create/craving-meals rejects create_a_dish requests", async () => {
+    const res = await request(app)
+      .post("/api/one-touch-create/craving-meals")
+      .send(choices("create_a_dish"));
+
+    expect(res.status).toBe(400);
+    expect(complete).not.toHaveBeenCalled();
   });
 });
