@@ -146,3 +146,80 @@ test("shared actions are composition-only and do not add a shopping transport or
   expect(text).not.toMatch(/shoppingListStore|sendMealsToShopping|fetch\s*\(/);
   expect(text).toContain("data-meal-card-primary");
 });
+
+
+describe("Normalized transfer footer continuity", () => {
+  it.each([1, 2, 4, 6])(
+    "logs exactly one serving from a %i-serving recipe",
+    recipeServings => {
+      const nutrition = {
+        calories: 296.75,
+        protein: 35.25,
+        carbs: 20.33,
+        fat: 8.33,
+        starchyCarbs: 15,
+        fibrousCarbs: 5.33,
+      };
+
+      const meal = {
+        id: "normalized-transfer",
+        servings: 1,
+        recipeServings,
+        consumedServings: 1,
+        nutritionBasis: "per-serving",
+        nutrition,
+      };
+
+      const f = fixture("components/MealCard.tsx", {
+        meal,
+        groceryNutritionHandoff: false,
+        builderSnapshot: { uncertainFields: [] },
+        ...nutrition,
+        kcal: nutrition.calories,
+      });
+
+      render(f.element());
+
+      fireEvent.click(screen.getByRole("button", {
+        name: "Log Macros",
+      }));
+
+      expect(f.handlers.macroBridge).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ...nutrition,
+          servings: 1,
+        })
+      );
+
+      fireEvent.click(screen.getByRole("button", {
+        name: "Add to Plan",
+      }));
+
+      expect(f.handlers.plan).toHaveBeenCalledWith(
+        expect.objectContaining(meal)
+      );
+    }
+  );
+
+  it.each([false, true])(
+    "blocks incomplete transferred nutrition from logging; grocery=%s",
+    groceryNutritionHandoff => {
+      const f = fixture("components/MealCard.tsx", {
+        groceryNutritionHandoff,
+        builderSnapshot: {
+          uncertainFields: ["starchyCarbs", "fibrousCarbs"],
+        },
+      });
+
+      render(f.element());
+
+      expect(screen.queryByRole("button", {
+        name: "Log Macros",
+      })).not.toBeInTheDocument();
+
+      expect(screen.getByText(
+        "Review incomplete nutrition before logging."
+      )).toBeInTheDocument();
+    }
+  );
+});

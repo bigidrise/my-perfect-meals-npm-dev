@@ -26,13 +26,11 @@ import AlphaGalBadge from "@/components/AlphaGalBadge";
 import DiabetesProtocolIndicator from "@/components/DiabetesProtocolIndicator";
 import { GroceryCoachMacroTiles } from "./shopping/GroceryCoachMacroTiles";
 import { mealMacroSnapshot } from "@/lib/mealMacroSnapshot";
-import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
-import { groceryCoachPlanHandoff } from "@/lib/groceryCoachPlanHandoff";
 import TrashButton from "@/components/ui/TrashButton";
 import { readRecipePackage } from "@shared/recipePackage";
 import { recipePackagesEnabled } from "@/lib/recipePackageGate";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
-import { resolveRecipeYield } from "@shared/recipeServingContract";
+import { resolveRecipeYield, resolveNutritionBasis } from "@shared/recipeServingContract";
 
 interface Props {
   row: any;
@@ -87,7 +85,7 @@ export default function SavedMealRow({
   const canonicalInstructions = embeddedMeal ? d?.instructions || d?.cookingInstructions : d?.instructions;
   const perServingNutrition = mealMacroSnapshot(d);
   const recipeYield = resolveRecipeYield(d);
-  const developmentGrocery = groceryCoachCatalogEnabled && row.sourceType === "grocery-coach";
+  const isGroceryMeal = row.sourceType === "grocery-coach";
 
   // ── Nutrition always from canonical record ─────────────────────────────
   const calories = d?.nutrition?.calories || d?.calories || 0;
@@ -136,7 +134,7 @@ export default function SavedMealRow({
           <div className="flex min-h-11 items-center pr-[5.75rem]">
             <div
               data-saved-meal-metadata
-              className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-relaxed text-white/55"
+              className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm leading-relaxed text-white"
             >
               <span>{sourceLabel(row.sourceType, row.mealData)}</span>
               <span aria-hidden="true" className="text-white/25">·</span>
@@ -272,8 +270,8 @@ export default function SavedMealRow({
           )}
 
           {/* Macro strip — always from canonical record */}
-          <GroceryCoachMacroTiles macros={perServingNutrition} servings={perServingNutrition.servings}
-            showReview={developmentGrocery} review={d?.carbohydrateReview} ingredients={d?.ingredients} labels={{
+          <GroceryCoachMacroTiles macros={perServingNutrition} servings={recipeYield} perServingConfirmed={resolveNutritionBasis(d) === "per-serving" || (resolveNutritionBasis(d) === "recipe-total" && recipeYield != null && recipeYield >= 1)}
+            showReview={isGroceryMeal} review={d?.carbohydrateReview} ingredients={d?.ingredients} labels={{
             Calories: t("savedMeals.cal"), Protein: t("savedMeals.protein"), Fat: t("savedMeals.fat"),
             "Starchy Carbs": t("biometrics.starchyCarbs"),
             "Fibrous Carbs": t("biometrics.fibrousCarbs"),
@@ -285,7 +283,7 @@ export default function SavedMealRow({
               <h4 className="text-sm font-semibold text-white/70 mb-2">
                 {t("savedMeals.ingredients")}
               </h4>
-              <p className="mb-2 text-xs leading-relaxed text-white/80">
+              <p className="mb-2 text-sm leading-relaxed text-white">
                 {foodCopy("Ingredient amounts for the full recipe")}
               </p>
               <ul className="space-y-1">
@@ -346,16 +344,13 @@ export default function SavedMealRow({
             <MealCardAction kind="plan">
               <AddToMealPlanButton
                 meal={{
+                  ...d,
                   id: row.id,
                   name: row.title,
-                  description: d?.description,
+                  title: row.title,
+                  sourceType: row.sourceType,
                   instructions: canonicalInstructions,
-                  ingredients: d?.ingredients,
-                  nutrition: d?.nutrition || { calories, protein, carbs, fat },
-                  imageUrl: d?.imageUrl,
-                  servings: d?.servings,
-                  servingSize: d?.servingSize,
-                  ...(developmentGrocery ? groceryCoachPlanHandoff(d) : {}),
+
                 }}
                 onSuccess={onAddToPlanSuccess}
               />

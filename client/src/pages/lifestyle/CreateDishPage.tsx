@@ -419,11 +419,24 @@ export default function CreateDishPage() {
   const userId = user?.id || "";
 
   const mealOptionsRef = useRef<HTMLDivElement | null>(null);
+  const mealCardRef = useRef<HTMLDivElement | null>(null);
+  const [mealCardScrollTick, setMealCardScrollTick] = useState(0);
   const continueAnywayRef = useRef(false);
   const generationRequestRef = useRef(0);
   const generationAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => generationAbortRef.current?.abort(), []);
+
+  useEffect(() => {
+    if (mealCardScrollTick === 0 || visibleMeals.length === 0) return;
+    const frame = window.requestAnimationFrame(() => {
+      mealCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [mealCardScrollTick, visibleMeals.length]);
 
   useEffect(() => {
     if (mealOptions.length > 0 && mealOptionsRef.current) {
@@ -520,6 +533,7 @@ export default function CreateDishPage() {
     // Show card immediately — image hydrates in parallel
     setSelectedDishId(meal.id);
     setIsPlatingMeal(false);
+    setMealCardScrollTick((tick) => tick + 1);
     saveDishCache({
       generatedMeal: meal,
       servings,
@@ -665,6 +679,7 @@ export default function CreateDishPage() {
       setSelectedDishId(meal.id);
       setSelectedConceptId(conceptId);
       setGeneratedMeals([]);
+      setMealCardScrollTick((tick) => tick + 1);
       addRecentMeal(meal.name);
       saveDishCache({ generatedMeal: meal, servings, generatedAtISO: new Date().toISOString() });
       // Show validated card immediately — hydrate image asynchronously in parallel
@@ -1889,7 +1904,11 @@ export default function CreateDishPage() {
           )}
 
           {!unverifiedOneTouchOptions && visibleMeals.length > 0 && (
-            <div className="mt-8 space-y-6">
+            <div
+              ref={mealCardRef}
+              style={{ scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 4.5rem)" }}
+              className="mt-8 space-y-6"
+            >
               {visibleMeals.map((meal) => (
                 <div key={meal.id}>
                   <Card className="bg-black/40 backdrop-blur-lg border border-orange-400/20 shadow-xl rounded-2xl">

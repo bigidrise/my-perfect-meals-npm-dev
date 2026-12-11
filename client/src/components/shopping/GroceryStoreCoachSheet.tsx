@@ -48,6 +48,7 @@ import { useShoppingListStore } from "@/stores/shoppingListStore";
 import type { UniversalIngredient } from "@/stores/shoppingListStore";
 import { GroceryCoachMacroTiles, type GroceryCoachMacros } from "./GroceryCoachMacroTiles";
 import { mealMacroSnapshot } from "@/lib/mealMacroSnapshot";
+import { resolveRecipeYield, resolveNutritionBasis } from "@shared/recipeServingContract";
 import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
 import { packagedProductEligibility, recipeShoppingQuantity } from "@/lib/groceryCoachPackagedIngredients";
 import { shoppingMetadataEnabled } from "@/lib/shoppingMetadataGate";
@@ -1832,7 +1833,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
 
                 {/* Macros */}
                 {result.macros && (
-                  <GroceryCoachMacroTiles macros={mealMacroSnapshot(result)} servings={mealMacroSnapshot(result).servings}
+                  <GroceryCoachMacroTiles macros={mealMacroSnapshot(result)} servings={resolveRecipeYield(result)} perServingConfirmed={resolveNutritionBasis(result) === "per-serving" || (resolveNutritionBasis(result) === "recipe-total" && (resolveRecipeYield(result) ?? 0) >= 1)}
                     showReview={groceryCoachCatalogEnabled} review={result.carbohydrateReview}
                     ingredients={[...(result.ownedIngredients ?? []), ...(result.shoppingList ?? [])]} />
                 )}

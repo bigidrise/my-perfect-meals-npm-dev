@@ -43,17 +43,23 @@ export default function MacroBridgeButton({
   const [status, setStatus] = useState<"idle" | "loading" | "logged">("idle");
 
   const snapshot = mealMacroSnapshot(meal);
-  const p = Math.round(snapshot.protein);
-  const c = Math.round(snapshot.carbs);
-  const f = Math.round(snapshot.fat);
-  const cal = Math.round(snapshot.calories);
+  const p = snapshot.protein;
+  const c = snapshot.carbs;
+  const f = snapshot.fat;
+  const cal = snapshot.calories;
   // Send null when no genuine starchy/fibrous split is available so the server's
   // fallback classifier can run (treats all carbs as starchy when split is unknown).
-  const sc = snapshot.starchyCarbs == null ? null : Math.round(snapshot.starchyCarbs);
-  const fc = snapshot.fibrousCarbs == null ? null : Math.round(snapshot.fibrousCarbs);
+  const sc = snapshot.starchyCarbs == null ? null : snapshot.starchyCarbs;
+  const fc = snapshot.fibrousCarbs == null ? null : snapshot.fibrousCarbs;
 
   const userId = user?.id ?? "";
-  const fingerprint = buildFingerprint(p, c, f, cal);
+  // Preserve existing daily logging identifiers without rounding stored nutrition.
+  const fingerprint = buildFingerprint(
+    Math.round(p),
+    Math.round(c),
+    Math.round(f),
+    Math.round(cal),
+  );
 
   useEffect(() => {
     if (userId && !canLogMealToMacros(userId, fingerprint)) {

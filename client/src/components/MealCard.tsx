@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import MacroBridgeButton from "@/components/biometrics/MacroBridgeButton";
 import { mealMacroSnapshot } from "@/lib/mealMacroSnapshot";
-import { builderMealMacros, formatBuilderMacro, type BuilderMacroKey } from "@/lib/builderMacroCalculation";
+import { builderMealMacros, type BuilderMacroKey } from "@/lib/builderMacroCalculation";
 import TrashButton from "@/components/ui/TrashButton";
 import { formatIngredientWithGrams } from "@/utils/unitConversions";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
@@ -37,8 +37,8 @@ import MealRefinementSheet from "@/components/MealRefinementSheet";
 import { MealRefinementPanel } from "@/components/MealRefinementPanel";
 import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
 import type { DiabeticMemoryContext } from "@/lib/diabeticMemory";
-import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
-import { GroceryCoachCarbStatus } from "@/components/shopping/GroceryCoachMacroTiles";
+import { GroceryCoachCarbStatus, GroceryCoachMacroTiles } from "@/components/shopping/GroceryCoachMacroTiles";
+import { resolveRecipeYield, resolveNutritionBasis } from "@shared/recipeServingContract";
 
 // UUID v4 guard — used to validate savedMealId before hitting the translation endpoint
 import type { BoardMealSlot } from "@/lib/mealSlots";
@@ -227,15 +227,23 @@ export function MealCard({
   const displayDescription = translatedContent.description ?? (meal as any).description;
   const displayIngredients = translatedContent.ingredients ?? meal.ingredients;
   const displayInstructions = translatedContent.instructions ?? meal.instructions;
-  const developmentGrocery = groceryCoachCatalogEnabled && meal.groceryCoachNutritionHandoff === true;
-  const builderSnapshot = !developmentGrocery && originBuilder && [
-    "general_nutrition", "anti_inflammatory", "diabetic", "metabolic_medication", "performance",
-  ].includes(originBuilder) ? builderMealMacros(meal) : null;
+  const groceryNutritionHandoff = meal.groceryCoachNutritionHandoff === true;
+  const normalizedTransfer =
+    meal.nutritionBasis === "per-serving" &&
+    meal.recipeServings != null &&
+    meal.consumedServings != null;
+
+  const builderSnapshot = (
+    normalizedTransfer ||
+    (!groceryNutritionHandoff && originBuilder && [
+      "general_nutrition", "anti_inflammatory", "diabetic", "metabolic_medication", "performance",
+    ].includes(originBuilder))
+  ) ? builderMealMacros(meal) : null;
   const oneServing = builderSnapshot ?? mealMacroSnapshot(meal);
-  const kcal = builderSnapshot ? oneServing.calories : Math.round(oneServing.calories);
-  const protein = builderSnapshot ? oneServing.protein : Math.round(oneServing.protein);
-  const carbs = builderSnapshot ? oneServing.carbs : Math.round(oneServing.carbs);
-  const fat = builderSnapshot ? oneServing.fat : Math.round(oneServing.fat);
+  const kcal = oneServing.calories;
+  const protein = oneServing.protein;
+  const carbs = oneServing.carbs;
+  const fat = oneServing.fat;
   const storedStarchy = oneServing.starchyCarbs;
   const storedFibrous = oneServing.fibrousCarbs;
   const hasSplit = !builderSnapshot?.uncertainFields.some(key => key === "starchyCarbs" || key === "fibrousCarbs")
@@ -244,15 +252,32 @@ export function MealCard({
     ? builderSnapshot
     : hasSplit
     ? { starchyCarbs: storedStarchy!, fibrousCarbs: storedFibrous! }
-    : developmentGrocery
+    : groceryNutritionHandoff
     ? { starchyCarbs: storedStarchy ?? 0, fibrousCarbs: storedFibrous ?? 0 }
     : deriveSplitCarbs(meal.ingredients ?? [], carbs);
-  const displayMacro = (key: BuilderMacroKey, value: number) =>
-    developmentGrocery && ((key === "starchyCarbs" && storedStarchy == null) || (key === "fibrousCarbs" && storedFibrous == null)) ? "—" :
-    builderSnapshot?.uncertainFields.includes(key) ? "—" : builderSnapshot ? formatBuilderMacro(value) : Math.round(value);
-  const hasStarchyFibrous = carbs > 0 || starchyCarbs > 0 || fibrousCarbs > 0 ||
-    developmentGrocery ||
-    !!builderSnapshot?.uncertainFields.some(key => key === "starchyCarbs" || key === "fibrousCarbs");
+  const displayNutritionValue = (key: BuilderMacroKey, value: number | null | undefined) =>
+    builderSnapshot?.uncertainFields.includes(key) ||
+    value == null || !Number.isFinite(value) || value < 0
+      ? null : value;
+
+  const recipeYield = resolveRecipeYield(meal);
+  const nutritionBasis = resolveNutritionBasis(meal);
+  const perServingConfirmed =
+    Number(meal.consumedServings ?? 1) === 1 &&
+    !builderSnapshot?.issues.includes("Serving information needs review") &&
+    (nutritionBasis === "per-serving" ||
+      (nutritionBasis === "recipe-total" && recipeYield != null && recipeYield >= 1));
+
+  const displayNutrition = {
+    calories: displayNutritionValue("calories", kcal),
+    protein: displayNutritionValue("protein", protein),
+    carbs: displayNutritionValue("carbs", carbs),
+    fat: displayNutritionValue("fat", fat),
+    starchyCarbs: displayNutritionValue("starchyCarbs",
+      groceryNutritionHandoff ? storedStarchy : starchyCarbs),
+    fibrousCarbs: displayNutritionValue("fibrousCarbs",
+      groceryNutritionHandoff ? storedFibrous : fibrousCarbs),
+  };
 
   const onDelete = () => { if (confirm(t("removeFromBoard"))) onUpdated(null); };
   const macroMealSlot =
@@ -275,8 +300,8 @@ export function MealCard({
         protein,
         carbs,
         fat,
-        starchyCarbs: developmentGrocery ? storedStarchy : hasGenuineSplit ? starchyCarbs : null,
-        fibrousCarbs: developmentGrocery ? storedFibrous : hasGenuineSplit ? fibrousCarbs : null,
+        starchyCarbs: groceryNutritionHandoff ? storedStarchy : hasGenuineSplit ? starchyCarbs : null,
+        fibrousCarbs: groceryNutritionHandoff ? storedFibrous : hasGenuineSplit ? fibrousCarbs : null,
         servings: 1,
         source: "weekly-meal-board"
       };
@@ -333,7 +358,7 @@ export function MealCard({
         <p className="text-xs text-white/55 leading-relaxed border-l-2 border-white/20 pl-2.5">
           {coachingLine || getClinicalCoachingLine(builderType)}
         </p>
-        {developmentGrocery && <GroceryCoachCarbStatus review={hasSplit ? meal.carbohydrateReview : undefined} ingredients={meal.ingredients} />}
+        {groceryNutritionHandoff && <GroceryCoachCarbStatus review={hasSplit ? meal.carbohydrateReview : undefined} ingredients={meal.ingredients} />}
       </div>
 
       <div className="p-4">
@@ -439,29 +464,15 @@ export function MealCard({
             );
           })()}
           
-          {/* Nutrition Grid - Showing Protein | Total Carbs | Fat */}
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <div className="bg-white/10 backdrop-blur-sm border border-white/20 p-2 rounded-md">
-              <div className="text-sm font-bold text-blue-400">{displayMacro("protein", protein)}g</div>
-              <div className="text-xs text-white/70">{t("protein")}</div>
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm border border-white/20 p-2 rounded-md">
-              <div className="text-sm font-bold text-amber-400">{displayMacro("carbs", carbs)}g</div>
-              <div className="text-xs text-white/70">{t("carbs")}</div>
-              {hasStarchyFibrous && (
-                <div className="text-xs text-white/80 mt-1 font-medium">
-                  <span className="text-amber-300">{displayMacro("starchyCarbs", starchyCarbs)}S</span>
-                  {" / "}
-                  <span className="text-green-300">{displayMacro("fibrousCarbs", fibrousCarbs)}F</span>
-                </div>
-              )}
-            </div>
-            <div className="bg-white/10 backdrop-blur-sm border border-white/20 p-2 rounded-md">
-              <div className="text-sm font-bold text-purple-400">{displayMacro("fat", fat)}g</div>
-              <div className="text-xs text-white/70">{t("fat")}</div>
-            </div>
+          {/* Shared six-value nutrition presentation */}
+          <div className="mt-3">
+            <GroceryCoachMacroTiles
+              macros={displayNutrition}
+              servings={recipeYield}
+              perServingConfirmed={perServingConfirmed}
+            />
           </div>
-        
+
         {(meal.brand || meal.servingDesc) && (
           <div className="mt-2 text-[11px] text-white/60">
             {meal.brand && <span className="mr-2">{meal.brand}</span>}
@@ -631,8 +642,8 @@ export function MealCard({
                   meal={{
                     protein: protein || 0,
                     carbs: carbs || 0,
-                    starchyCarbs: developmentGrocery ? storedStarchy ?? undefined : starchyCarbs || 0,
-                    fibrousCarbs: developmentGrocery ? storedFibrous ?? undefined : fibrousCarbs || 0,
+                    starchyCarbs: groceryNutritionHandoff ? storedStarchy ?? undefined : starchyCarbs || 0,
+                    fibrousCarbs: groceryNutritionHandoff ? storedFibrous ?? undefined : fibrousCarbs || 0,
                     fat: fat || 0,
                     calories: kcal || 0,
                     dateISO: date,
@@ -666,7 +677,7 @@ export function MealCard({
         // Normalize name → title so the card header (which renders title || name) updates
         const refinedName = refined.name ?? refined.title ?? meal.title ?? meal.name;
         onUpdated({ ...meal, ...refined, name: refinedName, title: refinedName,
-          ...(developmentGrocery ? { carbohydrateReview: {
+          ...(groceryNutritionHandoff ? { carbohydrateReview: {
             version: 1 as const, status: "unresolved" as const, reason: "ingredients_changed",
           } } : {}),
         });

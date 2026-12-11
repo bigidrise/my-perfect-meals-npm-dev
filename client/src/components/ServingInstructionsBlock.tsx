@@ -15,7 +15,7 @@ export default function ServingInstructionsBlock({
   portionMethod: overrideMethod,
 }: ServingInstructionsBlockProps) {
   const { t } = useConsumerCopy();
-  if (!servings || servings <= 1) return null;
+  if (!Number.isFinite(servings) || servings <= 1) return null;
 
   const method = overrideMethod ?? classifyPortionMethod(mealName, description, servings);
 
@@ -48,21 +48,21 @@ export default function ServingInstructionsBlock({
         <span className="font-semibold text-white">
           {t("Serving Instructions")}
         </span>
-        <span className="ml-auto text-xs text-white/50">
+        <span className="ml-auto text-sm text-white">
           {t("{{count}} servings", { count: servings })}
         </span>
       </div>
 
-      <p className="text-white/80 mb-2">{primaryLabel}</p>
+      <p className="text-white mb-2">{primaryLabel}</p>
 
       {showWeightOption && (
-        <p className="text-white/50 text-xs">
-          {t("For best macro accuracy: weigh the finished dish and divide into {{count}} equal portions (~{{percent}}% each).", { count: servings, percent: Math.round((100 / servings) / 10) * 10 })}
+        <p className="text-white text-sm">
+          {t("For best macro accuracy: weigh the finished dish and divide into {{count}} equal portions (~{{percent}}% each).", { count: servings, percent: Number((100 / servings).toFixed(2)) })}
         </p>
       )}
 
       {method === "container-divided" || method === "spoon-divided" ? (
-        <p className="text-white/40 text-xs mt-1">
+        <p className="text-white text-sm mt-1">
           {t("Tip: Use {{count}} equal-size {{containers}} to keep portions consistent.", { count: servings, containers: containerWord })}
         </p>
       ) : null}

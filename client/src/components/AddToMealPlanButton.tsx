@@ -8,7 +8,8 @@ import { getAuthHeaders } from "@/lib/auth";
 import { invalidateBoardCacheForWeek } from "@/lib/boardStorage";
 import { buildPlanDestinationUrl } from "@/lib/activeBuilderNs";
 import { useMealPlanDestinationAuthority } from "@/hooks/useMealPlanDestinationAuthority";
-import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
+import { normalizeMealPlanNutrition } from "@shared/mealPlanNutritionTransfer";
+import { groceryCoachPlanHandoff } from "@/lib/groceryCoachPlanHandoff";
 import { useFreeLock } from "@/hooks/useFreeLock";
 import { UpgradeLockModal } from "@/components/upgrade/UpgradeLockModal";
 import {
@@ -52,6 +53,9 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
 
     setIsAdding(true);
     try {
+      const normalized = meal.sourceType === "grocery-coach"
+        ? groceryCoachPlanHandoff(meal)
+        : normalizeMealPlanNutrition(meal);
       const response = await fetch(apiUrl("/api/weekly-board/add-meal"), {
         method: "POST",
         headers: { "Content-Type": "application/json", ...getAuthHeaders() },
@@ -74,25 +78,20 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
             imageUrl: meal.imageUrl,
             ingredients: meal.ingredients,
             instructions: meal.instructions,
-            calories: meal.calories || meal.nutrition?.calories,
-            protein: meal.protein || meal.nutrition?.protein,
-            carbs: meal.carbs || meal.nutrition?.carbs,
-            fat: meal.fat || meal.nutrition?.fat,
-            starchyCarbs: meal.starchyCarbs ?? meal.nutrition?.starchyCarbs,
-            fibrousCarbs: meal.fibrousCarbs ?? meal.nutrition?.fibrousCarbs,
+            ...normalized,
+            ...normalized.nutrition,
+            servingSize: meal.servingSize,
+            mediaAssetId: meal.mediaAssetId,
             cookingTime: meal.cookingTime,
             difficulty: meal.difficulty,
             medicalBadges: meal.medicalBadges || [],
             builderType: meal.builderType,
-            ...(groceryCoachCatalogEnabled && meal.groceryCoachNutritionHandoff ? {
-              groceryCoachNutritionHandoff: true,
-              sourceType: "grocery-coach",
-              nutrition: meal.nutrition,
-              nutritionBasis: meal.nutritionBasis,
-              servings: meal.servings,
-              recipeServings: meal.recipeServings,
-              carbohydrateReview: meal.carbohydrateReview,
-            } : {}),
+            sourceType: meal.sourceType,
+            carbohydrateReview: "carbohydrateReview" in normalized
+              ? normalized.carbohydrateReview : meal.carbohydrateReview,
+            groceryCoachNutritionHandoff: meal.sourceType === "grocery-coach"
+              ? true : meal.groceryCoachNutritionHandoff,
+            shoppingQuantityBasis: meal.shoppingQuantityBasis,
           },
         }),
       });

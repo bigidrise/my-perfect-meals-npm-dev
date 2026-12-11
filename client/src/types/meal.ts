@@ -35,6 +35,12 @@ export type Meal = {
   name?: string;
   description?: string;
   servings?: number;
+  /** Whether nutrition represents one serving or the full recipe. */
+  nutritionBasis?: "per-serving" | "recipe-total";
+  /** Original full-recipe yield, independent of the planned portion. */
+  recipeServings?: number;
+  /** Portion represented in the meal plan. */
+  consumedServings?: number;
   ingredients?: any[];
   instructions?: any[] | string;
   nutrition?: {

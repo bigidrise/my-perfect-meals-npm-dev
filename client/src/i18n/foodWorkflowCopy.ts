@@ -315,6 +315,7 @@ export const foodWorkflowSpanish: Record<string, string> = {
   "cal |": "cal |",
   "g protein |": "g de proteína |",
   "g carbs |": "g de carbohidratos |",
+  "Nutrition serving basis needs review.": "Es necesario revisar la base de las porciones nutricionales.",
   "Nutrition per serving": "Información nutricional por porción",
   "Calories": "Calorías",
   "Protein": "Proteína",
@@ -554,4 +555,10 @@ export const foodWorkflowSpanish: Record<string, string> = {
   "Whole-recipe nutrition totals": "Totales nutricionales de toda la receta",
   "Ingredient amounts for the full recipe": "Cantidades de ingredientes para toda la receta",
   "Could not confirm the complete clear. Some source rows may already be cleared; refresh before retrying.": "No se pudo confirmar que se borrara toda la selección. Es posible que algunos registros de origen ya se hayan borrado; actualiza la lista antes de volver a intentarlo.",
+  "Carb breakdown partly unavailable.": "Desglose de carbohidratos parcialmente disponible.",
+  "Some total carbs are unclassified.": "Algunos carbohidratos no están clasificados.",
+  "Estimated nutrition.": "Información nutricional estimada.",
+  "Fibrous carbs are not dietary fiber grams.": "Los carbohidratos fibrosos no equivalen a gramos de fibra alimentaria.",
+  "Carbohydrate breakdown verified from ingredient nutrition data.": "Desglose de carbohidratos verificado con los datos nutricionales de los ingredientes.",
+  "Carbohydrate breakdown unresolved — nutrition review incomplete.": "Desglose de carbohidratos sin confirmar. Revisión nutricional incompleta.",
 };

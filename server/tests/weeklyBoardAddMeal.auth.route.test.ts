@@ -25,7 +25,14 @@ jest.mock("../data/weekBoardsRepo", () => ({
   AuthenticationRequiredError: class AuthenticationRequiredError extends Error {},
 }));
 
-jest.mock("../services/imageLifecycle", () => ({ processMealImageForSave: jest.fn() }));
+jest.mock("../services/imageLifecycle", () => ({
+  processMealImageForSave: jest.fn(async (imageUrl: string | null) => ({
+    imageUrl,
+    mediaAssetId: undefined,
+    ingestionAttempted: false,
+    imagePending: false,
+  })),
+}));
 jest.mock("../services/mealImageAuthority", () => ({
   validateMealImageAuthority: jest.fn(async (url: string) => ({
     status: "available",
@@ -512,6 +519,289 @@ describe("board nutrition round-trip integrity", () => {
         unit: "g",
         notes: "Cook thoroughly",
       });
+
+      restored.title = "Edited Test Dinner";
+
+      const resaved = await request(app)
+        .put("/api/weekly-board")
+        .query({ week: "2026-02-16", bt: "generalNutrition" })
+        .send({ week: retrieved.body.week });
+
+      expect(resaved.status).toBe(200);
+
+      const reloaded = await request(app)
+        .get("/api/weekly-board")
+        .query({ week: "2026-02-16", bt: "generalNutrition" });
+
+      expect(reloaded.status).toBe(200);
+
+      const finalMeal =
+        reloaded.body.week.days[payload.dateISO].dinner[0];
+
+      expect(finalMeal).toMatchObject({
+        title: "Edited Test Dinner",
+        servings: 1,
+        recipeServings,
+        nutritionBasis: "per-serving",
+        consumedServings: 1,
+        savedMealId: meal.id,
+        nutrition: meal.nutrition,
+      });
+
+      expect(finalMeal.ingredients).toEqual(restored.ingredients);
+
+      const stored =
+        boards.get("owner-a:2026-02-16:generalNutrition")
+          .days[payload.dateISO].dinner[0];
+
+      expect(stored.nutrition).toEqual(meal.nutrition);
+      expect(stored.recipeServings).toBe(recipeServings);
+      expect(stored.nutritionBasis).toBe("per-serving");
     }
   );
 });
+
+describe("legacy board nutrition compatibility", () => {
+  it.each([
+    ["carbohydrates", 40],
+    ["carbs_g", 40],
+  ])("preserves legacy %s nutrition fields", async (carbKey, carbs) => {
+    auth.user = { id: "owner-a" };
+    const app = await buildApp();
+
+    const meal = {
+      id: "legacy-meal",
+      title: "Legacy Recipe",
+      meal: { servings: 4 },
+      nutrition: {
+        calories: 1600,
+        protein_g: 120,
+        [carbKey]: carbs,
+        fat_g: 40,
+        starchyCarbs: null,
+        fibrousCarbs: null,
+      },
+      ingredients: ["Chicken breast"],
+      instructions: ["Cook thoroughly"],
+    };
+
+    const saved = await request(app)
+      .put("/api/weekly-board")
+      .query({ week: "2026-02-16", bt: "generalNutrition" })
+      .send({
+        week: {
+          days: {
+            [payload.dateISO]: { dinner: [meal] },
+          },
+        },
+      });
+
+    expect(saved.status).toBe(200);
+
+    const retrieved = await request(app)
+      .get("/api/weekly-board")
+      .query({ week: "2026-02-16", bt: "generalNutrition" });
+
+    expect(retrieved.status).toBe(200);
+
+    const restored =
+      retrieved.body.week.days[payload.dateISO].dinner[0];
+
+    expect(restored.servings).toBe(4);
+    expect(restored.meal.servings).toBe(4);
+
+    expect(restored.nutrition).toMatchObject({
+      calories: 1600,
+      protein: 120,
+      carbs: 40,
+      fat: 40,
+      starchyCarbs: null,
+      fibrousCarbs: null,
+    });
+
+    expect(restored.ingredients[0].item).toBe("Chicken breast");
+  });
+});
+
+
+describe.each(["development", "production"])(
+  "Assigned transfer environment parity: %s",
+  environment => {
+    let previousEnvironment: string | undefined;
+
+    beforeEach(() => {
+      previousEnvironment = process.env.NODE_ENV;
+      process.env.NODE_ENV = environment;
+      auth.user = { id: "owner-a" };
+      jest.clearAllMocks();
+
+      jest.mocked(resolveMyPerfectMenuBuilderForActor)
+        .mockResolvedValue({
+          key: "general_nutrition",
+          namespace: "generalNutrition",
+        } as any);
+
+      jest.mocked(resolveEffectiveClinicalProtocolStatus)
+        .mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+      if (previousEnvironment === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = previousEnvironment;
+      }
+    });
+
+    it.each([2, 4, 6])(
+      "normalizes a %i-serving recipe exactly once",
+      async recipeServings => {
+        const app = await buildApp();
+
+        const expected = {
+          calories: 300,
+          protein: 35.25,
+          carbs: 20.5,
+          fat: 8.25,
+          starchyCarbs: 15,
+          fibrousCarbs: 5.5,
+        };
+
+        const totals = Object.fromEntries(
+          Object.entries(expected).map(
+            ([key, value]) => [key, value * recipeServings]
+          )
+        );
+
+        const raw = {
+          ...payload.meal,
+          servings: recipeServings,
+          nutritionBasis: "recipe-total",
+          nutrition: totals,
+        };
+
+        const destination = {
+          ...payload,
+          bt: "generalNutrition",
+          destinationAuthority: "assigned-builder",
+        };
+
+        const added = await request(app)
+          .post("/api/weekly-board/add-meal")
+          .send({ ...destination, meal: raw });
+
+        expect(added.status).toBe(200);
+
+        const canonical = {
+          servings: 1,
+          recipeServings,
+          consumedServings: 1,
+          nutritionBasis: "per-serving",
+          nutrition: expected,
+        };
+
+        expect(added.body.meal).toMatchObject(canonical);
+
+        const repeated = await request(app)
+          .post("/api/weekly-board/add-meal")
+          .send({
+            ...destination,
+            meal: added.body.meal,
+          });
+
+        expect(repeated.status).toBe(200);
+        expect(repeated.body.meal).toMatchObject(canonical);
+
+        const retrieved = await request(app)
+          .get("/api/weekly-board")
+          .query({
+            week: "2026-02-16",
+            bt: "generalNutrition",
+          });
+
+        expect(retrieved.status).toBe(200);
+
+        expect(
+          retrieved.body.week.days[payload.dateISO].dinner[0]
+        ).toMatchObject(canonical);
+
+        expect(enforceCarbs).not.toHaveBeenCalled();
+      }
+    );
+
+    it("preserves unknown Grocery Coach nutrition", async () => {
+      const nutrition = {
+        calories: null,
+        protein: 35,
+        carbs: 20,
+        fat: 8,
+        starchyCarbs: null,
+        fibrousCarbs: null,
+      };
+
+      const meal = {
+        ...payload.meal,
+        sourceType: "grocery-coach",
+        groceryCoachNutritionHandoff: true,
+        servings: 1,
+        recipeServings: 4,
+        consumedServings: 1,
+        nutritionBasis: "per-serving",
+        nutrition,
+        carbohydrateReview: {
+          version: 1,
+          status: "unresolved",
+          reason: "fixture",
+        },
+      };
+
+      const res = await request(await buildApp())
+        .post("/api/weekly-board/add-meal")
+        .send({
+          ...payload,
+          bt: "generalNutrition",
+          destinationAuthority: "assigned-builder",
+          meal,
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.meal.nutrition).toEqual(nutrition);
+      expect(res.body.meal.carbohydrateReview)
+        .toEqual(meal.carbohydrateReview);
+
+      const stored = [...boards.values()][0]
+        .days[payload.dateISO].dinner[0];
+
+      expect(stored.nutrition).toEqual(nutrition);
+      expect(enforceCarbs).not.toHaveBeenCalled();
+    });
+
+    it("rejects contradictory carbohydrates without writing", async () => {
+      const res = await request(await buildApp())
+        .post("/api/weekly-board/add-meal")
+        .send({
+          ...payload,
+          bt: "generalNutrition",
+          destinationAuthority: "assigned-builder",
+          meal: {
+            ...payload.meal,
+            servings: 1,
+            nutritionBasis: "per-serving",
+            nutrition: {
+              calories: 300,
+              protein: 35,
+              carbs: 20,
+              fat: 8,
+              starchyCarbs: 15,
+              fibrousCarbs: 10,
+            },
+          },
+        });
+
+      expect(res.status).toBe(400);
+      expect(upsertWeekBoard).not.toHaveBeenCalled();
+      expect(enforceCarbs).not.toHaveBeenCalled();
+      expect(boards.size).toBe(0);
+    });
+  }
+);
