@@ -34,7 +34,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
       return translated !== text ? (
         <span>
           {translated}
-          <span className="block mt-1 text-white/65 font-normal">
+          <span className="block mt-1 text-white font-normal">
             {t("Original catalog declaration:")} {text}
           </span>
         </span>
@@ -83,7 +83,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
           {observationsInDetails && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
           <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
           {evidence.map((fact, index) => (
-            <p key={`${index}-${fact}`} className="text-xs text-white/70 leading-relaxed break-words">
+            <p key={`${index}-${fact}`} className="text-xs text-white leading-relaxed break-words">
               {explanation(fact)}
             </p>
           ))}

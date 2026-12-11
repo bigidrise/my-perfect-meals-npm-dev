@@ -1429,35 +1429,35 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                           <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
                           <CatalogClassificationAttribution />
                           <ProductNutritionalBenefitDetails benefits={product.nutritionalBenefits} productKey={product.productKey} />
-                          <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 12, marginTop: 7, lineHeight: 1.45 }}>
+                          <div style={{ color: "white", fontSize: 12, marginTop: 7, lineHeight: 1.45 }}>
                             {product.ingredients ? <>{t("Catalog ingredients:")} {product.ingredients}</> : t("Ingredient declaration unavailable.")}
                           </div>
                           {product.nutrition?.length ? (
-                            <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 11, marginTop: 7, lineHeight: 1.45 }}>
+                            <div style={{ color: "white", fontSize: 11, marginTop: 7, lineHeight: 1.45 }}>
                               {t("Source nutrition:")} {product.nutrition.map((fact) => fact.statement).join(" · ")}
                             </div>
                           ) : null}
                           {product.allergenInformation?.length ? (
-                            <div style={{ color: "rgba(255,255,255,0.62)", fontSize: 11, marginTop: 7, lineHeight: 1.45 }}>
+                            <div style={{ color: "white", fontSize: 11, marginTop: 7, lineHeight: 1.45 }}>
                               {t("Catalog allergen declarations:")} {product.allergenInformation.map((fact) =>
                                 `${fact.statement.replace(/\ben:/g, "")} (${fact.source === "open_food_facts" ? "Open Food Facts" : "USDA"})`
                               ).join(" · ")}
                             </div>
                           ) : null}
                           {product.profileInsight && (
-                            <div style={{ color: "#d6d3d1", fontSize: 12, marginTop: 8, lineHeight: 1.45 }}>
+                            <div style={{ color: "white", fontSize: 12, marginTop: 8, lineHeight: 1.45 }}>
                                {catalogAssessmentPresentation(product).matched ? t("Why this pick: ") : t("Why compare this choice: ")}
                               {t(product.profileInsight)}
                             </div>
                           )}
                           {product.research?.length ? (
-                            <div style={{ color: "rgba(255,255,255,0.52)", fontSize: 11, marginTop: 7 }}>
+                            <div style={{ color: "white", fontSize: 11, marginTop: 7 }}>
                               {t("Sources checked:")} {product.research.map((step) =>
                                 `${step.source === "usda_branded" ? "USDA" : "Open Food Facts"} ${step.phase?.replace("_", " ") ?? "lookup"}: ${step.result.replace("_", " ")}`
                               ).join(" · ")}
                             </div>
                           ) : null}
-                          <div style={{ color: "rgba(255,255,255,0.48)", fontSize: 11, marginTop: 7, lineHeight: 1.5 }}>
+                          <div style={{ color: "white", fontSize: 11, marginTop: 7, lineHeight: 1.5 }}>
                             {product.serving ? t("Serving: {{serving}} · ", { serving: product.serving }) : ""}
                             {product.barcode ? `GTIN/UPC: ${product.barcode} · ` : ""}
                             {product.source} #{product.sourceRecordId}
