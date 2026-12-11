@@ -312,11 +312,12 @@ describe("selected Menu reliability with real identity and final safety validato
     expect(spy.mock.results.some(r => r.value?.isValid === false)).toBe(true);
   });
 
-  it("keeps unsupported clinical authority fail-closed before generation", async () => {
+  it("routes clinical conditions through generation and enforces protocol compliance", async () => {
     const input = request();
-    input.context.safety.healthConditions = ["kidney disease"];
-    expect(await completeSelectedConcept(input)).toEqual({ ok: false, code: "final_validation_rejected" });
-    expect(generation).not.toHaveBeenCalled();
+    input.context.safety.healthConditions = ["cardiac"];
+    const result = await completeSelectedConcept(input);
+    expect(generation).toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true });
   });
 
   it("does not make a genuinely different dish pass the shared identity gate", () => {

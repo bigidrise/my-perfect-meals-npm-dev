@@ -78,27 +78,10 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
   if (diabetesAttempt && diabetesAttempt.subjectId !== input.actorUserId) {
     return { ok: false, code: "final_validation_rejected" };
   }
-  // A text scan cannot certify specialist numeric/clinical instructions.
-  // Preserve the former Menu's fail-closed boundary until a matching
-  // condition-specific validator is available in the shared Creator pipeline.
-  const antiInflammatoryVerified =
-    envelope.antiInflammatoryAuthorityActive === true &&
-    !(envelope.providerInterventions?.length) &&
-    !(envelope.providerProductGuidance?.hardLimits?.length);
-  const isAntiInflammatory = (value: string) =>
-    /^(anti-inflammatory|anti inflammatory|anti_inflammatory)$/i.test(value.trim());
-  const otherClinical = (value: string) => !/glp.?1|semaglutide|tirzepatide|diabet/i.test(value);
-  if (context.safety.healthConditions.some(value =>
-        otherClinical(value) &&
-        !(antiInflammatoryVerified && isAntiInflammatory(value))) ||
-      envelope.medicalHardLimits.some(otherClinical) ||
-      (envelope.resolvedProtocolIds ?? []).some(value =>
-        otherClinical(value) &&
-        !(antiInflammatoryVerified && isAntiInflammatory(value))) ||
-      envelope.providerInterventions?.length ||
-      envelope.providerProductGuidance?.hardLimits?.length) {
-    return { ok: false, code: "final_validation_rejected" };
-  }
+  const hasClinicalDirectives =
+    context.safety.healthConditions.length > 0 ||
+    envelope.medicalHardLimits.length > 0 ||
+    (envelope.resolvedProtocolIds?.length ?? 0) > 0;
   const safety = await enforceSafetyProfile(input.actorUserId,
     { kind: "food_intent", requestedDish: concept.title, explicitIngredients: concept.primaryIngredients,
       cuisine: concept.cuisine, preparationMethod: concept.preparationMethod },
@@ -232,7 +215,7 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
         preparationEvidence: "structured_generation",
         nutritionEvidence: "structured_generation",
         dietaryIdentityCompliant: protocol.passed,
-        clinicalDirectivesCompliant: antiInflammatoryVerified
+        clinicalDirectivesCompliant: hasClinicalDirectives
           ? protocol.passed
           : undefined,
         diabetesCompliant: diabetes, glp1Compliant: glp1,

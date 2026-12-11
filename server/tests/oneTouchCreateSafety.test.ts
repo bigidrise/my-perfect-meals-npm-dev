@@ -61,7 +61,7 @@ describe("Menu-owned completion safety gate", () => {
     expect(handoff).toContain("scanGeneratedOutput");
     expect(handoff).toContain("final_validation_rejected");
     expect(handoff).toContain("toPerServingNutrition");
-    expect(handoff).toContain("envelope.medicalHardLimits.some(otherClinical)");
+    expect(handoff).toContain("clinicalDirectivesCompliant: hasClinicalDirectives");
     expect(source).not.toContain("invokeCanonical");
     expect(source).not.toContain("generateCravingMealOptions");
     expect(source).not.toContain("/api/meals/craving-creator");
