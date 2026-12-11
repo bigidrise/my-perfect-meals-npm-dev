@@ -81,9 +81,22 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
   // A text scan cannot certify specialist numeric/clinical instructions.
   // Preserve the former Menu's fail-closed boundary until a matching
   // condition-specific validator is available in the shared Creator pipeline.
+  const antiInflammatoryVerified =
+    envelope.antiInflammatoryAuthorityActive === true &&
+    !(envelope.providerInterventions?.length) &&
+    !(envelope.providerProductGuidance?.hardLimits?.length);
+  const isAntiInflammatory = (value: string) =>
+    /^(anti-inflammatory|anti inflammatory|anti_inflammatory)$/i.test(value.trim());
   const otherClinical = (value: string) => !/glp.?1|semaglutide|tirzepatide|diabet/i.test(value);
-  if (context.safety.healthConditions.some(otherClinical) ||
-      envelope.medicalHardLimits.some(otherClinical)) {
+  if (context.safety.healthConditions.some(value =>
+        otherClinical(value) &&
+        !(antiInflammatoryVerified && isAntiInflammatory(value))) ||
+      envelope.medicalHardLimits.some(otherClinical) ||
+      (envelope.resolvedProtocolIds ?? []).some(value =>
+        otherClinical(value) &&
+        !(antiInflammatoryVerified && isAntiInflammatory(value))) ||
+      envelope.providerInterventions?.length ||
+      envelope.providerProductGuidance?.hardLimits?.length) {
     return { ok: false, code: "final_validation_rejected" };
   }
   const safety = await enforceSafetyProfile(input.actorUserId,
@@ -219,7 +232,9 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
         preparationEvidence: "structured_generation",
         nutritionEvidence: "structured_generation",
         dietaryIdentityCompliant: protocol.passed,
-        clinicalDirectivesCompliant: undefined,
+        clinicalDirectivesCompliant: antiInflammatoryVerified
+          ? protocol.passed
+          : undefined,
         diabetesCompliant: diabetes, glp1Compliant: glp1,
       },
     };
