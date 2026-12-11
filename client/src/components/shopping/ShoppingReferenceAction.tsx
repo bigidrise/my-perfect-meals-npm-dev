@@ -31,12 +31,6 @@ export default function ShoppingReferenceAction({ reference, disabled, onConfirm
   const { t } = useConsumerCopy();
   const [confirming, setConfirming] = useState(false);
   if (shoppingProductActionsDevelopmentEnabled) return <div className="mt-2">
-    <p className="mb-2 text-xs text-white/75">{t("Product details not fully verified.")}</p>
-    <div className="mb-2">
-      <ProductVerificationWarnings
-        warnings={reference.product.assessment.unresolvedRequirements}
-      />
-    </div>
     <Button type="button" disabled={disabled} onClick={() => void onConfirm(reference)}
       className="min-h-11 w-full whitespace-normal bg-orange-600 text-white hover:bg-orange-500">{t("Choose Product")}</Button>
   </div>;

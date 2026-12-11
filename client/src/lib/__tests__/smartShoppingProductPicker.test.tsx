@@ -299,9 +299,7 @@ test("one click selects an identifiable unverified product after displaying its 
   const reference = response.recommendationChecks[0].reference;
   expect(reference).toBeDefined();
   for (const warning of reference!.product.assessment.unresolvedRequirements) {
-    const warningElement = screen.getByText(`Unresolved: ${warning}`);
-    expect(warningElement).toBeVisible();
-    expect(warningElement.compareDocumentPosition(chooseButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(`Unresolved: ${warning}`)).not.toBeInTheDocument();
   }
   expect(onCommitReference).not.toHaveBeenCalled();
   fireEvent.click(chooseButton);
@@ -321,7 +319,6 @@ test("an identifiable named product selects directly even when package verificat
   const { onCommit } = renderPicker({ open: true, ingredient: reference.ingredient, onCommitReference });
   fireEvent.click(await screen.findByRole("button", { name: "Choose Product" }));
   await waitFor(() => expect(onCommitReference).toHaveBeenCalledWith(reference));
-  expect(screen.getByText("Product details not fully verified.")).toBeInTheDocument();
   expect(screen.queryByText("Review the actual catalog product")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Confirm shopping reference" })).not.toBeInTheDocument();
   expect(onCommit).not.toHaveBeenCalled();

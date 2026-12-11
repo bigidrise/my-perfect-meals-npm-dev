@@ -90,7 +90,7 @@ test("catalog alternatives with unknown evidence never inherit the Profile-Match
   }]} query="tomato sauce" educationalFooter="Synthetic fixture" verdictLevel="buy"
     renderAction={() => null} />);
   expect(screen.getByText("Catalog Product Options")).toBeInTheDocument();
-  expect(screen.getByText("Product details not fully verified.")).toBeInTheDocument();
+  expect(screen.getAllByText("Product details not fully verified.").length).toBeGreaterThanOrEqual(1);
   expect(screen.queryByText("ingredientSheet.alternatives.profileMatched")).not.toBeInTheDocument();
   expect(screen.queryByText("ingredientSheet.alternatives.evenBetter")).not.toBeInTheDocument();
 });
@@ -355,7 +355,7 @@ test("catalog options remain visible after an unsuccessful initial analysis", as
   fireEvent.click(screen.getByTestId("button-product-search"));
   expect(await screen.findByText("Synthetic Dijon Mustard")).toBeInTheDocument();
   expect(screen.queryByText("B")).not.toBeInTheDocument();
-  expect(screen.getByText("Product details not fully verified.")).toBeInTheDocument();
+  expect(screen.getAllByText("Product details not fully verified.").length).toBeGreaterThanOrEqual(1);
 });
 
 test("Find a Product retains comparison evidence in details without a comparative card badge or another request", async () => {

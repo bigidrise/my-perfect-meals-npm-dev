@@ -203,7 +203,8 @@ test.each(["en", "es"])(
         ? "Los detalles del producto no están completamente verificados."
         : "Product details not fully verified."
     );
-    expect(details.contains(warning)).toBe(false);
+    expect(details.contains(warning)).toBe(true);
+    expect(warning.className).toContain("text-white");
   }
 );
 

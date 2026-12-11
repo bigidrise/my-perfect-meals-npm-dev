@@ -1045,7 +1045,7 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                   <Section title={t('ingredientSheet.simple.restrictions', { defaultValue: "Important for You" })}
                     items={visibleAnalysisRestrictions(isSavedRecommendation
                       ? { ...activeResult, ingredientConsiderations: savedRecommendationReasons }
-                      : catalogDiscoveryOnly ? { ...activeResult, verdict: "", whatMattersMost: [] } : activeResult)} icon="!" />
+                      : catalogDiscoveryOnly ? { ...activeResult, verdict: "", whatMattersMost: [] } : activeResult)} icon="" />
                   {savedRestriction && <p className="text-sm text-amber-200 mb-4"><IngredientAnalysisText text={savedRestriction} /></p>}
 
                   {/* Four existing, differentiated assessments stay visible above alternatives. */}

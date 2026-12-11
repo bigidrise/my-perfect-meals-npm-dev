@@ -360,12 +360,6 @@ export default function ShoppingProductPicker({
           onClick={() => void commit(verifiedSelection)}
           className="shopping-recommendation-action min-h-11 w-full whitespace-normal bg-orange-600 text-white hover:bg-orange-500"
         >{t(shoppingProductActionsDevelopmentEnabled ? "Choose Product" : "Choose for My List")}</Button> : shoppingReference && shoppingProductActionsDevelopmentEnabled ? <div>
-          <p className="mb-2 text-xs text-white/75">{t("Product details not fully verified.")}</p>
-          <div className="mb-2">
-            <ProductVerificationWarnings
-              warnings={shoppingReference.product.assessment.unresolvedRequirements}
-            />
-          </div>
           <Button type="button" disabled={saving} onClick={() => void commitReference(shoppingReference)}
             className="min-h-11 w-full whitespace-normal bg-orange-600 text-white hover:bg-orange-500">{t("Choose Product")}</Button>
         </div> : shoppingReference ? <div className="space-y-2">

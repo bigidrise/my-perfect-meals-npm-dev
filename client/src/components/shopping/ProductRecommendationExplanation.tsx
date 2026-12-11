@@ -47,6 +47,10 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
   const evidence = whyBetter.filter(isCatalogEvidence);
   const reasons = whyBetter.filter(text => !isCatalogEvidence(text) &&
     text !== "An exact catalog product with ingredient and nutrition information is available for comparison.");
+  const isUnverifiedNotice =
+    targetCriteria === "Product details not fully verified." ||
+    targetCriteria === "Product details not fully verified. Compatibility is not confirmed." ||
+    targetCriteria === "Compatibility is not confirmed.";
 
   return <>
     <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />
@@ -59,12 +63,17 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
         ))}
       </div>
     )}
-    {(evidence.length > 0 || !!nutritionalBenefits?.length || personalFitComparison || (observationsInDetails && nutritionalObservations !== undefined)) && (
+    {(isUnverifiedNotice || evidence.length > 0 || !!nutritionalBenefits?.length || personalFitComparison || (observationsInDetails && nutritionalObservations !== undefined)) && (
       <details className="mb-2 rounded-lg border border-white/10 p-2">
         <summary className="cursor-pointer text-xs font-medium text-orange-300">
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
+          {isUnverifiedNotice && (
+            <p className="text-xs text-white leading-snug">
+              {t("Product details not fully verified.")}
+            </p>
+          )}
           {personalFitComparison?.version === "personal-fit.v1" && (
             <p className="text-sm text-white leading-relaxed" data-testid="personal-fit-comparison">
               {translate(`productPersonalFit.comparison.${personalFitComparison.status}`)}
@@ -81,7 +90,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
         </div>
       </details>
     )}
-    {targetCriteria && <p className={`text-[11px] leading-snug border-t border-white/8 pt-2 ${highlightAvailability ? "font-medium text-[#FACC15]" : "text-white/50"}`}>
+    {targetCriteria && !isUnverifiedNotice && <p className={`text-[11px] leading-snug pt-1 ${highlightAvailability ? "font-medium text-[#FACC15]" : "text-white/50"}`}>
       {highlightAvailability ? <MapPin aria-hidden="true" className="mr-1 inline-block h-3.5 w-3.5 align-text-bottom text-[#FACC15]" /> : marker}
       {explanation(targetCriteria)}
     </p>}
