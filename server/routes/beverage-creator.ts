@@ -829,7 +829,7 @@ GENERATION RULES:
 2. If a specific drink is named (e.g., "mojito", "matcha latte"), create that exact drink.
 3. If no specific drink is named, CREATE a unique beverage using the category + flavor combination.
 4. Instructions must be clear, step-by-step preparation directions.
-5. Nutrition must be realistic and scaled for the total serving count (${serving.count} servings).
+5. Nutrition must be realistic and accurately calculated from the full-batch ingredients: "nutrition" MUST equal the TOTAL for all ${serving.count} servings ("perServingNutrition" × ${serving.count}), and "perServingNutrition" MUST equal 1 single serving. Always include alcohol calories (~65 kcal per fl oz of 80-proof spirits, ~25 kcal per fl oz of wine) when alcoholic ingredients are present, and always provide both starchyCarbs and fibrousCarbs so starchyCarbs + fibrousCarbs approximates carbs.
 6. ${BEVERAGE_DIET_FIT_EXPLANATION_INSTRUCTION}
 7. imageUrl should be a short descriptive image prompt (no quotes).
 8. Apply all dietary requirements strictly.

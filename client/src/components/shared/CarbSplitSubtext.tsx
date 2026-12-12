@@ -17,8 +17,8 @@ export function CarbSplitSubtext({
   fibrous,
   compact = false,
 }: CarbSplitSubtextProps) {
-  const starchyDisplay = typeof starchy === "number" ? Math.round(starchy) : starchy;
-  const fibrousDisplay = typeof fibrous === "number" ? Math.round(fibrous) : fibrous;
+  const starchyDisplay = typeof starchy === "number" ? Number(starchy.toFixed(1)) : starchy;
+  const fibrousDisplay = typeof fibrous === "number" ? Number(fibrous.toFixed(1)) : fibrous;
 
   return (
     <div

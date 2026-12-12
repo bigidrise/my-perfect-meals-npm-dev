@@ -66,6 +66,7 @@ import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import TrashButton from "@/components/ui/TrashButton";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
 import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
+import { mealMacroSnapshot } from "@/lib/mealMacroSnapshot";
 import { safeLocalStorageSet } from "@/lib/safeLocalStorage";
 import { writeChefHandoffMeal } from "@/lib/safeChefHandoff";
 import { GenerationFailureBanner, HIDDEN_FAILURE, type GenerationFailureState } from "@/components/GenerationFailureBanner";
@@ -486,12 +487,15 @@ export default function AthleteBeverageCreator() {
   }
 
   function getNutrition(meal: any) {
-    const n = meal?.nutrition || {};
+    const snap = mealMacroSnapshot(meal);
     return {
-      calories: Number(n.calories ?? meal.calories ?? 0),
-      protein: Number(n.protein ?? meal.protein ?? 0),
-      carbs: Number(n.carbs ?? meal.carbs ?? 0),
-      fat: Number(n.fat ?? meal.fat ?? 0),
+      calories: Number(snap.calories.toFixed(2)),
+      protein: Number(snap.protein.toFixed(2)),
+      carbs: Number(snap.carbs.toFixed(2)),
+      fat: Number(snap.fat.toFixed(2)),
+      starchyCarbs: snap.starchyCarbs,
+      fibrousCarbs: snap.fibrousCarbs,
+      servings: snap.servings,
     };
   }
 
@@ -925,38 +929,46 @@ export default function AthleteBeverageCreator() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-4 mb-4 text-center">
-                    {(["calories", "protein"] as const).map((key) => {
-                      const value = Number(getNutrition(generatedBeverage)[key] ?? 0);
-                      return (
-                        <div key={key} className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                          <div className="text-lg font-bold text-white">{value}{key !== "calories" && "g"}</div>
-                          <div className="text-xs text-white capitalize">{key}</div>
-                        </div>
-                      );
-                    })}
-                    {(() => {
-                      const totalCarbs = Number(getNutrition(generatedBeverage).carbs ?? 0);
-                      const storedS = generatedBeverage.nutrition?.starchyCarbs ?? generatedBeverage.starchyCarbs;
-                      const storedF = generatedBeverage.nutrition?.fibrousCarbs ?? generatedBeverage.fibrousCarbs;
-                      const { starchyCarbs, fibrousCarbs } = (typeof storedS === "number" && typeof storedF === "number")
+                  {(() => {
+                    const perServing = getNutrition(generatedBeverage);
+                    const totalCarbs = perServing.carbs;
+                    const storedS = perServing.starchyCarbs;
+                    const storedF = perServing.fibrousCarbs;
+                    const { starchyCarbs, fibrousCarbs } =
+                      typeof storedS === "number" && typeof storedF === "number"
                         ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                         : deriveSplitCarbs(generatedBeverage.ingredients ?? [], totalCarbs);
-                      return (
-                        <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                          <div className="text-lg font-bold text-white">{totalCarbs}g</div>
-                          <div className="text-xs text-white">Carbs</div>
-                          {(totalCarbs > 0 || starchyCarbs > 0 || fibrousCarbs > 0) && (
-                            <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />
-                          )}
+                    return (
+                      <>
+                        <p className="text-xs text-white/75 text-center mb-2">
+                          Nutrition per serving
+                          {perServing.servings > 1 ? ` • Recipe makes ${perServing.servings} servings` : ""}
+                        </p>
+                        <div className="grid grid-cols-4 gap-4 mb-4 text-center">
+                          {(["calories", "protein"] as const).map((key) => {
+                            const value = perServing[key];
+                            return (
+                              <div key={key} className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
+                                <div className="text-lg font-bold text-white">{value}{key !== "calories" && "g"}</div>
+                                <div className="text-xs text-white capitalize">{key}</div>
+                              </div>
+                            );
+                          })}
+                          <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
+                            <div className="text-lg font-bold text-white">{totalCarbs}g</div>
+                            <div className="text-xs text-white">Carbs</div>
+                            {(totalCarbs > 0 || starchyCarbs > 0 || fibrousCarbs > 0) && (
+                              <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />
+                            )}
+                          </div>
+                          <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
+                            <div className="text-lg font-bold text-white">{perServing.fat}g</div>
+                            <div className="text-xs text-white">Fat</div>
+                          </div>
                         </div>
-                      );
-                    })()}
-                    <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                      <div className="text-lg font-bold text-white">{Number(getNutrition(generatedBeverage).fat ?? 0)}g</div>
-                      <div className="text-xs text-white">Fat</div>
-                    </div>
-                  </div>
+                      </>
+                    );
+                  })()}
 
                   <div className="mb-4">
                     <div className="flex items-center justify-between gap-3 mb-2">
