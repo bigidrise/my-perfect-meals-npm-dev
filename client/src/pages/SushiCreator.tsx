@@ -135,6 +135,7 @@ import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import ServingInstructionsBlock from "@/components/ServingInstructionsBlock";
 import { normalizeInstructions } from "@/utils/normalizeInstructions";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import { safeLocalStorageSet } from "@/lib/safeLocalStorage";
 import { GenerationFailureBanner, HIDDEN_FAILURE, type GenerationFailureState } from "@/components/GenerationFailureBanner";
 import { VoiceInputButton } from "@/components/voice/VoiceInputButton";
@@ -1462,13 +1463,7 @@ export default function SushiCreator() {
                               ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
                             if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
-                            return (
-                              <div className="text-xs text-white/80 mt-1 font-medium">
-                                <span className="text-amber-300">{Math.round(starchyCarbs)}S</span>
-                                {" / "}
-                                <span className="text-green-300">{Math.round(fibrousCarbs)}F</span>
-                              </div>
-                            );
+                            return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />;
                           })()}
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">

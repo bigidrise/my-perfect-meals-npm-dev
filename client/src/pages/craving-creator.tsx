@@ -152,6 +152,7 @@ import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import ServingInstructionsBlock from "@/components/ServingInstructionsBlock";
 import { normalizeInstructions } from "@/utils/normalizeInstructions";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import { CREATOR_DIET_OPTIONS } from "@/utils/getEffectiveDietPreference";
 import { CRAVING_CATEGORIES, CRAVING_EXTRA_DIET_OPTIONS } from "@shared/cravingCategories";
@@ -1943,13 +1944,7 @@ export default function CravingCreator() {
                               ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
                             if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
-                            return (
-                              <div className="text-xs text-white/80 mt-1 font-medium">
-                                <span className="text-amber-300">{Math.round(starchyCarbs)}S</span>
-                                {" / "}
-                                <span className="text-green-300">{Math.round(fibrousCarbs)}F</span>
-                              </div>
-                            );
+                            return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />;
                           })()}
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">

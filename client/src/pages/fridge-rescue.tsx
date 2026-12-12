@@ -95,6 +95,7 @@ import { KeepItSimpleToggle } from "@/components/KeepItSimpleToggle";
 import { SafetyGuardBanner } from "@/components/SafetyGuardBanner";
 import { useSafetyGuardPrecheck } from "@/hooks/useSafetyGuardPrecheck";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import FavoriteButton from "@/components/FavoriteButton";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
@@ -1337,13 +1338,7 @@ const FridgeRescuePage = () => {
                               ? { starchyCarbs: oneServing.starchyCarbs, fibrousCarbs: oneServing.fibrousCarbs }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
                             if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
-                            return (
-                              <div className="text-xs text-white/80 mt-1 font-medium">
-                                <span className="text-amber-300">{Math.round(starchyCarbs)}S</span>
-                                {" / "}
-                                <span className="text-green-300">{Math.round(fibrousCarbs)}F</span>
-                              </div>
-                            );
+                            return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} compact />;
                           })()}
                         </div>
                         <div className="bg-white/10 backdrop-blur-sm border border-white/20 p-2 rounded-md">

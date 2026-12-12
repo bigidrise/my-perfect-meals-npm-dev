@@ -65,6 +65,7 @@ import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import TrashButton from "@/components/ui/TrashButton";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import { safeLocalStorageSet } from "@/lib/safeLocalStorage";
 import { writeChefHandoffMeal } from "@/lib/safeChefHandoff";
 import { GenerationFailureBanner, HIDDEN_FAILURE, type GenerationFailureState } from "@/components/GenerationFailureBanner";
@@ -946,11 +947,7 @@ export default function AthleteBeverageCreator() {
                           <div className="text-lg font-bold text-white">{totalCarbs}g</div>
                           <div className="text-xs text-white">Carbs</div>
                           {(totalCarbs > 0 || starchyCarbs > 0 || fibrousCarbs > 0) && (
-                            <div className="text-xs text-white/80 mt-1 font-medium">
-                              <span className="text-amber-300">{Math.round(starchyCarbs)}S</span>
-                              {" / "}
-                              <span className="text-green-300">{Math.round(fibrousCarbs)}F</span>
-                            </div>
+                            <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />
                           )}
                         </div>
                       );

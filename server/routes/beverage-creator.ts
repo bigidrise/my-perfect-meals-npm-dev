@@ -798,10 +798,11 @@ Return JSON ONLY, following this exact schema:
     "protein": 0,
     "carbs": 0,
     "starchyCarbs": 0,
+    "fibrousCarbs": 0,
     "fat": 0
   },
   "perServingNutrition": {
-    "calories": 0, "protein": 0, "carbs": 0, "starchyCarbs": 0, "fat": 0
+    "calories": 0, "protein": 0, "carbs": 0, "starchyCarbs": 0, "fibrousCarbs": 0, "fat": 0
   },
   "servings": ${serving.count},
   "servingSize": "${serving.label}",
@@ -934,6 +935,9 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
           carbs: Number(nutrition.carbs),
           fat: Number(nutrition.fat),
           starchyCarbs: Number(nutrition.starchyCarbs),
+          ...(typeof nutrition.fibrousCarbs === "number" && Number.isFinite(nutrition.fibrousCarbs)
+            ? { fibrousCarbs: Number(nutrition.fibrousCarbs) }
+            : {}),
         },
         evidence: {
           sourceType: "generated_recipe" as const,
