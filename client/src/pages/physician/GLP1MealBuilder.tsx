@@ -26,7 +26,6 @@ import {
   removeMealFromCurrentWeek,
   getCurrentWeekBoard,
   getWeekBoardByDate,
-  putWeekBoard,
   type WeekBoard,
   getDayLists,
   setDayLists,
@@ -95,7 +94,7 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import ShoppingListPreviewModal from "@/components/ShoppingListPreviewModal";
 import { useWeeklyBoard } from "@/hooks/useWeeklyBoard";
 import { BUILDER_NS } from "@shared/builderNamespaces";
-import { setActiveBuilderNs } from "@/lib/activeBuilderNs";
+import { setActiveBuilderNs, getInitialBuilderWeekStart, readInitialDestinationDate } from "@/lib/activeBuilderNs";
 // CHICAGO CALENDAR FIX v1.0: getMondayISO replaced with getWeekStartISOInTZ from midnight.ts
 import { v4 as uuidv4 } from "uuid";
 import MealPremadePicker from "@/components/pickers/MealPremadePicker";
@@ -178,7 +177,7 @@ export default function GLP1MealBuilder() {
   // 🎯 BULLETPROOF BOARD LOADING: Cache-first, guaranteed to render
   // CHICAGO CALENDAR FIX v1.0: Using noon UTC anchor pattern
   const [weekStartISO, setWeekStartISO] =
-    React.useState<string>(getWeekStartISOInTZ("America/Chicago"));
+    React.useState<string>(() => getInitialBuilderWeekStart("America/Chicago"));
   const {
     board: hookBoard,
     loading: hookLoading,
@@ -254,13 +253,17 @@ export default function GLP1MealBuilder() {
         clearDraft();
       } catch (err) {
         console.error("Failed to save board:", err);
-        // Silent retry - no toast during decision-making flows
-        // Save will auto-retry on next user action
+        setJustSaved(false);
+        toast({
+          title: t("weeklyBoard.mealPlanSaveUnconfirmed"),
+          description: t("weeklyBoard.mealPlanSaveUnconfirmedDesc"),
+          variant: "destructive",
+        });
       } finally {
         setSaving(false);
       }
     },
-    [saveToHook, clearDraft],
+    [saveToHook, clearDraft, toast, t],
   );
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [pickerList, setPickerList] = React.useState<
@@ -271,7 +274,7 @@ export default function GLP1MealBuilder() {
 
   // NEW: Day/Week planning state
   const [planningMode, setPlanningMode] = React.useState<"day" | "week">("day");
-  const [activeDayISO, setActiveDayISO] = React.useState<string>("");
+  const [activeDayISO, setActiveDayISO] = React.useState<string>(() => readInitialDestinationDate() ?? "");
 
   // Why drawer state
   const [boardWhyOpen, setBoardWhyOpen] = React.useState(false);
@@ -1296,12 +1299,7 @@ export default function GLP1MealBuilder() {
                                 };
                                 const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
                                 setBoard(updatedBoard);
-                                putWeekBoard(weekStartISO, updatedBoard, proClientId)
-                                  .then(({ week }) => { if (week) setBoard(week); })
-                                  .catch((err) => {
-                                    console.error("❌ Delete sync failed (Day mode):", err);
-                                    toast({ title: t("weeklyBoard.saving"), description: t("metabolicBuilder.syncPendingDesc") });
-                                  });
+                                void saveBoard(updatedBoard);
                               } else {
                                 const updatedDayLists = {
                                   ...dayLists,
@@ -1310,7 +1308,8 @@ export default function GLP1MealBuilder() {
                                   ),
                                 };
                                 const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
-                                putWeekBoard(weekStartISO, updatedBoard, proClientId).then(({ week }) => setBoard(week));
+                                setBoard(updatedBoard);
+                                void saveBoard(updatedBoard);
                               }
                             }}
                           />
@@ -1357,10 +1356,7 @@ export default function GLP1MealBuilder() {
                                 const updatedDayLists = { ...dayLists, snacks: dayLists.snacks.filter((e) => e.id !== meal.id) };
                                 const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
                                 setBoard(updatedBoard);
-                                saveBoard(updatedBoard).catch((err) => {
-                                  console.error("❌ Delete sync failed:", err);
-                                  toast({ title: t("weeklyBoard.saving"), description: t("metabolicBuilder.syncPendingDesc") });
-                                });
+                                void saveBoard(updatedBoard);
                               } else {
                                 const updatedDayLists = { ...dayLists, snacks: dayLists.snacks.map((e) => e.id === meal.id ? m : e) };
                                 const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
@@ -1418,10 +1414,7 @@ export default function GLP1MealBuilder() {
                             meta: { ...board.meta, lastUpdatedAt: new Date().toISOString() },
                           };
                           setBoard(updatedBoard);
-                          saveBoard(updatedBoard).catch((err) => {
-                            console.error("❌ Delete sync failed (Board mode):", err);
-                            toast({ title: t("weeklyBoard.saving"), description: t("metabolicBuilder.syncPendingDesc") });
-                          });
+                          void saveBoard(updatedBoard);
                         } else {
                           onItemUpdated(key, idx, m);
                         }

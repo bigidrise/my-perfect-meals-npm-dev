@@ -125,6 +125,7 @@ interface MealData {
   };
   instructions: string[] | string;
   cookingInstructions?: string[];
+  cookingTime?: string;
   reasoning: string;
   servingSize: string;
   medicalBadges: Array<{
@@ -151,6 +152,7 @@ import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import ServingInstructionsBlock from "@/components/ServingInstructionsBlock";
 import { normalizeInstructions } from "@/utils/normalizeInstructions";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import { CREATOR_DIET_OPTIONS } from "@/utils/getEffectiveDietPreference";
 import { CRAVING_CATEGORIES, CRAVING_EXTRA_DIET_OPTIONS } from "@shared/cravingCategories";
@@ -166,12 +168,19 @@ import {
   cachedOneTouchNamesForMeal,
   clearOneTouchBatch,
   isCachedOneTouchBatch,
+  requestCravingMenuMeals,
   restoreOneTouchBatch,
+  saveOneTouchBatch,
   type OneTouchCuisine,
   type OneTouchEatingStyle,
   type OneTouchCravingType,
   type OneTouchCravingFeel,
 } from "@/lib/oneTouchCreate";
+import {
+  getCreateDishAlternatives,
+  normalizeCreateDishOptions,
+  selectCreateDishById,
+} from "@/lib/createDishIdentity";
 import type { DiabeticMemoryContext } from "@/lib/diabeticMemory";
 
 // ---- Persist the generated meal so it never "disappears" ----
@@ -262,9 +271,31 @@ export default function CravingCreator() {
   const [generatedMeals, setGeneratedMeals] = useState<MealData[]>([]);
   const [refineIndex, setRefineIndex] = useState<number | null>(null);
   const [preRefinedMealsByIndex, setPreRefinedMealsByIndex] = useState<Record<number, MealData>>({});
-  const [mealOptions, setMealOptions] = useState<any[]>([]);
+  const [mealOptions, setMealOptions] = useState<MealData[]>([]);
+  const [selectedMealId, setSelectedMealId] = useState<string | null>(null);
   const [isPlatingMeal, setIsPlatingMeal] = useState(false);
   const { loadingImages, hydrateImages } = useMealImages(setGeneratedMeals, { mealType: "meal", concurrency: 1 });
+  const { loadingImages: loadingOptionImages, hydrateImages: hydrateOptionImages } = useMealImages(setMealOptions, { mealType: "meal", concurrency: 1 });
+  const mealOptionsRef = useRef<HTMLDivElement | null>(null);
+  const mealCardRef = useRef<HTMLDivElement | null>(null);
+  const [mealCardScrollTick, setMealCardScrollTick] = useState(0);
+  const selectedMeal = selectCreateDishById(mealOptions, selectedMealId);
+  const visibleMeals = selectedMeal ? [selectedMeal] : generatedMeals;
+  const alternativeMeals = getCreateDishAlternatives(mealOptions, selectedMealId);
+  const updateVisibleMeal = (
+    mealId: string,
+    update: (meal: MealData) => MealData,
+  ) => {
+    if (selectedMealId) {
+      setMealOptions((options) =>
+        options.map((meal) => (meal.id === mealId ? update(meal) : meal)),
+      );
+      return;
+    }
+    setGeneratedMeals((meals) =>
+      meals.map((meal) => (meal.id === mealId ? update(meal) : meal)),
+    );
+  };
 
   const getRecentMeals = (): string[] => {
     try { return JSON.parse(sessionStorage.getItem('cc_recent_meals') || '[]'); } catch { return []; }
@@ -340,8 +371,46 @@ export default function CravingCreator() {
     });
   }, []);
 
+  // Smooth scroll to the selected meal card whenever the user picks a choice
+  useEffect(() => {
+    if (mealCardScrollTick === 0 || visibleMeals.length === 0) return;
+    const timer = window.setTimeout(() => {
+      mealCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [mealCardScrollTick, visibleMeals.length]);
+
+  // Smooth scroll to the three ready-to-pick options when they appear
+  useEffect(() => {
+    if (mealOptions.length > 0 && selectedMealId === null && generatedMeals.length === 0 && mealOptionsRef.current) {
+      const timer = window.setTimeout(() => {
+        mealOptionsRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 80);
+      return () => window.clearTimeout(timer);
+    }
+  }, [mealOptions.length, selectedMealId, generatedMeals.length]);
+
   // Restore cached meal on mount (so generated meal comes back)
   useEffect(() => {
+    // Restore the three pending options so they survive navigation and selection.
+    const savedOptions = normalizeCreateDishOptions(
+      loadCravingOptionsCache() as MealData[],
+      "restored",
+    ).map((option) =>
+      option.imageUrl
+        ? option
+        : { ...option, imageUrl: lookupHydratedImageUrl(option.id) ?? undefined },
+    );
+    if (savedOptions.length > 0) {
+      setMealOptions(savedOptions);
+    }
+
     const cached = loadCravingCache();
     if (cached?.generatedMeal?.id) {
       // Enrich with mini-cache imageUrl before setting state — survives the race
@@ -349,7 +418,18 @@ export default function CravingCreator() {
       const mealWithImage = cached.generatedMeal.imageUrl
         ? cached.generatedMeal
         : { ...cached.generatedMeal, imageUrl: lookupHydratedImageUrl(cached.generatedMeal.id) ?? undefined };
-      setGeneratedMeals([mealWithImage]);
+      const restoredOption = savedOptions.find((option) => option.id === mealWithImage.id);
+      if (restoredOption) {
+        setSelectedMealId(restoredOption.id);
+        if (!restoredOption.imageUrl) {
+          hydrateOptionImages([restoredOption]);
+        }
+      } else {
+        setGeneratedMeals([mealWithImage]);
+        if (!mealWithImage.imageUrl) {
+          hydrateImages([mealWithImage]);
+        }
+      }
       setCravingInput(cached.craving || "");
       setServings(cached.servings || 1); // Restore servings
       toast({
@@ -357,16 +437,6 @@ export default function CravingCreator() {
         description:
           "Your generated meal will remain saved on this page until you create a new one.",
       });
-      // Only re-fetch if imageUrl is still missing after mini-cache lookup
-      if (!mealWithImage.imageUrl) {
-        hydrateImages([mealWithImage]);
-      }
-    }
-
-    // Restore the three pending options so they survive navigation and selection.
-    const savedOptions = loadCravingOptionsCache();
-    if (savedOptions.length > 0) {
-      setMealOptions(savedOptions);
     }
 
     // Emit ready event after page loads
@@ -389,24 +459,28 @@ export default function CravingCreator() {
 
   // Auto-save whenever relevant state changes (so it's always fresh)
   useEffect(() => {
-    if (generatedMeals.length > 0 && generatedMeals[0]?.id) {
+    if (visibleMeals.length > 0 && visibleMeals[0]?.id) {
       saveCravingCache({
-        generatedMeal: generatedMeals[0],
+        generatedMeal: visibleMeals[0],
         craving: cravingInput,
         servings: servings,
         mealType: "snacks", // Default meal type
         generatedAtISO: new Date().toISOString(),
       });
     }
-  }, [generatedMeals, cravingInput, servings]);
+  }, [selectedMealId, mealOptions, generatedMeals, cravingInput, servings]);
 
-  const handleSelectMeal = (meal: any) => {
+  const handleSelectMeal = (mealId: string) => {
+    const meal = selectCreateDishById(mealOptions, mealId);
+    if (!meal) return;
     // Do NOT clear mealOptions here — the other choices stay visible
     // until the user explicitly taps "Start over" or "Create New".
     addRecentMeal(meal.name);
-    // Show card immediately — image hydrates in parallel
-    setGeneratedMeals([{ ...meal, servings: meal.servings ?? servings }]);
+    setPreRefinedMealsByIndex({});
+    // Show card immediately — pre-generated image pops up right away, or hydrates in parallel
+    setSelectedMealId(meal.id);
     setIsPlatingMeal(false);
+    setMealCardScrollTick((tick) => tick + 1);
     saveCravingCache({
       generatedMeal: meal,
       craving: cravingInput,
@@ -414,7 +488,7 @@ export default function CravingCreator() {
       mealType: "snacks",
       generatedAtISO: new Date().toISOString(),
     });
-    hydrateImages([meal], { initialGeneration: true });
+    hydrateOptionImages([meal], { initialGeneration: true });
   };
 
   useEffect(() => {
@@ -513,7 +587,7 @@ export default function CravingCreator() {
   const optionNames = mealOptions.map((option) => String(option.name));
   const isCachedBatch = isCachedOneTouchBatch("craving_creator", optionNames);
   const selectedBatchNames = isCachedBatch ? null :
-    cachedOneTouchNamesForMeal("craving_creator", generatedMeals[0]?.name);
+    cachedOneTouchNamesForMeal("craving_creator", visibleMeals[0]?.name);
   const cachedOneTouchNames = isCachedBatch ? optionNames : selectedBatchNames ?? [];
   const unverifiedOneTouchOptions = (!ONE_TOUCH_CREATE_ENABLED && (isCachedBatch || selectedBatchNames !== null)) ||
     (isCachedBatch && oneTouchDisplayedOptions !== mealOptions) ||
@@ -528,8 +602,14 @@ export default function CravingCreator() {
       setOneTouchLastRequest(null);
       setOneTouchDisplayedOptions(null);
       setVerifiedSingleBatch(null);
-      if (isCachedBatch) setMealOptions([]);
-      if (selectedBatchNames !== null) setGeneratedMeals([]);
+      if (isCachedBatch) {
+        setMealOptions([]);
+        setSelectedMealId(null);
+      }
+      if (selectedBatchNames !== null) {
+        setGeneratedMeals([]);
+        setSelectedMealId(null);
+      }
     };
     if (!ONE_TOUCH_CREATE_ENABLED) {
       discard();
@@ -548,7 +628,7 @@ export default function CravingCreator() {
       })
       .catch(() => { if (!controller.signal.aborted) discard(); });
     return () => controller.abort();
-  }, [user?.id, mealOptions, generatedMeals[0]?.name, unverifiedOneTouchOptions]);
+  }, [user?.id, mealOptions, visibleMeals[0]?.name, unverifiedOneTouchOptions]);
 
   // Safety override integration - always starts ON, auto-resets after generation
   const [safetyEnabled, setSafetyEnabled] = useState(true);
@@ -569,15 +649,35 @@ export default function CravingCreator() {
     setOneTouchBusy(true);
     setIsGenerating(true);
     try {
-      await conceptMenu.generate(request);
+      const result = await requestCravingMenuMeals<MealData>({
+        creator: "craving_creator",
+        ...request,
+      });
+      const options = normalizeCreateDishOptions(
+        result.meals.map((meal) => ({ ...meal, servings: meal.servings ?? request.servings })),
+        String(Date.now()),
+      );
+      conceptMenu.clear();
       setServings(request.servings);
-      // Replacing ideas should not discard a completed recipe.
-      if (generatedMeals.length === 0) setMealOptions([]);
-      clearOneTouchBatch("craving_creator");
-      setOneTouchLastRequest(null);
-      setOneTouchDisplayedOptions(null);
-      setVerifiedSingleBatch(null);
+      setMealOptions(options);
+      setSelectedMealId(null);
+      setGeneratedMeals([]);
+      setPreRefinedMealsByIndex({});
       setSelectedConceptId(null);
+      setVerifiedSingleBatch(null);
+      setOneTouchLastRequest(request);
+      setOneTouchDisplayedOptions(options);
+      if (options.length === 3) {
+        saveOneTouchBatch(
+          "craving_creator",
+          user?.id,
+          request,
+          options.map((option) => String(option.name)),
+          result.contextFingerprint,
+        );
+      } else {
+        clearOneTouchBatch("craving_creator");
+      }
       setOneTouchOpen(false);
     } catch (error: any) {
       toast({
@@ -595,14 +695,19 @@ export default function CravingCreator() {
     setIsPlatingMeal(true);
     try {
       const meal = await conceptMenu.choose<MealData>(conceptId);
+      const completedMeal = { ...meal, servings: meal.servings ?? servings };
       setMealOptions([]);
-      setGeneratedMeals([{ ...meal, servings: meal.servings ?? servings }]);
+      setSelectedMealId(null);
+      setGeneratedMeals([completedMeal]);
       setSelectedConceptId(conceptId);
+      setMealCardScrollTick((tick) => tick + 1);
       addRecentMeal(meal.name);
       saveCravingCache({
         generatedMeal: meal, craving: cravingInput, servings,
         mealType: "snacks", generatedAtISO: new Date().toISOString(),
       });
+      // Show validated card immediately — hydrate image asynchronously in parallel
+      hydrateImages([completedMeal], { initialGeneration: true });
     } catch (error: any) {
       toast({ title: "Couldn't complete this idea", description: error?.message || "Please try again.", variant: "destructive" });
     } finally {
@@ -870,7 +975,20 @@ export default function CravingCreator() {
           setDietAdaptedNotice(data.dietNotice || `Adapted for your ${userDiet} diet.`);
           clearDietAlert();
         }
-        setMealOptions(data.meals);
+        const options = normalizeCreateDishOptions(
+          (data.meals as MealData[]).map((meal) => ({ ...meal, servings: meal.servings ?? servings })),
+          String(Date.now()),
+        );
+        conceptMenu.clear();
+        clearOneTouchBatch("craving_creator");
+        setOneTouchLastRequest(null);
+        setOneTouchDisplayedOptions(null);
+        setVerifiedSingleBatch(null);
+        setSelectedConceptId(null);
+        setMealOptions(options);
+        setSelectedMealId(null);
+        setGeneratedMeals([]);
+        setPreRefinedMealsByIndex({});
         return;
       }
 
@@ -1034,7 +1152,7 @@ export default function CravingCreator() {
 
         {/* Main Content */}
         <div
-          className={`max-w-2xl mx-auto px-4 ${generatedMeals.length > 0 ? "pb-32" : "pb-8"}`}
+          className={`max-w-2xl mx-auto px-4 ${visibleMeals.length > 0 ? "pb-32" : "pb-8"}`}
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
         >
           {isDesktop && (
@@ -1541,7 +1659,7 @@ export default function CravingCreator() {
           </div>
 
           {/* 🎲 Variety Engine: Meal Options Panel */}
-          {conceptMenu.restoring && !oneTouchBusy && !isPlatingMeal && generatedMeals.length === 0 && (
+          {conceptMenu.restoring && !oneTouchBusy && !isPlatingMeal && selectedMealId === null && generatedMeals.length === 0 && (
             <CreatorMenuRestorationProgress />
           )}
           {oneTouchBusy && (
@@ -1559,15 +1677,15 @@ export default function CravingCreator() {
             </div>
           )}
           {/* Initial picker — only shown before a meal has been selected */}
-          {!conceptMenu.restoring && !unverifiedOneTouchOptions && !oneTouchBusy && !isPlatingMeal && conceptMenu.concepts.length === 0 && mealOptions.length > 0 && generatedMeals.length === 0 && (
-            <div className="mt-8 space-y-4">
+          {!conceptMenu.restoring && !unverifiedOneTouchOptions && !oneTouchBusy && !isPlatingMeal && conceptMenu.concepts.length === 0 && mealOptions.length > 0 && selectedMealId === null && generatedMeals.length === 0 && (
+            <div className="mt-8 space-y-4" ref={mealOptionsRef}>
               <div className="flex items-center gap-3 mb-2">
-                <Sparkles className="h-5 w-5 text-yellow-500" />
+                <Sparkles className="h-5 w-5 text-orange-400" />
                 <h3 className="text-lg font-bold text-white">{translateHeading("Pick your favorite")}</h3>
                 <span className="text-sm text-white/60">{mealOptions.length} options created for you</span>
               </div>
-              {mealOptions.map((option, idx) => (
-                <Card key={idx} className="bg-black/30 backdrop-blur-lg border border-white/20 shadow-xl rounded-2xl">
+              {mealOptions.map((option) => (
+                <Card key={option.id} className="bg-black/40 backdrop-blur-lg border border-orange-400/20 shadow-xl rounded-2xl">
                   <CardContent className="p-5">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
@@ -1585,8 +1703,8 @@ export default function CravingCreator() {
                         </div>
                       </div>
                       <button
-                        onClick={() => handleSelectMeal(option)}
-                        className="shrink-0 bg-lime-600 hover:bg-lime-500 active:scale-95 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all"
+                        onClick={() => handleSelectMeal(option.id)}
+                        className="shrink-0 bg-lime-600 active:scale-95 text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all"
                       >
                         Pick This
                       </button>
@@ -1599,13 +1717,21 @@ export default function CravingCreator() {
                   type="button"
                   disabled={oneTouchBusy}
                   onClick={() => void handleOneTouchCreate(oneTouchLastRequest)}
-                  className="w-full min-h-11 rounded-xl border border-yellow-400/40 bg-yellow-400/10 px-4 text-sm font-bold text-yellow-100 disabled:opacity-50"
+                  className="w-full min-h-11 rounded-xl border border-orange-400/40 bg-orange-400/10 px-4 text-sm font-bold text-orange-100 disabled:opacity-50"
                 >
                   {oneTouchBusy ? "Creating more ideas…" : "Try 3 More"}
                 </button>
               )}
               <button
-                onClick={() => { setMealOptions([]); clearCravingOptionsCache(); setCravingInput(""); }}
+                onClick={() => {
+                  setMealOptions([]);
+                  setSelectedMealId(null);
+                  clearCravingOptionsCache();
+                  clearOneTouchBatch("craving_creator");
+                  setOneTouchLastRequest(null);
+                  setOneTouchDisplayedOptions(null);
+                  setCravingInput("");
+                }}
                 className="w-full text-sm text-white/50 hover:text-white/80 py-2 transition-colors"
               >
                 Start over with a different craving
@@ -1613,20 +1739,24 @@ export default function CravingCreator() {
             </div>
           )}
 
-          {!unverifiedOneTouchOptions && generatedMeals.length > 0 && (
-            <div className="mt-8 space-y-6">
-              {generatedMeals.map((meal, index) => (
-                <div key={index}>
+          {!unverifiedOneTouchOptions && visibleMeals.length > 0 && (
+            <div
+              ref={mealCardRef}
+              style={{ scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 4.5rem)" }}
+              className="mt-8 space-y-6"
+            >
+              {visibleMeals.map((meal, index) => (
+                <div key={meal.id || index}>
                   <Card
                     data-testid="cravingcreator-results"
                     data-wt="cc-meal-card"
-                    className="bg-black/30 backdrop-blur-lg border border-white/20 shadow-xl rounded 2xl"
+                    className="bg-black/40 backdrop-blur-lg border border-orange-400/20 shadow-xl rounded-2xl"
                   >
                     <CardContent className="p-6">
                       <DiabetesProtocolIndicator memory={meal.diabeticMemory} />
                       <div className="mb-4">
                         <div className="flex items-center gap-2 mb-2">
-                          <Sparkles className="h-5 w-5 text-yellow-600 shrink-0" />
+                          <Sparkles className="h-5 w-5 text-orange-400 shrink-0" />
                           <h3 className="text-xl font-bold text-white truncate leading-tight">
                             {meal.name}
                           </h3>
@@ -1640,9 +1770,13 @@ export default function CravingCreator() {
                           <button
                             onClick={() => {
                               setGeneratedMeals([]);
+                              setSelectedMealId(null);
                               clearCravingCache();
                               setMealOptions([]);
                               clearCravingOptionsCache();
+                              clearOneTouchBatch("craving_creator");
+                              setOneTouchLastRequest(null);
+                              setOneTouchDisplayedOptions(null);
                               setCravingInput("");
                               setSubstitutedStarchTerms([]);
                               clearStarchAlert();
@@ -1672,9 +1806,7 @@ export default function CravingCreator() {
                               className="flex items-center gap-1 text-violet-400 font-medium active:opacity-70"
                               onClick={() => {
                                 const orig = preRefinedMealsByIndex[index];
-                                setGeneratedMeals((prev) =>
-                                  prev.map((m, i) => (i === index ? orig : m))
-                                );
+                                updateVisibleMeal(meal.id, () => orig);
                                 setPreRefinedMealsByIndex((prev) => {
                                   const next = { ...prev };
                                   delete next[index];
@@ -1713,13 +1845,13 @@ export default function CravingCreator() {
 
                       <p className="text-white/90 mb-4">{meal.description}</p>
 
-                      {(meal.imageUrl || loadingImages[meal.id]) ? (
+                      {(meal.imageUrl || loadingImages[meal.id] || loadingOptionImages[meal.id]) ? (
                         <MealImageSlot
                           imageUrl={meal.imageUrl}
                           mealName={meal.name}
                           ingredients={meal.ingredients}
                           sourceType="meal"
-                          isLoading={!!loadingImages[meal.id]}
+                          isLoading={!!(loadingImages[meal.id] || loadingOptionImages[meal.id])}
                         />
                       ) : (
                         <div className="mb-6 p-4 rounded-xl bg-black/40 border border-orange-400/30 text-center">
@@ -1812,13 +1944,7 @@ export default function CravingCreator() {
                               ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
                             if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
-                            return (
-                              <div className="text-xs text-white/80 mt-1 font-medium">
-                                <span className="text-amber-300">{Math.round(starchyCarbs)}S</span>
-                                {" / "}
-                                <span className="text-green-300">{Math.round(fibrousCarbs)}F</span>
-                              </div>
-                            );
+                            return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />;
                           })()}
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
@@ -1891,7 +2017,14 @@ export default function CravingCreator() {
                                   title="Remove meal"
                                   confirm={true}
                                   confirmMessage="Remove this meal?"
-                                  onClick={() => setGeneratedMeals(prev => prev.filter((_, i) => i !== index))}
+                                  onClick={() => {
+                                    if (selectedMealId === meal.id) {
+                                      setSelectedMealId(null);
+                                      clearCravingCache();
+                                    } else {
+                                      setGeneratedMeals(prev => prev.filter((_, i) => i !== index));
+                                    }
+                                  }}
                                 />
                               </div>
                             )}
@@ -2014,27 +2147,21 @@ export default function CravingCreator() {
                               ingredients: meal.ingredients,
                             }}
                             onTranslate={(translated) => {
-                              setGeneratedMeals((prev) =>
-                                prev.map((m) =>
-                                  m.id === meal.id
-                                    ? {
-                                        ...m,
-                                        name: translated.name,
-                                        description:
-                                          translated.description ||
-                                          m.description,
-                                        instructions:
-                                          typeof translated.instructions ===
-                                          "string"
-                                            ? translated.instructions
-                                            : m.instructions,
-                                        ingredients:
-                                          (translated.ingredients as StructuredIngredient[]) ||
-                                          m.ingredients,
-                                      }
-                                    : m,
-                                ),
-                              );
+                              updateVisibleMeal(meal.id, (m) => ({
+                                ...m,
+                                name: translated.name,
+                                description:
+                                  translated.description ||
+                                  m.description,
+                                instructions:
+                                  typeof translated.instructions ===
+                                  "string"
+                                    ? translated.instructions
+                                    : m.instructions,
+                                ingredients:
+                                  (translated.ingredients as StructuredIngredient[]) ||
+                                  m.ingredients,
+                              }));
                             }}
                           />
                         </div>
@@ -2103,20 +2230,19 @@ export default function CravingCreator() {
               ))}
 
               {/* Generated Alternatives — remaining unchosen options, shown below the selected meal */}
-              {!isPlatingMeal && mealOptions.filter((o) => o.name !== generatedMeals[0]?.name).length > 0 && (
+              {!isPlatingMeal && selectedMealId !== null && alternativeMeals.length > 0 && (
                 <div className="mt-2 space-y-3">
                   <div className="flex items-center gap-2 pt-4 border-t border-white/10">
-                    <Sparkles className="h-4 w-4 text-yellow-500/60" />
+                    <Sparkles className="h-4 w-4 text-orange-400/60" />
                     <h3 className="text-sm font-semibold text-white/60 uppercase tracking-wide">
                       {translateHeading("Generated Alternatives")}
                     </h3>
                   </div>
-                  {mealOptions
-                    .filter((o) => o.name !== generatedMeals[0]?.name)
-                    .map((option, idx) => (
+                  {alternativeMeals
+                    .map((option) => (
                       <Card
-                        key={idx}
-                        className="bg-black/25 backdrop-blur-lg border border-white/10 shadow-md rounded-2xl"
+                        key={option.id}
+                        className="bg-black/25 backdrop-blur-lg border border-orange-400/10 shadow-md rounded-2xl"
                       >
                         <CardContent className="p-4">
                           <div className="flex items-start justify-between gap-4">
@@ -2138,7 +2264,7 @@ export default function CravingCreator() {
                               </div>
                             </div>
                             <button
-                              onClick={() => handleSelectMeal(option)}
+                              onClick={() => handleSelectMeal(option.id)}
                               className="shrink-0 bg-lime-700 active:scale-95 text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition-all"
                             >
                               Pick This
@@ -2147,10 +2273,24 @@ export default function CravingCreator() {
                         </CardContent>
                       </Card>
                     ))}
+                  {ONE_TOUCH_CREATE_ENABLED && oneTouchLastRequest && oneTouchDisplayedOptions === mealOptions && (
+                    <button
+                      type="button"
+                      disabled={oneTouchBusy}
+                      onClick={() => void handleOneTouchCreate(oneTouchLastRequest)}
+                      className="w-full min-h-11 rounded-xl border border-orange-400/40 bg-orange-400/10 px-4 text-sm font-bold text-orange-100 disabled:opacity-50"
+                    >
+                      {oneTouchBusy ? "Creating more ideas…" : "Try 3 More"}
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setMealOptions([]);
+                      setSelectedMealId(null);
                       clearCravingOptionsCache();
+                      clearOneTouchBatch("craving_creator");
+                      setOneTouchLastRequest(null);
+                      setOneTouchDisplayedOptions(null);
                       setCravingInput("");
                     }}
                     className="w-full text-xs text-white/40 hover:text-white/70 py-2 transition-colors"
@@ -2166,14 +2306,14 @@ export default function CravingCreator() {
               concepts={conceptMenu.concepts}
               choosingId={conceptMenu.choosingId}
               generating={conceptMenu.generating}
-              selectedConceptId={generatedMeals.length > 0 && conceptMenu.concepts.some((concept) => concept.id === selectedConceptId) ? selectedConceptId : null}
-              completedMealVisible={generatedMeals.length > 0}
+              selectedConceptId={visibleMeals.length > 0 && conceptMenu.concepts.some((concept) => concept.id === selectedConceptId) ? selectedConceptId : null}
+              completedMealVisible={visibleMeals.length > 0}
               onChoose={(id) => void handleOneTouchChoose(id)}
               onTryMore={() => { if (conceptMenu.choices) void handleOneTouchCreate(conceptMenu.choices); }}
               onClear={() => {
                 conceptMenu.clear();
                 setSelectedConceptId(null);
-                if (generatedMeals.length === 0) {
+                if (visibleMeals.length === 0) {
                   setMealOptions([]);
                   clearCravingOptionsCache();
                 }
@@ -2183,10 +2323,10 @@ export default function CravingCreator() {
         </div>
 
         {/* Shopping Aggregate Bar */}
-        {!unverifiedOneTouchOptions && generatedMeals.length > 0 && (
+        {!unverifiedOneTouchOptions && visibleMeals.length > 0 && (
           <ShoppingAggregateBar
-            recipes={generatedMeals} recipeYield={servings} shoppingServings={servings}
-            ingredients={generatedMeals.flatMap((meal) =>
+            recipes={visibleMeals} recipeYield={servings} shoppingServings={servings}
+            ingredients={visibleMeals.flatMap((meal) =>
               meal.ingredients.map((ing: StructuredIngredient) => ({
                 name: ing.name,
                 qty:
@@ -2215,21 +2355,23 @@ export default function CravingCreator() {
       <MealRefinementSheet
         open={refineIndex !== null}
         onOpenChange={(v) => { if (!v) setRefineIndex(null); }}
-        meal={refineIndex !== null ? (generatedMeals[refineIndex] ?? null) : null}
+        meal={refineIndex !== null ? (visibleMeals[refineIndex] ?? null) : null}
         builderType="craving-creator"
         onRefined={(refined) => {
           if (refineIndex === null) return;
           const idx = refineIndex;
+          const targetMeal = visibleMeals[idx];
+          if (!targetMeal) return;
           setPreRefinedMealsByIndex((prev) => ({
             ...prev,
             // Preserve the FIRST original only — never overwrite with an intermediate version
-            [idx]: prev[idx] ?? generatedMeals[idx],
+            [idx]: prev[idx] ?? targetMeal,
           }));
-          setGeneratedMeals((prev) =>
-            prev.map((m, i) =>
-              i === idx ? { ...m, ...refined, name: refined.name ?? m.name } : m
-            )
-          );
+          updateVisibleMeal(targetMeal.id, (m) => ({
+            ...m,
+            ...refined,
+            name: refined.name ?? m.name,
+          }));
           setRefineIndex(null);
         }}
       />

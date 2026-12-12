@@ -74,17 +74,17 @@ describe("all 17 founder-listed clinical identities", () => {
   });
 });
 
-describe("clinical authority is not ordinary trainer enrollment", () => {
-  test("explicit physician ownership survives leaving a relationship", () => {
+describe("clinical authority preserves provenance while allowing client self-editing", () => {
+  test("explicit physician ownership preserves provenance without blocking client edits", () => {
     expect(evaluateClinicalProtocolAuthority({
       memberships: [], protocolProvenance: [{ protocol: "hormone-optimization", owner: "physician" }],
-    }).selfModificationBlocked).toBe(true);
+    })).toEqual({ kind: "physician_directed", selfModificationBlocked: false });
   });
-  test("an unattributed Clinic protocol requires review, not an invented self or physician source", () => {
+  test("an unattributed Clinic protocol keeps legacy provenance without blocking client edits", () => {
     expect(evaluateClinicalProtocolAuthority({
       memberships: [{ type: "clinic", assignedBuilder: null, professionalRole: "physician", verificationStatus: "verified" }],
       protocolProvenance: [{ protocol: "thyroid-support", owner: "unknown" }],
-    }).kind).toBe("legacy_review_required");
+    })).toEqual({ kind: "legacy_review_required", selfModificationBlocked: false });
   });
   test("a proven member-owned protocol does not create a false physician lock", () => {
     expect(evaluateClinicalProtocolAuthority({
@@ -100,21 +100,21 @@ describe("clinical authority is not ordinary trainer enrollment", () => {
       type: "studio", assignedBuilder, professionalRole: "trainer", verificationStatus: "verified",
     }] })).toEqual({ kind: "self_managed", selfModificationBlocked: false });
   });
-  test("verified physician assignment keeps its lock alongside trainer membership", () => {
+  test("verified physician assignment preserves provenance while allowing client edits", () => {
     expect(evaluateClinicalProtocolAuthority({ memberships: [
       { type: "studio", assignedBuilder: "general_nutrition", professionalRole: "trainer", verificationStatus: "verified" },
       { type: "clinic", assignedBuilder: "anti_inflammatory", professionalRole: "physician", verificationStatus: "verified", verifiedAssignment: true },
-    ] }).kind).toBe("physician_directed");
+    ] })).toEqual({ kind: "physician_directed", selfModificationBlocked: false });
   });
-  test.each(["clinic", "studio"])("ambiguous historical clinical assignment in %s is not silently unlocked", type => {
+  test.each(["clinic", "studio"])("ambiguous historical clinical assignment in %s preserves provenance without blocking client edits", type => {
     expect(evaluateClinicalProtocolAuthority({ memberships: [{
       type, assignedBuilder: "anti_inflammatory", professionalRole: "trainer", verificationStatus: null,
-    }] }).kind).toBe("legacy_review_required");
+    }] })).toEqual({ kind: "legacy_review_required", selfModificationBlocked: false });
   });
-  test("explicit physician oncology ownership survives missing builder cache", () => {
+  test("explicit physician oncology ownership preserves provenance without blocking client edits", () => {
     expect(evaluateClinicalProtocolAuthority({
       memberships: [], oncology: { enabled: true, source: "physician" },
-    }).selfModificationBlocked).toBe(true);
+    })).toEqual({ kind: "physician_directed", selfModificationBlocked: false });
   });
 });
 

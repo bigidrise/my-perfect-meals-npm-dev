@@ -17,6 +17,7 @@ import { MealRefinementPanel } from "@/components/MealRefinementPanel";
 import { MealImageSlot } from "@/components/ui/MealImageSlot";
 import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
 import { GroceryCoachCarbStatus } from "@/components/shopping/GroceryCoachMacroTiles";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import { formatCookingTemperatureText } from "@shared/units";
 
 interface WeeklyMealCardProps {
@@ -252,11 +253,11 @@ export default function WeeklyMealCard({
             </div>
             <div className="text-xs text-white/70">Carbs</div>
             {(developmentGrocery || starchyCarbs > 0 || fibrousCarbs > 0) && (
-              <div className="text-[10px] mt-0.5">
-                <span className="text-amber-400">{developmentGrocery ? meal.nutrition?.starchyCarbs ?? "—" : starchyCarbs}S</span>
-                <span className="text-white/40"> / </span>
-                <span className="text-green-400">{developmentGrocery ? meal.nutrition?.fibrousCarbs ?? "—" : fibrousCarbs}F</span>
-              </div>
+              <CarbSplitSubtext
+                starchy={developmentGrocery ? meal.nutrition?.starchyCarbs ?? "—" : starchyCarbs}
+                fibrous={developmentGrocery ? meal.nutrition?.fibrousCarbs ?? "—" : fibrousCarbs}
+                compact
+              />
             )}
             {developmentGrocery && <GroceryCoachCarbStatus review={meal.carbohydrateReview} ingredients={meal.ingredients} />}
           </div>

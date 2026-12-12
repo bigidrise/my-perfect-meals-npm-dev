@@ -131,3 +131,68 @@ describe("read-only Builder serving and carbohydrate contract", () => {
     expect(remainingBuilderMacro(37, 37.25)).toBe(-0.25);
   });
 });
+
+
+describe("Normalized transfer nutrition continuity", () => {
+  it.each([1, 2, 4, 6])(
+    "preserves unknown nutrition from a %i-serving transferred recipe",
+    recipeServings => {
+      const result = builderMealMacros({
+        servings: 1,
+        recipeServings,
+        consumedServings: 1,
+        nutritionBasis: "per-serving",
+        nutrition: {
+          calories: null,
+          protein: 35.25,
+          carbs: 20.33,
+          fat: 8.33,
+          starchyCarbs: null,
+          fibrousCarbs: null,
+        },
+        ingredients: ["rice", "broccoli"],
+      });
+
+      expect(result).toMatchObject({
+        protein: 35.25,
+        carbs: 20.33,
+        fat: 8.33,
+        unclassifiedCarbs: 20.33,
+        estimated: false,
+      });
+
+      expect(result.uncertainFields).toEqual(
+        expect.arrayContaining([
+          "calories", "starchyCarbs", "fibrousCarbs",
+        ])
+      );
+    }
+  );
+
+  it("preserves confirmed zero values", () => {
+    const result = builderMealMacros({
+      servings: 1,
+      recipeServings: 4,
+      consumedServings: 1,
+      nutritionBasis: "per-serving",
+      nutrition: {
+        calories: 0, protein: 0, carbs: 0, fat: 0,
+        starchyCarbs: 0, fibrousCarbs: 0,
+      },
+    });
+
+    expect(result.uncertainFields).toEqual([]);
+    expect(result.estimated).toBe(false);
+    expect(result.calories).toBe(0);
+  });
+
+  it("retains the existing legacy calorie fallback", () => {
+    const result = builderMealMacros({
+      servings: 1,
+      nutrition: { protein: 30, carbs: 20, fat: 10 },
+    });
+
+    expect(result.calories).toBe(290);
+    expect(result.uncertainFields).not.toContain("calories");
+  });
+});

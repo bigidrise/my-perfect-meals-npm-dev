@@ -17,6 +17,7 @@ import HealthBadgesPopover from "@/components/badges/HealthBadgesPopover";
 import { generateMedicalBadges, getUserMedicalProfile } from "@/utils/medicalPersonalization";
 import { setQuickView } from "@/lib/macrosQuickView";
 import { creatorMealNutrition } from "@/lib/mealMacroSnapshot";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import type { MacroSourceSlug } from "@/lib/macroSourcesConfig";
 import { isFeatureEnabled } from "@/lib/productionGates";
 import FavoriteButton from "@/components/FavoriteButton";
@@ -328,11 +329,11 @@ export default function GeneratedMealCard({
           </div>
           <div className="text-xs text-white">Carbs</div>
           {(perServingStarchyCarbs > 0 || perServingFibrousCarbs > 0) && (
-            <div className="text-[10px] mt-0.5">
-              <span className="text-amber-400">{perServingStarchyCarbs}S</span>
-              <span className="text-white/40"> / </span>
-              <span className="text-green-400">{perServingFibrousCarbs}F</span>
-            </div>
+            <CarbSplitSubtext
+              starchy={perServingStarchyCarbs}
+              fibrous={perServingFibrousCarbs}
+              compact
+            />
           )}
         </div>
         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">

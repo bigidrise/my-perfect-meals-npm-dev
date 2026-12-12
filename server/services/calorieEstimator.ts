@@ -179,6 +179,10 @@ export function validateGeneratedIngredientMeasurements(input: unknown): boolean
       return /\b(garlic|ajo)\b/.test(name);
     }
 
+    if (unit === "sprig" || unit === "sprigs") {
+      return /\b(rosemary|thyme|oregano|sage|parsley|cilantro|dill|mint|basil|tarragon|marjoram|romero|tomillo|perejil|albahaca)\b/.test(name);
+    }
+
     if (unit === "whole") {
       return /\b(bell peppers?|pimientos?)\b/.test(name);
     }
@@ -227,7 +231,7 @@ export function checkIngredientSanity(
       const measuredUnits = new Set([
         "g", "kg", "oz", "lb", "ml", "l",
         "cup", "tbsp", "tsp", "fl oz",
-        "scoop", "scoops", "clove", "cloves", "whole",
+        "scoop", "scoops", "clove", "cloves", "sprig", "sprigs", "whole",
       ]);
       const countedEgg = freshEggPart(ing.name || "") !== null &&
         EGG_COUNT_UNITS.has(unit);

@@ -86,3 +86,9 @@ Fingerprint authority must include the substance of daily nutrition and its prov
 **Why:** Including computation time invalidates newly generated and restored cards even when no food protections changed. The GLP-1 state is a separate branch, so normalizing the food-context timestamp alone does not prevent this failure. Excluding the entire provenance would incorrectly hide a real classification or source change.
 
 **How to apply:** Canonicalize only non-authoritative calculation-time fields; retain status, nutrition values, provenance sources, and fail-closed comparison for meaningful changes. Diagnose future mismatches with field names only, never raw profile or clinical values.
+
+Craving Menu (Craving Creator's One-Touch Menu) pre-generates all three full, safety-validated recipes and their images concurrently up front before displaying choices, matching manual Create a Dish's ready-to-pick choice cards and instant switching. Create a Dish Menu remains on its concept-then-choose flow unless the founder asks to change it too.
+
+**Why:** The founder explicitly chose the longer initial generation over waiting per click so all three Craving Menu recipes and images pop up immediately when switching between choices.
+
+**How to apply:** Route Craving Menu generation through its dedicated pre-generated batch endpoint so every returned meal passes full authority, protocol, clinical, dish-identity, serving-normalization, and final validation checks, and keep Create a Dish Menu's existing concept endpoints isolated.

@@ -86,9 +86,7 @@ export default function SavedMeals() {
     }, 120);
   }, [deepLinkMealId, allMeals.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleAddToPlanSuccess = returnPath
-    ? () => setLocation(decodeURIComponent(returnPath))
-    : undefined;
+
 
   const handleRemove = (row: any) => {
     deleteMeal.mutate(row.id, {
@@ -109,12 +107,12 @@ export default function SavedMeals() {
       title: row.title,
       mealId: row.id,
       source: "saved_meal",
-      protein: Math.round(protein),
-      carbs: Math.round(carbs),
+      protein: protein,
+      carbs: carbs,
       starchyCarbs: starchyCarbs == null ? undefined : starchyCarbs,
       fibrousCarbs: fibrousCarbs == null ? undefined : fibrousCarbs,
-      fat: Math.round(fat),
-      calories: Math.round(calories),
+      fat: fat,
+      calories: calories,
       dateISO: new Date().toISOString().slice(0, 10),
       mealSlot: null,
     });
@@ -204,7 +202,6 @@ export default function SavedMeals() {
                           sourceLabel={sourceLabel}
                           onRemove={handleRemove}
                           onAddToMacros={handleAddToMacros}
-                          onAddToPlanSuccess={handleAddToPlanSuccess}
                           isInitiallyExpanded={deepLinkMealId === row.id}
                         />
                       ))}
@@ -237,7 +234,6 @@ export default function SavedMeals() {
                       sourceLabel={sourceLabel}
                       onRemove={handleRemove}
                       onAddToMacros={handleAddToMacros}
-                      onAddToPlanSuccess={handleAddToPlanSuccess}
                       isInitiallyExpanded={deepLinkMealId === row.id}
                     />
                   ))}

@@ -640,6 +640,155 @@ describe("beverage creator three-choice route", () => {
     }
   });
 
+  test.each([
+    ["smoothie", "fresh strawberry", ["strawberries", "water"]],
+    ["protein-shake", "", ["protein powder", "water"]],
+  ])("preserves requested %s format and five-serving pitcher", async (category, notes, ingredients) => {
+    const candidate = (_prompt: string, count: number, label: string) => ({
+      ...makeCandidate("Requested Performance Beverage", ingredients, count, label),
+      category,
+    });
+
+    mockDefaultResponse = candidate;
+    mockChoiceResponses.push(candidate);
+
+    const response = await postBeverage({
+      choiceCount: 1,
+      beverageCategory: category,
+      specificDrink: notes,
+      athletePerformanceGoal: "post-workout-recovery",
+      servingSize: "pitcher",
+    });
+
+    expect(response.status).toBe(200);
+    const drink = response.body.choices?.[0] ?? response.body;
+    expect(drink.category).toBe(category);
+    expect(drink.servings).toBe(5);
+    expect(drink.servingSize).toBe("Pitcher (4–6 drinks)");
+    for (const key of ["calories", "protein", "carbs", "starchyCarbs", "fat"]) {
+      expect(drink.nutrition[key]).toBe(drink.perServingNutrition[key] * 5);
+    }
+  });
+
+  test("rejects a recovery smoothie falsely labeled as a cocktail", async () => {
+    const invalid = (_prompt: string, count: number, label: string) => ({
+      ...makeCandidate(
+        "Anabolic Recovery Smoothie",
+        ["almond milk", "protein powder", "strawberries", "spinach"],
+        count,
+        label,
+      ),
+      category: "cocktail",
+    });
+
+    mockDefaultResponse = invalid;
+    mockChoiceResponses.push(invalid);
+    mockRepairResponse = invalid("", 1, "1 drink");
+
+    const response = await postBeverage({
+      choiceCount: 1,
+      beverageCategory: "cocktail",
+      specificDrink: "",
+      servingSize: "single",
+    });
+
+    expect(response.status).toBe(422);
+    expect(mockGenerateMealImageUnified).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["cocktail", "", ["vodka", "ginger beer", "lime juice"]],
+    ["cocktail", "", ["ginebra", "agua tonica"]],
+    ["mocktail", "", ["ginger beer", "lime juice"]],
+    ["mocktail", "", ["root beer", "water"]],
+    ["protein-shake", "Alcohol-free protein shake", ["protein powder", "water"]],
+    ["smoothie", "Licuado de fresa", ["strawberries", "water"]],
+    ["smoothie", "Fresh strawberry and vanilla", ["strawberries", "water"]],
+  ])("accepts valid %s with custom description %s", async (category, custom, ingredients) => {
+    const candidate = (_prompt: string, count: number, label: string) => ({
+      ...makeCandidate("Requested Beverage", ingredients, count, label),
+      category,
+    });
+
+    mockDefaultResponse = candidate;
+    mockChoiceResponses.push(candidate);
+
+    const response = await postBeverage({
+      choiceCount: 1,
+      beverageCategory: category,
+      customBeverageDescription: custom,
+      servingSize: "single",
+    });
+
+    expect(response.status).toBe(200);
+    const drink = response.body.choices?.[0] ?? response.body;
+    expect(drink.category).toBe(category);
+    expect(mockGenerateMealImageUnified).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["hard ginger beer"],
+    ["alcoholic root beer"],
+    ["ginger beer and regular beer"],
+    ["non-alcoholic wine and red wine"],
+    ["vanilla extract and gin"],
+  ])("rejects alcoholic mocktail ingredient: %s", async (ingredient) => {
+    const invalid = (_prompt: string, count: number, label: string) => ({
+      ...makeCandidate("Requested Cooler", [ingredient, "water"], count, label),
+      category: "mocktail",
+    });
+
+    mockDefaultResponse = invalid;
+    mockChoiceResponses.push(invalid);
+    mockRepairResponse = invalid("", 1, "1 drink");
+
+    const response = await postBeverage({
+      choiceCount: 1,
+      beverageCategory: "mocktail",
+      servingSize: "single",
+    });
+
+    expect(response.status).toBe(422);
+    expect(mockGenerateMealImageUnified).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["margarita", true],
+    ["mojito", true],
+    ["fresh strawberry", false],
+    ["extra lime and mint", false],
+  ])("distinguishes named beverages from additional notes: %s", async (notes, named) => {
+    const { getDishAdaptationDirective } = require(
+      "../services/dishAdaptation/dishAdaptationLayer"
+    );
+
+    getDishAdaptationDirective.mockClear();
+
+    const candidate = (_prompt: string, count: number, label: string) => ({
+      ...makeCandidate("Requested Cocktail", ["tequila", "lime juice", "water"], count, label),
+      category: "cocktail",
+    });
+
+    mockDefaultResponse = candidate;
+    mockChoiceResponses.push(candidate);
+
+    const response = await postBeverage({
+      choiceCount: 1,
+      beverageCategory: "cocktail",
+      specificDrink: notes,
+      servingSize: "single",
+    });
+
+    expect(response.status).toBe(200);
+
+    if (named) {
+      expect(getDishAdaptationDirective).toHaveBeenCalled();
+      expect(getDishAdaptationDirective.mock.calls[0][0]).toBe(notes);
+    } else {
+      expect(getDishAdaptationDirective).not.toHaveBeenCalled();
+    }
+  });
+
   test("filters renamed duplicates by ingredient identity and returns the distinct survivors", async () => {
     mockChoiceResponses.push(
       (_prompt: string, count: number, label: string) => makeCandidate("Mint Lime Cooler", ["lime juice", "mint", "soda water"], count, label),

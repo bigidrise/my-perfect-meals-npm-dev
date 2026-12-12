@@ -157,6 +157,7 @@ export function buildOncologySupportPrompt(context: OncologySupportContext): str
     "corn syrup, high fructose corn syrup, refined sugar, brown sugar, powdered sugar.",
     "Natural whole-food sweetness from fruit, berries, or sweet potato is allowed.",
     "Never add liquid or crystalline sweeteners to any Cancer Support meal.",
+    "Do not use bourbon reductions, sugar-containing glazes, or barbecue sauces containing added sugar.",
     "",
     "=== PRIORITY FOODS — ACTIVELY INCLUDE THESE ===",
     "When building meals under this protocol, lean into these ingredients and food groups.",
@@ -192,7 +193,7 @@ export function buildOncologySupportPrompt(context: OncologySupportContext): str
     "",
     "🔴 RED TIER — Hard blocked. Never include (see HARD BLOCK list above).",
     "",
-    "RULE: When generating a meal, always default to GREEN TIER proteins. Only use YELLOW TIER",
+    "RULE: For open-ended meal requests, default to GREEN TIER proteins. Preserve explicitly requested permissible lean proteins within existing portion guidance. Only use YELLOW TIER",
     "if explicitly requested by the user or if no green-tier alternative exists. Never suggest",
     "smoked, cured, or preserved proteins as a default Cancer Support meal.",
     "",
@@ -241,10 +242,10 @@ export function buildOncologySupportPrompt(context: OncologySupportContext): str
     }
   }
 
-  lines.push("=== QUALITY CHECKLIST — EVERY MEAL MUST HIT ALL FIVE ===");
-  lines.push("Before finalizing the meal, verify it passes each of these:");
+  lines.push("=== QUALITY CHECKLIST — OPTIMIZE WITHIN SAFETY AND REQUESTED FOOD IDENTITY ===");
+  lines.push("Before finalizing the meal, optimize these quality goals within the requested dish, active symptoms, personalized nutrition targets, and mandatory clinical restrictions:");
   lines.push("");
-  lines.push("✅ PROTEIN ≥ 20g — Must use a green-tier protein as the anchor ingredient.");
+  lines.push("✅ PROTEIN ≥ 20g — Prefer green-tier proteins for open-ended requests. Preserve explicitly requested permissible lean proteins, including sirloin, tenderloin, and flank steak, within the existing portion guidance.");
   lines.push("   Acceptable: fresh salmon (5–6 oz), chicken breast (5 oz), 3 eggs,");
   lines.push("   1 cup lentils or chickpeas, 6 oz tofu or tempeh. Snacks/sides alone do not count.");
   lines.push("");
@@ -264,8 +265,8 @@ export function buildOncologySupportPrompt(context: OncologySupportContext): str
   lines.push("   lemon/lemon zest, blueberries/raspberries, fresh herbs (parsley, basil, cilantro),");
   lines.push("   or spices (cumin, cinnamon). These add functional nutrition at no prep cost.");
   lines.push("");
-  lines.push("If any item above is missing, the meal will be rejected and regenerated.");
-  lines.push("Build meals that pass all five checks on the first attempt.");
+  lines.push("A lower nutritional quality score alone does not justify rejecting or replacing a permissible requested dish. Mandatory safety restrictions remain authoritative.");
+  lines.push("Optimize preparation, portions, and compatible accompaniments without changing the requested food identity. For open-ended requests, aim for all five quality goals.");
   lines.push("");
   lines.push("=== MEAL FORMAT GUIDANCE ===");
   lines.push("- Prefer smaller, manageable portions over large plates");

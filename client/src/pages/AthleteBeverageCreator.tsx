@@ -65,6 +65,8 @@ import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import TrashButton from "@/components/ui/TrashButton";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
+import { mealMacroSnapshot } from "@/lib/mealMacroSnapshot";
 import { safeLocalStorageSet } from "@/lib/safeLocalStorage";
 import { writeChefHandoffMeal } from "@/lib/safeChefHandoff";
 import { GenerationFailureBanner, HIDDEN_FAILURE, type GenerationFailureState } from "@/components/GenerationFailureBanner";
@@ -216,7 +218,7 @@ export default function AthleteBeverageCreator() {
     }
   });
 
-  const { choices: beverageChoices, choiceNotice, replaceChoices, clearChoices } =
+  const { choices: beverageChoices, choiceNotice, replaceChoices, clearChoices, removeChoice } =
     useBeverageChoices("athlete", user?.id, selectedBeverage, setGeneratedBeverage);
   const generatedBeverage = String(selectedBeverage?.id ?? "").startsWith("beverage-choice-") &&
     !beverageChoices.some((choice) => choice.id === selectedBeverage.id) ? null : selectedBeverage;
@@ -377,25 +379,8 @@ export default function AthleteBeverageCreator() {
           beverageCategory: drinkType,
           flavorFamily: flavorProfile,
           specificDrink,
-          customBeverageDescription: (() => {
-            const baseDescription = customBeverageDescription.trim() || "";
-            const macroTargets: Record<string, string> = {
-              "pre-workout-energy": "light drink, carbs 20–40g, optional caffeine from natural sources, low fat, minimal protein",
-              "post-workout-recovery": "protein 25–40g, carbs 30–60g, moderate electrolytes (sodium, potassium, magnesium)",
-              "hydration-electrolytes": "high electrolytes, low protein, carbs 0–20g, prioritize sodium, potassium, and magnesium",
-              "muscle-gain": "protein 30–50g, carbs 40–80g, higher calories, leucine-rich sources preferred",
-              "fat-loss": "protein 25–40g, low calorie, carbs 0–20g, avoid added sugars",
-              "endurance": "carbs 40–80g, high electrolytes, light protein 10–15g, easy on the stomach",
-              "general-performance": "protein 20–30g, carbs 20–40g, moderate electrolytes, balanced macros",
-            };
-            const macroGuide = macroTargets[performanceGoal] || macroTargets["general-performance"];
-            const performanceContext = `Performance goal: ${performanceGoal || "general performance"}.
-Drink format: ${drinkType || "performance drink"}.
-${flavorProfile && flavorProfile !== "no-preference" ? `Flavor direction: ${flavorProfile}.` : ""}
-Nutrition targets: ${macroGuide}.
-Build a homemade version of a market-style ${drinkType || "performance drink"} using whole food and supplement ingredients. Make it taste like something an athlete would actually buy, not a generic smoothie. Prioritize the macro targets above.`;
-            return `${performanceContext} ${baseDescription}`.trim();
-          })(),
+          customBeverageDescription: customBeverageDescription.trim() || undefined,
+          athletePerformanceGoal: performanceGoal || "general-performance",
           servingSize,
           // dietOverride signals a REPLACEMENT of the profile primary diet.
           // It is sent separately so the server can distinguish it from the form's
@@ -502,12 +487,15 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
   }
 
   function getNutrition(meal: any) {
-    const n = meal?.nutrition || {};
+    const snap = mealMacroSnapshot(meal);
     return {
-      calories: Number(n.calories ?? meal.calories ?? 0),
-      protein: Number(n.protein ?? meal.protein ?? 0),
-      carbs: Number(n.carbs ?? meal.carbs ?? 0),
-      fat: Number(n.fat ?? meal.fat ?? 0),
+      calories: Number(snap.calories.toFixed(2)),
+      protein: Number(snap.protein.toFixed(2)),
+      carbs: Number(snap.carbs.toFixed(2)),
+      fat: Number(snap.fat.toFixed(2)),
+      starchyCarbs: snap.starchyCarbs,
+      fibrousCarbs: snap.fibrousCarbs,
+      servings: snap.servings,
     };
   }
 
@@ -692,27 +680,27 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
                 <label className="block text-md font-medium text-white mb-1">
                   Additional Notes (optional)
                 </label>
-                <div className="relative">
-                  <input
-                    value={specificDrink}
-                    onChange={(e) => setSpecificDrink(e.target.value)}
-                    placeholder="e.g., with coconut milk, extra strong, frozen..."
-                    className="w-full bg-black text-white border border-white/30 px-3 py-2 pr-8 rounded-lg text-sm placeholder:text-white/50"
-                    maxLength={150}
-                  />
+                <input
+                  value={specificDrink}
+                  onChange={(e) => setSpecificDrink(e.target.value)}
+                  placeholder="e.g., with coconut milk, extra strong, frozen..."
+                  className="w-full bg-black text-white border border-white/30 px-3 py-2 rounded-lg text-sm placeholder:text-white/50"
+                  maxLength={150}
+                />
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="text-xs text-white/60">
+                    Add specific details or leave empty
+                  </p>
                   {specificDrink && (
                     <TrashButton
                       onClick={() => setSpecificDrink("")}
                       size="sm"
                       ariaLabel="Clear additional notes"
                       title="Clear"
-                      className="absolute top-1/2 -translate-y-1/2 right-2"
+                      className="shrink-0"
                     />
                   )}
                 </div>
-                <p className="text-xs text-white/60 mt-1">
-                  Add specific details or leave empty
-                </p>
               </div>
 
               <div>
@@ -844,6 +832,8 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
             selectedId={generatedBeverage?.id}
             notice={choiceNotice}
             disabled={isGenerating}
+            onClear={clearChoices}
+            onRemoveChoice={removeChoice}
             onSelect={(choice) => {
               setGeneratedBeverage(choice);
               setInstructionsExpanded(false);
@@ -939,42 +929,46 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-4 mb-4 text-center">
-                    {(["calories", "protein"] as const).map((key) => {
-                      const value = Number(getNutrition(generatedBeverage)[key] ?? 0);
-                      return (
-                        <div key={key} className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                          <div className="text-lg font-bold text-white">{value}{key !== "calories" && "g"}</div>
-                          <div className="text-xs text-white capitalize">{key}</div>
-                        </div>
-                      );
-                    })}
-                    {(() => {
-                      const totalCarbs = Number(getNutrition(generatedBeverage).carbs ?? 0);
-                      const storedS = generatedBeverage.nutrition?.starchyCarbs ?? generatedBeverage.starchyCarbs;
-                      const storedF = generatedBeverage.nutrition?.fibrousCarbs ?? generatedBeverage.fibrousCarbs;
-                      const { starchyCarbs, fibrousCarbs } = (typeof storedS === "number" && typeof storedF === "number")
+                  {(() => {
+                    const perServing = getNutrition(generatedBeverage);
+                    const totalCarbs = perServing.carbs;
+                    const storedS = perServing.starchyCarbs;
+                    const storedF = perServing.fibrousCarbs;
+                    const { starchyCarbs, fibrousCarbs } =
+                      typeof storedS === "number" && typeof storedF === "number"
                         ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                         : deriveSplitCarbs(generatedBeverage.ingredients ?? [], totalCarbs);
-                      return (
-                        <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                          <div className="text-lg font-bold text-white">{totalCarbs}g</div>
-                          <div className="text-xs text-white">Carbs</div>
-                          {(totalCarbs > 0 || starchyCarbs > 0 || fibrousCarbs > 0) && (
-                            <div className="text-xs text-white/80 mt-1 font-medium">
-                              <span className="text-amber-300">{Math.round(starchyCarbs)}S</span>
-                              {" / "}
-                              <span className="text-green-300">{Math.round(fibrousCarbs)}F</span>
-                            </div>
-                          )}
+                    return (
+                      <>
+                        <p className="text-xs text-white/75 text-center mb-2">
+                          Nutrition per serving
+                          {perServing.servings > 1 ? ` • Recipe makes ${perServing.servings} servings` : ""}
+                        </p>
+                        <div className="grid grid-cols-4 gap-4 mb-4 text-center">
+                          {(["calories", "protein"] as const).map((key) => {
+                            const value = perServing[key];
+                            return (
+                              <div key={key} className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
+                                <div className="text-lg font-bold text-white">{value}{key !== "calories" && "g"}</div>
+                                <div className="text-xs text-white capitalize">{key}</div>
+                              </div>
+                            );
+                          })}
+                          <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
+                            <div className="text-lg font-bold text-white">{totalCarbs}g</div>
+                            <div className="text-xs text-white">Carbs</div>
+                            {(totalCarbs > 0 || starchyCarbs > 0 || fibrousCarbs > 0) && (
+                              <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />
+                            )}
+                          </div>
+                          <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
+                            <div className="text-lg font-bold text-white">{perServing.fat}g</div>
+                            <div className="text-xs text-white">Fat</div>
+                          </div>
                         </div>
-                      );
-                    })()}
-                    <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                      <div className="text-lg font-bold text-white">{Number(getNutrition(generatedBeverage).fat ?? 0)}g</div>
-                      <div className="text-xs text-white">Fat</div>
-                    </div>
-                  </div>
+                      </>
+                    );
+                  })()}
 
                   <div className="mb-4">
                     <div className="flex items-center justify-between gap-3 mb-2">

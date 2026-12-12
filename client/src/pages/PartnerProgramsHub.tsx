@@ -33,27 +33,27 @@ const programs = [
   },
   {
     id: "founding-affiliate",
-    title: "Founding Affiliate Program",
+    title: "Standard Affiliate & Creator Program",
     description:
-      "Earn 40% recurring commission sharing My Perfect Meals. Complete the Affiliate Academy and your account activates automatically.",
+      "Earn 30% recurring commission for 24 months sharing My Perfect Meals. Pro subscription and Academy required — no ProCare or Organization needed.",
     icon: Star,
-    route: "/business-center/founding-affiliate",
+    route: "/business-center/affiliate",
     accent: "bg-orange-500/20",
     iconColor: "text-orange-400",
     border: "border-orange-500/30",
-    badge: "Founding",
+    badge: "30% · 24 mo",
   },
   {
     id: "founding-partner",
     title: "Founding Business Partner Program",
     description:
-      "Feature your brand's products inside My Perfect Meals. A commercial partnership for companies that want their products infused directly into the platform experience.",
+      "Founder-approved organizational partnerships (50/50 commission split for 48 months) and commercial brand collaborations inside My Perfect Meals.",
     icon: Package,
     route: "/business-center/founding-partner",
     accent: "bg-blue-500/20",
     iconColor: "text-blue-400",
     border: "border-blue-500/30",
-    badge: "Product Placement",
+    badge: "Founder Approved",
     badgeColor: "bg-blue-500/25 border-blue-500/40 text-blue-400",
   },
   {

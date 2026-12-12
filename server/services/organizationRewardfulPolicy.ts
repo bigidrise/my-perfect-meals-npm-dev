@@ -10,8 +10,32 @@ export const FOUNDING_ORGANIZATION_CAMPAIGN = {
   commissionMonths: 48,
 } as const;
 
+export const STANDARD_AFFILIATE_CAMPAIGN_TERMS = {
+  name: "My Perfect Meals Affiliate Program",
+  commissionRate: 30,
+  commissionMonths: 24,
+} as const;
+
 export function foundingOrganizationPolicyEnabled() {
   return process.env.NODE_ENV === "development";
+}
+
+export function isFounderApprovedFoundingPartner(
+  partner?: { partnerTier?: string | null } | null,
+): boolean {
+  return partner?.partnerTier === "founding_partner";
+}
+
+/**
+ * Founder-approved Founding Business Partners receive the 50% / 48-month
+ * campaign in both Development and Production. Unapproved organizations do
+ * not automatically receive 50% merely for having a professional role.
+ */
+export function organizationFoundingCampaignApproved(
+  partner?: { partnerTier?: string | null } | null,
+): boolean {
+  if (isFounderApprovedFoundingPartner(partner)) return true;
+  return foundingOrganizationPolicyEnabled() && partner?.partnerTier == null;
 }
 
 /** Eligibility rollout is independent of campaign selection and founder pilot activation. */
@@ -19,8 +43,10 @@ export function organizationPaidRewardfulPolicyEnabled() {
   return organizationPaidContinuationEnabled() || foundingOrganizationPolicyEnabled();
 }
 
-export function organizationRewardfulCampaignId() {
-  return foundingOrganizationPolicyEnabled()
+export function organizationRewardfulCampaignId(
+  partner?: { partnerTier?: string | null } | null,
+) {
+  return organizationFoundingCampaignApproved(partner)
     ? FOUNDING_ORGANIZATION_CAMPAIGN.id
     : process.env.REWARDFUL_CAMPAIGN_ID ?? "";
 }
@@ -70,6 +96,20 @@ export function assertFoundingOrganizationCampaign(campaign: {
     || campaign.commission_percent !== FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate
     || campaign.max_commission_period_months !== FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths) {
     throw new Error("The organization Rewardful campaign does not match the approved 50% / 48-month terms.");
+  }
+}
+
+export function assertStandardAffiliateCampaign(campaign: {
+  id: string;
+  name: string;
+  reward_type: string;
+  commission_percent: number;
+  max_commission_period_months: number | null;
+}) {
+  if (campaign.reward_type !== "percent"
+    || campaign.commission_percent !== STANDARD_AFFILIATE_CAMPAIGN_TERMS.commissionRate
+    || campaign.max_commission_period_months !== STANDARD_AFFILIATE_CAMPAIGN_TERMS.commissionMonths) {
+    throw new Error("The standard Rewardful campaign does not match the approved 30% / 24-month terms.");
   }
 }
 

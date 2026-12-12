@@ -84,7 +84,7 @@ test("uppercase product titles are normalized for display", () => {
   expect(formatCatalogProductName("Sasse's Apiary Pure Honey")).toBe("Sasse's Apiary Pure Honey");
 });
 
-test.each(["en", "es"])("collapses catalog evidence but preserves visible guidance in %s", selected => {
+test.each(["en", "es"])("collapses catalog evidence and places unverified notice inside Product Details in %s", selected => {
   language = selected;
   const reason = "Lower sodium supports your cardiac nutrition goals.";
   const warning = "Product details not fully verified. Compatibility is not confirmed.";
@@ -100,7 +100,9 @@ test.each(["en", "es"])("collapses catalog evidence but preserves visible guidan
   expect(details.open).toBe(false);
   expect(screen.getByText(translate("Product Details"))).toBeTruthy();
   expect(details.contains(screen.getByText(reason))).toBe(false);
-  expect(details.contains(screen.getByText(warning))).toBe(false);
+  const notice = screen.getByText(translate("Product details not fully verified."));
+  expect(details.contains(notice)).toBe(true);
+  expect(notice.className).toContain("text-white");
   expect(details.textContent).toContain("Water, vinegar, salt.");
   details.open = true;
   expect(details.open).toBe(true);
@@ -119,7 +121,7 @@ test("does not add expandable details when only personalized reasons exist", () 
   expect(screen.getByText("Lower sodium supports your nutrition goals.")).toBeTruthy();
 });
 
-test("keeps verification warnings outside catalog-only details", () => {
+test("places verification notice inside Product Details in white text", () => {
   language = "en";
   const warning = "Product details not fully verified.";
   const { container } = render(
@@ -130,7 +132,9 @@ test("keeps verification warnings outside catalog-only details", () => {
   );
   const details = container.querySelector("details")!;
   expect(details.open).toBe(false);
-  expect(details.contains(screen.getByText(warning))).toBe(false);
+  const notice = screen.getByText(warning);
+  expect(details.contains(notice)).toBe(true);
+  expect(notice.className).toContain("text-white");
   expect(container.textContent).not.toContain("✓");
 });
 

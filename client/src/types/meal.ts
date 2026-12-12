@@ -35,15 +35,21 @@ export type Meal = {
   name?: string;
   description?: string;
   servings?: number;
+  /** Whether nutrition represents one serving or the full recipe. */
+  nutritionBasis?: "per-serving" | "recipe-total";
+  /** Original full-recipe yield, independent of the planned portion. */
+  recipeServings?: number;
+  /** Portion represented in the meal plan. */
+  consumedServings?: number;
   ingredients?: any[];
   instructions?: any[] | string;
   nutrition?: {
-    calories: number;
-    protein: number;
-    carbs: number;
-    fat: number;
-    starchyCarbs?: number;
-    fibrousCarbs?: number;
+    calories?: number | null;
+    protein?: number | null;
+    carbs?: number | null;
+    fat?: number | null;
+    starchyCarbs?: number | null;
+    fibrousCarbs?: number | null;
   };
   orderIndex?: number;
   entryType?: "quick" | "recipe";
@@ -55,8 +61,8 @@ export type Meal = {
   cookingTime?: string;
   difficulty?: string;
   medicalBadges?: any[];
-  starchyCarbs?: number;
-  fibrousCarbs?: number;
+  starchyCarbs?: number | null;
+  fibrousCarbs?: number | null;
   dietClassification?: DietClassification | null;
   builderType?: string;
   diabeticMemory?: DiabeticMemoryContext;

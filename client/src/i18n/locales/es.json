@@ -730,6 +730,15 @@
     "noIngredients": "No se proporcionaron ingredientes",
     "noInstructions": "No se proporcionaron instrucciones",
     "couldNotUpdateFavorites": "No se pudieron actualizar los favoritos. Intenta de nuevo.",
+    "mealSaved": "Guardado en Favoritos",
+    "mealRemoved": "Eliminado de Favoritos",
+    "addedToFavorites": "\"{{name}}\" se agregó a tus favoritos.",
+    "removedFromFavorites": "\"{{name}}\" se eliminó de tus favoritos.",
+    "viewFavorites": "Ver Favoritos",
+    "savedToFavorites": "Guardado en Favoritos",
+    "saveToFavorites": "Guardar en Favoritos",
+    "removeFromFavorites": "Quitar de favoritos",
+    "upgradeToSave": "Actualiza para guardar favoritos",
     "sourceSavedMeal": "Comida guardada"
   },
   "shopping": {
@@ -1179,6 +1188,8 @@
     "unableToSwitch": "No se Puede Cambiar"
   },
   "weeklyBoard": {
+    "mealPlanSaveUnconfirmed": "Guardado no confirmado",
+    "mealPlanSaveUnconfirmedDesc": "No se pudo confirmar el guardado de los cambios en tu plan de comidas. Revisa tu plan e inténtalo de nuevo.",
     "title": "Constructor Semanal de Comidas",
     "prevWeek": "Semana anterior",
     "nextWeek": "Semana siguiente",

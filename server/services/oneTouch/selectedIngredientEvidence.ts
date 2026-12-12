@@ -31,7 +31,8 @@ export function hasConcreteDishIngredients(names: readonly string[]): boolean {
 }
 
 function normalizedWords(value: string): string[] {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
     .split(/\s+/).filter(Boolean).map(word => {
       if (word.endsWith("ies") && word.length > 4) return `${word.slice(0, -3)}y`;
       if (word.endsWith("oes") && word.length > 4) return word.slice(0, -2);
@@ -46,6 +47,10 @@ function ingredientWords(value: string): string[] {
     .replace(/\bsichuan peppercorn\b/g, "szechuan peppercorn")
     .replace(/\bbeef top sirloin\b/g, "beef sirloin")
     .replace(/\b(?:top sirloin beef|sirloin beef)\b/g, "beef sirloin")
+    .replace(/\b(?:crushed\s+)?(?:red\s+pepper|red\s+chili|red\s+chile|chile)\s+flake\b/g, "chili flake")
+    .replace(/\bgreen\s+onion\b/g, "scallion")
+    .replace(/\bgarbanzo\s+bean\b/g, "chickpea")
+    .replace(/\bsweet\s+bell\s+pepper\b/g, "bell pepper")
     .split(" ").filter(Boolean);
 }
 

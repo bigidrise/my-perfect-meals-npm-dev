@@ -1,0 +1,268 @@
+import fs from "fs";
+import path from "path";
+import router from "../routes/affiliateRoutes";
+import { db } from "../db";
+import { getAcademyProgression } from "../services/academyProgression";
+import {
+  createRewardfulAffiliate,
+  getRewardfulCampaign,
+  getRewardfulMagicLink,
+} from "../services/rewardfulApi";
+import {
+  FOUNDING_ORGANIZATION_CAMPAIGN,
+  STANDARD_AFFILIATE_CAMPAIGN_TERMS,
+  assertStandardAffiliateCampaign,
+  isFounderApprovedFoundingPartner,
+  organizationFoundingCampaignApproved,
+  organizationRewardfulCampaignId,
+} from "../services/organizationRewardfulPolicy";
+
+jest.mock("../db", () => ({
+  db: {
+    select: jest.fn(),
+    insert: jest.fn(),
+    update: jest.fn(),
+    transaction: jest.fn(),
+  },
+}));
+jest.mock("../middleware/requireAuth", () => ({ requireAuth: jest.fn() }));
+jest.mock("../middleware/requireProAccess", () => ({ requireProAccess: jest.fn() }));
+jest.mock("../middleware/requireEmailService", () => ({
+  requireEmailService: jest.fn(),
+  emailServiceAvailable: jest.fn(),
+}));
+jest.mock("../services/emailService", () => ({
+  sendAffiliateReferralInvite: jest.fn(),
+  sendRewardfulConnectionConfirmationEmail: jest.fn(),
+}));
+jest.mock("../services/affiliateEligibility", () => ({ checkBusinessAffiliateEligibility: jest.fn() }));
+jest.mock("../services/academyProgression", () => ({ getAcademyProgression: jest.fn() }));
+jest.mock("../services/organizationWorkspaceService", () => ({
+  resolveActiveWorkspace: jest.fn().mockRejectedValue(new Error("No active workspace")),
+}));
+jest.mock("../services/organizationPartnerRevenueService", () => ({
+  affiliateAccountScope: (id: string) => id,
+  partnerRecordScope: (id: string) => id,
+  ensureOrganizationPartnerRevenueShell: jest.fn(),
+  resolveOrganizationPartnerLifecycle: jest.fn(),
+}));
+jest.mock("../services/rewardfulApi", () => ({
+  createOrganizationRewardfulAffiliate: jest.fn(),
+  createRewardfulAffiliate: jest.fn(),
+  getRewardfulCampaign: jest.fn(),
+  getRewardfulMagicLink: jest.fn().mockResolvedValue("https://rewardful.test/sso"),
+  RewardfulAffiliateConflictError: class extends Error {},
+}));
+
+const mock = (value: unknown) => value as jest.Mock;
+const root = process.cwd();
+const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
+
+function routeLayer(routePath: string, method: "get" | "post") {
+  return (router as any).stack.find(
+    (layer: any) => layer.route?.path === routePath && layer.route?.methods?.[method],
+  );
+}
+
+describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-Approved 50% / 48-month policy", () => {
+  const priorEnv = process.env.NODE_ENV;
+  const priorCampaign = process.env.REWARDFUL_CAMPAIGN_ID;
+  let secretWasAbsent = false;
+
+  beforeAll(() => {
+    secretWasAbsent = !process.env.REWARDFUL_API_SECRET;
+    if (secretWasAbsent) process.env.REWARDFUL_API_SECRET = "mock-secret";
+  });
+
+  afterAll(() => {
+    process.env.NODE_ENV = priorEnv;
+    if (priorCampaign === undefined) delete process.env.REWARDFUL_CAMPAIGN_ID;
+    else process.env.REWARDFUL_CAMPAIGN_ID = priorCampaign;
+    if (secretWasAbsent) delete process.env.REWARDFUL_API_SECRET;
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.NODE_ENV = "development";
+    process.env.REWARDFUL_CAMPAIGN_ID = "standard-30-campaign";
+  });
+
+  test("register-track and personal/activate both enforce requireProAccess middleware", () => {
+    const registerLayer = routeLayer("/register-track", "post");
+    const activateLayer = routeLayer("/personal/activate", "post");
+    expect(registerLayer.route.stack.length).toBeGreaterThanOrEqual(3);
+    expect(activateLayer.route.stack.length).toBeGreaterThanOrEqual(3);
+    const routesSrc = read("server/routes/affiliateRoutes.ts");
+    expect(routesSrc).toContain('router.post("/register-track", requireAuth, requireProAccess,');
+    expect(routesSrc).toContain('router.post("/personal/activate", requireAuth, requireProAccess,');
+  });
+
+  test("individual social_affiliate registers without an Organization or ProCare and does not duplicate", async () => {
+    const insertedValues: unknown[] = [];
+    let existingRow: any = null;
+    mock(db.select).mockImplementation(() => {
+      const chain: any = { from: () => chain, where: () => chain, limit: async () => (existingRow ? [existingRow] : []) };
+      return chain;
+    });
+    mock(db.insert).mockImplementation(() => ({
+      values: (vals: unknown) => {
+        insertedValues.push(vals);
+        existingRow = { id: 101, ...(vals as any) };
+        return Promise.resolve();
+      },
+    }));
+
+    const handler = routeLayer("/register-track", "post").route.stack.at(-1).handle;
+    const res1: any = { status: jest.fn(() => res1), json: jest.fn(() => res1) };
+    await handler({ authUser: { id: "creator-1" }, body: { track: "social_affiliate" } }, res1);
+    expect(res1.json).toHaveBeenCalledWith({
+      ok: true,
+      track: "social_affiliate",
+      requiredPhases: "phase_1_and_2",
+    });
+    expect(insertedValues).toHaveLength(1);
+    expect(insertedValues[0]).toMatchObject({
+      userId: "creator-1",
+      organizationId: null,
+      affiliateTrack: "social_affiliate",
+      requiredPhases: "phase_1_and_2",
+    });
+
+    // Second registration (e.g. after adding ProCare) reuses existing personal row without duplicating
+    const res2: any = { status: jest.fn(() => res2), json: jest.fn(() => res2) };
+    await handler({ authUser: { id: "creator-1" }, body: { track: "social_affiliate" } }, res2);
+    expect(insertedValues).toHaveLength(1);
+    expect(res2.json).toHaveBeenCalledWith(expect.objectContaining({
+      ok: true,
+      track: "social_affiliate",
+      note: "already_registered",
+    }));
+  });
+
+  test("personal/activate blocks incomplete Academy (Phase 1 + Phase 2 required, ProCare optional)", async () => {
+    mock(getAcademyProgression).mockResolvedValue({
+      phase1: { complete: true, completed: 9, total: 9 },
+      phase2: { complete: false, completed: 2, total: 6 },
+      specialist: { eligible: false, complete: false },
+      proCare: { eligible: false, complete: false, optional: true },
+      summary: { coreComplete: false, allCertificationsComplete: false },
+      nextStep: { kind: "continue_marketing", route: "/business-center/affiliate/marketing/certification", label: "Continue" },
+    });
+
+    const handler = routeLayer("/personal/activate", "post").route.stack.at(-1).handle;
+    const res: any = { status: jest.fn(() => res), json: jest.fn(() => res) };
+    await handler({ authUser: { id: "creator-1" }, body: { termsAccepted: true } }, res);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "ACADEMY_INCOMPLETE" }));
+    expect(createRewardfulAffiliate).not.toHaveBeenCalled();
+  });
+
+  test("personal/activate creates 30% / 24-month Rewardful affiliate once Phase 1 + Phase 2 are complete", async () => {
+    mock(getAcademyProgression).mockResolvedValue({
+      phase1: { complete: true, completed: 9, total: 9 },
+      phase2: { complete: true, completed: 6, total: 6 },
+      specialist: { eligible: true, complete: true },
+      proCare: { eligible: false, complete: false, optional: true },
+      summary: { coreComplete: true, allCertificationsComplete: true },
+      nextStep: { kind: "view_specialist", route: "/business-center/affiliate/marketing/certification/view", label: "View" },
+    });
+
+    const selections = [
+      [{ id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null }],
+      [{ email: "creator@example.com", firstName: "Maya", lastName: "Lin" }],
+    ];
+    mock(db.select).mockImplementation(() => {
+      const chain: any = { from: () => chain, where: () => chain, limit: async () => selections.shift() ?? [] };
+      return chain;
+    });
+    mock(db.update).mockImplementation(() => ({
+      set: (values: Record<string, unknown>) => ({
+        where: () => ({
+          returning: async () => [{
+            id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate",
+            requiredPhases: "phase_1_and_2", ...values,
+          }],
+        }),
+      }),
+    }));
+    mock(getRewardfulCampaign).mockResolvedValue({
+      id: "standard-30-campaign",
+      name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name,
+      reward_type: "percent",
+      commission_percent: 30,
+      max_commission_period_months: 24,
+    });
+    mock(createRewardfulAffiliate).mockResolvedValue({
+      id: "rf-creator-1",
+      state: "active",
+      links: [{ id: "l1", url: "https://myperfectmeals.com/?via=maya", token: "maya" }],
+      campaign: { id: "standard-30-campaign", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name },
+    });
+
+    const handler = routeLayer("/personal/activate", "post").route.stack.at(-1).handle;
+    const res: any = { status: jest.fn(() => res), json: jest.fn(() => res) };
+    await handler({ authUser: { id: "creator-1" }, body: { termsAccepted: true } }, res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(createRewardfulAffiliate).toHaveBeenCalledWith({
+      firstName: "Maya",
+      lastName: "Lin",
+      email: "creator@example.com",
+      campaignId: "standard-30-campaign",
+    });
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      scope: "personal",
+      isActive: true,
+      hasLinkedRewardful: true,
+      organizationRewardfulTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
+    }));
+    expect(getRewardfulMagicLink).toHaveBeenCalledWith("rf-creator-1");
+  });
+
+  test("founder-approved 50% / 48-month policy works in Production only when explicitly approved", () => {
+    process.env.NODE_ENV = "production";
+    process.env.REWARDFUL_CAMPAIGN_ID = "standard-30-campaign";
+
+    expect(isFounderApprovedFoundingPartner({ partnerTier: "founding_partner" })).toBe(true);
+    expect(organizationFoundingCampaignApproved({ partnerTier: "founding_partner" })).toBe(true);
+    expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe(FOUNDING_ORGANIZATION_CAMPAIGN.id);
+
+    // Unapproved orgs in Production never receive 50% automatically
+    expect(organizationFoundingCampaignApproved({ partnerTier: null })).toBe(false);
+    expect(organizationFoundingCampaignApproved({ partnerTier: "standard" })).toBe(false);
+    expect(organizationRewardfulCampaignId({ partnerTier: "standard" })).toBe("standard-30-campaign");
+
+    // Standard campaign validator enforces 30% / 24 months
+    expect(() => assertStandardAffiliateCampaign({
+      id: "standard-30-campaign",
+      name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name,
+      reward_type: "percent",
+      commission_percent: 30,
+      max_commission_period_months: 24,
+    })).not.toThrow();
+    expect(() => assertStandardAffiliateCampaign({
+      id: "wrong",
+      name: "Wrong",
+      reward_type: "percent",
+      commission_percent: 40,
+      max_commission_period_months: 24,
+    })).toThrow();
+  });
+
+  test("Business Suite exposes Affiliate Program to all users and removes outdated 40% defaults", () => {
+    const businessCenter = read("client/src/pages/BusinessCenter.tsx");
+    const overview = read("client/src/pages/AffiliateProgramOverview.tsx");
+    const hub = read("client/src/pages/PartnerProgramsHub.tsx");
+    const foundingAffiliate = read("client/src/pages/FoundingAffiliatePage.tsx");
+    const foundingPartner = read("client/src/pages/FoundingPartnerProgram.tsx");
+
+    expect(businessCenter).not.toContain("const affiliatePillar = isProfessional ?");
+    expect(overview).toContain('track: "social_affiliate"');
+    expect(overview).toContain("/api/affiliate/personal/activate");
+    expect(overview).toContain("if (!hasPro)");
+    expect(hub).not.toContain("40% recurring commission");
+    expect(foundingAffiliate).not.toContain("40%");
+    expect(foundingPartner).not.toContain("40%");
+    expect(foundingPartner).toContain("50% recurring commission for 48 months");
+  });
+});

@@ -112,6 +112,12 @@ const ALCOHOL_SAFE_VARIANTS: Record<string, string[]> = {
 /** Set for O(1) lookup — used in violation isAlcohol tagging */
 const ALCOHOL_KEYWORD_SET = new Set(ALCOHOL_KEYWORDS.map(k => k.toLowerCase()));
 
+function matchesAlcoholKeyword(text: string, keyword: string): boolean {
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, "i").test(text);
+}
+
+
 const RAW_SEAFOOD_KEYWORDS: string[] = [
   "raw oyster", "raw oysters", "raw clam", "raw clams",
   "raw shellfish", "raw fish", "raw sushi", "raw sashimi",
@@ -425,12 +431,17 @@ export function containsAlcoholContent(meal: BeverageMealInput): boolean {
   return allText.some((text) =>
     ALCOHOL_KEYWORDS.some((keyword) => {
       const normalizedKeyword = keyword.toLowerCase();
-      if (!text.includes(normalizedKeyword)) return false;
+      if (!matchesAlcoholKeyword(text, normalizedKeyword)) return false;
       const safeVariants =
         ALCOHOL_SAFE_VARIANTS[normalizedKeyword] ?? [];
-      return !safeVariants.some((safe) =>
-        text.includes(safe.toLowerCase()),
+      if (/\b(?:hard|(?<!non-)(?<!non )alcoholic)\s+(?:ginger|root)\s+beer\b/.test(text)) {
+        return true;
+      }
+      const remaining = safeVariants.reduce(
+        (value, safe) => value.split(safe.toLowerCase()).join(" "),
+        text,
       );
+      return matchesAlcoholKeyword(remaining, normalizedKeyword);
     }),
   );
 }
@@ -473,12 +484,20 @@ export function validateBeverageOutput(
 
     for (const keyword of rule.bannedKeywords) {
       const kw = keyword.toLowerCase();
-      const hit = allText.find(text => text.includes(kw));
-      if (!hit) continue;
-
-      // ── Safe-variant check (false-positive protection) ────────────────────
       const safeList = rule.safeVariants?.[kw] ?? ALCOHOL_SAFE_VARIANTS[kw] ?? [];
-      if (safeList.some(safe => hit.includes(safe.toLowerCase()))) continue;
+      const hit = allText.find(text => {
+        if (!(ALCOHOL_KEYWORD_SET.has(kw) ? matchesAlcoholKeyword(text, kw) : text.includes(kw))) return false;
+        if (ALCOHOL_KEYWORD_SET.has(kw) &&
+            /\b(?:hard|(?<!non-)(?<!non )alcoholic)\s+(?:ginger|root)\s+beer\b/.test(text)) {
+          return true;
+        }
+        const remaining = safeList.reduce(
+          (value, safe) => value.split(safe.toLowerCase()).join(" "),
+          text,
+        );
+        return ALCOHOL_KEYWORD_SET.has(kw) ? matchesAlcoholKeyword(remaining, kw) : remaining.includes(kw);
+      });
+      if (!hit) continue;
 
       violations.push({
         condition: rule.label,

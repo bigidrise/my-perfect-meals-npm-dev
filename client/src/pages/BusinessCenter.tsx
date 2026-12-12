@@ -40,16 +40,16 @@ export default function BusinessCenter() {
     return () => { document.title = "My Perfect Meals"; };
   }, []);
 
-  const affiliatePillar = isProfessional ? [{
+  const affiliatePillar = [{
     id: "affiliate",
-    title: "Affiliate Program",
-    description: "View your certification status, referral link, and affiliate dashboard.",
+    title: "Affiliate & Creator Program",
+    description: "Earn 30% recurring commission for 24 months. Pro subscription and Academy required — no ProCare or Organization needed.",
     icon: Award,
     route: "/business-center/affiliate",
     accent: "bg-orange-500/20",
     iconColor: "text-orange-400",
     border: "border-orange-500/30",
-  }] : [];
+  }];
 
   const pillars = [
     ...affiliatePillar,

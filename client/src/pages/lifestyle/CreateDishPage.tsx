@@ -76,6 +76,7 @@ import MealClassificationPill from "@/components/MealClassificationPill";
 import KosherProTip from "@/components/KosherProTip";
 import { useCopilotPageExplanation } from "@/components/copilot/useCopilotPageExplanation";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import { PillButton } from "@/components/ui/pill-button";
 import { IconPillOption } from "@/components/ui/icon-pill-option";
 import { getCreateDishServerErrorMessage } from "@/lib/createDishError";
@@ -419,11 +420,24 @@ export default function CreateDishPage() {
   const userId = user?.id || "";
 
   const mealOptionsRef = useRef<HTMLDivElement | null>(null);
+  const mealCardRef = useRef<HTMLDivElement | null>(null);
+  const [mealCardScrollTick, setMealCardScrollTick] = useState(0);
   const continueAnywayRef = useRef(false);
   const generationRequestRef = useRef(0);
   const generationAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => generationAbortRef.current?.abort(), []);
+
+  useEffect(() => {
+    if (mealCardScrollTick === 0 || visibleMeals.length === 0) return;
+    const frame = window.requestAnimationFrame(() => {
+      mealCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [mealCardScrollTick, visibleMeals.length]);
 
   useEffect(() => {
     if (mealOptions.length > 0 && mealOptionsRef.current) {
@@ -520,6 +534,7 @@ export default function CreateDishPage() {
     // Show card immediately — image hydrates in parallel
     setSelectedDishId(meal.id);
     setIsPlatingMeal(false);
+    setMealCardScrollTick((tick) => tick + 1);
     saveDishCache({
       generatedMeal: meal,
       servings,
@@ -665,8 +680,11 @@ export default function CreateDishPage() {
       setSelectedDishId(meal.id);
       setSelectedConceptId(conceptId);
       setGeneratedMeals([]);
+      setMealCardScrollTick((tick) => tick + 1);
       addRecentMeal(meal.name);
       saveDishCache({ generatedMeal: meal, servings, generatedAtISO: new Date().toISOString() });
+      // Show validated card immediately — hydrate image asynchronously in parallel
+      hydrateOptionImages([meal], { initialGeneration: true });
     } catch (error: any) {
       toast({ title: t("Couldn't complete this idea"), description: error?.message || t("Please try again."), variant: "destructive" });
     } finally {
@@ -1887,7 +1905,11 @@ export default function CreateDishPage() {
           )}
 
           {!unverifiedOneTouchOptions && visibleMeals.length > 0 && (
-            <div className="mt-8 space-y-6">
+            <div
+              ref={mealCardRef}
+              style={{ scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 4.5rem)" }}
+              className="mt-8 space-y-6"
+            >
               {visibleMeals.map((meal) => (
                 <div key={meal.id}>
                   <Card className="bg-black/40 backdrop-blur-lg border border-orange-400/20 shadow-xl rounded-2xl">
@@ -2043,13 +2065,7 @@ export default function CreateDishPage() {
                               ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
                             if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
-                            return (
-                              <div className="text-xs text-white/80 mt-1 font-medium">
-                                <span className="text-amber-300">{Math.round(starchyCarbs)}S</span>
-                                {" / "}
-                                <span className="text-green-300">{Math.round(fibrousCarbs)}F</span>
-                              </div>
-                            );
+                            return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />;
                           })()}
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">

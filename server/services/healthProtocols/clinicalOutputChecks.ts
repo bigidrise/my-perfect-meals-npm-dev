@@ -3,6 +3,7 @@ import type { HiddenViolation } from "../allergyGuardrails";
 import type { UserProtocolEnvelope } from "../protocolEnvelope";
 import { validatePregnancyMealSafety } from "../guardrails/validators/pregnancySupportValidator";
 import { validateThyroidSupportMeal } from "../guardrails/validators/thyroidSupportValidator";
+import { validateOncologyMealSafety } from "../guardrails/validators/oncologySupportValidator";
 import { maskNutButters, maskPlantMilks } from "../allergyGuardrails";
 import { structuredIngredientText } from "@shared/semanticDietaryIngredients";
 
@@ -88,6 +89,24 @@ export function scanClinicalFoodSafety(
       for (const reason of result.violations.filter((value) => !value.startsWith("Advisory"))) {
         violations.push({ term: "thyroid hard stop", category: "thyroid", reason });
       }
+    }
+  }
+
+  const oncology = envelope.oncologySupportContext;
+  if (oncology?.enabled) {
+    const result = validateOncologyMealSafety({
+      name: food.name ?? "",
+      description: food.description,
+      ingredients,
+      instructions: food.instructions,
+    }, oncology.symptoms ?? []);
+
+    for (const reason of result.violations) {
+      violations.push({
+        term: "oncology safety restriction",
+        category: "oncology-support",
+        reason,
+      });
     }
   }
 

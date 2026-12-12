@@ -1321,111 +1321,18 @@ The instructions field MUST be an array of ordered strings; each element is one 
         }
       }
 
-      // ── Oncology quality gate for craving creator — 2-retry escalation ────
-      // Matches the same standard as Create With Chef: 85+ to display.
-      // Attempt 1: specific component correction hints.
-      // Attempt 2: structural reset — transform the craving into a proven template.
+      // Oncology quality is advisory, not authority to replace a requested dish.
+      // Existing mandatory clinical and dietary validation remains independent.
       if (cravingDietRestrictions.includes('oncology-support')) {
-        const ONCOLOGY_CRAVING_MAX_RETRIES = 2;
-        let oncologyCravingAttempt = 0;
-        let currentMeal = unifiedMeal;
-
-        while (oncologyCravingAttempt < ONCOLOGY_CRAVING_MAX_RETRIES) {
-          const cravingQuality = scoreOncologyMealQuality({
-            name: currentMeal.name,
-            ingredients: currentMeal.ingredients,
-            description: currentMeal.description,
-            protein: (currentMeal as any).protein,
-          } as any);
-
-          console.log(`🧬 [ONCOLOGY CRAVING] Attempt ${oncologyCravingAttempt + 1} — Score: ${cravingQuality.total}/100 — tier: ${cravingQuality.tier} — caps: [${cravingQuality.breakdown.caps.join(', ') || 'none'}]`);
-
-          if (cravingQuality.approvedForDisplay) {
-            // Passed — use this meal
-            unifiedMeal = currentMeal;
-            break;
-          }
-
-          // Score too low — build escalating correction hint
-          let correctionHint: string;
-          if (oncologyCravingAttempt === 0) {
-            // Attempt 1: specific component hints from the scorer
-            correctionHint =
-              "CANCER SUPPORT QUALITY CORRECTION (Attempt 1). " +
-              (cravingQuality.regenerationHint || "") +
-              ` Original craving: "${cravingInput}". Honor the spirit of the craving with a healthy transformation. ` +
-              "NEVER use all-purpose flour, granulated sugar, or refined carbs. " +
-              "Use oats, almond flour, or protein powder instead of flour. Use banana, berries, or dates instead of sugar.";
-          } else {
-            // Attempt 2: structural reset — stop trying to adjust, build from scratch
-            correctionHint =
-              "STRUCTURAL RESET — FINAL ATTEMPT. The previous version failed Cancer Support standards. " +
-              "Do NOT try to fix the previous meal. BUILD A NEW MEAL that satisfies the craving concept safely. " +
-              `Craving: "${cravingInput}". ` +
-              "TRANSFORMATION RULES: " +
-              "'pancakes' or 'cake' → protein oat pancakes: 3 large eggs + 1/2 cup rolled oats + 1 mashed banana + blueberries + cinnamon. " +
-              "'cookies' or 'brownies' → Greek yogurt parfait: 1 cup Greek yogurt + berries + walnuts + chia seeds + cacao nibs. " +
-              "'pizza' → open-face egg white omelet with vegetables and herbs. " +
-              "'pasta' → zucchini noodles or quinoa base with salmon and vegetables. " +
-              "REQUIRED STRUCTURE: protein (eggs/Greek yogurt/salmon) + fiber anchor (oats/quinoa/lentils) + vegetables + healthy fat + therapeutic booster (garlic/turmeric/berries/herbs). " +
-              "NO all-purpose flour. NO granulated sugar. NO refined carbs.";
-          }
-
-          console.warn(`🔄 [ONCOLOGY CRAVING] Score ${cravingQuality.total}/100 — escalation attempt ${oncologyCravingAttempt + 1}`);
-
-          try {
-            const openai = getOpenAI();
-            const correctionResponse = await openai.chat.completions.create({
-              model: "gpt-4o",
-              messages: [
-                { role: 'user', content: prompt },
-                { role: 'assistant', content: JSON.stringify({ name: currentMeal.name, description: currentMeal.description }) },
-                { role: 'user', content: correctionHint },
-              ],
-              response_format: { type: "json_object" },
-              max_tokens: 1500,
-            });
-            const corrContent = correctionResponse.choices?.[0]?.message?.content;
-            if (corrContent) {
-              const corrMeal = JSON.parse(corrContent);
-              const corrNormalized = normalizeIngredients(corrMeal.ingredients || [], true);
-              currentMeal = enforceCarbs({
-                ...currentMeal,
-                name: corrMeal.name || currentMeal.name,
-                description: corrMeal.description || currentMeal.description,
-                ingredients: corrNormalized,
-                instructions: corrMeal.instructions || currentMeal.instructions,
-                protein: corrMeal.protein ?? currentMeal.protein,
-                calories: corrMeal.calories ?? currentMeal.calories,
-                carbs: resolveAICarbsStrict(corrMeal),
-                starchyCarbs: corrMeal.starchyCarbs ?? 0,
-                fibrousCarbs: corrMeal.fibrousCarbs ?? 0,
-                fat: corrMeal.fat ?? currentMeal.fat,
-              });
-            }
-          } catch (corrErr) {
-            console.warn(`⚠️ [ONCOLOGY CRAVING] Correction attempt ${oncologyCravingAttempt + 1} failed:`, corrErr);
-            break;
-          }
-
-          oncologyCravingAttempt++;
-        }
-
-        // After retries exhausted, use the best version we have
-        if (currentMeal !== unifiedMeal) {
-          const finalQuality = scoreOncologyMealQuality({
-            name: currentMeal.name,
-            ingredients: currentMeal.ingredients,
-            description: currentMeal.description,
-            protein: (currentMeal as any).protein,
-          } as any);
-          if (finalQuality.approvedForDisplay) {
-            console.log(`✅ [ONCOLOGY CRAVING] Quality gate passed after retries — score ${finalQuality.total}/100`);
-          } else {
-            console.warn(`⚠️ [ONCOLOGY CRAVING] Serving best available after ${ONCOLOGY_CRAVING_MAX_RETRIES} retries — score ${finalQuality.total}/100`);
-          }
-          unifiedMeal = currentMeal;
-        }
+        const quality = scoreOncologyMealQuality({
+          name: unifiedMeal.name,
+          ingredients: unifiedMeal.ingredients,
+          description: unifiedMeal.description,
+        });
+        (unifiedMeal as any).qualityStatus = quality.approvedForDisplay
+          ? `premium_${quality.total}`
+          : `advisory_${quality.total}`;
+        console.log(`[ONCOLOGY CRAVING] Quality score ${quality.total}/100 — requested meal retained for existing safety validation`);
       }
 
       console.log(`✅ AI generated meal: ${unifiedMeal.name}`);
@@ -2259,7 +2166,13 @@ export async function generateCravingMealOptions(
   diabetesAttempt?: DiabetesGenerationAttempt,
   /** Craving-only request authority, retained for every attempt and refill. */
   cravingSelection?: CravingSelection,
+  /** Optional focused-completion controls used by single-concept Menu handoffs. */
+  varietyOptions?: {
+    singleOption?: boolean;
+    preloadedEnvelope?: UserProtocolEnvelope;
+  },
 ): Promise<UnifiedMeal[]> {
+  const singleOption = varietyOptions?.singleOption === true;
   const validMealType = normalizeMealType(mealType);
   const cleanClassificationInput = resolveVarietyClassificationInput(
     cravingInput,
@@ -2287,7 +2200,7 @@ export async function generateCravingMealOptions(
   // Oncology fields fetched from DB — declared outside try so they're in scope for the overlay check below
   let _varietySpecialtyCondition: string | null = null;
   let _varietySpecialtyConditions: string[] = [];
-  let _varietyOncologyCtx: { enabled?: boolean } | null = null;
+  let _varietyOncologyCtx: OncologySupportContext | null = null;
   let varietyMeasurementSystem: MeasurementSystem = "imperial";
   // Stored at outer scope so buildIngredientConflictHint() can access them in the retry block
   let _varietyAllergies: string[] = [];
@@ -2318,7 +2231,7 @@ export async function generateCravingMealOptions(
       // Store oncology fields for the activation check below
       _varietySpecialtyCondition = u?.specialtyCondition ?? null;
       _varietySpecialtyConditions = (u?.specialtyConditions as string[]) || (_varietySpecialtyCondition ? [_varietySpecialtyCondition] : []);
-      _varietyOncologyCtx = (u?.oncologySupportContext as { enabled?: boolean } | null) ?? null;
+      _varietyOncologyCtx = (u?.oncologySupportContext as OncologySupportContext | null) ?? null;
 
       const allergies: string[] = (u?.allergies as string[]) || [];
       _varietyAllergies = allergies;
@@ -2371,7 +2284,8 @@ export async function generateCravingMealOptions(
     //   • procedural — preparation, equipment, and forbidden-instruction rules.
     // Both are injected into every generation attempt so Recipe Maker is
     // governed by the same complete Nutrition Life Plan as all other builders.
-    const envelope = await loadGenerationProtocolEnvelope(userId, diabetesAttempt);
+    const envelope = varietyOptions?.preloadedEnvelope ?? await loadGenerationProtocolEnvelope(userId, diabetesAttempt);
+    _varietyOncologyCtx = envelope.oncologySupportContext ?? null;
     varietyLanguageInstruction = getLanguageInstruction(envelope.preferredLanguage);
     try {
         const effectiveEnvelope = overriddenDietaryIdentities?.length
@@ -2445,51 +2359,18 @@ export async function generateCravingMealOptions(
 
   if (isVarietyOncology) {
     const _oncologyTrigger = _varietyOncologyCtx?.enabled ? 'DB (physician)' : (_varietySpecialtyCondition === 'oncology-support' || _varietySpecialtyConditions.includes('oncology-support')) ? 'specialtyConditions' : dietRestrictions.includes('oncology-support') ? 'route-injection' : 'text intent';
-    const oncologyVarietyOverlay = [
-      ``,
-      `═══ CANCER SUPPORT NUTRITION — HARD BLOCK (ALL 3 OPTIONS) ═══`,
-      `This user is under a Cancer Support Nutrition protocol. ALL 3 options MUST comply.`,
-      ``,
-      `STRICTLY FORBIDDEN — never appear in any option:`,
-      `• Processed/cured meats: bacon, sausage (ALL forms including vegan sausage, veggie sausage,`,
-      `  plant-based sausage), pepperoni, salami, ham, hot dogs, deli meat, chorizo, bratwurst`,
-      `• Added sugars: maple syrup, honey, agave, corn syrup, brown sugar, powdered sugar, refined sugar,`,
-      `  bourbon reduction, glazes containing sugar, barbecue sauce with sugar`,
-      `• Heavily processed fats: lard, margarine, shortening, hydrogenated oils`,
-      `• Refined white carbs as primary starch: white bread, white pasta — upgrade to whole grain`,
-      ``,
-      `MANDATORY PLATE STRUCTURE — INCOMPLETE PLATES ARE INVALID:`,
-      `Every option MUST contain ALL THREE of the following components. An option with only protein`,
-      `and no vegetable or fiber anchor is REJECTED — do not generate it.`,
-      ``,
-      `COMPONENT 1 — PROTEIN (the requested dish or a compliant version of it):`,
-      `• Use the user's requested protein as the anchor. If it requires transformation (see below),`,
-      `  transform it — but keep it recognizable. Do NOT replace ribs with chicken just to avoid work.`,
-      ``,
-      `COMPONENT 2 — FIBER ANCHOR (MANDATORY, not optional):`,
-      `• One of: sweet potato, roasted yam, quinoa, brown rice, lentils, black beans,`,
-      `  chickpeas, farro, barley, oats (for breakfast), or berries (for snacks/breakfast).`,
-      `• If the protein is naturally high-fat (ribs, dark meat, salmon), the fiber anchor is`,
-      `  ESPECIALLY important — it balances the plate and supports digestion.`,
-      `• A meal with 1–2g of total carbs is WRONG for this protocol. Do not generate it.`,
-      ``,
-      `COMPONENT 3 — VEGETABLE (MANDATORY, not optional):`,
-      `• One of: collard greens, kale, spinach, broccoli, cauliflower, Brussels sprouts,`,
-      `  roasted zucchini, bell peppers, mushrooms, asparagus, Swiss chard, bok choy.`,
-      `• Must appear as an actual listed ingredient with a quantity — not implied or hidden.`,
-      ``,
-      `THERAPEUTIC BOOSTER — add at least one to every option:`,
-      `• Garlic, turmeric, ginger, lemon juice, fresh herbs (parsley, cilantro, thyme, rosemary).`,
-      ``,
-      `TRANSFORMATION RULE: If the requested dish is traditionally prepared with forbidden ingredients`,
-      `(e.g., BBQ spareribs with maple glaze or brown sugar), you MUST reinterpret ALL 3 options into`,
-      `fully compliant versions that preserve the cultural spirit of the dish. Dish names should remain`,
-      `recognizable — only non-compliant components are replaced. Example: "spareribs" →`,
-      `Dry-Rubbed Oven Spareribs (turmeric-garlic rub) + sweet potato wedges + braised collard greens,`,
-      `Herb-Braised Spareribs (rosemary-lemon broth) + brown rice + roasted broccoli,`,
-      `Citrus-Marinated Spareribs (orange-ginger) + quinoa + sautéed kale. EACH option is a full plate.`,
-      `═════════════════════════════════════════════════════════════`,
-    ].join('\n');
+    const oncologyVarietyOverlay = buildOncologySupportPrompt(
+      _varietyOncologyCtx?.enabled
+        ? _varietyOncologyCtx
+        : {
+            enabled: true,
+            symptoms: [],
+            emphasis: { highProteinNutrientDensity: true },
+            source: "self",
+            updatedBy: null,
+            updatedAt: null,
+          }
+    ) + "\\nPreserve the explicitly requested permissible dish across all options. Optimize preparation, portions, and compatible accompaniments. Mandatory clinical restrictions remain authoritative.\\n";
     dietBlock += oncologyVarietyOverlay;
     console.log(`🧬 [VARIETY ENGINE] Oncology hard-block overlay injected (trigger: ${_oncologyTrigger})`);
   }
@@ -2603,6 +2484,13 @@ export async function generateCravingMealOptions(
       ? (await import("./createDish/dishContract")).buildCreateDishContractPrompt(createDishContract) + '\n\n'
       : '';
     const selectionBlock = cravingSelection ? buildCravingSelectionPrompt(cravingSelection) + '\n\n' : '';
+    const measurementUnitsBlock =
+      "\n\nMEASUREMENT UNITS: Every ingredient MUST have a positive numeric quantity and an explicit measured unit " +
+      "(oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic; whole for bell peppers; sprigs for fresh herbs; " +
+      'named-size "each" for eggs only). NEVER use "to taste", "pinch", "dash", "slice", "medium", or vague counts.';
+    const singleOptionBlock = singleOption
+      ? "\n\n[SINGLE RECIPE MODE — OVERRIDE COUNT]\nReturn EXACTLY 1 complete recipe object inside the \"options\" array (options.length === 1), NOT 3 options. Put all detail into that single selected dish."
+      : "";
     if (refillSignal?.aborted) throw new Error("Create a Dish refill time budget exceeded");
     const response = await openai.chat.completions.create({
       // fastMode (Try 3 More / skipImages path): use gpt-4o-mini — it's ~3x
@@ -2610,9 +2498,9 @@ export async function generateCravingMealOptions(
       // image-scan already anchored the dish concept, so full gpt-4o quality
       // isn't needed for subsequent swipes.
       model: fastMode ? "gpt-4o-mini" : "gpt-4o",
-      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + preparationCorrection }],
-      temperature: stricterMode ? 0.6 : 0.85,
-      max_tokens: fastMode ? 1500 : 2500,
+      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
+      temperature: stricterMode ? 0.6 : singleOption ? 0.55 : 0.85,
+      max_tokens: singleOption ? 1300 : fastMode ? 1500 : 2500,
       response_format: { type: "json_object" },
     }, refillSignal ? { signal: refillSignal } : undefined);
     const content = response.choices[0]?.message?.content;
@@ -2687,12 +2575,14 @@ export async function generateCravingMealOptions(
   }
 
   // Server-side validation — check category, dish family, diet for each option
-  const valid = rawOptions.slice(0, 3).filter(opt =>
+  const optionLimit = singleOption ? 1 : 3;
+  const minValidOptions = singleOption ? 1 : 2;
+  const valid = rawOptions.slice(0, optionLimit).filter(opt =>
     validateVarietyOption(opt, category, dishFamily, dietRestrictions)
   );
 
   // If majority fail validation, regenerate once with stricter, targeted prompt
-  if (valid.length < 2) {
+  if (valid.length < minValidOptions) {
     const previousRawOptions = rawOptions;
     console.warn(`[VARIETY ENGINE] Only ${valid.length}/3 options passed validation — regenerating with strict prompt`);
 
@@ -2782,7 +2672,7 @@ export async function generateCravingMealOptions(
   // If this leaves < 2 options, we serve what passed rather than blocking the user.
   if (isVarietyOncology && finalOptions.length > 0) {
     const beforeCount = finalOptions.length;
-    finalOptions = filterOncologySafeMeals(finalOptions);
+    finalOptions = filterOncologySafeMeals(finalOptions, _varietyOncologyCtx?.enabled ? _varietyOncologyCtx.symptoms ?? [] : []);
     if (finalOptions.length < beforeCount) {
       console.warn(`🧬 [VARIETY ENGINE ONCOLOGY] ${beforeCount - finalOptions.length} option(s) rejected by oncology hard-block validator — serving ${finalOptions.length} clean option(s)`);
     }
@@ -4697,40 +4587,16 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         if (mealProteinG < ONCOLOGY_MIN_PROTEIN_G && attemptCount < MAX_REGENERATION_ATTEMPTS) {
           console.warn(`🔬 [ONCOLOGY PROTEIN] Only ${mealProteinG}g protein — minimum is ${ONCOLOGY_MIN_PROTEIN_G}g — regenerating`);
           lastFixHint = `PROTEIN MINIMUM NOT MET: This meal only has ${mealProteinG}g of protein. Cancer Support Protocol requires at least ${ONCOLOGY_MIN_PROTEIN_G}g of clean protein per meal. ` +
-            `Increase the protein source: use 5–6 oz fresh salmon or chicken breast, 3 whole eggs, 1 cup lentils or chickpeas, ` +
-            `or combine 2 eggs + Greek yogurt. Ensure protein is the anchoring ingredient of this meal.`;
-          continue;
-        }
-
-        if (!qualityScore.approvedForDisplay && attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          // Smart escalation: attempt 1 → specific component hints;
-          // final attempt → force a proven structural template so the AI can't drift
-          if (attemptCount === 1) {
-            lastFixHint = qualityScore.regenerationHint ||
-              "QUALITY IMPROVEMENT REQUIRED: Regenerate with a green-tier protein (≥20g), real fiber anchor (quinoa/lentils/oats/sweet potato — not just greens), anti-inflammatory vegetables (broccoli/kale/mushrooms), healthy fats (olive oil/avocado), and therapeutic boosters (garlic/turmeric/ginger/herbs).";
-          } else {
-            // Last attempt: abandon original approach and force a reliable structural pattern
-            lastFixHint =
-              "STRUCTURAL RESET REQUIRED. Do not try to improve the previous meal. " +
-              "Build a completely new meal using this proven Cancer Support template: " +
-              "PROTEIN: 5–6 oz fresh salmon OR 3 eggs OR 1 cup lentils. " +
-              "FIBER: 3/4 cup cooked quinoa OR 1/2 cup oats OR 1 cup black beans or chickpeas. " +
-              "VEGETABLES: 1 cup broccoli or kale or mushrooms or bell peppers. " +
-              "FAT: 1 tbsp olive oil OR 1/4 avocado OR 1 tbsp tahini. " +
-              "BOOSTERS: garlic clove + turmeric + lemon juice + fresh parsley or cilantro. " +
-              "This template guarantees protein ≥20g, real fiber, anti-inflammatory vegetables, and therapeutic boosters. " +
-              `User's original request was: "${description}". Adapt the template to match the spirit of the request while keeping all five quality pillars.`;
-          }
-          lastFixHint = applyOncologySymptomPriority(lastFixHint, oncologyCtx?.symptoms);
-          console.warn(`🔄 [ONCOLOGY QUALITY] Score ${qualityScore.total}/100 — attempt ${attemptCount} escalation triggered`);
+            `Adjust the portion of the requested protein or add compatible complementary protein while preserving the requested dish. ` +
+            `Respect all existing clinical, allergy, dietary, symptom and macro constraints. Do not replace a permissible requested protein merely to improve its quality score.`;
           continue;
         }
 
         if (!qualityScore.approvedForDisplay) {
-          // Exhausted retries — log but don't reject. A below-threshold meal is still
-          // safe (passed hard-block gate). Prefer serving over blocking.
-          console.warn(`⚠️ [ONCOLOGY QUALITY] Score ${qualityScore.total}/100 after ${attemptCount} attempts — serving as-is (safe but suboptimal)`);
-          (tempMeal as any).qualityStatus = "fallback_safe";
+          // Advisory quality alone must not override requested food identity.
+          // All remaining mandatory validation still applies.
+          console.log(`[ONCOLOGY QUALITY] Advisory score ${qualityScore.total}/100 — continuing mandatory validation`);
+          (tempMeal as any).qualityStatus = `advisory_${qualityScore.total}`;
         } else {
           (tempMeal as any).qualityStatus = `premium_${qualityScore.total}`;
         }

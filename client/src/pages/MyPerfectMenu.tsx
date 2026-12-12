@@ -16,6 +16,8 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { handleDefinitiveAuthFailure, SESSION_EXPIRED_MESSAGE } from "@/lib/authRequired";
 import { useAuth } from "@/contexts/AuthContext";
+import { publishPlanAddReturnNotice } from "@/lib/planAddReturnNotice";
+import { resolveBuilderRouteForNamespace } from "@/lib/activeBuilderNs";
 import { useHousehold } from "@/contexts/HouseholdContext";
 import { useCreateWithChefRequest } from "@/hooks/useCreateWithChefRequest";
 import { useSnackCreatorRequest } from "@/hooks/useSnackCreatorRequest";
@@ -680,6 +682,18 @@ export default function MyPerfectMenu() {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw responseError(response, result, t("The meal couldn't be added to your plan."));
+    if (
+      result.success !== true ||
+      result.subjectId !== (subjectUserId ?? user?.id) ||
+      typeof result.boardNamespace !== "string" ||
+      resolveBuilderRouteForNamespace(result.boardNamespace) !== resolvedBuilder.route ||
+      result.dateISO !== destination.dateISO ||
+      result.slot !== destination.slot
+    ) {
+      throw new Error(t("The meal couldn't be added to your plan."));
+    }
+    const { invalidateBoardCacheForWeek } = await import("@/lib/boardStorage");
+    invalidateBoardCacheForWeek(result.weekStartISO);
     window.dispatchEvent(new CustomEvent("mpm:board-slot-added", {
       detail: {
         weekStartISO: result.weekStartISO,
@@ -689,6 +703,7 @@ export default function MyPerfectMenu() {
         boardNamespace: result.boardNamespace,
       },
     }));
+    return result;
   };
 
   const finalizeMeal = async (meal: any, mealType: string) => {
@@ -875,20 +890,16 @@ export default function MyPerfectMenu() {
             : "The finished snack did not match your selected idea.");
       }
       if (validationPayload.occasionSuitabilityRequired && subjectRef.current !== requestedSubject) throw new Error(t("The active food profile changed. Please choose the meal again."));
-      await addCompletedMeal(destination, finalMeal, resolvedBuilder);
+      if (!user?.id || !requestedSubject || subjectRef.current !== requestedSubject) {
+        throw new Error(t("The active food profile changed. Please choose the meal again."));
+      }
+      const saved = await addCompletedMeal(destination, finalMeal, resolvedBuilder);
+      if (subjectRef.current !== requestedSubject) return;
       setPickerOpen(false);
-      window.dispatchEvent(new CustomEvent("show-toast", {
-        detail: {
-          title: t("Your meal is ready"),
-          description: t("{{name}} was added to your plan.", { name: finalMeal.name || finalMeal.title }),
-        },
-      }));
       const routeParams = new URLSearchParams();
       if (subjectUserId) routeParams.set("householdProfileId", subjectUserId);
-      if (resolvedBuilder.key === "performance_competition") {
-        routeParams.set("destinationDate", destination.dateISO);
-        routeParams.set("destinationSlot", destination.slot);
-      }
+      routeParams.set("destinationDate", destination.dateISO);
+      routeParams.set("destinationSlot", destination.slot);
       routeParams.set("returnTo", buildMyPerfectMenuReturnTarget({
         builderKey: resolvedBuilder.key,
         category: conceptToGenerate.ideaType,
@@ -898,7 +909,15 @@ export default function MyPerfectMenu() {
         selectedConceptId: conceptToGenerate.id,
       }));
       const routeQuery = routeParams.toString();
-      setLocation(`${resolvedBuilder.route}${routeQuery ? `?${routeQuery}` : ""}`);
+      const targetUrl = `${resolvedBuilder.route}${routeQuery ? `?${routeQuery}` : ""}`;
+      publishPlanAddReturnNotice({
+        sourceRoute: routeParams.get("returnTo") || "/foods-i-enjoy",
+        destinationRoute: targetUrl,
+        ownerId: user.id,
+        subjectId: requestedSubject,
+        wasReplaced: saved.wasOccupied === true,
+      });
+      setLocation(targetUrl);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("We couldn't finish this meal."));
       setPickerOpen(false);

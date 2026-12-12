@@ -30,6 +30,8 @@ export interface MealPlanDestination {
   dateISO: string;
   slot: MealPlanSlot;
   builderType: string;
+  householdProfileId?: string;
+  builderKey?: MyPerfectMenuBuilderKey;
 }
 
 const SLOT_OPTIONS: Array<{ value: MealPlanSlot; label: string; emoji: string }> = [
@@ -51,6 +53,12 @@ interface MealPlanDestinationPickerProps {
   busyContent?: ReactNode;
   builderKey?: MyPerfectMenuBuilderKey;
   householdProfileId?: string;
+  resolvedNamespace?: string;
+  authorityRequired?: boolean;
+  authorityReady?: boolean;
+  authoritySubjectId?: string;
+  authorityLoading?: boolean;
+  onRetryAuthority?: () => Promise<void>;
   /** Opt-in Menu guidance only; other callers retain their existing behavior. */
   menuIdeaType?: string;
   onSelect: (destination: MealPlanDestination) => void | Promise<void>;
@@ -65,6 +73,12 @@ export function MealPlanDestinationPicker({
   busyContent,
   builderKey,
   householdProfileId,
+  resolvedNamespace,
+  authorityRequired = false,
+  authorityReady = false,
+  authoritySubjectId,
+  authorityLoading = false,
+  onRetryAuthority,
   menuIdeaType,
   onSelect,
 }: MealPlanDestinationPickerProps) {
@@ -82,26 +96,59 @@ export function MealPlanDestinationPicker({
   const slotGuidanceRef = useRef<HTMLDivElement>(null);
   const [boardDays, setBoardDays] = useState<Record<string, any> | null>(null);
   const [boardLoading, setBoardLoading] = useState(false);
+  const [verifiedScopeKey, setVerifiedScopeKey] = useState<string | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
   const cache = useRef<Record<string, Record<string, any> | null>>({});
   const requestSequence = useRef(0);
-  const authoritativeNamespace = builderKey
-    ? MY_PERFECT_MENU_BUILDERS[builderKey].namespace
-    : undefined;
+  const authoritativeNamespace = resolvedNamespace ?? (
+    builderKey ? MY_PERFECT_MENU_BUILDERS[builderKey].namespace : undefined
+  );
+  const authorityBlocked = authorityRequired && (
+    !authorityReady || !resolvedNamespace || !authoritySubjectId
+  );
+
+  const scopeKeyForDate = useCallback((dateISO: string) =>
+    JSON.stringify([
+      getWeekStartFromDate(dateISO, TZ),
+      authoritySubjectId || householdProfileId || "owner",
+      authoritativeNamespace || "legacy",
+    ]),
+    [authoritySubjectId, householdProfileId, authoritativeNamespace]
+  );
+
+  const previewVerified = !authorityRequired ||
+    verifiedScopeKey === scopeKeyForDate(selectedDate);
 
   const fetchWeek = useCallback(async (dateISO: string) => {
+    if (authorityBlocked) {
+      ++requestSequence.current;
+      setBoardDays(null);
+      setVerifiedScopeKey(null);
+      setConfirming(false);
+      setSelectedSlot(null);
+      setBoardLoading(false);
+      return;
+    }
     const weekStart = getWeekStartFromDate(dateISO, TZ);
-    const scopeKey = `${weekStart}:${householdProfileId || "owner"}:${authoritativeNamespace || "legacy"}`;
+    const scopeKey = scopeKeyForDate(dateISO);
     if (cache.current[scopeKey] !== undefined) {
+      ++requestSequence.current;
       setBoardDays(cache.current[scopeKey]);
+      setVerifiedScopeKey(scopeKey);
+      setBoardLoading(false);
+      setBoardError(null);
       return;
     }
     const sequence = ++requestSequence.current;
     setBoardLoading(true);
+    setVerifiedScopeKey(null);
+    setBoardDays(null);
     setBoardError(null);
     try {
       const params = new URLSearchParams({ week: weekStart });
-      if (builderKey) {
+      if (authorityRequired && !householdProfileId && resolvedNamespace) {
+        params.set("bt", resolvedNamespace);
+      } else if (builderKey) {
         params.set("mpmBuilderKey", builderKey);
         if (householdProfileId) params.set("householdProfileId", householdProfileId);
       } else {
@@ -110,25 +157,43 @@ export function MealPlanDestinationPicker({
       }
       const response = await fetch(
         apiUrl(`/api/weekly-board?${params.toString()}`),
-        { credentials: "include", headers: getAuthHeaders() },
+        { credentials: "include", cache: "no-store", headers: getAuthHeaders() },
       );
       if (!response.ok) throw new Error("We couldn't check your current meal plan.");
       const payload = await response.json();
+      if (authorityRequired) {
+        const expectedNamespace = householdProfileId
+          ? `household:${householdProfileId}:${resolvedNamespace}`
+          : resolvedNamespace;
+        if (
+          payload?.boardNamespace !== expectedNamespace ||
+          payload?.subjectId !== authoritySubjectId
+        ) {
+          throw new Error("We couldn't check your current meal plan.");
+        }
+      }
       const days = payload?.week?.days ?? null;
-      cache.current[scopeKey] = days;
-      if (sequence === requestSequence.current) setBoardDays(days);
+      if (!days) {
+        throw new Error("We couldn't check your current meal plan.");
+      }
+      if (sequence === requestSequence.current) {
+        cache.current[scopeKey] = days;
+        setBoardDays(days);
+        setVerifiedScopeKey(scopeKey);
+      }
     } catch (error) {
       if (sequence === requestSequence.current) {
         setBoardDays(null);
-        setBoardError(error instanceof Error ? error.message : "We couldn't check your current meal plan.");
+        setBoardError("We couldn't check your current meal plan.");
       }
     } finally {
       if (sequence === requestSequence.current) setBoardLoading(false);
     }
-  }, [authoritativeNamespace, builderKey, householdProfileId]);
+  }, [authoritativeNamespace, builderKey, householdProfileId, authorityBlocked, authorityRequired, resolvedNamespace, authoritySubjectId, scopeKeyForDate]);
 
   useEffect(() => {
     if (!open) return;
+    cache.current = {};
     setSelectedDate(todayISO);
     setSelectedSlot(null);
     setConfirming(false);
@@ -149,7 +214,7 @@ export function MealPlanDestinationPicker({
     ? t("We couldn't check your current meal plan.") : boardError;
 
   const selectSlot = (slot: MealPlanSlot) => {
-    if (busy || boardLoading || boardError) return;
+    if (busy || authorityBlocked || !previewVerified || boardLoading || boardError || !boardDays) return;
     const guidance = getMyPerfectMenuSlotGuidance(menuIdeaType, slot);
     if (guidance) {
       setSlotGuidance({ ...guidance });
@@ -166,6 +231,8 @@ export function MealPlanDestinationPicker({
       dateISO: selectedDate,
       slot,
       builderType: authoritativeNamespace || getActiveBuilderNs() || "",
+        householdProfileId,
+        builderKey,
     });
   };
 
@@ -180,7 +247,7 @@ export function MealPlanDestinationPicker({
             </DrawerHeader>
             {busyContent}
           </div>
-        ) : confirming ? (
+        ) : confirming && !authorityBlocked && previewVerified ? (
           <div className="p-6 pb-10">
             <button type="button" onClick={() => setConfirming(false)} className="mb-5 flex items-center gap-1 text-sm text-white/50">
               <ChevronLeft className="h-4 w-4" /> {t("Back")}
@@ -191,11 +258,13 @@ export function MealPlanDestinationPicker({
             </p>
             <Button
               className="mb-3 h-14 w-full rounded-full bg-violet-600 text-base font-semibold text-white hover:bg-violet-500"
-              disabled={busy || !selectedSlot}
+              disabled={busy || authorityBlocked || !previewVerified || boardLoading || Boolean(boardError) || !boardDays || !selectedSlot}
               onClick={() => selectedSlot && onSelect({
                 dateISO: selectedDate,
                 slot: selectedSlot,
                 builderType: authoritativeNamespace || getActiveBuilderNs() || "",
+        householdProfileId,
+        builderKey,
               })}
             >
               {busy ? busyCopy : t("Replace and Create")}
@@ -270,7 +339,23 @@ export function MealPlanDestinationPicker({
                   <p className="mt-1">{menuCopy.guidance.message}</p>
                 </div>
               )}
-              {boardError && (
+              {authorityBlocked && (
+                <div role="status" aria-live="polite" className="mb-3 rounded-xl border border-white/20 bg-white/5 p-3 text-sm text-white">
+                  <p>{authorityLoading
+                    ? t("Checking your current food context…")
+                    : t("We couldn't resolve the assigned Meal Builder. Please try again.")}</p>
+                  {!authorityLoading && onRetryAuthority && (
+                    <button
+                      type="button"
+                      onClick={() => { void onRetryAuthority(); }}
+                      className="mt-2 font-semibold text-violet-200 underline"
+                    >
+                      {t("Try again")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {boardError && !authorityBlocked && (
                 <div className="mb-3 rounded-xl border border-red-300/25 bg-red-950/40 p-3 text-sm text-red-100">
                   <p>{boardErrorText}</p>
                   <button type="button" onClick={() => fetchWeek(selectedDate)} className="mt-2 font-semibold text-violet-200 underline">
@@ -280,14 +365,14 @@ export function MealPlanDestinationPicker({
               )}
               <div className="space-y-2">
                 {SLOT_OPTIONS.map((option) => {
-                  const existing = boardDays?.[selectedDate]?.[option.value]?.[0];
+                  const existing = previewVerified ? boardDays?.[selectedDate]?.[option.value]?.[0] : undefined;
                   const occupied = option.value !== "snacks" && Boolean(existing);
                   const suggested = isMyPerfectMenuSuggestedSlot(menuIdeaType, option.value);
                   return (
                     <button
                       type="button"
                       key={option.value}
-                      disabled={busy || boardLoading || Boolean(boardError)}
+                      disabled={busy || authorityBlocked || !previewVerified || boardLoading || Boolean(boardError) || !boardDays}
                       onClick={() => selectSlot(option.value)}
                       className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 transition-all hover:bg-white/10 disabled:opacity-60 ${
                         suggested
@@ -304,7 +389,7 @@ export function MealPlanDestinationPicker({
                         {occupied && <p className="truncate text-xs text-white/40">{existing?.title || existing?.name}</p>}
                       </div>
                       <span className={`text-xs font-medium ${occupied ? "text-amber-400/80" : "text-violet-300"}`}>
-                        {busy && selectedSlot === option.value ? busyCopy : occupied ? t("Replace") : t("Available")}
+                        {busy && selectedSlot === option.value ? busyCopy : authorityBlocked || !previewVerified || boardLoading || boardError || !boardDays ? "—" : occupied ? t("Replace") : t("Available")}
                       </span>
                     </button>
                   );

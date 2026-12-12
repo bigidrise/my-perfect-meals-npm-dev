@@ -203,7 +203,15 @@ export async function addMealToMacros({
   meal: Meal;
 }) {
   const nutrition = meal.nutrition;
-  if (!nutrition) {
+  if (
+    !nutrition ||
+    typeof nutrition.calories !== "number" ||
+    typeof nutrition.protein !== "number" ||
+    typeof nutrition.carbs !== "number" ||
+    typeof nutrition.fat !== "number" ||
+    ![nutrition.calories, nutrition.protein, nutrition.carbs, nutrition.fat]
+      .every(value => Number.isFinite(value) && value >= 0)
+  ) {
     throw new Error("A meal needs nutrition details before it can be added to macros.");
   }
 

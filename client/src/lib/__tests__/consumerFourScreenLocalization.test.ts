@@ -116,7 +116,7 @@ test.each(["en", "es"])("%s serving guidance preserves classification, count and
   await i18n.changeLanguage(language);
   render(React.createElement(ServingInstructionsBlock, { servings: 4, portionMethod: "container-divided", mealName: "Unchanged family recipe" }));
   expect(screen.getByText(language === "es" ? "Reparte por igual en 4 tarros o boles." : "Divide evenly into 4 jars or bowls.")).toBeInTheDocument();
-  expect(screen.getByText(/~30%|30 %/)).toBeInTheDocument();
+  expect(screen.getByText(/25\s*%/)).toBeInTheDocument();
 });
 
 
@@ -144,4 +144,28 @@ describe.each(["en", "es"])("%s health persistence messages", language => {
       );
     },
   );
+});
+
+
+describe.each(["en", "es"])("%s accurate serving percentages", language => {
+  test.each([
+    [2, 50],
+    [3, 33.33],
+    [4, 25],
+    [6, 16.67],
+    [8, 12.5],
+  ])("divides %i servings into %s percent portions", async (servings, percent) => {
+    await i18n.changeLanguage(language);
+    render(React.createElement(ServingInstructionsBlock, {
+      servings,
+      portionMethod: "container-divided",
+      mealName: "Family recipe",
+    }));
+    expect(screen.getByText((content) =>
+      content.includes(`${percent}%`) ||
+      content.includes(`${percent} %`) ||
+      content.includes(`${String(percent).replace(".", ",")}%`) ||
+      content.includes(`${String(percent).replace(".", ",")} %`)
+    )).toBeInTheDocument();
+  });
 });

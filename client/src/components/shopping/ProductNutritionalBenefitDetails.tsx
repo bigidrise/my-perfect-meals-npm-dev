@@ -35,8 +35,8 @@ export function ProductNutritionalBenefitDetails({ benefits, productKey }: {
         `${t(SOURCE_COPY[item.source] ?? item.source)} · ${item.sourceRecordId}`
       ))];
 
-      return <section key={`${benefit.nutrient}-${benefit.direction}`} className="rounded-lg border border-white/10 bg-black/10 p-2.5 text-[11px] text-white/65">
-        <p className="font-semibold text-white/80">{t("Nutritional comparison evidence")}: {t(labelKey)}</p>
+      return <section key={`${benefit.nutrient}-${benefit.direction}`} className="rounded-lg border border-white/10 bg-black/10 p-2.5 text-[11px] text-white">
+        <p className="font-semibold text-white">{t("Nutritional comparison evidence")}: {t(labelKey)}</p>
         <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
           <dt>{t("Candidate")}</dt>
           <dd>{formatProductBenefitNumber(comparison.value, i18n.resolvedLanguage ?? i18n.language)} {comparison.unit} {t("per")} {basis}</dd>

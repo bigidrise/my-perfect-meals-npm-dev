@@ -4,7 +4,7 @@ import path from "node:path";
 describe("Legacy finished-card display gates stay separate from restored concepts", () => {
   it.each([
     ["Create a Dish", "client/src/pages/lifestyle/CreateDishPage.tsx", "visibleMeals"],
-    ["Craving Creator", "client/src/pages/craving-creator.tsx", "generatedMeals"],
+    ["Craving Creator", "client/src/pages/craving-creator.tsx", "visibleMeals"],
   ])("%s hides cached options and picked cards until the current authority is checked", (_name, file, cards) => {
     const source = fs.readFileSync(path.join(process.cwd(), file), "utf8");
     expect(source).toContain("restoreOneTouchBatch(");

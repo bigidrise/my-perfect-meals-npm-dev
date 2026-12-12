@@ -14,7 +14,7 @@ import { writeChefPrepareHandoff } from "@/lib/safeChefHandoff";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { isFeatureEnabled } from "@/lib/productionGates";
-import { useMealImages } from "@/hooks/useMealImages";
+import { useMealImages, lookupHydratedImageUrl } from "@/hooks/useMealImages";
 import { MealImageSlot } from "@/components/ui/MealImageSlot";
 import {
   Card,
@@ -135,6 +135,7 @@ import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import ServingInstructionsBlock from "@/components/ServingInstructionsBlock";
 import { normalizeInstructions } from "@/utils/normalizeInstructions";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
+import { CarbSplitSubtext } from "@/components/shared/CarbSplitSubtext";
 import { safeLocalStorageSet } from "@/lib/safeLocalStorage";
 import { GenerationFailureBanner, HIDDEN_FAILURE, type GenerationFailureState } from "@/components/GenerationFailureBanner";
 import { VoiceInputButton } from "@/components/voice/VoiceInputButton";
@@ -285,7 +286,10 @@ export default function SushiCreator() {
   useEffect(() => {
     const cached = loadCravingCache();
     if (cached?.generatedMeal?.id) {
-      setGeneratedMeals([cached.generatedMeal]);
+      const restoredMeal = cached.generatedMeal.imageUrl
+        ? cached.generatedMeal
+        : { ...cached.generatedMeal, imageUrl: lookupHydratedImageUrl(cached.generatedMeal.id) ?? undefined };
+      setGeneratedMeals([restoredMeal]);
       setCravingInput(cached.craving || "");
       setServings(cached.servings || 1); // Restore servings
       toast({
@@ -294,8 +298,8 @@ export default function SushiCreator() {
           "Your generated meal will remain saved on this page until you create a new one.",
       });
       // If image wasn't saved to cache, re-fetch it now — DB cache returns instantly
-      if (!cached.generatedMeal.imageUrl) {
-        hydrateImages([cached.generatedMeal]);
+      if (!restoredMeal.imageUrl) {
+        hydrateImages([restoredMeal]);
       }
     }
 
@@ -324,8 +328,11 @@ export default function SushiCreator() {
   const handleSelectMeal = (meal: any) => {
     setMealOptions([]);
     addRecentMeal(meal.name);
-    // Show card immediately — image hydrates in parallel
-    const mealForDisplay = meal.imageUrl?.startsWith('/') || meal.imageUrl?.startsWith('data:')
+    // Show card immediately — preserve permanent /public-objects/ cached images;
+    // only strip non-permanent local placeholders or data URLs so AI hydration runs.
+    const isNonPermanentImage = (url?: string) =>
+      !!url && ((url.startsWith('/') && !url.startsWith('/public-objects/')) || url.startsWith('data:'));
+    const mealForDisplay = isNonPermanentImage(meal.imageUrl)
       ? { ...meal, imageUrl: undefined }
       : meal;
     setGeneratedMeals([{ ...mealForDisplay, servings: mealForDisplay.servings ?? servings }]);
@@ -642,10 +649,11 @@ export default function SushiCreator() {
         return;
       }
 
-      // Strip static/local imageUrls before hydration so the AI image system
-      // runs. The pipeline may have pre-set a fallback path (starts with "/");
-      // hydrateImages skips any meal that already has imageUrl set.
-      const mealForDisplay = meal.imageUrl?.startsWith('/') || meal.imageUrl?.startsWith('data:')
+      // Strip non-permanent static/local fallback paths or data URLs before hydration
+      // so the AI image system runs, while preserving permanent /public-objects/ cached images.
+      const isNonPermanentImage = (url?: string) =>
+        !!url && ((url.startsWith('/') && !url.startsWith('/public-objects/')) || url.startsWith('data:'));
+      const mealForDisplay = isNonPermanentImage(meal.imageUrl)
         ? { ...meal, imageUrl: undefined }
         : meal;
       setGeneratedMeals([{ ...mealForDisplay, servings: mealForDisplay.servings ?? servings }]);
@@ -1455,13 +1463,7 @@ export default function SushiCreator() {
                               ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
                             if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
-                            return (
-                              <div className="text-xs text-white/80 mt-1 font-medium">
-                                <span className="text-amber-300">{Math.round(starchyCarbs)}S</span>
-                                {" / "}
-                                <span className="text-green-300">{Math.round(fibrousCarbs)}F</span>
-                              </div>
-                            );
+                            return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />;
                           })()}
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">

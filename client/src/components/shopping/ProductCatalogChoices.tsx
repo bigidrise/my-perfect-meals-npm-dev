@@ -96,15 +96,15 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
             <p className="mt-2 text-xs leading-relaxed">{t(product.verificationMessage)}</p>
             <p className="mt-1 text-xs text-white/55">{product.evidenceStatus === "eligible" ? t("Supporting catalog evidence available") : t("Further label verification required")}</p>
             {product.profileInsight && <p className="mt-2 text-xs text-orange-100/80">{t(product.profileInsight)}</p>}
-            <details className="mt-2 rounded-lg border border-white/10 p-2">
+            <details className="mt-2 rounded-lg border border-white/10 p-2 text-white">
             <summary className="cursor-pointer text-xs font-medium text-orange-300">{t("Product Details")}</summary>
             <CatalogClassificationAttribution />
             <ProductNutritionalBenefitDetails benefits={product.nutritionalBenefits} productKey={product.productKey} />
-            <p className="mt-2 text-[11px] text-white/50">{t("Source:")} {product.source} · {t("Record:")} {product.sourceRecordId}</p>
-            {product.ingredients && <p className="mt-2 text-xs"><span className="text-white/50">{t("Ingredients:")} </span>{product.ingredients}</p>}
-            {!!product.nutrition?.length && <ul className="mt-2 space-y-1 text-xs">{product.nutrition.map((fact, index) => <li key={`${fact.source}-${index}`}>{fact.statement} <span className="text-white/45">({fact.source})</span></li>)}</ul>}
-            {!!product.allergenInformation?.length && <ul className="mt-2 space-y-1 text-xs">{product.allergenInformation.map((fact, index) => <li key={`${fact.source}-${index}`}>{fact.statement} <span className="text-white/45">({fact.source})</span></li>)}</ul>}
-            {product.serving && <p className="mt-2 text-xs text-white/55">{t("Catalog serving: {{serving}} (not the recipe quantity)", { serving: product.serving })}</p>}
+            <p className="mt-2 text-[11px] text-white">{t("Source:")} {product.source} · {t("Record:")} {product.sourceRecordId}</p>
+            {product.ingredients && <p className="mt-2 text-xs text-white"><span className="text-white">{t("Ingredients:")} </span>{product.ingredients}</p>}
+            {!!product.nutrition?.length && <ul className="mt-2 space-y-1 text-xs text-white">{product.nutrition.map((fact, index) => <li key={`${fact.source}-${index}`}>{fact.statement} <span className="text-white">({fact.source})</span></li>)}</ul>}
+            {!!product.allergenInformation?.length && <ul className="mt-2 space-y-1 text-xs text-white">{product.allergenInformation.map((fact, index) => <li key={`${fact.source}-${index}`}>{fact.statement} <span className="text-white">({fact.source})</span></li>)}</ul>}
+            {product.serving && <p className="mt-2 text-xs text-white">{t("Catalog serving: {{serving}} (not the recipe quantity)", { serving: product.serving })}</p>}
             </details>
             {onSelect && <button type="button" disabled={disabled} className="mt-3 rounded-lg border border-orange-200/30 bg-orange-300/10 px-3 py-2 text-xs font-semibold text-orange-100 hover:bg-orange-300/20 disabled:opacity-50" onClick={() => onSelect(product)}>
               {selectedLabel === label ? t("Selected for shopping") : !shoppingOnly && product.recommendationStatus === "review" ? t("Choose for shopping — label review needed") : t("Choose for shopping")}

@@ -1,4 +1,19 @@
 import { USDA_NUTRIENT_FIELDS } from "./usdaBrandedAdapter";
+import type { RecipeNutrientValues } from "../../../shared/recipeNutritionContract";
+
+const ADDITIONAL_INGREDIENT_NUTRIENTS = {
+  1079: { key: "fiber", unit: "g" },
+  2000: { key: "sugar", unit: "g" },
+  1235: { key: "addedSugar", unit: "g" },
+  1258: { key: "saturatedFat", unit: "g" },
+  1093: { key: "sodium", unit: "mg" },
+  1092: { key: "potassium", unit: "mg" },
+  1091: { key: "phosphorus", unit: "mg" },
+  1253: { key: "cholesterol", unit: "mg" },
+} as const;
+
+type AdditionalIngredientNutrient =
+  typeof ADDITIONAL_INGREDIENT_NUTRIENTS[keyof typeof ADDITIONAL_INGREDIENT_NUTRIENTS]["key"];
 
 export type IngredientMacros = Record<"calories" | "protein" | "carbs" | "fat", number | null>;
 export interface IngredientComposition {
@@ -7,6 +22,7 @@ export interface IngredientComposition {
   dataType: string;
   retrievedAt: string;
   macrosPer100g: IngredientMacros;
+  nutrientsPer100g?: Partial<RecipeNutrientValues>;
   portions: { amount: number; grams: number; measure: string }[];
   /** Food-source allocation, not measured chemical starch or a daily allocation proof. */
   carbSource: "starchy" | "non_starchy" | "unknown";
@@ -78,7 +94,48 @@ export function parseUsdaIngredient(food: any, carbSource: IngredientComposition
       typeof row.amount === "number" && Number.isFinite(row.amount) && row.amount >= 0);
     if (energy) macros.calories = energy.amount;
   }
+  const additional: Record<AdditionalIngredientNutrient, number | null> = {
+    fiber: null,
+    sugar: null,
+    addedSugar: null,
+    saturatedFat: null,
+    sodium: null,
+    potassium: null,
+    phosphorus: null,
+    cholesterol: null,
+  };
+
+  const conflicting = new Set<AdditionalIngredientNutrient>();
+
+  for (const row of food.foodNutrients ?? []) {
+    const id = row.nutrient?.id;
+    const mapping = ADDITIONAL_INGREDIENT_NUTRIENTS[
+      id as keyof typeof ADDITIONAL_INGREDIENT_NUTRIENTS
+    ];
+
+    if (!mapping) continue;
+
+    const value = row.amount;
+
+    if (String(row.nutrient?.unitName).toLowerCase() !== mapping.unit ||
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 0) continue;
+
+    if (conflicting.has(mapping.key)) continue;
+
+    const previous = additional[mapping.key];
+
+    if (previous !== null && previous !== value) {
+      additional[mapping.key] = null;
+      conflicting.add(mapping.key);
+    } else {
+      additional[mapping.key] = value;
+    }
+  }
+
   return {
+    nutrientsPer100g: { ...macros, ...additional },
     fdcId: food.fdcId, description: String(food.description), dataType: food.dataType,
     retrievedAt: new Date().toISOString(), macrosPer100g: macros, carbSource,
     portions: (food.foodPortions ?? []).flatMap((row: any) => {

@@ -9,6 +9,8 @@ import FavoriteButton from "@/components/FavoriteButton";
 import { ChefHat } from "lucide-react";
 
 const mockFavoriteSave = jest.fn();
+
+jest.mock("wouter", () => ({ useLocation: () => ["/fixture", jest.fn()] }));
 jest.mock("@/hooks/useSavedMeals", () => ({
   useToggleSavedMeal: () => ({ mutate: mockFavoriteSave }), useSavedMealsCheck: () => ({ data: [] }),
   isMealSaved: () => false,
@@ -20,7 +22,7 @@ jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "synt
 jest.mock("@/lib/subscriptionCheck", () => ({ hasActivePaidSubscription: () => true }));
 jest.mock("@/contexts/UpgradeModalContext", () => ({ useUpgradeModal: () => ({ requestUpgrade: jest.fn() }) }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) =>
-  ({ "common.cancel": "Cancel", "common.delete": "Delete" } as Record<string, string>)[key] ?? key }) }));
+  ({ "common.cancel": "Cancel", "common.delete": "Delete", "savedMeals.saveToFavorites": require("../../i18n/locales/en.json").savedMeals.saveToFavorites } as Record<string, string>)[key] ?? key }) }));
 afterEach(() => { cleanup(); jest.clearAllMocks(); });
 
 test("meal-card trash is red by default with a compact outline and a separate 44px touch target", () => {
@@ -91,7 +93,7 @@ test("actual Create a Dish header puts independent controls before the full wrap
   expect(controls).not.toContainElement(title);
   expect(title).toHaveClass("whitespace-normal", "break-words", "min-w-0");
   expect(title).not.toHaveClass("truncate");
-  fireEvent.click(screen.getByRole("button", { name: "Save to favorites" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save to Favorites" }));
   expect(mockFavoriteSave).toHaveBeenCalledWith(
     { title: fixture.meal.name, sourceType: "create-dish", mealData: fixture.meal }, expect.any(Object));
   fireEvent.click(screen.getByRole("button", { name: "Create New" }));

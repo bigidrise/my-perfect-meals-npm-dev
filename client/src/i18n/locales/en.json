@@ -744,7 +744,16 @@
     "ingredientsServes": "Ingredients (serves {{count}})",
     "noIngredients": "No ingredients provided",
     "noInstructions": "No instructions provided",
-    "couldNotUpdateFavorites": "Could not update favorites. Try again."
+    "couldNotUpdateFavorites": "Could not update favorites. Try again.",
+    "mealSaved": "Saved to Favorites",
+    "mealRemoved": "Removed from Favorites",
+    "addedToFavorites": "\"{{name}}\" was added to your favorites.",
+    "removedFromFavorites": "\"{{name}}\" was removed from favorites.",
+    "viewFavorites": "View Favorites",
+    "savedToFavorites": "Saved to Favorites",
+    "saveToFavorites": "Save to Favorites",
+    "removeFromFavorites": "Remove from favorites",
+    "upgradeToSave": "Upgrade to save favorites"
   },
   "shopping": {
     "pageTitle": "Smart Grocery List",
@@ -1193,6 +1202,8 @@
     "unableToSwitch": "Unable to Switch"
   },
   "weeklyBoard": {
+    "mealPlanSaveUnconfirmed": "Save not confirmed",
+    "mealPlanSaveUnconfirmedDesc": "Your meal plan changes could not be confirmed. Please check your plan and try again.",
     "title": "Weekly Meal Builder",
     "prevWeek": "Previous week",
     "nextWeek": "Next week",
