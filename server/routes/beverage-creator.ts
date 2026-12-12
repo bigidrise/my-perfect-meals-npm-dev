@@ -750,16 +750,33 @@ beverageCreatorRouter.post("/", async (req, res) => {
     const rawLang = (req as any).authUser?.preferredLanguage || "auto";
     const langInstruction = getLanguageInstruction(rawLang);
     const beverageLangPrefix = langInstruction ? `${langInstruction}\n\n` : "";
+    const isAlcoholicBeverageCategory =
+      effectiveCategory === "cocktail" || effectiveCategory === "dive-bar";
+    // Performance and TRT meal-optimization overlays are general meal guidance,
+    // not clinical alcohol bans (clinical alcohol restrictions are enforced
+    // separately by medicalBeverageBlock / validateBeverageOutput / safety rules).
+    // When the user explicitly requests a Cocktail or Dive Bar drink, strip
+    // meal-only performance/TRT alcohol prohibitions so the model doesn't
+    // collide with the cocktail alcoholic-base validator and fail with 422.
+    const effectiveBeverageProtocolBlock = isAlcoholicBeverageCategory && beverageProtocolBlock
+      ? beverageProtocolBlock
+          .replace(/NO alcohol in any performance-focused meal\.?/gi, "")
+          .replace(/NO alcohol as a featured ingredient;?/gi, "")
+          .replace(/Every meal must be protein-anchored \(≥30g\)\.?/gi, "")
+          .replace(/Every meal anchors on high-quality complete protein\.?/gi, "")
+          .replace(/TONE: Frame as "hormone-supportive," "anabolic-recovery," or "metabolically optimized\."/gi, "")
+      : beverageProtocolBlock;
     const prompt = `${beverageLangPrefix}You are a professional mixologist, nutritionist, and beverage chef inside the My Perfect Meals system.
 Generate a FULL structured beverage recipe.
-${beverageProtocolBlock ? `\n${beverageProtocolBlock}\n` : ""}${_beverageDishDirective ? `\n${_beverageDishDirective.adaptationBlock}\n` : ""}${medicalBeverageBlock}${glp1CanonicalBlock}${liquidNutritionBlock}${hydrationHandoffBlock}${cuisineOverrideBlock}${beverageBehavioralMemorySection ? `\n${beverageBehavioralMemorySection}\n` : ""}${dietCategoryStrategy.coachingBlock ? `\n${dietCategoryStrategy.coachingBlock}\n` : ""}${softOverrideBlock}${aceBlock}
+${effectiveBeverageProtocolBlock ? `\n${effectiveBeverageProtocolBlock}\n` : ""}${_beverageDishDirective ? `\n${_beverageDishDirective.adaptationBlock}\n` : ""}${medicalBeverageBlock}${glp1CanonicalBlock}${liquidNutritionBlock}${hydrationHandoffBlock}${cuisineOverrideBlock}${beverageBehavioralMemorySection ? `\n${beverageBehavioralMemorySection}\n` : ""}${dietCategoryStrategy.coachingBlock ? `\n${dietCategoryStrategy.coachingBlock}\n` : ""}${softOverrideBlock}${aceBlock}
 The result MUST be a drink. Never generate solid food, meals, or desserts.
 ${humanFoodPrompt}
 
 BEVERAGE FORMAT AUTHORITY:
 - Generate the effective beverage category: ${categoryLabel}.
 - Mandatory allergy, dietary and clinical restrictions remain authoritative.
-- Performance, behavioral and nutritional preferences must adapt to the beverage format, not replace it.
+- Performance, behavioral, hormone-optimization, and general meal-structuring preferences must NEVER replace the requested beverage category or turn a Cocktail / Dive Bar request into a smoothie or protein shake.
+${isAlcoholicBeverageCategory ? "- EXPLICIT COCKTAIL / DIVE BAR REQUEST: Unless a mandatory clinical/medical rule above explicitly prohibits alcohol, this drink MUST be a real alcoholic cocktail/bar drink containing a specific spirit, wine, beer, or liqueur base (e.g. tequila, vodka, gin, rum, whiskey, bourbon, prosecco) — NEVER a smoothie, protein shake, or recovery blend." : ""}
 ${athletePerformanceContext ? `Athlete performance guidance (aspirational and subordinate to mandatory restrictions and beverage format): ${athletePerformanceContext}` : ""}
 
 Return JSON ONLY, following this exact schema:
@@ -1019,7 +1036,12 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
               ? oncologyViolations.join(" ")
               : "Final beverage structure or scaling could not be verified.",
             assurance: "structured_evidence",
-            repairHint: `Return finite nutrition, category "${requestedBeverageCategory}", and servingSize "${serving.label}".`,
+            repairHint:
+              requiresAlcoholicBase && !hasAlcoholicBase
+                ? `Return a real alcoholic ${requestedBeverageCategory} containing a specific spirit, wine, beer, or liqueur base (such as tequila, vodka, gin, rum, whiskey, bourbon, or prosecco), finite nutrition, category "${requestedBeverageCategory}", and servingSize "${serving.label}". Do not return a smoothie, protein shake, or non-alcoholic drink.`
+                : requestedBeverageCategory === "mocktail" && hasAlcoholicBase
+                  ? `Remove all alcohol and return an alcohol-free mocktail with finite nutrition, category "mocktail", and servingSize "${serving.label}".`
+                  : `Return finite nutrition, category "${requestedBeverageCategory}", and servingSize "${serving.label}".`,
           };
       return {
         ...result,
@@ -1027,7 +1049,11 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
         findings: [...result.findings, liquidFinding],
         repairInstructions: preserveOutcome === "repairable"
           ? [...result.repairInstructions,
-              `Return numeric total and per-serving nutrition multiplied to ${serving.count} servings, category "${requestedBeverageCategory}", and servingSize "${serving.label}".`]
+              requiresAlcoholicBase && !hasAlcoholicBase
+                ? `Include a real alcoholic spirit, wine, beer, or liqueur base (e.g. tequila, vodka, gin, rum, whiskey, bourbon, or prosecco) — do not return a smoothie, protein shake, or non-alcoholic drink. Return numeric total and per-serving nutrition multiplied to ${serving.count} servings, category "${requestedBeverageCategory}", and servingSize "${serving.label}".`
+                : requestedBeverageCategory === "mocktail" && hasAlcoholicBase
+                  ? `Remove all alcohol and return an alcohol-free mocktail. Return numeric total and per-serving nutrition multiplied to ${serving.count} servings, category "mocktail", and servingSize "${serving.label}".`
+                  : `Return numeric total and per-serving nutrition multiplied to ${serving.count} servings, category "${requestedBeverageCategory}", and servingSize "${serving.label}".`]
           : [],
       };
     };
