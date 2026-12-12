@@ -7,6 +7,14 @@ import { biometricsClinicalSpanish } from "./biometricsClinicalCopy";
 
 /** Ordinary display copy only. Never translate saved records, unknown API errors or safety evidence here. */
 export const consumerFeatureSpanish: Record<string, string> = {
+  "Return to {{feature}}": "Volver a {{feature}}",
+  "Stay Here": "Quedarse aquí",
+  "Meal destination could not be confirmed.": "No se pudo confirmar el destino de la comida.",
+  "Restaurant Guide": "Guía de restaurantes",
+  "Fast Food": "Comida rápida",
+  "My Perfect Gatherings": "Mis Reuniones Perfectas",
+  "My Perfect Getaway": "Mi Escapada Perfecta",
+  "Chef's Kitchen": "Cocina del Chef",
   // Cancer Support Profile
   "Not sure": "No estoy seguro",
   "Review your cancer support information.": "Revisa tu información de apoyo oncológico.",

@@ -9,6 +9,12 @@ import { I18nextProvider, initReactI18next } from "react-i18next";
 import { consumerEnglish, consumerSpanish } from "@/i18n/consumerJourney";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import AddToMealPlanButton from "@/components/AddToMealPlanButton";
+import { getPlanAddReturnNotice, clearPlanAddReturnNotice } from "@/lib/planAddReturnNotice";
+
+const mockToast = jest.fn();
+jest.mock("@/hooks/use-toast", () => ({
+  useToast: () => ({ toast: mockToast }),
+}));
 import ProtocolVisibilityPanel from "@/components/ProtocolVisibilityPanel";
 import { PROTOCOL_MAP, DIET_MAP } from "@/lib/nutritionPersonalization";
 
@@ -19,6 +25,13 @@ jest.mock("@/hooks/useFreeLock", () => ({ useFreeLock: () => ({
 }) }));
 const mockNavigate = jest.fn();
 const mockRefresh = jest.fn().mockResolvedValue(undefined);
+
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "synthetic-owner" }, loading: false }),
+}));
+jest.mock("@/contexts/ProClientContext", () => ({
+  useProClient: () => ({ isProCareMode: false }),
+}));
 
 jest.mock("wouter", () => ({
   useLocation: () => ["/saved-meals", mockNavigate],
@@ -62,17 +75,19 @@ beforeAll(async () => {
   });
 });
 beforeEach(async () => {
+  window.history.replaceState({}, "", "/saved-meals");
+  clearPlanAddReturnNotice();
+  mockToast.mockClear();
   mockFree = false; mockGuard.mockClear();
   mockNavigate.mockClear();
   mockRefresh.mockClear();
   await instance.changeLanguage("en");
   global.fetch = jest.fn().mockRejectedValue(new Error("Unexpected offline request"));
 });
-afterEach(() => { cleanup(); jest.restoreAllMocks(); });
+afterEach(() => { cleanup(); clearPlanAddReturnNotice(); window.history.replaceState({}, "", "/"); jest.restoreAllMocks(); });
 
 test.each(["en", "es"])("the real Add to Plan control and outcomes use %s without changing its payload", async language => {
   await instance.changeLanguage(language);
-  const dispatch = jest.spyOn(window, "dispatchEvent");
   const success = jest.fn(), before = JSON.stringify(meal);
   (global.fetch as jest.Mock).mockResolvedValue({
     ok: true, json: async () => ({
@@ -97,11 +112,16 @@ test.each(["en", "es"])("the real Add to Plan control and outcomes use %s withou
     meal: { name: meal.name, ingredients: meal.ingredients, instructions: meal.instructions,
       calories: 480, protein: 30, carbs: 45, fat: 20, starchyCarbs: 25, fibrousCarbs: 20 },
   });
-  const notice = dispatch.mock.calls.map(([event]) => event as CustomEvent).find(event => event.type === "show-toast")!;
-  expect(notice.detail).toMatchObject({
-    title: language === "es" ? "¡Añadido al plan de comidas!" : "Added to Meal Plan!",
-    description: language === "es" ? "ORIGINAL_RECIPE se añadió a tu plan." : "ORIGINAL_RECIPE was added to your plan.",
+  expect(getPlanAddReturnNotice()).toMatchObject({
+    sourceRoute: "/saved-meals",
+    sourceFeature: "Favorites",
+    ownerId: "synthetic-owner",
+    subjectId: "synthetic-owner",
+    wasReplaced: false,
   });
+  expect(mockNavigate).toHaveBeenCalledWith(
+    expect.stringContaining("/general-nutrition-builder/build")
+  );
   expect(JSON.stringify(meal)).toBe(before);
 });
 
@@ -117,7 +137,7 @@ test("Spanish locked access keeps the guard and prevents any board write", async
 
 test.each([true, false])("Spanish replacement/error feedback retains its existing outcome (ok=%s)", async ok => {
   await instance.changeLanguage("es");
-  const dispatch = jest.spyOn(window, "dispatchEvent"), success = jest.fn();
+  const success = jest.fn();
   jest.spyOn(console, "error").mockImplementation(() => {});
   (global.fetch as jest.Mock).mockResolvedValue({ ok, json: async () => ({
     success: ok,
@@ -131,13 +151,20 @@ test.each([true, false])("Spanish replacement/error feedback retains its existin
   render(<AddToMealPlanButton meal={meal} onSuccess={success} />, { wrapper: Wrapper });
   fireEvent.click(screen.getByRole("button", { name: "Añadir al plan" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm destination" }));
-  await waitFor(() => expect(dispatch.mock.calls.some(([event]) => event.type === "show-toast")).toBe(true));
-  const notice = dispatch.mock.calls.map(([event]) => event as CustomEvent).find(event => event.type === "show-toast")!;
   if (ok) {
-    expect(notice.detail.title).toBe("¡Comida reemplazada!");
+    await waitFor(() => expect(getPlanAddReturnNotice()).toMatchObject({
+      wasReplaced: true,
+      sourceFeature: "Favorites",
+    }));
     expect(success).toHaveBeenCalledTimes(1);
   } else {
-    expect(notice.detail.description).toBe("No se pudo añadir la comida a tu plan. Inténtalo de nuevo.");
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: "No se pudo añadir la comida a tu plan. Inténtalo de nuevo.",
+        variant: "destructive",
+      })
+    ));
+    expect(getPlanAddReturnNotice()).toBeNull();
     expect(success).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Confirm destination" })).toBeVisible();
   }
@@ -251,7 +278,6 @@ test.each([
 ] as const)("destination recovery for HTTP %s in %s", async (status, language) => {
   await instance.changeLanguage(language);
 
-  const dispatch = jest.spyOn(window, "dispatchEvent");
   const success = jest.fn();
 
   jest.spyOn(console, "error").mockImplementation(() => {});
@@ -281,21 +307,18 @@ test.each([
 
   await waitFor(() => {
     expect(mockRefresh).toHaveBeenCalledTimes(2);
-    expect(dispatch.mock.calls.some(
-      ([event]) => event.type === "show-toast"
-    )).toBe(true);
+    expect(mockToast).toHaveBeenCalledTimes(1);
   });
 
-  const notices = dispatch.mock.calls
-    .map(([event]) => event as CustomEvent)
-    .filter(event => event.type === "show-toast");
-
-  expect(notices).toHaveLength(1);
-  expect(notices[0].detail.description).toBe(
-    language === "es"
-      ? "No se pudo añadir la comida a tu plan. Inténtalo de nuevo."
-      : "Failed to add meal to your plan. Please try again."
+  expect(mockToast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      description: language === "es"
+        ? "No se pudo añadir la comida a tu plan. Inténtalo de nuevo."
+        : "Failed to add meal to your plan. Please try again.",
+      variant: "destructive",
+    })
   );
+  expect(getPlanAddReturnNotice()).toBeNull();
 
   expect(global.fetch).toHaveBeenCalledTimes(1);
   expect(success).not.toHaveBeenCalled();

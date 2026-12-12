@@ -5,6 +5,13 @@ import SavedMealRow from "@/components/SavedMealRow";
 jest.mock("@/lib/groceryCoachCatalogGate", () => ({ groceryCoachCatalogEnabled: true }));
 const mockNavigate = jest.fn();
 
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "synthetic-owner" }, loading: false }),
+}));
+jest.mock("@/contexts/ProClientContext", () => ({
+  useProClient: () => ({ isProCareMode: false }),
+}));
+
 jest.mock("wouter", () => ({
   useLocation: () => ["/saved-meals", mockNavigate],
 }));

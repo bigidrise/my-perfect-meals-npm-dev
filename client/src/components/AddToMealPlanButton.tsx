@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useAuth } from "@/contexts/AuthContext";
+import { useProClient } from "@/contexts/ProClientContext";
+import { useToast } from "@/hooks/use-toast";
+import { publishPlanAddReturnNotice } from "@/lib/planAddReturnNotice";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { CalendarPlus, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +29,9 @@ interface AddToMealPlanButtonProps {
 export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanButtonProps) {
   const { t } = useConsumerCopy();
   const [, setLocation] = useLocation();
+  const { user } = useAuth();
+  const { isProCareMode } = useProClient();
+  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const { isFree, showLockModal, lockMessage, guardAction, closeLockModal } = useFreeLock();
@@ -45,11 +52,18 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
 
   const addToSelectedDestination = async (destination: MealPlanDestination) => {
     if (
+      !user?.id ||
+      isProCareMode ||
+      !authority.subjectId ||
       !authority.ready ||
       destination.builderType !== authority.namespace ||
       destination.householdProfileId !== authority.householdProfileId ||
       destination.builderKey !== authority.builderKey
     ) return;
+
+    const ownerId = user.id;
+    const subjectId = authority.subjectId;
+    const sourceRoute = window.location.pathname + window.location.search;
 
     setIsAdding(true);
     try {
@@ -129,12 +143,6 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
           boardNamespace: result.boardNamespace,
         },
       }));
-      window.dispatchEvent(new CustomEvent("show-toast", {
-        detail: {
-          title: result.wasOccupied ? t("Meal Replaced!") : t("Added to Meal Plan!"),
-          description: t("{{name}} was added to your plan.", { name: meal.name || meal.title }),
-        },
-      }));
       setIsOpen(false);
       onSuccess?.();
       const targetUrl = buildPlanDestinationUrl(
@@ -142,16 +150,21 @@ export default function AddToMealPlanButton({ meal, onSuccess }: AddToMealPlanBu
         result.dateISO || destination.dateISO,
         result.slot || destination.slot,
       );
+      publishPlanAddReturnNotice({
+        sourceRoute,
+        destinationRoute: targetUrl,
+        ownerId,
+        subjectId,
+        wasReplaced: result.wasOccupied === true,
+      });
       setLocation(targetUrl);
     } catch (error) {
       console.error("Failed to add meal to plan:", error);
-      window.dispatchEvent(new CustomEvent("show-toast", {
-        detail: {
-          title: t("Error"),
-          description: t("Failed to add meal to your plan. Please try again."),
-          variant: "destructive",
-        },
-      }));
+      toast({
+        title: t("Error"),
+        description: t("Failed to add meal to your plan. Please try again."),
+        variant: "destructive",
+      });
     } finally {
       setIsAdding(false);
     }

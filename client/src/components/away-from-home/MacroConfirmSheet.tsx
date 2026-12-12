@@ -33,7 +33,11 @@ import {
 import { logMacros } from "@/lib/logMacros";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
-import { buildPlanDestinationUrl, getActiveBuilderNs } from "@/lib/activeBuilderNs";
+import { buildPlanDestinationUrl } from "@/lib/activeBuilderNs";
+import { useAuth } from "@/contexts/AuthContext";
+import { useProClient } from "@/contexts/ProClientContext";
+import { useMealPlanDestinationAuthority } from "@/hooks/useMealPlanDestinationAuthority";
+import { publishPlanAddReturnNotice } from "@/lib/planAddReturnNotice";
 import {
   getTodayISOSafe,
   formatDateDisplay,
@@ -77,6 +81,9 @@ export default function MacroConfirmSheet({
 }: MacroConfirmSheetProps) {
   const { t, i18n } = useConsumerCopy();
   const [, setLocation] = useLocation();
+  const { user } = useAuth();
+  const { isProCareMode } = useProClient();
+  const authority = useMealPlanDestinationAuthority();
   const todayISO = getTodayISOSafe(TZ);
   const rollingDates = getRolling14Days(todayISO);
 
@@ -187,7 +194,19 @@ export default function MacroConfirmSheet({
     setPlanning(true);
     setError(null);
     try {
-      const ns = getActiveBuilderNs();
+      if (logOnly || !user?.id || isProCareMode) {
+        throw new Error(t("Meal destination could not be confirmed."));
+      }
+      const ownerId = user.id;
+      const sourceRoute = window.location.pathname + window.location.search;
+      if (!authority.ready || !authority.namespace || !authority.subjectId) {
+        throw new Error(t("Meal destination could not be confirmed."));
+      }
+      const ns = authority.namespace;
+      const subjectId = authority.subjectId;
+      const expectedNamespace = authority.householdProfileId
+        ? `household:${authority.householdProfileId}:${ns}`
+        : ns;
       // Board slot uses "snacks" for snack entries
       const boardSlot = selectedSlot === "snack" ? "snacks" : selectedSlot;
       const meal = toMealPlanItemPayload(recommendation!, macroOverrides);
@@ -202,12 +221,34 @@ export default function MacroConfirmSheet({
             dateISO: selectedDate,
             slot: boardSlot,
             meal,
-            ...(ns ? { bt: ns } : {}),
+            destinationAuthority: "assigned-builder",
+            ...(authority.householdProfileId
+              ? {
+                  householdProfileId: authority.householdProfileId,
+                  mpmBuilderKey: authority.builderKey,
+                }
+              : { bt: ns }),
           }),
         }
       );
       const result = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(t("awayFromHomeMacroConfirm.planAddFailed", { status: res.status }));
+      if (!res.ok) {
+        if (res.status === 409 || res.status === 503) {
+          await authority.refresh().catch(error => {
+            console.error("Failed to refresh destination authority:", error);
+          });
+        }
+        throw new Error(t("awayFromHomeMacroConfirm.planAddFailed", { status: res.status }));
+      }
+      if (
+        result.success !== true ||
+        result.subjectId !== subjectId ||
+        result.boardNamespace !== expectedNamespace ||
+        result.dateISO !== selectedDate ||
+        result.slot !== boardSlot
+      ) {
+        throw new Error(t("Meal destination could not be confirmed."));
+      }
       const { invalidateBoardCacheForWeek } = await import("@/lib/boardStorage");
       invalidateBoardCacheForWeek(result.weekStartISO);
       window.dispatchEvent(new CustomEvent("mpm:board-slot-added", {
@@ -221,11 +262,19 @@ export default function MacroConfirmSheet({
       }));
       onSuccess?.("planned");
       onClose();
-      setLocation(buildPlanDestinationUrl(
-        result.boardNamespace || ns,
-        result.dateISO || selectedDate,
-        result.slot || boardSlot,
-      ));
+      const targetUrl = buildPlanDestinationUrl(
+        result.boardNamespace,
+        result.dateISO,
+        result.slot,
+      );
+      publishPlanAddReturnNotice({
+        sourceRoute,
+        destinationRoute: targetUrl,
+        ownerId,
+        subjectId,
+        wasReplaced: result.wasOccupied === true,
+      });
+      setLocation(targetUrl);
     } catch (e: any) {
       setError(e?.message ?? t("awayFromHomeMacroConfirm.genericError"));
     } finally {

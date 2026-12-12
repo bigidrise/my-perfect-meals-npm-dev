@@ -86,9 +86,7 @@ export default function SavedMeals() {
     }, 120);
   }, [deepLinkMealId, allMeals.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleAddToPlanSuccess = returnPath
-    ? () => setLocation(decodeURIComponent(returnPath))
-    : undefined;
+
 
   const handleRemove = (row: any) => {
     deleteMeal.mutate(row.id, {
@@ -204,7 +202,6 @@ export default function SavedMeals() {
                           sourceLabel={sourceLabel}
                           onRemove={handleRemove}
                           onAddToMacros={handleAddToMacros}
-                          onAddToPlanSuccess={handleAddToPlanSuccess}
                           isInitiallyExpanded={deepLinkMealId === row.id}
                         />
                       ))}
@@ -237,7 +234,6 @@ export default function SavedMeals() {
                       sourceLabel={sourceLabel}
                       onRemove={handleRemove}
                       onAddToMacros={handleAddToMacros}
-                      onAddToPlanSuccess={handleAddToPlanSuccess}
                       isInitiallyExpanded={deepLinkMealId === row.id}
                     />
                   ))}
