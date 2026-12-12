@@ -93,22 +93,30 @@ export default function FavoriteButton({ title, sourceType, mealData, className 
     <button
       onClick={handleToggle}
       disabled={disabled || (!!packageId && toggle.isPending)}
-      className={`p-1.5 rounded-full transition-colors ${showLabel ? "inline-flex items-center gap-2" : ""} ${isFree ? "text-white/30" : saved ? "text-red-500" : "text-white/50"} active:scale-[0.98] relative ${className}`}
+      className={`p-1.5 rounded-lg transition-colors ${showLabel ? "inline-flex items-center gap-2 rounded-full" : "inline-flex flex-col items-center gap-0.5"} ${isFree ? "text-white/30" : saved ? "text-red-500" : "text-white/50"} active:scale-[0.98] relative shrink-0 ${className}`}
       aria-label={isFree ? t("savedMeals.upgradeToSave", "Upgrade to save favorites") : saved ? (saveOnly ? t("savedMeals.savedToFavorites", "Saved to Favorites") : t("savedMeals.removeFromFavorites", "Remove from favorites")) : t("savedMeals.saveToFavorites", "Save to favorites")}
     >
-      <Heart
-        style={{ width: size, height: size }}
-        fill={!isFree && saved ? "currentColor" : "none"}
-        strokeWidth={2.5}
-        stroke={isFree ? "#9ca3af" : saved ? "currentColor" : "#ef4444"}
-      />
-      {isFree && (
-        <Lock
-          className="absolute -bottom-0.5 -right-0.5 text-orange-400/70"
-          style={{ width: size * 0.5, height: size * 0.5 }}
+      <span className="relative inline-flex items-center justify-center">
+        <Heart
+          style={{ width: size, height: size }}
+          fill={!isFree && saved ? "currentColor" : "none"}
+          strokeWidth={2.5}
+          stroke={isFree ? "#9ca3af" : saved ? "currentColor" : "#ef4444"}
         />
+        {isFree && (
+          <Lock
+            className="absolute -bottom-0.5 -right-0.5 text-orange-400/70"
+            style={{ width: size * 0.5, height: size * 0.5 }}
+          />
+        )}
+      </span>
+      {showLabel ? (
+        <span className="text-sm">{saved ? t("savedMeals.savedToFavorites", "Saved to Favorites") : t("savedMeals.saveToFavorites", "Save to Favorites")}</span>
+      ) : (
+        <span className={`text-[10px] font-medium leading-none ${isFree ? "text-white/40" : "text-white/80"}`}>
+          {t("more:favoritesTitle", "Favorites")}
+        </span>
       )}
-      {showLabel && <span className="text-sm">{saved ? t("savedMeals.savedToFavorites", "Saved to Favorites") : t("savedMeals.saveToFavorites", "Save to Favorites")}</span>}
     </button>
   );
 }

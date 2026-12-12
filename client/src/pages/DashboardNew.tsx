@@ -1065,8 +1065,8 @@ export default function DashboardNew() {
       testId: "biometrics",
     },
     {
-      title: t("savedMeals"),
-      description: t("savedMealsDesc"),
+      title: t("more:favoritesTitle", "Favorites"),
+      description: t("savedMeals"),
       icon: Heart,
       route: "/saved-meals",
       size: "small",
@@ -2075,7 +2075,10 @@ export default function DashboardNew() {
                   <CardContent className="p-6">
                     <div className="flex items-center gap-4">
                       <div className={`p-3 rounded-lg bg-gradient-to-br ${glow.iconBg} transition-all`}>
-                        <Icon className={`h-6 w-6 ${glow.iconColor}`} />
+                        <Icon
+                          className={`h-6 w-6 ${glow.iconColor}`}
+                          fill={feature.route === "/saved-meals" ? "currentColor" : "none"}
+                        />
                       </div>
                       <div>
                         <h3 className="text-base font-semibold text-white">
