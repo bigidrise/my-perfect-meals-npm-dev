@@ -18,20 +18,20 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { apiRequest } from "@/lib/queryClient";
 
 const PROGRAM_HIGHLIGHTS = [
-  "Dedicated onboarding and implementation support",
-  "Business Success & Platform Certification through the MPM Academy",
-  "Marketing materials and positioning guidance",
-  "Affiliate tools, referral link, QR code, and commission structure",
-  "Early feature access and a direct feedback channel",
-  "40% recurring commission on every subscription you refer",
+  "No ProCare certification or Business Organization required",
+  "My Perfect Meals Academy Phase 1 (Platform Mastery) & Phase 2 (Marketing & Coaching)",
+  "MPM Specialist Certification upon completing both Academy phases",
+  "Affiliate tools, referral link, QR code, and Rewardful commission tracking",
+  "Add ProCare later without losing your referrals or duplicating your affiliate account",
+  "30% recurring commission for 24 months on qualifying subscriptions",
 ];
 
 const TERMS = [
-  "Commissions are paid monthly when your balance reaches $25.",
-  "Referrals are tracked with a 60-day cookie — no commission on refunds or cancellations.",
+  "Pro subscription required to enroll and participate in the Affiliate & Creator Program.",
+  "Commissions are 30% recurring for the first 24 months per referred subscriber and paid monthly once your balance reaches $25.",
+  "Customer discounts and affiliate commissions are separate — referrals are tracked with a 60-day cookie with no commission on refunds or cancellations.",
   "Affiliate links must not be used in spam, misleading claims, or coupon hijacking.",
-  "MPM may update program terms for new enrollments; your founding commission is locked in.",
-  "Accounts may be terminated for abuse or policy violations.",
+  "Existing negotiated partner agreements remain honored per contract; accounts may be terminated for abuse or policy violations.",
 ];
 
 export default function FoundingAffiliatePage() {
@@ -43,9 +43,9 @@ export default function FoundingAffiliatePage() {
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
 
   useEffect(() => {
-    document.title = "Founding Affiliate Program | My Perfect Meals";
+    document.title = "Affiliate & Creator Program | My Perfect Meals";
     // Check if already registered
-    apiRequest("/api/affiliate/account")
+    apiRequest("/api/affiliate/account?scope=personal")
       .then((data: any) => {
         if (data?.account?.affiliateTrack) setAlreadyRegistered(true);
       })
@@ -67,13 +67,13 @@ export default function FoundingAffiliatePage() {
           headers: { "Content-Type": "application/json" },
         });
       }
-      setLocation("/business-center/affiliate/social/certification");
+      setLocation("/business-center/academy");
     } catch (e: any) {
       const msg = e?.message ?? "";
       if (msg.includes("already_registered") || msg.includes("already_activated")) {
-        setLocation("/business-center/affiliate/social/certification");
+        setLocation("/business-center/academy");
       } else {
-        setError("Could not start enrollment. Please try again.");
+        setError("Could not start enrollment. Pro subscription is required to enroll.");
         setRegistering(false);
       }
     }
@@ -152,23 +152,22 @@ export default function FoundingAffiliatePage() {
         >
           <div className="flex items-center gap-2 mb-3">
             <Percent className="h-4 w-4 text-orange-400" />
-            <span className="text-xs font-bold text-orange-400 uppercase tracking-wider">Founding Affiliate Commission</span>
+            <span className="text-xs font-bold text-orange-400 uppercase tracking-wider">Standard Affiliate &amp; Creator Commission</span>
           </div>
           <div className="flex items-center gap-3 mb-3">
             <div className="flex-1 text-center bg-orange-500/30 border border-orange-400/30 rounded-xl py-3">
-              <div className="text-3xl font-black text-orange-300">40%</div>
+              <div className="text-3xl font-black text-orange-300">30%</div>
               <div className="text-[10px] text-orange-400 font-medium mt-0.5">You Earn</div>
             </div>
             <div className="text-gray-500 text-xs font-bold">/</div>
             <div className="flex-1 text-center bg-white/10 border border-white/10 rounded-xl py-3">
-              <div className="text-3xl font-black text-white/60">60%</div>
+              <div className="text-3xl font-black text-white/60">70%</div>
               <div className="text-[10px] text-gray-400 font-medium mt-0.5">My Perfect Meals</div>
             </div>
           </div>
           <p className="text-xs text-gray-300 leading-relaxed">
-            A <span className="text-white font-semibold">40% recurring commission</span> on every subscription
-            you refer — for as long as that subscriber stays active. This founding rate is locked in for every
-            affiliate who joins now.
+            A <span className="text-white font-semibold">30% recurring commission for 24 months</span> on every
+            qualifying subscription you refer. Pro subscription and Academy completion required — no ProCare or Organization needed.
           </p>
         </motion.div>
 
@@ -219,7 +218,7 @@ export default function FoundingAffiliatePage() {
               {
                 step: "3",
                 title: "Share your referral link",
-                detail: "Use your unique link, QR code, or promo code. Every subscription referred earns 40% recurring commission.",
+                detail: "Use your unique link, QR code, or promo code. Every qualifying subscription referred earns 30% recurring commission for 24 months.",
               },
               {
                 step: "4",
@@ -311,8 +310,8 @@ export default function FoundingAffiliatePage() {
                 {acknowledged && <CheckCircle2 className="h-3.5 w-3.5 text-green-400" />}
               </div>
               <p className="text-xs text-gray-300 leading-relaxed text-left">
-                I have read and agree to the Founding Affiliate Program terms, including the 40% recurring
-                commission structure, payout policies, and acceptable use requirements.
+                I have read and agree to the Affiliate &amp; Creator Program terms, including the 30% recurring
+                commission for 24 months, Pro subscription requirement, payout policies, and acceptable use requirements.
               </p>
             </button>
           )}
@@ -322,7 +321,7 @@ export default function FoundingAffiliatePage() {
           )}
 
           <button
-            onClick={alreadyRegistered ? () => setLocation("/business-center/affiliate/social/certification") : handleBeginAcademy}
+            onClick={alreadyRegistered ? () => setLocation("/business-center/academy") : handleBeginAcademy}
             disabled={!alreadyRegistered && (!acknowledged || registering)}
             className="w-full p-4 rounded-2xl bg-orange-600 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-40"
           >

@@ -112,12 +112,21 @@ function EarningsCalculator() {
 }
 
 interface AffiliateAccount {
-  affiliateTrack?: string;
+  scope?: "personal" | "organization";
+  affiliateTrack?: string | null;
   isActive?: boolean;
+  hasLinkedRewardful?: boolean;
   activatedAt?: string | null;
   requiredPhases?: string | null;
   phase1CompletedAt?: string | null;
   phase2CompletedAt?: string | null;
+  academyProgression?: {
+    phase1: { complete: boolean; completed: number; total: number };
+    phase2: { complete: boolean; completed: number; total: number };
+    specialist: { eligible: boolean; complete: boolean };
+    summary: { coreComplete: boolean };
+    nextStep: { route: string; label: string };
+  } | null;
 }
 
 function StatusPanel({
@@ -125,14 +134,20 @@ function StatusPanel({
   onDashboard,
   dashboardLoading = false,
   onContinueAcademy,
+  onActivate,
+  activating = false,
+  activationError = "",
 }: {
   acct: AffiliateAccount | null;
   onDashboard: () => void;
   dashboardLoading?: boolean;
   onContinueAcademy: () => void;
+  onActivate: () => void;
+  activating?: boolean;
+  activationError?: string;
 }) {
-  const isActive = acct?.isActive || !!acct?.activatedAt;
-  const academyComplete = !!acct?.phase1CompletedAt;
+  const isActive = acct?.isActive || !!acct?.activatedAt || !!acct?.hasLinkedRewardful;
+  const academyComplete = Boolean(acct?.academyProgression?.summary?.coreComplete) || (!!acct?.phase1CompletedAt && !!acct?.phase2CompletedAt);
   const hasTrack = !!acct?.affiliateTrack;
 
   const dot = (active: boolean, partial?: boolean) => (
@@ -191,7 +206,7 @@ function StatusPanel({
         )}
       </div>
 
-      {(isActive || academyComplete) && (
+      {isActive && (
         <button
           onClick={onDashboard}
           disabled={dashboardLoading}
@@ -204,11 +219,30 @@ function StatusPanel({
             </>
           ) : (
             <>
-              <span>Open Partner Dashboard</span>
+              <span>Open Affiliate Dashboard</span>
               <ChevronRight className="h-4 w-4" />
             </>
           )}
         </button>
+      )}
+
+      {academyComplete && !isActive && (
+        <div className="space-y-2 pt-1">
+          <p className="text-xs text-gray-300 leading-relaxed">
+            Academy Phase 1 &amp; Phase 2 complete. Activate your Rewardful affiliate account to unlock your 30% / 24-month referral link.
+          </p>
+          {activationError && (
+            <p className="text-xs text-red-400">{activationError}</p>
+          )}
+          <button
+            onClick={onActivate}
+            disabled={activating}
+            className="w-full p-3 rounded-xl bg-orange-600 text-white text-sm font-bold flex items-center justify-between active:scale-[0.98] transition-all disabled:opacity-60"
+          >
+            <span>{activating ? "Activating Affiliate Account…" : "Activate 30% Affiliate Account"}</span>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       )}
 
       {hasTrack && !academyComplete && (
@@ -240,6 +274,8 @@ export default function AffiliateProgramOverview() {
   const [loading, setLoading] = useState(true);
   const [acct, setAcct] = useState<AffiliateAccount | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [activating, setActivating] = useState(false);
+  const [activationError, setActivationError] = useState("");
 
   const allChecked = checked.every(Boolean);
 
@@ -250,7 +286,7 @@ export default function AffiliateProgramOverview() {
   useEffect(() => {
     (async () => {
       try {
-        const data = await apiRequest("/api/affiliate/account") as {
+        const data = await apiRequest("/api/affiliate/account?scope=personal") as {
           account: AffiliateAccount | null;
         };
         const a = data?.account ?? null;
@@ -267,46 +303,52 @@ export default function AffiliateProgramOverview() {
   async function handleDashboard() {
     if (dashboardLoading) return;
     setDashboardLoading(true);
-    // Open window synchronously so browsers allow it as a user-initiated popup.
-    const win = window.open("", "_blank", "noopener,noreferrer");
+    setLocation("/business-center/affiliate/dashboard");
+    setDashboardLoading(false);
+  }
+
+  async function handleActivatePersonalAffiliate() {
+    if (activating) return;
+    if (!hasPro) {
+      setUpgradeOpen(true);
+      return;
+    }
+    setActivating(true);
+    setActivationError("");
     try {
-      const data: any = await apiRequest("/api/affiliate/dashboard-link");
-      if (data?.url && win) {
-        win.location.href = data.url;
-      } else {
-        win?.close();
-      }
-    } catch {
-      win?.close();
+      const updated = await apiRequest("/api/affiliate/personal/activate", {
+        method: "POST",
+        body: JSON.stringify({ termsAccepted: true }),
+        headers: { "Content-Type": "application/json" },
+      }) as AffiliateAccount;
+      setAcct(updated);
       setLocation("/business-center/affiliate/dashboard");
+    } catch (err: any) {
+      setActivationError(err?.message || "Could not activate your affiliate account right now.");
     } finally {
-      setDashboardLoading(false);
+      setActivating(false);
     }
   }
 
   function handleContinueAcademy() {
-    if (acct?.affiliateTrack === "social_affiliate") {
-      setLocation("/business-center/affiliate/social/certification");
-    } else {
-      setLocation("/business-center/affiliate/coaching/certification");
-    }
+    setLocation(acct?.academyProgression?.nextStep?.route || "/business-center/academy");
   }
 
   async function handleStartAcademy() {
     try {
       await apiRequest("/api/affiliate/register-track", {
         method: "POST",
-        body: JSON.stringify({ track: "business_affiliate" }),
+        body: JSON.stringify({ track: "social_affiliate" }),
         headers: { "Content-Type": "application/json" },
       });
     } catch {
-      // Non-blocking — proceed to certification even if already registered
+      // Non-blocking — proceed to Academy even if already registered
     }
-    setLocation("/business-center/affiliate/coaching/certification");
+    setLocation("/business-center/academy");
   }
 
-  const isActive = acct?.isActive || !!acct?.activatedAt;
-  const academyComplete = !!acct?.phase1CompletedAt;
+  const isActive = acct?.isActive || !!acct?.activatedAt || !!acct?.hasLinkedRewardful;
+  const academyComplete = Boolean(acct?.academyProgression?.summary?.coreComplete) || (!!acct?.phase1CompletedAt && !!acct?.phase2CompletedAt);
   const hasTrack = !!acct?.affiliateTrack;
   const hasStartedJourney = hasTrack || academyComplete || isActive;
 
@@ -366,6 +408,9 @@ export default function AffiliateProgramOverview() {
           onDashboard={handleDashboard}
           dashboardLoading={dashboardLoading}
           onContinueAcademy={handleContinueAcademy}
+          onActivate={handleActivatePersonalAffiliate}
+          activating={activating}
+          activationError={activationError}
         />
 
         {/* Hero */}
@@ -655,12 +700,21 @@ export default function AffiliateProgramOverview() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.26 }}
           >
-            {isActive || academyComplete ? (
+            {isActive ? (
               <button
                 onClick={() => { if (!hasPro) { setUpgradeOpen(true); return; } handleDashboard(); }}
                 className="w-full p-4 rounded-2xl bg-orange-600 text-white font-bold text-sm flex items-center justify-between active:scale-[0.98] transition-all"
               >
-                <span>Open Partner Dashboard</span>
+                <span>Open Affiliate Dashboard</span>
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            ) : academyComplete ? (
+              <button
+                onClick={handleActivatePersonalAffiliate}
+                disabled={activating}
+                className="w-full p-4 rounded-2xl bg-orange-600 text-white font-bold text-sm flex items-center justify-between active:scale-[0.98] transition-all disabled:opacity-60"
+              >
+                <span>{activating ? "Activating Affiliate Account…" : "Activate 30% Affiliate Account"}</span>
                 <ChevronRight className="h-5 w-5" />
               </button>
             ) : (

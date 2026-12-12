@@ -3,11 +3,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { db } from "../db";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
+import { requireProAccess } from "../middleware/requireProAccess";
 import { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
 import { users } from "../../shared/schema";
 import { checkBusinessAffiliateEligibility } from "../services/affiliateEligibility";
+import { getAcademyProgression } from "../services/academyProgression";
 import {
   createOrganizationRewardfulAffiliate,
+  createRewardfulAffiliate,
   getRewardfulMagicLink,
   getRewardfulAffiliate,
   getRewardfulAffiliateByEmail,
@@ -31,10 +34,14 @@ import { businesses } from "../db/schema/business";
 import { organizations } from "../db/schema/organizations";
 import {
   FOUNDING_ORGANIZATION_CAMPAIGN,
+  STANDARD_AFFILIATE_CAMPAIGN_TERMS,
   foundingOrganizationPolicyEnabled,
+  isFounderApprovedFoundingPartner,
+  organizationFoundingCampaignApproved,
   organizationPaidRewardfulPolicyEnabled,
   organizationRewardfulCampaignId,
   assertFoundingOrganizationCampaign,
+  assertStandardAffiliateCampaign,
   verifyOrganizationRewardfulPayment,
 } from "../services/organizationRewardfulPolicy";
 
@@ -89,6 +96,84 @@ async function getOrganizationAffiliateAccount(req: any) {
   return { userId, workspace, account };
 }
 
+async function getPersonalAffiliateAccount(userId: string) {
+  const [account] = await db
+    .select()
+    .from(userAffiliateAccounts)
+    .where(and(
+      eq(userAffiliateAccounts.userId, userId),
+      isNull(userAffiliateAccounts.organizationId),
+    ))
+    .limit(1);
+  return account ?? null;
+}
+
+async function resolveAffiliateContext(req: any) {
+  const userId = (req as AuthenticatedRequest).authUser.id;
+  const requestedScope = String(req.query?.scope ?? "").trim().toLowerCase();
+  if (requestedScope === "personal") {
+    const account = await getPersonalAffiliateAccount(userId);
+    return { scope: "personal" as const, userId, workspace: null, account };
+  }
+  try {
+    const org = await getOrganizationAffiliateAccount(req);
+    return { scope: "organization" as const, ...org };
+  } catch {
+    const account = await getPersonalAffiliateAccount(userId);
+    return { scope: "personal" as const, userId, workspace: null, account };
+  }
+}
+
+async function personalAffiliateResponse(
+  userId: string,
+  account: typeof userAffiliateAccounts.$inferSelect | null,
+) {
+  let progression: Awaited<ReturnType<typeof getAcademyProgression>> | null = null;
+  try {
+    progression = await getAcademyProgression(userId);
+  } catch {
+    progression = null;
+  }
+  if (!account) {
+    return progression ? {
+      scope: "personal" as const,
+      organizationId: null,
+      affiliateTrack: null,
+      requiredPhases: "phase_1_and_2",
+      phase1CompletedAt: null,
+      phase2CompletedAt: null,
+      rewardfulState: "not_activated",
+      rewardfulReferralUrl: null,
+      rewardfulReferralToken: null,
+      rewardfulCampaignId: null,
+      activatedAt: null,
+      isActive: false,
+      hasLinkedRewardful: false,
+      canManage: true,
+      academyProgression: progression,
+      organizationRewardfulTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
+    } : null;
+  }
+  return {
+    scope: "personal" as const,
+    organizationId: null,
+    affiliateTrack: account.affiliateTrack,
+    requiredPhases: account.requiredPhases,
+    phase1CompletedAt: account.phase1CompletedAt,
+    phase2CompletedAt: account.phase2CompletedAt,
+    rewardfulState: account.rewardfulState,
+    rewardfulReferralUrl: account.rewardfulReferralUrl,
+    rewardfulReferralToken: account.rewardfulReferralToken,
+    rewardfulCampaignId: account.rewardfulCampaignId,
+    activatedAt: account.activatedAt,
+    isActive: account.rewardfulState === "active",
+    hasLinkedRewardful: Boolean(account.rewardfulAffiliateId),
+    canManage: true,
+    academyProgression: progression,
+    organizationRewardfulTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
+  };
+}
+
 function requireOrganizationPartnerManager(workspace: { organizationRole: string }) {
   if (!["owner", "admin"].includes(workspace.organizationRole)) {
     const error = new Error("Organization owner or administrator access is required.") as Error & { status: number };
@@ -107,21 +192,19 @@ async function organizationAffiliateResponse(
 ) {
   const lifecycle = await resolveOrganizationPartnerLifecycle(workspace.organizationId, account);
   let organizationRewardfulTerms: typeof FOUNDING_ORGANIZATION_CAMPAIGN | null = null;
-  if (foundingOrganizationPolicyEnabled()) {
-    if (!account.rewardfulAffiliateId) {
+  if (foundingOrganizationPolicyEnabled() && !account.rewardfulAffiliateId) {
+    organizationRewardfulTerms = FOUNDING_ORGANIZATION_CAMPAIGN;
+  } else if (account.rewardfulAffiliateId && account.rewardfulCampaignId === FOUNDING_ORGANIZATION_CAMPAIGN.id) {
+    const [partner] = await db.select().from(partnerRecords).where(and(
+      partnerRecordScope(workspace.organizationId),
+      eq(partnerRecords.rewardfulAffiliateId, account.rewardfulAffiliateId),
+    )).limit(1);
+    // Only expose this policy for an exact persisted enrollment. Legacy terms
+    // and existing affiliate identities are never backfilled on a read.
+    if (partner?.commissionRate === FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate
+      && partner.commissionMonths === FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths
+      && partner.referralCampaignName === FOUNDING_ORGANIZATION_CAMPAIGN.name) {
       organizationRewardfulTerms = FOUNDING_ORGANIZATION_CAMPAIGN;
-    } else if (account.rewardfulCampaignId === FOUNDING_ORGANIZATION_CAMPAIGN.id) {
-      const [partner] = await db.select().from(partnerRecords).where(and(
-        partnerRecordScope(workspace.organizationId),
-        eq(partnerRecords.rewardfulAffiliateId, account.rewardfulAffiliateId),
-      )).limit(1);
-      // Only expose this policy for an exact persisted enrollment. Legacy terms
-      // and existing affiliate identities are never backfilled on a read.
-      if (partner?.commissionRate === FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate
-        && partner.commissionMonths === FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths
-        && partner.referralCampaignName === FOUNDING_ORGANIZATION_CAMPAIGN.name) {
-        organizationRewardfulTerms = FOUNDING_ORGANIZATION_CAMPAIGN;
-      }
     }
   }
   return {
@@ -172,58 +255,177 @@ router.get("/eligibility", requireAuth, async (req, res) => {
 
 // ─── POST /api/affiliate/register-track ──────────────────────────────────────
 // requireProAccess: Free/Essential users cannot enrol in the affiliate program.
-router.post("/register-track", requireAuth, async (req, res) => {
+router.post("/register-track", requireAuth, requireProAccess, async (req, res) => {
   try {
-    const { userId, workspace, account: existing } = await getOrganizationAffiliateAccount(req);
-    requireOrganizationPartnerManager(workspace);
+    const userId = (req as AuthenticatedRequest).authUser.id;
     const { track } = req.body as { track?: string };
 
     if (!track || !["social_affiliate", "business_affiliate"].includes(track)) {
       return res.status(400).json({ error: "Invalid track. Must be social_affiliate or business_affiliate." });
     }
 
-    // For business track, also verify ProCare/studio eligibility
-    if (track === "business_affiliate") {
-      const eligibility = await checkBusinessAffiliateEligibility(userId);
-      if (!eligibility.eligible) {
-        return res.status(403).json({ error: "Not eligible for business affiliate track.", reason: (eligibility as any).reason });
+    // Standard Affiliate & Creator track: personal account (no ProCare or Organization required).
+    // Reuses any existing personal row so adding ProCare later never duplicates the affiliate account.
+    if (track === "social_affiliate") {
+      const existingPersonal = await getPersonalAffiliateAccount(userId);
+      if (existingPersonal) {
+        return res.json({
+          ok: true,
+          track: existingPersonal.affiliateTrack,
+          requiredPhases: existingPersonal.requiredPhases,
+          note: existingPersonal.rewardfulAffiliateId ? "already_activated" : "already_registered",
+        });
       }
+      await db.insert(userAffiliateAccounts).values({
+        userId,
+        organizationId: null,
+        affiliateTrack: "social_affiliate",
+        requiredPhases: "phase_1_and_2",
+        rewardfulState: "not_activated",
+      });
+      return res.json({ ok: true, track: "social_affiliate", requiredPhases: "phase_1_and_2" });
     }
+
+    // Business & Coaching track: requires ProCare provider eligibility + organization owner/admin.
+    const eligibility = await checkBusinessAffiliateEligibility(userId);
+    if (!eligibility.eligible) {
+      return res.status(403).json({ error: "Not eligible for business affiliate track.", reason: (eligibility as any).reason });
+    }
+
+    const { workspace, account: existing } = await getOrganizationAffiliateAccount(req);
+    requireOrganizationPartnerManager(workspace);
 
     if (existing) {
-      // Allow upgrade from social → business, never downgrade
-      if (existing.affiliateTrack === "social_affiliate" && track === "business_affiliate") {
-        if (!existing.rewardfulAffiliateId) {
-          // Not yet activated — safe to upgrade track
-          await db.update(userAffiliateAccounts)
-            .set({
-              affiliateTrack: "business_affiliate",
-              requiredPhases: "phase_1_and_2",
-              updatedAt: new Date(),
-            })
-            .where(affiliateAccountScope(workspace.organizationId));
-          return res.json({ ok: true, track: "business_affiliate", upgraded: true });
-        }
-        // Already activated as social — cannot change track silently
-        return res.json({ ok: true, track: existing.affiliateTrack, note: "already_activated" });
+      if (existing.affiliateTrack === "social_affiliate" && !existing.rewardfulAffiliateId) {
+        await db.update(userAffiliateAccounts)
+          .set({
+            affiliateTrack: "business_affiliate",
+            requiredPhases: "phase_1_and_2",
+            updatedAt: new Date(),
+          })
+          .where(affiliateAccountScope(workspace.organizationId));
+        return res.json({ ok: true, track: "business_affiliate", upgraded: true });
       }
-      // Same track or business→social (not allowed) — return existing
-      return res.json({ ok: true, track: existing.affiliateTrack, note: "already_registered" });
+      return res.json({ ok: true, track: existing.affiliateTrack, note: existing.rewardfulAffiliateId ? "already_activated" : "already_registered" });
     }
-
-    const requiredPhases = track === "business_affiliate" ? "phase_1_and_2" : "phase_1_only";
 
     await db.insert(userAffiliateAccounts).values({
       userId,
       organizationId: workspace.organizationId,
-      affiliateTrack: track,
-      requiredPhases,
+      affiliateTrack: "business_affiliate",
+      requiredPhases: "phase_1_and_2",
+      rewardfulState: "not_activated",
     });
 
-    return res.json({ ok: true, track, requiredPhases });
-  } catch (err) {
+    return res.json({ ok: true, track: "business_affiliate", requiredPhases: "phase_1_and_2" });
+  } catch (err: any) {
     console.error("[Affiliate] register-track error:", err);
-    return res.status(500).json({ error: "Failed to register track" });
+    return res.status(err?.status ?? 500).json({ error: err?.message ?? "Failed to register track" });
+  }
+});
+
+// ─── POST /api/affiliate/personal/activate ────────────────────────────────────
+// Explicit personal Standard Affiliate & Creator activation (30% / 24 months).
+// Requires Pro subscription, Academy Phase 1 + Phase 2 (MPM Specialist eligibility),
+// and explicit affiliate terms acceptance. Never requires ProCare or an Organization,
+// and never creates duplicate affiliate accounts when a user later adds ProCare.
+router.post("/personal/activate", requireAuth, requireProAccess, async (req, res) => {
+  try {
+    const userId = (req as AuthenticatedRequest).authUser.id;
+    const termsAccepted = req.body?.termsAccepted === true;
+    if (!termsAccepted) {
+      return res.status(400).json({
+        error: "You must accept the affiliate program terms before activating your account.",
+        code: "AFFILIATE_TERMS_REQUIRED",
+      });
+    }
+
+    const progression = await getAcademyProgression(userId);
+    if (!progression.summary.coreComplete) {
+      return res.status(403).json({
+        error: "Complete My Perfect Meals Academy Phase 1 (Platform Mastery) and Phase 2 (Marketing & Coaching) before activating your affiliate account.",
+        code: "ACADEMY_INCOMPLETE",
+        progression,
+      });
+    }
+
+    let account = await getPersonalAffiliateAccount(userId);
+    if (!account) {
+      const [inserted] = await db.insert(userAffiliateAccounts).values({
+        userId,
+        organizationId: null,
+        affiliateTrack: "social_affiliate",
+        requiredPhases: "phase_1_and_2",
+        rewardfulState: "not_activated",
+      }).returning();
+      account = inserted;
+    }
+
+    if (account.rewardfulAffiliateId) {
+      const portalUrl = await getRewardfulMagicLink(account.rewardfulAffiliateId).catch(() => null);
+      return res.json({
+        ...(await personalAffiliateResponse(userId, account)),
+        portalUrl,
+        alreadyActivated: true,
+      });
+    }
+
+    const campaignId = process.env.REWARDFUL_CAMPAIGN_ID ?? "";
+    if (!campaignId || !process.env.REWARDFUL_API_SECRET) {
+      return res.status(503).json({
+        error: "Standard affiliate activation is not configured right now.",
+        code: "REWARDFUL_CONFIGURATION_REQUIRED",
+      });
+    }
+
+    assertStandardAffiliateCampaign(await getRewardfulCampaign(campaignId));
+
+    const [user] = await db
+      .select({ email: users.email, firstName: users.firstName, lastName: users.lastName })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    const contactEmail = String(req.body?.email ?? user?.email ?? "").trim().toLowerCase();
+    if (!contactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      return res.status(400).json({ error: "A valid email address is required to activate your affiliate account." });
+    }
+    const firstName = String(req.body?.firstName ?? user?.firstName ?? "Affiliate").trim() || "Affiliate";
+    const lastName = String(req.body?.lastName ?? user?.lastName ?? "Partner").trim() || "Partner";
+
+    const affiliate = await createRewardfulAffiliate({
+      firstName,
+      lastName,
+      email: contactEmail,
+      campaignId,
+    });
+
+    const link = affiliate.links?.[0];
+    const now = new Date();
+    const [updated] = await db
+      .update(userAffiliateAccounts)
+      .set({
+        phase1CompletedAt: account.phase1CompletedAt ?? now,
+        phase2CompletedAt: account.phase2CompletedAt ?? now,
+        rewardfulAffiliateId: affiliate.id,
+        rewardfulState: affiliate.state,
+        rewardfulReferralUrl: link?.url ?? null,
+        rewardfulReferralToken: link?.token ?? null,
+        rewardfulCampaignId: affiliate.campaign?.id ?? campaignId,
+        activatedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(userAffiliateAccounts.id, account.id))
+      .returning();
+
+    const portalUrl = await getRewardfulMagicLink(affiliate.id).catch(() => null);
+    return res.status(201).json({
+      ...(await personalAffiliateResponse(userId, updated)),
+      portalUrl,
+    });
+  } catch (err: any) {
+    console.error("[Affiliate] personal activation error:", err);
+    return res.status(err?.status ?? 500).json({ error: err?.message ?? "Could not activate affiliate account." });
   }
 });
 
@@ -231,9 +433,12 @@ router.post("/register-track", requireAuth, async (req, res) => {
 // requireProAccess: reading affiliate account data is part of programme participation.
 router.get("/account", requireAuth, async (req, res) => {
   try {
-    const { account, workspace } = await getOrganizationAffiliateAccount(req);
-    if (!account) return res.json({ account: null });
-    return res.json({ account: await organizationAffiliateResponse(account, workspace) });
+    const ctx = await resolveAffiliateContext(req);
+    if (ctx.scope === "personal") {
+      return res.json({ account: await personalAffiliateResponse(ctx.userId, ctx.account) });
+    }
+    if (!ctx.account) return res.json({ account: null });
+    return res.json({ account: await organizationAffiliateResponse(ctx.account, ctx.workspace) });
   } catch (err) {
     console.error("[Affiliate] account error:", err);
     return res.status(500).json({ error: "Failed to fetch affiliate account" });
@@ -246,9 +451,13 @@ router.get("/account", requireAuth, async (req, res) => {
 // requireProAccess: dashboard access is programme participation, not browsing.
 router.get("/dashboard", requireAuth, async (req, res) => {
   try {
-    const { account, workspace } = await getOrganizationAffiliateAccount(req);
-    if (!account) return res.status(404).json({ error: "No affiliate account found" });
-    return res.json(await organizationAffiliateResponse(account, workspace));
+    const ctx = await resolveAffiliateContext(req);
+    if (ctx.scope === "personal") {
+      if (!ctx.account) return res.status(404).json({ error: "No affiliate account found" });
+      return res.json(await personalAffiliateResponse(ctx.userId, ctx.account));
+    }
+    if (!ctx.account) return res.status(404).json({ error: "No affiliate account found" });
+    return res.json(await organizationAffiliateResponse(ctx.account, ctx.workspace));
   } catch (err) {
     console.error("[Affiliate] dashboard error:", err);
     return res.status(500).json({ error: "Failed to fetch affiliate dashboard" });
@@ -259,8 +468,12 @@ router.get("/dashboard", requireAuth, async (req, res) => {
 // requireProAccess: generating a Rewardful SSO link is programme participation.
 router.get("/dashboard-link", requireAuth, async (req, res) => {
   try {
-    const { workspace, account } = await getOrganizationAffiliateAccount(req);
-    requireOrganizationPartnerManager(workspace);
+    const ctx = await resolveAffiliateContext(req);
+    if (ctx.scope === "organization") {
+      const { workspace } = ctx;
+      requireOrganizationPartnerManager(workspace);
+    }
+    const { account } = ctx;
 
     if (!account) {
       return res.status(404).json({ error: "No affiliate account found" });
@@ -300,8 +513,12 @@ router.get("/dashboard-link", requireAuth, async (req, res) => {
 // requireProAccess: only active affiliates (Pro+) access their Rewardful account.
 router.get("/rewardful-status", requireAuth, async (req, res) => {
   try {
-    const { workspace, account } = await getOrganizationAffiliateAccount(req);
-    requireOrganizationPartnerManager(workspace);
+    const ctx = await resolveAffiliateContext(req);
+    if (ctx.scope === "organization") {
+      const { workspace } = ctx;
+      requireOrganizationPartnerManager(workspace);
+    }
+    const { account } = ctx;
 
     if (!account?.rewardfulAffiliateId) {
       return res.status(404).json({ error: "No Rewardful affiliate account" });
@@ -325,8 +542,12 @@ router.get("/rewardful-status", requireAuth, async (req, res) => {
 // requireProAccess: syncing a referral link is programme participation.
 router.post("/sync-link", requireAuth, async (req, res) => {
   try {
-    const { workspace, account } = await getOrganizationAffiliateAccount(req);
-    requireOrganizationPartnerManager(workspace);
+    const ctx = await resolveAffiliateContext(req);
+    if (ctx.scope === "organization") {
+      const { workspace } = ctx;
+      requireOrganizationPartnerManager(workspace);
+    }
+    const { account } = ctx;
 
     if (!account?.rewardfulAffiliateId) {
       return res.status(404).json({ error: "No Rewardful affiliate account found" });
@@ -344,7 +565,7 @@ router.post("/sync-link", requireAuth, async (req, res) => {
       .set({ rewardfulReferralUrl: fetchedUrl, rewardfulReferralToken: fetchedToken, updatedAt: new Date() })
       .where(eq(userAffiliateAccounts.id, account.id));
 
-    console.log(`[Affiliate] sync-link: updated referral URL for organizationId=${workspace.organizationId}`);
+    console.log(`[Affiliate] sync-link: updated referral URL for scope=${ctx.scope}`);
     return res.json({ ok: true, referralUrl: fetchedUrl, referralToken: fetchedToken });
   } catch (err: any) {
     console.error("[Affiliate] sync-link error:", err);
@@ -694,16 +915,17 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || nameParts.length < 2) {
       return res.status(400).json({ error: "A valid organization contact name and email are required." });
     }
-    const campaignId = organizationRewardfulCampaignId();
+    const [existingPartner] = await db.select().from(partnerRecords)
+      .where(partnerRecordScope(workspace.organizationId)).limit(1);
+    const useFoundingCampaign = organizationFoundingCampaignApproved(existingPartner);
+    const campaignId = organizationRewardfulCampaignId(existingPartner);
     if (!campaignId || !process.env.REWARDFUL_API_SECRET) {
       return res.status(503).json({
         error: "Rewardful organization setup is not configured.",
         code: "REWARDFUL_CONFIGURATION_REQUIRED",
       });
     }
-    if (organizationPaidRewardfulPolicyEnabled()) {
-      const [existingPartner] = await db.select().from(partnerRecords)
-        .where(partnerRecordScope(workspace.organizationId)).limit(1);
+    if (organizationPaidRewardfulPolicyEnabled() || isFounderApprovedFoundingPartner(existingPartner)) {
       if (existingPartner?.rewardfulAffiliateId) {
         return res.status(409).json({
           error: "This organization already has a partner affiliate record. Existing-account repair is required.",
@@ -719,7 +941,7 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
           code: "ORGANIZATION_PAID_ACTIVATION_REQUIRED",
         });
       }
-      if (foundingOrganizationPolicyEnabled()) assertFoundingOrganizationCampaign(await getRewardfulCampaign(campaignId));
+      if (useFoundingCampaign) assertFoundingOrganizationCampaign(await getRewardfulCampaign(campaignId));
     }
     const [claimed] = await db
       .update(userAffiliateAccounts)
@@ -743,7 +965,7 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
       email,
       campaignId,
     });
-    if (foundingOrganizationPolicyEnabled() && affiliate.campaign?.id !== campaignId) {
+    if (useFoundingCampaign && affiliate.campaign?.id !== campaignId) {
       throw new Error("Rewardful returned an unexpected organization campaign.");
     }
     const link = affiliate.links?.[0];
@@ -765,7 +987,7 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
       if (!saved) throw new Error("Organization Rewardful setup was already completed.");
       const savedPartners = await tx.update(partnerRecords).set({
         rewardfulAffiliateId: affiliate.id,
-        ...(foundingOrganizationPolicyEnabled() ? {
+        ...(useFoundingCampaign ? {
           commissionRate: FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate,
           commissionMonths: FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths,
           referralCampaignName: FOUNDING_ORGANIZATION_CAMPAIGN.name,
@@ -778,7 +1000,8 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
         updatedAt: now,
       }).where(and(
         partnerRecordScope(workspace.organizationId),
-        ...(organizationPaidRewardfulPolicyEnabled() ? [isNull(partnerRecords.rewardfulAffiliateId)] : []),
+        ...(organizationPaidRewardfulPolicyEnabled() || isFounderApprovedFoundingPartner(existingPartner)
+          ? [isNull(partnerRecords.rewardfulAffiliateId)] : []),
       )).returning({ id: partnerRecords.id });
       if (organizationPaidRewardfulPolicyEnabled() && !savedPartners.length) {
         throw new Error("The organization partner identity changed during setup.");
@@ -828,9 +1051,10 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
 
 // ─── POST /api/affiliate/send-invite ─────────────────────────────────────────
 // requireProAccess: sending referral invitations is a revenue-generating action.
-router.post("/send-invite", requireAuth, requireEmailService, async (req, res) => {
+router.post("/send-invite", requireAuth, requireProAccess, requireEmailService, async (req, res) => {
   try {
-    const { userId, account } = await getOrganizationAffiliateAccount(req);
+    const ctx = await resolveAffiliateContext(req);
+    const { userId, account } = ctx;
     const { name, email } = req.body as { name?: string; email?: string };
 
     if (!name?.trim() || !email?.trim()) {
