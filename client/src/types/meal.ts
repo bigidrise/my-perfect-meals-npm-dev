@@ -44,12 +44,12 @@ export type Meal = {
   ingredients?: any[];
   instructions?: any[] | string;
   nutrition?: {
-    calories: number;
-    protein: number;
-    carbs: number;
-    fat: number;
-    starchyCarbs?: number;
-    fibrousCarbs?: number;
+    calories?: number | null;
+    protein?: number | null;
+    carbs?: number | null;
+    fat?: number | null;
+    starchyCarbs?: number | null;
+    fibrousCarbs?: number | null;
   };
   orderIndex?: number;
   entryType?: "quick" | "recipe";
@@ -61,8 +61,8 @@ export type Meal = {
   cookingTime?: string;
   difficulty?: string;
   medicalBadges?: any[];
-  starchyCarbs?: number;
-  fibrousCarbs?: number;
+  starchyCarbs?: number | null;
+  fibrousCarbs?: number | null;
   dietClassification?: DietClassification | null;
   builderType?: string;
   diabeticMemory?: DiabeticMemoryContext;

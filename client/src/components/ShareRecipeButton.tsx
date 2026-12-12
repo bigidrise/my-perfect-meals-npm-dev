@@ -29,10 +29,10 @@ interface ShareRecipeButtonProps {
     name: string;
     description?: string;
     nutrition?: {
-      calories?: number;
-      protein?: number;
-      carbs?: number;
-      fat?: number;
+      calories?: number | null;
+      protein?: number | null;
+      carbs?: number | null;
+      fat?: number | null;
     };
     ingredients?: Array<{ name: string; amount?: string | number; quantity?: string | number; unit?: string }>;
     instructions?: string[] | string;
