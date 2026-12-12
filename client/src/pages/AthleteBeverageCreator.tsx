@@ -216,7 +216,7 @@ export default function AthleteBeverageCreator() {
     }
   });
 
-  const { choices: beverageChoices, choiceNotice, replaceChoices, clearChoices } =
+  const { choices: beverageChoices, choiceNotice, replaceChoices, clearChoices, removeChoice } =
     useBeverageChoices("athlete", user?.id, selectedBeverage, setGeneratedBeverage);
   const generatedBeverage = String(selectedBeverage?.id ?? "").startsWith("beverage-choice-") &&
     !beverageChoices.some((choice) => choice.id === selectedBeverage.id) ? null : selectedBeverage;
@@ -377,25 +377,8 @@ export default function AthleteBeverageCreator() {
           beverageCategory: drinkType,
           flavorFamily: flavorProfile,
           specificDrink,
-          customBeverageDescription: (() => {
-            const baseDescription = customBeverageDescription.trim() || "";
-            const macroTargets: Record<string, string> = {
-              "pre-workout-energy": "light drink, carbs 20–40g, optional caffeine from natural sources, low fat, minimal protein",
-              "post-workout-recovery": "protein 25–40g, carbs 30–60g, moderate electrolytes (sodium, potassium, magnesium)",
-              "hydration-electrolytes": "high electrolytes, low protein, carbs 0–20g, prioritize sodium, potassium, and magnesium",
-              "muscle-gain": "protein 30–50g, carbs 40–80g, higher calories, leucine-rich sources preferred",
-              "fat-loss": "protein 25–40g, low calorie, carbs 0–20g, avoid added sugars",
-              "endurance": "carbs 40–80g, high electrolytes, light protein 10–15g, easy on the stomach",
-              "general-performance": "protein 20–30g, carbs 20–40g, moderate electrolytes, balanced macros",
-            };
-            const macroGuide = macroTargets[performanceGoal] || macroTargets["general-performance"];
-            const performanceContext = `Performance goal: ${performanceGoal || "general performance"}.
-Drink format: ${drinkType || "performance drink"}.
-${flavorProfile && flavorProfile !== "no-preference" ? `Flavor direction: ${flavorProfile}.` : ""}
-Nutrition targets: ${macroGuide}.
-Build a homemade version of a market-style ${drinkType || "performance drink"} using whole food and supplement ingredients. Make it taste like something an athlete would actually buy, not a generic smoothie. Prioritize the macro targets above.`;
-            return `${performanceContext} ${baseDescription}`.trim();
-          })(),
+          customBeverageDescription: customBeverageDescription.trim() || undefined,
+          athletePerformanceGoal: performanceGoal || "general-performance",
           servingSize,
           // dietOverride signals a REPLACEMENT of the profile primary diet.
           // It is sent separately so the server can distinguish it from the form's
@@ -692,27 +675,27 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
                 <label className="block text-md font-medium text-white mb-1">
                   Additional Notes (optional)
                 </label>
-                <div className="relative">
-                  <input
-                    value={specificDrink}
-                    onChange={(e) => setSpecificDrink(e.target.value)}
-                    placeholder="e.g., with coconut milk, extra strong, frozen..."
-                    className="w-full bg-black text-white border border-white/30 px-3 py-2 pr-8 rounded-lg text-sm placeholder:text-white/50"
-                    maxLength={150}
-                  />
+                <input
+                  value={specificDrink}
+                  onChange={(e) => setSpecificDrink(e.target.value)}
+                  placeholder="e.g., with coconut milk, extra strong, frozen..."
+                  className="w-full bg-black text-white border border-white/30 px-3 py-2 rounded-lg text-sm placeholder:text-white/50"
+                  maxLength={150}
+                />
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="text-xs text-white/60">
+                    Add specific details or leave empty
+                  </p>
                   {specificDrink && (
                     <TrashButton
                       onClick={() => setSpecificDrink("")}
                       size="sm"
                       ariaLabel="Clear additional notes"
                       title="Clear"
-                      className="absolute top-1/2 -translate-y-1/2 right-2"
+                      className="shrink-0"
                     />
                   )}
                 </div>
-                <p className="text-xs text-white/60 mt-1">
-                  Add specific details or leave empty
-                </p>
               </div>
 
               <div>
@@ -844,6 +827,8 @@ Build a homemade version of a market-style ${drinkType || "performance drink"} u
             selectedId={generatedBeverage?.id}
             notice={choiceNotice}
             disabled={isGenerating}
+            onClear={clearChoices}
+            onRemoveChoice={removeChoice}
             onSelect={(choice) => {
               setGeneratedBeverage(choice);
               setInstructionsExpanded(false);

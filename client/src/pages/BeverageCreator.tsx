@@ -197,7 +197,7 @@ export default function BeverageCreator() {
     }
   });
 
-  const { choices: beverageChoices, choiceNotice, replaceChoices, clearChoices } =
+  const { choices: beverageChoices, choiceNotice, replaceChoices, clearChoices, removeChoice } =
     useBeverageChoices("beverage", user?.id, selectedBeverage, setGeneratedBeverage);
   const generatedBeverage = String(selectedBeverage?.id ?? "").startsWith("beverage-choice-") &&
     !beverageChoices.some((choice) => choice.id === selectedBeverage.id) ? null : selectedBeverage;
@@ -803,27 +803,27 @@ export default function BeverageCreator() {
                 <label className="block text-md font-medium text-white mb-1">
                   Additional Notes (optional)
                 </label>
-                <div className="relative">
-                  <input
-                    value={specificDrink}
-                    onChange={(e) => setSpecificDrink(e.target.value)}
-                    placeholder="e.g., with coconut milk, extra strong, frozen..."
-                    className="w-full bg-black text-white border border-white/30 px-3 py-2 pr-8 rounded-lg text-sm placeholder:text-white/50"
-                    maxLength={150}
-                  />
+                <input
+                  value={specificDrink}
+                  onChange={(e) => setSpecificDrink(e.target.value)}
+                  placeholder="e.g., with coconut milk, extra strong, frozen..."
+                  className="w-full bg-black text-white border border-white/30 px-3 py-2 rounded-lg text-sm placeholder:text-white/50"
+                  maxLength={150}
+                />
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="text-xs text-white/60">
+                    Add specific details or leave empty
+                  </p>
                   {specificDrink && (
                     <TrashButton
                       onClick={() => setSpecificDrink("")}
                       size="sm"
                       ariaLabel="Clear additional notes"
                       title="Clear"
-                      className="absolute top-1/2 -translate-y-1/2 right-2"
+                      className="shrink-0"
                     />
                   )}
                 </div>
-                <p className="text-xs text-white/60 mt-1">
-                  Add specific details or leave empty
-                </p>
               </div>
 
               <div>
@@ -981,6 +981,8 @@ export default function BeverageCreator() {
             selectedId={generatedBeverage?.id}
             notice={choiceNotice}
             disabled={isGenerating}
+            onClear={clearChoices}
+            onRemoveChoice={removeChoice}
             onSelect={(choice) => {
               initialImageRequest.current = freshImageChoices.current.delete(choice.id);
               setGeneratedBeverage(choice);

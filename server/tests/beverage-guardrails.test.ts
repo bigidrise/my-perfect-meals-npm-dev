@@ -308,3 +308,92 @@ describe("Keto Mexican-inspired athletic beverage — cuisine does not override 
     expect(hits).toHaveLength(0);
   });
 });
+
+
+describe("Medical beverage alcohol detection regression", () => {
+  const { containsAlcoholContent } = require(
+    "../services/guardrails/beverageMedicalRules"
+  );
+
+  test.each([
+    ["ginger beer", "regular beer"],
+    ["non-alcoholic wine", "red wine"],
+    ["hard ginger beer"],
+    ["alcoholic root beer"],
+    ["ginger beer and regular beer"],
+    ["non-alcoholic wine and red wine"],
+    ["rum flavoring and rum"],
+  ])("detects alcohol despite safe ingredient wording: %s", (...ingredients) => {
+    expect(containsAlcoholContent({
+      ingredients: ingredients.map(name => ({ name })),
+    })).toBe(true);
+  });
+
+  test.each([
+    "ginger beer",
+    "root beer",
+    "non-alcoholic ginger beer",
+    "non-alcoholic root beer",
+    "non alcoholic ginger beer",
+    "wine vinegar",
+    "non-alcoholic wine",
+    "sparkling water",
+  ])("preserves existing approved alternative: %s", (name) => {
+    expect(containsAlcoholContent({
+      ingredients: [{ name }],
+    })).toBe(false);
+  });
+});
+
+
+describe("Direct medical beverage alcohol enforcement", () => {
+  const { validateBeverageOutput } = require(
+    "../services/guardrails/beverageMedicalRules"
+  );
+
+  describe.each([
+    "cardiac",
+    "liver disease",
+    "liver support",
+    "oncology",
+  ])("%s protocol", (condition) => {
+    const envelope = {
+      medicalHardLimits: [condition],
+      medicalOptimization: [],
+    };
+
+    test.each([
+      ["ginger beer", "regular beer"],
+      ["non-alcoholic wine", "red wine"],
+      ["hard ginger beer"],
+      ["alcoholic root beer"],
+      ["ginger beer and regular beer"],
+    ])("blocks alcoholic ingredients: %s", (...ingredients) => {
+      const result = validateBeverageOutput({
+        name: "Requested Beverage",
+        ingredients: ingredients.map(name => ({ name })),
+      }, envelope, null);
+
+      expect(result.passed).toBe(false);
+      expect(result.violations.some(
+        (violation: any) => violation.isAlcohol
+      )).toBe(true);
+    });
+
+    test.each([
+      "ginger beer",
+      "root beer",
+      "non-alcoholic ginger beer",
+      "sparkling water",
+    ])("does not falsely flag alcohol in %s", (name) => {
+      const result = validateBeverageOutput({
+        name: "Requested Beverage",
+        ingredients: [{ name }],
+      }, envelope, null);
+
+      expect(result.violations.some(
+        (violation: any) => violation.isAlcohol
+      )).toBe(false);
+    });
+  });
+});

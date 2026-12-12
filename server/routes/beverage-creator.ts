@@ -98,6 +98,17 @@ const CATEGORY_LABELS: Record<string, string> = {
   hydration: "Hydration Drink",
 };
 
+const ATHLETE_CATEGORY_POLICY: Record<string, string> = {
+  "clear-protein-drink": "protein-shake",
+  "electrolyte-drink": "hydration",
+  "creatine-drink": "hydration",
+  "pre-workout-style-drink": "hydration",
+  "recovery-shake": "protein-shake",
+  "meal-replacement-shake": "protein-shake",
+  "coffee-green-tea-performance": "coffee",
+  "frozen-performance-drink": "frozen",
+};
+
 const FLAVOR_LABELS: Record<string, string> = {
   citrus: "Citrus",
   berry: "Berry",
@@ -146,20 +157,26 @@ function isDistinctBeverageChoice(candidate: any, previous: any[]): boolean {
 // Used when hasCustomDesc is true so the prompt gets the same category-specific
 // rules as the dropdown path. Never guesses food — defaults to "frozen" for
 // blended drinks and "cocktail" as a last resort.
-function classifyBeverageIntent(text: string): string {
-  const t = text.toLowerCase();
-  if (/smoothie|blend|acai|banana\s+shake/.test(t)) return "smoothie";
-  if (/protein.shake|whey|mass.gainer|post.workout.shake/.test(t)) return "protein-shake";
-  if (/milkshake|milk\s+shake|ice\s+cream\s+shake/.test(t)) return "milkshake";
-  if (/latte|espresso|cold\s+brew|americano|cappuccino|macchiato|frappuccino|coffee/.test(t)) return "coffee";
-  if (/matcha|chai|green\s+tea|black\s+tea|herbal\s+tea|iced\s+tea|tea/.test(t)) return "tea";
-  if (/dive\s*bar|neighborhood\s+bar|bar\s+drink/.test(t)) return "dive-bar";
-  if (/margarita|daiquiri|mojito|martini|sangria|cosmo|cosmopolitan|whiskey\s+sour|negroni|spritz|mimosa|bloody\s+mary|pina\s+colada|rum|vodka|gin|tequila|whiskey|whisky|bourbon|wine|beer|champagne|cocktail/.test(t)) return "cocktail";
-  if (/mocktail|virgin|alcohol.free|non.alcoholic/.test(t)) return "mocktail";
-  if (/lemonade|juice|agua\s+fresca|electrolyte|hydration|sports\s+drink|kombucha|infused\s+water/.test(t)) return "hydration";
-  if (/frozen|slushie|slush|frappe|blended|icee/.test(t)) return "frozen";
-  // No strong signal — use "frozen" as safe generic drink default
-  return "frozen";
+function classifyBeverageIntent(text: string): string | null {
+  const t = text.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  if (/\b(clear protein|proteina transparente)\b/.test(t)) return "clear-protein-drink";
+  if (/\b(meal replacement|sustituto de comida)\b/.test(t)) return "meal-replacement-shake";
+  if (/\b(protein[- ]shake|batido de proteina|mass gainer)\b/.test(t)) return "protein-shake";
+  if (/\b(recovery shake|batido de recuperacion|post[- ]workout shake)\b/.test(t)) return "recovery-shake";
+  if (/\b(milkshake|milk shake|ice cream shake|malteada)\b/.test(t)) return "milkshake";
+  if (/\b(smoothie|smoothies|acai|licuado|banana shake)\b/.test(t)) return "smoothie";
+  if (/\b(mocktails?|coctel sin alcohol|virgin (?:mojito|margarita|daiquiri|pina colada|cocktail))\b/.test(t)) return "mocktail";
+  if (/\b(dive[- ]bar|neighborhood bar|bar drink)\b/.test(t)) return "dive-bar";
+  if (/\b(margarita|daiquiri|mojito|martini|sangria|cosmo|cosmopolitan|whiskey sour|negroni|spritz|mimosa|bloody mary|pina colada|rum|ron|vodka|gin|ginebra|tequila|whiskey|whisky|bourbon|wine|vino|beer|cerveza|champagne|cocktail|coctel)\b/.test(t.replace(/\b(?:ginger beer|root beer|cerveza de jengibre)\b/g, ""))) return /\b(alcohol[- ]free|non[- ]alcoholic|no alcohol|sin alcohol|zero[- ]proof)\b/.test(t) ? "mocktail" : "cocktail";
+  if (/\b(matcha|chai|green tea|black tea|herbal tea|iced tea|tea|te verde|te negro)\b/.test(t)) return "tea";
+  if (/\b(latte|espresso|cold brew|americano|cappuccino|macchiato|frappuccino|coffee|cafe)\b/.test(t)) return "coffee";
+  if (/\b(creatine|creatina)\b/.test(t)) return "creatine-drink";
+  if (/\b(pre[- ]workout|preentreno)\b/.test(t)) return "pre-workout-style-drink";
+  if (/\b(ginger beer|root beer|cerveza de jengibre|lemonade|juice|agua fresca|electrolytes?|hydration|sports drink|kombucha|infused water|electrolitos|hidratacion|limonada|jugo)\b/.test(t)) return "hydration";
+  if (/\b(frozen|slushie|slush|frappe|blended|icee|granizado)\b/.test(t)) return "frozen";
+  return null;
 }
 
 beverageCreatorRouter.post("/", async (req, res) => {
@@ -175,6 +192,7 @@ beverageCreatorRouter.post("/", async (req, res) => {
       flavorFamily,
       specificDrink,
       customBeverageDescription,
+      athletePerformanceGoal,
       servingSize,
       dietaryPreferences,
       safetyMode,
@@ -394,10 +412,36 @@ beverageCreatorRouter.post("/", async (req, res) => {
       }
     }
 
+    const inferredCategory = hasCustomDesc
+      ? classifyBeverageIntent(customBeverageDescription)
+      : null;
+    const selectedFormat =
+      typeof beverageCategory === "string" &&
+      (Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, beverageCategory) ||
+       Object.prototype.hasOwnProperty.call(ATHLETE_CATEGORY_POLICY, beverageCategory))
+        ? beverageCategory : undefined;
+
+    const requestedFormat = inferredCategory || selectedFormat || "frozen";
+    const policyCategory =
+      ATHLETE_CATEGORY_POLICY[requestedFormat] || requestedFormat;
+    dietCategoryStrategy = {
+      conflictLevel: "none",
+      effectiveCategory: requestedFormat,
+      requestedCategory: requestedFormat,
+      coachingBlock: "",
+    };
+
     // Resolve diet × category strategy — coaching intelligence layer
     // Silently redirects incompatible category/diet combos (e.g. halal → mocktail)
     if (activeRestrictions.length > 0) {
-      dietCategoryStrategy = resolveDietCategoryStrategy(activeRestrictions, beverageCategory);
+      const policyStrategy = resolveDietCategoryStrategy(activeRestrictions, policyCategory);
+      dietCategoryStrategy = {
+        ...policyStrategy,
+        requestedCategory: requestedFormat,
+        effectiveCategory: policyStrategy.effectiveCategory === policyCategory
+          ? requestedFormat
+          : policyStrategy.effectiveCategory,
+      };
       if (dietCategoryStrategy.conflictLevel !== 'none') {
         console.log(`[BEVERAGE] Diet-category adaptation applied; requestId=${(req as any).id ?? "unavailable"}`);
       }
@@ -406,12 +450,11 @@ beverageCreatorRouter.post("/", async (req, res) => {
     const serving = SERVING_MULTIPLIERS[servingSize] || SERVING_MULTIPLIERS.single;
     // When free-text is used, classify it into a beverage category so the same
     // strict category rules apply as in the dropdown path.
-    const inferredCategory = hasCustomDesc ? classifyBeverageIntent(customBeverageDescription) : null;
     // Use effectiveCategory for generation (may differ from requested for redirect cases)
-    const effectiveCategory = inferredCategory ?? dietCategoryStrategy.effectiveCategory;
+    const effectiveCategory = dietCategoryStrategy.effectiveCategory;
     const categoryLabel = CATEGORY_LABELS[effectiveCategory] || effectiveCategory;
     const requestedCategoryLabel =
-      CATEGORY_LABELS[beverageCategory] || beverageCategory || categoryLabel;
+      CATEGORY_LABELS[requestedFormat] || requestedFormat;
     const flavorLabel = FLAVOR_LABELS[flavorFamily] || flavorFamily;
     // INVARIANT: dietary identity always comes from the stored profile (activeRestrictions).
     // Body-supplied dietaryPreferences are already merged into activeRestrictions above.
@@ -426,7 +469,7 @@ beverageCreatorRouter.post("/", async (req, res) => {
           return `\n🍸 COCKTAIL-SPECIFIC RULES:
 - Generate a balanced cocktail with correct alcohol ratios
 - Include the specific spirit/liquor base
-- Use proper bartending measurements (oz, dashes, parts)
+- Use measurable bartending quantities (fl oz, ml, tsp, tbsp)
 - Include garnish instructions
 - If serving size is pitcher or party batch, scale proportionally`;
         case "dive-bar":
@@ -479,6 +522,47 @@ beverageCreatorRouter.post("/", async (req, res) => {
 - Focus on electrolytes and hydration benefits
 - Use natural ingredients where possible
 - Include health benefits in reasoning`;
+        case "clear-protein-drink":
+          return `CLEAR PROTEIN DRINK RULES:
+- Use a clear, water-compatible protein source.
+- Keep the beverage light and non-creamy.
+- Do not turn it into a smoothie or milkshake.`;
+        case "electrolyte-drink":
+          return `ELECTROLYTE DRINK RULES:
+- Prioritize hydration and appropriate electrolyte balance.
+- Respect all applicable sodium, potassium and fluid restrictions.
+- Do not invent supplement doses.`;
+        case "creatine-drink":
+          return `CREATINE DRINK RULES:
+- Use a suitable liquid base and practical preparation instructions.
+- Follow applicable product directions and safety restrictions.
+- Do not invent supplement doses or recommend loading protocols.`;
+        case "pre-workout-style-drink":
+          return `PRE-WORKOUT DRINK RULES:
+- Prioritize practical pre-training hydration and fueling.
+- Caffeine is optional, never mandatory.
+- Respect clinical restrictions and avoid excessive stimulant combinations.`;
+        case "recovery-shake":
+          return `RECOVERY SHAKE RULES:
+- Include suitable protein and recovery-supporting ingredients.
+- Adapt carbohydrate and protein targets to the active nutrition context.
+- Preserve the requested shake format.`;
+        case "meal-replacement-shake":
+          return `MEAL REPLACEMENT SHAKE RULES:
+- Aim for balanced protein, carbohydrate and fat within active restrictions.
+- Use practical, drinkable ingredients.
+- Do not claim nutritional completeness without supporting evidence.`;
+        case "coffee-green-tea-performance":
+          return `PERFORMANCE COFFEE OR TEA RULES:
+- Preserve the requested coffee or green tea identity.
+- Specify preparation and measurable ingredients.
+- Use plant-based milk or cream if needed.
+- Respect applicable caffeine restrictions.`;
+        case "frozen-performance-drink":
+          return `FROZEN PERFORMANCE DRINK RULES:
+- Preserve a frozen or blended beverage format.
+- Include measurable ice quantities and blending instructions.
+- Adapt performance nutrition to the requested format.`;
         default:
           return "";
       }
@@ -598,9 +682,17 @@ beverageCreatorRouter.post("/", async (req, res) => {
     // "mojito + diabetic" adapts the mojito rather than replacing it. Only runs
     // when the user has requested a specific named drink.
     let _beverageDishDirective: DishAdaptationDirective | null = null;
-    const _beverageIdentifier = (
-      specificDrink?.trim() || (hasCustomDesc ? customBeverageDescription.trim() : "")
-    ).trim();
+    const beverageAdditionalNotes =
+      typeof specificDrink === "string" ? specificDrink.trim() : "";
+    const explicitNamedDrink = /\b(margarita|daiquiri|mojito|martini|sangria|cosmopolitan|whiskey sour|negroni|mimosa|bloody mary|pina colada|latte|cappuccino|macchiato)\b/i;
+    const normalizedNotes = beverageAdditionalNotes
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const _beverageIdentifier =
+      hasCustomDesc
+        ? customBeverageDescription.trim()
+        : explicitNamedDrink.test(normalizedNotes)
+          ? beverageAdditionalNotes
+          : "";
     const _beverageIsNamed = !!_beverageIdentifier;
     if (_beverageIsNamed) {
       try {
@@ -640,6 +732,21 @@ beverageCreatorRouter.post("/", async (req, res) => {
       }
     }
 
+    const macroTargets: Record<string, string> = {
+              "pre-workout-energy": "light drink, carbs 20–40g, optional caffeine from natural sources, low fat, minimal protein",
+              "post-workout-recovery": "protein 25–40g, carbs 30–60g, moderate electrolytes (sodium, potassium, magnesium)",
+              "hydration-electrolytes": "high electrolytes, low protein, carbs 0–20g, prioritize sodium, potassium, and magnesium",
+              "muscle-gain": "protein 30–50g, carbs 40–80g, higher calories, leucine-rich sources preferred",
+              "fat-loss": "protein 25–40g, low calorie, carbs 0–20g, avoid added sugars",
+              "endurance": "carbs 40–80g, high electrolytes, light protein 10–15g, easy on the stomach",
+              "general-performance": "protein 20–30g, carbs 20–40g, moderate electrolytes, balanced macros",
+            };
+    const athletePerformanceContext =
+      typeof athletePerformanceGoal === "string" &&
+      Object.prototype.hasOwnProperty.call(macroTargets, athletePerformanceGoal)
+        ? macroTargets[athletePerformanceGoal]
+        : "";
+
     const rawLang = (req as any).authUser?.preferredLanguage || "auto";
     const langInstruction = getLanguageInstruction(rawLang);
     const beverageLangPrefix = langInstruction ? `${langInstruction}\n\n` : "";
@@ -648,6 +755,12 @@ Generate a FULL structured beverage recipe.
 ${beverageProtocolBlock ? `\n${beverageProtocolBlock}\n` : ""}${_beverageDishDirective ? `\n${_beverageDishDirective.adaptationBlock}\n` : ""}${medicalBeverageBlock}${glp1CanonicalBlock}${liquidNutritionBlock}${hydrationHandoffBlock}${cuisineOverrideBlock}${beverageBehavioralMemorySection ? `\n${beverageBehavioralMemorySection}\n` : ""}${dietCategoryStrategy.coachingBlock ? `\n${dietCategoryStrategy.coachingBlock}\n` : ""}${softOverrideBlock}${aceBlock}
 The result MUST be a drink. Never generate solid food, meals, or desserts.
 ${humanFoodPrompt}
+
+BEVERAGE FORMAT AUTHORITY:
+- Generate the effective beverage category: ${categoryLabel}.
+- Mandatory allergy, dietary and clinical restrictions remain authoritative.
+- Performance, behavioral and nutritional preferences must adapt to the beverage format, not replace it.
+${athletePerformanceContext ? `Athlete performance guidance (aspirational and subordinate to mandatory restrictions and beverage format): ${athletePerformanceContext}` : ""}
 
 Return JSON ONLY, following this exact schema:
 
@@ -685,7 +798,10 @@ ${hasCustomDesc ? `- User's custom beverage idea: "${customBeverageDescription}"
 - 🚨 MANDATORY: Generate a ${categoryLabel} ONLY. This is a DRINK. Never return eggs, solid food, snacks, meals, or baked goods.${activeRestrictions.length > 0 ? `
 - ⚠️ DIETARY IDENTITY CONSTRAINT (NON-NEGOTIABLE — takes precedence over macro targets above): All ingredients MUST comply with: ${dietaryRules}. Performance goals and macro targets are aspirational — adapt them to fit the dietary identity; do not violate the identity to hit a number. For example, a keto user's "carbs 40–80g" target means: achieve the best possible fueling with keto-compliant ingredients, not that keto rules are suspended.` : ""}` : `- Beverage CATEGORY: "${categoryLabel}" (this defines the drink type)
 - Flavor FAMILY: "${flavorLabel}" (this defines the main taste direction)
-- Specific drink requested: "${specificDrink || "Create your own unique version"}"`}
+- Create a unique beverage within the requested category and flavor.`}
+- Additional customer notes: ${JSON.stringify(beverageAdditionalNotes)}
+- Honor requested ingredients, flavors, preparation preferences and recognizable named drinks in these notes whenever compatible with mandatory safety restrictions and the effective beverage category.
+- Ingredient preferences are not beverage names. Do not require ingredient preferences to appear in the beverage title.
 - Dietary requirements: "${dietaryRules}"
 - Number of servings: ${serving.count}
 ${categorySpecificRules}
@@ -703,8 +819,16 @@ GENERATION RULES:
 ${palateGuidance}
 
 ${getMeasurementPromptBlock((beverageMeasurementSystem) as MeasurementSystem)}
-- Whole items: use "each" (e.g., "1 each lime", "2 each mint sprigs")
-- Protein powder / supplement powder MUST use "scoop" or "scoops" — NEVER oz or grams (e.g., "1 scoop whey protein", "2 scoops vegan protein powder") ✅
+BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
+- Every ingredient must have a positive numeric quantity and a supported measurement unit.
+- Use g, kg, oz, lb, ml, l, cup, tbsp, tsp, or fl oz.
+- Measure fruit and other whole ingredients by weight or measured volume.
+- Fresh herbs may use sprig or sprigs.
+- Protein powder may use scoop or scoops, or measured weight.
+- Other supplement powders must use measured weight consistent with product directions and applicable safety limits. Do not invent supplement doses.
+- Never use each, dash, pinch, wedge, or parts as measurement units.
+- These measurement requirements take precedence over conflicting category-specific measurement examples.
+- Ingredient quantities must represent the complete batch of ${serving.count} servings.
 - DO NOT include macro/nutrition data in ingredient rows - macros go in the nutrition object only
 `;
 
@@ -836,8 +960,32 @@ ${getMeasurementPromptBlock((beverageMeasurementSystem) as MeasurementSystem)}
         nutritionKeys.every((key) =>
           Math.abs(nutrition[key] - perServing[key] * serving.count) <= 1,
         );
+      const ingredientNames = (Array.isArray(candidate?.ingredients)
+        ? candidate.ingredients : [])
+        .map((item: any) =>
+          String(typeof item === "string" ? item : item?.name ?? "")
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+
+      const hasAlcoholicBase = ingredientNames.some((name: string) => {
+        if (/\b(?:hard|(?<!non-)(?<!non )alcoholic)\s+(?:ginger|root)\s+beer\b/.test(name)) {
+          return true;
+        }
+        const remaining = name
+          .replace(/\b(?:ginger beer|root beer|cerveza de jengibre|wine vinegar|vinagre de vino)\b/g, " ")
+          .replace(/\b(?:non[- ]?alcoholic|alcohol[- ]?free|zero[- ]?proof|dealcoholized)\s+(?:vodka|gin|rum|tequila|whiskey|whisky|wine|beer|champagne|spirit|spirits)\b/g, " ")
+          .replace(/\b(?:vino|cerveza|ginebra|ron|tequila)\s+sin alcohol\b/g, " ")
+          .replace(/\b(?:rum|vanilla|almond)\s+(?:extract|flavoring|essence)\b/g, " ");
+        return /\b(vodka|gin|ginebra|rum|ron|tequila|mezcal|whiskey|whisky|bourbon|brandy|cognac|liqueur|licor|vermouth|vermut|wine|vino|beer|cerveza|champagne|prosecco|sake|cachaca|pisco|amaretto|triple sec|cointreau|aperol|campari|sherry|jerez|hard seltzer|hard cider|hard kombucha|hard lemonade|soju|shochu|mead|absinthe)\b/.test(remaining);
+      });
+
+      const requiresAlcoholicBase =
+        requestedBeverageCategory === "cocktail" ||
+        requestedBeverageCategory === "dive-bar";
+
       const categoryMatches =
-        String(candidate?.category ?? "").toLowerCase() === requestedBeverageCategory;
+        String(candidate?.category ?? "").toLowerCase() === requestedBeverageCategory &&
+        (!requiresAlcoholicBase || hasAlcoholicBase) &&
+        (requestedBeverageCategory !== "mocktail" || !hasAlcoholicBase);
       const servingMatches = candidate?.servingSize === serving.label;
       const liquidProof = validateLiquidNutritionOutput(candidate, activeLiquidProtocol);
       // Symptom guidance is independent of a primary diet or numeric clinical
@@ -1364,15 +1512,7 @@ ${getMeasurementPromptBlock((beverageMeasurementSystem) as MeasurementSystem)}
       userConditions
     );
 
-    // Generate image server-inline via canonical pipeline (caching + fallback handled internally)
     let imageUrl: string | null = null;
-    try {
-      if (!threeChoiceMode) {
-        imageUrl = await generateMealImageUnified(meal.name, ingredientNames, "beverage");
-      }
-    } catch (imgErr) {
-      console.warn("[BEVERAGE] Image generation failed:", imgErr);
-    }
 
     // Creator System 2-pass transformation — applied after all safety checks and normalization.
     const beverageCreatorSystem =
@@ -1444,15 +1584,26 @@ ${getMeasurementPromptBlock((beverageMeasurementSystem) as MeasurementSystem)}
       } };
     }
 
-    if (threeChoiceMode) {
-      // Transformations/repairs can change the recipe. Batch metadata and
-      // images must use the final accepted beverage, not its initial draft.
-      const finalIngredientNames = (meal.ingredients ?? []).map((item: any) =>
-        String(typeof item === "string" ? item : item.name ?? "").toLowerCase());
-      medicalBadges = computeMedicalBadges(constraints, finalIngredientNames);
-      alphaGalBadge = computeAlphaGalBadge(
-        `${meal.name || ""} ${meal.description || ""}`, finalIngredientNames, userConditions,
-      );
+    // Use only the final accepted recipe for metadata and images.
+    const finalIngredientNames = (meal.ingredients ?? []).map((item: any) =>
+      String(typeof item === "string" ? item : item.name ?? "").toLowerCase());
+
+    medicalBadges = computeMedicalBadges(constraints, finalIngredientNames);
+    alphaGalBadge = computeAlphaGalBadge(
+      `${meal.name || ""} ${meal.description || ""}`,
+      finalIngredientNames,
+      userConditions,
+    );
+
+    // Batch images remain deferred until distinct-choice acceptance.
+    if (!threeChoiceMode) {
+      try {
+        imageUrl = await generateMealImageUnified(
+          meal.name, finalIngredientNames, "beverage",
+        );
+      } catch (imgErr) {
+        console.warn("[BEVERAGE] Image generation failed:", imgErr);
+      }
     }
 
     if (isDev) console.log("[BEVERAGE] Sending response (image handled client-side)...");
