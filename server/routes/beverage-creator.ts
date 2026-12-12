@@ -469,8 +469,8 @@ beverageCreatorRouter.post("/", async (req, res) => {
           return `\n🍸 COCKTAIL-SPECIFIC RULES:
 - Generate a balanced cocktail with correct alcohol ratios
 - Include the specific spirit/liquor base
-- Use measurable bartending quantities (fl oz, ml, tsp, tbsp)
-- Include garnish instructions
+- Use measurable bartending quantities (fl oz, ml, tsp, tbsp, cup, oz, g)
+- Describe garnishes (lime wedges, pineapple slices, mint leaves, salt/Tajín rims) in instructions only — OR if listed in ingredients[], measure them in oz, g, cup, tbsp, tsp, fl oz, ml, or sprigs (for fresh herbs). NEVER use wedge, wedges, slice, slices, leaf, leaves, dash, dashes, pinch, cube, cubes, piece, wheel, twist, or each as an ingredient unit
 - If serving size is pitcher or party batch, scale proportionally`;
         case "dive-bar":
           return `\n🍺 DIVE BAR-SPECIFIC RULES:
@@ -843,7 +843,8 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
 - Fresh herbs may use sprig or sprigs.
 - Protein powder may use scoop or scoops, or measured weight.
 - Other supplement powders must use measured weight consistent with product directions and applicable safety limits. Do not invent supplement doses.
-- Never use each, dash, pinch, wedge, or parts as measurement units.
+- Measure ice in cup (e.g., "2 cup ice") and bitters/drops in tsp (e.g., "0.25 tsp bitters"). Describe garnishes (lime wedges, citrus wheels, pineapple slices, salt rims) in instructions rather than using unmeasured garnish units in ingredients[].
+- Never use each, dash, dashes, pinch, pinches, wedge, wedges, slice, slices, leaf, leaves, wheel, wheels, twist, twists, cube, cubes, piece, pieces, garnish, rim, or parts as measurement units.
 - These measurement requirements take precedence over conflicting category-specific measurement examples.
 - Ingredient quantities must represent the complete batch of ${serving.count} servings.
 - DO NOT include macro/nutrition data in ingredient rows - macros go in the nutrition object only
@@ -972,10 +973,11 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
       const nutritionKeys = ["calories", "protein", "carbs", "fat", "starchyCarbs"];
       const finiteNutrition = [...nutritionKeys.map((key) => nutrition[key]), ...nutritionKeys.map((key) => perServing[key])]
         .every((value) => typeof value === "number" && Number.isFinite(value));
+      const scalingTolerance = Math.max(1, Math.ceil(serving.count * 0.6));
       const scalingMatches = finiteNutrition &&
         candidate?.servings === serving.count &&
         nutritionKeys.every((key) =>
-          Math.abs(nutrition[key] - perServing[key] * serving.count) <= 1,
+          Math.abs(nutrition[key] - perServing[key] * serving.count) <= scalingTolerance,
         );
       const ingredientNames = (Array.isArray(candidate?.ingredients)
         ? candidate.ingredients : [])
@@ -1003,7 +1005,17 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
         String(candidate?.category ?? "").toLowerCase() === requestedBeverageCategory &&
         (!requiresAlcoholicBase || hasAlcoholicBase) &&
         (requestedBeverageCategory !== "mocktail" || !hasAlcoholicBase);
-      const servingMatches = candidate?.servingSize === serving.label;
+      const normalizeServingLabel = (value: unknown) =>
+        String(value ?? "")
+          .replace(/[\u2010-\u2015\u2212]/g, "-")
+          .replace(/\s+/g, " ")
+          .trim()
+          .toLowerCase();
+      const servingMatches =
+        normalizeServingLabel(candidate?.servingSize) === normalizeServingLabel(serving.label);
+      if (servingMatches && candidate && candidate.servingSize !== serving.label) {
+        candidate.servingSize = serving.label;
+      }
       const liquidProof = validateLiquidNutritionOutput(candidate, activeLiquidProtocol);
       // Symptom guidance is independent of a primary diet or numeric clinical
       // directive. Recheck it directly after transformations and repairs.
@@ -1063,12 +1075,30 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
     const validateFinalBeverageCandidate = (
       candidate: any,
       measurementsValid = originalMeasurementsValid,
-    ): HumanFoodFinalValidationResult =>
-      enforceGeneratedMeasurementValidation(
+    ): HumanFoodFinalValidationResult => {
+      const result = enforceGeneratedMeasurementValidation(
         validateFinalBeverageCandidateBase(candidate),
         candidate?.ingredients,
         measurementsValid,
       );
+      if (
+        result.outcome === "repairable" &&
+        result.findings.some((f) => f.code === "final_ingredient_measurements_invalid") &&
+        Array.isArray(candidate?.ingredients)
+      ) {
+        const badRows = candidate.ingredients
+          .filter((row: any) => !validateGeneratedIngredientMeasurements([row]))
+          .map((row: any) => `${String(row?.name ?? "ingredient")} (amount: ${JSON.stringify(row?.amount ?? row?.quantity)}, unit: ${JSON.stringify(row?.unit)})`);
+        if (badRows.length > 0) {
+          if (isDev) console.warn(`[BEVERAGE] Invalid measurement units rejected: ${badRows.join("; ")}`);
+          result.repairInstructions = [
+            ...result.repairInstructions,
+            `Fix these invalid ingredient rows: ${badRows.join("; ")}. Use ONLY g, kg, oz, lb, ml, l, cup, tbsp, tsp, or fl oz (or sprigs for fresh herbs; scoop/scoops for protein powder). Never use wedge, slice, leaf, dash, pinch, cube, piece, wheel, twist, or each — move unmeasured garnishes to instructions.`,
+          ];
+        }
+      }
+      return result;
+    };
 
     async function generateValidatedAlternatives(
       rejection: BeverageProtocolRejection,
