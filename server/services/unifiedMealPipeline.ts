@@ -2079,7 +2079,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
     {
       "name": "Specific variation name",
       "description": "Appetizing 1-2 sentence description matching the dish and diet",
-      "ingredients": [{"name": "ingredient", "quantity": "4", "unit": "oz"}],
+      "ingredients": [{"name": "ingredient with required form/ratio/fat specs", "quantity": "4", "unit": "oz", "notes": "optional spec notes"}],
       "instructions": ["Prepare the ingredients.", "Cook and finish the dish."],
       "calories": 400,
       "protein": 10,
@@ -2173,7 +2173,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
     {
       "name": "Specific recipe name",
       "description": "1-2 sentence appetizing description",
-      "ingredients": [{"name": "ingredient", "quantity": "2", "unit": "cup"}],
+      "ingredients": [{"name": "ingredient with required form/ratio/fat specs", "quantity": "2", "unit": "cup", "notes": "optional spec notes"}],
       "instructions": ["Prepare the ingredients.", "Cook and finish the dish."],
       "calories": 350,
       "protein": 8,
@@ -2678,8 +2678,14 @@ export async function generateCravingMealOptions(
       if (specificationFindings.length > 0) {
         rejections.ingredient_specification_incomplete =
           (rejections.ingredient_specification_incomplete ?? 0) + 1;
+        for (const finding of specificationFindings) {
+          const codeKey = `spec:${finding.code}`;
+          rejections[codeKey] = (rejections[codeKey] ?? 0) + 1;
+        }
         preparationIssues.push(
-          ...specificationFindings.map(finding => finding.repairHint)
+          ...specificationFindings.map(finding =>
+            `Ingredient "${finding.ingredientName}": ${finding.repairHint} Put this specification directly in the ingredient's "name" or "notes" field.`
+          )
         );
         return false;
       }
@@ -4154,7 +4160,7 @@ FORMAT: Return as JSON object:
   "name": "Creative meal name based on the description",
   "description": "Brief 1-2 sentence appetizing description",
   "ingredients": [
-    {"name": "chicken breast", "quantity": "6", "unit": "oz"},
+    {"name": "raw boneless skinless chicken breast", "quantity": "6", "unit": "oz"},
     {"name": "broccoli florets", "quantity": "2", "unit": "cup"},
     {"name": "olive oil", "quantity": "1", "unit": "tbsp"}
   ],
@@ -4861,7 +4867,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
           lastFixHint = specificationFindings
             .slice(0, 6)
-            .map(finding => finding.repairHint)
+            .map(finding => `Ingredient "${finding.ingredientName}": ${finding.repairHint} Put this specification directly in the ingredient's "name" or "notes" field.`)
             .join("\n");
           continue;
         }
@@ -5560,7 +5566,7 @@ Create the personalized snack for: "${cravingDescription}"`;
         if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
           snackLastFixHint = specificationFindings
             .slice(0, 6)
-            .map(finding => finding.repairHint)
+            .map(finding => `Ingredient "${finding.ingredientName}": ${finding.repairHint} Put this specification directly in the ingredient's "name" or "notes" field.`)
             .join("\n");
           continue;
         }
