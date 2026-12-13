@@ -146,3 +146,97 @@ test("an older Production API never receives a metadata save or patch", async ()
   expect(store.getState().lastSyncError).toContain("does not support");
   expect(store.getState().items[0].ingredientMetadata?.ingredient.originalName).toBe("low sodium broth");
 });
+
+describe("Recipe ingredient specification transfer", () => {
+  test("preserves meat specifications and preparation provenance", () => {
+    const item = recipeIngredientTransfer({
+      name: "ground beef",
+      quantity: 6,
+      unit: "oz",
+      notes: "raw, 93% lean / 7% fat",
+      preparationNote: "drain after cooking",
+    }, { id: "recipe-beef", source: "builder" });
+
+    expect(item.name).toBe("ground beef (raw, 93% lean / 7% fat)");
+    expect(item.qty).toBe(6);
+    expect(item.unit).toBe("oz");
+    expect(item.ingredientMetadata.ingredient.originalName).toBe(item.name);
+    expect(item.ingredientMetadata.contributions[0]).toMatchObject({
+      quantity: 6,
+      unit: "oz",
+      recipeId: "recipe-beef",
+      originalText: "ground beef (raw, 93% lean / 7% fat) (drain after cooking)",
+    });
+    expect(item.ingredientMetadata.ingredient.matchingName).not.toContain("drain");
+  });
+
+  test("different meat fat ratios remain separate during consolidation", () => {
+    const rows = ["93% lean / 7% fat", "80% lean / 20% fat"].map((notes, i) => {
+      const item = recipeIngredientTransfer({
+        name: "ground beef", quantity: 6, unit: "oz", notes,
+      });
+      return {
+        id: String(i), name: item.name, quantity: item.qty,
+        unit: item.unit, normalizedName: item.name,
+        category: "Meat", isChecked: false, isPantryStaple: false,
+        ingredientMetadata: item.ingredientMetadata,
+      };
+    });
+    expect(buildConsolidatedItems(rows as any)).toHaveLength(2);
+  });
+
+  test("preserves Spanish ingredient specifications and metric quantities", () => {
+    const item = recipeIngredientTransfer({
+      name: "carne molida de res",
+      quantity: 180,
+      unit: "g",
+      notes: "cruda, 93% magra / 7% grasa",
+      preparationNote: "escurrir después de cocinar",
+    });
+    expect(item.name).toBe("carne molida de res (cruda, 93% magra / 7% grasa)");
+    expect(item.qty).toBe(180);
+    expect(item.unit).toBe("g");
+    expect(item.ingredientMetadata.contributions[0].originalText)
+      .toContain("escurrir después de cocinar");
+  });
+
+  test("does not duplicate a specification already present in the name", () => {
+    const item = recipeIngredientTransfer({
+      name: "full-fat cream cheese",
+      quantity: 2,
+      unit: "oz",
+      notes: "Full-fat",
+    });
+    expect(item.name).toBe("full-fat cream cheese");
+  });
+
+  test("different preparation instructions do not change product identity", () => {
+    const ingredient = {
+      name: "chicken breast", quantity: 6, unit: "oz",
+      notes: "raw, boneless, skinless",
+    };
+    const a = recipeIngredientTransfer({
+      ...ingredient, preparationNote: "grill",
+    });
+    const b = recipeIngredientTransfer({
+      ...ingredient, preparationNote: "bake",
+    });
+    expect(a.ingredientMetadata.ingredient).toEqual(b.ingredientMetadata.ingredient);
+    expect(a.ingredientMetadata.contributions[0].originalText)
+      .not.toBe(b.ingredientMetadata.contributions[0].originalText);
+  });
+
+  test("preserves existing metadata and does not mutate recipe input", () => {
+    const metadata = makeIngredientMetadata({
+      name: "low-sodium soy sauce", quantity: 1, unit: "tbsp",
+    });
+    const raw = Object.freeze({
+      name: "low-sodium soy sauce", quantity: 1, unit: "tbsp",
+      notes: "low sodium", ingredientMetadata: metadata,
+    });
+    const before = JSON.stringify(raw);
+    const item = recipeIngredientTransfer(raw);
+    expect(item.ingredientMetadata).toEqual(metadata);
+    expect(JSON.stringify(raw)).toBe(before);
+  });
+});

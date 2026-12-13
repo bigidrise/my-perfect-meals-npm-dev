@@ -478,3 +478,127 @@ describe("Stage 2C creator final-validation execution", () => {
     expect(result.outcome).toBe("pass");
   });
 });
+describe("Universal ingredient specification integration", () => {
+  const original = candidate("Beef Lasagna", [
+    { name: "ground beef", quantity: "12", unit: "oz" },
+    { name: "avocado oil", quantity: "2", unit: "tbsp" },
+  ]);
+
+  const corrected = candidate("Beef Lasagna", [
+    {
+      name: "ground beef",
+      quantity: "12",
+      unit: "oz",
+      notes: "raw 93/7",
+    },
+    { name: "avocado oil", quantity: "2", unit: "tbsp" },
+  ]);
+
+  const options = {
+    enforceIngredientSpecifications: true,
+    preferredLanguage: "en",
+  };
+
+  it("requires repair for unspecified ground beef", () => {
+    const result = validateHumanFoodCandidate(
+      original, context(), options
+    );
+
+    expect(result.outcome).toBe("repairable");
+    expect(result.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        code: "ingredient_specification:ground_meat_ratio_missing",
+        assurance: "deterministic",
+      }),
+    ]));
+  });
+
+  it("accepts corrected ingredient specifications", () => {
+    const result = validateHumanFoodCandidate(
+      corrected, context(), options
+    );
+
+    expect(result.outcome).toBe("pass");
+  });
+
+  it("accepts a valid metadata-only repair", async () => {
+    const state = createHumanFoodRequestExecutionState();
+    const foodContext = context();
+
+    const result = await enforceFinalCreatorCandidates({
+      candidates: [original],
+      validate: (food) => validateHumanFoodCandidate(
+        food, foodContext, {
+          ...options,
+          executionState: state,
+        }
+      ),
+      repair: async () => [corrected],
+    });
+
+    expect(result.accepted).toEqual([corrected]);
+    expect(result.repeatedRepairRejected).toBe(false);
+  });
+
+  it.each(["restaurant", "branded_product", "verified_label"] as const)(
+    "does not impose generated recipe specifications on %s",
+    (sourceType) => {
+      const result = validateHumanFoodCandidate({
+        ...original,
+        evidence: { ...original.evidence, sourceType },
+      }, context(), options);
+
+      expect(result.findings.some(
+        f => f.code.startsWith("ingredient_specification:")
+      )).toBe(false);
+    }
+  );
+
+  it("preserves allergy blocking over ingredient repair", () => {
+    const result = validateHumanFoodCandidate(
+      candidate("Fish Dinner", [
+        "salmon",
+        "olive oil",
+      ]),
+      context({
+        safety: {
+          allergies: ["fish"],
+          avoidedFoods: [],
+          dislikedFoods: [],
+          healthConditions: [],
+        },
+      }),
+      options
+    );
+
+    expect(result.outcome).toBe("blocked");
+  });
+
+  it("provides Spanish ingredient repair guidance", () => {
+    const result = validateHumanFoodCandidate(
+      original, context(), {
+        ...options,
+        preferredLanguage: "es",
+      }
+    );
+
+    expect(result.findings.some(
+      f => f.code.startsWith("ingredient_specification:") &&
+        f.repairHint?.includes("Especifica")
+    )).toBe(true);
+  });
+
+  it("does not impose adult lean ratios on pediatric recipes", () => {
+    const result = validateHumanFoodCandidate(
+      candidate("Beef Dinner", [
+        { name: "raw 80/20 ground beef", quantity: "2", unit: "oz" },
+      ]),
+      context({ creator: "my_perfect_beginning" }),
+      options
+    );
+
+    expect(result.findings.some(
+      f => f.code.startsWith("ingredient_specification:")
+    )).toBe(false);
+  });
+});

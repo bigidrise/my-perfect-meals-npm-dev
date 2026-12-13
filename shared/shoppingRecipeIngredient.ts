@@ -33,11 +33,32 @@ export function prepareShoppingRecipeIngredient(
     const rest = typeof originalQuantity === "string" ? originalQuantity.trim().match(amountPrefix)?.[2] : "";
     unit = raw?.unit || rest?.match(unitPrefix)?.[1] || "";
   }
+  // Specifications describe the required ingredient; preparation belongs
+  // to recipe provenance, not the retail product identity.
+  let originalText = typeof raw === "string" ? raw : raw?.originalText || name;
+  if (raw && typeof raw === "object" && raw.ingredientMetadata == null &&
+      typeof name === "string") {
+    const specification = typeof raw.notes === "string" ? raw.notes.trim() : "";
+    const preparation = typeof raw.preparationNote === "string" ? raw.preparationNote.trim() : "";
+    const normalize = (value: string) => value.trim().toLowerCase().replace(/\\s+/g, " ");
+    const contains = (value: string, detail: string) =>
+      normalize(value).includes(normalize(detail));
+    if (specification && !contains(name, specification)) {
+      name = `${name} (${specification})`;
+    }
+    if (specification && !contains(originalText, specification)) {
+      originalText = `${originalText} (${specification})`;
+    }
+    if (preparation && !contains(originalText, preparation)) {
+      originalText = `${originalText} (${preparation})`;
+    }
+  }
+
   return {
     name, qty: readShoppingQuantity(originalQuantity) ?? 1, unit,
     ingredientMetadata: makeIngredientMetadata({
       name, quantity: originalQuantity, unit,
-      originalText: typeof raw === "string" ? raw : raw?.originalText || name,
+      originalText,
       recipeId: recipe.id, recipeName: recipe.name, source: recipe.source,
       ingredientMetadata: typeof raw === "object" ? raw?.ingredientMetadata : undefined,
     }),

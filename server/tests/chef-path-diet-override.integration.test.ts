@@ -47,7 +47,7 @@ const KETO_CAKE_RESPONSE = JSON.stringify({
     "A rich almond-flour cake layered with cream cheese frosting and fresh strawberries.",
   ingredients: [
     { name: "almond flour",       quantity: "1",   unit: "cup"  },
-    { name: "cream cheese",       quantity: "4",   unit: "oz"   }, // vegan-illegal
+    { name: "cream cheese", notes: "full-fat",       quantity: "4",   unit: "oz"   }, // vegan-illegal
     { name: "eggs",               quantity: "2",   unit: "large" }, // vegan-illegal
     { name: "erythritol",         quantity: "3",   unit: "tbsp" },
     { name: "fresh strawberries", quantity: "1/2", unit: "cup"  },
@@ -425,7 +425,7 @@ describe("Create With Chef ordinary fat guidance and hard-rule repair before ima
     ...JSON.parse(KETO_CAKE_RESPONSE),
     name: "Grilled Chicken Tacos",
     ingredients: [
-      { name: "chicken breast", quantity: "5", unit: "oz" },
+      { name: "chicken breast", notes: "raw boneless skinless", quantity: "5", unit: "oz" },
       { name: "cabbage", quantity: "1", unit: "cup" },
       { name: "olive oil", quantity: "1", unit: "tsp" },
     ],
@@ -562,7 +562,7 @@ describe("Create With Chef ordinary fat guidance and hard-rule repair before ima
     mockRecipeResponses.push(JSON.stringify({
       ...JSON.parse(recipe(10)),
       ingredients: [
-        { name: "chicken breast", quantity: "15", unit: "oz" },
+        { name: "chicken breast", notes: "raw boneless skinless", quantity: "15", unit: "oz" },
         { name: "cabbage", quantity: "3", unit: "cup" },
         { name: "olive oil", quantity: "1", unit: "tbsp" },
       ],

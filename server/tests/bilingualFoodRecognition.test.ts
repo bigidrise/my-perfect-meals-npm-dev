@@ -270,3 +270,29 @@ describe("Regional vocabulary precision", () => {
     )).toBe(true);
   });
 });
+
+describe("Shared multilingual culinary normalization", () => {
+  test.each([
+    ["Mediterranean pasta", "mediterranean pasta"],
+    ["Cajun gumbo", "cajun gumbo"],
+    ["Lasaña de res", "lasaña de res"],
+    ["Pollo al limón", "pollo al limon"],
+    ["  Carne   molida  ", "carne molida"],
+    ["Chicken, breast!", "chicken breast"],
+    ["93/7", "93 7"],
+  ])("normalizes %s without losing culinary identity", async (input, expected) => {
+    const { normalizeCulinaryWords } = await import("../../shared/bilingualFoodRecognition");
+    expect(normalizeCulinaryWords(input)).toBe(expected);
+  });
+
+  test("preserves the distinction between ñ and n", async () => {
+    const { normalizeCulinaryWords } = await import("../../shared/bilingualFoodRecognition");
+    expect(normalizeCulinaryWords("piña")).not.toBe(normalizeCulinaryWords("pina"));
+  });
+
+  test("recognizes chicken in both language directions", async () => {
+    const { expandCulinaryRecognitionTerms } = await import("../../shared/bilingualFoodRecognition");
+    expect(expandCulinaryRecognitionTerms(["chicken"])).toContain("pollo");
+    expect(expandCulinaryRecognitionTerms(["pollo"])).toContain("chicken");
+  });
+});

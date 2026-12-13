@@ -1,3 +1,4 @@
+import { INGREDIENT_SPEC_VERSION, buildIngredientSpecificationPromptBlock, validateIngredientSpecifications } from "../../shared/ingredientSpecificationStandard";
 import { verifyGeneratedIngredients } from './generatedIngredientAdapter';
 import { isPregnancyRecommendationPause, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
 import {
@@ -225,6 +226,8 @@ export interface UnifiedMeal {
     name: string;
     quantity: string;
     unit: string;
+    notes?: string;
+    preparationNote?: string;
   }>;
   instructions: string | string[];
   calories: number;
@@ -734,7 +737,7 @@ async function ensureImage(
  * Convert FinalMeal ingredients to unified U.S. format
  * Uses the new ingredient normalizer that enforces U.S. measurements
  */
-function normalizeIngredients(ingredients: any[], preservePreparationNotes = false): Array<{ name: string; quantity: string; unit: string; notes?: string }> {
+function normalizeIngredients(ingredients: any[], preservePreparationNotes = false): UnifiedMeal['ingredients'] {
   if (!ingredients || !Array.isArray(ingredients)) return [];
   
   // Use the new U.S. measurement normalizer
@@ -745,7 +748,10 @@ function normalizeIngredients(ingredients: any[], preservePreparationNotes = fal
     name: ing.name,
     quantity: ing.amount, // Map amount -> quantity for backward compat
     unit: ing.unit,
-    ...(preservePreparationNotes && ing.preparationNote ? { notes: ing.preparationNote } : {}),
+    ...(ing.notes ? { notes: ing.notes } : {}),
+    ...(preservePreparationNotes && ing.preparationNote
+      ? { preparationNote: ing.preparationNote }
+      : {}),
   }));
 }
 
@@ -940,6 +946,21 @@ async function generateCravingMealUnifiedInternal(
 
   // Resolve primary diet for cache key segregation
   const cravingPrimaryDiet = getPrimaryDiet(cravingDietRestrictions) || "none";
+
+  const cravingSpecificationContext = {
+    sourceType: "generated_recipe" as const,
+    language: resolveRequestLanguagePreference(preferredLanguage) === "es" ? "es" as const : "en" as const,
+  };
+
+  const hasCravingIngredientIntegrity = (ingredients: unknown): boolean => {
+    const verified = verifyGeneratedIngredients(ingredients);
+    return Boolean(verified &&
+      validateIngredientSpecifications(
+        verified,
+        cravingSpecificationContext,
+      ).length === 0);
+  };
+
   
   // Step 1: Check diet-aware cache (includes primaryDiet + starch direction in key)
   // starchCacheKey ('starch' | 'fiber' | 'any') prevents a fiber-prescribed call from
@@ -947,7 +968,8 @@ async function generateCravingMealUnifiedInternal(
   const signature = createIngredientSignature({
     ingredients: [cravingInput, starchCacheKey],
     mealType: validMealType,
-    primaryDiet: cravingPrimaryDiet
+    primaryDiet: cravingPrimaryDiet,
+    policyVersion: `mtp1-spec${INGREDIENT_SPEC_VERSION}-${cravingSpecificationContext.language}`
   });
   
   const cached = await getCachedMeals(signature);
@@ -955,7 +977,9 @@ async function generateCravingMealUnifiedInternal(
     // Fiber-prescribed calls must never serve a starchy cached meal
     const cachedMeal = cached.meals[0];
     const cachedIsStarchy = (cachedMeal.starchyCarbs ?? 0) > 5;
-    if (!starchPlacement.shouldIncludeStarch && cachedIsStarchy) {
+    if (!hasCravingIngredientIntegrity(cachedMeal.ingredients)) {
+      console.warn("[CRAVING/Cache] Incomplete ingredient specifications — bypassing cache");
+    } else if (!starchPlacement.shouldIncludeStarch && cachedIsStarchy) {
       console.log(`🥦 [CRAVING/Cache] Skipping starchy cached meal ("${cachedMeal.name}") — prescription says fiber-based (${starchPlacement.reason})`);
     } else if (glp1Targets) {
       // GLP-1 active — validate cached meal before serving. Cached meals may pre-date
@@ -991,7 +1015,9 @@ async function generateCravingMealUnifiedInternal(
 
     // TEMPLATE DIET ENFORCEMENT: reject templates that violate the user's dietary restrictions
     // before returning — a vegan user must never receive an egg-based template
-    if (cravingDietRestrictions.length > 0) {
+    if (!hasCravingIngredientIntegrity(meal.ingredients)) {
+      console.warn("[CRAVING/Template] Incomplete ingredient specifications — escalating to AI");
+    } else if (cravingDietRestrictions.length > 0) {
       const templateText = `${meal.name} ${(meal.ingredients || []).map((i: any) => i.name).join(' ')}`;
       const { violates, reasons } = violatesDietaryConstraints(templateText, cravingDietRestrictions);
       if (violates) {
@@ -1108,8 +1134,13 @@ REQUIRED STRUCTURE FOR EVERY MEAL:
       }
 
       const cravingLangInstruction = getLanguageInstruction(preferredLanguage);
+      const cravingSpecificationBlock =
+        buildIngredientSpecificationPromptBlock(cravingSpecificationContext);
+
       const prompt = `${cravingLangInstruction ? cravingLangInstruction + "\n\n" : ""}You are a creative chef helping someone satisfy their food craving.
 ${cravingDietBlock ? `\n${cravingDietBlock}\n` : ""}${glp1CravingBlock ? `\n${glp1CravingBlock}\n` : ""}${oncologyCravingBlock}${strictMode ? `\n${buildStrictModeBlock(cravingInput)}\n` : ""}${starchGuidance ? `\n${starchGuidance}\n` : ""}
+${cravingSpecificationBlock}
+
 CRAVING: "${cravingInput}"
 MEAL TYPE: ${validMealType}
 
@@ -1142,7 +1173,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
   "name": "Creative meal name matching the craving",
   "description": "Appetizing 1-2 sentence description",
   "ingredients": [
-    {"name": "ingredient name", "quantity": "4", "unit": "oz"},
+    {"name": "ingredient name", "quantity": "4", "unit": "oz", "notes": "required ingredient specifications", "preparationNote": "preparation details when applicable"},
     {"name": "another ingredient", "quantity": "1", "unit": "cup"}
   ],
   "instructions": ["Prepare the first component.", "Cook and finish the dish."],
@@ -1181,6 +1212,22 @@ The instructions field MUST be an array of ordered strings; each element is one 
       }
       
       const aiMeal = JSON.parse(jsonStr.trim());
+      if (Array.isArray(aiMeal.ingredients) &&
+          validateIngredientSpecifications(
+            aiMeal.ingredients.map((item: any) =>
+              typeof item === "string"
+                ? { name: item }
+                : { ...item, name: item?.name || item?.item || item?.ingredient || "" }
+            ),
+            cravingSpecificationContext,
+          ).length > 0) {
+        throw new Error("CRAVING_INVALID_INGREDIENT_SPECIFICATIONS");
+      }
+
+      if (!validateGeneratedIngredientMeasurements(aiMeal.ingredients)) {
+        throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
+      }
+
       
       // Normalize ingredients to U.S. measurements
       const normalizedIngredients = normalizeIngredients(aiMeal.ingredients || [], true);
@@ -1275,7 +1322,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
               const regenResponse = await openai.chat.completions.create({
                 model: "gpt-4o",
                 messages: [
-                  { role: 'user', content: fixHint },
+                  { role: 'user', content: prompt + '\n\n' + fixHint },
                 ],
                 response_format: { type: "json_object" },
                 max_tokens: 1500,
@@ -1283,6 +1330,22 @@ The instructions field MUST be an array of ordered strings; each element is one 
               const regenContent = regenResponse.choices?.[0]?.message?.content;
               if (regenContent) {
                 const regenMeal = JSON.parse(regenContent);
+                if (Array.isArray(regenMeal.ingredients) &&
+                    validateIngredientSpecifications(
+                      regenMeal.ingredients.map((item: any) =>
+                        typeof item === "string"
+                          ? { name: item }
+                          : { ...item, name: item?.name || item?.item || item?.ingredient || "" }
+                      ),
+                      cravingSpecificationContext,
+                    ).length > 0) {
+                  throw new Error("CRAVING_INVALID_INGREDIENT_SPECIFICATIONS");
+                }
+
+                if (!validateGeneratedIngredientMeasurements(regenMeal.ingredients)) {
+                  throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
+                }
+
                 const regenNormalized = normalizeIngredients(regenMeal.ingredients || [], true);
                 const regenRaw: UnifiedMeal = {
                   ...unifiedMeal,
@@ -1304,6 +1367,16 @@ The instructions field MUST be an array of ordered strings; each element is one 
                 }
               }
             } catch (regenErr) {
+              if (
+                regenErr instanceof Error &&
+                (
+                  regenErr.message === "CRAVING_INVALID_INGREDIENT_MEASUREMENTS" ||
+                  regenErr.message === "CRAVING_INVALID_INGREDIENT_SPECIFICATIONS"
+                )
+              ) {
+                throw regenErr;
+              }
+
               console.warn(`⚠️ [DIET GUARD] Craving regeneration attempt failed:`, regenErr);
             }
           } else {
@@ -1335,6 +1408,23 @@ The instructions field MUST be an array of ordered strings; each element is one 
         console.log(`[ONCOLOGY CRAVING] Quality score ${quality.total}/100 — requested meal retained for existing safety validation`);
       }
 
+      const specificationFindings = validateIngredientSpecifications(
+        unifiedMeal.ingredients,
+        cravingSpecificationContext,
+      );
+
+      if (specificationFindings.length > 0) {
+        console.warn("[CRAVING] Incomplete ingredient specifications:",
+          specificationFindings.map(finding => finding.code));
+        return {
+          success: false,
+          source: "error",
+          error: cravingSpecificationContext.language === "es"
+            ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
+            : "We couldn't verify the ingredient details. Please try again.",
+        };
+      }
+
       console.log(`✅ AI generated meal: ${unifiedMeal.name}`);
       macroAudit("post_processing", unifiedMeal.name, { carbs: unifiedMeal.carbs, protein: unifiedMeal.protein, calories: unifiedMeal.calories }, { diet: cravingPrimaryDiet });
       macroAuditCache(unifiedMeal.name, "write", signature, { carbs: unifiedMeal.carbs });
@@ -1348,6 +1438,19 @@ The instructions field MUST be an array of ordered strings; each element is one 
       };
       
     } catch (aiError: any) {
+      if (
+        aiError?.message === "CRAVING_INVALID_INGREDIENT_MEASUREMENTS" ||
+        aiError?.message === "CRAVING_INVALID_INGREDIENT_SPECIFICATIONS"
+      ) {
+        return {
+          success: false,
+          source: "error",
+          error: resolveRequestLanguagePreference(preferredLanguage) === "es"
+            ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
+            : "We couldn't verify the ingredient details. Please try again.",
+        };
+      }
+
       // ── GLP-1 validation failures must never enter the catalog fallback ──────
       // The GLP-1 post-gen check throws a typed error so the outer attempt loop
       // (variety engine) can retry the slot with a new prompt variant.
@@ -1393,6 +1496,11 @@ The instructions field MUST be an array of ordered strings; each element is one 
       
       // ENFORCE CARBS: Derive from ingredients for catalog fallback
       const unifiedMeal = enforceCarbs(rawFallbackMeal);
+
+      if (!hasCravingIngredientIntegrity(unifiedMeal.ingredients)) {
+        return unavailableTemplateResponse(preferredLanguage);
+      }
+
 
       // ── GLP-1 defense-in-depth: validate fallback before serving ─────────────
       // Even for non-GLP-1 AI errors, the catalog fallback must pass GLP-1 targets
@@ -1971,7 +2079,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
     {
       "name": "Specific variation name",
       "description": "Appetizing 1-2 sentence description matching the dish and diet",
-      "ingredients": [{"name": "ingredient", "quantity": "4", "unit": "oz"}],
+      "ingredients": [{"name": "ingredient with required form/ratio/fat specs", "quantity": "4", "unit": "oz", "notes": "optional spec notes"}],
       "instructions": ["Prepare the ingredients.", "Cook and finish the dish."],
       "calories": 400,
       "protein": 10,
@@ -2065,7 +2173,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
     {
       "name": "Specific recipe name",
       "description": "1-2 sentence appetizing description",
-      "ingredients": [{"name": "ingredient", "quantity": "2", "unit": "cup"}],
+      "ingredients": [{"name": "ingredient with required form/ratio/fat specs", "quantity": "2", "unit": "cup", "notes": "optional spec notes"}],
       "instructions": ["Prepare the ingredients.", "Cook and finish the dish."],
       "calories": 350,
       "protein": 8,
@@ -2197,6 +2305,11 @@ export async function generateCravingMealOptions(
   // The full protocol block contains language, but this path deliberately
   // extracts only selected safety layers from it.
   let varietyLanguageInstruction = getLanguageInstruction(undefined);
+  let varietySpecificationLanguage: 'en' | 'es' = resolveRequestLanguagePreference(undefined) === 'es' ? 'es' : 'en';
+  let ingredientSpecificationBlock = buildIngredientSpecificationPromptBlock({
+    sourceType: "generated_recipe",
+    language: varietySpecificationLanguage,
+  });
   // Oncology fields fetched from DB — declared outside try so they're in scope for the overlay check below
   let _varietySpecialtyCondition: string | null = null;
   let _varietySpecialtyConditions: string[] = [];
@@ -2287,6 +2400,7 @@ export async function generateCravingMealOptions(
     const envelope = varietyOptions?.preloadedEnvelope ?? await loadGenerationProtocolEnvelope(userId, diabetesAttempt);
     _varietyOncologyCtx = envelope.oncologySupportContext ?? null;
     varietyLanguageInstruction = getLanguageInstruction(envelope.preferredLanguage);
+    varietySpecificationLanguage = resolveRequestLanguagePreference(envelope.preferredLanguage) === 'es' ? 'es' : 'en';
     try {
         const effectiveEnvelope = overriddenDietaryIdentities?.length
           ? (() => {
@@ -2304,8 +2418,14 @@ export async function generateCravingMealOptions(
         const promptBlock = enforceBeforeGenerate(effectiveEnvelope, {
           userInput: cravingInput,
           generatorName: 'craving_creator',
+          ingredientSpecification: { sourceType: 'generated_recipe' },
           actorId: userId,
         });
+        ingredientSpecificationBlock = promptBlock.layers.ingredientSpecification ||
+          buildIngredientSpecificationPromptBlock({
+            sourceType: "generated_recipe",
+            language: varietySpecificationLanguage,
+          });
         if (promptBlock.layers.medicalHardLimits) {
           specialtyMedicalBlock = promptBlock.layers.medicalHardLimits;
           console.log(
@@ -2498,7 +2618,7 @@ export async function generateCravingMealOptions(
       // image-scan already anchored the dish concept, so full gpt-4o quality
       // isn't needed for subsequent swipes.
       model: fastMode ? "gpt-4o-mini" : "gpt-4o",
-      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
+      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + (ingredientSpecificationBlock ? ingredientSpecificationBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
       temperature: stricterMode ? 0.6 : singleOption ? 0.55 : 0.85,
       max_tokens: singleOption ? 1300 : fastMode ? 1500 : 2500,
       response_format: { type: "json_object" },
@@ -2536,6 +2656,40 @@ export async function generateCravingMealOptions(
         }
         return false;
       }
+      const specificationFindings = validateIngredientSpecifications(
+        candidate.ingredients.map((item: any) =>
+          typeof item === "string"
+            ? { name: item }
+            : {
+                name: item.name || item.item || "",
+                quantity: item.quantity,
+                amount: item.amount,
+                unit: item.unit,
+                notes: item.notes,
+                preparationNote: item.preparationNote,
+              }
+        ),
+        {
+          sourceType: "generated_recipe",
+          language: varietySpecificationLanguage,
+        }
+      );
+
+      if (specificationFindings.length > 0) {
+        rejections.ingredient_specification_incomplete =
+          (rejections.ingredient_specification_incomplete ?? 0) + 1;
+        for (const finding of specificationFindings) {
+          const codeKey = `spec:${finding.code}`;
+          rejections[codeKey] = (rejections[codeKey] ?? 0) + 1;
+        }
+        preparationIssues.push(
+          ...specificationFindings.map(finding =>
+            `Ingredient "${finding.ingredientName}": ${finding.repairHint} Put this specification directly in the ingredient's "name" or "notes" field.`
+          )
+        );
+        return false;
+      }
+
       const check = validateRecipePreparation(candidate, { strictIngredientForms: true });
       preparationIssues.push(...check.errors);
       if (!check.isValid) rejections.recipe_preparation_inconsistent =
@@ -2828,7 +2982,12 @@ export async function generateCravingMealOptions(
     const meal = mapToUnifiedMeal(opt, idx, cravingInput, validMealType);
     if (cuisineOverride) meal.name = culturalNameTransform(meal.name, cuisineOverride);
     return meal;
-  }).filter(isPreparedRecipe);
+  }).filter(isPreparedRecipe).filter(meal =>
+    validateIngredientSpecifications(meal.ingredients, {
+      sourceType: "generated_recipe",
+      language: varietySpecificationLanguage,
+    }).length === 0
+  );
 }
 
 /** Recheck the actual final/scaled recipes, including fallback and refill output.
@@ -2893,6 +3052,10 @@ export async function generateSingleCompliantFallback(
 
   const prompt = [
     getLanguageInstruction(options?.preferredLanguage),
+    buildIngredientSpecificationPromptBlock({
+      sourceType: "generated_recipe",
+      language: resolveRequestLanguagePreference(options?.preferredLanguage) === "es" ? "es" : "en",
+    }),
     `You are a precision dietary chef. Generate exactly ONE meal that strictly complies with all dietary rules below.`,
     options?.dishDirective?.adaptationBlock ?? '',
     dietBlock,
@@ -2920,7 +3083,14 @@ export async function generateSingleCompliantFallback(
     if (!jsonMatch) return null;
     const opt = JSON.parse(jsonMatch[0]);
     console.log(`🛟 [FALLBACK] Generated compliant fallback: "${opt.name}"`);
-    return mapToUnifiedMeal(opt, 0, cravingInput, validMealType);
+    if (!validateGeneratedIngredientMeasurements(opt.ingredients)) return null;
+    const meal = mapToUnifiedMeal(opt, 0, cravingInput, validMealType);
+    if (!isPreparedRecipe(meal)) return null;
+    if (validateIngredientSpecifications(meal.ingredients, {
+      sourceType: "generated_recipe",
+      language: resolveRequestLanguagePreference(options?.preferredLanguage) === "es" ? "es" : "en",
+    }).length > 0) return null;
+    return meal;
   } catch (err) {
     console.error('[FALLBACK GENERATION] Failed:', err);
     return null;
@@ -2979,7 +3149,7 @@ export async function generateFridgeRescueUnified(
     ingredients: fridgeItems,
     mealType: validMealType,
     primaryDiet: fridgePrimaryDiet,
-    policyVersion: `fridge-integrity-v2-${fridgeLanguage}`
+    policyVersion: `fridge-integrity-v2-spec${INGREDIENT_SPEC_VERSION}-${fridgeLanguage}`
   });
 
   // ── Load protocol envelope (same pattern as create-with-chef / craving / snack) ─
@@ -3013,7 +3183,15 @@ export async function generateFridgeRescueUnified(
           return false;
         }
 
-        if (!verifyGeneratedIngredients(m.ingredients)) {
+        const verifiedIngredients = verifyGeneratedIngredients(m.ingredients);
+        if (!verifiedIngredients) {
+          return false;
+        }
+
+        if (validateIngredientSpecifications(verifiedIngredients, {
+          sourceType: "generated_recipe",
+          language: fridgeLanguage === "es" ? "es" : "en",
+        }).length > 0) {
           return false;
         }
 
@@ -3858,6 +4036,7 @@ export async function generateFromDescriptionUnified(
     }
     const chefProtocolBlock = enforceBeforeGenerate(_chefPromptEnvelope, {
       generatorName: 'create_with_chef',
+      ingredientSpecification: { sourceType: 'generated_recipe' },
       actorId: userId ?? undefined,
     }).combined;
 
@@ -3981,7 +4160,7 @@ FORMAT: Return as JSON object:
   "name": "Creative meal name based on the description",
   "description": "Brief 1-2 sentence appetizing description",
   "ingredients": [
-    {"name": "chicken breast", "quantity": "6", "unit": "oz"},
+    {"name": "raw boneless skinless chicken breast", "quantity": "6", "unit": "oz"},
     {"name": "broccoli florets", "quantity": "2", "unit": "cup"},
     {"name": "olive oil", "quantity": "1", "unit": "tbsp"}
   ],
@@ -4665,6 +4844,42 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           };
         }
       }
+      const specificationFindings = validateIngredientSpecifications(
+        tempMeal.ingredients.map((item: any) =>
+          typeof item === "string"
+            ? { name: item }
+            : {
+                name: item.name || item.item || "",
+                quantity: item.quantity,
+                amount: item.amount,
+                unit: item.unit,
+                notes: item.notes,
+                preparationNote: item.preparationNote,
+              }
+        ),
+        {
+          sourceType: "generated_recipe",
+          language: resolveRequestLanguagePreference(chefEnvelope.preferredLanguage) === "es" ? "es" : "en",
+        }
+      );
+
+      if (specificationFindings.length > 0) {
+        if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
+          lastFixHint = specificationFindings
+            .slice(0, 6)
+            .map(finding => `Ingredient "${finding.ingredientName}": ${finding.repairHint} Put this specification directly in the ingredient's "name" or "notes" field.`)
+            .join("\n");
+          continue;
+        }
+        return {
+          success: false,
+          source: "error",
+          error: resolveRequestLanguagePreference(preferredLanguage) === "es"
+            ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
+            : "We couldn't verify the ingredient details. Please try again.",
+        };
+      }
+
       // IMPORTANT: use tempMeal.ingredients (not mealData.ingredients) so that any
       // dietary substitutions applied during validation are persisted to the response.
       finalMealData = { ...mealData, ingredients: tempMeal.ingredients, starchyCarbs, fibrousCarbs, totalCarbs, substitutionNotes, qualityStatus: (tempMeal as any).qualityStatus ?? undefined };
@@ -4937,6 +5152,7 @@ export async function generateSnackFromCravingUnified(
     }
     const snackProtocolBlock = enforceBeforeGenerate(_snackPromptEnvelope, {
       generatorName: 'snack_creator',
+      ingredientSpecification: { sourceType: 'generated_recipe' },
     }).combined;
 
     // Use envelope's dietaryIdentity for vegan/vegetarian/pescatarian compliance loop
@@ -5325,6 +5541,42 @@ Create the personalized snack for: "${cravingDescription}"`;
         } else {
           (tempSnack as any).qualityStatus = `snack_approved_${snackQuality.total}`;
         }
+      }
+
+      const specificationFindings = validateIngredientSpecifications(
+        tempSnack.ingredients.map((item: any) =>
+          typeof item === "string"
+            ? { name: item }
+            : {
+                name: item.name || item.item || "",
+                quantity: item.quantity,
+                amount: item.amount,
+                unit: item.unit,
+                notes: item.notes,
+                preparationNote: item.preparationNote,
+              }
+        ),
+        {
+          sourceType: "generated_recipe",
+          language: resolveRequestLanguagePreference(snackEnvelope.preferredLanguage) === "es" ? "es" : "en",
+        }
+      );
+
+      if (specificationFindings.length > 0) {
+        if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
+          snackLastFixHint = specificationFindings
+            .slice(0, 6)
+            .map(finding => `Ingredient "${finding.ingredientName}": ${finding.repairHint} Put this specification directly in the ingredient's "name" or "notes" field.`)
+            .join("\n");
+          continue;
+        }
+        return {
+          success: false,
+          source: "error",
+          error: resolveRequestLanguagePreference(preferredLanguage) === "es"
+            ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
+            : "We couldn't verify the ingredient details. Please try again.",
+        };
       }
 
       finalSnackData = { ...snackData, snackStarchyCarbs, snackFibrousCarbs, snackTotalCarbs, tempSnackIngredients: tempSnack.ingredients, qualityStatus: (tempSnack as any).qualityStatus ?? undefined };

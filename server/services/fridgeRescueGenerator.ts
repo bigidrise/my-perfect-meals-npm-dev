@@ -7,6 +7,8 @@ import { buildPalateSection, PalatePreferences, buildStrictModeBlock } from './p
 import { getBaselineMacroPrompt } from './guardrails/promptPolicyGate';
 import { resolveAICarbsStrict, safeMacroValue } from './guardrails/macroTruthContract';
 import { verifyGeneratedIngredients } from './generatedIngredientAdapter';
+import { buildIngredientSpecificationPromptBlock, validateIngredientSpecifications } from '../../shared/ingredientSpecificationStandard';
+import { resolveRequestLanguagePreference } from '../utils/languageInstruction';
 import { buildDietPromptBlock, violatesDietaryConstraints } from './allergyGuardrails';
 import { enforceBeforeGenerate, UserProtocolEnvelope } from './protocolEnvelope';
 import { derivePreferenceProfile, buildBehavioralMemoryPromptSection } from './behavioralMemoryService';
@@ -99,6 +101,7 @@ interface FridgeRescueMeal {
     name: string;
     quantity: string;
     unit: string;
+    preparationNote?: string;
   }>;
   instructions: string;
   calories: number;
@@ -325,6 +328,11 @@ This is for athlete meal planning - precision is critical for contest preparatio
     }
   }
 
+  const specificationContext = {
+    sourceType: "generated_recipe" as const,
+    language: resolveRequestLanguagePreference(request.preferredLanguage) === "es" ? "es" as const : "en" as const,
+  };
+  const ingredientSpecificationBlock = buildIngredientSpecificationPromptBlock(specificationContext);
   const fridgeLangInstruction = getLanguageInstruction(request.preferredLanguage);
   const displayCopy = fridgeRescueDisplayCopy(request.preferredLanguage, fridgeItems);
   const ingredientControlRules = strictMode
@@ -342,6 +350,15 @@ ${palateGuidance}
 
 ${getBaselineMacroPrompt({ builderType: "fridge_rescue", dietType: "fridge_rescue" })}
 
+${ingredientSpecificationBlock}
+
+- Ingredient notes must identify the recipe-required ingredient specification.
+- Do not claim that the user's existing food has a verified fat ratio, preparation state, or product variant unless supplied by the user.
+- Include preparationNote when preparation before weighing or cooking is necessary.
+- Keep ingredient names, notes, and preparation instructions in the requested response language.
+- Follow the requested measurement system rather than copying example units.
+
+
 RULES:
 ${ingredientControlRules}
 - Create actual meal names (not just ingredient lists)
@@ -355,18 +372,18 @@ ${medicalConditionsText}
 
 INGREDIENT MEASUREMENT RULES (NON-NEGOTIABLE):
 Every ingredient MUST use a precise, measurable quantity. No vague units. No guessing.
-- Proteins (chicken, beef, fish, pork, turkey): ALWAYS oz — e.g. {"name": "chicken breast", "amount": 6, "unit": "oz"}
-- Potatoes / yams / sweet potatoes: ALWAYS oz — e.g. {"name": "sweet potato", "amount": 5, "unit": "oz"} (NEVER "1 potato" or "each")
-- Rice / grains / pasta: cooked weight in oz — e.g. {"name": "cooked rice", "amount": 4, "unit": "oz"}
+- Proteins: use measurable weight in the requested measurement system. Specify species, cut, applicable fat ratio, skin/bone state, and raw or cooked weight basis.
+- Potatoes / yams / sweet potatoes: use measurable weight in g or oz — e.g. {"name": "sweet potato", "amount": 5, "unit": "oz"} (NEVER "1 potato" or "each")
+- Rice / grains / pasta: explicitly identify dry or cooked form and use a compatible measured quantity — e.g. {"name": "cooked rice", "amount": 4, "unit": "oz"}
 - Eggs: MUST include size — e.g. {"name": "large eggs", "amount": 3, "unit": "whole"} (NEVER just "2 eggs")
 - Garlic: ALWAYS cloves — e.g. {"name": "garlic", "amount": 4, "unit": "cloves"} (NEVER "units", "each", or "medium")
 - Onions / shallots: ALWAYS cup — e.g. {"name": "diced yellow onion", "amount": 1, "unit": "cup"} (NEVER "1 medium onion")
-- Dense vegetables (broccoli, asparagus, green beans): oz — e.g. {"name": "broccoli florets", "amount": 4, "unit": "oz"}
+- Dense vegetables (broccoli, asparagus, green beans): g or oz — e.g. {"name": "broccoli florets", "amount": 4, "unit": "oz"}
 - Leafy greens: cup — e.g. {"name": "mixed greens", "amount": 3, "unit": "cup"}
 - Light vegetables (zucchini, spinach, peppers when sliced): cup — e.g. {"name": "sliced zucchini", "amount": 1, "unit": "cup"}
 - Whole peppers used as vessels (stuffed): whole — e.g. {"name": "bell peppers", "amount": 4, "unit": "whole"}
 - Oils / condiments / sauces: tbsp or tsp — e.g. {"name": "olive oil", "amount": 1, "unit": "tbsp"}
-- Liquids (milk, broth, beverages): cup or fl oz — e.g. {"name": "chicken broth", "amount": 8, "unit": "fl oz"}
+- Liquids (milk, broth, beverages): ml, cup or fl oz — e.g. {"name": "chicken broth", "amount": 8, "unit": "fl oz"}
 - Spices / seasonings: tsp — e.g. {"name": "garlic powder", "amount": 0.5, "unit": "tsp"}
 FORBIDDEN UNITS — NEVER use: "each", "piece", "pieces", "serving", "servings", "handful", "unit", "units", "medium", "large", "small" as a unit
 ${getMeasurementPromptBlock(measurementSystem)}
@@ -383,7 +400,7 @@ FORMAT: Return as JSON object:
     {
       "name": "Creative meal name (not just ingredient list)",
       "description": "Brief 1-2 sentence description",
-      "ingredients": [{"name": "chicken breast", "amount": 6, "unit": "oz"}, {"name": "olive oil", "amount": 1, "unit": "tbsp"}],
+      "ingredients": [{"name": "chicken breast", "amount": 6, "unit": "oz", "notes": "raw, boneless, skinless", "preparationNote": "Remove any remaining skin or bones before weighing."}, {"name": "olive oil", "amount": 1, "unit": "tbsp"}],
       "instructions": "Step-by-step cooking instructions as single string",
       "calories": number (${macroTargets ? 'calculated from hitting macro targets' : '200-500 range'}),
       "protein": number (${macroTargets?.protein_g ? `${macroTargets.protein_g}±5 grams - MUST hit this target` : '10-40 grams'}),
@@ -486,7 +503,20 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         name: ingredient.name,
         quantity: String(ingredient.quantity),
         unit: ingredient.unit,
+        ...(ingredient.preparationNote
+          ? { preparationNote: ingredient.preparationNote }
+          : {}),
       }));
+
+      const specificationFindings = validateIngredientSpecifications(
+        mealIngredients,
+        specificationContext,
+      );
+      if (specificationFindings.length > 0) {
+        console.warn("[FRIDGE] Incomplete ingredient specifications:",
+          specificationFindings.map(finding => finding.code));
+        continue;
+      }
 
       // Preserve supplied nutrition, including genuine zero values.
       const calories = safeMacroValue(meal.calories);

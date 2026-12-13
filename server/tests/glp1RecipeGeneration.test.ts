@@ -94,7 +94,7 @@ describe("GLP-1 cheese generation and bounded retries with controlled model outp
         ingredients: [
           { name: spanish ? "claras de huevo grandes" : "large egg whites", quantity: "3", unit: "each" },
           { name: spanish ? "queso cheddar reducido en grasa" : "reduced-fat cheddar", quantity: "0.25", unit: "oz" },
-          { name: "chicken breast", quantity: "2", unit: "oz" },
+          { name: "chicken breast", quantity: "2", unit: "oz", notes: spanish ? "cruda, sin hueso y sin piel" : "raw, boneless, skinless" },
         ],
       }));
   }

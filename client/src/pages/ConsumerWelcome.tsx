@@ -46,9 +46,9 @@ export default function ConsumerWelcome() {
           <img
             src="/assets/WelcomeChef2026.png"
             alt="Chef"
-            className="w-[26rem] h-auto -mb-3"
+            className="w-56 h-auto"
           />
-          <h1 className="text-2xl font-bold italic mt-0">
+          <h1 className="text-2xl font-bold italic mt-3">
               {t("Welcome to My Perfect Meals")}
           </h1>
           <p className="text-white/60 text-sm leading-relaxed text-center mt-1 max-w-xs">
@@ -68,28 +68,21 @@ export default function ConsumerWelcome() {
           />
         </div></LegacyNarration>
 
-        <div className="rounded-xl border border-white/10 bg-white/5 backdrop-blur-sm p-5 mb-6">
-          <h2 className="text-lg font-bold text-white mb-3">
-                {t("How My Perfect Meals Works")}
+        <div className="rounded-xl border border-white/10 bg-white/5 backdrop-blur-sm p-5 mb-5">
+          <h2 className="text-lg font-bold text-white mb-2.5">
+            {t("How My Perfect Meals Works")}
           </h2>
-          <div className="space-y-3 text-sm text-white/70 leading-relaxed">
-            <p>{t("My Perfect Meals works like a real nutrition coach.")}</p>
+          <div className="space-y-2.5 text-sm text-white/75 leading-relaxed">
             <p>
-              {t("During setup you will answer a few questions about your goals, how you normally eat, your lifestyle, and any health considerations that may affect your food choices. This information allows the system to calculate your personal nutrition targets and guide your daily food decisions.")}
+              {t("During setup, you'll answer a few questions about your goals, preferences, and health needs so the app can set your personal nutrition targets and built-in food guardrails.")}
             </p>
             <p>
-              {t("For people managing real health concerns such as diabetes, inflammation, digestive sensitivities, or other dietary restrictions, the system includes built-in guardrails designed to help filter and guide food choices more responsibly.")}
-            </p>
-            <p>
-              {renderApprovedEmphasis(t("Instead of simply logging food after you eat it, My Perfect Meals helps guide what to eat **before** you eat it."))}
-            </p>
-            <p>
-              {renderApprovedEmphasis(t("Think of it as a ** nutrition coach in your pocket ** helping you make smarter food decisions wherever you eat."))}
+              {renderApprovedEmphasis(t("Instead of logging food after the fact, My Perfect Meals acts as a **nutrition coach in your pocket** — helping guide what to eat **before** you eat it."))}
             </p>
           </div>
         </div>
 
-        <div className="flex items-start gap-3 mb-4">
+        <div className="flex items-start gap-3 mb-5">
           <Checkbox
             id="read-explanation"
             checked={hasReadExplanation}
@@ -107,76 +100,24 @@ export default function ConsumerWelcome() {
         </div>
 
         <div className="rounded-xl border border-red-500/30 bg-red-950/30 p-5 mb-4">
-          <h2 className="text-lg font-bold text-red-400 mb-3">
+          <h2 className="text-lg font-bold text-red-400 mb-2.5">
             {t("MEDICAL DISCLAIMER")}
           </h2>
-          <p className="text-sm text-white/70 leading-relaxed mb-4">
-            {t("My Perfect Meals is not a medical service. The information you provide during onboarding is used to generate personalized meal suggestions based on your preferences, goals, and health inputs. This app does not diagnose, treat, or cure any medical conditions. It is not a substitute for professional medical advice, diagnosis, or treatment. Always consult your physician or a qualified healthcare provider before making changes to your diet, medications, or lifestyle.")}
+          <p className="text-sm text-white/80 leading-relaxed mb-3">
+            {t("My Perfect Meals is not a medical service, is not FDA-approved, and does not diagnose, treat, cure, or prevent any disease.")}
           </p>
 
-          <div className="space-y-3">
-            <div className="bg-yellow-950/30 border border-yellow-500/20 rounded-lg p-3">
-              <h3 className="text-sm font-semibold text-yellow-400 mb-2">
-                {t("CONSULT YOUR HEALTHCARE PROVIDER")}
-              </h3>
-              <ul className="list-disc pl-5 space-y-1 text-xs text-white/60">
-                <li>{t("Before starting any new diet or nutrition plan")}</li>
-                <li>{t("If you have any medical conditions or take medications")}</li>
-                <li>
-                  {t("If you are pregnant, breastfeeding, or have special dietary needs")}
-                </li>
-                <li>{t("If you have food allergies or intolerances")}</li>
-              </ul>
-            </div>
-
-            <div className="bg-blue-950/30 border border-blue-500/20 rounded-lg p-3">
-              <h3 className="text-sm font-semibold text-blue-400 mb-2">
-                {t("AI-GENERATED CONTENT")}
-              </h3>
-              <ul className="list-disc pl-5 space-y-1 text-xs text-white/60">
-                <li>
-                  {t("Meal suggestions are generated by artificial intelligence")}
-                </li>
-                <li>
-                  {t("Content may contain errors or be inappropriate for your specific needs")}
-                </li>
-                <li>{t("Always verify nutritional information independently")}</li>
-                <li>
-                  {t("Use your own judgment when following meal recommendations")}
-                </li>
-              </ul>
-            </div>
-
-            <div className="bg-white/5 border border-white/10 rounded-lg p-3">
-              <h3 className="text-sm font-semibold text-white/80 mb-2">
-                {t("YOUR RESPONSIBILITY")}
-              </h3>
-              <ul className="list-disc pl-5 space-y-1 text-xs text-white/60">
-                <li>{t("You are responsible for your own health and safety")}</li>
-                <li>{t("This app does not provide medical advice or treatment")}</li>
-                <li>
-                  {t("Never ignore professional medical advice because of information from this app")}
-                </li>
-                <li>
-                  {t("Seek immediate medical attention for any health emergencies")}
-                </li>
-              </ul>
-            </div>
-
-            <div className="bg-red-950/40 border border-red-500/20 rounded-lg p-3">
-              <h3 className="text-sm font-semibold text-red-400 mb-2">
-                {t("LIMITATIONS")}
-              </h3>
-              <ul className="list-disc pl-5 space-y-1 text-xs text-white/60">
-                <li>{t("This app is not approved by the FDA")}</li>
-                <li>
-                  {t("Not intended to diagnose, treat, cure, or prevent any disease")}
-                </li>
-                <li>{t("Individual results may vary")}</li>
-                <li>{t("No guarantee of accuracy of nutritional information")}</li>
-              </ul>
-            </div>
-          </div>
+          <ul className="list-disc pl-5 space-y-2 text-xs text-white/75 leading-relaxed">
+            <li>
+              {renderApprovedEmphasis(t("**Medical care:** Always consult a qualified healthcare provider before changing your diet or medications — especially if you have medical conditions, food allergies or intolerances, or are pregnant or breastfeeding. Never ignore professional medical advice, and seek immediate care for emergencies."))}
+            </li>
+            <li>
+              {renderApprovedEmphasis(t("**AI-generated content:** Meal suggestions are generated by AI, may contain errors, and nutritional values are not guaranteed. Verify details independently and use your own judgment."))}
+            </li>
+            <li>
+              {renderApprovedEmphasis(t("**Your responsibility:** You are responsible for your own health and food choices. Individual results may vary."))}
+            </li>
+          </ul>
         </div>
 
         <div className="flex items-start gap-3 mb-6">

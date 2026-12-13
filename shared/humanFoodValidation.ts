@@ -83,7 +83,13 @@ export interface HumanFoodCandidate {
   description?: string;
   category?: string;
   ingredients?: Array<string | {
-    name?: string; item?: string; quantity?: string; unit?: string;
+    name?: string;
+    item?: string;
+    quantity?: string;
+    amount?: string | number;
+    unit?: string;
+    notes?: string;
+    preparationNote?: string;
     /** Structured sauce recipe; its components must also appear as top-level ingredients for safety scans. */
     components?: Array<{ name: string; quantity: string; unit: string }>;
   }>;

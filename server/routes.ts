@@ -7521,6 +7521,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         toFinalValidationCandidate(meal, servingDivisor),
         humanFoodContext,
         {
+          enforceIngredientSpecifications: true,
+          preferredLanguage: protocolEnvelope.preferredLanguage,
           requestedDish: enforceRequestedDishIdentity ? rawCravingInput || "" : "",
           requestedCategory: normalizedTargetMealType,
           dishDirective: _dishDirective,
