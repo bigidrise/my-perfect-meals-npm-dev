@@ -154,6 +154,72 @@ export function expandFoodRecognitionTerms(
  * Recognition only: callers retain responsibility for compound
  * ingredients, negation, dietary context and authorization.
  */
+/**
+ * Bidirectional culinary recognition for identity and intent consumers.
+ * Existing safety recognition expansion remains unchanged.
+ * Aliases establish recognition, not ingredient or safety authorization.
+ */
+const CULINARY_COMPONENT_GROUPS: readonly (readonly string[])[] = [
+  ["lasagna", "lasagne", "lasaña"],
+  ["pasta sheets", "lasagna sheets", "laminas de pasta", "laminas de lasaña"],
+  ["ground beef", "minced beef", "carne molida de res", "carne picada de res", "carne picada de vacuno"],
+  ["tomato sauce", "salsa de tomate"],
+  ["tomato", "tomatoes", "tomate", "tomates"],
+  ["cottage cheese", "queso cottage"],
+  ["parmesan", "parmesano"],
+  ["ricotta", "queso ricotta"],
+  ["spinach", "espinaca", "espinacas"],
+  ["onion", "onions", "cebolla", "cebollas"],
+  ["garlic", "ajo"],
+  ["basil", "albahaca"],
+  ["parsley", "perejil"],
+  ["layers", "capas"],
+  ["layered", "en capas"],
+  ["creamy", "cremoso", "cremosa"],
+  ["savory", "salado", "salada"],
+  ["lettuce", "lechuga"],
+  ["potato", "potatoes", "papa", "papas", "patata", "patatas"],
+  ["pasta", "pasta"],
+  ["salad", "ensalada"],
+  ["stew", "estofado", "guiso"],
+  ["soup", "sopa"],
+  ["stock", "caldo"],
+  ["okra", "quimbombo"],
+];
+
+export function expandCulinaryRecognitionTerms(
+  terms: readonly string[],
+): string[] {
+  const expanded = new Set<string>(expandFoodRecognitionTerms(terms));
+  for (const term of terms) {
+    const normalized = normalizeFoodRecognitionText(term);
+    for (const group of CULINARY_COMPONENT_GROUPS) {
+      if (group.some(alias => normalizeFoodRecognitionText(alias) === normalized)) {
+        group.forEach(alias => expanded.add(alias));
+      }
+    }
+  }
+  for (const term of terms) {
+    const normalized = normalizeFoodRecognitionText(term);
+    if (!normalized) continue;
+    for (const [canonical, aliases] of Object.entries(FOOD_ALIASES)) {
+      if (aliases.some(alias =>
+        normalizeFoodRecognitionText(alias) === normalized
+      )) {
+        expanded.add(canonical);
+      }
+    }
+  }
+  return Array.from(expanded);
+}
+
+export function normalizeCulinaryWords(value: string): string {
+  return normalizeFoodRecognitionText(value)
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 export function containsFoodRecognitionTerm(
   text: string,
   term: string,

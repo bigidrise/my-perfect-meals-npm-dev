@@ -15,6 +15,7 @@
  */
 
 import type { DishAdaptationDirective, DishIdentityResult } from "./types";
+import { normalizeCulinaryWords, expandCulinaryRecognitionTerms } from "../../../shared/bilingualFoodRecognition";
 
 export type { DishIdentityResult } from "./types";
 
@@ -30,12 +31,11 @@ const STOPWORDS = new Set([
   "something", "style", "dish", "meal", "please", "like", "craving", "really",
   "want", "i", "me", "my", "delicious", "tasty", "good", "nice", "healthy",
   "friendly", "low", "high", "free", "less", "more", "very",
+  "con", "del", "las", "los", "una", "uno", "para", "por", "como", "estilo", "plato", "comida", "quiero", "antojo",
 ]);
 
 function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
+  return normalizeCulinaryWords(text)
     .split(/\s+/)
     .filter(t => t.length >= 3 && !STOPWORDS.has(t));
 }
@@ -46,6 +46,11 @@ function tokenize(text: string): string[] {
  *  "cheese" (stem "chees") matching "cheesecake", or "crust" (stem "crus")
  *  matching "crushed". */
 function tokenMatches(token: string, haystackTokens: Set<string>, haystackText: string): boolean {
+  const normalizedHaystack = ` ${normalizeCulinaryWords(haystackText)} `;
+  if (expandCulinaryRecognitionTerms([token]).some(alias =>
+    normalizedHaystack.includes(` ${normalizeCulinaryWords(alias)} `)
+  )) return true;
+
   if (haystackTokens.has(token)) return true;
   const stem = token.slice(0, Math.max(4, token.length - 2));
   if (stem.length >= 4) {
@@ -81,22 +86,22 @@ const FORM_FAMILIES: Record<string, string[]> = {
     "sorbet", "popsicle", "popsicles", "ice cream", "nice cream",
     "frozen yogurt", "gelato", "granita", "icebox",
   ],
-  "drink": ["smoothie", "shake", "milkshake", "juice", "latte", "drinkable"],
+  "drink": ["smoothie", "shake", "milkshake", "juice", "latte", "drinkable", "batido", "licuado", "jugo", "zumo"],
   "bites": ["bites", "balls", "truffles", "bars", "poppers"],
   // "deconstructed" is always a form-collapse escape: serving separate components
   // of a dish is not the same as serving the dish, regardless of naming.
-  "deconstructed": ["deconstructed"],
-  "bowl": ["bowl", "bowls"],
-  "soup": ["soup", "broth", "bisque", "chowder", "brothy"],
-  "stew": ["stew", "braise", "braised", "gumbo", "goulash", "chili"],
+  "deconstructed": ["deconstructed", "deconstruido", "deconstruida"],
+  "bowl": ["bowl", "bowls", "tazon", "tazones"],
+  "soup": ["soup", "broth", "bisque", "chowder", "brothy", "sopa", "sopas", "caldo"],
+  "stew": ["stew", "braise", "braised", "gumbo", "goulash", "chili", "estofado", "guiso"],
   "sandwich": ["sandwich", "burger", "sub", "hoagie", "panini", "sliders", "bread"],
   "wrap": ["wrap", "wraps", "burrito", "roll-up", "rollup"],
-  "salad": ["salad"],
-  "casserole": ["casserole", "gratin", "bake"],
+  "salad": ["salad", "ensalada", "ensaladas"],
+  "casserole": ["casserole", "gratin", "bake", "cazuela", "gratinado"],
 };
 
 function normalizeFormText(text: string): string {
-  return ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  return ` ${normalizeCulinaryWords(text)} `;
 }
 
 function detectFormFamilies(text: string): Set<string> {
@@ -178,7 +183,11 @@ export function validateDishIdentity(
     let matchedComponents = 0;
     for (const component of defining) {
       const keywords = tokenize(component);
+      const normalizedBody = ` ${normalizeCulinaryWords(fullText)} `;
+      const phrasePresent = expandCulinaryRecognitionTerms([component])
+        .some(alias => normalizedBody.includes(` ${normalizeCulinaryWords(alias)} `));
       const present = keywords.length === 0 ||
+        phrasePresent ||
         keywords.some(k => tokenMatches(k, fullTextTokens, fullText));
       if (present) {
         matchedComponents++;
@@ -262,6 +271,7 @@ export function validateDishIdentity(
         "in a ", "in an ", "into a ", "into an ",
         "using a ", "with a ", "with an ",
         "inside a ", "inside an ", "from a ",
+        "en un ", "en una ", "dentro de un ", "dentro de una ",
       ];
       // Words that, when immediately following a form keyword, signal it is
       // modifying an ingredient rather than declaring the dish's own format.
@@ -279,7 +289,7 @@ export function validateDishIdentity(
       const DESCRIPTION_SKIP_FAMILIES = new Set(["casserole"]);
       // Normalize the lead for index lookup so punctuation boundaries
       // (e.g. "bowl." vs. " bowl ") don't prevent container-signal detection.
-      const normLead = ` ${lead.replace(/[^a-z0-9]+/g, " ")} `;
+      const normLead = normalizeFormText(lead);
       const genuineForms = foreignInLead.filter(family => {
         if (DESCRIPTION_SKIP_FAMILIES.has(family)) return false;
         // A family is genuine only when at least one keyword occurrence in the
@@ -287,7 +297,7 @@ export function validateDishIdentity(
         // each keyword so that an earlier suppressed occurrence (e.g. "chili
         // powder") cannot mask a later genuine one (e.g. "hearty chili with").
         return FORM_FAMILIES[family].some(keyword => {
-          const normKeyword = keyword.replace(/[^a-z0-9]+/g, " ");
+          const normKeyword = normalizeCulinaryWords(keyword);
           const searchToken = ` ${normKeyword} `;
           let searchFrom = 0;
           while (true) {

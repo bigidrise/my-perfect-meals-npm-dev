@@ -146,3 +146,47 @@ describe("dish-form collapse detection", () => {
     expect(r.passed).toBe(false);
   });
 });
+
+describe("Bilingual prepared-dish identity parity", () => {
+  const directive = {
+    identityAnchor: "Beef lasagna",
+    dishForm: "layered baked pasta",
+    definingComponents: ["ground beef", "pasta sheets", "tomato sauce"],
+    adaptableComponents: [],
+    conflicts: [],
+    adaptationBlock: "",
+  };
+
+  test.each([
+    {
+      name: "Beef Lasagna",
+      ingredients: ["ground beef", "pasta sheets", "tomato sauce"],
+      instructions: ["Assemble the layers and bake."],
+    },
+    {
+      name: "Lasaña de carne molida de res",
+      ingredients: ["carne molida de res", "láminas de pasta", "salsa de tomate"],
+      instructions: ["Formar las capas y hornear."],
+    },
+  ])("preserves prepared-dish identity: $name", async meal => {
+    const { validateDishIdentity } = await import("../services/dishAdaptation/dishIdentityValidator");
+    const result = validateDishIdentity("Beef lasagna", meal, directive);
+    expect(result.passed).toBe(true);
+    expect(result.catastrophicDeviation).toBe(false);
+  });
+
+  test.each([
+    "Beef Lasagna Soup",
+    "Sopa de lasaña",
+    "Batido de lasaña",
+    "Lasaña deconstruida",
+  ])("rejects unauthorized physical transformation: %s", async name => {
+    const { validateDishIdentity } = await import("../services/dishAdaptation/dishIdentityValidator");
+    const result = validateDishIdentity("Beef lasagna", {
+      name,
+      ingredients: ["carne molida de res", "láminas de pasta", "salsa de tomate"],
+    }, directive);
+    expect(result.passed).toBe(false);
+    expect(result.formMismatch).toBe(true);
+  });
+});

@@ -46,9 +46,9 @@ export default function ConsumerWelcome() {
           <img
             src="/assets/WelcomeChef2026.png"
             alt="Chef"
-            className="w-[26rem] h-auto -mb-3"
+            className="w-56 h-auto"
           />
-          <h1 className="text-2xl font-bold italic mt-0">
+          <h1 className="text-2xl font-bold italic mt-3">
               {t("Welcome to My Perfect Meals")}
           </h1>
           <p className="text-white/60 text-sm leading-relaxed text-center mt-1 max-w-xs">

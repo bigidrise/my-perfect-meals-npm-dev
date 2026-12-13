@@ -796,3 +796,153 @@ describe("Create a Dish generation intent", () => {
     }
   });
 });
+describe("Multilingual culinary intent parity", () => {
+  test.each([
+    {
+      name: "Pollo teriyaki",
+      ingredients: [
+        { name: "pechuga de pollo cortada en cubos" },
+        { name: "salsa teriyaki" },
+      ],
+      instructions: [
+        "Saltear el pollo cortado en cubos hasta que quede tierno y crujiente.",
+        "Agregar la salsa teriyaki.",
+      ],
+    },
+    {
+      name: "Teriyaki Chicken",
+      ingredients: [
+        { name: "cubed chicken breast" },
+        { name: "teriyaki sauce" },
+      ],
+      instructions: [
+        "Stir fry the cubed chicken until tender-crisp.",
+        "Add the teriyaki sauce.",
+      ],
+    },
+  ])("accepts equivalent culinary evidence: $name", async meal => {
+    const intent = await chickenIntent();
+    expect(evaluateCreateDishIntentEvidence(meal, intent))
+      .toMatchObject({
+        ingredient: true,
+        form: true,
+        texture: true,
+        flavor: true,
+        passed: true,
+      });
+  });
+
+  test("rejects Spanish chicken flavoring as actual chicken", async () => {
+    const intent = await chickenIntent();
+    const evidence = evaluateCreateDishIntentEvidence({
+      name: "Tofu teriyaki",
+      ingredients: [
+        { name: "tofu" },
+        { name: "condimento sabor a pollo" },
+      ],
+      instructions: ["Saltear hasta que quede tierno y crujiente."],
+    }, intent);
+    expect(evidence.ingredient).toBe(false);
+    expect(evidence.passed).toBe(false);
+  });
+});
+
+describe("Bilingual ground beef culinary evidence", () => {
+  const intent = CreateDishIntentSchema.parse({
+    creator: "create_a_dish",
+    originalText: "Beef lasagna",
+    ingredient: {
+      canonicalId: "ground-beef",
+      canonicalName: "Ground Beef",
+      category: "protein",
+    },
+    resolvedCombination: {
+      form: {
+        id: "layered",
+        label: "Layered",
+        dimension: "form",
+        source: "catalog",
+        confidence: "high",
+      },
+      texture: {
+        id: "creamy",
+        label: "Creamy",
+        dimension: "texture",
+        source: "catalog",
+        confidence: "high",
+      },
+      flavor: {
+        id: "savory",
+        label: "Savory",
+        dimension: "flavor",
+        source: "catalog",
+        confidence: "high",
+      },
+      selectionSource: {
+        form: "user_selected",
+        texture: "user_selected",
+        flavor: "user_selected",
+      },
+    },
+  });
+
+  test.each([
+    {
+      name: "Savory Beef Lasagna",
+      ingredients: ["ground beef", "pasta sheets", "ricotta", "tomato sauce"],
+      instructions: [
+        "Assemble the layered ground beef and pasta.",
+        "Bake until creamy.",
+      ],
+    },
+    {
+      name: "Lasaña salada de carne molida de res",
+      ingredients: ["carne molida de res", "láminas de pasta", "queso ricotta", "salsa de tomate"],
+      instructions: [
+        "Colocar la carne molida de res y la pasta en capas.",
+        "Hornear hasta obtener una textura cremosa.",
+      ],
+    },
+  ])("recognizes all culinary dimensions: $name", meal => {
+    expect(evaluateCreateDishIntentEvidence(meal, intent))
+      .toMatchObject({
+        ingredient: true,
+        form: true,
+        texture: true,
+        flavor: true,
+        passed: true,
+      });
+  });
+});
+
+describe("Spanish culinary negative evidence", () => {
+  test.each([
+    "No saltear el pollo.",
+    "Evitar saltear el pollo.",
+    "Nunca saltear el pollo.",
+  ])("rejects prohibited cooking methods: %s", async instruction => {
+    const intent = await chickenIntent();
+    const evidence = evaluateCreateDishIntentEvidence({
+      name: "Pollo teriyaki",
+      ingredients: ["pechuga de pollo cortada en cubos", "salsa teriyaki"],
+      instructions: [instruction],
+    }, intent);
+    expect(evidence.texture).toBe(false);
+    expect(evidence.passed).toBe(false);
+  });
+
+  test.each([
+    "sin pollo",
+    "sin pechuga de pollo",
+    "condimento sabor a pollo",
+  ])("rejects absent or flavor-only ingredients: %s", async ingredient => {
+    const intent = await chickenIntent();
+    const evidence = evaluateCreateDishIntentEvidence({
+      name: "Tofu teriyaki",
+      ingredients: ["tofu", ingredient, "salsa teriyaki"],
+      instructions: ["Saltear hasta obtener una textura tierna y crujiente."],
+    }, intent);
+    expect(evidence.ingredient).toBe(false);
+    expect(evidence.passed).toBe(false);
+  });
+});
