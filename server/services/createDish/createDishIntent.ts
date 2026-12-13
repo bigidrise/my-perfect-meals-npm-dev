@@ -379,7 +379,7 @@ export function evaluateCreateDishIntentEvidence(
               /\b(?:no|not|never|without|instead of|rather than)\s+(?:(?:the|very|use|using)\s+){0,2}$/.test(before) ||
               /\b(?:avoid|avoids|avoiding|do not|don't|does not|doesn't|is not|isn't|are not|aren't)\s+(?:(?:use|using|make|making)\s+)?$/.test(before);
             const spanishNegatedBefore =
-              /\b(?:sin|nunca|evitar|evite|en lugar de|en vez de|no usar|no use|no agregar|no añadir|no incluir)\s+(?:(?:el|la|los|las|un|una|carne de)\s+){0,2}$/.test(before);
+              /\b(?:sin|nunca|evitar|evite|en lugar de|en vez de|no usar|no use|no agregar|no añadir|no incluir)\s+(?:(?:el|la|los|las|un|una|carne de|pechugas? de|muslos? de|filetes? de|carne molida de|carne picada de|trozos? de)\s+){0,3}$/.test(before);
             const spanishReplacement =
               (/\b(?:reemplazar|reemplaza|sustituir|sustituye|cambiar|cambia)\b[^,]*$/.test(before) &&
                 /^\s+por\b/.test(after)) ||
