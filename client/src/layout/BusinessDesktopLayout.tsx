@@ -12,10 +12,10 @@ import DesktopHeader from "./DesktopHeader";
 
 export const BUSINESS_NAV = [
   {
-    path: "/business-center",
-    label: "Business Suite",
-    icon: LayoutDashboard,
-    exact: true,
+    path: "/business-center/partners",
+    label: "Partner Programs",
+    icon: Handshake,
+    alsoMatches: ["/business-center"],
   },
   {
     path: "/business-organizations",
@@ -36,11 +36,6 @@ export const BUSINESS_NAV = [
     path: "/business-center/academy",
     label: "Academy",
     icon: GraduationCap,
-  },
-  {
-    path: "/business-center/partners",
-    label: "Partner Programs",
-    icon: Handshake,
   },
   {
     path: "/business-center/promotions",
@@ -71,9 +66,12 @@ export default function BusinessDesktopLayout({
         <nav className="flex-1 space-y-1 px-3 py-4">
           {BUSINESS_NAV.map((item) => {
             const { path, label, icon: Icon } = item;
-            const active = ("exact" in item && item.exact)
-              ? location === path
-              : location === path || location.startsWith(`${path}/`);
+            const alsoMatches: readonly string[] =
+              "alsoMatches" in item ? item.alsoMatches : [];
+            const active =
+              location === path ||
+              location.startsWith(`${path}/`) ||
+              alsoMatches.includes(location);
             return (
               <Link
                 key={path}
