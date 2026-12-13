@@ -153,21 +153,21 @@ export default function ProtocolDowngradeModal({
         {/* Footer buttons */}
         {error && <p role="alert" className="px-6 text-sm text-red-300">{displayT(error)}</p>}
         {physicianLocked && <p className="px-6 text-sm text-amber-200">{displayT("Your clinical assignments require care-team review. This entry does not authorize stopping physician-directed guidance.")}</p>}
-        <div className="px-6 pb-6 pt-2 flex gap-3">
+        <div className="px-6 pb-6 pt-2 flex flex-col-reverse gap-2.5">
           <Button
-            className="flex-1 bg-white/10 border border-white/15 text-white font-semibold active:bg-white/20 transition"
+            className="w-full h-auto min-h-11 py-2.5 px-4 whitespace-normal text-center leading-snug bg-white/10 border border-white/15 text-white font-semibold active:bg-white/20 transition"
             disabled={busy}
             onClick={() => postDecision("advisory")}
           >
-            {busy ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+            {busy ? <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" /> : null}
             {displayT("Stay the Same")}
           </Button>
           <Button
-            className="flex-1 bg-emerald-700 hover:bg-emerald-600 text-white font-semibold"
+            className="w-full h-auto min-h-11 py-2.5 px-4 whitespace-normal text-center leading-snug bg-emerald-700 hover:bg-emerald-600 text-white font-semibold"
             disabled={busy || physicianLocked}
             onClick={() => postDecision("removed")}
           >
-            {busy && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+            {busy && <Loader2 className="w-4 h-4 animate-spin mr-2 shrink-0" />}
             {displayT("Turn Off Self-Managed {{protocol}}", { protocol: displayT(signal.protocolLabel) })}
           </Button>
         </div>
