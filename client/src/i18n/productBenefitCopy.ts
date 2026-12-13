@@ -49,6 +49,7 @@ export const productBenefitSpanish: Record<string, string> = {
   "Supporting fact IDs": "Identificadores de datos de respaldo",
   "Current package label": "Etiqueta actual del envase",
   "Manufacturer": "Fabricante",
+  "USDA Branded": "USDA — Alimentos de marca",
   "User entered": "Ingresado por el usuario",
   "Model suggestion": "Sugerencia del modelo",
   "per": "por",

@@ -83,3 +83,12 @@ recognized, bound translation call. Ordinary active component coverage is unchan
 No disposition is granted to these six entries. They continue to fail clinical
 source-integrity validation. The aggregate guard's other protected/dynamic
 findings also remain subject to their existing review requirements.
+
+
+## December 13, 2026 — Renewed Diabetes Hub source review
+
+Compared the previously fingerprinted source with the current source.
+Changes concern builder navigation dates and meal-board persistence.
+The protected Diabetes Hub label remains bound to diabeticBuilder.backLabel.
+Only its source fingerprint is renewed. No clinical wording or resource
+approval is expanded.

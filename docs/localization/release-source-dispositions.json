@@ -51,7 +51,7 @@
       "proposedKey": "diabeticmenubuilder.diabetes_hub",
       "text": "Diabetes Hub",
       "disposition": "localized-display-owner",
-      "sourceSha256": "9db503a91ceab930724ce05becd046afc37b2f6d6f1a4d4cd80c5c720ae3b4c8",
+      "sourceSha256": "8542cb9c94192254d4d021df4c781d75d68f0dd0ad01d8f9d3adcdd86e546a30",
       "reason": "Unchanged English navigation label now owned by its existing EN/ES dictionary and bound translation call.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
@@ -65,7 +65,7 @@
       "proposedKey": "onboardingv3.not_a_medical_protocol",
       "text": "not a medical protocol",
       "disposition": "retired",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Founder-authorized retirement of obsolete pregnancy wording only; feature and current safeguards preserved.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md"
     },
@@ -75,7 +75,7 @@
       "proposedKey": "onboardingv3.not_a_medical_diagnosis",
       "text": "not a medical diagnosis",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -91,7 +91,7 @@
       "proposedKey": "onboardingv3.not_a_treatment_plan",
       "text": ", not a treatment plan, and",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -107,7 +107,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for",
       "text": "not a substitute for your doctor or endocrinologist's care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -123,7 +123,7 @@
       "proposedKey": "onboardingv3.not_a_medical_protocol",
       "text": "not a medical protocol",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -139,7 +139,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for_2",
       "text": "not a substitute for your doctor's care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -155,7 +155,7 @@
       "proposedKey": "onboardingv3.not_a_diagnosis",
       "text": "not a diagnosis",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -171,7 +171,7 @@
       "proposedKey": "onboardingv3.not_a_treatment_plan",
       "text": ", not a treatment plan, and",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -187,7 +187,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for_3",
       "text": "not a substitute for your oncology team's medical care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "3c0b4e1ae7fc2826dfcedc838a98717e69a98dd113a2cf2b814b50a1dfb78089",
+      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {

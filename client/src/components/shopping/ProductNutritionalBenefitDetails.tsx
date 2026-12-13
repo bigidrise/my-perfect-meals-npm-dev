@@ -6,21 +6,20 @@ import {
 } from "@/lib/productBenefitPresentation";
 import type { ProductNutritionalBenefit } from "@shared/productNutritionalBenefits";
 
-const SOURCE_COPY: Record<string, string> = {
-  current_package_label: "Current package label",
-  manufacturer: "Manufacturer",
-  usda_branded: "USDA Branded",
-  open_food_facts: "Open Food Facts",
-  user_entered: "User entered",
-  model_suggestion: "Model suggestion",
-};
-
 /** Evidence block to place inside an existing, initially collapsed details section. */
 export function ProductNutritionalBenefitDetails({ benefits, productKey }: {
   benefits?: readonly ProductNutritionalBenefit[];
   productKey?: string;
 }) {
   const { t, i18n } = useConsumerCopy();
+  const sourceCopy: Record<string, string> = {
+    current_package_label: t("Current package label"),
+    manufacturer: t("Manufacturer"),
+    usda_branded: t("USDA Branded"),
+    open_food_facts: t("Open Food Facts"),
+    user_entered: t("User entered"),
+    model_suggestion: t("Model suggestion"),
+  };
   const presented = presentProductNutritionalBenefits(benefits, productKey);
   if (!presented.length) return null;
 
@@ -29,10 +28,10 @@ export function ProductNutritionalBenefitDetails({ benefits, productKey }: {
       const comparison = benefit.comparison;
       const basis = t(productBenefitBasisLabel(comparison.basis));
       const candidateSources = [...new Set(benefit.evidence.provenance.map(item =>
-        `${t(SOURCE_COPY[item.source] ?? item.source)} · ${item.sourceRecordId}`
+        `${(sourceCopy[item.source] ?? item.source)} · ${item.sourceRecordId}`
       ))];
       const referenceSources = [...new Set(comparison.provenance.map(item =>
-        `${t(SOURCE_COPY[item.source] ?? item.source)} · ${item.sourceRecordId}`
+        `${(sourceCopy[item.source] ?? item.source)} · ${item.sourceRecordId}`
       ))];
 
       return <section key={`${benefit.nutrient}-${benefit.direction}`} className="rounded-lg border border-white/10 bg-black/10 p-2.5 text-[11px] text-white">
