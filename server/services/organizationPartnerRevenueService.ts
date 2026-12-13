@@ -56,6 +56,18 @@ export function deriveOrganizationPartnerLifecycle(input: {
       commercialState: null,
     };
   }
+  if (
+    input.rewardfulState === "deleted" ||
+    input.rewardfulState === "disabled" ||
+    input.rewardfulState === "suspicious"
+  ) {
+    return {
+      state: "not_available" as const,
+      setupAvailable: false,
+      reason: `rewardful_${input.rewardfulState}`,
+      commercialState: null,
+    };
+  }
   if (input.rewardfulAffiliateId) {
     return {
       state: input.rewardfulState === "active" ? "active" : "setup_in_progress",

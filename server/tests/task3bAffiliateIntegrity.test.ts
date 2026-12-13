@@ -186,7 +186,11 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
       max_commission_period_months: 24,
     });
     mock(db.insert).mockImplementation(() => ({
-      values: jest.fn().mockResolvedValue(undefined),
+      values: jest.fn(() => {
+        const res: any = Promise.resolve(undefined);
+        res.returning = jest.fn(async () => [{ id: "22222222-2222-4222-8222-222222222222" }]);
+        return res;
+      }),
     }));
   });
 
@@ -304,7 +308,13 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
         }),
       }));
       mock(db.insert).mockImplementation(() => ({
-        values: jest.fn().mockRejectedValue(new Error("DB write failed")),
+        values: jest.fn(() => {
+          const rejected = Promise.reject(new Error("DB write failed"));
+          rejected.catch(() => {});
+          const res: any = rejected;
+          res.returning = jest.fn(() => Promise.reject(new Error("DB write failed")));
+          return res;
+        }),
       }));
 
       const res = makeRes();
@@ -387,6 +397,7 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
       }));
       mock(createRewardfulAffiliate).mockResolvedValue({
         id: "rf-created-ok",
+        email: "clin@example.com",
         state: "active",
         links: [],
         campaign: { id: "std-30-24" },
@@ -580,67 +591,33 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "AFFILIATE_ACCOUNT_STATE_CHANGED" }));
     });
 
-    test("direct Rewardful ID attachment rejects non-admin and rejects admin without documented recoveryReason", async () => {
-      mock(resolveActiveWorkspace).mockResolvedValue({
-        organizationId: "org-1",
-        organizationName: "Org 1",
-        organizationRole: "owner",
-        organizationRelationshipType: "internal_staff",
-        locationId: "loc-1",
-        locationName: "Main",
-        locationRole: "owner",
-        autoSelected: true,
-      });
-      mock(ensureOrganizationPartnerRevenueShell).mockResolvedValue(undefined);
-      mock(resolveOrganizationPartnerLifecycle).mockResolvedValue({
-        state: "setup_available",
-        setupAvailable: true,
-        reason: "organization_paid_activation",
-        commercialState: "commercially_active",
-      });
-      mock(getRewardfulAffiliate).mockResolvedValue({
-        id: "rf-ext-1",
-        email: "owner@org1.com",
-        state: "active",
-        links: [],
-        campaign: { id: FOUNDING_ORGANIZATION_CAMPAIGN.id },
-      });
-
-      // Non-admin manager blocked even if email matches
-      mockSelectQueue([
-        [{ id: 20, organizationId: "org-1", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
-        [],
-      ]);
+    test("legacy direct Rewardful ID attachment route remains suspended with 409 AFFILIATE_RECOVERY_REVIEW_REQUIRED", async () => {
       const res1 = makeRes();
       await routeHandler("/organization/attach-existing", "post")(
         { authUser: { id: "u-owner", isAdmin: false }, body: { rewardfulAffiliateId: "rf-ext-1" } },
         res1,
       );
-      expect(res1.status).toHaveBeenCalledWith(403);
-      expect(res1.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED" }));
+      expect(res1.status).toHaveBeenCalledWith(409);
+      expect(res1.json).toHaveBeenCalledWith(expect.objectContaining({ code: "AFFILIATE_RECOVERY_REVIEW_REQUIRED" }));
 
-      // Admin without documented recoveryReason also blocked
-      mockSelectQueue([
-        [{ id: 20, organizationId: "org-1", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
-        [],
-      ]);
       const res2 = makeRes();
       await routeHandler("/organization/attach-existing", "post")(
         { authUser: { id: "u-admin", isAdmin: true }, body: { rewardfulAffiliateId: "rf-ext-1" } },
         res2,
       );
-      expect(res2.status).toHaveBeenCalledWith(403);
-      expect(res2.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED" }));
+      expect(res2.status).toHaveBeenCalledWith(409);
+      expect(res2.json).toHaveBeenCalledWith(expect.objectContaining({ code: "AFFILIATE_RECOVERY_REVIEW_REQUIRED" }));
     });
 
-    test("retired evaluateAffiliateActivation is a no-op and affiliate.deleted clears stale referral credentials", async () => {
+    test("retired evaluateAffiliateActivation is a no-op and affiliate.deleted clears referral credentials while preserving historical external ID", async () => {
       await evaluateAffiliateActivation("u-any");
       expect(createRewardfulAffiliate).not.toHaveBeenCalled();
 
       const crypto = await import("crypto");
       const body = { event: { type: "affiliate.deleted" }, object: { id: "rf-del-1", email: "del@example.com" } };
-      const sig = crypto.createHmac("sha256", "mock-webhook-secret").update(JSON.stringify(body)).digest("hex");
-      mockSelectQueue([[{ id: 99, userId: "u-del", rewardfulAffiliateId: "rf-del-1" }]]);
+      const rawBody = Buffer.from(JSON.stringify(body), "utf8");
+      const sig = crypto.createHmac("sha256", "mock-webhook-secret").update(rawBody).digest("hex");
+      mockSelectQueue([[{ id: 99, userId: "u-del", organizationId: null, rewardfulAffiliateId: "rf-del-1", rewardfulState: "active" }]]);
       const updatedPayloads: any[] = [];
       mock(db.update).mockImplementation(() => ({
         set: (vals: any) => {
@@ -650,14 +627,15 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
       }));
 
       const res = makeRes();
-      await handleRewardfulWebhook({ body, headers: { "x-rewardful-signature": sig } }, res);
+      await handleRewardfulWebhook({ body, rawBody, headers: { "x-rewardful-signature": sig } }, res);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(updatedPayloads[0]).toMatchObject({
         rewardfulState: "deleted",
-        rewardfulAffiliateId: null,
         rewardfulReferralUrl: null,
         rewardfulReferralToken: null,
       });
+      // Historical rewardfulAffiliateId is preserved (not wiped to null)
+      expect(updatedPayloads[0].rewardfulAffiliateId).toBeUndefined();
     });
 
     test("scope isolation rejects invalid scope, never falls back from explicit organization to personal, and preserves unapproved org pending status", async () => {

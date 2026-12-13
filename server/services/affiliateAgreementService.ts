@@ -43,7 +43,7 @@ type InsertExecutor = Pick<typeof db, "insert">;
 export async function recordAffiliateAgreementAcceptance(
   executor: InsertExecutor,
   input: AffiliateAgreementAcceptanceInput,
-): Promise<{ acceptedAt: Date; documentType: string; version: number }> {
+): Promise<{ acceptanceId: string; acceptedAt: Date; documentType: string; version: number }> {
   if (!input.actorUserId?.trim()) {
     throw new Error("Affiliate agreement requires an authenticated actor.");
   }
@@ -91,14 +91,18 @@ export async function recordAffiliateAgreementAcceptance(
 
   const version = descriptor.version;
 
-  await executor.insert(userDocumentAcceptance).values({
+  const [acceptance] = await executor.insert(userDocumentAcceptance).values({
     userId: input.actorUserId,
     documentType: descriptor.documentType,
     version,
     acceptedAt,
     ipAddress: input.ipAddress ?? null,
     userAgent: input.userAgent ?? null,
-  });
+  }).returning({ id: userDocumentAcceptance.id });
+
+  if (!acceptance?.id) {
+    throw new Error("Affiliate agreement acceptance identity could not be recorded.");
+  }
 
   await executor.insert(partnerActivityLog).values({
     userId: input.actorUserId,
@@ -107,6 +111,7 @@ export async function recordAffiliateAgreementAcceptance(
     details: {
       scope: input.scope,
       organizationId: input.organizationId ?? null,
+      agreementAcceptanceId: acceptance.id,
       documentType: descriptor.documentType,
       agreementVersion: version,
       acceptedAt: acceptedAt.toISOString(),
@@ -115,6 +120,7 @@ export async function recordAffiliateAgreementAcceptance(
   });
 
   return {
+    acceptanceId: acceptance.id,
     acceptedAt,
     documentType: descriptor.documentType,
     version,

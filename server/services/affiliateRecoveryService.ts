@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../db";
 import { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
 import { partnerRecords } from "../db/schema/partnerRecords";
@@ -11,18 +11,16 @@ import {
 import {
   STANDARD_AFFILIATE_CAMPAIGN_TERMS,
   resolveOrganizationCommissionPolicy,
+  validateApprovedRewardfulCampaign,
 } from "./organizationRewardfulPolicy";
 import {
   fetchRewardfulAffiliateStrict,
+  getRewardfulCampaign,
+  isAllowedActivationState,
   type RewardfulAffiliate,
 } from "./rewardfulApi";
 
-/**
- * Minimum age before a `setup_in_progress` row can be treated as genuinely
- * interrupted rather than an actively running external activation request.
- * Rewardful HTTP timeout is 15s; 2 minutes provides a safe non-overlapping margin.
- */
-export const INTERRUPTED_ACTIVATION_MIN_AGE_MS = 2 * 60 * 1000;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type AffiliateRecoveryScope = "personal" | "organization";
 export type AffiliateRecoveryMode = "interrupted_activation" | "historical_repair";
@@ -34,14 +32,10 @@ export type AffiliateRecoveryInput = {
   ownerUserId: string;
   organizationId?: string | null;
   mode: AffiliateRecoveryMode;
+  activationOperationId: string;
+  agreementAcceptanceId: string;
   rewardfulAffiliateId: string;
   recoveryReason: string;
-  /**
-   * Required ONLY when external creation timed out before
-   * `affiliate_external_identity_received` could be logged, and an admin has
-   * independently verified the external Rewardful ID outside email matching.
-   */
-  externalEvidenceReference?: string | null;
   now?: Date;
 };
 
@@ -60,39 +54,84 @@ export class AffiliateRecoveryError extends Error {
 export type AffiliateRecoveryResult = {
   account: typeof userAffiliateAccounts.$inferSelect;
   scope: AffiliateRecoveryScope;
-  mode: AffiliateRecoveryMode;
-  previousState: string | null;
-  newState: string;
+  mode: "interrupted_activation";
+  activationOperationId: string;
+  agreementAcceptanceId: string;
+  previousState: "reconciliation_required";
+  newState: "active" | "pending";
   rewardfulAffiliateId: string;
+  recoveredAt: Date;
 };
 
-function matchesScopeDetails(
+type CommissionTerms = {
+  name: string;
+  commissionRate: number;
+  commissionMonths: number;
+};
+
+function parseCommissionTerms(raw: unknown): CommissionTerms | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const name = typeof obj.name === "string" ? obj.name.trim() : "";
+  const commissionRate = Number(obj.commissionRate);
+  const commissionMonths = Number(obj.commissionMonths);
+  if (
+    !name ||
+    !Number.isFinite(commissionRate) ||
+    commissionRate <= 0 ||
+    commissionRate > 100 ||
+    !Number.isInteger(commissionMonths) ||
+    commissionMonths <= 0
+  ) {
+    return null;
+  }
+  return { name, commissionRate, commissionMonths };
+}
+
+function termsEqual(a: CommissionTerms | null, b: CommissionTerms | null): boolean {
+  if (!a || !b) return false;
+  return (
+    a.name === b.name &&
+    a.commissionRate === b.commissionRate &&
+    a.commissionMonths === b.commissionMonths
+  );
+}
+
+function matchesExactScope(
   details: Record<string, unknown> | null | undefined,
   expected: {
     scope: AffiliateRecoveryScope;
-    accountId: number;
+    accountId?: number;
     organizationId: string | null;
   },
 ): boolean {
   if (!details || typeof details !== "object") return false;
   if (details.scope !== expected.scope) return false;
-  if (Number(details.accountId) !== expected.accountId) return false;
+  if (expected.accountId !== undefined && Number(details.accountId) !== expected.accountId) {
+    return false;
+  }
   const orgId = details.organizationId ?? null;
   return orgId === expected.organizationId;
 }
 
 /**
- * Canonical authorized recovery service for BOTH personal and organization
- * affiliate accounts.
+ * Canonical MFA-protected administrative reconciliation recovery service.
  *
- * Security invariants:
- * - Caller MUST already be authorized through canonical `requireAuth` + `requireAdmin` (with MFA).
- * - Never creates a new external Rewardful account.
- * - Never resets an uncertain activation back to `not_activated`.
- * - Never attaches an account based on email match alone.
- * - Retrieves external account strictly by its exact verified ID.
- * - Preserves existing agreement dates and negotiated commission terms.
- * - Finalizes account updates and audit records atomically under a DB advisory lock.
+ * Security invariants (TASK 3B-112):
+ * - Caller MUST already be authorized through canonical `requireAuth` + `requireAdmin` (MFA).
+ * - Permits recovery ONLY when `rewardfulState === "reconciliation_required"` and `rewardfulAffiliateId === null`.
+ * - Rejects `setup_in_progress` regardless of age (elapsed time never proves an external call stopped).
+ * - Keeps `historical_repair` suspended.
+ * - Requires exact matching durable evidence for `activationOperationId` AND `agreementAcceptanceId`:
+ *   1. `affiliate_activation_claimed`
+ *   2. `affiliate_external_identity_received`
+ *   3. `affiliate_activation_reconciliation_required`
+ *   4. `affiliate_agreement_accepted` + exact `user_document_acceptance` UUID row
+ * - Arbitrary admin notes, externalEvidenceReference, email matches, or timestamps NEVER authorize recovery.
+ * - Queries exact operation/acceptance evidence (never an arbitrary latest-50 log window).
+ * - Validates external Rewardful identity, email, campaign terms, and state (`active` or `pending` only; preserves `pending`).
+ * - Uses DB row locking (`.for("update")`) + conditional UPDATE + unique index — no session advisory locks.
+ * - Never creates a new external affiliate, never resets to `not_activated`, never fabricates agreement/activation dates.
  */
 export async function recoverAffiliateAccount(
   input: AffiliateRecoveryInput,
@@ -100,12 +139,23 @@ export async function recoverAffiliateAccount(
   const now = input.now ?? new Date();
   const actorUserId = String(input.actorUserId ?? "").trim();
   const ownerUserId = String(input.ownerUserId ?? "").trim();
+  const activationOperationId = String(input.activationOperationId ?? "").trim();
+  const agreementAcceptanceId = String(input.agreementAcceptanceId ?? "").trim();
   const rewardfulAffiliateId = String(input.rewardfulAffiliateId ?? "").trim();
   const recoveryReason = String(input.recoveryReason ?? "").trim();
-  const externalEvidenceReference = String(input.externalEvidenceReference ?? "").trim() || null;
 
   if (!actorUserId) {
     throw new AffiliateRecoveryError("Authenticated administrator is required.", "ADMIN_REQUIRED", 403);
+  }
+  if (input.mode === "historical_repair") {
+    throw new AffiliateRecoveryError(
+      "Historical affiliate recovery is currently suspended pending separate authorization.",
+      "HISTORICAL_RECOVERY_SUSPENDED",
+      409,
+    );
+  }
+  if (input.mode !== "interrupted_activation") {
+    throw new AffiliateRecoveryError("Unsupported recovery mode.", "INVALID_RECOVERY_MODE", 400);
   }
   if (!Number.isInteger(input.accountId) || input.accountId <= 0) {
     throw new AffiliateRecoveryError("Exact affiliate accountId is required.", "INVALID_RECOVERY_TARGET", 400);
@@ -113,20 +163,30 @@ export async function recoverAffiliateAccount(
   if (input.scope !== "personal" && input.scope !== "organization") {
     throw new AffiliateRecoveryError("Recovery scope must be 'personal' or 'organization'.", "INVALID_AFFILIATE_SCOPE", 400);
   }
-  if (input.mode !== "interrupted_activation" && input.mode !== "historical_repair") {
-    throw new AffiliateRecoveryError("Recovery mode must be 'interrupted_activation' or 'historical_repair'.", "INVALID_RECOVERY_MODE", 400);
-  }
   if (!ownerUserId) {
     throw new AffiliateRecoveryError("Exact account ownerUserId is required.", "INVALID_RECOVERY_TARGET", 400);
   }
-  const organizationId = input.scope === "organization"
-    ? String(input.organizationId ?? "").trim()
-    : null;
+  const organizationId =
+    input.scope === "organization" ? String(input.organizationId ?? "").trim() : null;
   if (input.scope === "organization" && !organizationId) {
     throw new AffiliateRecoveryError("Organization recovery requires an exact organizationId.", "INVALID_RECOVERY_TARGET", 400);
   }
   if (input.scope === "personal" && input.organizationId != null) {
     throw new AffiliateRecoveryError("Personal recovery cannot include an organizationId.", "INVALID_RECOVERY_TARGET", 400);
+  }
+  if (!UUID_REGEX.test(activationOperationId)) {
+    throw new AffiliateRecoveryError(
+      "A valid activationOperationId UUID is required for reconciliation recovery.",
+      "ACTIVATION_OPERATION_ID_REQUIRED",
+      400,
+    );
+  }
+  if (!UUID_REGEX.test(agreementAcceptanceId)) {
+    throw new AffiliateRecoveryError(
+      "A valid agreementAcceptanceId UUID is required for reconciliation recovery.",
+      "AGREEMENT_ACCEPTANCE_ID_REQUIRED",
+      400,
+    );
   }
   if (!rewardfulAffiliateId) {
     throw new AffiliateRecoveryError("Exact verified rewardfulAffiliateId is required.", "REWARDFUL_AFFILIATE_ID_REQUIRED", 400);
@@ -139,8 +199,7 @@ export async function recoverAffiliateAccount(
     );
   }
 
-  // 1. Fetch external Rewardful account strictly by exact ID (never by email).
-  //    Distinguishes 404 (not found) from provider/auth/timeout errors.
+  // 1. Fetch external Rewardful account strictly by exact ID and validate state + campaign.
   let verified: RewardfulAffiliate | null;
   try {
     verified = await fetchRewardfulAffiliateStrict(rewardfulAffiliateId);
@@ -159,6 +218,13 @@ export async function recoverAffiliateAccount(
       404,
     );
   }
+  if (!isAllowedActivationState(verified.state)) {
+    throw new AffiliateRecoveryError(
+      "External Rewardful account is in a disallowed state for recovery.",
+      "REWARDFUL_INVALID_ACCOUNT_STATE",
+      409,
+    );
+  }
   if (!verified.campaign?.id) {
     throw new AffiliateRecoveryError(
       "External Rewardful account is missing campaign identity.",
@@ -167,18 +233,22 @@ export async function recoverAffiliateAccount(
     );
   }
 
-  // 2. Execute all evidence checks, uniqueness checks, account updates, and audit
-  //    logging atomically inside a locked DB transaction.
-  return db.transaction(async (tx) => {
-    if (typeof (tx as any).execute === "function") {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${"affiliate_recovery:" + String(input.accountId)}))`,
-      );
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${"rewardful_id:" + rewardfulAffiliateId}))`,
-      );
-    }
+  let verifiedCampaign: Awaited<ReturnType<typeof getRewardfulCampaign>>;
+  try {
+    verifiedCampaign = await getRewardfulCampaign(verified.campaign.id);
+  } catch (err: any) {
+    throw new AffiliateRecoveryError(
+      "Could not verify external Rewardful campaign terms.",
+      err?.code ?? "REWARDFUL_PROVIDER_ERROR",
+      502,
+    );
+  }
 
+  const verifiedState: "active" | "pending" = verified.state;
+
+  // 2. Execute all evidence checks, locks, uniqueness checks, updates, and audit
+  //    atomically inside a single database transaction (no session advisory locks).
+  return db.transaction(async (tx) => {
     const accountWhere =
       input.scope === "organization"
         ? and(
@@ -214,7 +284,16 @@ export async function recoverAffiliateAccount(
       );
     }
 
-    // Enforce global external Rewardful affiliate ID uniqueness across personal AND organization rows.
+    // Recovery is permitted ONLY from reconciliation_required (never setup_in_progress, regardless of age).
+    if (account.rewardfulState !== "reconciliation_required") {
+      throw new AffiliateRecoveryError(
+        "Only affiliate accounts in reconciliation_required state may be recovered.",
+        "ACCOUNT_NOT_IN_RECOVERABLE_STATE",
+        409,
+      );
+    }
+
+    // Enforce global external Rewardful identity uniqueness across personal AND organization accounts.
     const [existingOwner] = await tx
       .select({
         id: userAffiliateAccounts.id,
@@ -234,452 +313,389 @@ export async function recoverAffiliateAccount(
       );
     }
 
-    const previousState = account.rewardfulState ?? null;
+    // 3. Query EXACT operation evidence by activationOperationId (never a latest-N log window).
+    const operationLogs = await tx
+      .select()
+      .from(partnerActivityLog)
+      .where(sql`${partnerActivityLog.details}->>'activationOperationId' = ${activationOperationId}`);
 
-    if (input.mode === "interrupted_activation") {
-      // Only reconciliation_required or genuinely interrupted setup_in_progress may be recovered.
-      if (previousState === "setup_in_progress") {
-        const updatedMs = account.updatedAt ? new Date(account.updatedAt).getTime() : 0;
-        if (!Number.isFinite(updatedMs) || now.getTime() - updatedMs < INTERRUPTED_ACTIVATION_MIN_AGE_MS) {
-          throw new AffiliateRecoveryError(
-            "An activation request may still be running for this account. Wait before recovering.",
-            "ACTIVATION_STILL_IN_PROGRESS",
-            409,
-          );
-        }
-      } else if (previousState !== "reconciliation_required") {
-        throw new AffiliateRecoveryError(
-          "Only reconciliation_required or genuinely interrupted setup_in_progress accounts can use interrupted activation recovery.",
-          "ACCOUNT_NOT_IN_RECOVERABLE_STATE",
-          409,
-        );
-      }
+    const claimLogs = operationLogs.filter((r) => r.action === "affiliate_activation_claimed");
+    const identityLogs = operationLogs.filter((r) => r.action === "affiliate_external_identity_received");
+    const reconciliationLogs = operationLogs.filter(
+      (r) => r.action === "affiliate_activation_reconciliation_required",
+    );
 
-      // Load durable activation intent & external identity logs for this exact account.
-      const logs = await tx
-        .select()
-        .from(partnerActivityLog)
-        .where(eq(partnerActivityLog.userId, ownerUserId))
-        .orderBy(desc(partnerActivityLog.createdAt))
-        .limit(50);
-
-      const claimLog = logs.find(
-        (entry) =>
-          entry.action === "affiliate_activation_claimed" &&
-          matchesScopeDetails(entry.details as Record<string, unknown>, {
-            scope: input.scope,
-            accountId: account.id,
-            organizationId,
-          }),
-      );
-
-      if (!claimLog) {
-        throw new AffiliateRecoveryError(
-          "Durable activation intent evidence was not found for this account.",
-          "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
-          409,
-        );
-      }
-
-      const claimDetails = (claimLog.details ?? {}) as Record<string, unknown>;
-      const expectedCampaignId = String(claimDetails.campaignId ?? "").trim();
-      const recordedEmail = String(claimDetails.contactEmail ?? "").trim().toLowerCase();
-      const recordedDocType = String(claimDetails.agreementDocumentType ?? "").trim();
-      const recordedVersion = Number(claimDetails.agreementVersion);
-      const recordedAcceptedAtStr = String(claimDetails.agreementAcceptedAt ?? "").trim();
-      const recordedAcceptedAt = recordedAcceptedAtStr ? new Date(recordedAcceptedAtStr) : null;
-
-      const expectedDoc =
-        input.scope === "personal"
-          ? PERSONAL_AFFILIATE_AGREEMENT
-          : ORGANIZATION_AFFILIATE_AGREEMENT;
-
-      if (
-        !expectedCampaignId ||
-        !recordedEmail ||
-        recordedDocType !== expectedDoc.documentType ||
-        recordedVersion !== expectedDoc.version ||
-        !recordedAcceptedAt ||
-        !Number.isFinite(recordedAcceptedAt.getTime())
-      ) {
-        throw new AffiliateRecoveryError(
-          "Recorded activation intent is incomplete or malformed.",
-          "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
-          409,
-        );
-      }
-
-      // Verify durable agreement acceptance exists in user_document_acceptance.
-      const [docAcceptance] = await tx
-        .select({ id: userDocumentAcceptance.id, acceptedAt: userDocumentAcceptance.acceptedAt })
-        .from(userDocumentAcceptance)
-        .where(
-          and(
-            eq(userDocumentAcceptance.userId, ownerUserId),
-            eq(userDocumentAcceptance.documentType, expectedDoc.documentType),
-            eq(userDocumentAcceptance.version, expectedDoc.version),
-          ),
-        )
-        .limit(1);
-
-      if (!docAcceptance) {
-        throw new AffiliateRecoveryError(
-          "Durable affiliate agreement acceptance was not found for this account.",
-          "AFFILIATE_AGREEMENT_EVIDENCE_REQUIRED",
-          409,
-        );
-      }
-
-      // Verify external identity evidence: either logged affiliate_external_identity_received
-      // matching this exact externalAffiliateId, OR explicit independent admin review reference
-      // (matching email alone is NEVER sufficient).
-      const identityLog = logs.find(
-        (entry) =>
-          entry.action === "affiliate_external_identity_received" &&
-          matchesScopeDetails(entry.details as Record<string, unknown>, {
-            scope: input.scope,
-            accountId: account.id,
-            organizationId,
-          }),
-      );
-
-      if (identityLog) {
-        const loggedExternalId = String((identityLog.details as Record<string, unknown>)?.externalAffiliateId ?? "").trim();
-        if (loggedExternalId && loggedExternalId !== verified!.id) {
-          throw new AffiliateRecoveryError(
-            "Provided Rewardful affiliate ID conflicts with recorded external activation evidence.",
-            "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
-            409,
-          );
-        }
-      } else if (!externalEvidenceReference) {
-        throw new AffiliateRecoveryError(
-          "No recorded external identity exists for this interrupted activation. Individual administrative verification with an explicit externalEvidenceReference is required.",
-          "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
-          409,
-        );
-      }
-
-      // Validate external campaign and recorded contact email.
-      if (verified!.campaign.id !== expectedCampaignId) {
-        throw new AffiliateRecoveryError(
-          "External Rewardful campaign does not match the approved campaign recorded at activation.",
-          "REWARDFUL_CAMPAIGN_MISMATCH",
-          409,
-        );
-      }
-
-      const verifiedEmail = String(verified!.email ?? "").trim().toLowerCase();
-      if (!verifiedEmail || verifiedEmail !== recordedEmail) {
-        throw new AffiliateRecoveryError(
-          "External Rewardful email does not match the contact email recorded at activation.",
-          "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
-          409,
-        );
-      }
-
-      // Re-validate approved commission policy for organization scope and preserve negotiated terms.
-      let lockedPartnerId: number | null = null;
-      if (input.scope === "organization") {
-        const [partner] = await tx
-          .select()
-          .from(partnerRecords)
-          .where(eq(partnerRecords.organizationId, organizationId!))
-          .for("update");
-
-        if (!partner) {
-          throw new AffiliateRecoveryError(
-            "Organization partner record was not found.",
-            "ORGANIZATION_PARTNER_REVIEW_REQUIRED",
-            409,
-          );
-        }
-        if (partner.rewardfulAffiliateId && partner.rewardfulAffiliateId !== verified!.id) {
-          throw new AffiliateRecoveryError(
-            "Organization partner record already references a different Rewardful affiliate.",
-            "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
-            409,
-          );
-        }
-        const policy = resolveOrganizationCommissionPolicy(partner);
-        if (!policy.approved || policy.campaignId !== expectedCampaignId) {
-          throw new AffiliateRecoveryError(
-            "Organization commission terms are not approved or conflict with activation intent.",
-            "COMMISSION_TERMS_PENDING_APPROVAL",
-            409,
-          );
-        }
-        lockedPartnerId = partner.id;
-
-        await tx
-          .update(partnerRecords)
-          .set({
-            rewardfulAffiliateId: verified!.id,
-            commissionRate: sql`COALESCE(${partnerRecords.commissionRate}, ${policy.terms.commissionRate})`,
-            commissionMonths: sql`COALESCE(${partnerRecords.commissionMonths}, ${policy.terms.commissionMonths})`,
-            referralCampaignName: sql`COALESCE(${partnerRecords.referralCampaignName}, ${policy.terms.name})`,
-            rewardfulCreatedAt: sql`COALESCE(${partnerRecords.rewardfulCreatedAt}, ${now.toISOString()}::timestamptz)`,
-            acceptedAt: sql`COALESCE(${partnerRecords.acceptedAt}, ${recordedAcceptedAt.toISOString()}::timestamptz)`,
-            contactEmail: sql`COALESCE(${partnerRecords.contactEmail}, ${verified!.email})`,
-            status: verified!.state === "active" ? "active" : "setup_in_progress",
-            updatedAt: now,
-          })
-          .where(eq(partnerRecords.id, partner.id));
-      } else {
-        // Personal scope: verify campaign matches configured standard 30%/24m campaign
-        const configuredStandardCampaignId = process.env.REWARDFUL_CAMPAIGN_ID ?? "";
-        if (configuredStandardCampaignId && expectedCampaignId !== configuredStandardCampaignId) {
-          throw new AffiliateRecoveryError(
-            "Recorded personal campaign does not match the approved standard affiliate campaign.",
-            "REWARDFUL_CAMPAIGN_MISMATCH",
-            409,
-          );
-        }
-      }
-
-      const link = verified!.links?.[0];
-      const [updated] = await tx
-        .update(userAffiliateAccounts)
-        .set({
-          rewardfulAffiliateId: verified!.id,
-          rewardfulState: verified!.state,
-          rewardfulReferralUrl: link?.url ?? null,
-          rewardfulReferralToken: link?.token ?? null,
-          rewardfulCampaignId: verified!.campaign.id,
-          activatedAt: account.activatedAt ?? now,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(userAffiliateAccounts.id, account.id),
-            isNull(userAffiliateAccounts.rewardfulAffiliateId),
-            sql`${userAffiliateAccounts.rewardfulState} IS NOT DISTINCT FROM ${previousState}`,
-          ),
-        )
-        .returning();
-
-      if (!updated) {
-        throw new AffiliateRecoveryError(
-          "Affiliate account state changed concurrently during recovery.",
-          "AFFILIATE_ACCOUNT_STATE_CHANGED",
-          409,
-        );
-      }
-
-      await tx.insert(partnerActivityLog).values({
-        userId: ownerUserId,
-        actorId: actorUserId,
-        action: "affiliate_account_recovered",
-        details: {
-          scope: input.scope,
-          mode: input.mode,
-          accountId: account.id,
-          organizationId,
-          partnerRecordId: lockedPartnerId,
-          rewardfulAffiliateId: verified!.id,
-          rewardfulCampaignId: verified!.campaign.id,
-          previousState,
-          newState: verified!.state,
-          recoveryReason,
-          externalEvidenceReference,
-          commissionTerms:
-            input.scope === "personal" ? STANDARD_AFFILIATE_CAMPAIGN_TERMS : claimDetails.commissionTerms ?? null,
-        },
-      });
-
-      return {
-        account: updated,
-        scope: input.scope,
-        mode: input.mode,
-        previousState,
-        newState: verified!.state,
-        rewardfulAffiliateId: verified!.id,
-      };
-    }
-
-    // ── Mode: historical_repair ─────────────────────────────────────────────
-    // Preserves existing agreement dates and negotiated commission terms untouched.
-    if (input.scope === "organization") {
-      const [partner] = await tx
-        .select()
-        .from(partnerRecords)
-        .where(eq(partnerRecords.organizationId, organizationId!))
-        .for("update");
-
-      if (
-        !partner ||
-        partner.rewardfulAffiliateId !== verified!.id ||
-        !partner.acceptedAt ||
-        !partner.rewardfulCreatedAt ||
-        !partner.referralCampaignName ||
-        partner.referralCampaignName !== verified!.campaign.name ||
-        (account.rewardfulCampaignId && account.rewardfulCampaignId !== verified!.campaign.id)
-      ) {
-        throw new AffiliateRecoveryError(
-          "Historical organization repair requires matching recorded partner identity, agreement date, and campaign evidence.",
-          "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
-          409,
-        );
-      }
-
-      if (
-        partner.contactEmail &&
-        partner.contactEmail.trim().toLowerCase() !== String(verified!.email ?? "").trim().toLowerCase()
-      ) {
-        throw new AffiliateRecoveryError(
-          "External Rewardful email conflicts with recorded historical partner contact email.",
-          "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
-          409,
-        );
-      }
-
-      const link = verified!.links?.[0];
-      const [updated] = await tx
-        .update(userAffiliateAccounts)
-        .set({
-          rewardfulAffiliateId: verified!.id,
-          rewardfulState: verified!.state,
-          rewardfulReferralUrl: link?.url ?? null,
-          rewardfulReferralToken: link?.token ?? null,
-          rewardfulCampaignId: verified!.campaign.id,
-          activatedAt: account.activatedAt ?? partner.rewardfulCreatedAt,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(userAffiliateAccounts.id, account.id),
-            eq(userAffiliateAccounts.organizationId, organizationId!),
-            isNull(userAffiliateAccounts.rewardfulAffiliateId),
-            sql`${userAffiliateAccounts.rewardfulState} IS NOT DISTINCT FROM ${previousState}`,
-          ),
-        )
-        .returning();
-
-      if (!updated) {
-        throw new AffiliateRecoveryError(
-          "Organization affiliate account state changed concurrently during historical repair.",
-          "AFFILIATE_ACCOUNT_STATE_CHANGED",
-          409,
-        );
-      }
-
-      await tx.insert(partnerActivityLog).values({
-        userId: ownerUserId,
-        actorId: actorUserId,
-        action: "affiliate_account_recovered",
-        details: {
-          scope: "organization",
-          mode: "historical_repair",
-          accountId: account.id,
-          organizationId,
-          partnerRecordId: partner.id,
-          rewardfulAffiliateId: verified!.id,
-          rewardfulCampaignId: verified!.campaign.id,
-          previousState,
-          newState: verified!.state,
-          preservedAcceptedAt: partner.acceptedAt.toISOString(),
-          preservedCommissionRate: partner.commissionRate,
-          preservedCommissionMonths: partner.commissionMonths,
-          recoveryReason,
-          externalEvidenceReference,
-        },
-      });
-
-      return {
-        account: updated,
-        scope: "organization",
-        mode: "historical_repair",
-        previousState,
-        newState: verified!.state,
-        rewardfulAffiliateId: verified!.id,
-      };
-    }
-
-    // Personal historical_repair: requires durable personal agreement acceptance + recorded external ID or explicit admin evidence.
-    const [docAcceptance] = await tx
-      .select({ id: userDocumentAcceptance.id, acceptedAt: userDocumentAcceptance.acceptedAt })
-      .from(userDocumentAcceptance)
-      .where(
-        and(
-          eq(userDocumentAcceptance.userId, ownerUserId),
-          eq(userDocumentAcceptance.documentType, PERSONAL_AFFILIATE_AGREEMENT.documentType),
-        ),
-      )
-      .limit(1);
-
-    if (!docAcceptance || (!externalEvidenceReference && !account.activatedAt)) {
+    if (claimLogs.length !== 1 || identityLogs.length !== 1 || reconciliationLogs.length !== 1) {
       throw new AffiliateRecoveryError(
-        "Historical personal repair requires durable agreement acceptance and verified external evidence.",
+        "Complete, unambiguous durable activation evidence (claim, external identity receipt, and reconciliation event) is required for this operation.",
         "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
         409,
       );
     }
 
-    if (account.rewardfulCampaignId && account.rewardfulCampaignId !== verified!.campaign.id) {
+    const claimLog = claimLogs[0];
+    const identityLog = identityLogs[0];
+    const reconciliationLog = reconciliationLogs[0];
+
+    const claimDetails = (claimLog.details ?? {}) as Record<string, unknown>;
+    const identityDetails = (identityLog.details ?? {}) as Record<string, unknown>;
+    const reconciliationDetails = (reconciliationLog.details ?? {}) as Record<string, unknown>;
+
+    const expectedScope = { scope: input.scope, accountId: account.id, organizationId };
+    if (
+      !matchesExactScope(claimDetails, expectedScope) ||
+      !matchesExactScope(identityDetails, expectedScope) ||
+      !matchesExactScope(reconciliationDetails, expectedScope)
+    ) {
       throw new AffiliateRecoveryError(
-        "External Rewardful campaign conflicts with recorded personal affiliate campaign.",
+        "Activation evidence does not match the exact affiliate account, scope, and organization.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
+
+    // Verify accepting actor consistency across claim, identity receipt, and reconciliation logs.
+    // Note: For organization scope, the accepting manager may differ from account.userId.
+    const acceptingActorUserId = String(claimLog.actorId ?? "").trim();
+    if (
+      !acceptingActorUserId ||
+      claimLog.userId !== acceptingActorUserId ||
+      identityLog.actorId !== acceptingActorUserId ||
+      reconciliationLog.actorId !== acceptingActorUserId
+    ) {
+      throw new AffiliateRecoveryError(
+        "Activation operation evidence has inconsistent actor provenance.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
+    if (input.scope === "personal" && acceptingActorUserId !== ownerUserId) {
+      throw new AffiliateRecoveryError(
+        "Personal affiliate activation evidence must belong to the account owner.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
+
+    // Verify exact agreementAcceptanceId UUID bound to the activation claim.
+    if (String(claimDetails.agreementAcceptanceId ?? "").trim() !== agreementAcceptanceId) {
+      throw new AffiliateRecoveryError(
+        "Provided agreementAcceptanceId does not match the activation claim.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
+
+    // Verify external identity receipt & reconciliation event match exact Rewardful affiliate ID.
+    const loggedExternalId = String(identityDetails.externalAffiliateId ?? "").trim();
+    const reconExternalId = reconciliationDetails.externalAffiliateId
+      ? String(reconciliationDetails.externalAffiliateId).trim()
+      : null;
+    if (
+      loggedExternalId !== verified!.id ||
+      (reconExternalId !== null && reconExternalId !== verified!.id)
+    ) {
+      throw new AffiliateRecoveryError(
+        "Provided Rewardful affiliate ID conflicts with recorded external identity evidence.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
+
+    const expectedCampaignId = String(claimDetails.campaignId ?? "").trim();
+    const recordedEmail = String(claimDetails.contactEmail ?? "").trim().toLowerCase();
+    const recordedDocType = String(claimDetails.agreementDocumentType ?? "").trim();
+    const recordedVersion = Number(claimDetails.agreementVersion);
+    const recordedAcceptedAtStr = String(claimDetails.agreementAcceptedAt ?? "").trim();
+    const recordedAcceptedAt = recordedAcceptedAtStr ? new Date(recordedAcceptedAtStr) : null;
+    const claimedTerms = parseCommissionTerms(claimDetails.commissionTerms);
+
+    const expectedDoc =
+      input.scope === "personal"
+        ? PERSONAL_AFFILIATE_AGREEMENT
+        : ORGANIZATION_AFFILIATE_AGREEMENT;
+
+    if (
+      !expectedCampaignId ||
+      String(identityDetails.expectedCampaignId ?? "").trim() !== expectedCampaignId ||
+      !recordedEmail ||
+      recordedDocType !== expectedDoc.documentType ||
+      recordedVersion !== expectedDoc.version ||
+      !recordedAcceptedAt ||
+      !Number.isFinite(recordedAcceptedAt.getTime()) ||
+      !claimedTerms
+    ) {
+      throw new AffiliateRecoveryError(
+        "Recorded activation intent is incomplete or malformed.",
+        "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
+        409,
+      );
+    }
+
+    // 4. Retrieve exact legal agreement acceptance by UUID and verify its corresponding audit row.
+    const [docAcceptance] = await tx
+      .select()
+      .from(userDocumentAcceptance)
+      .where(eq(userDocumentAcceptance.id, agreementAcceptanceId))
+      .limit(1);
+
+    if (
+      !docAcceptance ||
+      docAcceptance.userId !== acceptingActorUserId ||
+      docAcceptance.documentType !== expectedDoc.documentType ||
+      docAcceptance.version !== expectedDoc.version ||
+      !docAcceptance.acceptedAt ||
+      new Date(docAcceptance.acceptedAt).getTime() !== recordedAcceptedAt.getTime()
+    ) {
+      throw new AffiliateRecoveryError(
+        "Exact legal agreement acceptance record could not be verified.",
+        "AFFILIATE_AGREEMENT_EVIDENCE_REQUIRED",
+        409,
+      );
+    }
+
+    const agreementAuditRows = await tx
+      .select()
+      .from(partnerActivityLog)
+      .where(
+        and(
+          eq(partnerActivityLog.action, "affiliate_agreement_accepted"),
+          sql`${partnerActivityLog.details}->>'agreementAcceptanceId' = ${agreementAcceptanceId}`,
+        ),
+      );
+
+    if (agreementAuditRows.length !== 1) {
+      throw new AffiliateRecoveryError(
+        "Corresponding durable affiliate_agreement_accepted audit record was not found or is ambiguous.",
+        "AFFILIATE_AGREEMENT_EVIDENCE_REQUIRED",
+        409,
+      );
+    }
+
+    const agreementAudit = agreementAuditRows[0];
+    const agreementDetails = (agreementAudit.details ?? {}) as Record<string, unknown>;
+    const agreedTerms = parseCommissionTerms(agreementDetails.commissionTerms);
+    const auditAcceptedAt = agreementDetails.acceptedAt
+      ? new Date(String(agreementDetails.acceptedAt))
+      : null;
+
+    if (
+      agreementAudit.actorId !== acceptingActorUserId ||
+      agreementAudit.userId !== acceptingActorUserId ||
+      !matchesExactScope(agreementDetails, { scope: input.scope, organizationId }) ||
+      String(agreementDetails.documentType ?? "") !== expectedDoc.documentType ||
+      Number(agreementDetails.agreementVersion) !== expectedDoc.version ||
+      !auditAcceptedAt ||
+      auditAcceptedAt.getTime() !== recordedAcceptedAt.getTime() ||
+      !termsEqual(agreedTerms, claimedTerms)
+    ) {
+      throw new AffiliateRecoveryError(
+        "Agreement audit evidence conflicts with the activation claim.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
+
+    // 5. Verify external Rewardful email and campaign terms across all 4 sources.
+    const verifiedEmail = String(verified!.email ?? "").trim().toLowerCase();
+    if (!verifiedEmail || verifiedEmail !== recordedEmail) {
+      throw new AffiliateRecoveryError(
+        "External Rewardful email does not match the contact email recorded at activation.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
+    if (verified!.campaign.id !== expectedCampaignId) {
+      throw new AffiliateRecoveryError(
+        "External Rewardful campaign does not match the approved campaign recorded at activation.",
         "REWARDFUL_CAMPAIGN_MISMATCH",
         409,
       );
     }
 
+    let lockedPartnerId: number | null = null;
+    if (input.scope === "organization") {
+      const recordedPartnerRecordId = Number(claimDetails.partnerRecordId);
+      if (!Number.isInteger(recordedPartnerRecordId) || recordedPartnerRecordId <= 0) {
+        throw new AffiliateRecoveryError(
+          "Activation claim is missing the exact organization partnerRecordId.",
+          "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
+          409,
+        );
+      }
+
+      const [partner] = await tx
+        .select()
+        .from(partnerRecords)
+        .where(
+          and(
+            eq(partnerRecords.id, recordedPartnerRecordId),
+            eq(partnerRecords.organizationId, organizationId!),
+          ),
+        )
+        .for("update");
+
+      if (!partner) {
+        throw new AffiliateRecoveryError(
+          "Exact organization partner record recorded at activation was not found.",
+          "ORGANIZATION_PARTNER_REVIEW_REQUIRED",
+          409,
+        );
+      }
+      if (partner.rewardfulAffiliateId && partner.rewardfulAffiliateId !== verified!.id) {
+        throw new AffiliateRecoveryError(
+          "Organization partner record already references a different Rewardful affiliate.",
+          "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+          409,
+        );
+      }
+
+      const policy = resolveOrganizationCommissionPolicy(partner);
+      if (
+        !policy.approved ||
+        policy.campaignId !== expectedCampaignId ||
+        !termsEqual(policy.terms, claimedTerms)
+      ) {
+        throw new AffiliateRecoveryError(
+          "Organization commission policy does not match the approved activation terms.",
+          "COMMISSION_TERMS_PENDING_APPROVAL",
+          409,
+        );
+      }
+
+      try {
+        validateApprovedRewardfulCampaign(verifiedCampaign, {
+          id: expectedCampaignId,
+          name: policy.terms.name,
+          commissionRate: policy.terms.commissionRate,
+          commissionMonths: policy.terms.commissionMonths,
+        });
+      } catch {
+        throw new AffiliateRecoveryError(
+          "Verified Rewardful campaign does not match approved organization commission terms.",
+          "REWARDFUL_CAMPAIGN_MISMATCH",
+          409,
+        );
+      }
+
+      lockedPartnerId = partner.id;
+
+      // Preserve existing agreement dates, external creation dates, and negotiated terms.
+      // Never fabricate missing rewardfulCreatedAt; recovery timestamp is recorded separately in audit log.
+      await tx
+        .update(partnerRecords)
+        .set({
+          rewardfulAffiliateId: verified!.id,
+          commissionRate: sql`COALESCE(${partnerRecords.commissionRate}, ${policy.terms.commissionRate})`,
+          commissionMonths: sql`COALESCE(${partnerRecords.commissionMonths}, ${policy.terms.commissionMonths})`,
+          referralCampaignName: sql`COALESCE(${partnerRecords.referralCampaignName}, ${policy.terms.name})`,
+          acceptedAt: sql`COALESCE(${partnerRecords.acceptedAt}, ${recordedAcceptedAt.toISOString()}::timestamptz)`,
+          contactEmail: sql`COALESCE(${partnerRecords.contactEmail}, ${verified!.email})`,
+          status: verifiedState === "active" ? "active" : "setup_in_progress",
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(partnerRecords.id, partner.id),
+            eq(partnerRecords.organizationId, organizationId!),
+          ),
+        );
+    } else {
+      const configuredStandardCampaignId = process.env.REWARDFUL_CAMPAIGN_ID ?? "";
+      if (configuredStandardCampaignId && expectedCampaignId !== configuredStandardCampaignId) {
+        throw new AffiliateRecoveryError(
+          "Recorded personal campaign does not match the approved standard affiliate campaign.",
+          "REWARDFUL_CAMPAIGN_MISMATCH",
+          409,
+        );
+      }
+      if (!termsEqual(STANDARD_AFFILIATE_CAMPAIGN_TERMS, claimedTerms)) {
+        throw new AffiliateRecoveryError(
+          "Personal activation terms do not match approved 30% / 24-month standard terms.",
+          "REWARDFUL_CAMPAIGN_MISMATCH",
+          409,
+        );
+      }
+      try {
+        validateApprovedRewardfulCampaign(verifiedCampaign, {
+          id: expectedCampaignId,
+          name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name,
+          commissionRate: STANDARD_AFFILIATE_CAMPAIGN_TERMS.commissionRate,
+          commissionMonths: STANDARD_AFFILIATE_CAMPAIGN_TERMS.commissionMonths,
+        });
+      } catch {
+        throw new AffiliateRecoveryError(
+          "Verified Rewardful campaign does not match approved 30% / 24-month personal terms.",
+          "REWARDFUL_CAMPAIGN_MISMATCH",
+          409,
+        );
+      }
+    }
+
+    // 6. Conditionally update the exact account — preserve pending without promoting to active,
+    //    and do NOT fabricate activatedAt if it was not already set.
     const link = verified!.links?.[0];
     const [updated] = await tx
       .update(userAffiliateAccounts)
       .set({
         rewardfulAffiliateId: verified!.id,
-        rewardfulState: verified!.state,
+        rewardfulState: verifiedState,
         rewardfulReferralUrl: link?.url ?? null,
         rewardfulReferralToken: link?.token ?? null,
         rewardfulCampaignId: verified!.campaign.id,
-        activatedAt: account.activatedAt ?? docAcceptance.acceptedAt,
         updatedAt: now,
       })
       .where(
         and(
           eq(userAffiliateAccounts.id, account.id),
-          eq(userAffiliateAccounts.userId, ownerUserId),
-          isNull(userAffiliateAccounts.organizationId),
           isNull(userAffiliateAccounts.rewardfulAffiliateId),
-          sql`${userAffiliateAccounts.rewardfulState} IS NOT DISTINCT FROM ${previousState}`,
+          eq(userAffiliateAccounts.rewardfulState, "reconciliation_required"),
         ),
       )
       .returning();
 
     if (!updated) {
       throw new AffiliateRecoveryError(
-        "Personal affiliate account state changed concurrently during historical repair.",
+        "Affiliate account state changed concurrently during recovery.",
         "AFFILIATE_ACCOUNT_STATE_CHANGED",
         409,
       );
     }
 
+    // 7. Atomically record successful recovery with separate recoveredAt timestamp.
     await tx.insert(partnerActivityLog).values({
       userId: ownerUserId,
       actorId: actorUserId,
       action: "affiliate_account_recovered",
       details: {
-        scope: "personal",
-        mode: "historical_repair",
+        activationOperationId,
+        agreementAcceptanceId,
+        acceptingActorUserId,
+        scope: input.scope,
+        mode: "interrupted_activation",
         accountId: account.id,
-        organizationId: null,
+        organizationId,
+        partnerRecordId: lockedPartnerId,
         rewardfulAffiliateId: verified!.id,
         rewardfulCampaignId: verified!.campaign.id,
-        previousState,
-        newState: verified!.state,
-        preservedAcceptedAt: docAcceptance.acceptedAt.toISOString(),
+        previousState: "reconciliation_required",
+        newState: verifiedState,
+        recoveredAt: now.toISOString(),
         recoveryReason,
-        externalEvidenceReference,
+        commissionTerms: claimedTerms,
       },
     });
 
     return {
       account: updated,
-      scope: "personal",
-      mode: "historical_repair",
-      previousState,
-      newState: verified!.state,
+      scope: input.scope,
+      mode: "interrupted_activation",
+      activationOperationId,
+      agreementAcceptanceId,
+      previousState: "reconciliation_required",
+      newState: verifiedState,
       rewardfulAffiliateId: verified!.id,
+      recoveredAt: now,
     };
   });
 }

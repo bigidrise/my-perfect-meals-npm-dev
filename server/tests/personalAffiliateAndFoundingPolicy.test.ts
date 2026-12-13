@@ -220,7 +220,11 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
       return chain;
     });
     mock(db.insert).mockImplementation(() => ({
-      values: jest.fn().mockResolvedValue(undefined),
+      values: jest.fn(() => {
+        const res: any = Promise.resolve(undefined);
+        res.returning = jest.fn(async () => [{ id: "22222222-2222-4222-8222-222222222222" }]);
+        return res;
+      }),
     }));
     mock(db.transaction).mockImplementation(async (callback: any) =>
       callback({
@@ -249,6 +253,7 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     });
     mock(createRewardfulAffiliate).mockResolvedValue({
       id: "rf-creator-1",
+      email: "creator@example.com",
       state: "active",
       links: [{ id: "l1", url: "https://myperfectmeals.com/?via=maya", token: "maya" }],
       campaign: { id: "standard-30-campaign", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name },

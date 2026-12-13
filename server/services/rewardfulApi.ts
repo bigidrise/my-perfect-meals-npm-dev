@@ -8,7 +8,12 @@ export type RewardfulApiErrorCode =
   | "REWARDFUL_RATE_LIMITED"
   | "REWARDFUL_PROVIDER_ERROR"
   | "REWARDFUL_TIMEOUT"
-  | "REWARDFUL_NETWORK_ERROR";
+  | "REWARDFUL_NETWORK_ERROR"
+  | "REWARDFUL_AMBIGUOUS_EMAIL_LOOKUP";
+
+export function isAllowedActivationState(state: unknown): state is "active" | "pending" {
+  return state === "active" || state === "pending";
+}
 
 export class RewardfulApiError extends Error {
   readonly code: RewardfulApiErrorCode;
@@ -177,15 +182,51 @@ export async function createOrganizationRewardfulAffiliate(params: {
   return res.json() as Promise<RewardfulAffiliate>;
 }
 
+/**
+ * Looks up a Rewardful affiliate by email.
+ *
+ * Security invariants:
+ * - Distinguishes provider/auth/timeout errors (throws RewardfulApiError) from legitimate missing records (returns null).
+ * - Verifies exact case-insensitive email match on returned records.
+ * - Rejects multiple matching accounts or paginated/incomplete result sets (throws REWARDFUL_AMBIGUOUS_EMAIL_LOOKUP).
+ * - NEVER authorizes account attachment based on email matching alone.
+ */
 export async function getRewardfulAffiliateByEmail(email: string): Promise<RewardfulAffiliate | null> {
+  const normalized = String(email ?? "").trim().toLowerCase();
+  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    throw new RewardfulApiError("getAffiliateByEmail", "REWARDFUL_INVALID_IDENTIFIER", 400);
+  }
   const res = await rewardfulFetch(
     "getAffiliateByEmail",
-    `${REWARDFUL_API_BASE}/affiliates?email=${encodeURIComponent(email)}`,
+    `${REWARDFUL_API_BASE}/affiliates?email=${encodeURIComponent(normalized)}`,
   );
   if (res.status === 404) return null;
-  if (!res.ok) return null;
-  const data = await res.json() as { data?: RewardfulAffiliate[] };
-  return data.data?.[0] ?? null;
+  if (!res.ok) {
+    throw new RewardfulApiError("getAffiliateByEmail", classifyHttpStatus(res.status), res.status);
+  }
+  const payload = (await res.json()) as {
+    data?: RewardfulAffiliate[];
+    pagination?: { next_page?: number | null; total_pages?: number | null; total_count?: number | null };
+    meta?: { next_page?: number | null; total_pages?: number | null; total_count?: number | null };
+  };
+  const rows = Array.isArray(payload?.data) ? payload.data : [];
+  const pagination = payload?.pagination ?? payload?.meta;
+  const hasMorePages = Boolean(
+    pagination &&
+      ((pagination.next_page != null && pagination.next_page > 1) ||
+        (pagination.total_pages != null && pagination.total_pages > 1) ||
+        (pagination.total_count != null && pagination.total_count > rows.length)),
+  );
+  if (hasMorePages) {
+    throw new RewardfulApiError("getAffiliateByEmail", "REWARDFUL_AMBIGUOUS_EMAIL_LOOKUP", 409);
+  }
+  const exactMatches = rows.filter(
+    (item) => typeof item?.email === "string" && item.email.trim().toLowerCase() === normalized,
+  );
+  if (exactMatches.length > 1) {
+    throw new RewardfulApiError("getAffiliateByEmail", "REWARDFUL_AMBIGUOUS_EMAIL_LOOKUP", 409);
+  }
+  return exactMatches[0] ?? null;
 }
 
 /**

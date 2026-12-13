@@ -4963,6 +4963,14 @@
     "COMMISSION_TERMS_PENDING_APPROVAL": "Organization commission terms require approval before activation.",
     "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED": "This organization's commercial arrangement requires administrative verification before activation.",
     "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED": "Verified ownership confirmation or authorized administrative recovery is required to connect this account.",
-    "AFFILIATE_ACCOUNT_STATE_CHANGED": "Your affiliate account status changed while syncing. Please refresh and try again."
+    "AFFILIATE_ACCOUNT_STATE_CHANGED": "Your affiliate account status changed while syncing. Please refresh and try again.",
+    "PERSONAL_AFFILIATE_ACTIVATION_IN_PROGRESS": "Your affiliate activation is currently in progress. Please wait a moment and refresh.",
+    "ORGANIZATION_REWARDFUL_SETUP_ALREADY_STARTED": "Organization affiliate setup is already in progress. Please wait a moment and refresh.",
+    "AFFILIATE_PENDING_CONFIRMATION": "Your affiliate account is pending external confirmation. Check your email to finish confirming.",
+    "AFFILIATE_RECOVERY_REVIEW_REQUIRED": "Account recovery is currently unavailable through self-service. Please contact support for assistance.",
+    "HISTORICAL_RECOVERY_SUSPENDED": "Historical account recovery is currently unavailable. Please contact support for assistance.",
+    "AFFILIATE_ACCOUNT_DELETED": "This affiliate account has been deleted or disconnected. Historical records remain available, but active referral tools are disabled.",
+    "AFFILIATE_ACCOUNT_RESTRICTED": "Active referral tools are currently unavailable for this affiliate account. Please contact support.",
+    "AFFILIATE_ACTIVATED_SUCCESS": "Your affiliate account is active and ready to share."
   }
 }

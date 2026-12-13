@@ -5252,6 +5252,14 @@
     "COMMISSION_TERMS_PENDING_APPROVAL": "Los términos de comisión de la organización requieren aprobación antes de la activación.",
     "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED": "El acuerdo comercial de esta organización requiere verificación administrativa antes de la activación.",
     "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED": "Se requiere confirmación de propiedad verificada o recuperación administrativa autorizada para conectar esta cuenta.",
-    "AFFILIATE_ACCOUNT_STATE_CHANGED": "El estado de tu cuenta de afiliado cambió durante la sincronización. Actualiza la página e inténtalo de nuevo."
+    "AFFILIATE_ACCOUNT_STATE_CHANGED": "El estado de tu cuenta de afiliado cambió durante la sincronización. Actualiza la página e inténtalo de nuevo.",
+    "PERSONAL_AFFILIATE_ACTIVATION_IN_PROGRESS": "La activación de tu cuenta de afiliado está en curso. Espera un momento y actualiza la página.",
+    "ORGANIZATION_REWARDFUL_SETUP_ALREADY_STARTED": "La configuración de afiliados de la organización ya está en curso. Espera un momento y actualiza la página.",
+    "AFFILIATE_PENDING_CONFIRMATION": "Tu cuenta de afiliado está pendiente de confirmación externa. Revisa tu correo electrónico para completar la confirmación.",
+    "AFFILIATE_RECOVERY_REVIEW_REQUIRED": "La recuperación de cuenta no está disponible en autoservicio en este momento. Contacta con soporte para recibir ayuda.",
+    "HISTORICAL_RECOVERY_SUSPENDED": "La recuperación histórica de cuentas no está disponible en este momento. Contacta con soporte para recibir ayuda.",
+    "AFFILIATE_ACCOUNT_DELETED": "Esta cuenta de afiliado ha sido eliminada o desconectada. El historial sigue disponible, pero las herramientas activas de referencia están desactivadas.",
+    "AFFILIATE_ACCOUNT_RESTRICTED": "Las herramientas activas de referencia no están disponibles para esta cuenta de afiliado. Contacta con soporte.",
+    "AFFILIATE_ACTIVATED_SUCCESS": "Tu cuenta de afiliado está activa y lista para compartir."
   }
 }

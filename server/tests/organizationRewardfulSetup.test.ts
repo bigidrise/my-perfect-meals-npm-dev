@@ -41,7 +41,7 @@ jest.mock("../services/organizationRewardfulPolicy", () => ({
 const mock = (value: unknown) => value as jest.Mock;
 const account = { id: "shell", organizationId: "selected-organization",
   rewardfulAffiliateId: null, rewardfulState: "not_activated" };
-const affiliate = { id: "new-affiliate", state: "active", links: [],
+const affiliate = { id: "new-affiliate", email: "organization@example.invalid", state: "active", links: [],
   campaign: { id: FOUNDING_ORGANIZATION_CAMPAIGN.id } };
 const campaign = { ...FOUNDING_ORGANIZATION_CAMPAIGN, reward_type: "percent",
   commission_percent: 50, max_commission_period_months: 48 };
@@ -97,7 +97,13 @@ describe("future organization setup route (all persistence and providers mocked)
           }] }) };
         },
       }),
-      insert: () => ({ values: jest.fn().mockResolvedValue(undefined) }),
+      insert: () => ({
+        values: jest.fn(() => {
+          const res: any = Promise.resolve(undefined);
+          res.returning = jest.fn(async () => [{ id: "22222222-2222-4222-8222-222222222222" }]);
+          return res;
+        }),
+      }),
     }));
     mock(getAcademyProgression).mockResolvedValue({ summary: { coreComplete: true } });
     mock(resolveActiveWorkspace).mockResolvedValue(workspace);

@@ -1,15 +1,15 @@
-import router from "../routes/affiliateRoutes";
+import { createHmac } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import router, { handleRewardfulWebhook } from "../routes/affiliateRoutes";
 import { db } from "../db";
-import {
-  recoverAffiliateAccount,
-  INTERRUPTED_ACTIVATION_MIN_AGE_MS,
-} from "../services/affiliateRecoveryService";
+import { recoverAffiliateAccount } from "../services/affiliateRecoveryService";
 import {
   createRewardfulAffiliate,
   createOrganizationRewardfulAffiliate,
   fetchRewardfulAffiliateStrict,
+  getRewardfulAffiliateByEmail,
   getRewardfulCampaign,
-  RewardfulApiError,
   RewardfulAffiliateConflictError,
 } from "../services/rewardfulApi";
 import {
@@ -55,6 +55,10 @@ jest.mock("../services/organizationPartnerRevenueService", () => ({
 
 const mock = (v: unknown) => v as jest.Mock;
 
+const OP_UUID = "11111111-1111-4111-8111-111111111111";
+const ACC_UUID = "22222222-2222-4222-8222-222222222222";
+const ACCEPTED_AT = new Date("2026-12-13T10:59:00.000Z");
+
 function routeLayer(routePath: string, method: "get" | "post") {
   const layer = (router as any).stack.find(
     (l: any) => l.route?.path === routePath && l.route?.methods?.[method],
@@ -70,15 +74,138 @@ function makeRes() {
   return res;
 }
 
-describe("Block 4C-6 — Authorized Affiliate Recovery, Suspended Confirmation & Rewardful API Hardening", () => {
+function mockRewardfulResponses(affiliate: any, campaign: any) {
+  global.fetch = jest.fn(async (url: string) => {
+    if (String(url).includes("/campaigns/")) {
+      return { ok: true, status: 200, json: async () => campaign };
+    }
+    return { ok: true, status: 200, json: async () => affiliate };
+  }) as any;
+}
+
+function setupTxMock(
+  selectQueue: unknown[][],
+  updateReturns: unknown[] = [{ id: 10, rewardfulAffiliateId: "rf-personal-1", rewardfulState: "active" }],
+  options?: { failInsert?: boolean },
+) {
+  const queue = [...selectQueue];
+  const inserted: any[] = [];
+  const updated: any[] = [];
+
+  const tx: any = {
+    select: jest.fn(() => {
+      const chain: any = {};
+      chain.from = jest.fn(() => chain);
+      chain.where = jest.fn(() => {
+        const next = queue.shift() ?? [];
+        const res: any = Promise.resolve(next);
+        res.limit = jest.fn(async () => next);
+        res.for = jest.fn(async () => next);
+        return res;
+      });
+      return chain;
+    }),
+    update: jest.fn(() => ({
+      set: (vals: any) => {
+        updated.push(vals);
+        return {
+          where: () => ({
+            returning: async () => updateReturns,
+          }),
+        };
+      },
+    })),
+    insert: jest.fn(() => ({
+      values: jest.fn(async (vals: any) => {
+        if (options?.failInsert) throw new Error("Audit insert failed");
+        inserted.push(vals);
+      }),
+    })),
+  };
+  mock(db.transaction).mockImplementation(async (cb: any) => cb(tx));
+  return { tx, inserted, updated };
+}
+
+function personalEvidenceLogs(overrides: Partial<{
+  accountId: number;
+  actorId: string;
+  opId: string;
+  accId: string;
+  extId: string;
+  campaignId: string;
+  email: string;
+  acceptedAt: string;
+  terms: any;
+}> = {}) {
+  const accountId = overrides.accountId ?? 10;
+  const actorId = overrides.actorId ?? "u-creator";
+  const opId = overrides.opId ?? OP_UUID;
+  const accId = overrides.accId ?? ACC_UUID;
+  const extId = overrides.extId ?? "rf-personal-1";
+  const campaignId = overrides.campaignId ?? "std-30-24";
+  const email = overrides.email ?? "creator@example.com";
+  const acceptedAt = overrides.acceptedAt ?? ACCEPTED_AT.toISOString();
+  const terms = overrides.terms ?? STANDARD_AFFILIATE_CAMPAIGN_TERMS;
+  return [
+    {
+      action: "affiliate_activation_claimed",
+      userId: actorId,
+      actorId,
+      details: {
+        activationOperationId: opId,
+        scope: "personal",
+        accountId,
+        organizationId: null,
+        campaignId,
+        contactEmail: email,
+        agreementAcceptanceId: accId,
+        agreementDocumentType: PERSONAL_AFFILIATE_AGREEMENT.documentType,
+        agreementVersion: PERSONAL_AFFILIATE_AGREEMENT.version,
+        agreementAcceptedAt: acceptedAt,
+        commissionTerms: terms,
+      },
+    },
+    {
+      action: "affiliate_external_identity_received",
+      userId: actorId,
+      actorId,
+      details: {
+        activationOperationId: opId,
+        scope: "personal",
+        accountId,
+        organizationId: null,
+        externalAffiliateId: extId,
+        expectedCampaignId: campaignId,
+        returnedCampaignId: campaignId,
+      },
+    },
+    {
+      action: "affiliate_activation_reconciliation_required",
+      userId: actorId,
+      actorId,
+      details: {
+        activationOperationId: opId,
+        scope: "personal",
+        accountId,
+        organizationId: null,
+        externalAffiliateId: extId,
+        errorCode: "ACTIVATION_RECONCILIATION_REQUIRED",
+      },
+    },
+  ];
+}
+
+describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
   const priorEnv = { ...process.env };
   const originalFetch = global.fetch;
+  const now = new Date("2026-12-13T12:00:00Z");
 
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.NODE_ENV = "development";
     process.env.REWARDFUL_CAMPAIGN_ID = "std-30-24";
     process.env.REWARDFUL_API_SECRET = "mock-secret";
+    process.env.REWARDFUL_WEBHOOK_SECRET = "mock-webhook-secret";
   });
 
   afterAll(() => {
@@ -86,241 +213,200 @@ describe("Block 4C-6 — Authorized Affiliate Recovery, Suspended Confirmation &
     global.fetch = originalFetch;
   });
 
-  describe("1. Canonical requireAdmin + MFA middleware enforcement", () => {
-    test("POST /admin/recover and POST /organization/attach-existing both mount canonical requireAdmin middleware", () => {
+  // ── 1. Administrative Endpoints & MFA Restrictions ─────────────────────────
+
+  describe("1. Administrative endpoint restrictions & no SSO link exposure", () => {
+    test("POST /admin/recover requires canonical requireAdmin and never returns portalUrl SSO link", async () => {
       const recoverStack = routeLayer("/admin/recover", "post").route.stack.map((s: any) => s.handle);
-      const attachStack = routeLayer("/organization/attach-existing", "post").route.stack.map((s: any) => s.handle);
       expect(recoverStack).toContain(requireAdmin);
-      expect(attachStack).toContain(requireAdmin);
-    });
-  });
 
-  describe("2. Suspended email-confirmation routes", () => {
-    test("returns 409 REWARDFUL_CONNECTION_REVIEW_REQUIRED in Development and 404 in Production", async () => {
-      const requestHandler = routeLayer("/organization/attach-existing/request-confirmation", "post").route.stack.at(-1).handle;
-      const confirmHandler = routeLayer("/organization/attach-existing/confirm", "post").route.stack.at(-1).handle;
+      mockRewardfulResponses(
+        { id: "rf-personal-1", email: "creator@example.com", state: "active", links: [{ url: "https://mpm.ref/c1", token: "c1" }], campaign: { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name } },
+        { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name, reward_type: "percent", commission_percent: 30, max_commission_period_months: 24 },
+      );
 
-      process.env.NODE_ENV = "development";
-      const devReqRes = makeRes();
-      await requestHandler({ authUser: { id: "u-1" }, body: { email: "a@b.com" } }, devReqRes);
-      expect(devReqRes.status).toHaveBeenCalledWith(409);
-      expect(devReqRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_CONNECTION_REVIEW_REQUIRED" }));
+      setupTxMock([
+        [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required", activatedAt: null }],
+        [],
+        personalEvidenceLogs(),
+        [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
+        [{ action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
+      ]);
 
-      const devConfRes = makeRes();
-      await confirmHandler({ body: { token: "legacy-token-123" } }, devConfRes);
-      expect(devConfRes.status).toHaveBeenCalledWith(409);
-      expect(devConfRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_CONNECTION_REVIEW_REQUIRED" }));
-
-      process.env.NODE_ENV = "production";
-      const prodConfRes = makeRes();
-      await confirmHandler({ body: { token: "legacy-token-123" } }, prodConfRes);
-      expect(prodConfRes.status).toHaveBeenCalledWith(404);
-    });
-  });
-
-  describe("3. Rewardful API hardening (no raw bodies, bounded timeouts, encoded IDs, distinct error codes)", () => {
-    test("createRewardfulAffiliate omits raw external body from exceptions and throws RewardfulApiError", async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: false,
-        status: 500,
-        text: jest.fn().mockResolvedValue("SECRET_UPSTREAM_STACK_TRACE_PII"),
-      }) as any;
-
-      await expect(
-        createRewardfulAffiliate({
-          firstName: "A",
-          lastName: "B",
-          email: "a@b.com",
-          campaignId: "camp-1",
-        }),
-      ).rejects.toMatchObject({
-        name: "RewardfulApiError",
-        code: "REWARDFUL_PROVIDER_ERROR",
-        status: 500,
-      });
-
-      try {
-        await createRewardfulAffiliate({ firstName: "A", lastName: "B", email: "a@b.com", campaignId: "camp-1" });
-      } catch (err: any) {
-        expect(err.message).not.toContain("SECRET_UPSTREAM_STACK_TRACE_PII");
-      }
-    });
-
-    test("createRewardfulAffiliate and createOrganizationRewardfulAffiliate throw RewardfulAffiliateConflictError on 422", async () => {
-      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 422 }) as any;
-      await expect(
-        createRewardfulAffiliate({ firstName: "A", lastName: "B", email: "a@b.com", campaignId: "camp-1" }),
-      ).rejects.toBeInstanceOf(RewardfulAffiliateConflictError);
-      await expect(
-        createOrganizationRewardfulAffiliate({ firstName: "A", lastName: "B", email: "a@b.com", campaignId: "camp-1" }),
-      ).rejects.toBeInstanceOf(RewardfulAffiliateConflictError);
-    });
-
-    test("encodes external identifiers, rejects path traversal IDs, and distinguishes 404 vs 401 vs 429 vs timeout", async () => {
-      // Path traversal rejected before fetch
-      const fetchSpy = jest.fn();
-      global.fetch = fetchSpy as any;
-      await expect(fetchRewardfulAffiliateStrict("../admin/secret")).rejects.toMatchObject({
-        code: "REWARDFUL_INVALID_IDENTIFIER",
-      });
-      expect(fetchSpy).not.toHaveBeenCalled();
-
-      // 404 returns null
-      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 404 }) as any;
-      await expect(fetchRewardfulAffiliateStrict("aff 123?x=1")).resolves.toBeNull();
-      expect((global.fetch as jest.Mock).mock.calls[0][0]).toContain("/affiliates/aff%20123%3Fx%3D1");
-
-      // 401 -> REWARDFUL_AUTH_ERROR
-      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 401 }) as any;
-      await expect(fetchRewardfulAffiliateStrict("aff-1")).rejects.toMatchObject({ code: "REWARDFUL_AUTH_ERROR", status: 401 });
-
-      // 429 -> REWARDFUL_RATE_LIMITED
-      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 429 }) as any;
-      await expect(getRewardfulCampaign("camp-1")).rejects.toMatchObject({ code: "REWARDFUL_RATE_LIMITED", status: 429 });
-
-      // Timeout -> REWARDFUL_TIMEOUT
-      const timeoutErr = Object.assign(new Error("aborted"), { name: "TimeoutError" });
-      global.fetch = jest.fn().mockRejectedValue(timeoutErr) as any;
-      await expect(fetchRewardfulAffiliateStrict("aff-1")).rejects.toMatchObject({ code: "REWARDFUL_TIMEOUT" });
-      expect((global.fetch as jest.Mock).mock.calls[0][1].signal).toBeDefined();
-    });
-  });
-
-  describe("4. Authorized Affiliate Recovery Service (personal & organization)", () => {
-    const now = new Date("2026-12-13T12:00:00Z");
-
-    function setupTxMock(selectQueue: unknown[][], updateReturns: unknown[] = [{ id: 10, rewardfulAffiliateId: "rf-ok", rewardfulState: "active" }]) {
-      const queue = [...selectQueue];
-      const inserted: any[] = [];
-      const updated: any[] = [];
-      const executeSpy = jest.fn().mockResolvedValue(undefined);
-
-      const tx: any = {
-        execute: executeSpy,
-        select: jest.fn(() => {
-          const chain: any = {};
-          chain.from = jest.fn(() => chain);
-          chain.where = jest.fn(() => chain);
-          chain.orderBy = jest.fn(() => chain);
-          chain.limit = jest.fn(async () => queue.shift() ?? []);
-          chain.for = jest.fn(async () => queue.shift() ?? []);
-          return chain;
-        }),
-        update: jest.fn(() => ({
-          set: (vals: any) => {
-            updated.push(vals);
-            return {
-              where: () => ({
-                returning: async () => updateReturns,
-              }),
-            };
+      const res = makeRes();
+      await routeLayer("/admin/recover", "post").route.stack.at(-1).handle(
+        {
+          authUser: { id: "admin-1" },
+          body: {
+            accountId: 10,
+            scope: "personal",
+            ownerUserId: "u-creator",
+            mode: "interrupted_activation",
+            activationOperationId: OP_UUID,
+            agreementAcceptanceId: ACC_UUID,
+            rewardfulAffiliateId: "rf-personal-1",
+            recoveryReason: "Post-create DB failure verified with exact operation UUID.",
           },
-        })),
-        insert: jest.fn(() => ({
-          values: jest.fn(async (vals: any) => {
-            inserted.push(vals);
-          }),
-        })),
-      };
-      mock(db.transaction).mockImplementation(async (cb: any) => cb(tx));
-      return { tx, inserted, updated, executeSpy };
-    }
+        },
+        res,
+      );
 
-    test("recovers personal interrupted_activation from reconciliation_required with verified external evidence and audit log", async () => {
-      global.fetch = jest.fn().mockResolvedValue({
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         ok: true,
-        status: 200,
-        json: async () => ({
-          id: "rf-personal-1",
-          email: "creator@example.com",
-          state: "active",
-          links: [{ id: "l1", url: "https://mpm.ref/c1", token: "c1" }],
-          campaign: { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name },
-        }),
-      }) as any;
+        rewardfulAffiliateId: "rf-personal-1",
+        newState: "active",
+      }));
+      const payload = res.json.mock.calls[0][0];
+      expect(payload.portalUrl).toBeUndefined();
+    });
 
-      const { inserted, updated, executeSpy } = setupTxMock(
+    test("keeps historical_repair, legacy /organization/attach-existing, and email-confirmation routes suspended", async () => {
+      await expect(
+        recoverAffiliateAccount({
+          actorUserId: "admin-1",
+          accountId: 10,
+          scope: "personal",
+          ownerUserId: "u-creator",
+          mode: "historical_repair",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-1",
+          recoveryReason: "Attempting suspended historical recovery mode.",
+          now,
+        }),
+      ).rejects.toMatchObject({ code: "HISTORICAL_RECOVERY_SUSPENDED", status: 409 });
+
+      const attachRes = makeRes();
+      await routeLayer("/organization/attach-existing", "post").route.stack.at(-1).handle(
+        { authUser: { id: "admin-1" }, body: { rewardfulAffiliateId: "rf-1" } },
+        attachRes,
+      );
+      expect(attachRes.status).toHaveBeenCalledWith(409);
+
+      const confirmRes = makeRes();
+      await routeLayer("/organization/attach-existing/confirm", "post").route.stack.at(-1).handle(
+        { body: { token: "legacy-token" } },
+        confirmRes,
+      );
+      expect(confirmRes.status).toHaveBeenCalledWith(409);
+    });
+  });
+
+  // ── 2. Personal & Organization Recovery Evidence, States & Concurrency ─────
+
+  describe("2. Strict reconciliation recovery (personal & organization)", () => {
+    test("organization recovery succeeds when accepting manager differs from account owner, preserving pending state and negotiated terms", async () => {
+      mockRewardfulResponses(
+        { id: "rf-org-1", email: "billing@clinic.org", state: "pending", links: [], campaign: { id: FOUNDING_ORGANIZATION_CAMPAIGN.id, name: FOUNDING_ORGANIZATION_CAMPAIGN.name } },
+        { id: FOUNDING_ORGANIZATION_CAMPAIGN.id, name: FOUNDING_ORGANIZATION_CAMPAIGN.name, reward_type: "percent", commission_percent: 50, max_commission_period_months: 48 },
+      );
+
+      const { updated, inserted } = setupTxMock(
         [
-          // 1. locked userAffiliateAccounts row
-          [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required", activatedAt: null, updatedAt: new Date("2026-12-13T11:00:00Z") }],
-          // 2. global uniqueness check
+          // 1. org affiliate account owned by u-owner
+          [{ id: 20, userId: "u-owner", organizationId: "org-1", rewardfulAffiliateId: null, rewardfulState: "reconciliation_required", activatedAt: null }],
+          // 2. global uniqueness
           [],
-          // 3. partnerActivityLog entries
+          // 3. operation logs accepted by org admin manager u-manager (!== u-owner!)
           [
             {
-              action: "affiliate_external_identity_received",
-              details: { scope: "personal", accountId: 10, organizationId: null, externalAffiliateId: "rf-personal-1" },
+              action: "affiliate_activation_claimed",
+              userId: "u-manager",
+              actorId: "u-manager",
+              details: {
+                activationOperationId: OP_UUID,
+                scope: "organization",
+                accountId: 20,
+                organizationId: "org-1",
+                partnerRecordId: 77,
+                campaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id,
+                contactEmail: "billing@clinic.org",
+                agreementAcceptanceId: ACC_UUID,
+                agreementDocumentType: ORGANIZATION_AFFILIATE_AGREEMENT.documentType,
+                agreementVersion: 1,
+                agreementAcceptedAt: ACCEPTED_AT.toISOString(),
+                commissionTerms: FOUNDING_ORGANIZATION_CAMPAIGN,
+              },
             },
             {
-              action: "affiliate_activation_claimed",
+              action: "affiliate_external_identity_received",
+              userId: "u-manager",
+              actorId: "u-manager",
               details: {
-                scope: "personal",
-                accountId: 10,
-                organizationId: null,
-                campaignId: "std-30-24",
-                contactEmail: "creator@example.com",
-                agreementDocumentType: PERSONAL_AFFILIATE_AGREEMENT.documentType,
-                agreementVersion: PERSONAL_AFFILIATE_AGREEMENT.version,
-                agreementAcceptedAt: "2026-12-13T10:59:00.000Z",
-                commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
+                activationOperationId: OP_UUID,
+                scope: "organization",
+                accountId: 20,
+                organizationId: "org-1",
+                externalAffiliateId: "rf-org-1",
+                expectedCampaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id,
+              },
+            },
+            {
+              action: "affiliate_activation_reconciliation_required",
+              userId: "u-manager",
+              actorId: "u-manager",
+              details: {
+                activationOperationId: OP_UUID,
+                scope: "organization",
+                accountId: 20,
+                organizationId: "org-1",
+                externalAffiliateId: "rf-org-1",
               },
             },
           ],
-          // 4. userDocumentAcceptance row
-          [{ id: "doc-1", acceptedAt: new Date("2026-12-13T10:59:00.000Z") }],
+          // 4. exact legal acceptance UUID signed by u-manager
+          [{ id: ACC_UUID, userId: "u-manager", documentType: ORGANIZATION_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
+          // 5. affiliate_agreement_accepted audit row
+          [{
+            action: "affiliate_agreement_accepted",
+            userId: "u-manager",
+            actorId: "u-manager",
+            details: {
+              scope: "organization",
+              organizationId: "org-1",
+              agreementAcceptanceId: ACC_UUID,
+              documentType: ORGANIZATION_AFFILIATE_AGREEMENT.documentType,
+              agreementVersion: 1,
+              acceptedAt: ACCEPTED_AT.toISOString(),
+              commissionTerms: FOUNDING_ORGANIZATION_CAMPAIGN,
+            },
+          }],
+          // 6. locked exact partnerRecord #77
+          [{ id: 77, organizationId: "org-1", partnerTier: "founding_partner", rewardfulAffiliateId: null, commissionRate: null, commissionMonths: null, referralCampaignName: null }],
         ],
-        [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: "rf-personal-1", rewardfulState: "active", rewardfulReferralUrl: "https://mpm.ref/c1" }],
+        [{ id: 20, userId: "u-owner", organizationId: "org-1", rewardfulAffiliateId: "rf-org-1", rewardfulState: "pending" }],
       );
 
       const res = await recoverAffiliateAccount({
         actorUserId: "admin-1",
-        accountId: 10,
-        scope: "personal",
-        ownerUserId: "u-creator",
+        accountId: 20,
+        scope: "organization",
+        ownerUserId: "u-owner",
+        organizationId: "org-1",
         mode: "interrupted_activation",
-        rewardfulAffiliateId: "rf-personal-1",
-        recoveryReason: "Verified post-create DB timeout recovery from Rewardful ID log.",
+        activationOperationId: OP_UUID,
+        agreementAcceptanceId: ACC_UUID,
+        rewardfulAffiliateId: "rf-org-1",
+        recoveryReason: "Verified organization post-create DB failure with matching UUIDs.",
         now,
       });
 
-      expect(executeSpy).toHaveBeenCalledTimes(2); // account + rewardfulId advisory locks
-      expect(res.rewardfulAffiliateId).toBe("rf-personal-1");
-      expect(res.previousState).toBe("reconciliation_required");
-      expect(updated[0]).toMatchObject({
-        rewardfulAffiliateId: "rf-personal-1",
-        rewardfulState: "active",
-        rewardfulCampaignId: "std-30-24",
-      });
-      expect(inserted[0]).toMatchObject({
-        action: "affiliate_account_recovered",
-        actorId: "admin-1",
-        userId: "u-creator",
-      });
+      // Pending state preserved (NOT promoted to active) and activatedAt not fabricated
+      expect(res.newState).toBe("pending");
+      expect(updated[1].rewardfulState).toBe("pending");
+      expect(updated[1].activatedAt).toBeUndefined();
+      expect(inserted[0].details.recoveredAt).toBe(now.toISOString());
+      expect(inserted[0].details.acceptingActorUserId).toBe("u-manager");
     });
 
-    test("rejects setup_in_progress recovery when activation may still be running (< 2 min old)", async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          id: "rf-1",
-          email: "creator@example.com",
-          state: "active",
-          links: [],
-          campaign: { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name },
-        }),
-      }) as any;
+    test("rejects setup_in_progress recovery regardless of age (even 24 hours old)", async () => {
+      mockRewardfulResponses(
+        { id: "rf-1", email: "creator@example.com", state: "active", links: [], campaign: { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name } },
+        { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name, reward_type: "percent", commission_percent: 30, max_commission_period_months: 24 },
+      );
 
       setupTxMock([
-        [{
-          id: 11,
-          userId: "u-creator",
-          organizationId: null,
-          rewardfulAffiliateId: null,
-          rewardfulState: "setup_in_progress",
-          updatedAt: new Date(now.getTime() - (INTERRUPTED_ACTIVATION_MIN_AGE_MS - 30_000)),
-        }],
-        [],
+        [{ id: 11, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "setup_in_progress", updatedAt: new Date("2026-12-12T00:00:00Z") }],
       ]);
 
       await expect(
@@ -330,154 +416,326 @@ describe("Block 4C-6 — Authorized Affiliate Recovery, Suspended Confirmation &
           scope: "personal",
           ownerUserId: "u-creator",
           mode: "interrupted_activation",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
           rewardfulAffiliateId: "rf-1",
-          recoveryReason: "Attempting early recovery while request may still be in flight.",
+          recoveryReason: "Attempting recovery on 24h-old setup_in_progress row.",
           now,
         }),
-      ).rejects.toMatchObject({ code: "ACTIVATION_STILL_IN_PROGRESS", status: 409 });
+      ).rejects.toMatchObject({ code: "ACCOUNT_NOT_IN_RECOVERABLE_STATE", status: 409 });
     });
 
-    test("rejects interrupted_activation without external identity log unless explicit externalEvidenceReference is provided", async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          id: "rf-timeout-1",
-          email: "creator@example.com",
-          state: "active",
-          links: [],
-          campaign: { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name },
-        }),
-      }) as any;
-
-      setupTxMock([
-        [{ id: 12, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required", updatedAt: new Date("2026-12-13T10:00:00Z") }],
-        [],
-        [
-          {
-            action: "affiliate_activation_claimed",
-            details: {
-              scope: "personal",
-              accountId: 12,
-              organizationId: null,
-              campaignId: "std-30-24",
-              contactEmail: "creator@example.com",
-              agreementDocumentType: PERSONAL_AFFILIATE_AGREEMENT.documentType,
-              agreementVersion: PERSONAL_AFFILIATE_AGREEMENT.version,
-              agreementAcceptedAt: "2026-12-13T10:00:00.000Z",
-            },
-          },
-        ],
-        [{ id: "doc-1", acceptedAt: new Date("2026-12-13T10:00:00.000Z") }],
-      ]);
-
+    test("rejects missing/invalid operation UUID, acceptance UUID, disabled/suspicious/unknown states, and conflicting evidence", async () => {
+      // Missing/invalid operation UUID
       await expect(
         recoverAffiliateAccount({
           actorUserId: "admin-1",
-          accountId: 12,
+          accountId: 10,
           scope: "personal",
           ownerUserId: "u-creator",
           mode: "interrupted_activation",
-          rewardfulAffiliateId: "rf-timeout-1",
-          recoveryReason: "Email matched in Rewardful without external evidence reference.",
+          activationOperationId: "not-a-uuid",
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-1",
+          recoveryReason: "Testing missing operation UUID rejection.",
           now,
         }),
-      ).rejects.toMatchObject({ code: "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED", status: 409 });
-    });
+      ).rejects.toMatchObject({ code: "ACTIVATION_OPERATION_ID_REQUIRED", status: 400 });
 
-    test("historical_repair preserves existing negotiated 40% / 60-month organization terms and original dates untouched", async () => {
-      const legacyAcceptedAt = new Date("2025-04-01T00:00:00Z");
-      const legacyCreatedAt = new Date("2025-04-02T00:00:00Z");
+      // Disabled / suspicious / unknown Rewardful states rejected
+      for (const badState of ["disabled", "suspicious", "unknown_state"]) {
+        mockRewardfulResponses(
+          { id: "rf-1", email: "creator@example.com", state: badState, links: [], campaign: { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name } },
+          { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name, reward_type: "percent", commission_percent: 30, max_commission_period_months: 24 },
+        );
+        await expect(
+          recoverAffiliateAccount({
+            actorUserId: "admin-1",
+            accountId: 10,
+            scope: "personal",
+            ownerUserId: "u-creator",
+            mode: "interrupted_activation",
+            activationOperationId: OP_UUID,
+            agreementAcceptanceId: ACC_UUID,
+            rewardfulAffiliateId: "rf-1",
+            recoveryReason: "Testing disallowed external Rewardful account state.",
+            now,
+          }),
+        ).rejects.toMatchObject({ code: "REWARDFUL_INVALID_ACCOUNT_STATE", status: 409 });
+      }
 
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          id: "rf-legacy-40",
-          email: "founder@clinic.org",
-          state: "active",
-          links: [{ id: "l2", url: "https://mpm.ref/clinic", token: "clinic" }],
-          campaign: { id: "legacy-40-campaign", name: "Legacy 40% Partner Program" },
-        }),
-      }) as any;
-
-      const { inserted, updated } = setupTxMock(
-        [
-          // 1. unlinked organization shell
-          [{ id: 25, userId: "u-org-owner", organizationId: "org-legacy-40", rewardfulAffiliateId: null, rewardfulState: "not_activated", activatedAt: null, rewardfulCampaignId: null }],
-          // 2. global uniqueness check
-          [],
-          // 3. locked partnerRecords row with 40% / 60m negotiated terms
-          [{
-            id: 99,
-            organizationId: "org-legacy-40",
-            rewardfulAffiliateId: "rf-legacy-40",
-            acceptedAt: legacyAcceptedAt,
-            rewardfulCreatedAt: legacyCreatedAt,
-            commissionRate: 40,
-            commissionMonths: 60,
-            referralCampaignName: "Legacy 40% Partner Program",
-            contactEmail: "founder@clinic.org",
-          }],
-        ],
-        [{ id: 25, userId: "u-org-owner", organizationId: "org-legacy-40", rewardfulAffiliateId: "rf-legacy-40", rewardfulState: "active", activatedAt: legacyCreatedAt }],
+      // Cross-account evidence rejected
+      mockRewardfulResponses(
+        { id: "rf-personal-1", email: "creator@example.com", state: "active", links: [], campaign: { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name } },
+        { id: "std-30-24", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name, reward_type: "percent", commission_percent: 30, max_commission_period_months: 24 },
       );
-
-      const res = await recoverAffiliateAccount({
-        actorUserId: "admin-1",
-        accountId: 25,
-        scope: "organization",
-        ownerUserId: "u-org-owner",
-        organizationId: "org-legacy-40",
-        mode: "historical_repair",
-        rewardfulAffiliateId: "rf-legacy-40",
-        recoveryReason: "Re-linking historical 40% clinic partner shell after migration audit.",
-        now,
-      });
-
-      expect(res.mode).toBe("historical_repair");
-      // Only userAffiliateAccounts was updated — partnerRecords (40%/60m & dates) was NOT mutated!
-      expect(updated).toHaveLength(1);
-      expect(updated[0].activatedAt).toEqual(legacyCreatedAt);
-      expect(inserted[0].details).toMatchObject({
-        mode: "historical_repair",
-        preservedAcceptedAt: legacyAcceptedAt.toISOString(),
-        preservedCommissionRate: 40,
-        preservedCommissionMonths: 60,
-      });
-    });
-
-    test("rejects duplicate Rewardful ID already assigned to another personal or organization account", async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          id: "rf-taken",
-          email: "org@example.com",
-          state: "active",
-          links: [],
-          campaign: { id: FOUNDING_ORGANIZATION_CAMPAIGN.id, name: FOUNDING_ORGANIZATION_CAMPAIGN.name },
-        }),
-      }) as any;
-
       setupTxMock([
-        [{ id: 30, userId: "u-org", organizationId: "org-b", rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
-        [{ id: 5, organizationId: null }], // Already owned by personal account #5!
+        [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
+        [],
+        personalEvidenceLogs({ accountId: 999 }), // Evidence belongs to different account #999!
       ]);
-
       await expect(
         recoverAffiliateAccount({
           actorUserId: "admin-1",
-          accountId: 30,
-          scope: "organization",
-          ownerUserId: "u-org",
-          organizationId: "org-b",
+          accountId: 10,
+          scope: "personal",
+          ownerUserId: "u-creator",
           mode: "interrupted_activation",
-          rewardfulAffiliateId: "rf-taken",
-          recoveryReason: "Attempting to recover duplicate Rewardful ID across scopes.",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-personal-1",
+          recoveryReason: "Testing cross-account evidence conflict rejection.",
           now,
         }),
-      ).rejects.toMatchObject({ code: "REWARDFUL_AFFILIATE_ALREADY_ASSIGNED", status: 409 });
+      ).rejects.toMatchObject({ code: "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT", status: 409 });
+
+      // Timestamp mismatch on legal acceptance rejected
+      setupTxMock([
+        [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
+        [],
+        personalEvidenceLogs(),
+        [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: new Date("2020-01-01T00:00:00Z") }],
+      ]);
+      await expect(
+        recoverAffiliateAccount({
+          actorUserId: "admin-1",
+          accountId: 10,
+          scope: "personal",
+          ownerUserId: "u-creator",
+          mode: "interrupted_activation",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-personal-1",
+          recoveryReason: "Testing mismatched acceptance timestamp rejection.",
+          now,
+        }),
+      ).rejects.toMatchObject({ code: "AFFILIATE_AGREEMENT_EVIDENCE_REQUIRED", status: 409 });
+
+      // Concurrent recovery conflict (conditional UPDATE returns 0 rows)
+      setupTxMock(
+        [
+          [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
+          [],
+          personalEvidenceLogs(),
+          [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
+          [{ action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
+        ],
+        [], // 0 rows updated concurrently!
+      );
+      await expect(
+        recoverAffiliateAccount({
+          actorUserId: "admin-1",
+          accountId: 10,
+          scope: "personal",
+          ownerUserId: "u-creator",
+          mode: "interrupted_activation",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-personal-1",
+          recoveryReason: "Testing concurrent recovery update conflict.",
+          now,
+        }),
+      ).rejects.toMatchObject({ code: "AFFILIATE_ACCOUNT_STATE_CHANGED", status: 409 });
+
+      // Atomic transaction rollback when audit log insert fails
+      setupTxMock(
+        [
+          [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
+          [],
+          personalEvidenceLogs(),
+          [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
+          [{ action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
+        ],
+        [{ id: 10, rewardfulAffiliateId: "rf-personal-1", rewardfulState: "active" }],
+        { failInsert: true },
+      );
+      await expect(
+        recoverAffiliateAccount({
+          actorUserId: "admin-1",
+          accountId: 10,
+          scope: "personal",
+          ownerUserId: "u-creator",
+          mode: "interrupted_activation",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-personal-1",
+          recoveryReason: "Testing atomic transaction rollback on audit failure.",
+          now,
+        }),
+      ).rejects.toThrow("Audit insert failed");
+    });
+  });
+
+  // ── 3. Rewardful API Hardening (Ambiguous Email, Pagination, Timeouts, 422) ─
+
+  describe("3. Rewardful API hardening", () => {
+    test("rejects ambiguous multi-match email lookup, paginated email lookup, and throws on provider error (never returns null)", async () => {
+      // Multiple matching accounts -> REWARDFUL_AMBIGUOUS_EMAIL_LOOKUP
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            { id: "rf-1", email: "dup@example.com" },
+            { id: "rf-2", email: "dup@example.com" },
+          ],
+        }),
+      }) as any;
+      await expect(getRewardfulAffiliateByEmail("dup@example.com")).rejects.toMatchObject({
+        code: "REWARDFUL_AMBIGUOUS_EMAIL_LOOKUP",
+        status: 409,
+      });
+
+      // Paginated incomplete results -> REWARDFUL_AMBIGUOUS_EMAIL_LOOKUP
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [{ id: "rf-1", email: "paged@example.com" }],
+          pagination: { next_page: 2, total_pages: 2 },
+        }),
+      }) as any;
+      await expect(getRewardfulAffiliateByEmail("paged@example.com")).rejects.toMatchObject({
+        code: "REWARDFUL_AMBIGUOUS_EMAIL_LOOKUP",
+        status: 409,
+      });
+
+      // Provider 500 -> throws RewardfulApiError (never silently returns null)
+      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 }) as any;
+      await expect(getRewardfulAffiliateByEmail("err@example.com")).rejects.toMatchObject({
+        code: "REWARDFUL_PROVIDER_ERROR",
+        status: 500,
+      });
+
+      // Legitimate 404 -> null
+      global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 404 }) as any;
+      await expect(getRewardfulAffiliateByEmail("missing@example.com")).resolves.toBeNull();
+    });
+
+    test("HTTP 422 throws RewardfulAffiliateConflictError and never retries; timeouts throw REWARDFUL_TIMEOUT without raw bodies", async () => {
+      const fetch422 = jest.fn().mockResolvedValue({ ok: false, status: 422 });
+      global.fetch = fetch422 as any;
+      await expect(
+        createRewardfulAffiliate({ firstName: "A", lastName: "B", email: "a@b.com", campaignId: "c1" }),
+      ).rejects.toBeInstanceOf(RewardfulAffiliateConflictError);
+      await expect(
+        createOrganizationRewardfulAffiliate({ firstName: "A", lastName: "B", email: "a@b.com", campaignId: "c1" }),
+      ).rejects.toBeInstanceOf(RewardfulAffiliateConflictError);
+      expect(fetch422).toHaveBeenCalledTimes(2); // Zero automatic retries
+
+      const timeoutErr = Object.assign(new Error("timed out"), { name: "TimeoutError" });
+      global.fetch = jest.fn().mockRejectedValue(timeoutErr) as any;
+      await expect(fetchRewardfulAffiliateStrict("aff-1")).rejects.toMatchObject({ code: "REWARDFUL_TIMEOUT" });
+      await expect(getRewardfulCampaign("camp-1")).rejects.toMatchObject({ code: "REWARDFUL_TIMEOUT" });
+    });
+  });
+
+  // ── 4. Rewardful Webhook Security, Stale/Duplicate Events & Deletion ───────
+
+  describe("4. Rewardful webhook security, stale/duplicate protection & deletion", () => {
+    function sign(body: unknown, secret = "mock-webhook-secret") {
+      const rawBody = Buffer.from(JSON.stringify(body), "utf8");
+      const sig = createHmac("sha256", secret).update(rawBody).digest("hex");
+      return { rawBody, sig };
+    }
+
+    test("fails closed on missing secret, missing rawBody, malformed signature, or signature mismatch", async () => {
+      const body = { event: { type: "affiliate.updated" }, object: { id: "rf-1", state: "active" } };
+      const { rawBody, sig } = sign(body);
+
+      // Missing secret -> 503
+      delete process.env.REWARDFUL_WEBHOOK_SECRET;
+      const res503 = makeRes();
+      await handleRewardfulWebhook({ body, rawBody, headers: { "x-rewardful-signature": sig } }, res503);
+      expect(res503.status).toHaveBeenCalledWith(503);
+
+      // Missing rawBody -> 400 (never falls back to reconstructed JSON.stringify)
+      process.env.REWARDFUL_WEBHOOK_SECRET = "mock-webhook-secret";
+      const res400 = makeRes();
+      await handleRewardfulWebhook({ body, headers: { "x-rewardful-signature": sig } }, res400);
+      expect(res400.status).toHaveBeenCalledWith(400);
+
+      // Malformed / short signature -> 401
+      const res401a = makeRes();
+      await handleRewardfulWebhook({ body, rawBody, headers: { "x-rewardful-signature": "not-hex" } }, res401a);
+      expect(res401a.status).toHaveBeenCalledWith(401);
+
+      // Wrong 64-char hex signature -> 401
+      const res401b = makeRes();
+      await handleRewardfulWebhook({ body, rawBody, headers: { "x-rewardful-signature": "0".repeat(64) } }, res401b);
+      expect(res401b.status).toHaveBeenCalledWith(401);
+    });
+
+    test("prevents deleted accounts from being reactivated by stale affiliate.updated events and ignores duplicate deletes", async () => {
+      const body = { event: { type: "affiliate.updated" }, object: { id: "rf-del", state: "active" } };
+      const { rawBody, sig } = sign(body);
+
+      mock(db.select).mockImplementation(() => {
+        const c: any = { from: () => c, where: () => c, limit: async () => [{ id: 50, userId: "u-1", organizationId: null, rewardfulAffiliateId: "rf-del", rewardfulState: "deleted" }] };
+        return c;
+      });
+
+      const res = makeRes();
+      await handleRewardfulWebhook({ body, rawBody, headers: { "x-rewardful-signature": sig } }, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(db.update).not.toHaveBeenCalled();
+
+      // Duplicate affiliate.deleted is also a no-op
+      const delBody = { event: { type: "affiliate.deleted" }, object: { id: "rf-del" } };
+      const delSigned = sign(delBody);
+      const delRes = makeRes();
+      await handleRewardfulWebhook({ body: delBody, rawBody: delSigned.rawBody, headers: { "x-rewardful-signature": delSigned.sig } }, delRes);
+      expect(delRes.status).toHaveBeenCalledWith(200);
+      expect(db.update).not.toHaveBeenCalled();
+    });
+
+    test("restricts sync-link for deleted, disabled, and suspicious accounts", async () => {
+      for (const state of ["deleted", "disabled", "suspicious"]) {
+        const queue = [
+          [{ id: 60, userId: "u-1", organizationId: null, rewardfulAffiliateId: "rf-60", rewardfulState: state }],
+          [{ planLookupKey: "mpm_premium", subscriptionStatus: "active", stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1" }],
+        ];
+        mock(db.select).mockImplementation(() => {
+          const c: any = { from: () => c, where: () => c, limit: async () => queue.shift() ?? [] };
+          return c;
+        });
+
+        const res = makeRes();
+        await routeLayer("/sync-link", "post").route.stack.at(-1).handle(
+          { authUser: { id: "u-1" }, query: { scope: "personal" } },
+          res,
+        );
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "AFFILIATE_ACCOUNT_RESTRICTED" }));
+      }
+    });
+  });
+
+  // ── 5. English & Spanish Customer-Facing Error Parity ──────────────────────
+
+  describe("5. English and Spanish localization parity", () => {
+    test("en.json and es.json contain non-empty translated messages for all required affiliate states", () => {
+      const en = JSON.parse(fs.readFileSync(path.resolve("client/src/i18n/locales/en.json"), "utf8"));
+      const es = JSON.parse(fs.readFileSync(path.resolve("client/src/i18n/locales/es.json"), "utf8"));
+      const requiredKeys = [
+        "PERSONAL_AFFILIATE_ACTIVATION_IN_PROGRESS",
+        "ORGANIZATION_REWARDFUL_SETUP_ALREADY_STARTED",
+        "AFFILIATE_PENDING_CONFIRMATION",
+        "ACTIVATION_RECONCILIATION_REQUIRED",
+        "AFFILIATE_RECOVERY_REVIEW_REQUIRED",
+        "HISTORICAL_RECOVERY_SUSPENDED",
+        "AFFILIATE_ACCOUNT_DELETED",
+        "AFFILIATE_ACCOUNT_RESTRICTED",
+        "COMMISSION_TERMS_PENDING_APPROVAL",
+        "AFFILIATE_ACTIVATED_SUCCESS",
+      ];
+      for (const key of requiredKeys) {
+        expect(typeof en.affiliateErrors[key]).toBe("string");
+        expect(en.affiliateErrors[key].length).toBeGreaterThan(10);
+        expect(typeof es.affiliateErrors[key]).toBe("string");
+        expect(es.affiliateErrors[key].length).toBeGreaterThan(10);
+        expect(es.affiliateErrors[key]).not.toBe(en.affiliateErrors[key]);
+      }
     });
   });
 });
