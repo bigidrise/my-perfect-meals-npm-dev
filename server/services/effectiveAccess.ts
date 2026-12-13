@@ -133,6 +133,8 @@ export async function computeEffectiveAccess(
       businessName: businesses.name,
       businessOwnerUserId: businesses.ownerUserId,
       plan: businesses.plan,
+      commercialAccessMode: businesses.commercialAccessMode,
+      stripeSubscriptionId: businesses.stripeSubscriptionId,
       membershipRole: businessMembers.role,
     })
     .from(businessMembers)
@@ -153,10 +155,19 @@ export async function computeEffectiveAccess(
 
   if (membership) {
     // The ordinary flat-fee organization product is not a pooled professional
-    // plan. A membership preserves organization/history context, but paid
-    // access must come from the member's own entitlement (or the one-time
-    // introductory trial granted when their invite is accepted).
-    if (membership.plan === "clinical_business_monthly") {
+    // plan for invited members: membership preserves organization/history
+    // context, while invited staff use their own entitlement (or one-time
+    // 30-day introductory trial). An active PAID flat-fee Organization's owner
+    // (verified Stripe subscription, not an unpaid onboarding pilot) receives
+    // full Clinical app access and ProCare Studio under that single $44.99 plan
+    // so they never double-pay.
+    const isPaidFlatOrganizationOwner =
+      membership.plan === "clinical_business_monthly" &&
+      membership.businessOwnerUserId === user.id &&
+      membership.commercialAccessMode !== "onboarding_pilot" &&
+      Boolean(membership.stripeSubscriptionId?.trim());
+
+    if (membership.plan === "clinical_business_monthly" && !isPaidFlatOrganizationOwner) {
       const effectiveLookupKey =
         user.personalPlanLookupKey ?? user.planLookupKey ?? null;
       const trialEnd = user.trialEndsAt

@@ -1077,6 +1077,8 @@ export default function PricingPage() {
                 {/* Features */}
                 <div className="space-y-2.5">
                   {[
+                    "Includes full Clinical app access & ProCare Studio for the organization owner",
+                    "50/50 Founding Partner Referral Program unlocked on paid activation",
                     "Organization tools for client and team management",
                     "Clinical Lab Results Integration",
                     "Care Team Access (physician & trainer)",
