@@ -15,11 +15,11 @@ INGREDIENT MEASUREMENT RULES (NON-NEGOTIABLE):
 Every ingredient MUST use a precise, measurable quantity. No guessing allowed.
 
 SOLID FOODS — use oz or g:
-  - Proteins (chicken, beef, fish, turkey, pork): ALWAYS oz — e.g. "6 oz chicken breast"
-  - Potatoes / yams / sweet potatoes: ALWAYS oz — e.g. "5 oz sweet potato" (NEVER "1 potato")
-  - Rice / grains / pasta: specify cooked weight — e.g. "4 oz cooked jasmine rice"
-  - Dense vegetables (broccoli, asparagus, green beans): oz or cup — e.g. "4 oz broccoli florets"
-  - Leafy greens: cup — e.g. "2 cup spinach"
+  - Proteins (chicken, beef, fish, turkey, pork): use oz or g according to the selected measurement system.
+  - Potatoes / yams / sweet potatoes: use oz or g according to the selected measurement system (NEVER "1 potato").
+  - Rice / grains / pasta: specify the actual dry or cooked measurement basis — e.g. "4 oz cooked jasmine rice" or "2 oz dry pasta". Keep preparation instructions consistent with that basis.
+  - Dense vegetables (broccoli, asparagus, green beans): use weight or an appropriate volume permitted by the selected measurement system.
+  - Leafy greens: use grams for metric or an appropriate imperial measurement.
 
 EGGS — counts include size; measured liquid whites do not need a size:
   - CORRECT: name="large eggs", quantity="3", unit="each"
@@ -28,9 +28,9 @@ EGGS — counts include size; measured liquid whites do not need a size:
   - WRONG: "2 eggs" (no size = INVALID)
   - 1 large egg ≈ 50g for reference
 
-LIQUIDS — use tbsp, tsp, fl oz, or cup:
+LIQUIDS — use units permitted by the selected measurement system:
   - Oils, sauces, condiments: tbsp or tsp — e.g. "1 tbsp olive oil"
-  - Milk, broth, beverages: cup or fl oz — e.g. "8 fl oz almond milk"
+  - Milk, broth, beverages: use ml or L for metric; cup or fl oz for imperial.
 
 FORBIDDEN UNITS — never use:
   - "each" (EXCEPTION: counted fresh eggs, whites or yolks with source size)
@@ -39,7 +39,7 @@ FORBIDDEN UNITS — never use:
   - "handful"
 
 Every ingredient line must be: [number] [unit] [food name]
-Examples of CORRECT output:
+Imperial examples below illustrate precision only. For metric users, generate equivalent metric-format measurements using the selected measurement rules:
   6 oz chicken breast
   3 large eggs
   5 oz sweet potato

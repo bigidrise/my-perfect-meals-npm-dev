@@ -82,7 +82,7 @@ function snackResponse(name: string, description: string) {
     description,
     ingredients: [
       { name: "strawberries", quantity: "1/2", unit: "cup" },
-      { name: "cream cheese", quantity: "4", unit: "oz" },
+      { name: "cream cheese", notes: "full-fat", quantity: "4", unit: "oz" },
       { name: "maple syrup", quantity: "1", unit: "tbsp" },
     ],
     instructions: "1. Mix the filling. 2. Chill until set. 3. Serve.",
@@ -101,7 +101,7 @@ function diabeticSnackResponse() {
     name: "Greek Yogurt Berry Cup",
     description: "Plain Greek yogurt topped with blueberries and chia seeds.",
     ingredients: [
-      { name: "plain Greek yogurt", quantity: "3/4", unit: "cup" },
+      { name: "plain Greek yogurt", notes: "2% milkfat", quantity: "3/4", unit: "cup" },
       { name: "blueberries", quantity: "1/4", unit: "cup" },
       { name: "chia seeds", quantity: "1", unit: "tbsp" },
     ],
@@ -125,7 +125,7 @@ function chefResponse(
     name,
     description: "A prepared chicken and broccoli bowl.",
     ingredients: [
-      { name: "chicken breast", quantity: "5", unit: "oz" },
+      { name: "chicken breast", notes: "raw boneless skinless", quantity: "5", unit: "oz" },
       { name: "broccoli", quantity: "1", unit: "cup" },
     ],
     instructions: ["Cook the chicken thoroughly.", "Steam the broccoli and serve."],
@@ -139,7 +139,7 @@ function beverageResponse() {
     name: "Berry Protein Shake",
     description: "A creamy protein shake with blueberries.",
     ingredients: [
-      { name: "unsweetened Greek yogurt", amount: "3/4", unit: "cup" },
+      { name: "unsweetened Greek yogurt", notes: "nonfat", amount: "3/4", unit: "cup" },
       { name: "whey protein powder", amount: "1", unit: "scoop" },
       { name: "blueberries", amount: "1/4", unit: "cup" },
     ],

@@ -57,6 +57,7 @@ jest.mock("../services/protocolEnvelope", () => {
 
 import { generateFridgeRescueUnified } from "../services/unifiedMealPipeline";
 import { buildGuestEnvelope } from "../services/protocolEnvelope";
+import { INGREDIENT_SPEC_VERSION } from "../../shared/ingredientSpecificationStandard";
 
 const dbModule = jest.requireMock("../db");
 dbModule.db.select = () => ({
@@ -76,7 +77,13 @@ function fallbackTemplate(ingredientNames: string[]) {
     id: "fb-1",
     name: "Pantry Bowl",
     description: "A simple pantry bowl.",
-    ingredients: ingredientNames.map(name => ({ name, quantity: "4", unit: "oz" })),
+    ingredients: ingredientNames.map(name => ({
+      name: name === "chicken breast"
+        ? "raw boneless skinless chicken breast"
+        : name === "rice" ? "cooked rice" : name,
+      quantity: "4",
+      unit: "oz",
+    })),
     instructions: "Combine and serve.",
     calories: 400, protein: 25, carbs: 30, fat: 12,
     starchyCarbs: 30, fibrousCarbs: 0,
@@ -233,7 +240,7 @@ describe("Fridge Rescue fresh generation integrity", () => {
   const validMeal = {
     ...fallbackTemplate(["chicken breast", "broccoli"]),
     ingredients: [
-      { name: "chicken breast", quantity: "170", unit: "g" },
+      { name: "raw boneless skinless chicken breast", quantity: "170", unit: "g" },
       { name: "broccoli", quantity: "0.125", unit: "cup" },
     ],
     carbs: 6,
@@ -398,7 +405,7 @@ describe("Fridge Rescue language isolation", () => {
     await run(preference, device);
 
     expect(cache.getCachedMeals).toHaveBeenCalledWith(
-      expect.stringContaining(`|v:fridge-integrity-v2-${expected}`),
+      expect.stringContaining(`|v:fridge-integrity-v2-spec${INGREDIENT_SPEC_VERSION}-${expected}`),
     );
   });
 

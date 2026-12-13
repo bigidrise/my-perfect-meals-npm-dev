@@ -322,7 +322,7 @@ const VARIABLE_FAT_DAIRY = /\b(?:milk|yogurt|yoghurt|cottage cheese|cream cheese
 
 const NON_DAIRY = /\b(?:almond|soy|soya|oat|coconut|cashew|plant-based|almendra|avena|coco|vegetal|anacardo)\b/;
 
-const DAIRY_FAT_SPEC = /\b(?:whole milk|whole fat|full[- ]fat|reduced[- ]fat|low[- ]fat|nonfat|fat[- ]free|skim|part[- ]skim|entera|descremad[oa]|semidescremad[oa]|baj[oa] en grasa|sin grasa)\b|(?:\b\d+(?:[.,]\d+)?\s*%)/;
+const DAIRY_FAT_SPEC = /\b(?:whole milk|whole fat|full[- ]fat|reduced[- ]fat|low[- ]fat|nonfat|fat[- ]free|skim|part[- ]skim|enter[oa]|descremad[oa]|semidescremad[oa]|baj[oa] en grasa|sin grasa)\b|(?:\b\d+(?:[.,]\d+)?\s*%)/;
 
 const STAPLE = /\b(?:rice|pasta|noodles|lasagna|lasagne|spaghetti|macaroni|quinoa|barley|bulgur|couscous|lentils?|chickpeas?|beans?|arroz|fideos|lasana|espaguetis?|cebada|lentejas?|garbanzos?|frijoles?|alubias?|judias?)\b/;
 

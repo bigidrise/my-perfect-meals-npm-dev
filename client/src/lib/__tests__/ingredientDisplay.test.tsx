@@ -144,3 +144,72 @@ test("Spanish ingredient quantities use decimal commas without changing values",
 test("an empty quantity falls back to a valid structured amount", () => {
   expect(ingredientLine({ quantity: "", amount: "250", unit: "ml", name: "water" }, "metric", "en")).toBe("250 mL water");
 });
+
+describe("Ingredient specification presentation", () => {
+  it("displays nutritional specifications and preparation separately", () => {
+    expect(ingredientLine({
+      name: "ground beef",
+      quantity: 6,
+      unit: "oz",
+      notes: "raw, 93% lean / 7% fat",
+      preparationNote: "drain after cooking",
+    }, "imperial", "en")).toBe(
+      "6 oz ground beef (raw, 93% lean / 7% fat; drain after cooking)"
+    );
+  });
+
+  it("preserves Spanish ingredient specifications", () => {
+    expect(ingredientLine({
+      name: "carne molida de res",
+      quantity: 180,
+      unit: "g",
+      notes: "cruda, 93% magra / 7% grasa",
+    }, "metric", "es")).toBe(
+      "180 g de carne molida de res (cruda, 93% magra / 7% grasa)"
+    );
+  });
+
+  it("does not repeat specifications already in the ingredient name", () => {
+    expect(ingredientLine({
+      name: "full-fat cream cheese",
+      quantity: 2,
+      unit: "oz",
+      notes: "full-fat",
+    }, "imperial", "en")).toBe("2 oz full-fat cream cheese");
+  });
+
+  it("does not duplicate identical specification and preparation notes", () => {
+    expect(ingredientLine({
+      name: "chicken breast",
+      quantity: 6,
+      unit: "oz",
+      notes: "boneless, skinless",
+      preparationNote: "Boneless, skinless",
+    }, "imperial", "en")).toBe(
+      "6 oz chicken breast (boneless, skinless)"
+    );
+  });
+
+  it("ignores empty metadata without changing ingredient presentation", () => {
+    expect(ingredientLine({
+      name: "rice",
+      quantity: 1,
+      unit: "cup",
+      notes: " ",
+      preparationNote: "",
+    }, "imperial", "en")).toBe("1 cup rice");
+  });
+
+  it("preserves metadata without mutating the original ingredient", () => {
+    const ingredient = Object.freeze({
+      name: "ground beef",
+      quantity: 180,
+      unit: "g",
+      notes: "raw, 93% lean",
+    });
+    const original = JSON.stringify(ingredient);
+    ingredientLine(ingredient, "imperial", "en");
+    ingredientLine(ingredient, "metric", "es");
+    expect(JSON.stringify(ingredient)).toBe(original);
+  });
+});

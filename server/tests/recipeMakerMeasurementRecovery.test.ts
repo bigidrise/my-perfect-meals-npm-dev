@@ -35,7 +35,7 @@ function options(family: string, invalid: boolean) {
       { name: "all-purpose flour", quantity: invalid ? "2" : "0.25", unit: "cup" },
       { name: "sugar", quantity: invalid ? "1" : "1", unit: invalid ? "cup" : "tsp" },
       { name: invalid ? "eggs" : "large eggs", quantity: "0.25", unit: "each" },
-      { name: "cream cheese", quantity: "0.25", unit: "oz" },
+      { name: "cream cheese", quantity: "0.25", unit: "oz", notes: "full-fat" },
       { name: "cinnamon", quantity: "0.25", unit: "tsp" },
     ],
     instructions: family === "taco"
@@ -107,4 +107,147 @@ describe("Recipe Maker measured single-serving generation contract", () => {
     expect(meals).toHaveLength(2);
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("Generated recipe ingredient specification enforcement", () => {
+  function incompleteOptions() {
+    return options("muffin", false).map(recipe => ({
+      ...recipe,
+      ingredients: recipe.ingredients.map(ingredient =>
+        ingredient.name === "cream cheese"
+          ? { ...ingredient, notes: "" }
+          : ingredient
+      ),
+    }));
+  }
+
+  it("repairs missing dairy specifications within the existing retry budget", async () => {
+    const incomplete = incompleteOptions();
+    expect(incomplete.every(recipe =>
+      validateGeneratedIngredientMeasurements(recipe.ingredients)
+    )).toBe(true);
+
+    mockCreate
+      .mockResolvedValueOnce(response(incomplete))
+      .mockResolvedValueOnce(response(options("muffin", false)));
+
+    const meals = await generateCravingMealOptions(
+      "Cinnamon swirl muffins",
+      "breakfast", undefined, [], undefined, false, "meal",
+    );
+
+    expect(meals).toHaveLength(3);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+
+    for (const meal of meals) {
+      const cheese = meal.ingredients.find(ingredient =>
+        ingredient.name.toLowerCase().includes("cream cheese")
+      );
+      expect(cheese?.notes).toBe("full-fat");
+    }
+  });
+
+  it("rejects persistently incomplete specifications after bounded retries", async () => {
+    mockCreate.mockResolvedValue(response(incompleteOptions()));
+
+    const meals = await generateCravingMealOptions(
+      "Cinnamon swirl muffins",
+      "breakfast", undefined, [], undefined, false, "meal",
+    );
+
+    expect(meals).toEqual([]);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it("retains independently valid recipes without releasing incomplete candidates", async () => {
+    const good = options("muffin", false)[0];
+    mockCreate.mockResolvedValue(response([
+      good,
+      ...incompleteOptions().slice(1),
+    ]));
+
+    const meals = await generateCravingMealOptions(
+      "Cinnamon swirl muffins",
+      "breakfast", undefined, [], undefined, false, "meal",
+    );
+
+    expect(meals).toHaveLength(1);
+    expect(meals[0].name).toBe(good.name);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Emergency fallback ingredient specification enforcement", () => {
+  it.each(["en", "es"] as const)(
+    "rejects incomplete ingredient specifications in %s",
+    async language => {
+      const { generateSingleCompliantFallback } = await import(
+        "../services/unifiedMealPipeline"
+      );
+
+      const recipe = options("muffin", false)[0];
+      const incomplete = {
+        ...recipe,
+        ingredients: recipe.ingredients.map(ingredient =>
+          ingredient.name === "cream cheese"
+            ? { ...ingredient, notes: "" }
+            : ingredient
+        ),
+      };
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: JSON.stringify(incomplete) } }],
+      });
+
+      const meal = await generateSingleCompliantFallback(
+        "Cinnamon swirl muffins",
+        "breakfast",
+        [],
+        { preferredLanguage: language },
+      );
+
+      expect(meal).toBeNull();
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each(["en", "es"] as const)(
+    "accepts complete ingredient specifications in %s",
+    async language => {
+      const { generateSingleCompliantFallback } = await import(
+        "../services/unifiedMealPipeline"
+      );
+
+      const recipe = options("muffin", false)[0];
+      const specification = language === "es"
+        ? "entero"
+        : "full-fat";
+
+      const complete = {
+        ...recipe,
+        ingredients: recipe.ingredients.map(ingredient =>
+          ingredient.name === "cream cheese"
+            ? { ...ingredient, notes: specification }
+            : ingredient
+        ),
+      };
+
+      mockCreate.mockResolvedValue({
+        choices: [{ message: { content: JSON.stringify(complete) } }],
+      });
+
+      const meal = await generateSingleCompliantFallback(
+        "Cinnamon swirl muffins",
+        "breakfast",
+        [],
+        { preferredLanguage: language },
+      );
+
+      expect(meal).not.toBeNull();
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      expect(meal?.ingredients.find(ingredient =>
+        ingredient.name.toLowerCase().includes("cream cheese")
+      )?.notes).toBe(specification);
+    }
+  );
 });

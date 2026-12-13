@@ -6,6 +6,7 @@ export interface VerifiedIngredient {
   name: string;
   quantity: number;
   unit: string;
+  preparationNote?: string;
 }
 
 function canonicalUnit(value: string): string {
@@ -125,7 +126,13 @@ export function verifyGeneratedIngredient(input: unknown): VerifiedIngredient | 
 
   if (!units.length || units.some(unit => unit !== units[0])) return null;
 
-  const ingredient = { name, quantity, unit: units[0] };
+  const preparationNote = typeof row.preparationNote === "string"
+    ? row.preparationNote.trim()
+    : "";
+  const ingredient: VerifiedIngredient = {
+    name, quantity, unit: units[0],
+    ...(preparationNote ? { preparationNote } : {}),
+  };
 
   return validateGeneratedIngredientMeasurements([ingredient])
     ? ingredient

@@ -393,11 +393,7 @@ export default function MealCardFull({
                 <span className="w-2 h-2 bg-slate-400 rounded-full shrink-0 mt-2"></span>
                 <span>
                   <IngredientDisplay ingredient={ingredient} legacyText={formatIngredientWithGrams(ingredient.amount, ingredient.unit, ingredient.item, measurementSystem)} />
-                  {ingredient.notes && (
-                    <span className="text-slate-500 dark:text-slate-400">
-                      {" "}— {ingredient.notes}
-                    </span>
-                  )}
+
                 </span>
               </li>
             ))}

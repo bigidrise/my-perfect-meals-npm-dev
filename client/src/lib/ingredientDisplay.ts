@@ -4,6 +4,7 @@ import { formatQuantity } from "./formatQuantity";
 export type DisplayIngredient = string | {
   name?: string; item?: string; quantity?: string | number;
   amount?: string | number; unit?: string; displayText?: string;
+  notes?: string; preparationNote?: string;
 };
 
 const units: Record<string, [string, string]> = {
@@ -100,7 +101,30 @@ function practicalIngredientSystem(name: string, unit: string | undefined, syste
   return system;
 }
 
-export function ingredientLine(ingredient: DisplayIngredient, system: MeasurementSystem, language: string): string {
+export function ingredientLine(
+  ingredient: DisplayIngredient,
+  system: MeasurementSystem,
+  language: string,
+): string {
+  const base = ingredientBaseLine(ingredient, system, language);
+  if (typeof ingredient === "string") return base;
+
+  const normalize = (value: string) =>
+    value.trim().toLowerCase().replace(/\s+/g, " ");
+
+  const details: string[] = [];
+  for (const value of [ingredient.notes, ingredient.preparationNote]) {
+    if (typeof value !== "string" || !value.trim()) continue;
+    const detail = value.trim();
+    if (normalize(base).includes(normalize(detail))) continue;
+    if (details.some(existing => normalize(existing) === normalize(detail))) continue;
+    details.push(detail);
+  }
+
+  return details.length ? `${base} (${details.join("; ")})` : base;
+}
+
+function ingredientBaseLine(ingredient: DisplayIngredient, system: MeasurementSystem, language: string): string {
   if (typeof ingredient === "string") {
     const match = ingredient.match(ingredientPattern);
     if (!match) return ingredient;

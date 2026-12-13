@@ -272,7 +272,7 @@ const MealCardDynamic: React.FC<MealCardDynamicProps> = ({
           {meal.ingredients && meal.ingredients.slice(0, showFullIngredients ? meal.ingredients.length : 5).map((ingredient, index) => (
             <li key={index} className="text-sm text-slate-700 dark:text-slate-300">
               <IngredientDisplay ingredient={ingredient} legacyText={formatIngredientWithGrams(ingredient.amount, ingredient.unit, ingredient.item, measurementSystem)} />
-              {ingredient.notes && <span className="text-slate-500"> — {ingredient.notes}</span>}
+
             </li>
           ))}
         </ul>

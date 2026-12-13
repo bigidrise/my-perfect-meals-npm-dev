@@ -1,3 +1,7 @@
+import {
+  buildIngredientSpecificationPromptBlock,
+  type IngredientSpecContext,
+} from "../../shared/ingredientSpecificationStandard";
 import { assertPregnancyRecommendationsAvailable } from "@shared/pregnancyAvailability";
 import { resolveMeasurementSystem } from "@shared/units";
 import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
@@ -807,6 +811,7 @@ export interface ProtocolPromptBlock {
     wholeFoodStandard: string;
     avoidances: string;
     procedural: string;
+    ingredientSpecification: string;
     preferences: string;
   };
 
@@ -1975,6 +1980,8 @@ export function enforceBeforeGenerate(
   context?: {
     userInput?: string;
     generatorName?: string;
+    /** Explicit food provenance for ingredient specification. */
+    ingredientSpecification?: Omit<IngredientSpecContext, "language">;
     /** Actor user ID — when provided, triggers a PROMPT_PHI_AUDIT log entry for any T1/T2 fields present */
     actorId?: string;
     /** Organization ID for the audit log entry */
@@ -1991,6 +1998,7 @@ export function enforceBeforeGenerate(
     wholeFoodStandard: "",
     avoidances: "",
     procedural: "",
+    ingredientSpecification: "",
     preferences: "",
   };
   const wholeFoodContext = deriveWholeFoodPolicyContext(envelope, generatorName);
@@ -2422,6 +2430,19 @@ SELF-CHECK before responding: Verify the meal reflects at least 3 of these authe
   // This means meals, coaching, recipes, and explanations arrive in Spanish,
   // French, Chinese, etc. — no Translate button needed for normal use.
   const responseLanguage = resolveRequestLanguagePreference(envelope.preferredLanguage);
+
+  if (context?.ingredientSpecification) {
+    const specificationPrompt = buildIngredientSpecificationPromptBlock({
+      ...context.ingredientSpecification,
+      language: responseLanguage === "es" ? "es" : "en",
+    });
+
+    if (specificationPrompt) {
+      layers.ingredientSpecification = specificationPrompt;
+      combined += "\n\n" + sanitizeIdentifiers(specificationPrompt);
+    }
+  }
+
   if (responseLanguage !== "en") {
     const base = responseLanguage;
     const LANGUAGE_NAMES: Record<string, string> = {

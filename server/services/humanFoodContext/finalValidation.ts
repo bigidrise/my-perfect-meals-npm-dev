@@ -1,3 +1,5 @@
+import { validateIngredientSpecifications } from "../../../shared/ingredientSpecificationStandard";
+import { resolveRequestLanguagePreference } from "../../utils/languageInstruction";
 import { currentGLP1AuthorityEnabled } from "../glp1/currentMealAuthority";
 import { optionalAntiInflammatoryViolations } from "../healthProtocols/antiInflammatorySupportValidation";
 import type { HumanFoodContext, HumanFoodMacroGoalOptions } from "../../../shared/humanFoodContext";
@@ -34,6 +36,9 @@ import {
 } from "./requestExecutionState";
 
 export interface HumanFoodFinalValidationOptions extends HumanFoodMacroGoalOptions {
+  /** Internal integration option for generated recipes. */
+  enforceIngredientSpecifications?: boolean;
+  preferredLanguage?: string | null;
   requestedDish?: string;
   requestedCategory?: string;
   dishDirective?: DishAdaptationDirective | null;
@@ -240,6 +245,45 @@ export function validateHumanFoodCandidate(
   const findings: HumanFoodValidationFinding[] = [];
   const text = candidateText(candidate);
   const evidence = candidate.evidence ?? {};
+
+  if (
+    options.enforceIngredientSpecifications &&
+    evidence.sourceType === "generated_recipe"
+  ) {
+    const language =
+      resolveRequestLanguagePreference(options.preferredLanguage) === "es"
+        ? "es" : "en";
+
+    const ingredients = (candidate.ingredients ?? []).map((item) =>
+      typeof item === "string"
+        ? { name: item }
+        : {
+            name: item.name?.trim() || item.item || "",
+            quantity: item.quantity,
+            amount: item.amount,
+            unit: item.unit,
+            notes: item.notes,
+            preparationNote: item.preparationNote,
+          }
+    );
+
+    for (const finding of validateIngredientSpecifications(ingredients, {
+      sourceType: "generated_recipe",
+      pediatric: context.creator === "my_perfect_beginning",
+      language,
+    })) {
+      add(findings, {
+        dimension: "nutrition",
+        outcome: "repairable",
+        code: `ingredient_specification:${finding.code}`,
+        message: finding.repairHint,
+        assurance: "deterministic",
+        matchedTerms: [finding.ingredientName],
+        repairHint: finding.repairHint,
+      });
+    }
+  }
+
 
   if (!candidate.ingredients?.length) {
     add(findings, {

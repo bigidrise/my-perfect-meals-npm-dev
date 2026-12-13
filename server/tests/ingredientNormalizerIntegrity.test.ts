@@ -103,3 +103,83 @@ describe("Explicit egg count preservation", () => {
     expect(normalized.unit).toBe(expectedUnit);
   });
 });
+
+describe("Ingredient specification metadata integrity", () => {
+  test("preserves specifications separately from cooking instructions", () => {
+    const result = normalizeIngredient({
+      name: "ground beef",
+      quantity: "12",
+      unit: "oz",
+      notes: "raw 93/7",
+      preparationNote: "Cook until fully cooked",
+    });
+
+    expect(result.name).toBe("ground beef");
+    expect(result.amount).toBe("12");
+    expect(result.unit).toBe("oz");
+    expect(result.notes).toBe("raw 93/7");
+    expect(result.preparationNote).toBe("Cook until fully cooked");
+  });
+
+  test("preserves poultry identity specifications", () => {
+    const result = normalizeIngredient({
+      name: "chicken breast",
+      amount: "5",
+      unit: "oz",
+      notes: "raw boneless skinless",
+      preparationNote: "Grill thoroughly",
+    });
+
+    expect(result.notes).toBe("raw boneless skinless");
+    expect(result.preparationNote).toBe("Grill thoroughly");
+  });
+
+  test("preserves Spanish ingredient specifications", () => {
+    const result = normalizeIngredient({
+      name: "carne molida de res",
+      amount: "300",
+      unit: "g",
+      notes: "cruda 90/10",
+      preparationNote: "Cocinar completamente",
+    });
+
+    expect(result.notes).toBe("cruda 90/10");
+    expect(result.preparationNote).toBe("Cocinar completamente");
+  });
+
+  test("preserves metadata through repeated normalization", () => {
+    const first = normalizeIngredient({
+      name: "ground beef",
+      amount: "12",
+      unit: "oz",
+      notes: "raw 80/20",
+      preparationNote: "Brown in skillet",
+    });
+
+    expect(normalizeIngredient(first)).toEqual(first);
+  });
+
+  test("does not manufacture missing metadata", () => {
+    const result = normalizeIngredient({
+      name: "ground beef",
+      amount: "12",
+      unit: "oz",
+    });
+
+    expect(result.notes).toBeUndefined();
+    expect(result.preparationNote).toBeUndefined();
+  });
+
+  test("omits blank metadata", () => {
+    const result = normalizeIngredient({
+      name: "ground beef",
+      amount: "12",
+      unit: "oz",
+      notes: " ",
+      preparationNote: " ",
+    });
+
+    expect(result.notes).toBeUndefined();
+    expect(result.preparationNote).toBeUndefined();
+  });
+});

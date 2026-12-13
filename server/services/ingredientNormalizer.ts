@@ -304,8 +304,12 @@ export function normalizeIngredient(raw: any): Ingredient {
   const rawName = String(raw.name || raw.item || '').trim();
   const rawAmount = raw.amount ?? raw.quantity ?? 1;
   const rawUnit = String(raw.unit || 'oz').trim();
-  const prep = raw.preparationNote || raw.notes || undefined;
-  
+  // Keep ingredient specifications distinct from cooking instructions.
+  const notes = typeof raw.notes === 'string' ? raw.notes.trim() : '';
+  const prep = typeof raw.preparationNote === 'string'
+    ? raw.preparationNote.trim()
+    : '';
+
   const numericAmount = parseAmount(rawAmount);
   const converted = convertUnit(numericAmount, rawUnit, rawName);
   const normalizedName = normalizeName(rawName, rawUnit);
@@ -316,6 +320,10 @@ export function normalizeIngredient(raw: any): Ingredient {
     unit: converted.unit,
   };
   
+  if (notes) {
+    result.notes = notes;
+  }
+
   if (prep && typeof prep === 'string' && prep.trim()) {
     result.preparationNote = prep.trim();
   }

@@ -40,7 +40,7 @@ function makeOpts(names: string[]) {
     cookingTime: "25 minutes",
     difficulty: "Easy",
     ingredients: [
-      { name: "chicken breast", quantity: "6 oz", unit: "" },
+      { name: /thighs/i.test(name) ? "chicken thighs" : "chicken breast", notes: "raw boneless skinless", quantity: "6", unit: "oz" },
       { name: "garlic",         quantity: "2",    unit: "cloves" },
     ],
     instructions: "Cook and serve.",
@@ -637,11 +637,11 @@ describe("Craving category generation, selection and refill — mocked Chef, act
     });
   }
   it("Keto + Indian + Burgers & Sandwiches returns actual distinct burgers/sandwiches, not stir-fries", async () => {
-    const wrong = meal("Indian keto burger", ["Stir-fry chicken and vegetables in a wok."], ["chicken", "zucchini"]);
+    const wrong = meal("Indian keto burger", ["Stir-fry chicken and vegetables in a wok."], ["raw boneless skinless chicken breast", "zucchini"]);
     const valid = [
-      meal("Tandoori chicken burger", ["Grill the shaped chicken patty; assemble on a low-carb bun with mint slaw."], ["chicken", "low-carb bun", "mint", "cabbage"]),
-      meal("Paneer tikka sandwich", ["Grill paneer slices and peppers; stack between low-carb bread with chutney."], ["paneer", "low-carb bread", "bell pepper", "cilantro"]),
-      meal("Lamb keema burger", ["Grill lamb keema patties; assemble in a keto bun with charred onion relish."], ["lamb", "keto bun", "onion", "yogurt"]),
+      meal("Tandoori chicken burger", ["Grill the shaped chicken patty; assemble on a low-carb bun with mint slaw."], ["raw 93/7 ground chicken breast", "low-carb bun", "mint", "cabbage"]),
+      meal("Paneer tikka sandwich", ["Grill paneer slices and peppers; stack between low-carb bread with chutney."], ["full-fat paneer", "low-carb bread", "bell pepper", "cilantro"]),
+      meal("Lamb keema burger", ["Grill lamb keema patties; assemble in a keto bun with charred onion relish."], ["raw 80/20 ground lamb", "keto bun", "onion", "plain full-fat yogurt"]),
     ];
     serveBatches([[wrong, wrong, wrong], valid]);
     const options = await generate("burgers-sandwiches", "Indian", "Grill", ["keto"]);
@@ -655,10 +655,10 @@ describe("Craving category generation, selection and refill — mocked Chef, act
     expect(prompt).not.toContain('Core dish to stay within: "delicious"');
   });
   it("Mexican + BBQ & Grilled rejects titled stir-fries and refills within the selected preparation", async () => {
-    const chicken = meal("Pollo asado", ["Marinate chicken with lime and achiote; grill until safely cooked."], ["chicken", "lime", "achiote"]);
-    const steak = meal("Carne asada", ["Grill marinated skirt steak; rest, slice and serve with pico de gallo."], ["skirt steak", "tomato", "cilantro"]);
+    const chicken = meal("Pollo asado", ["Marinate chicken with lime and achiote; grill until safely cooked."], ["raw boneless skinless chicken thighs", "lime", "achiote"]);
+    const steak = meal("Carne asada", ["Grill marinated skirt steak; rest, slice and serve with pico de gallo."], ["raw trimmed beef skirt steak", "tomato", "cilantro"]);
     const fish = meal("Mexican grilled fish", ["Grill the fish on a cedar plank; serve with charred tomatillo salsa."], ["cod", "tomatillo", "serrano"]);
-    const wrong = meal("Mexican grilled favorite", ["Stir-fry chicken and peppers in a wok."], ["chicken", "bell pepper"]);
+    const wrong = meal("Mexican grilled favorite", ["Stir-fry chicken and peppers in a wok."], ["raw boneless skinless chicken breast", "bell pepper"]);
     serveBatches([[chicken, steak, wrong], [fish]]);
     const options = await generate("bbq-grilled", "Mexican", "Grill", []);
     expect(options).toHaveLength(3);
