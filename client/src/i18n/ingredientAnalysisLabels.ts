@@ -32,6 +32,8 @@ export const ingredientAnalysisLabelsSpanish: Record<string, string> = {
   "Recent blood glucose logs": "Registros recientes de glucosa en sangre",
   "Liver support": "Apoyo hepático",
   "Food classifications:": "Clasificación de alimentos:",
+  "Open Food Facts": "Open Food Facts",
+  "ODbL 1.0": "ODbL 1.0",
   "Menopause support": "Apoyo para la menopausia",
   "Perimenopause support": "Apoyo para la perimenopausia",
   "Metabolic Recovery": "Recuperación metabólica",

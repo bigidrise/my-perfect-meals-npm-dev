@@ -137,12 +137,21 @@ test("switching languages preserves selections and emits no profile changes", as
   const onChange = jest.fn();
   render(<Harness onChange={onChange} />);
 
-  const selectedValues = () =>
-    Array.from(document.querySelectorAll<HTMLInputElement>("input:checked"))
-      .map(input => input.value)
-      .sort();
+  const selectedValues = (language: "en" | "es") => {
+    const catalog = language === "es" ? consumerSpanish : consumerEnglish;
+    return fields.flatMap(field => {
+      const group = screen.getByRole("group", {
+        name: catalog[field.labelKey],
+      });
+      return field.options
+        .filter(option => within(group).getByRole("button", {
+          name: catalog[option.labelKey],
+        }).getAttribute("aria-pressed") === "true")
+        .map(option => option.value);
+    }).sort();
+  };
 
-  const original = selectedValues();
+  const original = selectedValues("en");
   expect(original).toEqual(["active_disease", "breast", "nausea"]);
 
   await act(async () => {
@@ -152,14 +161,14 @@ test("switching languages preserves selections and emits no profile changes", as
   expect(screen.getByRole("heading", {
     name: "Perfil de apoyo oncológico",
   })).toBeTruthy();
-  expect(selectedValues()).toEqual(original);
+  expect(selectedValues("es")).toEqual(original);
   expect(onChange).not.toHaveBeenCalled();
 
   await act(async () => {
     await i18n.changeLanguage("en");
   });
 
-  expect(selectedValues()).toEqual(original);
+  expect(selectedValues("en")).toEqual(original);
   expect(onChange).not.toHaveBeenCalled();
 });
 
@@ -172,7 +181,7 @@ test("Spanish selections emit canonical values rather than translated labels", a
     name: consumerSpanish["Which symptoms are you currently experiencing?"],
   });
 
-  fireEvent.click(within(group).getByLabelText("Sequedad de boca"));
+  fireEvent.click(within(group).getByRole("button", { name: "Sequedad de boca" }));
   expect(onChange).toHaveBeenCalledWith(
     "reportedSymptoms", ["nausea", "dry_mouth"],
   );
@@ -183,12 +192,18 @@ test("physician-controlled profiles remain read-only in Spanish", async () => {
   const onChange = jest.fn();
   render(<Harness readOnly onChange={onChange} />);
 
-  const inputs = document.querySelectorAll<HTMLInputElement>("input");
-  expect(inputs.length).toBeGreaterThan(0);
+  const buttons = screen.getAllByRole("button") as HTMLButtonElement[];
+  const expectedCount = fields.reduce(
+    (total, field) => total + field.options.length +
+      (field.kind === "multiple" && field.emptySelectionLabelKey ? 1 : 0),
+    0,
+  );
+  expect(buttons.length).toBe(expectedCount);
+  expect(buttons.length).toBeGreaterThan(0);
 
-  for (const input of inputs) {
-    expect(input.disabled).toBe(true);
-    fireEvent.click(input);
+  for (const button of buttons) {
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
   }
 
   expect(onChange).not.toHaveBeenCalled();

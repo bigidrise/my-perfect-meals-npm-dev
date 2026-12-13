@@ -1,10 +1,10 @@
 {
   "generatedAt": "2026-08-15T00:12:54.129Z",
   "note": "Per-file hardcoded-string baseline for ALL ACTIVE client/src/components/ .tsx files (including zero-finding files). Generated from the uncapped audit reports. GATE_08b uses this to detect per-file regressions \u2014 any file whose count exceeds its baseline triggers a CI failure. New ACTIVE component files absent from this baseline also trigger a CI failure.",
-  "totalComponentFiles": 552,
+  "totalComponentFiles": 567,
   "totalComponentFilesWithFindings": 298,
   "totalComponentFindings": 2553,
-  "controlledEnrollment": "2026-11-19: 68 classified omissions enrolled at verified counts; all 479 existing file thresholds unchanged. See release-gate-corrections.md. 2026-11-25: Corrected stale component-count metadata from 547 to 548; three new ACTIVE components enrolled at verified zero findings. All 548 existing thresholds unchanged. 2026-11-28: Founder-approved enrollment of MealSafetyHeading.tsx at verified zero findings. All 551 existing thresholds unchanged.",
+  "controlledEnrollment": "2026-11-19: 68 classified omissions enrolled at verified counts; all 479 existing file thresholds unchanged. See release-gate-corrections.md. 2026-11-25: Corrected stale component-count metadata from 547 to 548; three new ACTIVE components enrolled at verified zero findings. All 548 existing thresholds unchanged. 2026-11-28: Founder-approved enrollment of MealSafetyHeading.tsx at verified zero findings. All 551 existing thresholds unchanged. 2026-12-13: Release recovery enrollment of 15 ACTIVE components at verified zero findings. All 552 existing thresholds unchanged.",
   "files": {
     "client/src/components/ClinicalSupportLabel.tsx": 0,
     "client/src/components/HydrationEverydayCreatorButton.tsx": 1,
@@ -557,6 +557,21 @@
     "client/src/components/LegacyNarration.tsx": 0,
     "client/src/components/chef/AskChefNavButton.tsx": 0,
     "client/src/components/shopping/ShoppingReferenceAction.tsx": 0,
-    "client/src/components/MealSafetyHeading.tsx": 0
+    "client/src/components/MealSafetyHeading.tsx": 0,
+    "client/src/components/LogMacrosLabel.tsx": 0,
+    "client/src/components/PlanAddReturnNotice.tsx": 0,
+    "client/src/components/biometrics/ProductPersonalFitReason.tsx": 0,
+    "client/src/components/biometrics/ProductScanAssessmentText.tsx": 0,
+    "client/src/components/healthProtocols/ProtocolProfileRenderer.tsx": 0,
+    "client/src/components/protocol/NutritionMacroStrip.tsx": 0,
+    "client/src/components/shared/CarbSplitSubtext.tsx": 0,
+    "client/src/components/shopping/CatalogClassificationAttribution.tsx": 0,
+    "client/src/components/shopping/GroceryCoachShoppingQuantityReview.tsx": 0,
+    "client/src/components/shopping/ProductDietaryGuidance.tsx": 0,
+    "client/src/components/shopping/ProductNutrientSummary.tsx": 0,
+    "client/src/components/shopping/ProductNutritionalBenefitDetails.tsx": 0,
+    "client/src/components/shopping/ProductNutritionalBenefitLabels.tsx": 0,
+    "client/src/components/shopping/ProductNutritionalObservations.tsx": 0,
+    "client/src/components/shopping/ProductVerificationWarnings.tsx": 0
   }
 }
