@@ -1,7 +1,8 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, Copy, Check, ExternalLink, Award, BarChart2,
@@ -13,10 +14,12 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { computePartnerLifecycle, LifecycleResult } from "@shared/partnerLifecycle";
 import RewardfulPayoutGuidance from "@/components/business/RewardfulPayoutGuidance";
 
 interface AffiliateAccount {
+  scope?: "personal" | "organization";
   affiliateTrack: string;
   requiredPhases: string;
   phase1CompletedAt: string | null;
@@ -143,14 +146,55 @@ function showRewardfulWindowError(win: Window | null, message: string) {
 }
 
 export default function AffiliateDashboard() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const searchParams = new URLSearchParams(search);
+  const urlScopeParam = (searchParams.get("scope") || "").trim().toLowerCase();
+  const fromParam = (searchParams.get("from") || "").trim().toLowerCase();
+  const [activeScope, setActiveScope] = useState<"personal" | "organization">(
+    urlScopeParam === "personal" ? "personal" : "organization",
+  );
+  const [hasPersonalScope, setHasPersonalScope] = useState(false);
+  const [hasOrganizationScope, setHasOrganizationScope] = useState(false);
+  const [account, setAccount] = useState<AffiliateAccount | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (urlScopeParam === "personal" || urlScopeParam === "organization") {
+      setActiveScope(urlScopeParam);
+    }
+  }, [urlScopeParam]);
+
+  const effectiveScope: "personal" | "organization" =
+    account?.scope === "personal" || activeScope === "personal"
+      ? "personal"
+      : "organization";
+  const scopeQuery = activeScope === "personal" ? "?scope=personal" : "";
+
+  const backTarget =
+    effectiveScope === "personal" || fromParam === "affiliate"
+      ? "/business-center/affiliate"
+      : "/business-dashboard";
+  const backLabel =
+    effectiveScope === "personal" || fromParam === "affiliate"
+      ? t("affiliateDashboardScope.backToAffiliate")
+      : t("affiliateDashboardScope.backToBusiness");
+
   const handleBack = useCallback(() => {
-    setLocation("/business-dashboard");
-  }, [setLocation]);
+    setLocation(backTarget);
+  }, [setLocation, backTarget]);
+
+  const handleScopeSwitch = useCallback(
+    (nextScope: "personal" | "organization") => {
+      setActiveScope(nextScope);
+      const nextFrom = nextScope === "personal" ? "affiliate" : "business";
+      setLocation(`/business-center/affiliate/dashboard?scope=${nextScope}&from=${nextFrom}`);
+    },
+    [setLocation],
+  );
   const isDesktop = useIsDesktop();
   const [copiedDesktopUrl, setCopiedDesktopUrl] = useState(false);
-  const [account, setAccount] = useState<AffiliateAccount | null>(null);
   const [rewardfulStatus, setRewardfulStatus] = useState<RewardfulStatus | null>(null);
   const [partnerRecord, setPartnerRecord] = useState<PartnerRecord | null>(null);
   const [partnerLifecycle, setPartnerLifecycle] = useState<LifecycleResult | null>(null);
@@ -177,12 +221,28 @@ export default function AffiliateDashboard() {
 
   useEffect(() => {
     document.title = "Partner & Revenue Center | My Perfect Meals";
+    let cancelled = false;
+    setLoading(true);
+    setRewardfulStatus(null);
+
     Promise.all([
-      apiRequest("/api/affiliate/dashboard").catch(() => null),
-      apiRequest("/api/partner/identity").catch(() => null),
-      apiRequest("/api/business-offers/manage").catch(() => null),
-    ]).then(([affiliateData, partnerData, offerData]) => {
-      if (affiliateData) setAccount(affiliateData as AffiliateAccount);
+      apiRequest(`/api/affiliate/dashboard${scopeQuery}`).catch(() => null),
+      apiRequest("/api/affiliate/account?scope=personal").catch(() => null),
+      apiRequest("/api/affiliate/account?scope=organization").catch(() => null),
+      activeScope === "personal"
+        ? Promise.resolve(null)
+        : apiRequest("/api/partner/identity").catch(() => null),
+      activeScope === "personal"
+        ? Promise.resolve(null)
+        : apiRequest("/api/business-offers/manage").catch(() => null),
+    ]).then(([affiliateData, personalAcctRes, orgAcctRes, partnerData, offerData]) => {
+      if (cancelled) return;
+      const pAcct = (personalAcctRes as { account?: AffiliateAccount | null } | null)?.account ?? null;
+      const oAcct = (orgAcctRes as { account?: AffiliateAccount | null } | null)?.account ?? null;
+      setHasPersonalScope(Boolean(pAcct && (pAcct.scope === "personal" || pAcct.affiliateTrack || pAcct.isActive || pAcct.hasLinkedRewardful)));
+      setHasOrganizationScope(Boolean(oAcct && oAcct.scope === "organization"));
+
+      setAccount((affiliateData as AffiliateAccount | null) ?? null);
       if (partnerData && (partnerData as any).partner) {
         const rec = (partnerData as any).partner as PartnerRecord;
         setPartnerRecord(rec);
@@ -202,17 +262,28 @@ export default function AffiliateDashboard() {
             campaignActiveAt: rec.campaignActiveAt,
           }));
         }
+      } else {
+        setPartnerRecord(null);
+        setPartnerLifecycle(null);
       }
       if ((affiliateData as AffiliateAccount | null)?.hasLinkedRewardful) {
-        apiRequest("/api/affiliate/rewardful-status")
-          .then((s) => setRewardfulStatus(s as RewardfulStatus))
+        apiRequest(`/api/affiliate/rewardful-status${scopeQuery}`)
+          .then((s) => { if (!cancelled) setRewardfulStatus(s as RewardfulStatus); })
           .catch(() => {});
       }
       if (offerData && Array.isArray((offerData as any).offers)) {
         setBusinessOffers((offerData as any).offers as BusinessOffer[]);
+      } else {
+        setBusinessOffers([]);
       }
-    }).finally(() => setLoading(false));
-  }, []);
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeScope, scopeQuery]);
 
   const copyLink = useCallback(() => {
     if (!account?.rewardfulReferralUrl) return;
@@ -256,16 +327,16 @@ export default function AffiliateDashboard() {
     // treat it as a user-initiated popup (not a programmatic one that gets blocked).
     const win = openRewardfulLoadingWindow();
     try {
-      const data = await apiRequest("/api/affiliate/dashboard-link") as { url?: string };
+      const data = await apiRequest(`/api/affiliate/dashboard-link${scopeQuery}`) as { url?: string };
       if (data.url && win) {
         win.location.href = data.url;
         setTimeout(() => {
-          apiRequest("/api/affiliate/rewardful-status")
+          apiRequest(`/api/affiliate/rewardful-status${scopeQuery}`)
             .then((s) => setRewardfulStatus(s as RewardfulStatus))
             .catch(() => {});
         }, 3000);
       } else {
-        showRewardfulWindowError(win, "This organization does not have an active Rewardful portal link yet.");
+        showRewardfulWindowError(win, "This account does not have an active Rewardful portal link yet.");
         toast({ title: "Unavailable", description: "Could not generate portal link.", variant: "destructive" });
       }
     } catch (error: any) {
@@ -275,12 +346,12 @@ export default function AffiliateDashboard() {
     } finally {
       setPortalLoading(false);
     }
-  }, [toast, portalLoading, account?.canManage]);
+  }, [toast, portalLoading, account?.canManage, scopeQuery]);
 
   const syncLink = useCallback(async () => {
     setSyncLoading(true);
     try {
-      const data = await apiRequest("/api/affiliate/sync-link", { method: "POST" }) as { referralUrl?: string; referralToken?: string };
+      const data = await apiRequest(`/api/affiliate/sync-link${scopeQuery}`, { method: "POST" }) as { referralUrl?: string; referralToken?: string };
       if (data.referralUrl) {
         setAccount((prev) => prev ? { ...prev, rewardfulReferralUrl: data.referralUrl!, rewardfulReferralToken: data.referralToken ?? null } : prev);
         toast({ title: "Link Synced!", description: "Your referral link has been updated." });
@@ -292,7 +363,7 @@ export default function AffiliateDashboard() {
     } finally {
       setSyncLoading(false);
     }
-  }, [toast]);
+  }, [toast, scopeQuery]);
 
   const copyDesktopUrl = useCallback(() => {
     navigator.clipboard.writeText(window.location.href).then(() => {
@@ -308,7 +379,7 @@ export default function AffiliateDashboard() {
     }
     setInviteSending(true);
     try {
-      await apiRequest("/api/affiliate/send-invite", {
+      await apiRequest(`/api/affiliate/send-invite${scopeQuery}`, {
         method: "POST",
         body: JSON.stringify({ name: inviteName.trim(), email: inviteEmail.trim() }),
         headers: { "Content-Type": "application/json" },
@@ -322,7 +393,7 @@ export default function AffiliateDashboard() {
     } finally {
       setInviteSending(false);
     }
-  }, [inviteName, inviteEmail, toast]);
+  }, [inviteName, inviteEmail, toast, scopeQuery]);
 
   const completeOrganizationRewardfulAction = useCallback(async (
     path: string,
@@ -480,7 +551,7 @@ export default function AffiliateDashboard() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform"
             >
               <ArrowLeft className="h-4 w-4" />
-              <BackNavigationLabel />
+              <BackNavigationLabel label={backLabel} />
             </button>
             <div className="flex-1 min-w-0">
               <h1 className="text-base font-bold text-white">Partner & Revenue Center</h1>
@@ -496,12 +567,47 @@ export default function AffiliateDashboard() {
 
           {isDesktop && (
             <button
-              onClick={() => setLocation("/business-dashboard")}
+              onClick={handleBack}
               className="flex items-center gap-1.5 text-orange-400 text-sm font-medium mb-4"
             >
               <ArrowLeft className="h-4 w-4" />
-              <BackNavigationLabel label="Organization Dashboard" />
+              <BackNavigationLabel label={backLabel} />
             </button>
+          )}
+
+          {hasPersonalScope && hasOrganizationScope && (
+            <div
+              data-testid="affiliate-scope-switcher"
+              className="rounded-2xl bg-white/5 border border-white/15 p-3 space-y-2"
+            >
+              <p className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
+                {t("affiliateDashboardScope.switcherLabel")}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleScopeSwitch("personal")}
+                  className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-colors ${
+                    effectiveScope === "personal"
+                      ? "bg-orange-600 text-white"
+                      : "bg-white/10 text-gray-200"
+                  }`}
+                >
+                  {t("affiliateDashboardScope.personalTab")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleScopeSwitch("organization")}
+                  className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-colors ${
+                    effectiveScope === "organization"
+                      ? "bg-orange-600 text-white"
+                      : "bg-white/10 text-gray-200"
+                  }`}
+                >
+                  {t("affiliateDashboardScope.organizationTab")}
+                </button>
+              </div>
+            </div>
           )}
 
           {/* ── REWARDFUL ACCOUNT SETUP CARD ── */}
@@ -556,7 +662,7 @@ export default function AffiliateDashboard() {
                   </button>
                   <div className="border-t border-white/10 pt-3">
                     <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-300">Connect Existing Rewardful Account</p>
-                    {import.meta.env.DEV && (
+                    {IS_DEVELOPMENT && (
                       <div className="mb-3 rounded-xl border border-orange-500/20 bg-orange-500/5 p-3">
                         <label className="text-xs font-semibold text-white">Business email used with Rewardful</label>
                         <input

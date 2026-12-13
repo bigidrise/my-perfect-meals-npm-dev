@@ -1,0 +1,382 @@
+/** @jest-environment jsdom */
+import React from "react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import i18n from "@/i18n";
+import AcademyHome from "@/pages/academy/AcademyHome";
+import AffiliateProgramOverview from "@/pages/AffiliateProgramOverview";
+import AffiliateDashboard from "@/pages/AffiliateDashboard";
+import { OFFICIAL_YOUTUBE_CHANNEL_URL } from "@/lib/tutorialVideoRegistry";
+
+let mockLocationPath = "/academy";
+let mockSearch = "";
+const mockSetLocation = jest.fn();
+jest.mock("wouter", () => ({
+  useLocation: () => [mockLocationPath, mockSetLocation],
+  useSearch: () => mockSearch,
+}));
+
+let mockAuthState: { user: any; loading: boolean } = {
+  user: {
+    id: "user-pro",
+    role: "user",
+    planLookupKey: "mpm_pro",
+    hasActiveSubscription: true,
+    subscriptionStatus: "active",
+  },
+  loading: false,
+};
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => mockAuthState,
+}));
+
+const mockApiRequest = jest.fn();
+jest.mock("@/lib/queryClient", () => ({
+  apiRequest: (...args: any[]) => mockApiRequest(...args),
+}));
+
+jest.mock("@/lib/developmentAuthRoutes", () => ({
+  IS_DEVELOPMENT: true,
+}));
+
+jest.mock("@/hooks/use-toast", () => ({
+  useToast: () => ({ toast: jest.fn() }),
+}));
+
+function makeProgression(overrides: Partial<any> = {}) {
+  return {
+    phase1: { complete: false, completed: 0, total: 9 },
+    phase2: { complete: false, completed: 0, total: 6 },
+    specialist: { eligible: false, complete: false },
+    proCare: { eligible: false, complete: false },
+    summary: { coreComplete: false },
+    nextStep: {
+      route: "/academy/platform-mastery/lesson/lesson-01",
+      label: "Start Platform Mastery",
+    },
+    ...overrides,
+  };
+}
+
+describe("Task 3A — Academy-to-Affiliate Continuity & Dashboard Scope Navigation", () => {
+  beforeEach(async () => {
+    mockLocationPath = "/academy";
+    mockSearch = "";
+    mockSetLocation.mockClear();
+    mockApiRequest.mockReset();
+    mockAuthState = {
+      user: {
+        id: "user-pro",
+        role: "user",
+        planLookupKey: "mpm_pro",
+        hasActiveSubscription: true,
+        subscriptionStatus: "active",
+      },
+      loading: false,
+    };
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+  });
+
+  afterAll(async () => {
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+  });
+
+  describe("1. AcademyHome — Learning Mode, accurate counts, and Affiliate handoff", () => {
+    test("Customer Learning Mode shows accurate 9 lessons and 6 modules without affiliate handoff", async () => {
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url.includes("/api/academy/platform-mastery/status")) {
+          return Promise.resolve({
+            enrolled: true,
+            isCertificationTrack: false,
+            certStatus: "not_started",
+            progress: {},
+            certificateNumber: null,
+          });
+        }
+        if (url.includes("/api/certifications/academy-progression")) {
+          return Promise.resolve(makeProgression());
+        }
+        if (url.includes("/api/affiliate/account")) {
+          return Promise.resolve({ account: null });
+        }
+        return Promise.resolve({});
+      });
+
+      render(<AcademyHome />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/0\/9 lessons/i)).toBeTruthy();
+      });
+      expect(screen.getByText(/9 lessons · Workflow exercises · Quiz/i)).toBeTruthy();
+      expect(screen.getByText(/6 modules · Coaching philosophy · Quiz/i)).toBeTruthy();
+      expect(screen.queryByTestId("academy-affiliate-handoff")).toBeNull();
+    });
+
+    test("Enrolled affiliate sees Phase 1 -> Phase 2 -> Specialist Activation handoff without auto-activating", async () => {
+      // Phase 1 incomplete
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url.includes("/api/academy/platform-mastery/status")) {
+          return Promise.resolve({
+            enrolled: true,
+            isCertificationTrack: true,
+            certStatus: "in_progress",
+            progress: { "lesson-01": { status: "completed", score: 100 } },
+            certificateNumber: null,
+          });
+        }
+        if (url.includes("/api/certifications/academy-progression")) {
+          return Promise.resolve(makeProgression({ phase1: { complete: false, completed: 1, total: 9 } }));
+        }
+        if (url.includes("/api/affiliate/account")) {
+          return Promise.resolve({ account: { affiliateTrack: "social_affiliate", isActive: false } });
+        }
+        return Promise.resolve({});
+      });
+
+      const { unmount } = render(<AcademyHome />);
+      await waitFor(() => {
+        expect(screen.getByText(/Step 1 of 2: Complete Platform Mastery/i)).toBeTruthy();
+      });
+      fireEvent.click(screen.getByRole("button", { name: /Continue Platform Mastery/i }));
+      expect(mockSetLocation).toHaveBeenCalledWith("/academy/platform-mastery/lesson/lesson-02");
+      unmount();
+
+      // Phase 1 complete, Phase 2 incomplete
+      mockSetLocation.mockClear();
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url.includes("/api/academy/platform-mastery/status")) {
+          const progress: Record<string, any> = {};
+          for (let i = 1; i <= 9; i++) progress[`lesson-0${i}`] = { status: "completed", score: 90 };
+          return Promise.resolve({
+            enrolled: true,
+            isCertificationTrack: true,
+            certStatus: "certified",
+            progress,
+            certificateNumber: "PM-1",
+          });
+        }
+        if (url.includes("/api/certifications/academy-progression")) {
+          return Promise.resolve(
+            makeProgression({
+              phase1: { complete: true, completed: 9, total: 9 },
+              phase2: { complete: false, completed: 2, total: 6 },
+            }),
+          );
+        }
+        if (url.includes("/api/affiliate/account")) {
+          return Promise.resolve({ account: { affiliateTrack: "social_affiliate", isActive: false } });
+        }
+        return Promise.resolve({});
+      });
+
+      const r2 = render(<AcademyHome />);
+      await waitFor(() => {
+        expect(screen.getByText(/Step 2 of 2: Complete Marketing & Coaching/i)).toBeTruthy();
+      });
+      fireEvent.click(screen.getByRole("button", { name: /Continue Marketing & Coaching/i }));
+      expect(mockSetLocation).toHaveBeenCalledWith("/business-center/affiliate/marketing/certification");
+      r2.unmount();
+
+      // Specialist complete (both phases verified) + ProCare eligible professional preserved
+      mockSetLocation.mockClear();
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url.includes("/api/academy/platform-mastery/status")) {
+          const progress: Record<string, any> = {};
+          for (let i = 1; i <= 9; i++) progress[`lesson-0${i}`] = { status: "completed", score: 95 };
+          return Promise.resolve({
+            enrolled: true,
+            isCertificationTrack: true,
+            certStatus: "certified",
+            progress,
+            certificateNumber: "PM-1",
+          });
+        }
+        if (url.includes("/api/certifications/academy-progression")) {
+          return Promise.resolve(
+            makeProgression({
+              phase1: { complete: true, completed: 9, total: 9 },
+              phase2: { complete: true, completed: 6, total: 6 },
+              specialist: { eligible: true, complete: true },
+              proCare: { eligible: true, complete: false },
+              summary: { coreComplete: true },
+              nextStep: { route: "/certifications/procare_certification", label: "Continue to ProCare Certification" },
+            }),
+          );
+        }
+        if (url.includes("/api/affiliate/account")) {
+          return Promise.resolve({ account: { affiliateTrack: "social_affiliate", isActive: false } });
+        }
+        return Promise.resolve({});
+      });
+
+      render(<AcademyHome />);
+      await waitFor(() => {
+        expect(screen.getByText(/Ready for Affiliate Activation/i)).toBeTruthy();
+      });
+      // ProCare optional pathway remains available for eligible professionals
+      expect(screen.getByRole("button", { name: /Continue to ProCare Certification/i })).toBeTruthy();
+      // Never calls /api/affiliate/personal/activate automatically
+      expect(mockApiRequest).not.toHaveBeenCalledWith(
+        "/api/affiliate/personal/activate",
+        expect.anything(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Continue to Affiliate Activation/i }));
+      expect(mockSetLocation).toHaveBeenCalledWith("/business-center/affiliate");
+    });
+  });
+
+  describe("2. AffiliateProgramOverview — 7 verified milestones, Free/Essential upgrade, Pro/Clinical activation & EN/ES", () => {
+    test("Free and Essential users see Upgrade to Pro pathway and independent-affiliate note", async () => {
+      mockLocationPath = "/business-center/affiliate";
+      mockAuthState = {
+        user: { id: "user-essential", role: "user", planLookupKey: "mpm_essential", hasActiveSubscription: true },
+        loading: false,
+      };
+      mockApiRequest.mockResolvedValue({ account: { scope: "personal", academyProgression: makeProgression() } });
+
+      render(<AffiliateProgramOverview />);
+      await waitFor(() => {
+        expect(screen.getByTestId("affiliate-progress-panel")).toBeTruthy();
+      });
+
+      expect(screen.getByText("Upgrade to Pro Required")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Upgrade to Pro to Continue/i })).toBeTruthy();
+      expect(
+        screen.getByText("Independent affiliates do not need ProCare or an Organization subscription."),
+      ).toBeTruthy();
+      expect(screen.getByRole("link", { name: /Watch Official Video Tutorials/i }).getAttribute("href")).toBe(
+        OFFICIAL_YOUTUBE_CHANNEL_URL,
+      );
+    });
+
+    test("Clinical subscriber with active personal affiliate opens dashboard with ?scope=personal&from=affiliate and renders ES", async () => {
+      mockLocationPath = "/business-center/affiliate";
+      mockAuthState = {
+        user: {
+          id: "user-clinical",
+          role: "user",
+          planLookupKey: "mpm_ultimate",
+          hasActiveSubscription: true,
+          subscriptionStatus: "active",
+        },
+        loading: false,
+      };
+      mockApiRequest.mockResolvedValue({
+        account: {
+          scope: "personal",
+          affiliateTrack: "social_affiliate",
+          isActive: true,
+          activatedAt: "2026-12-01T00:00:00Z",
+          hasLinkedRewardful: true,
+          academyProgression: makeProgression({
+            phase1: { complete: true, completed: 9, total: 9 },
+            phase2: { complete: true, completed: 6, total: 6 },
+            specialist: { eligible: true, complete: true },
+            summary: { coreComplete: true },
+          }),
+        },
+      });
+
+      const { rerender } = render(<AffiliateProgramOverview />);
+      await waitFor(() => {
+        expect(screen.getByText("Eligible (Pro+)")).toBeTruthy();
+      });
+      expect(screen.getByText("Available")).toBeTruthy();
+
+      fireEvent.click(screen.getAllByRole("button", { name: /Open Affiliate Dashboard/i })[0]);
+      expect(mockSetLocation).toHaveBeenCalledWith(
+        "/business-center/affiliate/dashboard?scope=personal&from=affiliate",
+      );
+
+      await act(async () => {
+        await i18n.changeLanguage("es");
+      });
+      rerender(<AffiliateProgramOverview />);
+      expect(screen.getByText("Tu Progreso de Afiliado y Creador")).toBeTruthy();
+      expect(screen.getByText("Estándares de Marca y Educación en Video")).toBeTruthy();
+    });
+  });
+
+  describe("3. AffiliateDashboard — Personal, Organization, and Dual-Relationship scope navigation", () => {
+    const personalAccount = {
+      scope: "personal",
+      affiliateTrack: "social_affiliate",
+      requiredPhases: "phase_1_and_2",
+      phase1CompletedAt: "2026-11-01T00:00:00Z",
+      phase2CompletedAt: "2026-11-02T00:00:00Z",
+      rewardfulState: "active",
+      rewardfulReferralUrl: "https://mpm.ref/personal",
+      rewardfulReferralToken: "personal123",
+      rewardfulCampaignId: "camp-30",
+      activatedAt: "2026-11-03T00:00:00Z",
+      isActive: true,
+      hasLinkedRewardful: true,
+      organizationRole: "owner",
+      organizationRelationshipType: "internal_staff",
+      canManage: true,
+    };
+
+    const orgAccount = {
+      ...personalAccount,
+      scope: "organization",
+      affiliateTrack: "business_affiliate",
+      rewardfulReferralUrl: "https://mpm.ref/org",
+      rewardfulReferralToken: "org456",
+    };
+
+    test("Personal scope queries ?scope=personal and Back returns to /business-center/affiliate", async () => {
+      mockLocationPath = "/business-center/affiliate/dashboard";
+      mockSearch = "?scope=personal&from=affiliate";
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url === "/api/affiliate/dashboard?scope=personal") return Promise.resolve(personalAccount);
+        if (url === "/api/affiliate/account?scope=personal") return Promise.resolve({ account: personalAccount });
+        if (url === "/api/affiliate/account?scope=organization") return Promise.resolve({ account: personalAccount });
+        if (url.startsWith("/api/affiliate/rewardful-status")) return Promise.resolve({ emailConfirmed: true, signedIn: true, state: "active", portalUrl: "" });
+        return Promise.resolve(null);
+      });
+
+      render(<AffiliateDashboard />);
+      await waitFor(() => {
+        expect(screen.getAllByRole("button", { name: /Affiliate & Creator Program/i }).length).toBeGreaterThan(0);
+      });
+      expect(mockApiRequest).toHaveBeenCalledWith("/api/affiliate/dashboard?scope=personal");
+      // Single-relationship personal affiliate does not show dual-scope switcher
+      expect(screen.queryByTestId("affiliate-scope-switcher")).toBeNull();
+
+      fireEvent.click(screen.getAllByRole("button", { name: /Affiliate & Creator Program/i })[0]);
+      expect(mockSetLocation).toHaveBeenCalledWith("/business-center/affiliate");
+    });
+
+    test("Dual-relationship user sees Scope Switcher and can switch between Personal Affiliate and Organization Revenue", async () => {
+      mockLocationPath = "/business-center/affiliate/dashboard";
+      mockSearch = "?scope=organization";
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url === "/api/affiliate/dashboard") return Promise.resolve(orgAccount);
+        if (url === "/api/affiliate/dashboard?scope=personal") return Promise.resolve(personalAccount);
+        if (url === "/api/affiliate/account?scope=personal") return Promise.resolve({ account: personalAccount });
+        if (url === "/api/affiliate/account?scope=organization") return Promise.resolve({ account: orgAccount });
+        if (url.startsWith("/api/affiliate/rewardful-status")) return Promise.resolve({ emailConfirmed: true, signedIn: true, state: "active", portalUrl: "" });
+        return Promise.resolve({});
+      });
+
+      render(<AffiliateDashboard />);
+      await waitFor(() => {
+        expect(screen.getByTestId("affiliate-scope-switcher")).toBeTruthy();
+      });
+
+      // Organization back button returns to /business-dashboard
+      fireEvent.click(screen.getAllByRole("button", { name: /Business Dashboard/i })[0]);
+      expect(mockSetLocation).toHaveBeenCalledWith("/business-dashboard");
+
+      // Switching to Personal Affiliate navigates with explicit personal scope
+      mockSetLocation.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: /Personal Affiliate/i }));
+      expect(mockSetLocation).toHaveBeenCalledWith(
+        "/business-center/affiliate/dashboard?scope=personal&from=affiliate",
+      );
+    });
+  });
+});

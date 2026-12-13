@@ -23,6 +23,10 @@ import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
 import { OFFICIAL_YOUTUBE_CHANNEL_URL } from "@/lib/tutorialVideoRegistry";
 import { buildAuthUrl } from "@/lib/safeReturnTo";
+import {
+  AffiliateAcademyNextStepCard,
+  type PersonalAffiliateSummary,
+} from "@/components/academy/AffiliateAcademyNextStepCard";
 import type { AcademyProgression } from "@shared/academyProgression";
 
 const PLATFORM_MASTERY_LESSONS = [
@@ -38,8 +42,8 @@ const PLATFORM_MASTERY_LESSONS = [
 ];
 
 const BECOME_CERTIFIED = [
-  { icon: "🎓", label: "Platform Mastery", desc: "9 modules · Workflow exercises · Quiz", route: "/academy/platform-mastery/lesson/lesson-01" },
-  { icon: "📈", label: "Marketing & Coaching", desc: "5 lessons · Coaching philosophy · Quiz", route: "/business-center/affiliate/marketing/certification" },
+  { icon: "🎓", label: "Platform Mastery", desc: "9 lessons · Workflow exercises · Quiz", route: "/academy/platform-mastery/lesson/lesson-01" },
+  { icon: "📈", label: "Marketing & Coaching", desc: "6 modules · Coaching philosophy · Quiz", route: "/business-center/affiliate/marketing/certification" },
   { icon: "🩺", label: "ProCare Certification", desc: "3 videos · 3 quizzes · Final assessment", route: "/certifications/procare_certification" },
 ];
 
@@ -58,6 +62,7 @@ export default function AcademyHome() {
   const { user, loading: authLoading } = useAuth();
   const [status, setStatus] = useState<AcademyStatus | null>(null);
   const [progression, setProgression] = useState<AcademyProgression | null>(null);
+  const [affiliateAccount, setAffiliateAccount] = useState<PersonalAffiliateSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -70,10 +75,13 @@ export default function AcademyHome() {
     Promise.all([
       apiRequest("/api/academy/platform-mastery/status"),
       apiRequest("/api/certifications/academy-progression").catch(() => null),
+      apiRequest("/api/affiliate/account?scope=personal").catch(() => null),
     ])
-      .then(([acad, resolved]) => {
+      .then(([acad, resolved, aff]) => {
         setStatus(acad as AcademyStatus);
         setProgression(resolved as AcademyProgression | null);
+        const acct = (aff as { account?: PersonalAffiliateSummary | null } | null)?.account ?? null;
+        setAffiliateAccount(acct);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -385,7 +393,7 @@ export default function AcademyHome() {
               ) : (
                 <div className="px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-500/30 flex-shrink-0">
                   <span className="text-orange-300 text-xs font-semibold">
-                    {isCertified ? "Certified" : `${completedLessons}/${PLATFORM_MASTERY_LESSONS.length} modules`}
+                    {isCertified ? "Certified" : `${completedLessons}/${PLATFORM_MASTERY_LESSONS.length} lessons`}
                   </span>
                 </div>
               )}
@@ -597,7 +605,21 @@ export default function AcademyHome() {
             </div>
           </div>
 
-          <div className="px-5 pb-4">
+          <div className="px-5 pb-4 space-y-3">
+            {!loading && (
+              <AffiliateAcademyNextStepCard
+                affiliateAccount={affiliateAccount}
+                phase1Complete={hasCompletedPlatformRequirement}
+                phase2Complete={isMarketingCertified}
+                coreComplete={isCoreCertified}
+                nextLessonRoute={
+                  nextLesson
+                    ? `/academy/platform-mastery/lesson/lesson-0${nextLesson.num}`
+                    : "/academy/platform-mastery/lesson/lesson-01"
+                }
+                onNavigate={(route) => setLocation(route)}
+              />
+            )}
             {renderCertificationCTA()}
           </div>
         </motion.div>

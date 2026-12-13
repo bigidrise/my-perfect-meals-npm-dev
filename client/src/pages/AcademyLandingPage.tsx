@@ -32,6 +32,10 @@ import { AcademyBackButton } from "@/components/AcademyBackButton";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/queryClient";
+import {
+  AffiliateAcademyNextStepCard,
+  type PersonalAffiliateSummary,
+} from "@/components/academy/AffiliateAcademyNextStepCard";
 import type { AcademyProgression } from "@shared/academyProgression";
 
 function certBadge(score: number | null | undefined) {
@@ -172,6 +176,8 @@ export default function AcademyLandingPage() {
   const [showMarketingModal, setShowMarketingModal] = useState(false);
   const [academyProgression, setAcademyProgression] =
     useState<AcademyProgression | null>(null);
+  const [affiliateAccount, setAffiliateAccount] =
+    useState<PersonalAffiliateSummary | null>(null);
   const [joiningWaitlist, setJoiningWaitlist] = useState(false);
 
   const [lessonStatuses, setLessonStatuses] = useState<LessonStatus[]>(
@@ -188,12 +194,18 @@ export default function AcademyLandingPage() {
     if (!user) return;
     (async () => {
       try {
-        const d = await apiRequest("/api/academy/platform-mastery/status");
+        const [d, aff] = await Promise.all([
+          apiRequest("/api/academy/platform-mastery/status"),
+          apiRequest("/api/affiliate/account?scope=personal").catch(() => null),
+        ]);
         const prog = (d as any).progress ?? {};
         const statuses: LessonStatus[] = PLATFORM_MASTERY_LESSONS.map((_, i) => {
           return (prog[`lesson-0${i + 1}`]?.status as LessonStatus) ?? "not_started";
         });
         setLessonStatuses(statuses);
+        setAffiliateAccount(
+          (aff as { account?: PersonalAffiliateSummary | null } | null)?.account ?? null,
+        );
       } catch {
         // silently ignore — lessons will show as not_started
       } finally {
@@ -377,7 +389,7 @@ export default function AcademyLandingPage() {
                 </p>
               </div>
               <div className="px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-500/30 flex-shrink-0">
-                <span className="text-orange-300 text-xs font-semibold">{PLATFORM_MASTERY_LESSONS.length} modules</span>
+                <span className="text-orange-300 text-xs font-semibold">{PLATFORM_MASTERY_LESSONS.length} lessons</span>
               </div>
             </div>
           </div>
@@ -505,7 +517,7 @@ export default function AcademyLandingPage() {
                 <CertPathRow
                   icon="🥉"
                   label="Platform Mastery"
-                  sublabel={`${PLATFORM_MASTERY_LESSONS.length} modules · 80% quiz score required`}
+                  sublabel={`${PLATFORM_MASTERY_LESSONS.length} lessons · 80% quiz score required`}
                   done={progress.phase1Done}
                   score={progress.phase1Score}
                   available
@@ -534,6 +546,18 @@ export default function AcademyLandingPage() {
 
           {!progress.loading && (
             <div className="px-5 pb-4 pt-2 border-t border-white/8 space-y-3">
+              <AffiliateAcademyNextStepCard
+                affiliateAccount={affiliateAccount}
+                phase1Complete={progress.phase1Done}
+                phase2Complete={marketingDone}
+                coreComplete={coreComplete}
+                nextLessonRoute={
+                  lessonStatuses.findIndex((s) => s !== "completed") !== -1
+                    ? `/academy/platform-mastery/lesson/lesson-0${lessonStatuses.findIndex((s) => s !== "completed") + 1}`
+                    : "/academy/platform-mastery/lesson/lesson-01"
+                }
+                onNavigate={(route) => setLocation(route)}
+              />
               <div className="p-3 rounded-xl bg-white/[0.04] border border-white/8">
                 <p className="text-xs text-white/50 leading-relaxed text-center">
                   Phase 1 and Phase 2 earn the Specialist credential. Complete Phase 3 to earn:{" "}

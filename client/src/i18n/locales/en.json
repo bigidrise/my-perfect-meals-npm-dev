@@ -4888,5 +4888,68 @@
     "track2Description": "6 business and communication modules that pair with Platform Mastery for the MPM Specialist credential.",
     "track3Title": "ProCare Certification (Optional)",
     "track3Description": "Role-specific training for coaches, trainers, dietitians, and clinicians managing clients."
+  },
+  "academyAffiliateHandoff": {
+    "eyebrow": "Affiliate & Creator Program",
+    "phase1Title": "Step 1 of 2: Complete Platform Mastery",
+    "phase1Description": "Finish all 9 Platform Mastery lessons to unlock Phase 2 Marketing & Coaching.",
+    "phase1Cta": "Continue Platform Mastery",
+    "phase2Title": "Step 2 of 2: Complete Marketing & Coaching",
+    "phase2Description": "Platform Mastery is complete. Finish all 6 Marketing & Coaching modules to earn your MPM Specialist certification.",
+    "phase2Cta": "Continue Marketing & Coaching",
+    "readyTitle": "Ready for Affiliate Activation",
+    "readyDescription": "Both required Academy phases are verified complete. Review your status and activate your personal 30% / 24-month affiliate account when ready.",
+    "readyCta": "Continue to Affiliate Activation",
+    "activeTitle": "Affiliate Account Active",
+    "activeDescription": "Your personal Affiliate & Creator account is active. Open your Affiliate Dashboard to access your referral link and tools.",
+    "activeCta": "Open Affiliate Dashboard",
+    "independentNote": "Independent affiliates do not need ProCare or an Organization subscription."
+  },
+  "affiliateProgress": {
+    "heading": "Your Affiliate & Creator Progress",
+    "steps": {
+      "subscription": "Subscription Eligibility (Pro or higher)",
+      "enrollment": "Academy Enrollment",
+      "phase1": "Phase 1: Platform Mastery (9 lessons)",
+      "phase2": "Phase 2: Marketing & Coaching (6 modules)",
+      "specialist": "MPM Specialist Certification",
+      "activation": "Affiliate Account Activation",
+      "dashboard": "Affiliate Dashboard Availability"
+    },
+    "status": {
+      "verified": "Verified",
+      "eligible": "Eligible (Pro+)",
+      "upgradeRequired": "Upgrade to Pro Required",
+      "enrolled": "Enrolled",
+      "notStarted": "Not Started",
+      "complete": "Complete",
+      "inProgress": "{{completed}}/{{total}} complete",
+      "readyToActivate": "Ready to Activate",
+      "pending": "Pending Previous Steps",
+      "active": "Active",
+      "available": "Available",
+      "unavailable": "Available After Activation"
+    },
+    "commissionRate": "Commission Rate",
+    "commissionValue": "30% for first 24 months per qualifying customer",
+    "independentNote": "Independent affiliates do not need ProCare or an Organization subscription.",
+    "upgradeCta": "Upgrade to Pro to Continue",
+    "continueAcademyCta": "Continue Your Academy",
+    "activateCta": "Activate 30% Affiliate Account",
+    "activatingCta": "Activating Affiliate Account…",
+    "openDashboardCta": "Open Affiliate Dashboard",
+    "openingDashboardCta": "Opening Dashboard…",
+    "readyHelp": "Platform Mastery and Marketing & Coaching are verified complete. Activate your personal affiliate account to unlock your 30% / 24-month referral link.",
+    "educationHeading": "Brand Standards & Video Education",
+    "educationDescription": "My Perfect Meals Academy is the authoritative training resource for marketing guidelines, approved language, and platform walkthroughs.",
+    "openAcademyCta": "Open My Perfect Meals Academy",
+    "watchVideosCta": "Watch Official Video Tutorials"
+  },
+  "affiliateDashboardScope": {
+    "personalTab": "Personal Affiliate",
+    "organizationTab": "Organization Revenue",
+    "switcherLabel": "Active Revenue View",
+    "backToAffiliate": "Affiliate & Creator Program",
+    "backToBusiness": "Business Dashboard"
   }
 }

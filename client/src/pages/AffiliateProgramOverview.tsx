@@ -1,15 +1,17 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { BC_HEADER } from "@/components/BusinessCenterShell";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useLocation } from "wouter";
 import { FeatureUpgradeModal } from "@/components/modals/FeatureUpgradeModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { isProOrAbove } from "@/lib/subscriptionCheck";
+import { OFFICIAL_YOUTUBE_CHANNEL_URL } from "@/lib/tutorialVideoRegistry";
 import {
   ArrowLeft, DollarSign, Clock, TrendingUp, Users, ShieldCheck,
   ChevronRight, CheckCircle2, XCircle, Stethoscope, Briefcase, Calculator,
-  GraduationCap,
+  GraduationCap, PlayCircle, ExternalLink,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { apiRequest } from "@/lib/queryClient";
@@ -131,6 +133,8 @@ interface AffiliateAccount {
 
 function StatusPanel({
   acct,
+  hasPro,
+  onUpgrade,
   onDashboard,
   dashboardLoading = false,
   onContinueAcademy,
@@ -139,6 +143,8 @@ function StatusPanel({
   activationError = "",
 }: {
   acct: AffiliateAccount | null;
+  hasPro: boolean;
+  onUpgrade: () => void;
   onDashboard: () => void;
   dashboardLoading?: boolean;
   onContinueAcademy: () => void;
@@ -146,21 +152,43 @@ function StatusPanel({
   activating?: boolean;
   activationError?: string;
 }) {
-  const isActive = acct?.isActive || !!acct?.activatedAt || !!acct?.hasLinkedRewardful;
-  const academyComplete = Boolean(acct?.academyProgression?.summary?.coreComplete) || (!!acct?.phase1CompletedAt && !!acct?.phase2CompletedAt);
-  const hasTrack = !!acct?.affiliateTrack;
+  const { t } = useTranslation();
+  const isActive = Boolean(acct?.isActive || acct?.activatedAt || acct?.hasLinkedRewardful);
+  const phase1 = acct?.academyProgression?.phase1;
+  const phase2 = acct?.academyProgression?.phase2;
+  const specialist = acct?.academyProgression?.specialist;
 
-  const dot = (active: boolean, partial?: boolean) => (
+  const phase1Complete = Boolean(phase1?.complete || acct?.phase1CompletedAt);
+  const phase2Complete = Boolean(phase2?.complete || acct?.phase2CompletedAt);
+  const specialistComplete = Boolean(
+    specialist?.complete || acct?.academyProgression?.summary?.coreComplete || (phase1Complete && phase2Complete),
+  );
+  const hasTrack = Boolean(acct?.affiliateTrack || phase1Complete || phase2Complete || isActive);
+  const dashboardAvailable = isActive && hasPro;
+
+  const phase1Text = phase1Complete
+    ? t("affiliateProgress.status.complete")
+    : phase1 && phase1.completed > 0
+      ? t("affiliateProgress.status.inProgress", { completed: phase1.completed, total: phase1.total || 9 })
+      : t("affiliateProgress.status.notStarted");
+
+  const phase2Text = phase2Complete
+    ? t("affiliateProgress.status.complete")
+    : phase2 && phase2.completed > 0
+      ? t("affiliateProgress.status.inProgress", { completed: phase2.completed, total: phase2.total || 6 })
+      : t("affiliateProgress.status.notStarted");
+
+  const dot = (done: boolean, partial?: boolean) => (
     <div
       className={`h-4 w-4 rounded-full border flex-shrink-0 flex items-center justify-center ${
-        active
+        done
           ? "bg-green-500 border-green-500"
           : partial
-          ? "border-orange-400"
-          : "border-gray-600"
+          ? "border-orange-400 bg-orange-400/20"
+          : "border-gray-500"
       }`}
     >
-      {active && (
+      {done && (
         <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 12 12">
           <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -168,8 +196,69 @@ function StatusPanel({
     </div>
   );
 
+  const milestones: Array<{
+    key: string;
+    label: string;
+    status: string;
+    done: boolean;
+    partial?: boolean;
+  }> = [
+    {
+      key: "subscription",
+      label: t("affiliateProgress.steps.subscription"),
+      status: hasPro ? t("affiliateProgress.status.eligible") : t("affiliateProgress.status.upgradeRequired"),
+      done: hasPro,
+    },
+    {
+      key: "enrollment",
+      label: t("affiliateProgress.steps.enrollment"),
+      status: hasTrack ? t("affiliateProgress.status.enrolled") : t("affiliateProgress.status.notStarted"),
+      done: hasTrack,
+    },
+    {
+      key: "phase1",
+      label: t("affiliateProgress.steps.phase1"),
+      status: phase1Text,
+      done: phase1Complete,
+      partial: Boolean(!phase1Complete && phase1 && phase1.completed > 0),
+    },
+    {
+      key: "phase2",
+      label: t("affiliateProgress.steps.phase2"),
+      status: phase2Text,
+      done: phase2Complete,
+      partial: Boolean(!phase2Complete && phase2 && phase2.completed > 0),
+    },
+    {
+      key: "specialist",
+      label: t("affiliateProgress.steps.specialist"),
+      status: specialistComplete ? t("affiliateProgress.status.complete") : t("affiliateProgress.status.pending"),
+      done: specialistComplete,
+    },
+    {
+      key: "activation",
+      label: t("affiliateProgress.steps.activation"),
+      status: isActive
+        ? t("affiliateProgress.status.active")
+        : specialistComplete && hasPro
+          ? t("affiliateProgress.status.readyToActivate")
+          : t("affiliateProgress.status.pending"),
+      done: isActive,
+      partial: specialistComplete && hasPro && !isActive,
+    },
+    {
+      key: "dashboard",
+      label: t("affiliateProgress.steps.dashboard"),
+      status: dashboardAvailable
+        ? t("affiliateProgress.status.available")
+        : t("affiliateProgress.status.unavailable"),
+      done: dashboardAvailable,
+    },
+  ];
+
   return (
     <motion.div
+      data-testid="affiliate-progress-panel"
       className="p-4 rounded-2xl border space-y-3"
       style={{
         backgroundColor: isActive ? "rgba(249,115,22,0.08)" : "rgba(255,255,255,0.04)",
@@ -178,79 +267,102 @@ function StatusPanel({
       initial={{ opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
     >
-      <p className="text-[10px] font-bold text-orange-400 uppercase tracking-widest">Your Partner Status</p>
+      <p className="text-[11px] font-bold text-orange-400 uppercase tracking-widest">
+        {t("affiliateProgress.heading")}
+      </p>
 
-      <div className="space-y-2">
-        <div className="flex items-center gap-2.5">
-          {dot(academyComplete, hasTrack && !academyComplete)}
-          <span className={`text-sm ${academyComplete ? "text-white" : hasTrack ? "text-white/70" : "text-gray-500"}`}>
-            {academyComplete ? "Academy Completed" : hasTrack ? "Academy In Progress" : "Academy: Not Started"}
-          </span>
-        </div>
-        <div className="flex items-center gap-2.5">
-          {dot(isActive)}
-          <span className={`text-sm ${isActive ? "text-white" : "text-gray-500"}`}>
-            {isActive ? "Partner Account Active" : "Partner Account: Not Active"}
-          </span>
-        </div>
+      <div className="space-y-2.5">
+        {milestones.map((m) => (
+          <div key={m.key} className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {dot(m.done, m.partial)}
+              <span className={`text-xs sm:text-sm leading-snug ${m.done ? "text-white font-medium" : "text-gray-200"}`}>
+                {m.label}
+              </span>
+            </div>
+            <span
+              className={`text-xs font-semibold shrink-0 text-right ${
+                m.done ? "text-emerald-300" : m.partial ? "text-orange-300" : "text-gray-300"
+              }`}
+            >
+              {m.status}
+            </span>
+          </div>
+        ))}
+
         {isActive && (
-          <div className="flex items-center justify-between pt-1 border-t border-white/10 mt-1">
-            <span className="text-xs text-gray-400">Commission Rate</span>
-            <span className="text-xs font-bold text-orange-400">30% per active subscriber</span>
+          <div className="flex items-center justify-between pt-2 border-t border-white/10 mt-1">
+            <span className="text-xs text-gray-300">{t("affiliateProgress.commissionRate")}</span>
+            <span className="text-xs font-bold text-orange-400 text-right">
+              {t("affiliateProgress.commissionValue")}
+            </span>
           </div>
         )}
-        {!isActive && !hasTrack && !academyComplete && (
-          <p className="text-xs text-gray-500 leading-relaxed pt-1">
-            Complete the Academy to activate your partner account.
-          </p>
-        )}
+
+        <p className="text-xs text-orange-300/90 leading-relaxed pt-1">
+          {t("affiliateProgress.independentNote")}
+        </p>
       </div>
 
-      {isActive && (
+      {!hasPro && (
         <button
+          type="button"
+          onClick={onUpgrade}
+          className="w-full p-3 rounded-xl bg-orange-600 text-white text-sm font-bold flex items-center justify-between active:scale-[0.98] transition-all"
+        >
+          <span>{t("affiliateProgress.upgradeCta")}</span>
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      )}
+
+      {hasPro && isActive && (
+        <button
+          type="button"
           onClick={onDashboard}
           disabled={dashboardLoading}
           className="w-full p-3 rounded-xl bg-orange-600 text-white text-sm font-bold flex items-center justify-between active:scale-[0.98] transition-all disabled:opacity-60"
         >
           {dashboardLoading ? (
             <>
-              <span>Opening Dashboard…</span>
+              <span>{t("affiliateProgress.openingDashboardCta")}</span>
               <div className="h-4 w-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
             </>
           ) : (
             <>
-              <span>Open Affiliate Dashboard</span>
+              <span>{t("affiliateProgress.openDashboardCta")}</span>
               <ChevronRight className="h-4 w-4" />
             </>
           )}
         </button>
       )}
 
-      {academyComplete && !isActive && (
+      {hasPro && specialistComplete && !isActive && (
         <div className="space-y-2 pt-1">
-          <p className="text-xs text-gray-300 leading-relaxed">
-            Academy Phase 1 &amp; Phase 2 complete. Activate your Rewardful affiliate account to unlock your 30% / 24-month referral link.
+          <p className="text-xs text-gray-200 leading-relaxed">
+            {t("affiliateProgress.readyHelp")}
           </p>
           {activationError && (
             <p className="text-xs text-red-400">{activationError}</p>
           )}
           <button
+            type="button"
             onClick={onActivate}
             disabled={activating}
             className="w-full p-3 rounded-xl bg-orange-600 text-white text-sm font-bold flex items-center justify-between active:scale-[0.98] transition-all disabled:opacity-60"
           >
-            <span>{activating ? "Activating Affiliate Account…" : "Activate 30% Affiliate Account"}</span>
+            <span>{activating ? t("affiliateProgress.activatingCta") : t("affiliateProgress.activateCta")}</span>
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      {hasTrack && !academyComplete && (
+      {hasPro && hasTrack && !specialistComplete && !isActive && (
         <button
+          type="button"
           onClick={onContinueAcademy}
           className="w-full p-3 rounded-xl bg-orange-600 text-white text-sm font-bold flex items-center justify-between active:scale-[0.98] transition-all"
         >
-          <span>Continue Your Academy</span>
+          <span>{t("affiliateProgress.continueAcademyCta")}</span>
           <ChevronRight className="h-4 w-4" />
         </button>
       )}
@@ -265,6 +377,7 @@ const ACKNOWLEDGMENTS = [
 ];
 
 export default function AffiliateProgramOverview() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const isDesktop = useIsDesktop();
@@ -303,7 +416,7 @@ export default function AffiliateProgramOverview() {
   async function handleDashboard() {
     if (dashboardLoading) return;
     setDashboardLoading(true);
-    setLocation("/business-center/affiliate/dashboard");
+    setLocation("/business-center/affiliate/dashboard?scope=personal&from=affiliate");
     setDashboardLoading(false);
   }
 
@@ -322,7 +435,7 @@ export default function AffiliateProgramOverview() {
         headers: { "Content-Type": "application/json" },
       }) as AffiliateAccount;
       setAcct(updated);
-      setLocation("/business-center/affiliate/dashboard");
+      setLocation("/business-center/affiliate/dashboard?scope=personal&from=affiliate");
     } catch (err: any) {
       setActivationError(err?.message || "Could not activate your affiliate account right now.");
     } finally {
@@ -405,6 +518,8 @@ export default function AffiliateProgramOverview() {
         {/* Status Panel — always visible */}
         <StatusPanel
           acct={acct}
+          hasPro={hasPro}
+          onUpgrade={() => setUpgradeOpen(true)}
           onDashboard={handleDashboard}
           dashboardLoading={dashboardLoading}
           onContinueAcademy={handleContinueAcademy}
@@ -612,6 +727,38 @@ export default function AffiliateProgramOverview() {
                 <span className="font-semibold text-red-500">Second violation:</span> Affiliate account terminated.
               </p>
             </div>
+          </div>
+        </Section>
+
+        {/* Brand Standards & Video Education (authoritative Academy + YouTube references) */}
+        <Section title={t("affiliateProgress.educationHeading")} delay={0.24}>
+          <p className="text-xs text-gray-200 leading-relaxed">
+            {t("affiliateProgress.educationDescription")}
+          </p>
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setLocation("/academy")}
+              className="w-full py-2.5 px-3.5 rounded-xl bg-white/15 text-white text-xs font-semibold flex items-center justify-between active:scale-[0.98] transition-transform"
+            >
+              <span className="flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-orange-400" />
+                {t("affiliateProgress.openAcademyCta")}
+              </span>
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <a
+              href={OFFICIAL_YOUTUBE_CHANNEL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-3.5 rounded-xl bg-white/15 text-white text-xs font-semibold flex items-center justify-between active:scale-[0.98] transition-transform"
+            >
+              <span className="flex items-center gap-2">
+                <PlayCircle className="h-4 w-4 text-orange-400" />
+                {t("affiliateProgress.watchVideosCta")}
+              </span>
+              <ExternalLink className="h-4 w-4" />
+            </a>
           </div>
         </Section>
 

@@ -5177,5 +5177,68 @@
     "track2Description": "6 módulos de negocio y comunicación que, junto con Dominio de la Plataforma, otorgan la credencial de Especialista MPM.",
     "track3Title": "Certificación ProCare (Opcional)",
     "track3Description": "Capacitación específica por rol para entrenadores, coaches, dietistas y profesionales clínicos que atienden clientes."
+  },
+  "academyAffiliateHandoff": {
+    "eyebrow": "Programa de Afiliados y Creadores",
+    "phase1Title": "Paso 1 de 2: Completa Dominio de la Plataforma",
+    "phase1Description": "Termina las 9 lecciones de Dominio de la Plataforma para desbloquear la Fase 2 de Marketing y Coaching.",
+    "phase1Cta": "Continuar Dominio de la Plataforma",
+    "phase2Title": "Paso 2 de 2: Completa Marketing y Coaching",
+    "phase2Description": "Dominio de la Plataforma está completo. Termina los 6 módulos de Marketing y Coaching para obtener tu certificación de Especialista MPM.",
+    "phase2Cta": "Continuar Marketing y Coaching",
+    "readyTitle": "Listo para Activar tu Cuenta de Afiliado",
+    "readyDescription": "Ambas fases requeridas de la Academy están verificadas como completas. Revisa tu estado y activa tu cuenta personal de afiliado (30% / 24 meses) cuando estés listo.",
+    "readyCta": "Continuar a Activación de Afiliado",
+    "activeTitle": "Cuenta de Afiliado Activa",
+    "activeDescription": "Tu cuenta personal de Afiliado y Creador está activa. Abre tu Panel de Afiliado para acceder a tu enlace de referido y herramientas.",
+    "activeCta": "Abrir Panel de Afiliado",
+    "independentNote": "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización."
+  },
+  "affiliateProgress": {
+    "heading": "Tu Progreso de Afiliado y Creador",
+    "steps": {
+      "subscription": "Elegibilidad de Suscripción (Pro o superior)",
+      "enrollment": "Inscripción en Academy",
+      "phase1": "Fase 1: Dominio de la Plataforma (9 lecciones)",
+      "phase2": "Fase 2: Marketing y Coaching (6 módulos)",
+      "specialist": "Certificación de Especialista MPM",
+      "activation": "Activación de Cuenta de Afiliado",
+      "dashboard": "Disponibilidad del Panel de Afiliado"
+    },
+    "status": {
+      "verified": "Verificado",
+      "eligible": "Elegible (Pro+)",
+      "upgradeRequired": "Requiere actualizar a Pro",
+      "enrolled": "Inscrito",
+      "notStarted": "Sin iniciar",
+      "complete": "Completo",
+      "inProgress": "{{completed}}/{{total}} completados",
+      "readyToActivate": "Listo para activar",
+      "pending": "Pendiente de pasos previos",
+      "active": "Activo",
+      "available": "Disponible",
+      "unavailable": "Disponible tras la activación"
+    },
+    "commissionRate": "Tasa de Comisión",
+    "commissionValue": "30% durante los primeros 24 meses por cliente elegible",
+    "independentNote": "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización.",
+    "upgradeCta": "Actualizar a Pro para Continuar",
+    "continueAcademyCta": "Continuar tu Academy",
+    "activateCta": "Activar Cuenta de Afiliado (30%)",
+    "activatingCta": "Activando Cuenta de Afiliado…",
+    "openDashboardCta": "Abrir Panel de Afiliado",
+    "openingDashboardCta": "Abriendo Panel…",
+    "readyHelp": "Dominio de la Plataforma y Marketing y Coaching están verificados como completos. Activa tu cuenta personal de afiliado para desbloquear tu enlace de referido del 30% / 24 meses.",
+    "educationHeading": "Estándares de Marca y Educación en Video",
+    "educationDescription": "My Perfect Meals Academy es el recurso oficial de capacitación para guías de marketing, lenguaje aprobado y recorridos de la plataforma.",
+    "openAcademyCta": "Abrir My Perfect Meals Academy",
+    "watchVideosCta": "Ver Tutoriales Oficiales en Video"
+  },
+  "affiliateDashboardScope": {
+    "personalTab": "Afiliado Personal",
+    "organizationTab": "Ingresos de Organización",
+    "switcherLabel": "Vista de Ingresos Activa",
+    "backToAffiliate": "Programa de Afiliados y Creadores",
+    "backToBusiness": "Panel de Negocios"
   }
 }
