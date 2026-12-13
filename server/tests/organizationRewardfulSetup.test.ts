@@ -62,8 +62,8 @@ describe("future organization setup route (all persistence and providers mocked)
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.NODE_ENV = "development";
-    selections = [[account], [{ rewardfulAffiliateId: null }], [{ businesses: { id: "business" } }],
-      [{ commissionRate: 50, commissionMonths: 48, referralCampaignName: FOUNDING_ORGANIZATION_CAMPAIGN.name }]];
+    selections = [[account], [{ rewardfulAffiliateId: null, partnerTier: "founding_partner" }], [{ businesses: { id: "business" } }],
+      [{ partnerTier: "founding_partner", commissionRate: 50, commissionMonths: 48, referralCampaignName: FOUNDING_ORGANIZATION_CAMPAIGN.name }]];
     persisted = [];
     mock(db.select).mockImplementation(() => {
       const chain: any = {};

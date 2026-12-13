@@ -1,7 +1,7 @@
 import { db } from "../db";
 import { users } from "../../shared/schema";
 import { studios } from "../db/schema/studio";
-import { eq, and, isNotNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 export type EligibilityResult =
   | { eligible: true }
@@ -14,7 +14,18 @@ const APPROVED_PROFESSIONAL_ROLES = new Set([
   "nurse_practitioner",
 ]);
 
-export async function checkBusinessAffiliateEligibility(userId: string): Promise<EligibilityResult> {
+/**
+ * Checks professional/provider eligibility for the Business & Coaching track.
+ *
+ * When `organizationId` is supplied, any professional-verification waiver is
+ * evaluated STRICTLY against that exact authorized organization — never from
+ * other organizations the user belongs to. When no `organizationId` is supplied,
+ * verification fails closed (`verificationRequired = true`).
+ */
+export async function checkBusinessAffiliateEligibility(
+  userId: string,
+  organizationId?: string | null,
+): Promise<EligibilityResult> {
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
 
   if (!user || !(user as any).isProCare) {
@@ -40,8 +51,7 @@ export async function checkBusinessAffiliateEligibility(userId: string): Promise
     return { eligible: false, reason: "studio_inactive" };
   }
 
-  // Check if org requires professional verification — if waived, bypass license check
-  const verificationRequired = await isProfessionalVerificationRequired(userId);
+  const verificationRequired = await isProfessionalVerificationRequiredForOrganization(organizationId);
   if (verificationRequired) {
     if (professionalRole === "physician" && studio.verificationStatus !== "verified") {
       return { eligible: false, reason: "license_not_verified" };
@@ -51,42 +61,21 @@ export async function checkBusinessAffiliateEligibility(userId: string): Promise
   return { eligible: true };
 }
 
-/** False-wins: returns false if any org the user belongs to has requireProfessionalVerification: false */
-async function isProfessionalVerificationRequired(userId: string): Promise<boolean> {
+/**
+ * Strictly scoped to the single authorized organization being evaluated.
+ * Never allows a verification exception in Organization A to waive credential
+ * verification in Organization B or outside an organization context.
+ */
+async function isProfessionalVerificationRequiredForOrganization(
+  organizationId?: string | null,
+): Promise<boolean> {
+  if (!organizationId) return true;
   try {
     const { loadOrgContext } = await import("../lib/orgContext");
-    const { businesses, businessMembers } = await import("../db/schema/business");
-
-    const [userRow] = await db
-      .select({ organizationId: users.organizationId })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
-
-    if (userRow?.organizationId) {
-      const org = await loadOrgContext(userRow.organizationId);
-      if (org.featureFlags.requireProfessionalVerification === false) return false;
+    const org = await loadOrgContext(organizationId);
+    if (org.featureFlags.requireProfessionalVerification === false) {
+      return false;
     }
-
-    const memberships = await db
-      .select({ organizationId: businesses.organizationId })
-      .from(businessMembers)
-      .innerJoin(businesses, eq(businesses.id, businessMembers.businessId))
-      .where(
-        and(
-          eq(businessMembers.userId, userId),
-          eq(businessMembers.status, "active"),
-          isNotNull(businesses.organizationId)
-        )
-      );
-
-    for (const m of memberships) {
-      if (m.organizationId) {
-        const org = await loadOrgContext(m.organizationId);
-        if (org.featureFlags.requireProfessionalVerification === false) return false;
-      }
-    }
-
     return true;
   } catch {
     return true;

@@ -16,6 +16,10 @@ export const STANDARD_AFFILIATE_CAMPAIGN_TERMS = {
   commissionMonths: 24,
 } as const;
 
+/**
+ * Development payment-testing helper — strictly separate from campaign approval.
+ * Never grants automatic founding campaign approval to unclassified organizations.
+ */
 export function foundingOrganizationPolicyEnabled() {
   return process.env.NODE_ENV === "development";
 }
@@ -28,14 +32,16 @@ export function isFounderApprovedFoundingPartner(
 
 /**
  * Founder-approved Founding Business Partners receive the 50% / 48-month
- * campaign in both Development and Production. Unapproved organizations do
- * not automatically receive 50% merely for having a professional role.
+ * campaign in BOTH Development and Production ONLY when explicitly approved
+ * (`partnerTier === "founding_partner"`).
+ *
+ * Unclassified or unapproved organizations never receive automatic founding
+ * campaign approval in Development or Production.
  */
 export function organizationFoundingCampaignApproved(
   partner?: { partnerTier?: string | null } | null,
 ): boolean {
-  if (isFounderApprovedFoundingPartner(partner)) return true;
-  return foundingOrganizationPolicyEnabled() && partner?.partnerTier == null;
+  return isFounderApprovedFoundingPartner(partner);
 }
 
 /** Eligibility rollout is independent of campaign selection and founder pilot activation. */
@@ -43,12 +49,57 @@ export function organizationPaidRewardfulPolicyEnabled() {
   return organizationPaidContinuationEnabled() || foundingOrganizationPolicyEnabled();
 }
 
+export type OrganizationCommissionPolicyResult =
+  | {
+      approved: true;
+      status: "approved_founding";
+      campaignId: string;
+      terms: typeof FOUNDING_ORGANIZATION_CAMPAIGN;
+    }
+  | {
+      approved: false;
+      status: "pending_approval";
+      campaignId: null;
+      terms: null;
+      reason: string;
+    };
+
+/**
+ * Authoritative organization commission policy for new organization Rewardful
+ * activation. Regular professional commission duration & campaign are pending
+ * founder confirmation — never invent a duration, never auto-assign founding
+ * 50%/48m to unapproved orgs, and never silently substitute standard 30%/24m.
+ */
+export function resolveOrganizationCommissionPolicy(
+  partner?: { partnerTier?: string | null } | null,
+): OrganizationCommissionPolicyResult {
+  if (organizationFoundingCampaignApproved(partner)) {
+    return {
+      approved: true,
+      status: "approved_founding",
+      campaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id,
+      terms: FOUNDING_ORGANIZATION_CAMPAIGN,
+    };
+  }
+  return {
+    approved: false,
+    status: "pending_approval",
+    campaignId: null,
+    terms: null,
+    reason:
+      "Organization commission terms require explicit founder approval before Rewardful activation.",
+  };
+}
+
+/**
+ * Returns the approved Rewardful campaign ID for an organization, or an empty
+ * string when commission terms are still pending founder approval.
+ */
 export function organizationRewardfulCampaignId(
   partner?: { partnerTier?: string | null } | null,
-) {
-  return organizationFoundingCampaignApproved(partner)
-    ? FOUNDING_ORGANIZATION_CAMPAIGN.id
-    : process.env.REWARDFUL_CAMPAIGN_ID ?? "";
+): string {
+  const policy = resolveOrganizationCommissionPolicy(partner);
+  return policy.approved ? policy.campaignId : "";
 }
 
 export type OrganizationPaymentEvidence = {

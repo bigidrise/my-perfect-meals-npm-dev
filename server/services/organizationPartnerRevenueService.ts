@@ -87,23 +87,20 @@ export function deriveOrganizationPartnerLifecycle(input: {
       commercialState,
     };
   }
-  const expiredOnboardingPilot =
-    input.business.commercialAccessMode === "onboarding_pilot" &&
-    commercialState === "commercial_required";
+  // An expired unpaid onboarding pilot must NEVER independently qualify an
+  // organization for commercial affiliate activation.
   const establishedOrganization =
     input.business.commercialAccessMode !== "onboarding_pilot" &&
     commercialState === "commercially_active";
-  const setupAvailable = expiredOnboardingPilot || establishedOrganization;
+  const setupAvailable = establishedOrganization;
   return {
     state: setupAvailable ? "setup_available" as const : "not_available" as const,
     setupAvailable,
     reason: setupAvailable
-      ? expiredOnboardingPilot
-        ? "onboarding_pilot_completed"
-        : "organization_commercially_active"
+      ? "organization_commercially_active"
       : commercialState === "pilot_active"
         ? "onboarding_pilot_active"
-        : "organization_commercial_access_required",
+        : "organization_paid_activation_required",
     commercialState,
   };
 }
@@ -161,6 +158,10 @@ export async function ensureOrganizationPartnerRevenueShell(
     })
     .onConflictDoNothing({ target: userAffiliateAccounts.organizationId });
 
+  // New unapproved organization shells must NEVER advertise or persist
+  // unapproved commission terms as established commercial agreements.
+  // Existing negotiated rows (e.g. 40% / 60m or 50% / 48m) are preserved
+  // untouched via onConflictDoNothing.
   await executor
     .insert(partnerRecords)
     .values({
@@ -168,12 +169,10 @@ export async function ensureOrganizationPartnerRevenueShell(
       organizationId: input.organizationId,
       partnerName: input.organizationName ?? null,
       partnerTypes: [],
-      customerDiscount: ORGANIZATION_PARTNER_TERMS.customerDiscount,
-      commissionRate: foundingOrganizationPolicyEnabled()
-        ? FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate : ORGANIZATION_PARTNER_TERMS.commissionRate,
-      commissionMonths: foundingOrganizationPolicyEnabled()
-        ? FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths : ORGANIZATION_PARTNER_TERMS.commissionMonths,
-      status: "not_activated",
+      customerDiscount: null,
+      commissionRate: null,
+      commissionMonths: null,
+      status: "pending_approval",
     })
     .onConflictDoNothing({ target: partnerRecords.organizationId });
 }

@@ -27,16 +27,16 @@ describe("organization-owned Rewardful lifecycle", () => {
     });
   });
 
-  test("pilot completion exposes setup without creating or inferring an identity", () => {
+  test("expired unpaid pilot never independently enables setup", () => {
     expect(deriveOrganizationPartnerLifecycle({
       rewardfulAffiliateId: null,
       rewardfulState: "not_activated",
       business: activePilot,
       now: new Date("2026-01-31T00:00:00Z"),
     })).toMatchObject({
-      state: "setup_available",
-      setupAvailable: true,
-      reason: "onboarding_pilot_completed",
+      state: "not_available",
+      setupAvailable: false,
+      reason: "organization_paid_activation_required",
     });
   });
 

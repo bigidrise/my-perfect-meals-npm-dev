@@ -53,13 +53,14 @@ test("existing affiliate identity and historical management survive cancellation
     state: "active", setupAvailable: true, reason: "rewardful_active",
   });
 });
-test("default-off Production rollout retains legacy contractual setup rules and campaign selection", () => {
+test("default-off Production rollout retains authorized arrangement setup and requires explicit campaign approval", () => {
   delete process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED;
   expect(lifecycle({ commercialAccessMode: "authorized_arrangement" }).setupAvailable).toBe(true);
   process.env.REWARDFUL_CAMPAIGN_ID = "fixture-existing-campaign";
-  expect(organizationRewardfulCampaignId()).toBe("fixture-existing-campaign");
+  expect(organizationRewardfulCampaignId()).toBe("");
+  expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe("aafa0a9e-5c3b-495a-a515-20b2b656cc0d");
   process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = "true";
-  expect(organizationRewardfulCampaignId()).toBe("fixture-existing-campaign");
+  expect(organizationRewardfulCampaignId()).toBe("");
 });
 function stripe(subscriptionChange: any = {}, invoiceChange: any = {}) {
   return { subscriptions: { retrieve: jest.fn(async () => ({ status: "active", customer: "cus_organization",

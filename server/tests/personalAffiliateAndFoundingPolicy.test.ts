@@ -100,8 +100,20 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
   test("individual social_affiliate registers without an Organization or ProCare and does not duplicate", async () => {
     const insertedValues: unknown[] = [];
     let existingRow: any = null;
+    const paidUserRow = {
+      planLookupKey: "mpm_premium",
+      subscriptionStatus: "active",
+      stripeCustomerId: "cus_creator_1",
+      stripeSubscriptionId: "sub_creator_1",
+    };
+    let selectCount = 0;
     mock(db.select).mockImplementation(() => {
-      const chain: any = { from: () => chain, where: () => chain, limit: async () => (existingRow ? [existingRow] : []) };
+      const idx = selectCount++;
+      const chain: any = {
+        from: () => chain,
+        where: () => chain,
+        limit: async () => (idx % 2 === 0 ? [paidUserRow] : existingRow ? [existingRow] : []),
+      };
       return chain;
     });
     mock(db.insert).mockImplementation(() => ({
@@ -140,6 +152,19 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
   });
 
   test("personal/activate blocks incomplete Academy (Phase 1 + Phase 2 required, ProCare optional)", async () => {
+    mock(db.select).mockImplementation(() => {
+      const chain: any = {
+        from: () => chain,
+        where: () => chain,
+        limit: async () => [{
+          planLookupKey: "mpm_premium",
+          subscriptionStatus: "active",
+          stripeCustomerId: "cus_creator_1",
+          stripeSubscriptionId: "sub_creator_1",
+        }],
+      };
+      return chain;
+    });
     mock(getAcademyProgression).mockResolvedValue({
       phase1: { complete: true, completed: 9, total: 9 },
       phase2: { complete: false, completed: 2, total: 6 },
@@ -168,7 +193,8 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     });
 
     const selections = [
-      [{ id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null }],
+      [{ planLookupKey: "mpm_premium", subscriptionStatus: "active", stripeCustomerId: "cus_creator_1", stripeSubscriptionId: "sub_creator_1" }],
+      [{ id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
       [{ email: "creator@example.com", firstName: "Maya", lastName: "Lin" }],
     ];
     mock(db.select).mockImplementation(() => {
@@ -219,7 +245,7 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     expect(getRewardfulMagicLink).toHaveBeenCalledWith("rf-creator-1");
   });
 
-  test("founder-approved 50% / 48-month policy works in Production only when explicitly approved", () => {
+  test("founder-approved 50% / 48-month policy works in Development and Production only when explicitly approved", () => {
     process.env.NODE_ENV = "production";
     process.env.REWARDFUL_CAMPAIGN_ID = "standard-30-campaign";
 
@@ -227,10 +253,10 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     expect(organizationFoundingCampaignApproved({ partnerTier: "founding_partner" })).toBe(true);
     expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe(FOUNDING_ORGANIZATION_CAMPAIGN.id);
 
-    // Unapproved orgs in Production never receive 50% automatically
+    // Unapproved orgs never receive 50% automatically and never silently substitute standard 30%
     expect(organizationFoundingCampaignApproved({ partnerTier: null })).toBe(false);
     expect(organizationFoundingCampaignApproved({ partnerTier: "standard" })).toBe(false);
-    expect(organizationRewardfulCampaignId({ partnerTier: "standard" })).toBe("standard-30-campaign");
+    expect(organizationRewardfulCampaignId({ partnerTier: "standard" })).toBe("");
 
     // Standard campaign validator enforces 30% / 24 months
     expect(() => assertStandardAffiliateCampaign({

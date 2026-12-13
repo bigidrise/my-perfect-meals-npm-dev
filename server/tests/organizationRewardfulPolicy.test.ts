@@ -37,15 +37,17 @@ describe("Development-only future organization Rewardful policy", () => {
     else process.env.REWARDFUL_CAMPAIGN_ID = priorCampaign;
   });
 
-  test("uses the exact founding campaign ID rather than the legacy shared setting", () => {
+  test("uses the exact founding campaign ID only when explicitly founder-approved", () => {
     process.env.REWARDFUL_CAMPAIGN_ID = "legacy-30-percent";
-    expect(organizationRewardfulCampaignId()).toBe(campaign.id);
+    expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe(campaign.id);
+    expect(organizationRewardfulCampaignId()).toBe("");
     expect(process.env.REWARDFUL_CAMPAIGN_ID).toBe("legacy-30-percent");
   });
-  test("Production retains its existing campaign selection", () => {
+  test("Production requires explicit approval rather than silently substituting legacy campaign", () => {
     process.env.NODE_ENV = "production";
     process.env.REWARDFUL_CAMPAIGN_ID = "legacy-30-percent";
-    expect(organizationRewardfulCampaignId()).toBe("legacy-30-percent");
+    expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe(campaign.id);
+    expect(organizationRewardfulCampaignId()).toBe("");
   });
   test("validates full approved campaign identity and terms", () => {
     expect(() => assertFoundingOrganizationCampaign(campaign)).not.toThrow();
