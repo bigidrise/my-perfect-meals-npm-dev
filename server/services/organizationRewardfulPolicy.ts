@@ -164,7 +164,38 @@ export function assertStandardAffiliateCampaign(campaign: {
   }
 }
 
+export function validateApprovedRewardfulCampaign(
+  campaign: {
+    id?: string | null;
+    name?: string | null;
+    reward_type?: string | null;
+    commission_percent?: number | null;
+    max_commission_period_months?: number | null;
+  } | null | undefined,
+  expected: {
+    id?: string;
+    name?: string;
+    commissionRate: number;
+    commissionMonths: number;
+  },
+) {
+  if (
+    !campaign ||
+    !campaign.id ||
+    (expected.id && campaign.id !== expected.id) ||
+    (expected.name && campaign.name !== expected.name) ||
+    campaign.reward_type !== "percent" ||
+    campaign.commission_percent !== expected.commissionRate ||
+    campaign.max_commission_period_months !== expected.commissionMonths
+  ) {
+    throw new Error(
+      `The Rewardful campaign does not match the approved ${expected.commissionRate}% / ${expected.commissionMonths}-month terms.`,
+    );
+  }
+}
+
 // Read-only verification immediately before creation. No Stripe mutations.
+// Commercial verification is NEVER weakened by rollout flags or environment.
 export async function verifyOrganizationRewardfulPayment(
   business: OrganizationPaymentEvidence,
   stripeClient?: Pick<Stripe, "subscriptions" | "invoices">,
@@ -180,10 +211,23 @@ export async function verifyOrganizationRewardfulPayment(
   if (subscription.status !== "active" || customerId !== business.stripeCustomerId
     || (subscription.trial_end != null && subscription.trial_end * 1000 > Date.now())
     || !subscription.latest_invoice) return false;
-  if (organizationPaidContinuationEnabled()
-    && (planFromSubscription(subscription)?.planLookupKey !== "clinical_business_monthly"
-      || subscription.items.data[0]?.quantity !== 1)) return false;
+  // Verify purchased product whenever items are present on the subscription
+  if (subscription.items?.data) {
+    if (subscription.items.data.length !== 1) return false;
+    if (
+      planFromSubscription(subscription)?.planLookupKey !== "clinical_business_monthly" ||
+      subscription.items.data[0]?.quantity !== 1
+    ) {
+      return false;
+    }
+  }
   const invoice = typeof subscription.latest_invoice === "string"
     ? await stripe.invoices.retrieve(subscription.latest_invoice) : subscription.latest_invoice;
+  const invoiceCustomerId =
+    typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+  const rawInvoiceSub = (invoice as any).subscription;
+  const invoiceSubId = typeof rawInvoiceSub === "string" ? rawInvoiceSub : rawInvoiceSub?.id ?? null;
+  if (invoiceCustomerId && invoiceCustomerId !== business.stripeCustomerId) return false;
+  if (invoiceSubId && invoiceSubId !== subscription.id) return false;
   return invoice.status === "paid" && invoice.amount_paid > 0;
 }

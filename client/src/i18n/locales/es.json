@@ -5240,5 +5240,18 @@
     "switcherLabel": "Vista de Ingresos Activa",
     "backToAffiliate": "Programa de Afiliados y Creadores",
     "backToBusiness": "Panel de Negocios"
+  },
+  "affiliateErrors": {
+    "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED": "Se requiere una suscripción activa de pago Pro o Clinical para participar como afiliado personal.",
+    "FAMILY_PLAN_POLICY_PENDING": "La elegibilidad de afiliados para planes familiares está pendiente de revisión. Se requiere una suscripción individual de pago Pro o Clinical.",
+    "INTERNAL_EXCEPTION_NOT_ESTABLISHED": "Este tipo de cuenta no califica automáticamente para la activación comercial de afiliados.",
+    "PROFESSIONAL_CAPACITY_PLAN_NOT_PERSONAL": "Los planes de capacidad profesional se administran por separado de las suscripciones de afiliado personal.",
+    "ACADEMY_INCOMPLETE": "Completa la Fase 1 y la Fase 2 de My Perfect Meals Academy antes de activar tu cuenta de afiliado.",
+    "AFFILIATE_TERMS_REQUIRED": "Acepta los términos del programa de afiliados antes de activar tu cuenta.",
+    "ACTIVATION_RECONCILIATION_REQUIRED": "Tu intento anterior de activación requiere verificación antes de volver a intentarlo. Contacta con soporte.",
+    "COMMISSION_TERMS_PENDING_APPROVAL": "Los términos de comisión de la organización requieren aprobación antes de la activación.",
+    "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED": "El acuerdo comercial de esta organización requiere verificación administrativa antes de la activación.",
+    "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED": "Se requiere confirmación de propiedad verificada o recuperación administrativa autorizada para conectar esta cuenta.",
+    "AFFILIATE_ACCOUNT_STATE_CHANGED": "El estado de tu cuenta de afiliado cambió durante la sincronización. Actualiza la página e inténtalo de nuevo."
   }
 }

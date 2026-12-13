@@ -1,0 +1,82 @@
+import { db } from "../db";
+import { userDocumentAcceptance } from "../db/schema/legal";
+import { partnerActivityLog } from "../db/schema/partnerActivityLog";
+
+export const PERSONAL_AFFILIATE_AGREEMENT = {
+  documentType: "personal_affiliate_agreement",
+  version: 1,
+} as const;
+
+export const ORGANIZATION_AFFILIATE_AGREEMENT = {
+  documentType: "organization_affiliate_agreement",
+  version: 1,
+} as const;
+
+export type AffiliateAgreementAcceptanceInput = {
+  actorUserId: string;
+  scope: "personal" | "organization";
+  organizationId?: string | null;
+  agreementVersion?: number;
+  commissionTerms: {
+    name: string;
+    commissionRate: number;
+    commissionMonths: number;
+  };
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  acceptedAt?: Date;
+};
+
+type InsertExecutor = Pick<typeof db, "insert">;
+
+/**
+ * Durably records explicit affiliate agreement acceptance BEFORE any external
+ * Rewardful account creation call.
+ *
+ * Writes to both `user_document_acceptance` (reusing existing legal acceptance
+ * schema) and `partner_activity_log` (recording scope, organization, version,
+ * timestamp, and exact commission terms).
+ *
+ * Intentionally does NOT swallow errors: any persistence failure MUST prevent
+ * external Rewardful activation.
+ */
+export async function recordAffiliateAgreementAcceptance(
+  executor: InsertExecutor,
+  input: AffiliateAgreementAcceptanceInput,
+): Promise<{ acceptedAt: Date; documentType: string; version: number }> {
+  const acceptedAt = input.acceptedAt ?? new Date();
+  const descriptor =
+    input.scope === "personal"
+      ? PERSONAL_AFFILIATE_AGREEMENT
+      : ORGANIZATION_AFFILIATE_AGREEMENT;
+  const version = input.agreementVersion ?? descriptor.version;
+
+  await executor.insert(userDocumentAcceptance).values({
+    userId: input.actorUserId,
+    documentType: descriptor.documentType,
+    version,
+    acceptedAt,
+    ipAddress: input.ipAddress ?? null,
+    userAgent: input.userAgent ?? null,
+  });
+
+  await executor.insert(partnerActivityLog).values({
+    userId: input.actorUserId,
+    actorId: input.actorUserId,
+    action: "affiliate_agreement_accepted",
+    details: {
+      scope: input.scope,
+      organizationId: input.organizationId ?? null,
+      documentType: descriptor.documentType,
+      agreementVersion: version,
+      acceptedAt: acceptedAt.toISOString(),
+      commissionTerms: input.commissionTerms,
+    },
+  });
+
+  return {
+    acceptedAt,
+    documentType: descriptor.documentType,
+    version,
+  };
+}

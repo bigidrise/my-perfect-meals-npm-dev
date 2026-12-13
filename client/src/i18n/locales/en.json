@@ -4951,5 +4951,18 @@
     "switcherLabel": "Active Revenue View",
     "backToAffiliate": "Affiliate & Creator Program",
     "backToBusiness": "Business Dashboard"
+  },
+  "affiliateErrors": {
+    "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED": "An active paid Pro or Clinical subscription is required for personal affiliate participation.",
+    "FAMILY_PLAN_POLICY_PENDING": "Family plan affiliate eligibility is pending review. An individual paid Pro or Clinical subscription is required.",
+    "INTERNAL_EXCEPTION_NOT_ESTABLISHED": "This account type does not automatically qualify for commercial affiliate activation.",
+    "PROFESSIONAL_CAPACITY_PLAN_NOT_PERSONAL": "Professional capacity plans are managed separately from personal affiliate subscriptions.",
+    "ACADEMY_INCOMPLETE": "Complete My Perfect Meals Academy Phase 1 and Phase 2 before activating your affiliate account.",
+    "AFFILIATE_TERMS_REQUIRED": "Please accept the affiliate program terms before activating your account.",
+    "ACTIVATION_RECONCILIATION_REQUIRED": "Your previous activation attempt needs verification before retrying. Please contact support.",
+    "COMMISSION_TERMS_PENDING_APPROVAL": "Organization commission terms require approval before activation.",
+    "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED": "This organization's commercial arrangement requires administrative verification before activation.",
+    "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED": "Verified ownership confirmation or authorized administrative recovery is required to connect this account.",
+    "AFFILIATE_ACCOUNT_STATE_CHANGED": "Your affiliate account status changed while syncing. Please refresh and try again."
   }
 }

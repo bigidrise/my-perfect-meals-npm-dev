@@ -4,33 +4,46 @@ import { db } from "../db";
 import { users } from "../../shared/schema";
 import { getAcademyProgression } from "./academyProgression";
 import { STANDARD_AFFILIATE_CAMPAIGN_TERMS } from "./organizationRewardfulPolicy";
+import { planFromSubscription } from "./stripePlanCatalog";
 
 type AcademyProgression = Awaited<ReturnType<typeof getAcademyProgression>>;
 
 /**
- * Authoritative personal paid Pro & Clinical lookup keys that qualify for
- * standard Personal Affiliate & Creator commercial eligibility (30% / 24 months).
+ * Authoritative personal paid Pro & Clinical lookup keys reconciled against
+ * `server/config/stripePrices.ts` and `server/services/stripePlanCatalog.ts`.
  *
  * Explicitly EXCLUDED:
  * - Free (`mpm_free`) and Essential/Basic (`mpm_basic*`)
- * - Family plans (`mpm_family_*`) — unresolved founder commercial policy
- * - Internal / special access (`mpm_contributor`, `mpm_special_access`) — not automatic commercial eligibility
- * - Organization business billing (`clinical_business_monthly`) — governed separately by organization revenue policy
+ * - Paid Family plans (`mpm_family_*`) — pending founder commercial policy
+ * - Internal / special access (`mpm_contributor`, `mpm_special_access`) — pending founder commercial policy
+ * - Professional organization/studio capacity products (`mpm_trainer_*`, `mpm_physician_*`, `mpm_procare_*`, `clinical_business_monthly`)
  */
 export const QUALIFYING_PERSONAL_AFFILIATE_PLAN_KEYS: ReadonlySet<string> = new Set([
-  // Pro (premium) personal paid keys
+  // Trusted Stripe catalog personal Pro & Clinical keys
   "mpm_premium",
+  "mpm_ultimate",
+  "mpm_guidance",
+  // Legacy personal paid Pro & Clinical lookup keys retained for existing subscribers
   "mpm_premium_monthly",
   "mpm_premium_beta_monthly",
   "mpm_premium_plan_1999",
   "mpm_upgrade_monthly",
   "mpm_upgrade_beta_monthly",
-  "mpm_guidance",
-  // Clinical (ultimate) personal paid keys
-  "mpm_ultimate",
   "mpm_ultimate_monthly",
   "mpm_ultimate_plan_2999",
-  // Paid individual ProCare personal plans (Clinical tier)
+]);
+
+/**
+ * Canonical keys returned by `planFromSubscription()` in `stripePlanCatalog.ts`
+ * that represent qualifying personal paid Pro or Clinical products.
+ */
+export const QUALIFYING_TRUSTED_STRIPE_PERSONAL_KEYS: ReadonlySet<string> = new Set([
+  "mpm_premium",
+  "mpm_ultimate",
+  "mpm_guidance",
+]);
+
+export const PROFESSIONAL_CAPACITY_PLAN_KEYS: ReadonlySet<string> = new Set([
   "mpm_procare_monthly",
   "mpm_procare_trainer_5",
   "mpm_procare_trainer_10",
@@ -81,8 +94,11 @@ export type PersonalSubscriptionEvidenceResult =
         | "FAMILY_PLAN_POLICY_PENDING"
         | "INTERNAL_EXCEPTION_NOT_ESTABLISHED"
         | "ORGANIZATION_PLAN_NOT_PERSONAL"
+        | "PROFESSIONAL_CAPACITY_PLAN_NOT_PERSONAL"
         | "SUBSCRIPTION_NOT_ACTIVE"
-        | "BILLING_EVIDENCE_REQUIRED";
+        | "BILLING_EVIDENCE_REQUIRED"
+        | "STRIPE_PRODUCT_MISMATCH"
+        | "STRIPE_INVOICE_NOT_VERIFIED";
       reason: string;
     };
 
@@ -90,18 +106,6 @@ const CLINICAL_PERSONAL_KEYS = new Set([
   "mpm_ultimate",
   "mpm_ultimate_monthly",
   "mpm_ultimate_plan_2999",
-  "mpm_procare_monthly",
-  "mpm_procare_trainer_5",
-  "mpm_procare_trainer_10",
-  "mpm_procare_trainer_25",
-  "mpm_procare_trainer_50",
-  "mpm_procare_trainer_150",
-  "mpm_trainer_5",
-  "mpm_trainer_10",
-  "mpm_trainer_25",
-  "mpm_trainer_50",
-  "mpm_physician_50",
-  "mpm_physician_150",
 ]);
 
 /**
@@ -146,6 +150,14 @@ export function evaluatePersonalAffiliateSubscriptionEvidence(
     };
   }
 
+  if (PROFESSIONAL_CAPACITY_PLAN_KEYS.has(key)) {
+    return {
+      eligible: false,
+      code: "PROFESSIONAL_CAPACITY_PLAN_NOT_PERSONAL",
+      reason: "Professional capacity plans are not automatically classified as personal affiliate subscriptions.",
+    };
+  }
+
   if (!QUALIFYING_PERSONAL_AFFILIATE_PLAN_KEYS.has(key)) {
     return {
       eligible: false,
@@ -162,7 +174,6 @@ export function evaluatePersonalAffiliateSubscriptionEvidence(
     };
   }
 
-  // Require real Stripe billing evidence — never trust synthetic/pilot/sponsored rows.
   if (
     !user.stripeCustomerId?.startsWith("cus_") ||
     !user.stripeSubscriptionId?.startsWith("sub_")
@@ -182,46 +193,122 @@ export function evaluatePersonalAffiliateSubscriptionEvidence(
   };
 }
 
+export type PersonalStripeVerificationDetail =
+  | { verified: true; trustedPlanKey: string }
+  | { verified: false; code: "BILLING_EVIDENCE_REQUIRED" | "STRIPE_PRODUCT_MISMATCH" | "STRIPE_INVOICE_NOT_VERIFIED"; reason: string };
+
 /**
- * Optional read-only Stripe verification immediately before commercial activation.
- * Verifies the live subscription is active (not trialing/canceled), belongs to
- * the user's Stripe customer, and has a positive paid latest invoice.
+ * Authoritative read-only Stripe verification immediately before new personal
+ * commercial affiliate activation. Reuses `planFromSubscription()` from
+ * `stripePlanCatalog.ts` to verify the actual purchased Stripe product,
+ * subscription ownership, active non-trial status, unambiguous single-item
+ * configuration, and paid positive invoice association.
  */
-export async function verifyPersonalAffiliateStripePayment(
+export async function verifyPersonalAffiliateStripePaymentDetailed(
   user: PersonalSubscriptionEvidence,
   stripeClient?: Pick<Stripe, "subscriptions" | "invoices">,
-): Promise<boolean> {
+): Promise<PersonalStripeVerificationDetail> {
   const local = evaluatePersonalAffiliateSubscriptionEvidence(user);
-  if (!local.eligible) return false;
+  if (!local.eligible) {
+    return {
+      verified: false,
+      code: "BILLING_EVIDENCE_REQUIRED",
+      reason: local.reason,
+    };
+  }
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!stripeClient && !key) return false;
+  if (!stripeClient && !key) {
+    return {
+      verified: false,
+      code: "BILLING_EVIDENCE_REQUIRED",
+      reason: "Stripe payment verification is unavailable.",
+    };
+  }
+
   const stripe = stripeClient ?? new Stripe(key!, { timeout: 15000, maxNetworkRetries: 0 });
   const subscription = await stripe.subscriptions.retrieve(user.stripeSubscriptionId!);
   const customerId =
     typeof subscription.customer === "string"
       ? subscription.customer
-      : subscription.customer.id;
+      : subscription.customer?.id;
+
   if (
     subscription.status !== "active" ||
     customerId !== user.stripeCustomerId ||
-    (subscription.trial_end != null && subscription.trial_end * 1000 > Date.now()) ||
-    !subscription.latest_invoice
+    (subscription.trial_end != null && subscription.trial_end * 1000 > Date.now())
   ) {
-    return false;
+    return {
+      verified: false,
+      code: "BILLING_EVIDENCE_REQUIRED",
+      reason: "Subscription is not active, is still in trial, or does not match account ownership.",
+    };
   }
+
+  // Reject missing, multi-item ambiguous, unknown, or mismatched products.
+  const items = subscription.items?.data ?? [];
+  if (items.length !== 1) {
+    return {
+      verified: false,
+      code: "STRIPE_PRODUCT_MISMATCH",
+      reason: "Ambiguous or unsupported subscription configuration.",
+    };
+  }
+
+  const trustedPlan = planFromSubscription(subscription);
+  if (!trustedPlan || !QUALIFYING_TRUSTED_STRIPE_PERSONAL_KEYS.has(trustedPlan.planLookupKey)) {
+    return {
+      verified: false,
+      code: "STRIPE_PRODUCT_MISMATCH",
+      reason: "Purchased Stripe product does not match a qualifying personal Pro or Clinical plan.",
+    };
+  }
+
+  if (!subscription.latest_invoice) {
+    return {
+      verified: false,
+      code: "STRIPE_INVOICE_NOT_VERIFIED",
+      reason: "No paid invoice found for this subscription.",
+    };
+  }
+
   const invoice =
     typeof subscription.latest_invoice === "string"
       ? await stripe.invoices.retrieve(subscription.latest_invoice)
       : subscription.latest_invoice;
-  return invoice.status === "paid" && invoice.amount_paid > 0;
+
+  const invoiceCustomerId =
+    typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+  const rawInvoiceSub = (invoice as any).subscription;
+  const invoiceSubscriptionId =
+    typeof rawInvoiceSub === "string" ? rawInvoiceSub : rawInvoiceSub?.id ?? null;
+
+  if (
+    invoice.status !== "paid" ||
+    !(typeof invoice.amount_paid === "number" && invoice.amount_paid > 0) ||
+    (invoiceCustomerId && invoiceCustomerId !== user.stripeCustomerId) ||
+    (invoiceSubscriptionId && invoiceSubscriptionId !== subscription.id)
+  ) {
+    return {
+      verified: false,
+      code: "STRIPE_INVOICE_NOT_VERIFIED",
+      reason: "Latest subscription invoice is not paid or does not match this subscription.",
+    };
+  }
+
+  return { verified: true, trustedPlanKey: trustedPlan.planLookupKey };
+}
+
+export async function verifyPersonalAffiliateStripePayment(
+  user: PersonalSubscriptionEvidence,
+  stripeClient?: Pick<Stripe, "subscriptions" | "invoices">,
+): Promise<boolean> {
+  const result = await verifyPersonalAffiliateStripePaymentDetailed(user, stripeClient);
+  return result.verified;
 }
 
 export type PersonalAffiliateCommercialEligibility = {
-  /** Backward-compatible boolean indicating enrollment eligibility (paid Pro/Clinical). */
   eligible: boolean;
-  /** True when the user has a verified qualifying paid Pro/Clinical subscription (may start Academy). */
   enrollmentEligible: boolean;
-  /** True when enrollmentEligible AND canonical Academy Phase 1 + Phase 2 (MPM Specialist) are complete. */
   activationEligible: boolean;
   subscription: PersonalSubscriptionEvidenceResult;
   academyComplete: boolean;
@@ -256,15 +343,15 @@ export async function checkPersonalAffiliateCommercialEligibility(
   let subscription = evaluatePersonalAffiliateSubscriptionEvidence(userRow);
 
   if (subscription.eligible && options?.verifyLiveStripe) {
-    const liveOk = await verifyPersonalAffiliateStripePayment(
+    const live = await verifyPersonalAffiliateStripePaymentDetailed(
       userRow,
       options.stripeClient,
     );
-    if (!liveOk) {
+    if (!live.verified) {
       subscription = {
         eligible: false,
-        code: "BILLING_EVIDENCE_REQUIRED",
-        reason: "Your paid Pro or Clinical subscription could not be verified as active and paid.",
+        code: live.code,
+        reason: live.reason,
       };
     }
   }

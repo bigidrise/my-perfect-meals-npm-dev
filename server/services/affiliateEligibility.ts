@@ -65,7 +65,14 @@ export async function checkBusinessAffiliateEligibility(
  * Strictly scoped to the single authorized organization being evaluated.
  * Never allows a verification exception in Organization A to waive credential
  * verification in Organization B or outside an organization context.
+ *
+ * Provenance guard: ordinary self-service organization managers cannot waive
+ * mandatory commercial credential verification via self-service flags — only
+ * platform-provisioned enterprise / white-label organizations may carry an
+ * explicit verification waiver.
  */
+const PLATFORM_GOVERNED_ORG_TYPES = new Set(["enterprise", "white_label"]);
+
 async function isProfessionalVerificationRequiredForOrganization(
   organizationId?: string | null,
 ): Promise<boolean> {
@@ -73,7 +80,10 @@ async function isProfessionalVerificationRequiredForOrganization(
   try {
     const { loadOrgContext } = await import("../lib/orgContext");
     const org = await loadOrgContext(organizationId);
-    if (org.featureFlags.requireProfessionalVerification === false) {
+    if (
+      org.featureFlags.requireProfessionalVerification === false &&
+      PLATFORM_GOVERNED_ORG_TYPES.has(org.organizationType)
+    ) {
       return false;
     }
     return true;

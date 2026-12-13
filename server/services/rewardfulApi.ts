@@ -57,9 +57,14 @@ async function postRewardfulAffiliate(params: {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: body.toString(),
+    signal: AbortSignal.timeout(15000),
   });
 }
 
+/**
+ * Creates a personal Rewardful affiliate.
+ * NEVER automatically attaches an existing external account by email on 422.
+ */
 export async function createRewardfulAffiliate(params: {
   firstName: string;
   lastName: string;
@@ -69,11 +74,7 @@ export async function createRewardfulAffiliate(params: {
   const res = await postRewardfulAffiliate(params);
 
   if (res.status === 422) {
-    // Email already exists — look up and return existing affiliate
-    const existing = await getRewardfulAffiliateByEmail(params.email);
-    if (existing) return existing;
-    const errBody = await res.json();
-    throw new Error(`[Rewardful] 422 and email lookup failed: ${JSON.stringify(errBody)}`);
+    throw new RewardfulAffiliateConflictError();
   }
 
   if (!res.ok) {

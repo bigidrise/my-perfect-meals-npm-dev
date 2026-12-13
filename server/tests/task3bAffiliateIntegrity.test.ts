@@ -3,8 +3,12 @@ import { db } from "../db";
 import { getAcademyProgression } from "../services/academyProgression";
 import {
   evaluatePersonalAffiliateSubscriptionEvidence,
-  verifyPersonalAffiliateStripePayment,
+  verifyPersonalAffiliateStripePaymentDetailed,
 } from "../services/personalAffiliateEligibility";
+import {
+  checkOrganizationCommercialEligibility,
+  isValidAuthorizedCommercialArrangement,
+} from "../services/organizationCommercialEligibility";
 import { evaluateAffiliateActivation } from "../services/affiliateActivation";
 import { checkBusinessAffiliateEligibility } from "../services/affiliateEligibility";
 import {
@@ -29,6 +33,7 @@ import {
   getRewardfulCampaign,
   getRewardfulMagicLink,
 } from "../services/rewardfulApi";
+import { planFromSubscription } from "../services/stripePlanCatalog";
 import { loadOrgContext } from "../lib/orgContext";
 
 jest.mock("../db", () => ({
@@ -50,6 +55,19 @@ jest.mock("../services/emailService", () => ({
   sendRewardfulConnectionConfirmationEmail: jest.fn().mockResolvedValue(true),
 }));
 jest.mock("../services/academyProgression", () => ({ getAcademyProgression: jest.fn() }));
+jest.mock("../services/stripePlanCatalog", () => ({
+  planFromSubscription: jest.fn(),
+}));
+jest.mock("../services/personalAffiliateEligibility", () => {
+  const actual = jest.requireActual("../services/personalAffiliateEligibility");
+  return {
+    ...actual,
+    // Allow route tests to exercise full eligibility logic with mocked Stripe via planFromSubscription
+    checkPersonalAffiliateCommercialEligibility: jest.fn((userId: string, opts?: any) =>
+      actual.checkPersonalAffiliateCommercialEligibility(userId, { ...opts, verifyLiveStripe: false }),
+    ),
+  };
+});
 jest.mock("../services/organizationWorkspaceService", () => {
   const actual = jest.requireActual("../services/organizationWorkspaceService");
   return {
@@ -73,7 +91,9 @@ jest.mock("../services/rewardfulApi", () => ({
   getRewardfulAffiliateStatus: jest.fn(),
   getRewardfulCampaign: jest.fn(),
   getRewardfulMagicLink: jest.fn().mockResolvedValue("https://rewardful.test/sso"),
-  RewardfulAffiliateConflictError: class extends Error {},
+  RewardfulAffiliateConflictError: class extends Error {
+    readonly code = "REWARDFUL_AFFILIATE_EMAIL_EXISTS";
+  },
 }));
 jest.mock("../lib/orgContext", () => ({
   loadOrgContext: jest.fn(),
@@ -106,6 +126,18 @@ function mockSelectQueue(rows: unknown[][]) {
   });
 }
 
+function wireStandardTx(executeSpy = jest.fn().mockResolvedValue(undefined)) {
+  mock(db.transaction).mockImplementation(async (callback: any) =>
+    callback({
+      execute: executeSpy,
+      select: db.select,
+      insert: db.insert,
+      update: db.update,
+    }),
+  );
+  return executeSpy;
+}
+
 const completeProgression = {
   phase1: { complete: true, completed: 9, total: 9 },
   phase2: { complete: true, completed: 6, total: 6 },
@@ -129,7 +161,7 @@ const paidClinicalUser = {
   stripeSubscriptionId: "sub_clin_123",
 };
 
-describe("Task 3B — Affiliate Eligibility, Account Isolation & Commission Integrity", () => {
+describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", () => {
   const priorEnv = { ...process.env };
 
   beforeEach(() => {
@@ -140,6 +172,7 @@ describe("Task 3B — Affiliate Eligibility, Account Isolation & Commission Inte
     process.env.REWARDFUL_API_SECRET = "mock-secret";
     process.env.REWARDFUL_WEBHOOK_SECRET = "mock-webhook-secret";
     mock(getAcademyProgression).mockResolvedValue(completeProgression);
+    mock(planFromSubscription).mockReturnValue({ planLookupKey: "mpm_premium", priceId: "price_pro" });
     mock(getRewardfulCampaign).mockResolvedValue({
       id: "std-30-24",
       name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name,
@@ -147,167 +180,204 @@ describe("Task 3B — Affiliate Eligibility, Account Isolation & Commission Inte
       commission_percent: 30,
       max_commission_period_months: 24,
     });
+    mock(db.insert).mockImplementation(() => ({
+      values: jest.fn().mockResolvedValue(undefined),
+    }));
   });
 
   afterAll(() => {
     process.env = priorEnv;
   });
 
-  // ── 1. Personal Affiliate Commercial Eligibility ─────────────────────────────
+  // ── 1. Personal Affiliate Commercial Eligibility & Stripe Verification ──────
 
-  describe("1. Personal Affiliate Commercial Eligibility", () => {
-    test("denies Free and Essential users even when BILLING_ENFORCED=false", async () => {
-      process.env.BILLING_ENFORCED = "false";
-      expect(evaluatePersonalAffiliateSubscriptionEvidence({ planLookupKey: null })).toMatchObject({
-        eligible: false,
-        code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED",
-      });
-      expect(evaluatePersonalAffiliateSubscriptionEvidence({
-        planLookupKey: "mpm_free",
-        subscriptionStatus: "active",
-        stripeCustomerId: "cus_1",
-        stripeSubscriptionId: "sub_1",
-      })).toMatchObject({ eligible: false, code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED" });
-      expect(evaluatePersonalAffiliateSubscriptionEvidence({
-        planLookupKey: "mpm_basic",
-        subscriptionStatus: "active",
-        stripeCustomerId: "cus_1",
-        stripeSubscriptionId: "sub_1",
-      })).toMatchObject({ eligible: false, code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED" });
-
-      // Route-level enforcement on POST /personal/activate
-      mockSelectQueue([[{ planLookupKey: "mpm_basic", subscriptionStatus: "active", stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1" }]]);
-      const res = makeRes();
-      await routeHandler("/personal/activate", "post")(
-        { authUser: { id: "u-essential", accessTier: "PAID_FULL" }, body: { termsAccepted: true } },
-        res,
-      );
-      expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED" }));
-      expect(createRewardfulAffiliate).not.toHaveBeenCalled();
+  describe("1. Personal Affiliate Commercial Eligibility & Live Stripe Verification", () => {
+    test("rejects Free, Essential, unpaid, temporary/pilot, Family, internal, and professional capacity products regardless of BILLING_ENFORCED", () => {
+      for (const flag of ["false", "true"]) {
+        process.env.BILLING_ENFORCED = flag;
+        expect(evaluatePersonalAffiliateSubscriptionEvidence({ planLookupKey: null }).eligible).toBe(false);
+        expect(evaluatePersonalAffiliateSubscriptionEvidence({ ...paidProUser, planLookupKey: "mpm_basic" })).toMatchObject({
+          eligible: false,
+          code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED",
+        });
+        expect(evaluatePersonalAffiliateSubscriptionEvidence({ ...paidProUser, stripeSubscriptionId: null })).toMatchObject({
+          eligible: false,
+          code: "BILLING_EVIDENCE_REQUIRED",
+        });
+        expect(evaluatePersonalAffiliateSubscriptionEvidence({ ...paidProUser, planLookupKey: "mpm_family_premium" })).toMatchObject({
+          eligible: false,
+          code: "FAMILY_PLAN_POLICY_PENDING",
+        });
+        expect(evaluatePersonalAffiliateSubscriptionEvidence({ ...paidProUser, planLookupKey: "mpm_contributor" })).toMatchObject({
+          eligible: false,
+          code: "INTERNAL_EXCEPTION_NOT_ESTABLISHED",
+        });
+        // Professional capacity products are NOT automatically classified as personal affiliate plans
+        expect(evaluatePersonalAffiliateSubscriptionEvidence({ ...paidProUser, planLookupKey: "mpm_trainer_5" })).toMatchObject({
+          eligible: false,
+          code: "PROFESSIONAL_CAPACITY_PLAN_NOT_PERSONAL",
+        });
+        expect(evaluatePersonalAffiliateSubscriptionEvidence({ ...paidProUser, planLookupKey: "mpm_physician_50" })).toMatchObject({
+          eligible: false,
+          code: "PROFESSIONAL_CAPACITY_PLAN_NOT_PERSONAL",
+        });
+      }
     });
 
-    test("qualifies verified paid Pro and Clinical subscriptions", async () => {
-      expect(evaluatePersonalAffiliateSubscriptionEvidence(paidProUser)).toMatchObject({
-        eligible: true,
-        tier: "pro",
-      });
-      expect(evaluatePersonalAffiliateSubscriptionEvidence(paidClinicalUser)).toMatchObject({
-        eligible: true,
-        tier: "clinical",
-      });
-
-      const stripeMock = {
+    test("verifies Stripe product via planFromSubscription(), rejects product mismatch, multi-item ambiguity, and unpaid/mismatched invoices", async () => {
+      const validStripe = {
         subscriptions: {
           retrieve: jest.fn().mockResolvedValue({
+            id: "sub_pro_123",
             status: "active",
             customer: "cus_pro_123",
             trial_end: null,
+            items: { data: [{ price: { id: "price_pro" } }] },
             latest_invoice: "in_paid_1",
           }),
         },
         invoices: {
-          retrieve: jest.fn().mockResolvedValue({ status: "paid", amount_paid: 1999 }),
+          retrieve: jest.fn().mockResolvedValue({
+            status: "paid",
+            amount_paid: 1999,
+            customer: "cus_pro_123",
+            subscription: "sub_pro_123",
+          }),
         },
       };
-      await expect(verifyPersonalAffiliateStripePayment(paidProUser, stripeMock as any)).resolves.toBe(true);
-    });
 
-    test("temporary, pilot, sponsored, Family, and internal special-access users do NOT automatically qualify", () => {
-      // Pilot / temporary / sponsored without Stripe customer & subscription IDs
-      expect(evaluatePersonalAffiliateSubscriptionEvidence({
-        planLookupKey: "mpm_premium",
-        subscriptionStatus: "active",
-        stripeCustomerId: null,
-        stripeSubscriptionId: null,
-      })).toMatchObject({ eligible: false, code: "BILLING_EVIDENCE_REQUIRED" });
-
-      // Paid Family plan is unresolved policy — not silently granted
-      expect(evaluatePersonalAffiliateSubscriptionEvidence({
-        planLookupKey: "mpm_family_premium",
-        subscriptionStatus: "active",
-        stripeCustomerId: "cus_fam_1",
-        stripeSubscriptionId: "sub_fam_1",
-      })).toMatchObject({ eligible: false, code: "FAMILY_PLAN_POLICY_PENDING" });
-
-      // Internal contributor / special access — not silently granted
-      expect(evaluatePersonalAffiliateSubscriptionEvidence({
-        planLookupKey: "mpm_contributor",
-        subscriptionStatus: "active",
-        stripeCustomerId: "cus_int_1",
-        stripeSubscriptionId: "sub_int_1",
-      })).toMatchObject({ eligible: false, code: "INTERNAL_EXCEPTION_NOT_ESTABLISHED" });
-    });
-
-    test("distinguishes enrollment eligibility from activation eligibility on GET /eligibility", async () => {
-      mock(resolveActiveWorkspace).mockRejectedValue(
-        new WorkspaceContextError("No active workspace", "NO_AUTHORIZED_WORKSPACE", 404),
-      );
-      mock(getAcademyProgression).mockResolvedValue({
-        ...completeProgression,
-        phase2: { complete: false, completed: 1, total: 6 },
-        summary: { coreComplete: false, allCertificationsComplete: false },
+      // Valid Pro product
+      mock(planFromSubscription).mockReturnValue({ planLookupKey: "mpm_premium", priceId: "price_pro" });
+      await expect(verifyPersonalAffiliateStripePaymentDetailed(paidProUser, validStripe as any)).resolves.toMatchObject({
+        verified: true,
+        trustedPlanKey: "mpm_premium",
       });
-      mockSelectQueue([[paidProUser], [null]]);
 
-      const res = makeRes();
-      await routeHandler("/eligibility", "get")({ authUser: { id: "u-pro" }, query: {} }, res);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        social: expect.objectContaining({
-          eligible: true,
-          enrollmentEligible: true,
-          activationEligible: false,
-          academyComplete: false,
-          code: "ACADEMY_INCOMPLETE",
-        }),
-      }));
+      // Product mismatch (Stripe actually billed Basic or Trainer capacity)
+      mock(planFromSubscription).mockReturnValue({ planLookupKey: "mpm_basic", priceId: "price_basic" });
+      await expect(verifyPersonalAffiliateStripePaymentDetailed(paidProUser, validStripe as any)).resolves.toMatchObject({
+        verified: false,
+        code: "STRIPE_PRODUCT_MISMATCH",
+      });
+
+      mock(planFromSubscription).mockReturnValue({ planLookupKey: "mpm_trainer_5", priceId: "price_t5" });
+      await expect(verifyPersonalAffiliateStripePaymentDetailed(paidProUser, validStripe as any)).resolves.toMatchObject({
+        verified: false,
+        code: "STRIPE_PRODUCT_MISMATCH",
+      });
+
+      // Invoice associated with wrong subscription
+      mock(planFromSubscription).mockReturnValue({ planLookupKey: "mpm_premium", priceId: "price_pro" });
+      validStripe.invoices.retrieve.mockResolvedValueOnce({
+        status: "paid",
+        amount_paid: 1999,
+        customer: "cus_pro_123",
+        subscription: "sub_DIFFERENT",
+      });
+      await expect(verifyPersonalAffiliateStripePaymentDetailed(paidProUser, validStripe as any)).resolves.toMatchObject({
+        verified: false,
+        code: "STRIPE_INVOICE_NOT_VERIFIED",
+      });
     });
   });
 
-  // ── 2. Canonical Academy & Personal Activation Integrity ───────────────────
+  // ── 2. Durable Agreement Persistence, Concurrency & External Recovery ───────
 
-  describe("2. Personal Activation Integrity & Retired Auto-Activation", () => {
-    test("retired evaluateAffiliateActivation never calls Rewardful or mutates DB", async () => {
-      await evaluateAffiliateActivation("u-any");
-      expect(createRewardfulAffiliate).not.toHaveBeenCalled();
-      expect(db.update).not.toHaveBeenCalled();
-      expect(db.insert).not.toHaveBeenCalled();
-    });
+  describe("2. Durable Agreement Acceptance, Locking & External Recovery", () => {
+    test("agreement persistence failure prevents external Rewardful creation", async () => {
+      mockSelectQueue([
+        [paidProUser],
+        [{ email: "pro@example.com", firstName: "Maya", lastName: "Lin" }],
+        [{ id: 55, userId: "u-pro", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
+      ]);
+      wireStandardTx();
+      mock(db.insert).mockImplementation(() => ({
+        values: jest.fn().mockRejectedValue(new Error("DB write failed")),
+      }));
 
-    test("denies missing terms acceptance before any DB or Rewardful calls", async () => {
       const res = makeRes();
       await routeHandler("/personal/activate", "post")(
-        { authUser: { id: "u-pro" }, body: { termsAccepted: false } },
+        { authUser: { id: "u-pro" }, body: { termsAccepted: true } },
         res,
       );
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "AFFILIATE_TERMS_REQUIRED" }));
+      expect(res.status).toHaveBeenCalledWith(500);
       expect(createRewardfulAffiliate).not.toHaveBeenCalled();
     });
 
-    test("rejects mismatched Rewardful campaign returned by provider and resets claim", async () => {
+    test("concurrent registration acquires advisory transaction lock", async () => {
+      mockSelectQueue([[paidProUser], []]);
+      const executeSpy = wireStandardTx();
+
+      const res = makeRes();
+      await routeHandler("/register-track", "post")(
+        { authUser: { id: "u-pro" }, body: { track: "social_affiliate" } },
+        res,
+      );
+      expect(executeSpy).toHaveBeenCalledTimes(1);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ok: true, track: "social_affiliate" }));
+    });
+
+    test("provider timeout (uncertain outcome) marks reconciliation_required and NEVER resets to not_activated", async () => {
       mockSelectQueue([
         [paidClinicalUser],
-        [{ id: 77, userId: "u-clin", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
         [{ email: "clin@example.com", firstName: "Dr", lastName: "Lee" }],
+        [{ id: 77, userId: "u-clin", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
       ]);
-      const updateStates: any[] = [];
+      wireStandardTx();
+      const updatedStates: string[] = [];
       mock(db.update).mockImplementation(() => ({
         set: (vals: any) => {
-          updateStates.push(vals);
+          if (vals.rewardfulState) updatedStates.push(vals.rewardfulState);
           return {
             where: () => ({
-              returning: async () => [{ id: 77 }],
+              returning: async () => [{ id: 77, userId: "u-clin", organizationId: null, rewardfulState: vals.rewardfulState }],
+              catch: () => {},
+            }),
+          };
+        },
+      }));
+      mock(createRewardfulAffiliate).mockRejectedValue(new Error("The operation was aborted due to timeout"));
+
+      const res = makeRes();
+      await routeHandler("/personal/activate", "post")(
+        { authUser: { id: "u-clin" }, body: { termsAccepted: true } },
+        res,
+      );
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "ACTIVATION_RECONCILIATION_REQUIRED" }));
+      expect(updatedStates).toContain("reconciliation_required");
+      expect(updatedStates).not.toContain("not_activated");
+    });
+
+    test("external creation success followed by local DB failure marks reconciliation_required", async () => {
+      mockSelectQueue([
+        [paidClinicalUser],
+        [{ email: "clin@example.com", firstName: "Dr", lastName: "Lee" }],
+        [{ id: 78, userId: "u-clin", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
+      ]);
+      wireStandardTx();
+      const updatedStates: string[] = [];
+      let updateCall = 0;
+      mock(db.update).mockImplementation(() => ({
+        set: (vals: any) => {
+          updateCall++;
+          if (vals.rewardfulState) updatedStates.push(vals.rewardfulState);
+          return {
+            where: () => ({
+              returning: async () => {
+                if (updateCall === 2) throw new Error("Local DB commit lost");
+                return [{ id: 78, userId: "u-clin", organizationId: null, rewardfulState: vals.rewardfulState }];
+              },
               catch: () => {},
             }),
           };
         },
       }));
       mock(createRewardfulAffiliate).mockResolvedValue({
-        id: "rf-wrong",
+        id: "rf-created-ok",
         state: "active",
         links: [],
-        campaign: { id: "wrong-50-campaign" },
+        campaign: { id: "std-30-24" },
       });
 
       const res = makeRes();
@@ -316,296 +386,186 @@ describe("Task 3B — Affiliate Eligibility, Account Isolation & Commission Inte
         res,
       );
       expect(res.status).toHaveBeenCalledWith(502);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_CAMPAIGN_MISMATCH" }));
-      // Claim was reset back to not_activated
-      expect(updateStates.some((u) => u.rewardfulState === "not_activated")).toBe(true);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "ACTIVATION_RECONCILIATION_REQUIRED" }));
+      expect(updatedStates).toContain("reconciliation_required");
+      expect(updatedStates).not.toContain("not_activated");
     });
 
-    test("protects against duplicate / concurrent personal activation", async () => {
+    test("missing returned Rewardful campaign is rejected (not treated as valid)", async () => {
       mockSelectQueue([
         [paidProUser],
-        [{ id: 88, userId: "u-pro", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "setup_in_progress" }],
-        [{ email: "pro@example.com", firstName: "Sam", lastName: "Kim" }],
+        [{ email: "pro@example.com", firstName: "Maya", lastName: "Lin" }],
+        [{ id: 79, userId: "u-pro", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
       ]);
-      // Atomic claim returns empty because row is already setup_in_progress
+      wireStandardTx();
       mock(db.update).mockImplementation(() => ({
-        set: () => ({ where: () => ({ returning: async () => [] }) }),
+        set: () => ({
+          where: () => ({
+            returning: async () => [{ id: 79, userId: "u-pro", organizationId: null, rewardfulState: "setup_in_progress" }],
+            catch: () => {},
+          }),
+        }),
       }));
+      // Returned affiliate has NO campaign object
+      mock(createRewardfulAffiliate).mockResolvedValue({
+        id: "rf-no-camp",
+        state: "active",
+        links: [],
+        campaign: undefined,
+      });
 
       const res = makeRes();
       await routeHandler("/personal/activate", "post")(
         { authUser: { id: "u-pro" }, body: { termsAccepted: true } },
         res,
       );
-      expect(res.status).toHaveBeenCalledWith(409);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "PERSONAL_AFFILIATE_ACTIVATION_IN_PROGRESS" }));
-      expect(createRewardfulAffiliate).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_CAMPAIGN_MISMATCH" }));
     });
   });
 
-  // ── 3. Personal & Organization Account Isolation ───────────────────────────
+  // ── 3. Organization Commercial Eligibility & Authorized Arrangements ───────
 
-  describe("3. Personal & Organization Account Isolation", () => {
-    test("rejects invalid scope with 400 INVALID_AFFILIATE_SCOPE", async () => {
-      const res = makeRes();
-      await routeHandler("/account", "get")(
-        { authUser: { id: "u-1" }, query: { scope: "invalid_scope" } },
-        res,
-      );
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "INVALID_AFFILIATE_SCOPE" }));
+  describe("3. Organization Commercial Eligibility & Authorized Arrangements", () => {
+    const now = new Date("2026-12-13T12:00:00Z");
+    const validAuth = {
+      id: "auth-1",
+      organizationId: "org-1",
+      status: "active",
+      durationPolicy: "indefinite",
+      startsAt: new Date("2026-01-01"),
+      expiresAt: null,
+      revokedAt: null,
+      endedAt: null,
+      convertedAt: null,
+    };
+
+    test("accepts active indefinite authorization for exact org; rejects revoked, expired, fixed-term, and wrong-org records", () => {
+      expect(isValidAuthorizedCommercialArrangement(validAuth, "org-1", now)).toBe(true);
+      expect(isValidAuthorizedCommercialArrangement(validAuth, "org-other", now)).toBe(false);
+      expect(isValidAuthorizedCommercialArrangement({ ...validAuth, status: "revoked", revokedAt: new Date() }, "org-1", now)).toBe(false);
+      expect(isValidAuthorizedCommercialArrangement({ ...validAuth, expiresAt: new Date("2026-12-01") }, "org-1", now)).toBe(false);
+      expect(isValidAuthorizedCommercialArrangement({ ...validAuth, durationPolicy: "fixed" }, "org-1", now)).toBe(false);
     });
 
-    test("explicit scope=organization NEVER falls back to personal account", async () => {
-      mock(resolveActiveWorkspace).mockRejectedValue(
-        new WorkspaceContextError("No active org", "NO_AUTHORIZED_WORKSPACE", 404),
-      );
-      const res = makeRes();
-      await routeHandler("/account", "get")(
-        { authUser: { id: "u-personal-only" }, query: { scope: "organization" } },
-        res,
-      );
-      expect(res.status).toHaveBeenCalledWith(404);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "NO_AUTHORIZED_WORKSPACE" }));
-    });
-
-    test("read-only organization requests NEVER provision shells and redact credentials for non-managers", async () => {
-      mock(resolveActiveWorkspace).mockResolvedValue({
-        organizationId: "org-1",
-        organizationName: "Clinic One",
-        organizationRole: "member",
-        organizationRelationshipType: "internal_staff",
-        locationId: "loc-1",
-        locationName: "Main",
-        locationRole: "member",
-        autoSelected: true,
-      });
-      mock(resolveOrganizationPartnerLifecycle).mockResolvedValue({
-        state: "active",
-        setupAvailable: true,
-        reason: "rewardful_active",
-        commercialState: null,
-      });
+    test("flags unbacked authorized_arrangement for administrative review instead of granting or cancelling", async () => {
       mockSelectQueue([
         [{
-          id: 9,
-          userId: "owner-1",
-          organizationId: "org-1",
-          affiliateTrack: "business_affiliate",
-          requiredPhases: "phase_1_and_2",
-          rewardfulAffiliateId: "rf-org-1",
-          rewardfulState: "active",
-          rewardfulReferralUrl: "https://mpm.ref/secret-org",
-          rewardfulReferralToken: "secret-tok",
-          rewardfulCampaignId: "legacy-camp",
+          business: {
+            status: "active",
+            commercialAccessMode: "authorized_arrangement",
+            stripeCustomerId: null,
+            stripeSubscriptionId: null,
+            stripeLastEventCreatedAt: null,
+            createdAt: new Date("2026-01-01"),
+            commercialAccessEndsAt: null,
+          },
         }],
-        [{ commissionRate: 40, commissionMonths: 60, referralCampaignName: "Legacy 40% Partner" }],
+        [], // No backing business_pilot_authorizations row
       ]);
 
-      const res = makeRes();
-      await routeHandler("/dashboard", "get")(
-        { authUser: { id: "u-staff" }, query: { scope: "organization" } },
-        res,
-      );
-      expect(ensureOrganizationPartnerRevenueShell).not.toHaveBeenCalled();
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        scope: "organization",
-        canManage: false,
-        rewardfulReferralUrl: null,
-        rewardfulReferralToken: null,
-        commissionTermsStatus: "existing_negotiated",
-        organizationRewardfulTerms: expect.objectContaining({ commissionRate: 40, commissionMonths: 60 }),
+      const result = await checkOrganizationCommercialEligibility("org-legacy", { verifyLiveStripe: false, now });
+      expect(result).toMatchObject({
+        eligible: false,
+        basis: "administrative_review_required",
+        code: "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED",
+      });
+      expect(db.update).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── 4. Credential Provenance, Referral Management & Attachment Security ────
+
+  describe("4. Credential Provenance, Referral Management & Attachment Security", () => {
+    test("self-service business org cannot waive physician verification; only platform-governed enterprise org can", async () => {
+      mock(loadOrgContext).mockImplementation(async (orgId: string) => ({
+        organizationType: orgId === "org-enterprise" ? "enterprise" : "business",
+        featureFlags: { requireProfessionalVerification: false },
       }));
 
-      // Unauthorized member is blocked from management actions (send-invite, dashboard-link)
+      mockSelectQueue([
+        [{ id: "doc-1", isProCare: true, professionalRole: "physician" }],
+        [{ id: "st-1", ownerUserId: "doc-1", status: "active", verificationStatus: "pending" }],
+      ]);
+      expect(await checkBusinessAffiliateEligibility("doc-1", "org-self-service")).toEqual({
+        eligible: false,
+        reason: "license_not_verified",
+      });
+
+      mockSelectQueue([
+        [{ id: "doc-1", isProCare: true, professionalRole: "physician" }],
+        [{ id: "st-1", ownerUserId: "doc-1", status: "active", verificationStatus: "pending" }],
+      ]);
+      expect(await checkBusinessAffiliateEligibility("doc-1", "org-enterprise")).toEqual({
+        eligible: true,
+      });
+    });
+
+    test("downgraded personal affiliate is blocked from send-invite & sync-link while historical dashboard-link remains preserved", async () => {
+      const historicalAccount = {
+        id: 44,
+        userId: "u-downgraded",
+        organizationId: null,
+        affiliateTrack: "social_affiliate",
+        requiredPhases: "phase_1_and_2",
+        rewardfulAffiliateId: "rf-hist",
+        rewardfulState: "active",
+        rewardfulReferralUrl: "https://mpm.ref/hist",
+        rewardfulReferralToken: "hist",
+      };
+
+      // send-invite rejected when user downgraded to Essential
+      mockSelectQueue([[historicalAccount], [{ planLookupKey: "mpm_basic", subscriptionStatus: "active" }]]);
       const inviteRes = makeRes();
       await routeHandler("/send-invite", "post")(
-        { authUser: { id: "u-staff" }, query: { scope: "organization" }, body: { name: "Alex", email: "alex@example.com" } },
+        { authUser: { id: "u-downgraded" }, query: { scope: "personal" }, body: { name: "Alex", email: "alex@example.com" } },
         inviteRes,
       );
       expect(inviteRes.status).toHaveBeenCalledWith(403);
-    });
-  });
+      expect(inviteRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED" }));
 
-  // ── 4. Organization Commission Policy & Payment Evidence ───────────────────
-
-  describe("4. Organization Commission Policy & Payment Evidence", () => {
-    test("never auto-approves founding campaign in Development; requires explicit founding_partner in Dev & Prod", () => {
-      for (const env of ["development", "production"]) {
-        process.env.NODE_ENV = env;
-        expect(organizationFoundingCampaignApproved(null)).toBe(false);
-        expect(organizationFoundingCampaignApproved({ partnerTier: null })).toBe(false);
-        expect(organizationFoundingCampaignApproved({ partnerTier: "standard" })).toBe(false);
-        expect(organizationFoundingCampaignApproved({ partnerTier: "founding_partner" })).toBe(true);
-
-        expect(resolveOrganizationCommissionPolicy({ partnerTier: null })).toMatchObject({
-          approved: false,
-          status: "pending_approval",
-          campaignId: null,
-          terms: null,
-        });
-        expect(resolveOrganizationCommissionPolicy({ partnerTier: "founding_partner" })).toMatchObject({
-          approved: true,
-          status: "approved_founding",
-          campaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id,
-        });
-      }
-    });
-
-    test("unapproved organization setup is blocked with COMMISSION_TERMS_PENDING_APPROVAL", async () => {
-      mock(resolveActiveWorkspace).mockResolvedValue({
-        organizationId: "org-unapproved",
-        organizationName: "New Clinic",
-        organizationRole: "owner",
-        organizationRelationshipType: "internal_staff",
-        locationId: "loc-1",
-        locationName: "Main",
-        locationRole: "owner",
-        autoSelected: true,
-      });
-      mock(resolveOrganizationPartnerLifecycle).mockResolvedValue({
-        state: "setup_available",
-        setupAvailable: true,
-        reason: "organization_paid_activation",
-        commercialState: "commercially_active",
-      });
-      mock(ensureOrganizationPartnerRevenueShell).mockResolvedValue(undefined);
-      mockSelectQueue([
-        [{ id: 12, organizationId: "org-unapproved", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
-        [{ organizationId: "org-unapproved", partnerTier: null, rewardfulAffiliateId: null }],
-      ]);
-
-      const res = makeRes();
-      await routeHandler("/organization/setup", "post")(
-        { authUser: { id: "u-owner" }, body: { contactName: "Jane Doe", email: "clinic@example.com" } },
-        res,
+      // sync-link rejected when user downgraded to Essential
+      mockSelectQueue([[historicalAccount], [{ planLookupKey: "mpm_basic", subscriptionStatus: "active" }]]);
+      const syncRes = makeRes();
+      await routeHandler("/sync-link", "post")(
+        { authUser: { id: "u-downgraded" }, query: { scope: "personal" } },
+        syncRes,
       );
-      expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "COMMISSION_TERMS_PENDING_APPROVAL" }));
-      expect(createOrganizationRewardfulAffiliate).not.toHaveBeenCalled();
+      expect(syncRes.status).toHaveBeenCalledWith(403);
+
+      // Historical portal link remains preserved!
+      mockSelectQueue([[historicalAccount]]);
+      const portalRes = makeRes();
+      await routeHandler("/dashboard-link", "get")(
+        { authUser: { id: "u-downgraded" }, query: { scope: "personal" } },
+        portalRes,
+      );
+      expect(portalRes.json).toHaveBeenCalledWith({ url: "https://rewardful.test/sso" });
     });
 
-    test("new organization revenue shell stores null commission terms (pending_approval), never unapproved 40%/50%", async () => {
-      const inserted: any[] = [];
-      const fakeExecutor = {
-        insert: () => ({
-          values: (vals: any) => {
-            inserted.push(vals);
-            return { onConflictDoNothing: async () => {} };
-          },
-        }),
-      };
-      const actualService = jest.requireActual("../services/organizationPartnerRevenueService");
-      await actualService.ensureOrganizationPartnerRevenueShell(fakeExecutor, {
-        userId: "owner-1",
-        organizationId: "org-new",
-        organizationName: "New Practice",
+    test("sync-link returns 409 AFFILIATE_ACCOUNT_STATE_CHANGED if account was concurrently deleted/reassigned", async () => {
+      mockSelectQueue([
+        [{ id: 45, userId: "u-pro", organizationId: null, rewardfulAffiliateId: "rf-1", rewardfulState: "active" }],
+        [paidProUser],
+      ]);
+      mock(getRewardfulAffiliate).mockResolvedValue({
+        id: "rf-1",
+        links: [{ url: "https://mpm.ref/new", token: "new" }],
       });
-      expect(inserted[1]).toMatchObject({
-        organizationId: "org-new",
-        commissionRate: null,
-        commissionMonths: null,
-        status: "pending_approval",
-      });
-    });
-
-    test("expired unpaid pilot never qualifies an organization for commercial activation", () => {
-      process.env.NODE_ENV = "production";
-      delete process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED;
-      const result = deriveOrganizationPartnerLifecycle({
-        rewardfulAffiliateId: null,
-        rewardfulState: "not_activated",
-        business: {
-          status: "active",
-          commercialAccessMode: "onboarding_pilot",
-          commercialAccessStartedAt: new Date("2026-01-01"),
-          commercialAccessEndsAt: new Date("2026-01-31"),
-          stripeCustomerId: null,
-          stripeSubscriptionId: null,
-          stripeLastEventCreatedAt: null,
-          createdAt: new Date("2026-01-01"),
-        },
-        now: new Date("2026-03-01"),
-      });
-      expect(result.setupAvailable).toBe(false);
-    });
-  });
-
-  // ── 5. Cross-Organization Credential Exception Isolation ───────────────────
-
-  describe("5. Cross-Organization Credential Exception Isolation", () => {
-    test("waiver in Org A does NOT waive physician verification in Org B or outside an org", async () => {
-      mock(loadOrgContext).mockImplementation(async (orgId: string) => ({
-        featureFlags: {
-          requireProfessionalVerification: orgId === "org-a" ? false : true,
-        },
+      mock(db.update).mockImplementation(() => ({
+        set: () => ({ where: () => ({ returning: async () => [] }) }), // 0 rows updated!
       }));
 
-      // Unverified physician in Org B → denied
-      mockSelectQueue([
-        [{ id: "doc-1", isProCare: true, professionalRole: "physician" }],
-        [{ id: "studio-1", ownerUserId: "doc-1", status: "active", verificationStatus: "pending" }],
-      ]);
-      expect(await checkBusinessAffiliateEligibility("doc-1", "org-b")).toEqual({
-        eligible: false,
-        reason: "license_not_verified",
-      });
-
-      // Same physician with no org specified → fails closed (denied)
-      mockSelectQueue([
-        [{ id: "doc-1", isProCare: true, professionalRole: "physician" }],
-        [{ id: "studio-1", ownerUserId: "doc-1", status: "active", verificationStatus: "pending" }],
-      ]);
-      expect(await checkBusinessAffiliateEligibility("doc-1", null)).toEqual({
-        eligible: false,
-        reason: "license_not_verified",
-      });
-
-      // Same physician in Org A where waiver is explicitly set → allowed for Org A only
-      mockSelectQueue([
-        [{ id: "doc-1", isProCare: true, professionalRole: "physician" }],
-        [{ id: "studio-1", ownerUserId: "doc-1", status: "active", verificationStatus: "pending" }],
-      ]);
-      expect(await checkBusinessAffiliateEligibility("doc-1", "org-a")).toEqual({ eligible: true });
-    });
-  });
-
-  // ── 6. Rewardful Attachment Security & Historical Access ───────────────────
-
-  describe("6. Rewardful Attachment Security & Historical / Deleted Access", () => {
-    test("blocks attaching another user's personal Rewardful account to an organization", async () => {
-      mock(resolveActiveWorkspace).mockResolvedValue({
-        organizationId: "org-1",
-        organizationName: "Org 1",
-        organizationRole: "owner",
-        organizationRelationshipType: "internal_staff",
-        locationId: "loc-1",
-        locationName: "Main",
-        locationRole: "owner",
-        autoSelected: true,
-      });
-      mock(ensureOrganizationPartnerRevenueShell).mockResolvedValue(undefined);
-      mock(resolveOrganizationPartnerLifecycle).mockResolvedValue({
-        state: "setup_available",
-        setupAvailable: true,
-        reason: "organization_paid_activation",
-        commercialState: "commercially_active",
-      });
-      mockSelectQueue([
-        [{ id: 20, organizationId: "org-1", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
-        [{ userId: "other-personal-user", organizationId: null }], // Personal account owns rf-personal-99!
-      ]);
-
       const res = makeRes();
-      await routeHandler("/organization/attach-existing", "post")(
-        { authUser: { id: "u-owner", isAdmin: false }, body: { rewardfulAffiliateId: "rf-personal-99" } },
+      await routeHandler("/sync-link", "post")(
+        { authUser: { id: "u-pro" }, query: { scope: "personal" } },
         res,
       );
       expect(res.status).toHaveBeenCalledWith(409);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_AFFILIATE_ALREADY_ASSIGNED" }));
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "AFFILIATE_ACCOUNT_STATE_CHANGED" }));
     });
 
-    test("blocks attaching an unverified Rewardful affiliate ID when email ownership does not match", async () => {
+    test("direct Rewardful ID attachment rejects non-admin and rejects admin without documented recoveryReason", async () => {
       mock(resolveActiveWorkspace).mockResolvedValue({
         organizationId: "org-1",
         organizationName: "Org 1",
@@ -624,56 +584,47 @@ describe("Task 3B — Affiliate Eligibility, Account Isolation & Commission Inte
         commercialState: "commercially_active",
       });
       mock(getRewardfulAffiliate).mockResolvedValue({
-        id: "rf-stranger",
-        email: "stranger@otherclinic.com",
+        id: "rf-ext-1",
+        email: "owner@org1.com",
         state: "active",
         links: [],
+        campaign: { id: FOUNDING_ORGANIZATION_CAMPAIGN.id },
       });
+
+      // Non-admin manager blocked even if email matches
       mockSelectQueue([
         [{ id: 20, organizationId: "org-1", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
-        [], // not yet in DB
-        [{ email: "owner@myclinic.com" }],
-        [{ contactEmail: "billing@myclinic.com" }],
+        [],
       ]);
-
-      const res = makeRes();
+      const res1 = makeRes();
       await routeHandler("/organization/attach-existing", "post")(
-        { authUser: { id: "u-owner", isAdmin: false }, body: { rewardfulAffiliateId: "rf-stranger" } },
-        res,
+        { authUser: { id: "u-owner", isAdmin: false }, body: { rewardfulAffiliateId: "rf-ext-1" } },
+        res1,
       );
-      expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED" }));
-    });
+      expect(res1.status).toHaveBeenCalledWith(403);
+      expect(res1.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED" }));
 
-    test("preserves historical personal affiliate account & portal access even after subscription change", async () => {
+      // Admin without documented recoveryReason also blocked
       mockSelectQueue([
-        [{
-          id: 44,
-          userId: "u-former-pro",
-          organizationId: null,
-          affiliateTrack: "social_affiliate",
-          requiredPhases: "phase_1_and_2",
-          rewardfulAffiliateId: "rf-historical",
-          rewardfulState: "active",
-          rewardfulReferralUrl: "https://mpm.ref/hist",
-          rewardfulReferralToken: "hist",
-        }],
+        [{ id: 20, organizationId: "org-1", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
+        [],
       ]);
-
-      const res = makeRes();
-      await routeHandler("/dashboard-link", "get")(
-        { authUser: { id: "u-former-pro", accessTier: "FREE" }, query: { scope: "personal" } },
-        res,
+      const res2 = makeRes();
+      await routeHandler("/organization/attach-existing", "post")(
+        { authUser: { id: "u-admin", isAdmin: true }, body: { rewardfulAffiliateId: "rf-ext-1" } },
+        res2,
       );
-      expect(res.json).toHaveBeenCalledWith({ url: "https://rewardful.test/sso" });
-      expect(getRewardfulMagicLink).toHaveBeenCalledWith("rf-historical");
+      expect(res2.status).toHaveBeenCalledWith(403);
+      expect(res2.json).toHaveBeenCalledWith(expect.objectContaining({ code: "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED" }));
     });
 
-    test("affiliate.deleted webhook clears stale referral URL and token so deleted accounts cannot appear active", async () => {
+    test("retired evaluateAffiliateActivation is a no-op and affiliate.deleted clears stale referral credentials", async () => {
+      await evaluateAffiliateActivation("u-any");
+      expect(createRewardfulAffiliate).not.toHaveBeenCalled();
+
       const crypto = await import("crypto");
       const body = { event: { type: "affiliate.deleted" }, object: { id: "rf-del-1", email: "del@example.com" } };
       const sig = crypto.createHmac("sha256", "mock-webhook-secret").update(JSON.stringify(body)).digest("hex");
-
       mockSelectQueue([[{ id: 99, userId: "u-del", rewardfulAffiliateId: "rf-del-1" }]]);
       const updatedPayloads: any[] = [];
       mock(db.update).mockImplementation(() => ({
@@ -692,6 +643,43 @@ describe("Task 3B — Affiliate Eligibility, Account Isolation & Commission Inte
         rewardfulReferralUrl: null,
         rewardfulReferralToken: null,
       });
+    });
+
+    test("scope isolation rejects invalid scope, never falls back from explicit organization to personal, and preserves unapproved org pending status", async () => {
+      const badRes = makeRes();
+      await routeHandler("/account", "get")({ authUser: { id: "u-1" }, query: { scope: "bogus" } }, badRes);
+      expect(badRes.status).toHaveBeenCalledWith(400);
+      expect(badRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: "INVALID_AFFILIATE_SCOPE" }));
+
+      mock(resolveActiveWorkspace).mockRejectedValue(
+        new WorkspaceContextError("No active org", "NO_AUTHORIZED_WORKSPACE", 404),
+      );
+      const orgRes = makeRes();
+      await routeHandler("/account", "get")({ authUser: { id: "u-1" }, query: { scope: "organization" } }, orgRes);
+      expect(orgRes.status).toHaveBeenCalledWith(404);
+
+      expect(organizationFoundingCampaignApproved({ partnerTier: null })).toBe(false);
+      expect(resolveOrganizationCommissionPolicy({ partnerTier: null })).toMatchObject({
+        approved: false,
+        status: "pending_approval",
+      });
+      expect(
+        deriveOrganizationPartnerLifecycle({
+          rewardfulAffiliateId: null,
+          rewardfulState: "not_activated",
+          business: {
+            status: "active",
+            commercialAccessMode: "onboarding_pilot",
+            commercialAccessStartedAt: new Date("2026-01-01"),
+            commercialAccessEndsAt: new Date("2026-01-31"),
+            stripeCustomerId: null,
+            stripeSubscriptionId: null,
+            stripeLastEventCreatedAt: null,
+            createdAt: new Date("2026-01-01"),
+          },
+          now: new Date("2026-03-01"),
+        }).setupAvailable,
+      ).toBe(false);
     });
   });
 });

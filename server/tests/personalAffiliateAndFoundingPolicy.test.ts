@@ -36,6 +36,16 @@ jest.mock("../services/emailService", () => ({
   sendRewardfulConnectionConfirmationEmail: jest.fn(),
 }));
 jest.mock("../services/affiliateEligibility", () => ({ checkBusinessAffiliateEligibility: jest.fn() }));
+jest.mock("../services/personalAffiliateEligibility", () => {
+  const actual = jest.requireActual("../services/personalAffiliateEligibility");
+  return {
+    ...actual,
+    verifyPersonalAffiliateStripePaymentDetailed: jest.fn().mockResolvedValue({ verified: true, trustedPlanKey: "mpm_premium" }),
+    checkPersonalAffiliateCommercialEligibility: jest.fn(async (userId: string, opts?: any) =>
+      actual.checkPersonalAffiliateCommercialEligibility(userId, { ...opts, verifyLiveStripe: false }),
+    ),
+  };
+});
 jest.mock("../services/academyProgression", () => ({ getAcademyProgression: jest.fn() }));
 jest.mock("../services/organizationWorkspaceService", () => ({
   resolveActiveWorkspace: jest.fn().mockRejectedValue(new Error("No active workspace")),
@@ -116,6 +126,14 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
       };
       return chain;
     });
+    mock(db.transaction).mockImplementation(async (callback: any) =>
+      callback({
+        execute: jest.fn().mockResolvedValue(undefined),
+        select: db.select,
+        insert: db.insert,
+        update: db.update,
+      }),
+    );
     mock(db.insert).mockImplementation(() => ({
       values: (vals: unknown) => {
         insertedValues.push(vals);
@@ -194,13 +212,24 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
 
     const selections = [
       [{ planLookupKey: "mpm_premium", subscriptionStatus: "active", stripeCustomerId: "cus_creator_1", stripeSubscriptionId: "sub_creator_1" }],
-      [{ id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
       [{ email: "creator@example.com", firstName: "Maya", lastName: "Lin" }],
+      [{ id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
     ];
     mock(db.select).mockImplementation(() => {
       const chain: any = { from: () => chain, where: () => chain, limit: async () => selections.shift() ?? [] };
       return chain;
     });
+    mock(db.insert).mockImplementation(() => ({
+      values: jest.fn().mockResolvedValue(undefined),
+    }));
+    mock(db.transaction).mockImplementation(async (callback: any) =>
+      callback({
+        execute: jest.fn().mockResolvedValue(undefined),
+        select: db.select,
+        insert: db.insert,
+        update: db.update,
+      }),
+    );
     mock(db.update).mockImplementation(() => ({
       set: (values: Record<string, unknown>) => ({
         where: () => ({
