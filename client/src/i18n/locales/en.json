@@ -4805,5 +4805,64 @@
     "sourceAll": "Source: FDA, CDC, EPA, ACOG",
     "sourceMercury": "Source: FDA/EPA",
     "sourceListeria": "Source: CDC, FDA"
+  },
+  "partnershipsLanding": {
+    "eyebrow": "My Perfect Meals",
+    "heading": "Your Passion. Your Business.",
+    "subtitle": "Share what you love. Help others. Build your business with My Perfect Meals.",
+    "affiliate": {
+      "badge": "30% · 24 Months",
+      "title": "Affiliate & Creator Program",
+      "commission": "Earn 30% recurring commissions for 24 months on qualifying subscriptions.",
+      "description": "Turn your passion for food, nutrition and wellness into recurring income.",
+      "requirements": "Requirements: Active Pro subscription or higher and My Perfect Meals Academy certification.",
+      "note": "No ProCare or Organization purchase required.",
+      "cta": "Become an Affiliate"
+    },
+    "business": {
+      "badge": "Starting at $44.99/month",
+      "title": "Business & Professional",
+      "price": "Starting at $44.99/month.",
+      "description": "Manage clients, deliver personalized nutrition support and grow your practice.",
+      "cta": "Start Your Business"
+    },
+    "founding": {
+      "badge": "Approved Partnership",
+      "title": "Founding Business Partners",
+      "description": "Build a strategic relationship with My Perfect Meals through an approved business partnership.",
+      "cta": "Explore Partnership"
+    },
+    "additionalHeading": "Additional Opportunities",
+    "additional": {
+      "healthcare": "Healthcare & Clinical Partnerships",
+      "industry": "Industry & Strategic Partnerships",
+      "whiteLabel": "White Label Solutions",
+      "howItWorks": "How Partnerships Work",
+      "partnerManagement": "Partner Management",
+      "adminBadge": "Admin"
+    },
+    "educationHeading": "Education & Video Resources",
+    "academy": {
+      "title": "My Perfect Meals Academy",
+      "tagline": "Learn it. Share it. Earn with it.",
+      "description": "Learn the platform, develop your marketing skills and build your business.",
+      "cta": "Open Academy"
+    },
+    "videos": {
+      "title": "Video Tutorials",
+      "description": "Watch platform walkthroughs and demonstrations on the official My Perfect Meals YouTube channel.",
+      "cta": "Watch Video Tutorials"
+    },
+    "consultation": {
+      "prompt": "Not sure which partnership fits best?",
+      "cta": "Request a Partnership Consultation",
+      "disclosure": "Not a commitment. Every request is reviewed personally. Approved partnerships and commissions are governed by their applicable terms."
+    },
+    "footer": {
+      "brand": "My Perfect Meals",
+      "signIn": "Already a member? Sign in"
+    },
+    "backToBusinessCenter": "Business Center",
+    "pageTitle": "Partner Programs"
   }
 }

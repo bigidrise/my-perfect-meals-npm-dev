@@ -1,4 +1,10 @@
 /**
+ * Official founder-provided My Perfect Meals YouTube channel for Video Tutorials.
+ */
+export const OFFICIAL_YOUTUBE_CHANNEL_URL =
+  "https://www.youtube.com/channel/UCrWDH5CTpYtsOMI4jI2OUjg" as const;
+
+/**
  * Explicit feature-to-video map for the YouTube Academy tutorial rollout.
  * An undefined URL means the founder has not supplied a feature-specific link;
  * pages using that key intentionally render no tutorial button.

@@ -5094,5 +5094,64 @@
     "sourceAll": "Fuente: FDA, CDC, EPA, ACOG",
     "sourceMercury": "Fuente: FDA/EPA",
     "sourceListeria": "Fuente: CDC, FDA"
+  },
+  "partnershipsLanding": {
+    "eyebrow": "My Perfect Meals",
+    "heading": "Tu pasión. Tu negocio.",
+    "subtitle": "Comparte lo que amas. Ayuda a otros. Construye tu negocio con My Perfect Meals.",
+    "affiliate": {
+      "badge": "30% · 24 meses",
+      "title": "Programa de Afiliados y Creadores",
+      "commission": "Gana 30% de comisiones recurrentes durante 24 meses en suscripciones elegibles.",
+      "description": "Convierte tu pasión por la comida, la nutrición y el bienestar en ingresos recurrentes.",
+      "requirements": "Requisitos: Suscripción Pro activa o superior y certificación de My Perfect Meals Academy.",
+      "note": "No se requiere comprar ProCare ni una Organización.",
+      "cta": "Conviértete en Afiliado"
+    },
+    "business": {
+      "badge": "Desde $44.99/mes",
+      "title": "Negocios y Profesionales",
+      "price": "Desde $44.99/mes.",
+      "description": "Administra clientes, ofrece apoyo nutricional personalizado y haz crecer tu práctica.",
+      "cta": "Inicia tu Negocio"
+    },
+    "founding": {
+      "badge": "Alianza aprobada",
+      "title": "Socios Comerciales Fundadores",
+      "description": "Construye una relación estratégica con My Perfect Meals mediante una alianza comercial aprobada.",
+      "cta": "Explorar Alianza"
+    },
+    "additionalHeading": "Oportunidades adicionales",
+    "additional": {
+      "healthcare": "Alianzas de Salud y Clínicas",
+      "industry": "Alianzas Industriales y Estratégicas",
+      "whiteLabel": "Soluciones de Marca Blanca",
+      "howItWorks": "Cómo funcionan las alianzas",
+      "partnerManagement": "Gestión de socios",
+      "adminBadge": "Admin"
+    },
+    "educationHeading": "Educación y recursos en video",
+    "academy": {
+      "title": "My Perfect Meals Academy",
+      "tagline": "Apréndelo. Compártelo. Gana con ello.",
+      "description": "Aprende la plataforma, desarrolla tus habilidades de marketing y construye tu negocio.",
+      "cta": "Abrir Academy"
+    },
+    "videos": {
+      "title": "Tutoriales en Video",
+      "description": "Mira recorridos y demostraciones de la plataforma en el canal oficial de YouTube de My Perfect Meals.",
+      "cta": "Ver Tutoriales en Video"
+    },
+    "consultation": {
+      "prompt": "¿No sabes qué alianza se ajusta mejor a ti?",
+      "cta": "Solicitar una Consulta de Alianza",
+      "disclosure": "Sin compromiso. Cada solicitud se revisa personalmente. Las alianzas aprobadas y comisiones se rigen por sus términos aplicables."
+    },
+    "footer": {
+      "brand": "My Perfect Meals",
+      "signIn": "¿Ya eres miembro? Inicia sesión"
+    },
+    "backToBusinessCenter": "Centro de Negocios",
+    "pageTitle": "Programas de Socios"
   }
 }
