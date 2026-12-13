@@ -1923,3 +1923,17 @@ mtime_ms = 1796455776466
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/1ff87b5a-2015-4fe1-bb68-727b25e33686/9f182ff1-011e-469e-9a62-203a1b6ff7f1"
 storage_version_token = "1796455874427654"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "jZMMNqkMzDx2XWPyQG1hR"
+uri = "file://generated-artifacts/dr-eric-organization-emails.html"
+type = "html"
+title = "Dr. Eric Organization & 50/50 Founding Partner Emails"
+description = "Downloadable HTML pack with 3 ready-to-send emails (pilot-to-paid transition, single-payment clarification, and post-activation welcome) with one-click Copy buttons."
+logical_id = "5ce237ca-fb83-47bf-8181-4b747b630eae"
+content_hash = "sha256:965f93cf8c655d7427d8f036425084c74f132b8885415260f4c042636d1d990c"
+size = 8261
+mtime_ms = 1797179167442
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/5ce237ca-fb83-47bf-8181-4b747b630eae/09ce388d-98e0-4825-b4c8-25b8c54d53df"
+storage_version_token = "1797179168922123"
+content_type = "text/html"
