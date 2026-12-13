@@ -1060,6 +1060,7 @@ export default function Router() {
     !location.startsWith("/business-center") &&
     location !== "/partners" &&
     !location.startsWith("/partners/") &&
+    !(location === "/academy" && !user) &&
     location !== "/business-dashboard" &&
     location !== "/business/dashboard" &&
     location !== "/business-organizations" &&

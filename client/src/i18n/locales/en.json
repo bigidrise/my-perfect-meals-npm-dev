@@ -4864,5 +4864,29 @@
     },
     "backToBusinessCenter": "Business Center",
     "pageTitle": "Partner Programs"
+  },
+  "businessSuiteGate": {
+    "title": "Sign in to continue",
+    "description": "Sign in or create your My Perfect Meals account to access this Business Center destination. We will bring you right back here.",
+    "signIn": "Sign In",
+    "createAccount": "Create Account"
+  },
+  "publicAcademyEntry": {
+    "eyebrow": "My Perfect Meals Academy",
+    "heading": "Learn it. Share it. Earn with it.",
+    "description": "Explore how My Perfect Meals works through guided Platform Mastery lessons, Learning Mode, and optional certification tracks after signing in or creating an account.",
+    "signIn": "Sign In to Open Academy",
+    "createAccount": "Create an Account",
+    "backToPartners": "Partnerships",
+    "youtubeTitle": "Watch Video Tutorials Now",
+    "youtubeDescription": "Start learning right away with platform walkthroughs and feature demonstrations on the official My Perfect Meals YouTube channel.",
+    "youtubeCta": "Watch on YouTube",
+    "tracksHeading": "What You Can Access Inside the Academy",
+    "track1Title": "Platform Mastery (Learning Mode & Certification)",
+    "track1Description": "9 guided modules covering profiles, meal builders, grocery planning, dining out, biometrics, and brand standards.",
+    "track2Title": "Marketing & Coaching",
+    "track2Description": "6 business and communication modules that pair with Platform Mastery for the MPM Specialist credential.",
+    "track3Title": "ProCare Certification (Optional)",
+    "track3Description": "Role-specific training for coaches, trainers, dietitians, and clinicians managing clients."
   }
 }

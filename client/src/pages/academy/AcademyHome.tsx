@@ -1,6 +1,7 @@
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import {
   GraduationCap,
   BookOpen,
@@ -11,12 +12,17 @@ import {
   Loader2,
   Lock,
   Sparkles,
+  PlayCircle,
+  ExternalLink,
+  ArrowLeft,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
+import { OFFICIAL_YOUTUBE_CHANNEL_URL } from "@/lib/tutorialVideoRegistry";
+import { buildAuthUrl } from "@/lib/safeReturnTo";
 import type { AcademyProgression } from "@shared/academyProgression";
 
 const PLATFORM_MASTERY_LESSONS = [
@@ -47,14 +53,20 @@ interface AcademyStatus {
 
 export default function AcademyHome() {
   const { t: translateHeading } = useHeadingCopy();
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [status, setStatus] = useState<AcademyStatus | null>(null);
   const [progression, setProgression] = useState<AcademyProgression | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) return;
+    if (authLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     Promise.all([
       apiRequest("/api/academy/platform-mastery/status"),
       apiRequest("/api/certifications/academy-progression").catch(() => null),
@@ -65,7 +77,118 @@ export default function AcademyHome() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [user, authLoading]);
+
+  // Public educational entry experience when unauthenticated (no infinite spinner,
+  // no protected account data, immediate access to official YouTube tutorials).
+  if (!authLoading && !user) {
+    const loginUrl = buildAuthUrl({ mode: "login", returnTo: "/academy" });
+    const signupUrl = buildAuthUrl({ mode: "signup", returnTo: "/academy" });
+
+    return (
+      <div className={`min-h-screen bg-gradient-to-br ${BC_GRADIENT} pt-8 pb-24 px-4`}>
+        <div className="max-w-2xl mx-auto space-y-6">
+          <button
+            type="button"
+            onClick={() => setLocation("/partners")}
+            className="flex items-center gap-1.5 text-orange-400 text-sm font-medium"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>{t("publicAcademyEntry.backToPartners")}</span>
+          </button>
+
+          <header className="text-center space-y-3 pt-1">
+            <div className="flex justify-center">
+              <div className="p-4 rounded-2xl bg-orange-500/20 border border-orange-500/35">
+                <GraduationCap className="h-10 w-10 text-orange-400" />
+              </div>
+            </div>
+            <p className="text-orange-400 text-xs font-bold uppercase tracking-widest">
+              {t("publicAcademyEntry.eyebrow")}
+            </p>
+            <h1 className="text-3xl font-black text-white leading-tight">
+              {t("publicAcademyEntry.heading")}
+            </h1>
+            <p className="text-gray-200 text-sm sm:text-base leading-relaxed max-w-lg mx-auto">
+              {t("publicAcademyEntry.description")}
+            </p>
+          </header>
+
+          <div className="rounded-2xl bg-black/65 border border-orange-500/35 p-5 space-y-3">
+            <button
+              type="button"
+              onClick={() => setLocation(loginUrl)}
+              className="w-full py-3 px-4 rounded-xl bg-orange-600 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+            >
+              <span>{t("publicAcademyEntry.signIn")}</span>
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocation(signupUrl)}
+              className="w-full py-3 px-4 rounded-xl bg-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+            >
+              <span>{t("publicAcademyEntry.createAccount")}</span>
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <section className="rounded-2xl bg-black/65 border border-white/15 p-5 space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-lg bg-orange-500/20 text-orange-400 shrink-0">
+                <PlayCircle className="h-5 w-5" />
+              </div>
+              <h2 className="text-base font-bold text-white">
+                {t("publicAcademyEntry.youtubeTitle")}
+              </h2>
+            </div>
+            <p className="text-gray-200 text-sm leading-relaxed">
+              {t("publicAcademyEntry.youtubeDescription")}
+            </p>
+            <a
+              href={OFFICIAL_YOUTUBE_CHANNEL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-3 px-4 rounded-xl bg-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+            >
+              <span>{t("publicAcademyEntry.youtubeCta")}</span>
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          </section>
+
+          <section className="rounded-2xl bg-black/65 border border-white/15 p-5 space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-widest text-orange-400">
+              {t("publicAcademyEntry.tracksHeading")}
+            </h2>
+            <div className="space-y-3">
+              {[
+                {
+                  title: t("publicAcademyEntry.track1Title"),
+                  desc: t("publicAcademyEntry.track1Description"),
+                },
+                {
+                  title: t("publicAcademyEntry.track2Title"),
+                  desc: t("publicAcademyEntry.track2Description"),
+                },
+                {
+                  title: t("publicAcademyEntry.track3Title"),
+                  desc: t("publicAcademyEntry.track3Description"),
+                },
+              ].map((track) => (
+                <div
+                  key={track.title}
+                  className="rounded-xl bg-white/5 border border-white/10 p-3.5 space-y-1"
+                >
+                  <p className="text-sm font-semibold text-white">{track.title}</p>
+                  <p className="text-xs text-gray-200 leading-relaxed">{track.desc}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   const completedLessons = PLATFORM_MASTERY_LESSONS.filter((l) => {
     const id = `lesson-0${l.num}`;

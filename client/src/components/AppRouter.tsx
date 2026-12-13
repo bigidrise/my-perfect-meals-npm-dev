@@ -13,6 +13,11 @@ import AppLayout from "@/layout/AppLayout";
 import BusinessWorkspaceLayout from "@/layout/BusinessWorkspaceLayout";
 import { isInAuthenticatedBusinessWorkspace } from "@/lib/businessWorkspaceRouting";
 import { isBusinessPilotOrganizationEntry } from "@/lib/businessPilotEntrance";
+import {
+  buildAuthUrl,
+  isBusinessIntentPath,
+  savePostOnboardingReturnTo,
+} from "@/lib/safeReturnTo";
 
 interface AppRouterProps {
   children: React.ReactNode;
@@ -24,13 +29,14 @@ const PROFESSIONAL_ROUTE_PREFIXES = [
   "/pro/",
 ];
 
-const PUBLIC_ROUTES = ["/welcome", "/auth", "/forgot-password", "/reset-password", "/pilot/activate", "/join/clinic", "/join/business-offer", "/guest-builder", "/guest-suite", "/guest", "/pricing", "/privacy", "/privacy-policy", "/terms", "/terms-of-service", "/affiliates", "/founders", "/procare-welcome", "/trainer-welcome", "/physician-welcome", "/procare-identity", "/procare-rewards", "/procare-attestation", "/consumer-welcome", "/more", "/delete-account", "/procare-info", "/family-info", "/personal-guidance-info", "/partners", "/business/start", "/business/setup", "/business/join", "/business-dashboard", "/business/dashboard", "/business-center", "/checkout/success", "/billing/success", "/org-success-center", "/m"];
+const PUBLIC_ROUTES = ["/welcome", "/auth", "/forgot-password", "/reset-password", "/pilot/activate", "/join/clinic", "/join/business-offer", "/guest-builder", "/guest-suite", "/guest", "/pricing", "/privacy", "/privacy-policy", "/terms", "/terms-of-service", "/affiliates", "/founders", "/procare-welcome", "/trainer-welcome", "/physician-welcome", "/procare-identity", "/procare-rewards", "/procare-attestation", "/consumer-welcome", "/more", "/delete-account", "/procare-info", "/family-info", "/personal-guidance-info", "/partners", "/business/start", "/business/setup", "/business/join", "/business-dashboard", "/business/dashboard", "/checkout/success", "/billing/success", "/org-success-center", "/m"];
 
 function isPublicAppRoute(path: string): boolean {
   const devRoutes = IS_DEVELOPMENT
     ? ["/test-modal-bounds", "/__modal-test__", "/__sheet-test__", "/rewardful/connect/confirm"]
     : [];
   return (
+    path === "/academy" ||
     path === "/lifestyle/ai-pairing-advisor" ||
     (IS_DEVELOPMENT && path === "/activate/business-pilot") ||
     path === "/login" ||
@@ -139,6 +145,10 @@ export default function AppRouter({ children }: AppRouterProps) {
     }
 
     if (isAuthenticated && needsOnboarding === true && !isPublicRoute) {
+      if (isBusinessIntentPath(location)) {
+        const fullTarget = `${location}${window.location.search || ""}`;
+        savePostOnboardingReturnTo(fullTarget);
+      }
       console.log("[AppRouter] Paid user needs onboarding — redirecting to /onboarding");
       setLocation("/onboarding");
       return;
@@ -189,7 +199,10 @@ export default function AppRouter({ children }: AppRouterProps) {
     const guestCanAccess = guestModeActive && isGuestAllowedRoute(location);
     
     if (!isAuthenticated && !isPublicRoute && !guestCanAccess) {
-      if (guestModeActive && isGuestAllowedRoute(window.location.pathname)) {
+      if (isBusinessIntentPath(location)) {
+        const fullTarget = `${location}${window.location.search || ""}`;
+        setLocation(buildAuthUrl({ mode: "login", returnTo: fullTarget }));
+      } else if (guestModeActive && isGuestAllowedRoute(window.location.pathname)) {
         setLocation("/guest-builder");
       } else {
         setLocation("/welcome");

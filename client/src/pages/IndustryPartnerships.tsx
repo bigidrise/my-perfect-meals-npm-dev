@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight, Handshake, Pill, Dumbbell, GraduationCap, Hear
 import { motion } from "framer-motion";
 import { BC_HEADER } from "@/components/BusinessCenterShell";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { buildAuthUrl } from "@/lib/safeReturnTo";
 
 const STRATEGIC_FORM = "https://forms.gle/Udi3yWGp5SHuktdi8";
 
@@ -124,6 +125,9 @@ export default function IndustryPartnerships() {
     if (!isPublic) return route;
     if (route === "/business-center/founding-partner") return "/partners/founding";
     if (route === "/business-center/white-label") return "/partners/white-label";
+    if (route === "/creator-studio") {
+      return buildAuthUrl({ mode: "login", returnTo: "/creator-studio" });
+    }
     return route;
   };
 

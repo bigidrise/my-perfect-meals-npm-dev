@@ -17,6 +17,7 @@ const ACCOUNT_ENTRY_PATHS = [
 
 export function suppressReleaseBanner(path: string): boolean {
   const pathname = path.split(/[?#]/, 1)[0];
+  if (pathname === "/academy") return true;
   return ACCOUNT_ENTRY_PATHS.some(route => pathname === route || pathname.startsWith(`${route}/`));
 }
 

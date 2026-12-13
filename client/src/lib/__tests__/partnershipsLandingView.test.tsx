@@ -66,7 +66,7 @@ describe("PartnershipsLandingView & Task 2A Public Navigation", () => {
 
     // Verify all public button routes
     const expectations: Array<[string, string]> = [
-      ["Become an Affiliate", "/auth?mode=signup&redirect=%2Fbusiness-center%2Faffiliate"],
+      ["Become an Affiliate", "/auth?mode=signup&returnTo=%2Fbusiness-center%2Faffiliate"],
       ["Start Your Business", "/business/start"],
       ["Explore Partnership", "/partners/founding"],
       ["Healthcare & Clinical Partnerships", "/partners/healthcare"],

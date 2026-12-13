@@ -21,6 +21,7 @@ import { isCanonicalPractitionerRole } from "@shared/professionalRoles";
 import { saveNewAccountProfessionalDraft, professionalRequestsEnabled } from "@/lib/professionalOnboarding";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { pendingBusinessPilotReturn } from "@/lib/businessPilotEntrance";
+import { resolveAuthReturnTo } from "@/lib/safeReturnTo";
 
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 
@@ -62,12 +63,9 @@ export default function Auth() {
       ? sessionStorage.getItem("mpm.businessOfferToken")
       : null;
   }, [search]);
-  // returnTo is set by /join/studio (and similar pages) when redirecting an
-  // unauthenticated user to login. Only same-origin paths are honoured.
-  const urlReturnTo = useMemo(() => {
-    const p = new URLSearchParams(search).get("returnTo");
-    return p && p.startsWith("/") && !p.startsWith("//") ? p : null;
-  }, [search]);
+  // returnTo is the canonical internal destination parameter (with legacy
+  // redirect fallback). External URLs and auth-loop paths are rejected.
+  const urlReturnTo = useMemo(() => resolveAuthReturnTo(search), [search]);
   const isIdleTimeout = useMemo(() => new URLSearchParams(search).get("reason") === "idle_timeout", [search]);
   const isSessionExpired = useMemo(() => new URLSearchParams(search).get("reason") === "session_expired", [search]);
   const signupSource = useMemo(() => {

@@ -19,6 +19,7 @@ import { setUserContext, clearUserContext } from "@/lib/sentry";
 import { refreshClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
 import { clearNutritionCache } from "@/hooks/nutritionStateCache";
 import { isExactPublicMarketingRoute } from "@/lib/publicRoutePolicy";
+import { buildAuthUrl, isBusinessIntentPath } from "@/lib/safeReturnTo";
 import { createSingleFlight } from "@/lib/singleFlight";
 import { DEVELOPMENT_AUTH_PUBLIC_PATHS } from "@/lib/developmentAuthRoutes";
 import { assertIsolatedDemoRuntime } from "@/demo-studio/runtimeAuthority";
@@ -513,16 +514,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
           "/terms",
           "/privacy-policy",
           "/partners",
+          "/business/start",
           "/join/clinic",
           "/join/studio",
           "/lifestyle/ai-pairing-advisor",
           ...DEVELOPMENT_AUTH_PUBLIC_PATHS,
         ];
         const isPublicPath =
+          window.location.pathname === "/academy" ||
           isExactPublicMarketingRoute(window.location.pathname) ||
           publicPaths.some(p => window.location.pathname === p || window.location.pathname.startsWith(p + "/"));
         if (!isPublicPath) {
-          window.location.href = "/welcome";
+          if (isBusinessIntentPath(window.location.pathname)) {
+            const fullTarget = `${window.location.pathname}${window.location.search || ""}`;
+            window.location.href = buildAuthUrl({ mode: "login", returnTo: fullTarget });
+          } else {
+            window.location.href = "/welcome";
+          }
         }
       }
 

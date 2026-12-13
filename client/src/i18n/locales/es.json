@@ -5153,5 +5153,29 @@
     },
     "backToBusinessCenter": "Centro de Negocios",
     "pageTitle": "Programas de Socios"
+  },
+  "businessSuiteGate": {
+    "title": "Inicia sesión para continuar",
+    "description": "Inicia sesión o crea tu cuenta de My Perfect Meals para acceder a esta sección del Centro de Negocios. Te traeremos de vuelta aquí automáticamente.",
+    "signIn": "Iniciar sesión",
+    "createAccount": "Crear cuenta"
+  },
+  "publicAcademyEntry": {
+    "eyebrow": "My Perfect Meals Academy",
+    "heading": "Apréndelo. Compártelo. Gana con ello.",
+    "description": "Descubre cómo funciona My Perfect Meals a través de lecciones guiadas de Dominio de la Plataforma, el Modo de Aprendizaje y rutas de certificación opcionales después de iniciar sesión o crear una cuenta.",
+    "signIn": "Iniciar sesión para abrir Academy",
+    "createAccount": "Crear una cuenta",
+    "backToPartners": "Alianzas",
+    "youtubeTitle": "Ver Tutoriales en Video Ahora",
+    "youtubeDescription": "Empieza a aprender de inmediato con recorridos y demostraciones de la plataforma en el canal oficial de YouTube de My Perfect Meals.",
+    "youtubeCta": "Ver en YouTube",
+    "tracksHeading": "Qué puedes explorar dentro de la Academy",
+    "track1Title": "Dominio de la Plataforma (Modo de Aprendizaje y Certificación)",
+    "track1Description": "9 módulos guiados sobre perfiles, creadores de comidas, compras inteligentes, comidas fuera de casa, biometría y estándares de marca.",
+    "track2Title": "Marketing y Coaching",
+    "track2Description": "6 módulos de negocio y comunicación que, junto con Dominio de la Plataforma, otorgan la credencial de Especialista MPM.",
+    "track3Title": "Certificación ProCare (Opcional)",
+    "track3Description": "Capacitación específica por rol para entrenadores, coaches, dietistas y profesionales clínicos que atienden clientes."
   }
 }

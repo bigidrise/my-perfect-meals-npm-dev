@@ -14,6 +14,7 @@ import {
   Shield,
 } from "lucide-react";
 import { OFFICIAL_YOUTUBE_CHANNEL_URL } from "@/lib/tutorialVideoRegistry";
+import { buildAuthUrl } from "@/lib/safeReturnTo";
 
 const CONSULTATION_FORM_URL = "https://forms.gle/7wAMmDA1vz1wCzzKA";
 
@@ -34,7 +35,7 @@ export function PartnershipsLandingView({
   const routes = {
     affiliate: isAuth
       ? "/business-center/affiliate"
-      : "/auth?mode=signup&redirect=%2Fbusiness-center%2Faffiliate",
+      : buildAuthUrl({ mode: "signup", returnTo: "/business-center/affiliate" }),
     business: "/business/start",
     founding: isAuth ? "/business-center/founding-partner" : "/partners/founding",
     healthcare: isAuth ? "/business-center/healthcare" : "/partners/healthcare",

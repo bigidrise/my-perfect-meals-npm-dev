@@ -23,6 +23,7 @@ import { oncologyDevelopmentReviewEnabled } from "@/lib/oncologyDevelopmentGate"
 import { getAuthHeaders, getCurrentUser } from "@/lib/auth";
 import { measurementPreference, type MeasurementPreference } from "@shared/units";
 import { saveMeasurementPreferences } from "@/lib/measurementPreferences";
+import { consumePostOnboardingReturnTo } from "@/lib/safeReturnTo";
 import { MeasurementPreferencesControls } from "@/components/profile/MeasurementPreferencesControls";
 import { useTranslation as useMeasurementTranslation, Trans } from "react-i18next";
 import { apiUrl } from "@/lib/resolveApiBase";
@@ -650,7 +651,7 @@ function AccountOnboardingV3() {
         }
         setShowTrialModal(true);
       } else {
-        setLocation("/macro-counter?from=onboarding");
+        setLocation(consumePostOnboardingReturnTo() || "/macro-counter?from=onboarding");
       }
     } catch (err: any) {
       const msg = err?.message || "Something went wrong. Please try again.";
@@ -1541,7 +1542,7 @@ function AccountOnboardingV3() {
                 className="w-full bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white font-semibold"
                 onClick={() => {
                   setShowTrialModal(false);
-                  setLocation("/macro-counter?from=onboarding");
+                  setLocation(consumePostOnboardingReturnTo() || "/macro-counter?from=onboarding");
                 }}
               >
                 {t("Let's Go →")}
