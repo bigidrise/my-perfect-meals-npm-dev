@@ -12,6 +12,7 @@ const ACCOUNT_ENTRY_PATHS = [
   "/procare-identity", "/procare-attestation", "/professional-onboarding-bridge",
   "/pilot/activate", "/activate/business-pilot",
   "/join", "/business/start", "/business/setup",
+  "/partners",
 ];
 
 export function suppressReleaseBanner(path: string): boolean {

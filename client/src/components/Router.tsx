@@ -1058,6 +1058,8 @@ export default function Router() {
     !location.startsWith("/join/clinic") &&
     !location.startsWith("/join/business-offer") &&
     !location.startsWith("/business-center") &&
+    location !== "/partners" &&
+    !location.startsWith("/partners/") &&
     location !== "/business-dashboard" &&
     location !== "/business/dashboard" &&
     location !== "/business-organizations" &&

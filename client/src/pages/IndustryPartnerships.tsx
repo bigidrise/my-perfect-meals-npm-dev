@@ -120,6 +120,13 @@ export default function IndustryPartnerships() {
   const backPath = isPublic ? "/partners" : "/business-center/partners";
   const backLabel = "Partner Programs";
 
+  const resolvePathRoute = (route: string) => {
+    if (!isPublic) return route;
+    if (route === "/business-center/founding-partner") return "/partners/founding";
+    if (route === "/business-center/white-label") return "/partners/white-label";
+    return route;
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -237,7 +244,7 @@ export default function IndustryPartnerships() {
                     ) : (
                       <button
                         key={path.label}
-                        onClick={() => setLocation(path.route)}
+                        onClick={() => setLocation(resolvePathRoute(path.route))}
                         className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 w-full text-left"
                       >
                         <ChevronRight className="h-3.5 w-3.5 text-orange-400 flex-shrink-0" />

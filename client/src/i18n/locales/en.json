@@ -4811,25 +4811,25 @@
     "heading": "Your Passion. Your Business.",
     "subtitle": "Share what you love. Help others. Build your business with My Perfect Meals.",
     "affiliate": {
-      "badge": "30% · 24 Months",
+      "badge": "Self-Guided",
       "title": "Affiliate & Creator Program",
-      "commission": "Earn 30% recurring commissions for 24 months on qualifying subscriptions.",
+      "commission": "Earn 30% recurring commissions for the first 24 months of qualifying customer subscriptions.",
       "description": "Turn your passion for food, nutrition and wellness into recurring income.",
-      "requirements": "Requirements: Active Pro subscription or higher and My Perfect Meals Academy certification.",
-      "note": "No ProCare or Organization purchase required.",
+      "requirements": "Requires an active Pro subscription or higher and My Perfect Meals Academy certification.",
+      "note": "Independent affiliates do not need ProCare or an Organization subscription.",
       "cta": "Become an Affiliate"
     },
     "business": {
-      "badge": "Starting at $44.99/month",
+      "badge": "Teams & Practices",
       "title": "Business & Professional",
       "price": "Starting at $44.99/month.",
       "description": "Manage clients, deliver personalized nutrition support and grow your practice.",
       "cta": "Start Your Business"
     },
     "founding": {
-      "badge": "Approved Partnership",
+      "badge": "By Application",
       "title": "Founding Business Partners",
-      "description": "Build a strategic relationship with My Perfect Meals through an approved business partnership.",
+      "description": "Build a strategic relationship with My Perfect Meals by application and consultation.",
       "cta": "Explore Partnership"
     },
     "additionalHeading": "Additional Opportunities",

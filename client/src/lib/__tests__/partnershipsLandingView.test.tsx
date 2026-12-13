@@ -6,14 +6,22 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import i18n from "@/i18n";
 import { PartnershipsLandingView } from "@/components/partnerships/PartnershipsLandingView";
 import { OFFICIAL_YOUTUBE_CHANNEL_URL } from "@/lib/tutorialVideoRegistry";
+import { suppressReleaseBanner } from "@/components/ReleaseBannerMount";
+import IndustryPartnerships from "@/pages/IndustryPartnerships";
 
-const mockSetLocation = jest.fn();
-jest.mock("wouter", () => ({
-  useLocation: () => ["/partners", mockSetLocation],
+jest.mock("@/contexts/UpdateContext", () => ({
+  useUpdateState: () => ({ hasUpdate: false, releaseNotes: [], releaseId: null }),
 }));
 
-describe("PartnershipsLandingView (Task 1 — EN/ES & Navigation)", () => {
+let mockLocationPath = "/partners";
+const mockSetLocation = jest.fn();
+jest.mock("wouter", () => ({
+  useLocation: () => [mockLocationPath, mockSetLocation],
+}));
+
+describe("PartnershipsLandingView & Task 2A Public Navigation", () => {
   beforeEach(async () => {
+    mockLocationPath = "/partners";
     mockSetLocation.mockClear();
     await i18n.changeLanguage("en");
   });
@@ -22,7 +30,7 @@ describe("PartnershipsLandingView (Task 1 — EN/ES & Navigation)", () => {
     await i18n.changeLanguage("en");
   });
 
-  test("renders required English content and verifies every public navigation destination", () => {
+  test("renders required English content, non-repetitive pricing/commission, and verifies every public navigation destination", () => {
     render(<PartnershipsLandingView mode="public" />);
 
     expect(screen.getByText("Your Passion. Your Business.")).toBeTruthy();
@@ -31,12 +39,19 @@ describe("PartnershipsLandingView (Task 1 — EN/ES & Navigation)", () => {
     ).toBeTruthy();
     expect(screen.getByText("Affiliate & Creator Program")).toBeTruthy();
     expect(
-      screen.getByText("Earn 30% recurring commissions for 24 months on qualifying subscriptions."),
+      screen.getByText(
+        "Earn 30% recurring commissions for the first 24 months of qualifying customer subscriptions.",
+      ),
     ).toBeTruthy();
-    expect(screen.getByText("No ProCare or Organization purchase required.")).toBeTruthy();
+    expect(screen.getAllByText(/30%/).length).toBe(1);
+    expect(
+      screen.getByText("Independent affiliates do not need ProCare or an Organization subscription."),
+    ).toBeTruthy();
     expect(screen.getByText("Business & Professional")).toBeTruthy();
-    expect(screen.getByText("Starting at $44.99/month.")).toBeTruthy();
+    expect(screen.getAllByText(/\$44\.99\/month/i).length).toBe(1);
     expect(screen.getByText("Founding Business Partners")).toBeTruthy();
+    expect(screen.getByText("By Application")).toBeTruthy();
+    expect(screen.queryByText("Approved Partnership")).toBeNull();
     expect(screen.getByText("Learn it. Share it. Earn with it.")).toBeTruthy();
 
     // Verify Video Tutorials link points to official YouTube channel
@@ -104,13 +119,51 @@ describe("PartnershipsLandingView (Task 1 — EN/ES & Navigation)", () => {
       screen.getByText("Comparte lo que amas. Ayuda a otros. Construye tu negocio con My Perfect Meals."),
     ).toBeTruthy();
     expect(screen.getByText("Programa de Afiliados y Creadores")).toBeTruthy();
-    expect(screen.getByText("No se requiere comprar ProCare ni una Organización.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("Negocios y Profesionales")).toBeTruthy();
+    expect(screen.getAllByText(/\$44\.99\/mes/i).length).toBe(1);
     expect(screen.getByText("Socios Comerciales Fundadores")).toBeTruthy();
+    expect(screen.getByText("Por solicitud")).toBeTruthy();
     expect(screen.getByText("Apréndelo. Compártelo. Gana con ello.")).toBeTruthy();
     expect(screen.getByText("My Perfect Meals Academy")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Ver Tutoriales en Video/i }).getAttribute("href")).toBe(
       "https://www.youtube.com/channel/UCrWDH5CTpYtsOMI4jI2OUjg",
     );
+  });
+
+  test("suppresses release banner on /partners and public subroutes without affecting authenticated app routes", () => {
+    expect(suppressReleaseBanner("/partners")).toBe(true);
+    expect(suppressReleaseBanner("/partners/industry")).toBe(true);
+    expect(suppressReleaseBanner("/partners/founding")).toBe(true);
+    expect(suppressReleaseBanner("/dashboard")).toBe(false);
+    expect(suppressReleaseBanner("/business-center/partners")).toBe(false);
+  });
+
+  test("IndustryPartnerships routes public visitors to /partners/* destinations and authenticated users to /business-center/*", () => {
+    mockLocationPath = "/partners/industry";
+    const { unmount } = render(<IndustryPartnerships />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Founding Business Partner/i })[0]);
+    expect(mockSetLocation).toHaveBeenCalledWith("/partners/founding");
+
+    mockSetLocation.mockClear();
+    fireEvent.click(screen.getAllByRole("button", { name: /White Label Opportunities/i })[0]);
+    expect(mockSetLocation).toHaveBeenCalledWith("/partners/white-label");
+    unmount();
+
+    mockLocationPath = "/business-center/industry";
+    mockSetLocation.mockClear();
+    render(<IndustryPartnerships />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Founding Business Partner/i })[0]);
+    expect(mockSetLocation).toHaveBeenCalledWith("/business-center/founding-partner");
+
+    mockSetLocation.mockClear();
+    fireEvent.click(screen.getAllByRole("button", { name: /White Label Opportunities/i })[0]);
+    expect(mockSetLocation).toHaveBeenCalledWith("/business-center/white-label");
   });
 });

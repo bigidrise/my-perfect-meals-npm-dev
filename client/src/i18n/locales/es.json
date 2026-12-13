@@ -5100,25 +5100,25 @@
     "heading": "Tu pasión. Tu negocio.",
     "subtitle": "Comparte lo que amas. Ayuda a otros. Construye tu negocio con My Perfect Meals.",
     "affiliate": {
-      "badge": "30% · 24 meses",
+      "badge": "Autoguiado",
       "title": "Programa de Afiliados y Creadores",
-      "commission": "Gana 30% de comisiones recurrentes durante 24 meses en suscripciones elegibles.",
+      "commission": "Gana 30% de comisiones recurrentes durante los primeros 24 meses de las suscripciones de clientes elegibles.",
       "description": "Convierte tu pasión por la comida, la nutrición y el bienestar en ingresos recurrentes.",
-      "requirements": "Requisitos: Suscripción Pro activa o superior y certificación de My Perfect Meals Academy.",
-      "note": "No se requiere comprar ProCare ni una Organización.",
+      "requirements": "Requiere una suscripción Pro activa o superior y la certificación de My Perfect Meals Academy.",
+      "note": "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización.",
       "cta": "Conviértete en Afiliado"
     },
     "business": {
-      "badge": "Desde $44.99/mes",
+      "badge": "Equipos y Prácticas",
       "title": "Negocios y Profesionales",
       "price": "Desde $44.99/mes.",
       "description": "Administra clientes, ofrece apoyo nutricional personalizado y haz crecer tu práctica.",
       "cta": "Inicia tu Negocio"
     },
     "founding": {
-      "badge": "Alianza aprobada",
+      "badge": "Por solicitud",
       "title": "Socios Comerciales Fundadores",
-      "description": "Construye una relación estratégica con My Perfect Meals mediante una alianza comercial aprobada.",
+      "description": "Construye una relación estratégica con My Perfect Meals mediante solicitud y consulta.",
       "cta": "Explorar Alianza"
     },
     "additionalHeading": "Oportunidades adicionales",
