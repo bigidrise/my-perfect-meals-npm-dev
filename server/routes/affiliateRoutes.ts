@@ -4,12 +4,14 @@ import { db } from "../db";
 import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
 import { requireProAccess } from "../middleware/requireProAccess";
+import { requireAdmin } from "../middleware/requireAdmin";
 import { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
 import { users } from "../../shared/schema";
 import { checkBusinessAffiliateEligibility } from "../services/affiliateEligibility";
 import { checkPersonalAffiliateCommercialEligibility } from "../services/personalAffiliateEligibility";
 import { checkOrganizationCommercialEligibility } from "../services/organizationCommercialEligibility";
 import { recordAffiliateAgreementAcceptance } from "../services/affiliateAgreementService";
+import { recoverAffiliateAccount } from "../services/affiliateRecoveryService";
 import { getAcademyProgression } from "../services/academyProgression";
 import {
   createOrganizationRewardfulAffiliate,
@@ -19,8 +21,7 @@ import {
   getRewardfulAffiliateByEmail,
   getRewardfulAffiliateStatus,
   getRewardfulCampaign,
-  RewardfulAffiliateConflictError,
-} from "../services/rewardfulApi";
+  } from "../services/rewardfulApi";
 import { sendAffiliateReferralInvite, sendRewardfulConnectionConfirmationEmail } from "../services/emailService";
 import { requireEmailService, emailServiceAvailable } from "../middleware/requireEmailService";
 import { resolveActiveWorkspace, WorkspaceContextError } from "../services/organizationWorkspaceService";
@@ -52,8 +53,15 @@ const REWARDFUL_CONFIRMATION_TTL_MS = 30 * 60 * 1000;
 const rewardfulConfirmationAttempts = new Map<string, { count: number; resetAt: number }>();
 
 function requireDevelopmentRewardfulConnection(res: any): boolean {
-  if (process.env.NODE_ENV === "development") return true;
-  res.status(404).json({ error: "Not found" });
+  if (process.env.NODE_ENV !== "development") {
+    res.status(404).json({ error: "Not found" });
+    return false;
+  }
+
+  res.status(409).json({
+    error: "Existing Rewardful account connection requires verified commercial and ownership review.",
+    code: "REWARDFUL_CONNECTION_REVIEW_REQUIRED",
+  });
   return false;
 }
 
@@ -344,16 +352,32 @@ router.get("/eligibility", requireAuth, async (req, res) => {
   try {
     const userId = (req as AuthenticatedRequest).authUser.id;
     let activeOrganizationId: string | null = null;
+    let canManageOrganization = false;
+
     try {
       const workspace = await resolveActiveWorkspace(userId, sessionSelection(req));
       activeOrganizationId = workspace.organizationId;
+      canManageOrganization = ["owner", "admin"].includes(workspace.organizationRole);
     } catch {
       activeOrganizationId = null;
     }
-    const [personalEligibility, businessResult] = await Promise.all([
+
+    const [personalEligibility, professionalResult, businessResult] = await Promise.all([
       checkPersonalAffiliateCommercialEligibility(userId),
       checkBusinessAffiliateEligibility(userId, activeOrganizationId),
+      activeOrganizationId && canManageOrganization
+        ? checkOrganizationCommercialEligibility(activeOrganizationId)
+        : Promise.resolve({
+            eligible: false as const,
+            code: activeOrganizationId
+              ? "ORGANIZATION_MANAGER_REQUIRED"
+              : "ORGANIZATION_NOT_FOUND",
+            reason: activeOrganizationId
+              ? "Organization owner or administrator access is required."
+              : "Select an eligible organization to continue.",
+          }),
     ]);
+
     return res.json({
       social: {
         eligible: personalEligibility.eligible,
@@ -366,6 +390,7 @@ router.get("/eligibility", requireAuth, async (req, res) => {
         reason: personalEligibility.reason,
       },
       business: businessResult,
+      professional: professionalResult,
     });
   } catch (err) {
     console.error("[Affiliate] eligibility error:", err);
@@ -374,9 +399,11 @@ router.get("/eligibility", requireAuth, async (req, res) => {
 });
 
 // ─── POST /api/affiliate/register-track ──────────────────────────────────────
-// requireProAccess + authoritative server-side commercial eligibility:
-// Free/Essential/unpaid users cannot enrol in the affiliate program.
-router.post("/register-track", requireAuth, requireProAccess, async (req, res) => {
+// Scope-specific commercial eligibility:
+// Personal enrollment requires a qualifying paid consumer subscription.
+// Organization enrollment requires manager authority and qualifying
+// organization commercial access without a duplicate personal subscription.
+router.post("/register-track", requireAuth, async (req, res) => {
   try {
     const userId = (req as AuthenticatedRequest).authUser.id;
     const { track } = req.body as { track?: string };
@@ -431,13 +458,19 @@ router.post("/register-track", requireAuth, requireProAccess, async (req, res) =
       return res.json(registrationResult);
     }
 
-    // Business & Coaching track: requires authorized organization owner/admin + org-scoped ProCare provider eligibility.
+    // Organization referral enrollment requires manager authority and
+    // qualifying commercial access, not personal practitioner credentials.
     const workspace = await resolveActiveWorkspace(userId, sessionSelection(req));
     requireOrganizationPartnerManager(workspace);
 
-    const eligibility = await checkBusinessAffiliateEligibility(userId, workspace.organizationId);
+    const eligibility = await checkOrganizationCommercialEligibility(
+      workspace.organizationId,
+    );
     if (!eligibility.eligible) {
-      return res.status(403).json({ error: "Not eligible for business affiliate track.", reason: (eligibility as any).reason });
+      return res.status(403).json({
+        error: eligibility.reason,
+        code: eligibility.code,
+      });
     }
 
     const { account: existing } = await getOrganizationAffiliateAccountForManagement(req);
@@ -573,16 +606,6 @@ router.post("/personal/activate", requireAuth, requireProAccess, async (req, res
         return { kind: "in_progress" as const, account: existing };
       }
 
-      // Durable agreement acceptance MUST succeed before external Rewardful creation.
-      await recordAffiliateAgreementAcceptance(tx, {
-        actorUserId: userId,
-        scope: "personal",
-        organizationId: null,
-        commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
-        ipAddress: req.ip ?? null,
-        userAgent: typeof req.headers?.["user-agent"] === "string" ? req.headers["user-agent"] : null,
-      });
-
       const [claimed] = await tx
         .update(userAffiliateAccounts)
         .set({ rewardfulState: "setup_in_progress", updatedAt: new Date() })
@@ -598,6 +621,33 @@ router.post("/personal/activate", requireAuth, requireProAccess, async (req, res
       if (!claimed) {
         return { kind: "in_progress" as const, account: existing };
       }
+      // Durable agreement acceptance MUST succeed before external Rewardful creation.
+      const acceptance = await recordAffiliateAgreementAcceptance(tx, {
+        actorUserId: userId,
+        scope: "personal",
+        organizationId: null,
+        commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
+        ipAddress: req.ip ?? null,
+        userAgent: typeof req.headers?.["user-agent"] === "string" ? req.headers["user-agent"] : null,
+      });
+
+      await tx.insert(partnerActivityLog).values({
+        userId,
+        actorId: userId,
+        action: "affiliate_activation_claimed",
+        details: {
+          scope: "personal",
+          accountId: claimed.id,
+          organizationId: null,
+          campaignId,
+          contactEmail,
+          agreementDocumentType: acceptance.documentType,
+          agreementVersion: acceptance.version,
+          agreementAcceptedAt: acceptance.acceptedAt.toISOString(),
+          commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
+        },
+      });
+
       return { kind: "claimed" as const, account: claimed };
     });
 
@@ -635,6 +685,21 @@ router.post("/personal/activate", requireAuth, requireProAccess, async (req, res
       campaignId,
     });
     externalAffiliateId = affiliate?.id ?? null;
+    if (externalAffiliateId) {
+      await db.insert(partnerActivityLog).values({
+        userId,
+        actorId: userId,
+        action: "affiliate_external_identity_received",
+        details: {
+          scope: "personal",
+          accountId: account.id,
+          organizationId: null,
+          externalAffiliateId,
+          expectedCampaignId: campaignId,
+          returnedCampaignId: affiliate.campaign?.id ?? null,
+        },
+      });
+    }
 
     // Missing or mismatched returned campaign MUST NOT be treated as successful verification.
     if (!affiliate?.id || !affiliate.campaign?.id || affiliate.campaign.id !== campaignId) {
@@ -664,8 +729,18 @@ router.post("/personal/activate", requireAuth, requireProAccess, async (req, res
         eq(userAffiliateAccounts.id, account.id),
         eq(userAffiliateAccounts.userId, userId),
         isNull(userAffiliateAccounts.organizationId),
+        isNull(userAffiliateAccounts.rewardfulAffiliateId),
+        eq(userAffiliateAccounts.rewardfulState, "setup_in_progress"),
       ))
       .returning();
+
+    if (!updated) {
+      throw createScopeError(
+        "Personal affiliate activation could not be finalized.",
+        "ACTIVATION_RECONCILIATION_REQUIRED",
+        409,
+      );
+    }
 
     claimedPersonalAccountId = null;
     const portalUrl = await getRewardfulMagicLink(affiliate.id).catch(() => null);
@@ -675,51 +750,51 @@ router.post("/personal/activate", requireAuth, requireProAccess, async (req, res
     });
   } catch (err: any) {
     if (claimedPersonalAccountId !== null) {
-      if (err instanceof RewardfulAffiliateConflictError) {
-        // 422 email conflict: Rewardful did not create a new account — safe to reset.
-        await db.update(userAffiliateAccounts)
-          .set({ rewardfulState: "not_activated", updatedAt: new Date() })
-          .where(and(
-            eq(userAffiliateAccounts.id, claimedPersonalAccountId),
-            isNull(userAffiliateAccounts.rewardfulAffiliateId),
-            eq(userAffiliateAccounts.rewardfulState, "setup_in_progress"),
-          ))
-          .catch(() => {});
-        return res.status(409).json({
-          error: "An external Rewardful affiliate already uses this email. Contact support for verified account recovery.",
-          code: err.code,
-        });
-      }
-
       if (externalCreationDispatched) {
         // Uncertain external outcome (timeout, 5xx, campaign mismatch, or post-create DB failure):
         // NEVER reset to unrestricted not_activated — transition to reconciliation_required.
-        await db.update(userAffiliateAccounts)
-          .set({ rewardfulState: "reconciliation_required", updatedAt: new Date() })
-          .where(and(
-            eq(userAffiliateAccounts.id, claimedPersonalAccountId),
-            isNull(userAffiliateAccounts.rewardfulAffiliateId),
-          ))
-          .catch(() => {});
         try {
           const userId = (req as AuthenticatedRequest).authUser?.id;
-          if (userId) {
-            await db.insert(partnerActivityLog).values({
+          const accountId = claimedPersonalAccountId;
+
+          if (!userId || accountId === null) {
+            throw new Error("Missing personal reconciliation identity.");
+          }
+
+          await db.transaction(async (tx) => {
+            const [changed] = await tx.update(userAffiliateAccounts)
+              .set({
+                rewardfulState: "reconciliation_required",
+                updatedAt: new Date(),
+              })
+              .where(and(
+                eq(userAffiliateAccounts.id, accountId),
+                eq(userAffiliateAccounts.userId, userId),
+                isNull(userAffiliateAccounts.organizationId),
+                isNull(userAffiliateAccounts.rewardfulAffiliateId),
+                eq(userAffiliateAccounts.rewardfulState, "setup_in_progress"),
+              ))
+              .returning({ id: userAffiliateAccounts.id });
+
+            if (!changed) return;
+
+            await tx.insert(partnerActivityLog).values({
               userId,
               actorId: userId,
               action: "affiliate_activation_reconciliation_required",
               details: {
                 scope: "personal",
-                accountId: claimedPersonalAccountId,
+                accountId,
+                organizationId: null,
                 externalAffiliateId,
-                errorCode: err?.code ?? "ACTIVATION_RECONCILIATION_REQUIRED",
-                errorMessage: String(err?.message ?? "Uncertain external activation outcome"),
+                errorCode: "ACTIVATION_RECONCILIATION_REQUIRED",
               },
             });
-          }
+          });
         } catch {
-          // Best-effort audit when DB itself failed
+          console.error("[Affiliate] Personal reconciliation transaction failed.");
         }
+
         return res.status(err?.status ?? 502).json({
           error: "Activation could not be confirmed and requires reconciliation before retrying.",
           code: err?.code === "REWARDFUL_CAMPAIGN_MISMATCH" ? "REWARDFUL_CAMPAIGN_MISMATCH" : "ACTIVATION_RECONCILIATION_REQUIRED",
@@ -917,9 +992,61 @@ router.post("/activate-retry", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/organization/attach-existing", requireAuth, async (req, res) => {
+// ─── POST /api/affiliate/admin/recover ────────────────────────────────────────
+// Canonical MFA-protected administrative recovery for both personal and
+// organization affiliate accounts (interrupted_activation and historical_repair).
+// Never creates a new external Rewardful account and never resets uncertain
+// activations back to not_activated.
+router.post("/admin/recover", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const authUser = (req as AuthenticatedRequest).authUser;
+    const actorUserId = (req as AuthenticatedRequest).authUser.id;
+    const {
+      accountId,
+      scope,
+      ownerUserId,
+      organizationId,
+      mode,
+      rewardfulAffiliateId,
+      recoveryReason,
+      externalEvidenceReference,
+    } = req.body ?? {};
+
+    const result = await recoverAffiliateAccount({
+      actorUserId,
+      accountId: Number(accountId),
+      scope,
+      ownerUserId: String(ownerUserId ?? ""),
+      organizationId: organizationId ?? null,
+      mode,
+      rewardfulAffiliateId: String(rewardfulAffiliateId ?? ""),
+      recoveryReason: String(recoveryReason ?? ""),
+      externalEvidenceReference: externalEvidenceReference ?? null,
+    });
+
+    const portalUrl = await getRewardfulMagicLink(result.rewardfulAffiliateId).catch(() => null);
+    return res.json({
+      ok: true,
+      scope: result.scope,
+      mode: result.mode,
+      previousState: result.previousState,
+      newState: result.newState,
+      accountId: result.account.id,
+      organizationId: result.account.organizationId,
+      rewardfulAffiliateId: result.rewardfulAffiliateId,
+      rewardfulReferralUrl: result.account.rewardfulReferralUrl,
+      portalUrl,
+    });
+  } catch (err: any) {
+    console.error("[Affiliate] admin recovery error:", err?.code ?? err?.message);
+    return res.status(err?.status ?? 500).json({
+      error: err?.message ?? "Could not recover affiliate account.",
+      code: err?.code ?? "AFFILIATE_RECOVERY_FAILED",
+    });
+  }
+});
+
+router.post("/organization/attach-existing", requireAuth, requireAdmin, async (req, res) => {
+  try {
     const { userId, workspace, account } = await getOrganizationAffiliateAccountForManagement(req);
     requireOrganizationPartnerManager(workspace);
     const affiliateId = String(req.body?.rewardfulAffiliateId ?? "").trim();
@@ -971,34 +1098,35 @@ router.post("/organization/attach-existing", requireAuth, async (req, res) => {
     // A Rewardful affiliate ID or stored email match alone is NOT sufficient proof of ownership.
     // Direct ID attachment requires explicitly authorized administrative recovery with a documented reason.
     // Non-admin managers must use verified ownership confirmation (e.g. single-use inbox token in Development).
-    const isAdminRecovery = Boolean((authUser as any)?.isAdmin);
     const recoveryReason = String(req.body?.recoveryReason ?? "").trim();
     const historicalRepair = req.body?.historicalRepair === true;
-    if (!isAdminRecovery || !recoveryReason) {
+    if (!recoveryReason) {
       return res.status(403).json({
         error: "Direct Rewardful ID attachment requires verified ownership confirmation or authorized administrative recovery with a documented reason.",
         code: "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED",
       });
     }
 
-    // Validate approved campaign terms before granting new commercial privileges
-    // (historical repair by authorized admin preserves legacy negotiated links without treating repair as new commercial authorization).
-    if (!historicalRepair) {
-      const [existingPartner] = await db.select().from(partnerRecords)
-        .where(partnerRecordScope(workspace.organizationId)).limit(1);
-      const policy = resolveOrganizationCommissionPolicy(existingPartner);
-      if (!policy.approved) {
-        return res.status(403).json({
-          error: policy.reason,
-          code: "COMMISSION_TERMS_PENDING_APPROVAL",
-        });
-      }
-      if (!verified.campaign?.id || verified.campaign.id !== policy.campaignId) {
-        return res.status(409).json({
-          error: "The external Rewardful account's campaign does not match the organization's approved commission terms.",
-          code: "REWARDFUL_CAMPAIGN_MISMATCH",
-        });
-      }
+    const [existingPartner] = await db.select().from(partnerRecords)
+      .where(partnerRecordScope(workspace.organizationId)).limit(1);
+
+    if (
+      !historicalRepair ||
+      !account ||
+      !existingPartner ||
+      existingPartner.rewardfulAffiliateId !== verified.id ||
+      !existingPartner.acceptedAt ||
+      !existingPartner.rewardfulCreatedAt ||
+      !existingPartner.referralCampaignName ||
+      existingPartner.referralCampaignName !== verified.campaign?.name ||
+      !verified.campaign?.id ||
+      (account.rewardfulCampaignId &&
+        account.rewardfulCampaignId !== verified.campaign.id)
+    ) {
+      return res.status(409).json({
+        error: "Historical recovery requires matching recorded partner identity and agreement evidence.",
+        code: "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
+      });
     }
 
     const link = verified.links?.[0];
@@ -1025,23 +1153,39 @@ router.post("/organization/attach-existing", requireAuth, async (req, res) => {
           rewardfulReferralUrl: link?.url ?? null,
           rewardfulReferralToken: link?.token ?? null,
           rewardfulCampaignId: verified.campaign?.id ?? null,
-          activatedAt: now,
+          activatedAt: account.activatedAt ?? existingPartner.rewardfulCreatedAt,
           updatedAt: now,
         })
         .where(and(
+          eq(userAffiliateAccounts.id, account.id),
           affiliateAccountScope(workspace.organizationId),
           isNull(userAffiliateAccounts.rewardfulAffiliateId),
+          sql`${userAffiliateAccounts.rewardfulState} IS NOT DISTINCT FROM ${account.rewardfulState}`,
         ))
         .returning();
       if (!saved) throw new Error("Organization Rewardful account changed before attachment completed.");
-      await tx.update(partnerRecords).set({
-        rewardfulAffiliateId: verified.id,
-        rewardfulCreatedAt: now,
-        acceptedAt: now,
-        contactEmail: verified.email,
-        status: verified.state === "active" ? "active" : "setup_in_progress",
-        updatedAt: now,
-      }).where(partnerRecordScope(workspace.organizationId));
+      const [preservedPartner] = await tx.select()
+        .from(partnerRecords)
+        .where(and(
+          eq(partnerRecords.id, existingPartner.id),
+          partnerRecordScope(workspace.organizationId),
+          eq(partnerRecords.rewardfulAffiliateId, verified.id),
+          sql`${partnerRecords.acceptedAt} IS NOT DISTINCT FROM ${existingPartner.acceptedAt}`,
+          sql`${partnerRecords.rewardfulCreatedAt} IS NOT DISTINCT FROM ${existingPartner.rewardfulCreatedAt}`,
+          sql`${partnerRecords.commissionRate} IS NOT DISTINCT FROM ${existingPartner.commissionRate}`,
+          sql`${partnerRecords.commissionMonths} IS NOT DISTINCT FROM ${existingPartner.commissionMonths}`,
+          sql`${partnerRecords.referralCampaignName} IS NOT DISTINCT FROM ${existingPartner.referralCampaignName}`,
+        ))
+        .for("update");
+
+      if (!preservedPartner) {
+        throw createScopeError(
+          "Historical partner evidence changed during recovery.",
+          "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
+          409,
+        );
+      }
+
       await tx.insert(partnerActivityLog).values({
         userId,
         actorId: userId,
@@ -1049,7 +1193,9 @@ router.post("/organization/attach-existing", requireAuth, async (req, res) => {
         details: {
           organizationId: workspace.organizationId,
           rewardfulAffiliateId: verified.id,
-          previousState: "not_activated",
+          previousState: account.rewardfulState,
+          accountId: account.id,
+          partnerRecordId: existingPartner.id,
           newState: verified.state,
           adminRecovery: true,
           historicalRepair,
@@ -1058,7 +1204,7 @@ router.post("/organization/attach-existing", requireAuth, async (req, res) => {
       });
       return [saved] as const;
     });
-    const portalUrl = await getRewardfulMagicLink(verified.id);
+    const portalUrl = await getRewardfulMagicLink(verified.id).catch(() => null);
     return res.json({
       ...(await organizationAffiliateResponse(updated, workspace)),
       portalUrl,
@@ -1283,6 +1429,7 @@ router.post("/organization/attach-existing/confirm", async (req, res) => {
 
 router.post("/organization/setup", requireAuth, async (req, res) => {
   let claimedOrganizationId: string | null = null;
+  let claimedOrganizationAccountId: number | null = null;
   let externalCreationDispatched = false;
   let externalAffiliateId: string | null = null;
   try {
@@ -1309,6 +1456,15 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
         organizationRewardfulLifecycle: lifecycle,
       });
     }
+    const progression = await getAcademyProgression(userId);
+    if (!progression.summary.coreComplete) {
+      return res.status(403).json({
+        error: "Complete My Perfect Meals Academy Phase 1 and Phase 2 before activating your organization affiliate account.",
+        code: "ACADEMY_INCOMPLETE",
+        progression,
+      });
+    }
+
     const email = String(req.body?.email ?? "").trim().toLowerCase();
     const contactName = String(req.body?.contactName ?? "").trim();
     const nameParts = contactName.split(/\s+/).filter(Boolean);
@@ -1323,6 +1479,13 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
         code: "ORGANIZATION_REWARDFUL_ALREADY_LINKED",
       });
     }
+    if (!existingPartner) {
+      return res.status(409).json({
+        error: "Organization partner identity requires review before activation.",
+        code: "ORGANIZATION_PARTNER_REVIEW_REQUIRED",
+      });
+    }
+
     const commissionPolicy = resolveOrganizationCommissionPolicy(existingPartner);
     if (!commissionPolicy.approved) {
       return res.status(403).json({
@@ -1339,28 +1502,60 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
         code: "REWARDFUL_CONFIGURATION_REQUIRED",
       });
     }
-    if (organizationPaidRewardfulPolicyEnabled() || isFounderApprovedFoundingPartner(existingPartner)) {
-      const [business] = await db.select().from(organizations)
-        .innerJoin(businesses, eq(businesses.id, organizations.sourceBusinessId))
-        .where(eq(organizations.id, workspace.organizationId)).limit(1);
-      if (!business || !await verifyOrganizationRewardfulPayment(business.businesses)) {
-        return res.status(403).json({
-          error: "Complete your organization trial and qualifying paid activation before setting up Rewardful.",
-          code: "ORGANIZATION_PAID_ACTIVATION_REQUIRED",
-        });
-      }
-      if (useFoundingCampaign) assertFoundingOrganizationCampaign(await getRewardfulCampaign(campaignId));
+    if (useFoundingCampaign) {
+      assertFoundingOrganizationCampaign(
+        await getRewardfulCampaign(campaignId),
+      );
     }
 
-    // Durable agreement acceptance BEFORE external Rewardful creation when explicitly provided.
-    if (req.body?.termsAccepted === false) {
+    // Explicit acceptance is mandatory before claiming activation.
+    if (req.body?.termsAccepted !== true) {
       return res.status(400).json({
         error: "You must accept the organization partner terms before activating Rewardful.",
         code: "AFFILIATE_TERMS_REQUIRED",
       });
     }
-    if (req.body?.termsAccepted === true) {
-      await recordAffiliateAgreementAcceptance(db, {
+
+    const partnerIdentityConditions = and(
+      partnerRecordScope(workspace.organizationId),
+      eq(partnerRecords.id, existingPartner.id),
+      isNull(partnerRecords.rewardfulAffiliateId),
+      sql`${partnerRecords.partnerTier} IS NOT DISTINCT FROM ${existingPartner.partnerTier}`,
+      sql`${partnerRecords.commissionRate} IS NOT DISTINCT FROM ${existingPartner.commissionRate}`,
+      sql`${partnerRecords.commissionMonths} IS NOT DISTINCT FROM ${existingPartner.commissionMonths}`,
+      sql`${partnerRecords.referralCampaignName} IS NOT DISTINCT FROM ${existingPartner.referralCampaignName}`,
+      sql`${partnerRecords.status} IS NOT DISTINCT FROM ${existingPartner.status}`
+    );
+
+    const claim = await db.transaction(async (tx) => {
+      const [claimed] = await tx
+        .update(userAffiliateAccounts)
+        .set({ rewardfulState: "setup_in_progress", updatedAt: new Date() })
+        .where(and(
+          eq(userAffiliateAccounts.id, account.id),
+          affiliateAccountScope(workspace.organizationId),
+          isNull(userAffiliateAccounts.rewardfulAffiliateId),
+          eq(userAffiliateAccounts.rewardfulState, "not_activated"),
+        ))
+        .returning({ id: userAffiliateAccounts.id });
+
+      if (!claimed) return null;
+
+      const [currentPartner] = await tx
+        .select()
+        .from(partnerRecords)
+        .where(partnerIdentityConditions)
+        .for("update");
+
+      if (!currentPartner) {
+        throw createScopeError(
+          "Organization partner terms changed before activation.",
+          "ORGANIZATION_PARTNER_REVIEW_REQUIRED",
+          409,
+        );
+      }
+
+      const acceptance = await recordAffiliateAgreementAcceptance(tx, {
         actorUserId: userId,
         scope: "organization",
         organizationId: workspace.organizationId,
@@ -1368,24 +1563,37 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
         ipAddress: req.ip ?? null,
         userAgent: typeof req.headers?.["user-agent"] === "string" ? req.headers["user-agent"] : null,
       });
-    }
 
-    const [claimed] = await db
-      .update(userAffiliateAccounts)
-      .set({ rewardfulState: "setup_in_progress", updatedAt: new Date() })
-      .where(and(
-        affiliateAccountScope(workspace.organizationId),
-        isNull(userAffiliateAccounts.rewardfulAffiliateId),
-        eq(userAffiliateAccounts.rewardfulState, "not_activated"),
-      ))
-      .returning({ id: userAffiliateAccounts.id });
-    if (!claimed) {
+      await tx.insert(partnerActivityLog).values({
+        userId,
+        actorId: userId,
+        action: "affiliate_activation_claimed",
+        details: {
+          scope: "organization",
+          accountId: claimed.id,
+          organizationId: workspace.organizationId,
+          campaignId,
+          contactEmail: email,
+          partnerRecordId: existingPartner.id,
+          agreementDocumentType: acceptance.documentType,
+          agreementVersion: acceptance.version,
+          agreementAcceptedAt: acceptance.acceptedAt.toISOString(),
+          commissionTerms: commissionPolicy.terms,
+        },
+      });
+
+      return { account: claimed, acceptance };
+    });
+
+    if (!claim) {
       return res.status(409).json({
         error: "Rewardful setup is already in progress or has been completed.",
         code: "ORGANIZATION_REWARDFUL_SETUP_ALREADY_STARTED",
       });
     }
+
     claimedOrganizationId = workspace.organizationId;
+    claimedOrganizationAccountId = claim.account.id;
     externalCreationDispatched = true;
     const affiliate = await createOrganizationRewardfulAffiliate({
       firstName: nameParts[0],
@@ -1394,6 +1602,21 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
       campaignId,
     });
     externalAffiliateId = affiliate?.id ?? null;
+    if (externalAffiliateId) {
+      await db.insert(partnerActivityLog).values({
+        userId,
+        actorId: userId,
+        action: "affiliate_external_identity_received",
+        details: {
+          scope: "organization",
+          accountId: claim.account.id,
+          organizationId: workspace.organizationId,
+          externalAffiliateId,
+          expectedCampaignId: campaignId,
+          returnedCampaignId: affiliate.campaign?.id ?? null,
+        },
+      });
+    }
     if (!affiliate?.id || !affiliate.campaign?.id || affiliate.campaign.id !== campaignId) {
       throw createScopeError(
         "Rewardful returned a missing or unexpected organization campaign.",
@@ -1413,6 +1636,7 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
         activatedAt: now,
         updatedAt: now,
       }).where(and(
+        eq(userAffiliateAccounts.id, claim.account.id),
         affiliateAccountScope(workspace.organizationId),
         isNull(userAffiliateAccounts.rewardfulAffiliateId),
         eq(userAffiliateAccounts.rewardfulState, "setup_in_progress"),
@@ -1420,24 +1644,20 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
       if (!saved) throw new Error("Organization Rewardful setup was already completed.");
       const savedPartners = await tx.update(partnerRecords).set({
         rewardfulAffiliateId: affiliate.id,
-        ...(useFoundingCampaign ? {
-          commissionRate: FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate,
-          commissionMonths: FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths,
-          referralCampaignName: FOUNDING_ORGANIZATION_CAMPAIGN.name,
-        } : {}),
+        commissionRate: sql`COALESCE(${partnerRecords.commissionRate}, ${commissionPolicy.terms.commissionRate})`,
+        commissionMonths: sql`COALESCE(${partnerRecords.commissionMonths}, ${commissionPolicy.terms.commissionMonths})`,
+        referralCampaignName: sql`COALESCE(${partnerRecords.referralCampaignName}, ${commissionPolicy.terms.name})`,
         rewardfulCreatedAt: now,
-        acceptedAt: now,
+        acceptedAt: sql`COALESCE(${partnerRecords.acceptedAt}, ${claim.acceptance.acceptedAt.toISOString()}::timestamptz)`,
         contactName,
         contactEmail: email,
         status: affiliate.state === "active" ? "active" : "setup_in_progress",
         updatedAt: now,
-      }).where(and(
-        partnerRecordScope(workspace.organizationId),
-        ...(organizationPaidRewardfulPolicyEnabled() || isFounderApprovedFoundingPartner(existingPartner)
-          ? [isNull(partnerRecords.rewardfulAffiliateId)] : []),
-      )).returning({ id: partnerRecords.id });
-      if (organizationPaidRewardfulPolicyEnabled() && !savedPartners.length) {
-        throw new Error("The organization partner identity changed during setup.");
+      }).where(partnerIdentityConditions)
+        .returning({ id: partnerRecords.id });
+
+      if (savedPartners.length !== 1) {
+        throw new Error("The organization partner identity or commission terms changed during setup.");
       }
       await tx.insert(partnerActivityLog).values({
         userId,
@@ -1452,41 +1672,59 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
       });
       return [saved] as const;
     });
-    const portalUrl = await getRewardfulMagicLink(affiliate.id);
     claimedOrganizationId = null;
+    claimedOrganizationAccountId = null;
+    const portalUrl = await getRewardfulMagicLink(affiliate.id).catch(() => null);
     return res.status(201).json({
       ...(await organizationAffiliateResponse(updated, workspace)),
       portalUrl,
     });
   } catch (err: any) {
-    if (claimedOrganizationId) {
-      if (err instanceof RewardfulAffiliateConflictError) {
-        await db.update(userAffiliateAccounts).set({
-          rewardfulState: "not_activated",
-          updatedAt: new Date(),
-        }).where(and(
-          affiliateAccountScope(claimedOrganizationId),
-          isNull(userAffiliateAccounts.rewardfulAffiliateId),
-          eq(userAffiliateAccounts.rewardfulState, "setup_in_progress"),
-        )).catch((resetError) => {
-          console.error("[Affiliate] could not reset failed organization setup claim:", resetError);
-        });
-        return res.status(409).json({
-          error: "That email already belongs to a Rewardful affiliate. Use verified recovery or a distinct organization contact email.",
-          code: err.code,
-        });
-      }
+    if (claimedOrganizationId && claimedOrganizationAccountId !== null) {
       if (externalCreationDispatched) {
         // Uncertain external outcome: NEVER reset to unrestricted not_activated.
-        await db.update(userAffiliateAccounts).set({
-          rewardfulState: "reconciliation_required",
-          updatedAt: new Date(),
-        }).where(and(
-          affiliateAccountScope(claimedOrganizationId),
-          isNull(userAffiliateAccounts.rewardfulAffiliateId),
-        )).catch((resetError) => {
-          console.error("[Affiliate] could not mark organization setup reconciliation_required:", resetError);
-        });
+        try {
+          const actorUserId = (req as AuthenticatedRequest).authUser?.id;
+          const organizationId = claimedOrganizationId;
+          const accountId = claimedOrganizationAccountId;
+
+          if (!actorUserId || !organizationId || accountId === null) {
+            throw new Error("Missing organization reconciliation identity.");
+          }
+
+          await db.transaction(async (tx) => {
+            const [changed] = await tx.update(userAffiliateAccounts)
+              .set({
+                rewardfulState: "reconciliation_required",
+                updatedAt: new Date(),
+              })
+              .where(and(
+                eq(userAffiliateAccounts.id, accountId),
+                affiliateAccountScope(organizationId),
+                isNull(userAffiliateAccounts.rewardfulAffiliateId),
+                eq(userAffiliateAccounts.rewardfulState, "setup_in_progress"),
+              ))
+              .returning({ id: userAffiliateAccounts.id });
+
+            if (!changed) return;
+
+            await tx.insert(partnerActivityLog).values({
+              userId: actorUserId,
+              actorId: actorUserId,
+              action: "affiliate_activation_reconciliation_required",
+              details: {
+                scope: "organization",
+                organizationId,
+                accountId,
+                externalAffiliateId,
+                errorCode: "ACTIVATION_RECONCILIATION_REQUIRED",
+              },
+            });
+          });
+        } catch {
+          console.error("[Affiliate] Organization reconciliation transaction failed.");
+        }
+
         return res.status(err?.status ?? 502).json({
           error: "Organization Rewardful setup could not be confirmed and requires reconciliation before retrying.",
           code: err?.code === "REWARDFUL_CAMPAIGN_MISMATCH" ? "REWARDFUL_CAMPAIGN_MISMATCH" : "ACTIVATION_RECONCILIATION_REQUIRED",

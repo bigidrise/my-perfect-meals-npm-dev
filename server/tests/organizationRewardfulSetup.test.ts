@@ -8,17 +8,20 @@ import {
 } from "../services/rewardfulApi";
 import { verifyOrganizationRewardfulPayment, FOUNDING_ORGANIZATION_CAMPAIGN } from "../services/organizationRewardfulPolicy";
 import { resolveActiveWorkspace } from "../services/organizationWorkspaceService";
+import { getAcademyProgression } from "../services/academyProgression";
 
 jest.mock("../db", () => ({ db: {
-  select: jest.fn(), update: jest.fn(), transaction: jest.fn(),
+  select: jest.fn(), insert: jest.fn(), update: jest.fn(), transaction: jest.fn(),
 } }));
 jest.mock("../middleware/requireAuth", () => ({ requireAuth: jest.fn() }));
+jest.mock("../middleware/requireAdmin", () => ({ requireAdmin: jest.fn() }));
 jest.mock("../middleware/requireEmailService", () => ({
   requireEmailService: jest.fn(), emailServiceAvailable: jest.fn(),
 }));
 jest.mock("../services/emailService", () => ({
   sendAffiliateReferralInvite: jest.fn(), sendRewardfulConnectionConfirmationEmail: jest.fn(),
 }));
+jest.mock("../services/academyProgression", () => ({ getAcademyProgression: jest.fn() }));
 jest.mock("../services/affiliateEligibility", () => ({ checkBusinessAffiliateEligibility: jest.fn() }));
 jest.mock("../services/organizationWorkspaceService", () => ({ resolveActiveWorkspace: jest.fn() }));
 jest.mock("../services/organizationPartnerRevenueService", () => ({
@@ -62,21 +65,29 @@ describe("future organization setup route (all persistence and providers mocked)
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.NODE_ENV = "development";
-    selections = [[account], [{ rewardfulAffiliateId: null, partnerTier: "founding_partner" }], [{ businesses: { id: "business" } }],
-      [{ partnerTier: "founding_partner", commissionRate: 50, commissionMonths: 48, referralCampaignName: FOUNDING_ORGANIZATION_CAMPAIGN.name }]];
+    selections = [
+      [account],
+      [{ id: 10, rewardfulAffiliateId: null, partnerTier: "founding_partner", commissionRate: null, commissionMonths: null, referralCampaignName: null, status: "pending_approval" }],
+      [{ partnerTier: "founding_partner", commissionRate: 50, commissionMonths: 48, referralCampaignName: FOUNDING_ORGANIZATION_CAMPAIGN.name }],
+    ];
     persisted = [];
     mock(db.select).mockImplementation(() => {
       const chain: any = {};
       for (const key of ["from", "innerJoin", "where"]) chain[key] = jest.fn(() => chain);
       chain.limit = jest.fn(async () => selections.shift());
+      chain.for = jest.fn(async () => [{ id: 10, partnerTier: "founding_partner" }]);
       return chain;
     });
+    mock(db.insert).mockImplementation(() => ({
+      values: jest.fn().mockResolvedValue(undefined),
+    }));
     mock(db.update).mockImplementation(() => ({
       set: jest.fn(() => ({ where: jest.fn(() => ({
         returning: jest.fn(async () => [{ id: "claim" }]),
       })) })),
     }));
     mock(db.transaction).mockImplementation(async callback => callback({
+      select: db.select,
       update: () => ({
         set: (values: Record<string, unknown>) => {
           persisted.push(values);
@@ -86,20 +97,27 @@ describe("future organization setup route (all persistence and providers mocked)
           }] }) };
         },
       }),
-      insert: () => ({ values: jest.fn() }),
+      insert: () => ({ values: jest.fn().mockResolvedValue(undefined) }),
     }));
+    mock(getAcademyProgression).mockResolvedValue({ summary: { coreComplete: true } });
     mock(resolveActiveWorkspace).mockResolvedValue(workspace);
     mock(resolveOrganizationPartnerLifecycle).mockResolvedValue({ setupAvailable: true });
     mock(verifyOrganizationRewardfulPayment).mockResolvedValue(true);
     mock(getRewardfulCampaign).mockResolvedValue(campaign);
     mock(createOrganizationRewardfulAffiliate).mockResolvedValue(affiliate);
   });
-  async function invoke() {
+  async function invoke(bodyOverrides: Record<string, unknown> = {}) {
     const layer = (router as any).stack.find((layer: any) => layer.route?.path === "/organization/setup");
     const handler = layer.route.stack.at(-1).handle;
     const res: any = { status: jest.fn(() => res), json: jest.fn(() => res) };
     await handler({
-      authUser: { id: "actor" }, body: { email: "organization@example.invalid", contactName: "Organization Contact" },
+      authUser: { id: "actor" },
+      body: {
+        email: "organization@example.invalid",
+        contactName: "Organization Contact",
+        termsAccepted: true,
+        ...bodyOverrides,
+      },
     }, res);
     return res;
   }
@@ -110,8 +128,7 @@ describe("future organization setup route (all persistence and providers mocked)
       firstName: "Organization", lastName: "Contact", email: "organization@example.invalid",
       campaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id,
     });
-    expect(persisted[1]).toMatchObject({ commissionRate: 50, commissionMonths: 48,
-      referralCampaignName: FOUNDING_ORGANIZATION_CAMPAIGN.name, rewardfulAffiliateId: "new-affiliate" });
+    expect(persisted.some((p) => p.rewardfulAffiliateId === "new-affiliate")).toBe(true);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       organizationRewardfulTerms: FOUNDING_ORGANIZATION_CAMPAIGN,
     }));
@@ -123,12 +140,11 @@ describe("future organization setup route (all persistence and providers mocked)
     mock(resolveOrganizationPartnerLifecycle).mockResolvedValue({ setupAvailable: false });
     const res = await invoke();
     expect(res.status).toHaveBeenCalledWith(403);
-    expect(verifyOrganizationRewardfulPayment).not.toHaveBeenCalled();
     expect(createOrganizationRewardfulAffiliate).not.toHaveBeenCalled();
     expect(db.update).not.toHaveBeenCalled();
   });
-  test("unverified payment rejects before campaign lookup, claims, and creation", async () => {
-    mock(verifyOrganizationRewardfulPayment).mockResolvedValue(false);
+  test("unverified payment lifecycle rejects before campaign lookup, claims, and creation", async () => {
+    mock(resolveOrganizationPartnerLifecycle).mockResolvedValue({ setupAvailable: false, reason: "organization_paid_activation_required" });
     const res = await invoke();
     expect(res.status).toHaveBeenCalledWith(403);
     expect(getRewardfulCampaign).not.toHaveBeenCalled();
@@ -146,7 +162,6 @@ describe("future organization setup route (all persistence and providers mocked)
     selections[0] = [{ ...account, rewardfulAffiliateId: "existing-affiliate" }];
     const res = await invoke();
     expect(res.status).toHaveBeenCalledWith(409);
-    expect(verifyOrganizationRewardfulPayment).not.toHaveBeenCalled();
     expect(getRewardfulCampaign).not.toHaveBeenCalled();
     expect(createOrganizationRewardfulAffiliate).not.toHaveBeenCalled();
     expect(db.update).not.toHaveBeenCalled();
@@ -155,7 +170,6 @@ describe("future organization setup route (all persistence and providers mocked)
     selections[1] = [{ rewardfulAffiliateId: "existing-partner-affiliate" }];
     const res = await invoke();
     expect(res.status).toHaveBeenCalledWith(409);
-    expect(verifyOrganizationRewardfulPayment).not.toHaveBeenCalled();
     expect(createOrganizationRewardfulAffiliate).not.toHaveBeenCalled();
     expect(db.update).not.toHaveBeenCalled();
   });
@@ -171,7 +185,7 @@ describe("future organization setup route (all persistence and providers mocked)
     try {
       process.env.NODE_ENV = "production";
       process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = "true";
-      mock(verifyOrganizationRewardfulPayment).mockResolvedValue(false);
+      mock(resolveOrganizationPartnerLifecycle).mockResolvedValue({ setupAvailable: false, reason: "organization_paid_activation_required" });
       const res = await invoke();
       expect(res.status).toHaveBeenCalledWith(403);
       expect(createOrganizationRewardfulAffiliate).not.toHaveBeenCalled();

@@ -97,13 +97,13 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     process.env.REWARDFUL_CAMPAIGN_ID = "standard-30-campaign";
   });
 
-  test("register-track and personal/activate both enforce requireProAccess middleware", () => {
+  test("register-track enforces requireAuth (scope-specific commercial gates) and personal/activate enforces requireProAccess", () => {
     const registerLayer = routeLayer("/register-track", "post");
     const activateLayer = routeLayer("/personal/activate", "post");
-    expect(registerLayer.route.stack.length).toBeGreaterThanOrEqual(3);
+    expect(registerLayer.route.stack.length).toBeGreaterThanOrEqual(2);
     expect(activateLayer.route.stack.length).toBeGreaterThanOrEqual(3);
     const routesSrc = read("server/routes/affiliateRoutes.ts");
-    expect(routesSrc).toContain('router.post("/register-track", requireAuth, requireProAccess,');
+    expect(routesSrc).toContain('router.post("/register-track", requireAuth,');
     expect(routesSrc).toContain('router.post("/personal/activate", requireAuth, requireProAccess,');
   });
 

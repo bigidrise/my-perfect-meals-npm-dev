@@ -18,15 +18,35 @@ beforeEach(() => {
   process.env.BUSINESS_PILOT_ACTIVATION_SCHEMA_APPROVED = "false";
 });
 afterAll(() => { process.env = previous; });
-function lifecycle(change: any = {}, affiliateId: string | null = null) {
-  return deriveOrganizationPartnerLifecycle({ business: { ...business, ...change },
-    rewardfulAffiliateId: affiliateId, rewardfulState: affiliateId ? "active" : "not_activated", now });
+function lifecycle(change: any = {}, affiliateId: string | null = null, commercialEligibility?: any) {
+  return deriveOrganizationPartnerLifecycle({
+    business: { ...business, ...change },
+    rewardfulAffiliateId: affiliateId,
+    rewardfulState: affiliateId ? "active" : "not_activated",
+    commercialEligibility,
+    now,
+  });
 }
+const verifiedPaidEligibility = {
+  eligible: true as const,
+  basis: "verified_paid_organization" as const,
+  code: "ORGANIZATION_COMMERCIALLY_ELIGIBLE" as const,
+  reason: "Verified active paid organization subscription.",
+};
+const verifiedAuthorizedEligibility = {
+  eligible: true as const,
+  basis: "authorized_commercial_arrangement" as const,
+  code: "ORGANIZATION_COMMERCIALLY_ELIGIBLE" as const,
+  reason: "Verified explicitly authorized commercial arrangement.",
+};
 test("approved paid-only eligibility works in compiled Production mode without founder switches", () => {
-  expect(lifecycle()).toMatchObject({ setupAvailable: true, reason: "organization_paid_activation" });
+  expect(lifecycle({}, null, verifiedPaidEligibility)).toMatchObject({
+    setupAvailable: true,
+    reason: "verified_paid_organization",
+  });
 });
 test("existing paid subscriptions need no artificial Organization age or new pilot clock", () => {
-  expect(lifecycle({ createdAt: new Date("2026-11-11") }).setupAvailable).toBe(true);
+  expect(lifecycle({ createdAt: new Date("2026-11-11") }, null, verifiedPaidEligibility).setupAvailable).toBe(true);
 });
 test.each([
   { commercialAccessMode: "onboarding_pilot", commercialAccessEndsAt: new Date("2026-11-20") },
@@ -40,22 +60,26 @@ test("personal or professional entitlement cannot substitute for an Organization
   expect(lifecycle({ commercialAccessMode: "onboarding_pilot", commercialAccessEndsAt: new Date("2026-11-01"),
     personalPlanLookupKey: "mpm_ultimate_monthly", planLookupKey: "mpm_trainer_5" }).setupAvailable).toBe(false);
 });
-test("an explicit active authorized arrangement remains a separately identified legacy exception", async () => {
+test("an explicit active authorized arrangement is verified separately from paid Stripe verification", async () => {
   const exception = { ...business, commercialAccessMode: "authorized_arrangement", stripeSubscriptionId: null };
-  expect(lifecycle(exception)).toMatchObject({ setupAvailable: true, reason: "authorized_legacy_arrangement" });
+  expect(lifecycle(exception, null, verifiedAuthorizedEligibility)).toMatchObject({
+    setupAvailable: true,
+    reason: "authorized_commercial_arrangement",
+  });
   const provider = stripe();
-  await expect(verifyOrganizationRewardfulPayment(exception, provider as any)).resolves.toBe(true);
+  // Paid payment verifier strictly requires commercialAccessMode === "paid"; authorized arrangements are verified independently.
+  await expect(verifyOrganizationRewardfulPayment(exception, provider as any)).resolves.toBe(false);
   expect(provider.subscriptions.retrieve).not.toHaveBeenCalled();
   expect(lifecycle({ ...exception, status: "cancelled" }).setupAvailable).toBe(false);
 });
 test("existing affiliate identity and historical management survive cancellation", () => {
   expect(lifecycle({ status: "cancelled" }, "existing-organization-affiliate")).toMatchObject({
-    state: "active", setupAvailable: true, reason: "rewardful_active",
+    state: "active", setupAvailable: false, reason: "rewardful_active",
   });
 });
-test("default-off Production rollout retains authorized arrangement setup and requires explicit campaign approval", () => {
+test("default-off Production rollout retains authorized arrangement setup when verified and requires explicit campaign approval", () => {
   delete process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED;
-  expect(lifecycle({ commercialAccessMode: "authorized_arrangement" }).setupAvailable).toBe(true);
+  expect(lifecycle({ commercialAccessMode: "authorized_arrangement" }, null, verifiedAuthorizedEligibility).setupAvailable).toBe(true);
   process.env.REWARDFUL_CAMPAIGN_ID = "fixture-existing-campaign";
   expect(organizationRewardfulCampaignId()).toBe("");
   expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe("aafa0a9e-5c3b-495a-a515-20b2b656cc0d");
@@ -63,10 +87,29 @@ test("default-off Production rollout retains authorized arrangement setup and re
   expect(organizationRewardfulCampaignId()).toBe("");
 });
 function stripe(subscriptionChange: any = {}, invoiceChange: any = {}) {
-  return { subscriptions: { retrieve: jest.fn(async () => ({ status: "active", customer: "cus_organization",
-    trial_end: null, latest_invoice: "invoice-fixture",
-    items: { data: [{ quantity: 1, price: { id: "price_organization" } }] }, ...subscriptionChange })) },
-    invoices: { retrieve: jest.fn(async () => ({ status: "paid", amount_paid: 4499, ...invoiceChange })) } };
+  return {
+    subscriptions: {
+      retrieve: jest.fn(async () => ({
+        id: "sub_organization",
+        status: "active",
+        customer: "cus_organization",
+        trial_end: null,
+        latest_invoice: "invoice-fixture",
+        items: { has_more: false, data: [{ quantity: 1, price: { id: "price_organization" } }] },
+        ...subscriptionChange,
+      })),
+    },
+    invoices: {
+      retrieve: jest.fn(async () => ({
+        id: "invoice-fixture",
+        customer: "cus_organization",
+        subscription: "sub_organization",
+        status: "paid",
+        amount_paid: 4499,
+        ...invoiceChange,
+      })),
+    },
+  };
 }
 test("onboarding verifies active Organization product and a positive paid invoice using read-only transports", async () => {
   await expect(verifyOrganizationRewardfulPayment(business, stripe() as any)).resolves.toBe(true);

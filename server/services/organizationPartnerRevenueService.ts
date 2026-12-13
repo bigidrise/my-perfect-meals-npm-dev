@@ -5,14 +5,12 @@ import { businesses } from "../db/schema/business";
 import { organizations } from "../db/schema/organizations";
 import { partnerRecords } from "../db/schema/partnerRecords";
 import { deriveBusinessCommercialState } from "./businessCommercialAccessService";
-import { organizationPaidContinuationEnabled } from "./organizationPaidContinuationPolicy";
 import {
-  FOUNDING_ORGANIZATION_CAMPAIGN,
-  foundingOrganizationPolicyEnabled,
-  hasRecordedOrganizationPaidActivation,
-  hasAuthorizedOrganizationRewardfulException,
-  organizationPaidRewardfulPolicyEnabled, verifyOrganizationRewardfulPayment,
-  type OrganizationPaymentEvidence,
+  checkOrganizationCommercialEligibility,
+  type OrganizationCommercialEligibilityResult,
+} from "./organizationCommercialEligibility";
+import type {
+  OrganizationPaymentEvidence,
 } from "./organizationRewardfulPolicy";
 
 export const ORGANIZATION_PARTNER_TERMS = {
@@ -35,6 +33,7 @@ export type OrganizationPartnerLifecycleState =
   | "not_available"
   | "setup_available"
   | "setup_in_progress"
+  | "reconciliation_required"
   | "active";
 
 export function deriveOrganizationPartnerLifecycle(input: {
@@ -47,11 +46,20 @@ export function deriveOrganizationPartnerLifecycle(input: {
     commercialAccessEndsAt: Date | null;
   } | null;
   now?: Date;
+  commercialEligibility?: OrganizationCommercialEligibilityResult;
 }) {
+  if (input.rewardfulState === "reconciliation_required") {
+    return {
+      state: "reconciliation_required" as const,
+      setupAvailable: false,
+      reason: "rewardful_reconciliation_required",
+      commercialState: null,
+    };
+  }
   if (input.rewardfulAffiliateId) {
     return {
       state: input.rewardfulState === "active" ? "active" : "setup_in_progress",
-      setupAvailable: true,
+      setupAvailable: false,
       reason: input.rewardfulState === "active" ? "rewardful_active" : "rewardful_linked",
       commercialState: null,
     } as const;
@@ -73,34 +81,21 @@ export function deriveOrganizationPartnerLifecycle(input: {
     };
   }
   const commercialState = deriveBusinessCommercialState(input.business, input.now);
-  if (organizationPaidRewardfulPolicyEnabled()) {
-    const legacyException = hasAuthorizedOrganizationRewardfulException(input.business);
-    const setupAvailable = legacyException || hasRecordedOrganizationPaidActivation(input.business, input.now);
-    return {
-      state: setupAvailable ? "setup_available" as const : "not_available" as const,
-      setupAvailable,
-      reason: legacyException ? "authorized_legacy_arrangement" : setupAvailable
-        ? "organization_paid_activation"
+  const eligibility = input.commercialEligibility;
+  const setupAvailable = eligibility?.eligible === true;
+
+  return {
+    state: setupAvailable
+      ? "setup_available" as const
+      : "not_available" as const,
+    setupAvailable,
+    reason: setupAvailable
+      ? eligibility.basis
+      : eligibility?.code === "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED"
+        ? "authorized_arrangement_review_required"
         : commercialState === "pilot_active"
           ? "onboarding_pilot_active"
           : "organization_paid_activation_required",
-      commercialState,
-    };
-  }
-  // An expired unpaid onboarding pilot must NEVER independently qualify an
-  // organization for commercial affiliate activation.
-  const establishedOrganization =
-    input.business.commercialAccessMode !== "onboarding_pilot" &&
-    commercialState === "commercially_active";
-  const setupAvailable = establishedOrganization;
-  return {
-    state: setupAvailable ? "setup_available" as const : "not_available" as const,
-    setupAvailable,
-    reason: setupAvailable
-      ? "organization_commercially_active"
-      : commercialState === "pilot_active"
-        ? "onboarding_pilot_active"
-        : "organization_paid_activation_required",
     commercialState,
   };
 }
@@ -126,21 +121,35 @@ export async function resolveOrganizationPartnerLifecycle(
     .where(eq(organizations.id, organizationId))
     .limit(1);
 
-  const lifecycle = deriveOrganizationPartnerLifecycle({
+  if (account.organizationId !== organizationId) {
+    return {
+      state: "not_available" as const,
+      setupAvailable: false,
+      reason: "organization_scope_mismatch",
+      commercialState: null,
+    };
+  }
+
+  const requiresCommercialVerification =
+    Boolean(business) &&
+    !account.rewardfulAffiliateId &&
+    account.rewardfulState !== "setup_in_progress" &&
+    account.rewardfulState !== "reconciliation_required";
+
+  const commercialEligibility = requiresCommercialVerification
+    ? await checkOrganizationCommercialEligibility(
+        organizationId,
+        { now },
+      )
+    : undefined;
+
+  return deriveOrganizationPartnerLifecycle({
     rewardfulAffiliateId: account.rewardfulAffiliateId,
     rewardfulState: account.rewardfulState ?? "not_activated",
     business: business ?? null,
+    commercialEligibility,
     now,
   });
-  // Existing linked accounts/history remain intact. New onboarding/attachment
-  // requires current provider evidence, not merely a browser success return.
-  if (!account.rewardfulAffiliateId && lifecycle.setupAvailable
-    && organizationPaidContinuationEnabled()
-    && (!business || !await verifyOrganizationRewardfulPayment(business))) {
-    return { ...lifecycle, state: "not_available" as const, setupAvailable: false,
-      reason: "organization_paid_activation_required" };
-  }
-  return lifecycle;
 }
 
 export async function ensureOrganizationPartnerRevenueShell(

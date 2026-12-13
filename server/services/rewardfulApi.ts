@@ -1,23 +1,82 @@
 const REWARDFUL_API_BASE = "https://api.getrewardful.com/v1";
+export const REWARDFUL_REQUEST_TIMEOUT_MS = 15000;
 
-export async function getRewardfulCampaign(campaignId: string) {
-  const res = await fetch(`${REWARDFUL_API_BASE}/campaigns/${encodeURIComponent(campaignId)}`, {
-    headers: { Authorization: basicAuth() },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) throw new Error(`Rewardful campaign verification failed (${res.status}).`);
-  return res.json() as Promise<{
-    id: string;
-    name: string;
-    reward_type: string;
-    commission_percent: number;
-    max_commission_period_months: number | null;
-  }>;
+export type RewardfulApiErrorCode =
+  | "REWARDFUL_INVALID_IDENTIFIER"
+  | "REWARDFUL_NOT_FOUND"
+  | "REWARDFUL_AUTH_ERROR"
+  | "REWARDFUL_RATE_LIMITED"
+  | "REWARDFUL_PROVIDER_ERROR"
+  | "REWARDFUL_TIMEOUT"
+  | "REWARDFUL_NETWORK_ERROR";
+
+export class RewardfulApiError extends Error {
+  readonly code: RewardfulApiErrorCode;
+  readonly status: number | null;
+  readonly operation: string;
+
+  constructor(operation: string, code: RewardfulApiErrorCode, status: number | null = null) {
+    super(
+      status !== null
+        ? `Rewardful ${operation} failed (${code}, HTTP ${status}).`
+        : `Rewardful ${operation} failed (${code}).`,
+    );
+    this.name = "RewardfulApiError";
+    this.operation = operation;
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export class RewardfulAffiliateConflictError extends Error {
+  readonly code = "REWARDFUL_ACTIVATION_REJECTED";
+
+  constructor() {
+    super("Rewardful rejected activation. Verified reconciliation is required.");
+    this.name = "RewardfulAffiliateConflictError";
+  }
 }
 
 function basicAuth(): string {
   const secret = process.env.REWARDFUL_API_SECRET ?? "";
   return "Basic " + Buffer.from(`${secret}:`).toString("base64");
+}
+
+function assertSafeIdentifier(value: string, label: string): string {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed || trimmed.length > 256 || /[\r\n\0/\\]/.test(trimmed)) {
+    throw new RewardfulApiError(label, "REWARDFUL_INVALID_IDENTIFIER", 400);
+  }
+  return encodeURIComponent(trimmed);
+}
+
+function classifyHttpStatus(status: number): RewardfulApiErrorCode {
+  if (status === 404) return "REWARDFUL_NOT_FOUND";
+  if (status === 401 || status === 403) return "REWARDFUL_AUTH_ERROR";
+  if (status === 429) return "REWARDFUL_RATE_LIMITED";
+  return "REWARDFUL_PROVIDER_ERROR";
+}
+
+async function rewardfulFetch(
+  operation: string,
+  url: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  try {
+    return await fetch(url, {
+      ...init,
+      headers: {
+        Authorization: basicAuth(),
+        ...(init.headers ?? {}),
+      },
+      signal: AbortSignal.timeout(REWARDFUL_REQUEST_TIMEOUT_MS),
+    });
+  } catch (err: any) {
+    if (err?.name === "TimeoutError" || err?.name === "AbortError") {
+      throw new RewardfulApiError(operation, "REWARDFUL_TIMEOUT", null);
+    }
+    throw new RewardfulApiError(operation, "REWARDFUL_NETWORK_ERROR", null);
+  }
 }
 
 export interface RewardfulAffiliate {
@@ -30,40 +89,52 @@ export interface RewardfulAffiliate {
   campaign: { id: string; name: string };
 }
 
-export class RewardfulAffiliateConflictError extends Error {
-  readonly code = "REWARDFUL_AFFILIATE_EMAIL_EXISTS";
-
-  constructor() {
-    super("Rewardful already has an affiliate using this email.");
+export async function getRewardfulCampaign(campaignId: string) {
+  const encodedId = assertSafeIdentifier(campaignId, "getCampaign");
+  const res = await rewardfulFetch(
+    "getCampaign",
+    `${REWARDFUL_API_BASE}/campaigns/${encodedId}`,
+  );
+  if (!res.ok) {
+    throw new RewardfulApiError("getCampaign", classifyHttpStatus(res.status), res.status);
   }
+  return res.json() as Promise<{
+    id: string;
+    name: string;
+    reward_type: string;
+    commission_percent: number;
+    max_commission_period_months: number | null;
+  }>;
 }
 
-async function postRewardfulAffiliate(params: {
-  firstName: string;
-  lastName: string;
-  email: string;
-  campaignId: string;
-}): Promise<Response> {
+async function postRewardfulAffiliate(
+  operation: string,
+  params: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    campaignId: string;
+  },
+): Promise<Response> {
   const body = new URLSearchParams({
     first_name: params.firstName,
     last_name: params.lastName,
     email: params.email,
     campaign_id: params.campaignId,
   });
-  return fetch(`${REWARDFUL_API_BASE}/affiliates`, {
+  return rewardfulFetch(operation, `${REWARDFUL_API_BASE}/affiliates`, {
     method: "POST",
     headers: {
-      Authorization: basicAuth(),
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: body.toString(),
-    signal: AbortSignal.timeout(15000),
   });
 }
 
 /**
  * Creates a personal Rewardful affiliate.
  * NEVER automatically attaches an existing external account by email on 422.
+ * NEVER includes raw external response bodies in exceptions or logs.
  */
 export async function createRewardfulAffiliate(params: {
   firstName: string;
@@ -71,15 +142,14 @@ export async function createRewardfulAffiliate(params: {
   email: string;
   campaignId: string;
 }): Promise<RewardfulAffiliate> {
-  const res = await postRewardfulAffiliate(params);
+  const res = await postRewardfulAffiliate("createAffiliate", params);
 
   if (res.status === 422) {
     throw new RewardfulAffiliateConflictError();
   }
 
   if (!res.ok) {
-    const errBody = await res.text();
-    throw new Error(`[Rewardful] createAffiliate ${res.status}: ${errBody}`);
+    throw new RewardfulApiError("createAffiliate", classifyHttpStatus(res.status), res.status);
   }
 
   return res.json() as Promise<RewardfulAffiliate>;
@@ -95,30 +165,55 @@ export async function createOrganizationRewardfulAffiliate(params: {
   email: string;
   campaignId: string;
 }): Promise<RewardfulAffiliate> {
-  const res = await postRewardfulAffiliate(params);
+  const res = await postRewardfulAffiliate("createOrganizationAffiliate", params);
   if (res.status === 422) throw new RewardfulAffiliateConflictError();
   if (!res.ok) {
-    throw new Error(`[Rewardful] createOrganizationAffiliate ${res.status}`);
+    throw new RewardfulApiError(
+      "createOrganizationAffiliate",
+      classifyHttpStatus(res.status),
+      res.status,
+    );
   }
   return res.json() as Promise<RewardfulAffiliate>;
 }
 
 export async function getRewardfulAffiliateByEmail(email: string): Promise<RewardfulAffiliate | null> {
-  const res = await fetch(
+  const res = await rewardfulFetch(
+    "getAffiliateByEmail",
     `${REWARDFUL_API_BASE}/affiliates?email=${encodeURIComponent(email)}`,
-    { headers: { Authorization: basicAuth() } }
   );
+  if (res.status === 404) return null;
   if (!res.ok) return null;
   const data = await res.json() as { data?: RewardfulAffiliate[] };
   return data.data?.[0] ?? null;
 }
 
-export async function getRewardfulAffiliate(affiliateId: string): Promise<RewardfulAffiliate | null> {
-  const res = await fetch(`${REWARDFUL_API_BASE}/affiliates/${affiliateId}`, {
-    headers: { Authorization: basicAuth() },
-  });
-  if (!res.ok) return null;
+/**
+ * Strict lookup by exact Rewardful affiliate ID for authorized recovery.
+ * Distinguishes 404 (not found -> returns null) from auth, rate-limit,
+ * timeout, network, and 5xx provider errors (throws RewardfulApiError).
+ */
+export async function fetchRewardfulAffiliateStrict(
+  affiliateId: string,
+): Promise<RewardfulAffiliate | null> {
+  const encodedId = assertSafeIdentifier(affiliateId, "getAffiliate");
+  const res = await rewardfulFetch(
+    "getAffiliate",
+    `${REWARDFUL_API_BASE}/affiliates/${encodedId}`,
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new RewardfulApiError("getAffiliate", classifyHttpStatus(res.status), res.status);
+  }
   return res.json() as Promise<RewardfulAffiliate>;
+}
+
+export async function getRewardfulAffiliate(affiliateId: string): Promise<RewardfulAffiliate | null> {
+  try {
+    return await fetchRewardfulAffiliateStrict(affiliateId);
+  } catch {
+    return null;
+  }
 }
 
 export async function validateRewardfulReferralForAffiliate(
@@ -126,26 +221,37 @@ export async function validateRewardfulReferralForAffiliate(
   affiliateId: string,
 ): Promise<boolean> {
   if (!referralId || !affiliateId || !process.env.REWARDFUL_API_SECRET) return false;
-  const params = new URLSearchParams({
-    affiliate_id: affiliateId,
-    limit: "100",
-  });
-  const res = await fetch(`${REWARDFUL_API_BASE}/referrals?${params.toString()}`, {
-    headers: { Authorization: basicAuth() },
-  });
-  if (!res.ok) return false;
-  const payload = await res.json() as { data?: Array<{ id?: string }> };
-  return Boolean(payload.data?.some((referral) => referral.id === referralId));
+  try {
+    const params = new URLSearchParams({
+      affiliate_id: affiliateId,
+      limit: "100",
+    });
+    const res = await rewardfulFetch(
+      "validateReferral",
+      `${REWARDFUL_API_BASE}/referrals?${params.toString()}`,
+    );
+    if (!res.ok) return false;
+    const payload = await res.json() as { data?: Array<{ id?: string }> };
+    return Boolean(payload.data?.some((referral) => referral.id === referralId));
+  } catch {
+    return false;
+  }
 }
 
 export async function getRewardfulMagicLink(affiliateId: string): Promise<string | null> {
-  const res = await fetch(`${REWARDFUL_API_BASE}/affiliates/${affiliateId}/sso`, {
-    headers: { Authorization: basicAuth() },
-  });
-  if (!res.ok) return null;
-  // Rewardful returns { sso: { url, expires }, affiliate: { id, email } }
-  const data = await res.json() as { sso?: { url?: string }; url?: string };
-  return data.sso?.url ?? data.url ?? null;
+  try {
+    const encodedId = assertSafeIdentifier(affiliateId, "getMagicLink");
+    const res = await rewardfulFetch(
+      "getMagicLink",
+      `${REWARDFUL_API_BASE}/affiliates/${encodedId}/sso`,
+    );
+    if (!res.ok) return null;
+    // Rewardful returns { sso: { url, expires }, affiliate: { id, email } }
+    const data = await res.json() as { sso?: { url?: string }; url?: string };
+    return data.sso?.url ?? data.url ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export interface RewardfulAffiliateStatus {
@@ -155,29 +261,36 @@ export interface RewardfulAffiliateStatus {
   portalUrl: string;
 }
 
-export async function getRewardfulAffiliateStatus(affiliateId: string): Promise<RewardfulAffiliateStatus | null> {
-  const [affiliateRes, ssoRes] = await Promise.all([
-    fetch(`${REWARDFUL_API_BASE}/affiliates/${affiliateId}`, { headers: { Authorization: basicAuth() } }),
-    fetch(`${REWARDFUL_API_BASE}/affiliates/${affiliateId}/sso`, { headers: { Authorization: basicAuth() } }),
-  ]);
+export async function getRewardfulAffiliateStatus(
+  affiliateId: string,
+): Promise<RewardfulAffiliateStatus | null> {
+  try {
+    const encodedId = assertSafeIdentifier(affiliateId, "getAffiliateStatus");
+    const [affiliateRes, ssoRes] = await Promise.all([
+      rewardfulFetch("getAffiliateStatus", `${REWARDFUL_API_BASE}/affiliates/${encodedId}`),
+      rewardfulFetch("getAffiliateSso", `${REWARDFUL_API_BASE}/affiliates/${encodedId}/sso`),
+    ]);
 
-  if (!affiliateRes.ok) return null;
-  const affiliate = await affiliateRes.json() as {
-    state: string;
-    email_confirmed_at?: string | null;
-    signed_in_at?: string | null;
-  };
+    if (!affiliateRes.ok) return null;
+    const affiliate = await affiliateRes.json() as {
+      state: string;
+      email_confirmed_at?: string | null;
+      signed_in_at?: string | null;
+    };
 
-  let portalUrl = "";
-  if (ssoRes.ok) {
-    const ssoData = await ssoRes.json() as { sso?: { url?: string }; url?: string };
-    portalUrl = ssoData.sso?.url ?? ssoData.url ?? "";
+    let portalUrl = "";
+    if (ssoRes.ok) {
+      const ssoData = await ssoRes.json() as { sso?: { url?: string }; url?: string };
+      portalUrl = ssoData.sso?.url ?? ssoData.url ?? "";
+    }
+
+    return {
+      emailConfirmed: !!affiliate.email_confirmed_at,
+      signedIn: !!affiliate.signed_in_at,
+      state: affiliate.state,
+      portalUrl,
+    };
+  } catch {
+    return null;
   }
-
-  return {
-    emailConfirmed: !!affiliate.email_confirmed_at,
-    signedIn: !!affiliate.signed_in_at,
-    state: affiliate.state,
-    portalUrl,
-  };
 }

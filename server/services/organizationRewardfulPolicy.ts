@@ -71,9 +71,33 @@ export type OrganizationCommissionPolicyResult =
  * 50%/48m to unapproved orgs, and never silently substitute standard 30%/24m.
  */
 export function resolveOrganizationCommissionPolicy(
-  partner?: { partnerTier?: string | null } | null,
+  partner?: {
+    partnerTier?: string | null;
+    commissionRate?: number | null;
+    commissionMonths?: number | null;
+    referralCampaignName?: string | null;
+  } | null,
 ): OrganizationCommissionPolicyResult {
   if (organizationFoundingCampaignApproved(partner)) {
+    const conflictingTerms =
+      (partner?.commissionRate != null &&
+        partner.commissionRate !== FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate) ||
+      (partner?.commissionMonths != null &&
+        partner.commissionMonths !== FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths) ||
+      (partner?.referralCampaignName != null &&
+        partner.referralCampaignName !== FOUNDING_ORGANIZATION_CAMPAIGN.name);
+
+    if (conflictingTerms) {
+      return {
+        approved: false,
+        status: "pending_approval",
+        campaignId: null,
+        terms: null,
+        reason:
+          "Existing partner commission terms require founder review before activation.",
+      };
+    }
+
     return {
       approved: true,
       status: "approved_founding",
@@ -96,7 +120,7 @@ export function resolveOrganizationCommissionPolicy(
  * string when commission terms are still pending founder approval.
  */
 export function organizationRewardfulCampaignId(
-  partner?: { partnerTier?: string | null } | null,
+  partner?: Parameters<typeof resolveOrganizationCommissionPolicy>[0],
 ): string {
   const policy = resolveOrganizationCommissionPolicy(partner);
   return policy.approved ? policy.campaignId : "";
@@ -194,40 +218,112 @@ export function validateApprovedRewardfulCampaign(
   }
 }
 
-// Read-only verification immediately before creation. No Stripe mutations.
-// Commercial verification is NEVER weakened by rollout flags or environment.
+// Read-only verification of paid subscription evidence.
+// Authorized arrangements must be verified independently.
 export async function verifyOrganizationRewardfulPayment(
   business: OrganizationPaymentEvidence,
   stripeClient?: Pick<Stripe, "subscriptions" | "invoices">,
 ): Promise<boolean> {
-  if (hasAuthorizedOrganizationRewardfulException(business)) return true;
-  if (!hasRecordedOrganizationPaidActivation(business)) return false;
+  if (
+    business.status !== "active" ||
+    business.commercialAccessMode !== "paid" ||
+    !business.stripeCustomerId?.startsWith("cus_") ||
+    !business.stripeSubscriptionId?.startsWith("sub_") ||
+    !business.stripeLastEventCreatedAt
+  ) return false;
+
   const key = process.env.STRIPE_SECRET_KEY;
   if (!stripeClient && !key) return false;
-  const stripe = stripeClient ?? new Stripe(key!, { timeout: 15000, maxNetworkRetries: 0 });
-  const subscription = await stripe.subscriptions.retrieve(business.stripeSubscriptionId!);
-  const customerId = typeof subscription.customer === "string"
-    ? subscription.customer : subscription.customer.id;
-  if (subscription.status !== "active" || customerId !== business.stripeCustomerId
-    || (subscription.trial_end != null && subscription.trial_end * 1000 > Date.now())
-    || !subscription.latest_invoice) return false;
-  // Verify purchased product whenever items are present on the subscription
-  if (subscription.items?.data) {
-    if (subscription.items.data.length !== 1) return false;
-    if (
-      planFromSubscription(subscription)?.planLookupKey !== "clinical_business_monthly" ||
-      subscription.items.data[0]?.quantity !== 1
-    ) {
-      return false;
-    }
+
+  const stripe = stripeClient ?? new Stripe(key!, {
+    timeout: 15000,
+    maxNetworkRetries: 0,
+  });
+
+  const subscription = await stripe.subscriptions.retrieve(
+    business.stripeSubscriptionId,
+  );
+
+  const customerId =
+    typeof subscription.customer === "string"
+      ? subscription.customer
+      : subscription.customer?.id;
+
+  if (
+    subscription.id !== business.stripeSubscriptionId ||
+    subscription.status !== "active" ||
+    customerId !== business.stripeCustomerId ||
+    (subscription.trial_end != null &&
+      subscription.trial_end * 1000 > Date.now()) ||
+    !subscription.latest_invoice
+  ) return false;
+
+  const items = subscription.items?.data;
+
+  if (
+    !Array.isArray(items) ||
+    items.length !== 1 ||
+    subscription.items.has_more === true ||
+    planFromSubscription(subscription)?.planLookupKey !==
+      "clinical_business_monthly" ||
+    items[0]?.quantity !== 1
+  ) return false;
+
+  const invoice =
+    typeof subscription.latest_invoice === "string"
+      ? await stripe.invoices.retrieve(subscription.latest_invoice)
+      : subscription.latest_invoice;
+
+  const expectedInvoiceId =
+    typeof subscription.latest_invoice === "string"
+      ? subscription.latest_invoice
+      : subscription.latest_invoice.id;
+
+  if (!invoice?.id || invoice.id !== expectedInvoiceId) {
+    return false;
   }
-  const invoice = typeof subscription.latest_invoice === "string"
-    ? await stripe.invoices.retrieve(subscription.latest_invoice) : subscription.latest_invoice;
+
   const invoiceCustomerId =
-    typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
-  const rawInvoiceSub = (invoice as any).subscription;
-  const invoiceSubId = typeof rawInvoiceSub === "string" ? rawInvoiceSub : rawInvoiceSub?.id ?? null;
-  if (invoiceCustomerId && invoiceCustomerId !== business.stripeCustomerId) return false;
-  if (invoiceSubId && invoiceSubId !== subscription.id) return false;
-  return invoice.status === "paid" && invoice.amount_paid > 0;
+    typeof invoice.customer === "string"
+      ? invoice.customer
+      : invoice.customer?.id;
+
+  if (invoiceCustomerId !== business.stripeCustomerId) {
+    return false;
+  }
+
+  const modernSubscription =
+    invoice.parent?.type === "subscription_details"
+      ? invoice.parent.subscription_details?.subscription
+      : null;
+
+  const legacySubscription = (
+    invoice as Stripe.Invoice & {
+      subscription?: string | Stripe.Subscription | null;
+    }
+  ).subscription;
+
+  const modernId =
+    typeof modernSubscription === "string"
+      ? modernSubscription
+      : modernSubscription?.id;
+
+  const legacyId =
+    typeof legacySubscription === "string"
+      ? legacySubscription
+      : legacySubscription?.id;
+
+  if (
+    (invoice.parent &&
+      invoice.parent.type !== "subscription_details") ||
+    (modernId && modernId !== subscription.id) ||
+    (legacyId && legacyId !== subscription.id) ||
+    (!modernId && !legacyId)
+  ) return false;
+
+  return (
+    invoice.status === "paid" &&
+    Number.isFinite(invoice.amount_paid) &&
+    invoice.amount_paid > 0
+  );
 }

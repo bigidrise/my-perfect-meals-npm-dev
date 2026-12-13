@@ -120,8 +120,13 @@ function mockSelectQueue(rows: unknown[][]) {
   const queue = [...rows];
   mock(db.select).mockImplementation(() => {
     const chain: any = {};
-    for (const key of ["from", "innerJoin", "where"]) chain[key] = jest.fn(() => chain);
-    chain.limit = jest.fn(async () => queue.shift() ?? []);
+    for (const key of ["from", "innerJoin"]) chain[key] = jest.fn(() => chain);
+    chain.where = jest.fn(() => {
+      const next = queue.shift() ?? [];
+      const whereResult: any = Promise.resolve(next);
+      whereResult.limit = jest.fn(async () => next);
+      return whereResult;
+    });
     return chain;
   });
 }
@@ -291,6 +296,13 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
         [{ id: 55, userId: "u-pro", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
       ]);
       wireStandardTx();
+      mock(db.update).mockImplementation(() => ({
+        set: () => ({
+          where: () => ({
+            returning: async () => [{ id: 55, userId: "u-pro", organizationId: null, rewardfulState: "setup_in_progress" }],
+          }),
+        }),
+      }));
       mock(db.insert).mockImplementation(() => ({
         values: jest.fn().mockRejectedValue(new Error("DB write failed")),
       }));
@@ -433,6 +445,8 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
       organizationId: "org-1",
       status: "active",
       durationPolicy: "indefinite",
+      createdByUserId: "admin-1",
+      accessProvenance: "business_pilot",
       startsAt: new Date("2026-01-01"),
       expiresAt: null,
       revokedAt: null,
@@ -477,7 +491,7 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
   // ── 4. Credential Provenance, Referral Management & Attachment Security ────
 
   describe("4. Credential Provenance, Referral Management & Attachment Security", () => {
-    test("self-service business org cannot waive physician verification; only platform-governed enterprise org can", async () => {
+    test("organization-managed policy flags can NEVER waive physician credential verification", async () => {
       mock(loadOrgContext).mockImplementation(async (orgId: string) => ({
         organizationType: orgId === "org-enterprise" ? "enterprise" : "business",
         featureFlags: { requireProfessionalVerification: false },
@@ -485,7 +499,7 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
 
       mockSelectQueue([
         [{ id: "doc-1", isProCare: true, professionalRole: "physician" }],
-        [{ id: "st-1", ownerUserId: "doc-1", status: "active", verificationStatus: "pending" }],
+        [{ id: "st-1", ownerUserId: "doc-1", orgId: "org-self-service", status: "active", verificationStatus: "pending" }],
       ]);
       expect(await checkBusinessAffiliateEligibility("doc-1", "org-self-service")).toEqual({
         eligible: false,
@@ -494,10 +508,11 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
 
       mockSelectQueue([
         [{ id: "doc-1", isProCare: true, professionalRole: "physician" }],
-        [{ id: "st-1", ownerUserId: "doc-1", status: "active", verificationStatus: "pending" }],
+        [{ id: "st-1", ownerUserId: "doc-1", orgId: "org-enterprise", status: "active", verificationStatus: "pending" }],
       ]);
       expect(await checkBusinessAffiliateEligibility("doc-1", "org-enterprise")).toEqual({
-        eligible: true,
+        eligible: false,
+        reason: "license_not_verified",
       });
     });
 

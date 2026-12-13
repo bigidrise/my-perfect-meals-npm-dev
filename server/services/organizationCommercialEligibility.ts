@@ -5,7 +5,6 @@ import { businesses } from "../db/schema/business";
 import { organizations } from "../db/schema/organizations";
 import { businessPilotAuthorizations } from "../db/schema/businessPilotAuthorization";
 import {
-  hasRecordedOrganizationPaidActivation,
   verifyOrganizationRewardfulPayment,
   type OrganizationPaymentEvidence,
 } from "./organizationRewardfulPolicy";
@@ -15,6 +14,8 @@ export type AuthorizedArrangementEvidence = {
   organizationId: string | null;
   status: string;
   durationPolicy: string;
+  createdByUserId: string;
+  accessProvenance: string;
   startsAt: Date | null;
   expiresAt: Date | null;
   revokedAt: Date | null;
@@ -57,8 +58,13 @@ export function isValidAuthorizedCommercialArrangement(
   if (record.status !== "active") return false;
   if (record.revokedAt || record.endedAt || record.convertedAt) return false;
   if (record.durationPolicy !== "indefinite") return false;
-  if (record.startsAt && record.startsAt.getTime() > now.getTime()) return false;
-  if (record.expiresAt && record.expiresAt.getTime() <= now.getTime()) return false;
+  if (!record.id || !record.createdByUserId?.trim()) return false;
+  if (record.accessProvenance !== "business_pilot") return false;
+  if (!Number.isFinite(now.getTime())) return false;
+  if (!record.startsAt) return false;
+  if (!Number.isFinite(record.startsAt.getTime())) return false;
+  if (record.startsAt.getTime() > now.getTime()) return false;
+  if (record.expiresAt !== null) return false;
   return true;
 }
 
@@ -76,13 +82,13 @@ export function isValidAuthorizedCommercialArrangement(
 export async function checkOrganizationCommercialEligibility(
   organizationId: string,
   options?: {
+    /** @deprecated Compatibility only. Paid verification is always live. */
     verifyLiveStripe?: boolean;
     stripeClient?: Pick<Stripe, "subscriptions" | "invoices">;
     now?: Date;
   },
 ): Promise<OrganizationCommercialEligibilityResult> {
   const now = options?.now ?? new Date();
-  const verifyLiveStripe = options?.verifyLiveStripe ?? true;
 
   const [row] = await db
     .select({
@@ -120,6 +126,8 @@ export async function checkOrganizationCommercialEligibility(
         organizationId: businessPilotAuthorizations.organizationId,
         status: businessPilotAuthorizations.status,
         durationPolicy: businessPilotAuthorizations.durationPolicy,
+        createdByUserId: businessPilotAuthorizations.createdByUserId,
+        accessProvenance: businessPilotAuthorizations.accessProvenance,
         startsAt: businessPilotAuthorizations.startsAt,
         expiresAt: businessPilotAuthorizations.expiresAt,
         revokedAt: businessPilotAuthorizations.revokedAt,
@@ -132,8 +140,7 @@ export async function checkOrganizationCommercialEligibility(
           eq(businessPilotAuthorizations.organizationId, organizationId),
           eq(businessPilotAuthorizations.status, "active"),
         ),
-      )
-      .limit(5);
+      );
 
     const validAuth = authorizations.find((a) =>
       isValidAuthorizedCommercialArrangement(a, organizationId, now),
@@ -169,25 +176,18 @@ export async function checkOrganizationCommercialEligibility(
     };
   }
 
-  if (!hasRecordedOrganizationPaidActivation(business, now)) {
+  const liveVerified = await verifyOrganizationRewardfulPayment(
+    business,
+    options?.stripeClient,
+  );
+
+  if (!liveVerified) {
     return {
       eligible: false,
       basis: "ineligible",
       code: "ORGANIZATION_PAID_ACTIVATION_REQUIRED",
-      reason: "Recorded paid organization billing evidence is required.",
+      reason: "Live organization subscription and paid invoice could not be verified.",
     };
-  }
-
-  if (verifyLiveStripe) {
-    const liveVerified = await verifyOrganizationRewardfulPayment(business, options?.stripeClient);
-    if (!liveVerified) {
-      return {
-        eligible: false,
-        basis: "ineligible",
-        code: "ORGANIZATION_PAID_ACTIVATION_REQUIRED",
-        reason: "Live organization subscription and paid invoice could not be verified.",
-      };
-    }
   }
 
   return {
