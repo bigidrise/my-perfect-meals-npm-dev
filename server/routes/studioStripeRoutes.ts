@@ -12,7 +12,7 @@ import { studios, studioBilling } from "../db/schema/studio";
 import { stripeIdentityOwners } from "../db/schema/stripeBilling";
 import { serviceBillingSnapshots } from "../db/schema/serviceBillingSnapshots";
 import { claimStripeIdentityOwnership } from "../services/stripeIdentityOwnershipService";
-import { getTrustedStudioPlan } from "../services/studioStripePlanCatalog";
+import { getTrustedStudioPlan, isApprovedStudioPlanForType } from "../services/studioStripePlanCatalog";
 import { readServiceBillingStatus } from "../services/serviceBillingStatus";
 import { assertStripeBillingOwnership, getStripeKeyMode } from "../services/stripeRuntimePolicy";
 
@@ -198,7 +198,18 @@ router.post("/checkout", requireAuth, async (req, res) => {
     )).limit(1);
     if (!studio) return res.status(404).json({ error: "The requested Studio was not found for this account." });
 
-    const trustedPlan = getTrustedStudioPlan(studio.type);
+    const requestedPlanKey =
+      typeof req.body?.sku === "string" && req.body.sku.trim()
+        ? req.body.sku.trim()
+        : typeof req.body?.planLookupKey === "string" && req.body.planLookupKey.trim()
+          ? req.body.planLookupKey.trim()
+          : undefined;
+    if (requestedPlanKey && !isApprovedStudioPlanForType(requestedPlanKey, studio.type)) {
+      return res.status(400).json({
+        error: "The requested professional plan is not valid for this Studio type.",
+      });
+    }
+    const trustedPlan = getTrustedStudioPlan(studio.type, requestedPlanKey);
     if (!trustedPlan) {
       return res.status(503).json({ error: "A trusted professional Stripe price is not configured for this Studio type." });
     }
@@ -216,7 +227,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
         error: "Studio and Personal billing identities overlap. No checkout was started; contact support for review.",
       });
     }
-    if (billing.stripeSubscriptionId && billing.planCode !== trustedPlan.planLookupKey) {
+    if (billing.stripeSubscriptionId && !isApprovedStudioPlanForType(billing.planCode, studio.type)) {
       return res.status(409).json({
         error: "Your previous Studio plan needs review before reconnecting. No new checkout was started.",
       });

@@ -17,7 +17,11 @@ import { db } from "../db";
 import { businessMembers, businesses } from "../db/schema/business";
 import { studios, studioBilling } from "../db/schema/studio";
 import { eq, and, gt, inArray, isNull, ne, or } from "drizzle-orm";
-import { readServiceBillingStatus } from "./serviceBillingStatus";
+import { readServiceBillingStatus, readVerifiedServiceBillingStatus } from "./serviceBillingStatus";
+import {
+  getStudioClientCapacityForPlan,
+  isApprovedStudioPlanForType,
+} from "./studioStripePlanCatalog";
 import { getActivePilotProCareGrant, getPilotClientSponsorshipState } from "./pilotProcareAccess";
 import { getActivePilotFullAccess } from "./pilotProgramAccess";
 import { getActiveClinicTrialEntitlement, getActiveProfessionalTemporaryAccess } from "./clinicPilotEnrollmentService";
@@ -81,11 +85,17 @@ const STUDIO_ELIGIBLE_BUSINESS_ROLES = new Set([
 /**
  * Checks whether the user owns a single, unambiguous, verified paid Studio
  * subscription (`active` or `ending` through a verified paid cancellation period).
- * Expired, unverified, or ambiguous multi-Studio billing records return null.
+ * Resolves the ACTUAL verified purchased professional SKU from authoritative
+ * billing evidence (never substituting an entry-level default).
+ * Expired, unverified, wrong-Studio-type, or ambiguous multi-Studio records return null.
  */
 async function resolveVerifiedPaidStudioPersonalAccess(
   userId: string,
-): Promise<{ planLookupKey: string; billingState: "active" | "ending" } | null> {
+): Promise<{
+  planLookupKey: string;
+  billingState: "active" | "ending";
+  clientCapacity: number | null;
+} | null> {
   try {
     const ownedStudios = await db
       .select({ id: studios.id, type: studios.type })
@@ -114,18 +124,23 @@ async function resolveVerifiedPaidStudioPersonalAccess(
     if (!row.stripeCustomerId || !row.stripeSubscriptionId) return null;
 
     const studioType = studioTypeById.get(row.studioId);
-    const canonicalPlanKey =
-      studioType === "clinic" ? "mpm_physician_50" : "mpm_trainer_5";
-
-    const status = await readServiceBillingStatus({
+    const status = await readVerifiedServiceBillingStatus({
       serviceType: "professional",
       ownerUserId: userId,
       studioId: row.studioId,
       stripeCustomerId: row.stripeCustomerId,
       stripeSubscriptionId: row.stripeSubscriptionId,
     });
-    if (status.state === "active" || status.state === "ending") {
-      return { planLookupKey: canonicalPlanKey, billingState: status.state };
+    if (
+      (status.state === "active" || status.state === "ending") &&
+      status.trustedPlanKey &&
+      isApprovedStudioPlanForType(status.trustedPlanKey, studioType)
+    ) {
+      return {
+        planLookupKey: status.trustedPlanKey,
+        billingState: status.state,
+        clientCapacity: getStudioClientCapacityForPlan(status.trustedPlanKey),
+      };
     }
     return null;
   } catch {
@@ -244,15 +259,27 @@ export async function computeEffectiveAccess(
     }
 
     if (membership.plan === "clinical_business_monthly" && !isPaidFlatOrganizationOwner) {
+      // An independent verified paid Studio subscription must NOT lose its included
+      // full personal Clinical access simply because its owner also belongs to an Organization.
+      // Conversely, an expired/unverified Organization must NOT regain paid access via a
+      // stale `clinical_business_monthly` fallback on `user.planLookupKey`.
+      const verifiedPaidStudio = await resolveVerifiedPaidStudioPersonalAccess(user.id);
+      const nonStaleUserPlanKey =
+        user.planLookupKey === "clinical_business_monthly" ? null : user.planLookupKey;
       const effectiveLookupKey =
-        user.personalPlanLookupKey ?? user.planLookupKey ?? null;
+        user.personalPlanLookupKey ??
+        nonStaleUserPlanKey ??
+        verifiedPaidStudio?.planLookupKey ??
+        null;
       const trialEnd = user.trialEndsAt
         ? (user.trialEndsAt instanceof Date ? user.trialEndsAt : new Date(user.trialEndsAt))
         : null;
       const hasActiveTrial = !effectiveLookupKey && trialEnd != null && trialEnd > new Date();
-      const tier: PlanTier = (hasActiveTrial || pilotGrant || pilotFullAccess || temporaryClinicalAccess)
-        ? TRIAL_UNLOCKS_TIER
-        : getTierForLookupKey(effectiveLookupKey);
+      const tier: PlanTier = verifiedPaidStudio
+        ? "ultimate"
+        : (hasActiveTrial || pilotGrant || pilotFullAccess || temporaryClinicalAccess)
+          ? TRIAL_UNLOCKS_TIER
+          : getTierForLookupKey(effectiveLookupKey);
       return {
         temporaryClinicalAccess,
         businessPilotClinicalAccessEndsAt: founderClinical?.endsAt ?? null,

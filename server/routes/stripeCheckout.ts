@@ -33,7 +33,12 @@ import { randomUUID } from "node:crypto";
 import { getBusinessOfferCheckoutAttribution } from "../services/businessOfferLinkService";
 import { validateRewardfulReferralForAffiliate } from "../services/rewardfulApi";
 import { getExpiredOrganizationForReconnect } from "../services/organizationBillingLifecycleService";
-import { readServiceBillingStatus, resolveServiceBillingStatus } from "../services/serviceBillingStatus";
+import {
+  readServiceBillingStatus,
+  readVerifiedServiceBillingStatus,
+  resolveServiceBillingStatus,
+} from "../services/serviceBillingStatus";
+import { isApprovedStudioPlanForType } from "../services/studioStripePlanCatalog";
 import { prepareVerifiedSnapshotHook } from "../services/verifiedServiceBillingWriter";
 
 const PERSONAL_PLAN_KEY_SET = new Set([
@@ -766,19 +771,30 @@ export async function resolveAuthoritativeBillingSummaryForUser(userId: string) 
     if (!row.stripeCustomerId || !row.stripeSubscriptionId) {
       studioBillingState = "needs_review";
     } else {
-      const studioSnap = await readServiceBillingStatus({
+      const studioSnap = await readVerifiedServiceBillingStatus({
         serviceType: "professional",
         ownerUserId: user.id,
         studioId: row.studioId,
         stripeCustomerId: row.stripeCustomerId,
         stripeSubscriptionId: row.stripeSubscriptionId,
       });
-      studioBillingState = studioSnap.state;
-      studioPaidThrough = studioSnap.paidThrough;
-      if (studioBillingState === "active" || studioBillingState === "ending") {
-        const studioType = studioTypeById.get(row.studioId);
-        studioPurchasedPlanKey =
-          studioType === "clinic" ? "mpm_physician_50" : "mpm_trainer_5";
+      const studioType = studioTypeById.get(row.studioId);
+      if (
+        (studioSnap.state === "active" || studioSnap.state === "ending") &&
+        studioSnap.trustedPlanKey &&
+        isApprovedStudioPlanForType(studioSnap.trustedPlanKey, studioType)
+      ) {
+        studioBillingState = studioSnap.state;
+        studioPaidThrough = studioSnap.paidThrough;
+        studioPurchasedPlanKey = studioSnap.trustedPlanKey;
+      } else if (studioSnap.state === "active" || studioSnap.state === "ending") {
+        // Verified snapshot plan does not match this Studio type → fail closed to review.
+        studioBillingState = "needs_review";
+        studioPaidThrough = null;
+        studioPurchasedPlanKey = null;
+      } else {
+        studioBillingState = studioSnap.state;
+        studioPaidThrough = studioSnap.paidThrough;
       }
     }
   }
