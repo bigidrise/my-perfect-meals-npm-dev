@@ -4155,6 +4155,11 @@ Every ingredient MUST use a precise, measurable quantity. No vague units. No gue
 ${getMeasurementPromptBlock(descMeasurementSystem)}
 FORBIDDEN UNITS — NEVER use: "each", "piece", "pieces", "serving", "servings", "handful", "unit", "units", "medium", "large", "small" as a unit
 
+${buildIngredientSpecificationPromptBlock({
+  sourceType: "generated_recipe",
+  language: resolveRequestLanguagePreference(chefEnvelope.preferredLanguage) === "es" ? "es" : "en",
+})}
+
 FORMAT: Return as JSON object:
 {
   "name": "Creative meal name based on the description",
@@ -4886,6 +4891,13 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       );
 
       if (specificationFindings.length > 0) {
+        console.warn(
+          `⚠️ [CreateWithChef] Ingredient specification validation failed (attempt ${attemptCount}/${MAX_REGENERATION_ATTEMPTS}): ` +
+          specificationFindings
+            .slice(0, 6)
+            .map(finding => `${finding.code}:${finding.ingredientName}`)
+            .join(" | ")
+        );
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
           lastFixHint = specificationFindings
             .slice(0, 6)
