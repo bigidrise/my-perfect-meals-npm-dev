@@ -4175,7 +4175,13 @@ FORMAT: Return as JSON object:
   "substitutionNotes": ["1-sentence explanation per substitution made due to nutrition strategy, e.g. Rice was replaced with cauliflower rice to match your low-starch plan. Omit this field entirely if no substitutions were made."]
 }
 
-Create the recipe for: "${description}"${requestedMacroPrompt ? `\n\n${requestedMacroPrompt}` : ""}`;
+Create the recipe for: "${description}"${requestedMacroPrompt ? `\n\n${requestedMacroPrompt}` : ""}
+
+STRICT INGREDIENT MEASUREMENT UNITS (MANDATORY — recipes with unsupported units are rejected):
+- Every ingredient MUST have a positive numeric quantity (e.g. "0.5", "1", "4") and one of these EXACT supported units: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz.
+- Allowed culinary exceptions ONLY: "clove"/"cloves" for garlic; "sprig"/"sprigs" for fresh rosemary, thyme, oregano, sage, parsley, cilantro, dill, mint, basil, tarragon, or marjoram; "scoop"/"scoops" for protein powder; "whole" ONLY for bell peppers; "each" ONLY for fresh eggs with an explicit size in the name (e.g. "large eggs").
+- NEVER use "to taste", "pinch", "dash", "piece", "inch", "knob", "pod", "pods", "leaf", "leaves", "stick", "sticks", "slice", "slices", "small", "medium", "large", "handful", "serving", "unit", "each" (for non-eggs), or "whole" (for non-bell-peppers).
+- Convert whole/aromatic/produce items to measured mass or volume (e.g. ginger -> "1 tbsp grated fresh ginger", cucumber/onion/tomato -> "0.5 cup diced cucumber", green chili -> "1 tsp minced green chili", whole spices/leaves -> "0.5 tsp cardamom" or "1 tbsp chopped curry leaves", flatbread/roti -> "2 oz whole wheat roti").`;
 
     // Apply diet-specific guardrails — skip dietary rules when strictMode is ON
     // (guardrails inject balance/wholefood rules that add unwanted ingredients).
@@ -4402,16 +4408,32 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       
       const mealData = JSON.parse(content);
       // Validate original measurements before normalization can conceal defects.
-      if (
-        !validateGeneratedIngredientMeasurements(mealData?.ingredients) ||
-        !checkIngredientSanity([{ ingredients: mealData.ingredients }], requestedServings, description)
-      ) {
+      const measurementsValid = validateGeneratedIngredientMeasurements(mealData?.ingredients);
+      const sanityValid = measurementsValid
+        ? checkIngredientSanity([{ ingredients: mealData.ingredients }], requestedServings, description)
+        : false;
+      if (!measurementsValid || !sanityValid) {
+        const offendingRows = Array.isArray(mealData?.ingredients)
+          ? mealData.ingredients
+              .filter((row: any) => !validateGeneratedIngredientMeasurements([row]))
+              .slice(0, 6)
+              .map((row: any) => `${String(row?.quantity ?? row?.amount ?? "?")} ${String(row?.unit ?? "?")} ${String(row?.name ?? "?")}`)
+          : [];
+        console.warn(
+          `⚠️ [CreateWithChef] Ingredient validation failed (attempt ${attemptCount}/${MAX_REGENERATION_ATTEMPTS}): ` +
+          `measurementsValid=${measurementsValid}, sanityValid=${sanityValid}` +
+          (offendingRows.length > 0 ? `, offending=[${offendingRows.join(" | ")}]` : "")
+        );
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
           lastFixHint =
-            "INGREDIENT MEASUREMENT ERROR: Provide every ingredient with a name, " +
-            "an explicit positive numeric quantity and a supported measurement unit. " +
-            "Do not use vague portions or invent conversions. Preserve the requested dish " +
-            "and all active dietary and clinical protections.";
+            "INGREDIENT MEASUREMENT ERROR: Every ingredient MUST have a name, an explicit positive numeric quantity, " +
+            "and a supported unit ONLY from: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz " +
+            "(plus cloves for garlic, sprigs for listed fresh herbs, scoop for protein powder, whole ONLY for bell peppers, or sized large/medium/small eggs). " +
+            "NEVER use pinch, dash, to taste, piece, inch, pod, leaf, stick, slice, small, medium, large, handful, or each for non-eggs. " +
+            (offendingRows.length > 0
+              ? `Fix these exact ingredients: ${offendingRows.join("; ")}. `
+              : "") +
+            "Preserve the requested dish and all active dietary and clinical protections.";
           continue;
         }
         throw Object.assign(
