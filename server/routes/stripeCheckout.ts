@@ -35,7 +35,33 @@ import { validateRewardfulReferralForAffiliate } from "../services/rewardfulApi"
 import { getExpiredOrganizationForReconnect } from "../services/organizationBillingLifecycleService";
 import { readServiceBillingStatus, resolveServiceBillingStatus } from "../services/serviceBillingStatus";
 import { prepareVerifiedSnapshotHook } from "../services/verifiedServiceBillingWriter";
-import { isPersonalPlanKey } from "@shared/planFeatures";
+
+const PERSONAL_PLAN_KEY_SET = new Set([
+  "mpm_basic",
+  "mpm_basic_monthly",
+  "mpm_basic_plan_999",
+  "mpm_premium",
+  "mpm_premium_monthly",
+  "mpm_premium_beta_monthly",
+  "mpm_upgrade_monthly",
+  "mpm_upgrade_beta_monthly",
+  "mpm_premium_plan_1999",
+  "mpm_ultimate",
+  "mpm_ultimate_monthly",
+  "mpm_ultimate_plan_2999",
+  "mpm_guidance",
+  "mpm_family_base",
+  "mpm_family_base_monthly",
+  "mpm_family_premium",
+  "mpm_family_all_upgrade_monthly",
+  "mpm_family_all_premium_monthly",
+  "mpm_family_ultimate",
+  "mpm_family_all_ultimate_monthly",
+]);
+
+function isPersonalPlanKey(planKey: string | null | undefined): boolean {
+  return Boolean(planKey && PERSONAL_PLAN_KEY_SET.has(planKey));
+}
 import {
   businessPilotActivationEnabled, assertOrganizationChargeAllowed,
   validateOrganizationBillingConsent, BusinessPilotActivationError,
@@ -194,6 +220,19 @@ router.post("/checkout", requireAuth, async (req, res) => {
 
     if (billingSafeguardsEnabled() && isPersonalPlanKey(trustedPlan.planLookupKey)) {
       const authoritativeSummary = await resolveAuthoritativeBillingSummaryForUser(userId);
+      if (
+        authoritativeSummary &&
+        (authoritativeSummary.studio.billingState === "needs_review" ||
+          authoritativeSummary.organization.billingState === "needs_review")
+      ) {
+        return res.status(409).json({
+          code: "BILLING_IDENTITY_REVIEW_REQUIRED",
+          error:
+            "Your professional billing identity requires review before another personal subscription can be started.",
+          billingPath: "/settings",
+          canChangePlan: false,
+        });
+      }
       if (
         authoritativeSummary &&
         (authoritativeSummary.studio.includesFullPersonalAccess ||
@@ -577,16 +616,20 @@ for (const action of ["preview", "confirm", "cancel"] as const) {
           }
           if (syncResult.reason === "STALE_EVENT") {
             // Do not treat STALE_EVENT as success unless authoritative current DB state
-            // already reflects the target personal plan and active status.
+            // establishes the exact subscription identity, customer identity, target plan, and active status.
             const [currentRow] = await db
               .select({
                 personalPlanLookupKey: users.personalPlanLookupKey,
                 personalSubscriptionStatus: users.personalSubscriptionStatus,
+                stripeCustomerId: users.stripeCustomerId,
+                stripeSubscriptionId: users.stripeSubscriptionId,
               })
               .from(users)
               .where(eq(users.id, user.id))
               .limit(1);
             const verifiedCurrentState =
+              currentRow?.stripeCustomerId === user.customerId &&
+              currentRow?.stripeSubscriptionId === user.subscriptionId &&
               currentRow?.personalPlanLookupKey === targetPlanKey &&
               currentRow?.personalSubscriptionStatus === "active";
             return { updated: false, verifiedCurrentState, reason: "STALE_EVENT" };
@@ -630,10 +673,11 @@ export async function resolveAuthoritativeBillingSummaryForUser(userId: string) 
   if (!user) return null;
 
   const ownedStudios = await db
-    .select({ id: studios.id, status: studios.status })
+    .select({ id: studios.id, status: studios.status, type: studios.type })
     .from(studios)
     .where(eq(studios.ownerUserId, userId));
 
+  const studioTypeById = new Map(ownedStudios.map((s) => [s.id, s.type]));
   const ownedStudioIds = ownedStudios.map((s) => s.id);
   const studioBillingRows =
     ownedStudioIds.length > 0
@@ -642,7 +686,7 @@ export async function resolveAuthoritativeBillingSummaryForUser(userId: string) 
             studioId: studioBilling.studioId,
             stripeCustomerId: studioBilling.stripeCustomerId,
             stripeSubscriptionId: studioBilling.stripeSubscriptionId,
-            planLookupKey: studioBilling.planLookupKey,
+            planCode: studioBilling.planCode,
             status: studioBilling.status,
           })
           .from(studioBilling)
@@ -728,12 +772,13 @@ export async function resolveAuthoritativeBillingSummaryForUser(userId: string) 
         studioId: row.studioId,
         stripeCustomerId: row.stripeCustomerId,
         stripeSubscriptionId: row.stripeSubscriptionId,
-        trustedPlanKey: row.planLookupKey,
       });
       studioBillingState = studioSnap.state;
       studioPaidThrough = studioSnap.paidThrough;
       if (studioBillingState === "active" || studioBillingState === "ending") {
-        studioPurchasedPlanKey = row.planLookupKey ?? null;
+        const studioType = studioTypeById.get(row.studioId);
+        studioPurchasedPlanKey =
+          studioType === "clinic" ? "mpm_physician_50" : "mpm_trainer_5";
       }
     }
   }

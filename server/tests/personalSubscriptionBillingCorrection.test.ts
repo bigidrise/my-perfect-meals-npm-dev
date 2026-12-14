@@ -93,7 +93,14 @@ function makeInMemoryPool() {
   const queryImpl = async (sql: string, params: any[] = []) => {
     const normalized = sql.replace(/\s+/g, " ").trim();
 
-    if (normalized.startsWith("BEGIN") || normalized.startsWith("COMMIT") || normalized.startsWith("ROLLBACK") || normalized.startsWith("SELECT pg_advisory_xact_lock")) {
+    if (
+      normalized.startsWith("BEGIN") ||
+      normalized.startsWith("COMMIT") ||
+      normalized.startsWith("ROLLBACK") ||
+      normalized.startsWith("SELECT pg_advisory_xact_lock") ||
+      normalized.startsWith("SELECT pg_advisory_lock") ||
+      normalized.startsWith("SELECT pg_advisory_unlock")
+    ) {
       return { rows: [], rowCount: 0 };
     }
 

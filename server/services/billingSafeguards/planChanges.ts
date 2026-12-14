@@ -328,6 +328,7 @@ async function assertCurrentPeriodPaidForDowngrade(
     customerId: string;
     accountId: string;
     livemode: boolean;
+    currency: string;
     previousPriceId: string;
     periodStart: number;
     periodEnd: number;
@@ -363,6 +364,12 @@ async function assertCurrentPeriodPaidForDowngrade(
     if (inv.status !== "paid") continue;
     if (!inv.id || typeof inv.id !== "string") continue;
     if (typeof inv.livemode !== "boolean" || inv.livemode !== input.livemode) continue;
+    if (
+      typeof inv.currency !== "string" ||
+      inv.currency.toLowerCase() !== input.currency.toLowerCase()
+    ) {
+      continue;
+    }
     const invCustomer = invoiceCustomerId(inv);
     if (!invCustomer || invCustomer !== input.customerId) continue;
     const invSub = extractInvoiceSubscriptionId(inv);
@@ -371,6 +378,8 @@ async function assertCurrentPeriodPaidForDowngrade(
     const lines = await collectAllInvoiceLines(stripe, inv);
     if (lines.length === 0) continue;
 
+    // Sum ALL matching lines (both positive charges and negative credits on mixed invoices)
+    // for this subscription item and overlapping current billing period.
     let matchingLineNetTotal = 0;
     for (const line of lines) {
       const lineSubItem = line.parent?.subscription_item_details?.subscription_item;
@@ -384,10 +393,7 @@ async function assertCurrentPeriodPaidForDowngrade(
       if (typeof pStart !== "number" || typeof pEnd !== "number") continue;
       if (!(pEnd > input.periodStart && pStart < input.periodEnd)) continue;
 
-      const net = lineNetAmountWithDiscountsAndTax(line);
-      if (net > 0) {
-        matchingLineNetTotal += net;
-      }
+      matchingLineNetTotal += lineNetAmountWithDiscountsAndTax(line);
     }
 
     if (matchingLineNetTotal <= 0) continue;
@@ -684,10 +690,6 @@ export async function verifyWebhookPersonalPlanChangeOperation(params: {
   if (!opId) {
     return { allowed: true };
   }
-  // Regular subscription renewal cycle invoices are ordinary renewals, not plan-change upgrades.
-  if (invoice && invoice.billing_reason === "subscription_cycle") {
-    return { allowed: true };
-  }
   const { rows } = await pool.query(
     `SELECT operation_id, state, target_price_id, quote, livemode
      FROM billing_plan_change_operations
@@ -698,14 +700,27 @@ export async function verifyWebhookPersonalPlanChangeOperation(params: {
   if (!op) {
     return { allowed: false, reason: "PLAN_CHANGE_OPERATION_UNKNOWN" };
   }
+  const currentPriceId = subscription.items.data[0]?.price?.id;
+  // Never allow a renewal invoice or previously applied marker to bypass an unresolved
+  // or review-required plan change operation.
+  if (op.state === "review_required") {
+    return { allowed: false, reason: "PLAN_CHANGE_REVIEW_REQUIRED" };
+  }
+  if (op.state === "applied") {
+    if (currentPriceId !== op.target_price_id) {
+      return { allowed: false, reason: "PLAN_CHANGE_PRICE_MISMATCH" };
+    }
+    return { allowed: true };
+  }
   const quote = op.quote as PersonalPlanChangeQuote;
   if (quote.changeType !== "upgrade") {
+    if (currentPriceId !== op.target_price_id) {
+      return { allowed: false, reason: "DOWNGRADE_PRICE_MISMATCH" };
+    }
     return { allowed: true };
   }
-  // If already applied & verified synchronously, ordinary subsequent events are allowed.
-  if (op.state === "applied") {
-    return { allowed: true };
-  }
+  // Unresolved upgrade operation: even a subscription_cycle invoice must NOT bypass
+  // strict operation-specific upgrade payment verification.
   try {
     await verifyUpgradeInvoiceEvidence({
       stripe,
@@ -840,6 +855,7 @@ export async function previewPersonalPlanChange(
       customerId: input.customerId,
       accountId: authority.accountId,
       livemode: authority.livemode,
+      currency: price.currency,
       previousPriceId: priorPrice.id,
       periodStart,
       periodEnd,
@@ -870,6 +886,7 @@ export async function previewPersonalPlanChange(
       customerId: input.customerId,
       accountId: authority.accountId,
       livemode: authority.livemode,
+      currency: price.currency,
       previousPriceId: priorPrice.id,
       periodStart,
       periodEnd,
@@ -908,12 +925,11 @@ export async function previewPersonalPlanChange(
   };
 
   const key = subjectKey({ kind: "personal", ownerUserId: input.ownerUserId });
+  const lockKey = `mpm-plan-change:${authority.accountId}:${authority.livemode}:${key}`;
   const client = await input.pool.connect();
   try {
+    await client.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [lockKey]);
     await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-      `mpm-plan-change:${authority.accountId}:${authority.livemode}:${key}`,
-    ]);
     await client.query(
       `UPDATE billing_plan_change_operations SET state='expired'
        WHERE subject_key=$1 AND account_id=$2 AND livemode=$3 AND state='pending' AND expires_at<now()`,
@@ -956,6 +972,11 @@ export async function previewPersonalPlanChange(
     await client.query("ROLLBACK");
     throw error;
   } finally {
+    try {
+      await client.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [lockKey]);
+    } catch {
+      // Session lock is released automatically if the connection drops.
+    }
     client.release();
   }
 }
@@ -976,18 +997,16 @@ export async function confirmPersonalPlanChange(
   }
   const authority = await providerAuthority(input.stripe);
   const key = subjectKey({ kind: "personal", ownerUserId: input.ownerUserId });
+  const lockKey = `mpm-plan-change:${authority.accountId}:${authority.livemode}:${key}`;
 
-  // Hold the shared personal billing advisory lock across the entire critical section
-  // (state check, quote revalidation, Stripe mutation, invoice verification, entitlement sync,
-  // and durable state transition) so confirmation, preview, cancellation, and recovery
-  // cannot perform conflicting mutations.
+  // Hold a session-scoped advisory lock continuously across durable intent commit,
+  // Stripe mutation, invoice verification, entitlement synchronization, and final state commit.
+  // Because `state='applying'` is committed BEFORE calling Stripe while the lock remains held,
+  // an unexpected provider error or process crash never rolls back recoverable intent and
+  // never introduces an unlocked interval.
   const lockClient = await input.pool.connect();
-  let committed = false;
   try {
-    await lockClient.query("BEGIN");
-    await lockClient.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-      `mpm-plan-change:${authority.accountId}:${authority.livemode}:${key}`,
-    ]);
+    await lockClient.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [lockKey]);
 
     const { rows } = await lockClient.query(
       `SELECT * FROM billing_plan_change_operations WHERE operation_id=$1 AND owner_user_id=$2
@@ -1010,8 +1029,6 @@ export async function confirmPersonalPlanChange(
     }
     const quote = op.quote as PersonalPlanChangeQuote;
     if (op.state === "applied") {
-      await lockClient.query("COMMIT");
-      committed = true;
       return {
         applied: true,
         alreadyApplied: true,
@@ -1087,6 +1104,7 @@ export async function confirmPersonalPlanChange(
         customerId: input.customerId,
         accountId: authority.accountId,
         livemode: authority.livemode,
+        currency: quote.currency,
         previousPriceId: op.previous_price_id,
         periodStart: before.current_period_start ?? quote.periodStart ?? 0,
         periodEnd: before.current_period_end,
@@ -1116,12 +1134,12 @@ export async function confirmPersonalPlanChange(
         freshAmounts.amountDueNow !== quote.amountDueNow ||
         freshAmounts.creditToNextInvoice !== quote.creditToNextInvoice
       ) {
+        await lockClient.query("BEGIN");
         await lockClient.query(
           "UPDATE billing_plan_change_operations SET state='expired' WHERE operation_id=$1 AND state='pending'",
           [op.operation_id],
         );
         await lockClient.query("COMMIT");
-        committed = true;
         throw new BillingSafetyError(
           "BILLING_QUOTE_CHANGED",
           "The prorated amount changed since your preview. Review a fresh preview before confirming.",
@@ -1130,20 +1148,22 @@ export async function confirmPersonalPlanChange(
       }
     }
 
+    // Step A: Durably commit `state='applying'` BEFORE external Stripe mutation while
+    // keeping `pg_advisory_lock` continuously held.
+    await lockClient.query("BEGIN");
     const claimed = await lockClient.query(
       `UPDATE billing_plan_change_operations SET state='applying'
        WHERE operation_id=$1 AND ((state='pending' AND expires_at>now()) OR state='applying')
        AND created_at>now()-interval '23 hours' RETURNING operation_id`,
       [op.operation_id],
     );
+    await lockClient.query("COMMIT");
     if (claimed.rowCount !== 1) {
       const latest = await lockClient.query(
         "SELECT state FROM billing_plan_change_operations WHERE operation_id=$1",
         [op.operation_id],
       );
       if (latest.rows[0]?.state === "applied") {
-        await lockClient.query("COMMIT");
-        committed = true;
         return {
           applied: true,
           alreadyApplied: true,
@@ -1163,6 +1183,8 @@ export async function confirmPersonalPlanChange(
       throw new BillingSafetyError("BILLING_PLAN_CHANGE_EXPIRED", "Review a fresh plan-change preview.");
     }
 
+    // Step B: Execute external Stripe mutation (idempotent; skipped on recovery when
+    // Stripe already transitioned the subscription under this operation ID).
     if (currentPrice !== op.target_price_id) {
       try {
         await input.stripe.subscriptions.update(
@@ -1193,28 +1215,30 @@ export async function confirmPersonalPlanChange(
               !intact.pending_update &&
               intactPrice === op.previous_price_id
             ) {
+              await lockClient.query("BEGIN");
               await lockClient.query(
                 "UPDATE billing_plan_change_operations SET state='expired' WHERE operation_id=$1 AND state='applying'",
                 [op.operation_id],
               );
               await lockClient.query("COMMIT");
-              committed = true;
               throw classifiedPaymentError;
             }
           } catch (verifyErr) {
             if (verifyErr === classifiedPaymentError) throw verifyErr;
           }
+          await lockClient.query("BEGIN");
           await lockClient.query(
             "UPDATE billing_plan_change_operations SET state='review_required' WHERE operation_id=$1 AND state='applying'",
             [op.operation_id],
           );
           await lockClient.query("COMMIT");
-          committed = true;
           throw new BillingSafetyError(
             "BILLING_PLAN_CHANGE_UNVERIFIED",
             "The plan change needs provider verification. Do not check out again.",
           );
         }
+        // Unexpected network/timeout/provider error: `state='applying'` is ALREADY durably
+        // committed, so recovery can safely re-enter with the same operationId and idempotencyKey.
         throw providerErr;
       }
     }
@@ -1232,12 +1256,12 @@ export async function confirmPersonalPlanChange(
       after.livemode !== authority.livemode ||
       (typeof after.customer === "string" ? after.customer : after.customer.id) !== input.customerId
     ) {
+      await lockClient.query("BEGIN");
       await lockClient.query(
         "UPDATE billing_plan_change_operations SET state='review_required' WHERE operation_id=$1 AND state='applying'",
         [op.operation_id],
       );
       await lockClient.query("COMMIT");
-      committed = true;
       throw new BillingSafetyError(
         "BILLING_PLAN_CHANGE_UNVERIFIED",
         "The plan change needs provider verification. Do not check out again.",
@@ -1256,21 +1280,20 @@ export async function confirmPersonalPlanChange(
           targetPriceId: op.target_price_id,
         });
       } catch (verifyErr) {
+        await lockClient.query("BEGIN");
         await lockClient.query(
           "UPDATE billing_plan_change_operations SET state='review_required' WHERE operation_id=$1 AND state='applying'",
           [op.operation_id],
         );
         await lockClient.query("COMMIT");
-        committed = true;
         throw verifyErr;
       }
     }
 
     const verifiedAt = new Date();
 
-    // Never mark an operation 'applied' before required entitlement synchronization is verified.
-    // If synchronization fails, commit 'applying' state so recovery can retry safely without
-    // charging Stripe again.
+    // Step C: Synchronize entitlements BEFORE committing `state='applied'`.
+    // If sync fails, `state='applying'` remains durably committed for safe recovery.
     if (input.syncEntitlements) {
       let syncResult: { updated: boolean; verifiedCurrentState?: boolean; reason?: string };
       try {
@@ -1281,8 +1304,6 @@ export async function confirmPersonalPlanChange(
           verifiedAt,
         });
       } catch {
-        await lockClient.query("COMMIT");
-        committed = true;
         throw new BillingSafetyError(
           "BILLING_ENTITLEMENT_SYNC_PENDING",
           "Your plan change was verified with Stripe, but membership synchronization needs retry. Do not pay again.",
@@ -1294,8 +1315,6 @@ export async function confirmPersonalPlanChange(
         syncResult.updated === true ||
         (syncResult.reason === "STALE_EVENT" && syncResult.verifiedCurrentState === true);
       if (!syncVerified) {
-        await lockClient.query("COMMIT");
-        committed = true;
         throw new BillingSafetyError(
           "BILLING_ENTITLEMENT_SYNC_PENDING",
           "Your plan change was recorded, but membership access synchronization needs verification. Do not pay again.",
@@ -1304,12 +1323,12 @@ export async function confirmPersonalPlanChange(
       }
     }
 
+    await lockClient.query("BEGIN");
     await lockClient.query(
       "UPDATE billing_plan_change_operations SET state='applied' WHERE operation_id=$1",
       [op.operation_id],
     );
     await lockClient.query("COMMIT");
-    committed = true;
 
     return {
       applied: true,
@@ -1326,20 +1345,19 @@ export async function confirmPersonalPlanChange(
       currency: quote.currency,
       nextRenewalAt: quote.nextRenewalAt,
     };
-  } catch (err) {
-    if (!committed) {
-      await lockClient.query("ROLLBACK");
-    }
-    throw err;
   } finally {
+    try {
+      await lockClient.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [lockKey]);
+    } catch {
+      // Session lock is released automatically if the connection drops.
+    }
     lockClient.release();
   }
 }
 
 /**
  * Cancels a verified Personal/Family subscription at period end (`cancel_at_period_end: true`).
- * Holds the shared personal billing advisory lock across the entire critical section
- * (checking active operations, mutating Stripe, verifying the result, and expiring stale previews)
+ * Holds the shared session-scoped advisory lock across the entire critical section
  * so cancellation cannot race with preview, confirmation, or recovery.
  */
 export async function cancelPersonalSubscriptionAtPeriodEnd(
@@ -1354,18 +1372,19 @@ export async function cancelPersonalSubscriptionAtPeriodEnd(
   }
   const authority = await providerAuthority(input.stripe);
   const key = subjectKey({ kind: "personal", ownerUserId: input.ownerUserId });
+  const lockKey = `mpm-plan-change:${authority.accountId}:${authority.livemode}:${key}`;
 
   const lockClient = await input.pool.connect();
   try {
+    await lockClient.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [lockKey]);
     await lockClient.query("BEGIN");
-    await lockClient.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-      `mpm-plan-change:${authority.accountId}:${authority.livemode}:${key}`,
-    ]);
     await lockClient.query(
       `UPDATE billing_plan_change_operations SET state='expired'
        WHERE subject_key=$1 AND account_id=$2 AND livemode=$3 AND state='pending' AND expires_at<now()`,
       [key, authority.accountId, authority.livemode],
     );
+    await lockClient.query("COMMIT");
+
     const { rows: activeOps } = await lockClient.query(
       `SELECT operation_id, state FROM billing_plan_change_operations
        WHERE subject_key=$1 AND account_id=$2 AND livemode=$3
@@ -1384,7 +1403,6 @@ export async function cancelPersonalSubscriptionAtPeriodEnd(
     const item = sub.items.data[0];
 
     if (sub.cancel_at_period_end) {
-      await lockClient.query("COMMIT");
       return {
         canceledAtPeriodEnd: true,
         alreadyScheduled: true,
@@ -1426,6 +1444,7 @@ export async function cancelPersonalSubscriptionAtPeriodEnd(
     }
 
     // Expire any stale pending plan-change previews while still holding the lock.
+    await lockClient.query("BEGIN");
     await lockClient.query(
       `UPDATE billing_plan_change_operations SET state='expired'
        WHERE subject_key=$1 AND account_id=$2 AND livemode=$3 AND state='pending'`,
@@ -1440,10 +1459,12 @@ export async function cancelPersonalSubscriptionAtPeriodEnd(
       subscriptionId: sub.id,
       accessThroughAt: afterItem.current_period_end,
     };
-  } catch (err) {
-    await lockClient.query("ROLLBACK");
-    throw err;
   } finally {
+    try {
+      await lockClient.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [lockKey]);
+    } catch {
+      // Session lock is released automatically if the connection drops.
+    }
     lockClient.release();
   }
 }
