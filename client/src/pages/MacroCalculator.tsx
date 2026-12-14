@@ -3027,10 +3027,28 @@ function AccountMacroCounter() {
                                   ].filter(Boolean).join(", ")}.{" "}
                                 </>
                               )}{t("Add your treatment details and relevant lab values in Biometrics so My Perfect Meals can evaluate this context more completely and provide more informed, clinically aware personalization.")}</p>
-                            <a
-                              href="/my-biometrics"
-                              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold"
-                            >{t("Add Medication & Lab Details")}</a>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (clinicalContextResponse && user?.id && !user.id.startsWith("guest-")) {
+                                  try {
+                                    await apiRequest(apiUrl("/api/prescription/clinical-context"), {
+                                      method: "PATCH",
+                                      body: JSON.stringify({
+                                        clinicalContextResponse,
+                                        selectedClinicalCategories:
+                                          clinicalContextResponse === "yes" ? clinicalContextCategories : [],
+                                      }),
+                                      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+                                    });
+                                  } catch {
+                                    // non-blocking save before navigating to Biometrics
+                                  }
+                                }
+                                setLocation("/my-biometrics?section=labs&from=macro-calculator");
+                              }}
+                              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold active:scale-[0.99]"
+                            >{t("Add Medication & Lab Details")}</button>
                           </div>
                         )}
                       </div>

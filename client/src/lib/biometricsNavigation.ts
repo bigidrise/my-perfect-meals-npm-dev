@@ -1,4 +1,4 @@
-export type BiometricsSection = "macros" | "weight" | "body";
+export type BiometricsSection = "macros" | "weight" | "body" | "labs";
 
 export type BiometricsFrom =
   | "weekly-meal-board"
@@ -27,6 +27,7 @@ export const SECTION_IDS: Record<BiometricsSection, string> = {
   macros: "biometrics-macros-section",
   weight: "biometrics-weight-section",
   body:   "biometrics-weight-section",
+  labs:   "biometrics-labs-section",
 };
 
 export function buildBiometricsUrl(params: {
@@ -56,7 +57,7 @@ export function parseBiometricsParams(search: string): {
   const highlightRaw = params.get("highlight");
   const draftRaw     = params.get("draft");
 
-  const validSections: BiometricsSection[] = ["macros", "weight", "body"];
+  const validSections: BiometricsSection[] = ["macros", "weight", "body", "labs"];
   const validFroms = Object.keys(BIOMETRICS_SOURCES) as BiometricsFrom[];
 
   return {

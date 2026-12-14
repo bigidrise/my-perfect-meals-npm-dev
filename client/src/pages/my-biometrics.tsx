@@ -2770,6 +2770,8 @@ function AccountMyBiometrics() {
           </CardContent>
         </Card>
 
+        {/* CLINICAL LABS & MEDICATIONS — scroll target for section=labs */}
+        <div id="biometrics-labs-section" className="space-y-6 scroll-mt-24">
         {/* CLINICAL LABS - visible to all, locked for non-Clinical users (trial excluded) */}
         {user && user.id && (
           canAccessClinicalLabs(user) ? (
@@ -2819,6 +2821,7 @@ function AccountMyBiometrics() {
             </CardContent>
           </Card>
         )}
+        </div>
 
         {/* Version tag for deployment tracking */}
         <div className="text-[10px] text-white/40 text-center mt-4 mb-2">
