@@ -322,8 +322,9 @@ export async function startDevTestJourney(params: {
       lastName = "Creator";
       planLookupKey = "mpm_premium";
     } else {
-      planLookupKey = "mpm_basic";
-      billingState = "trialing";
+      // Approved Free-only standard consumer policy: no unauthorized 7-day trial
+      planLookupKey = "mpm_free";
+      billingState = "free";
     }
   } else {
     // start_activated
@@ -400,17 +401,6 @@ export async function startDevTestJourney(params: {
       const biz = await ensureDisposableOrganization(primaryUser, `Dev Test Organization ${journeyId.toUpperCase()}`);
       journey.organizationId = biz.id;
     }
-  }
-
-  // Trigger a realistic welcome/trial email into the Dev Test Inbox if trialing
-  if (billingState === "trialing" && primaryUser.trialEndsAt) {
-    void sendTrialStartEmail({
-      to: primaryUser.email,
-      userName: firstName,
-      trialSource: "signup_trial",
-      durationDays: 7,
-      trialEndsAt: primaryUser.trialEndsAt,
-    }).catch(() => {});
   }
 
   journeys.set(journeyId, journey);

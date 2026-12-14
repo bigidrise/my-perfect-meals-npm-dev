@@ -260,5 +260,22 @@ describe("Development Test Harness — Security, Isolation, Email Inbox & Simula
         expect(LOOKUP_KEY_TO_TIER[option.lookupKey]).toBeDefined();
       }
     });
+
+    test("simulated consumer start_at_academy starting state uses Free membership, never an unauthorized 7-day trial", () => {
+      const fs = require("fs") as typeof import("fs");
+      const path = require("path") as typeof import("path");
+      const serviceSource = fs.readFileSync(
+        path.resolve(__dirname, "../services/devTestJourneyService.ts"),
+        "utf-8",
+      );
+      const academyStart = serviceSource.indexOf('if (params.startingPoint === "start_at_academy")');
+      const activatedStart = serviceSource.indexOf("// start_activated", academyStart);
+      expect(academyStart).toBeGreaterThan(0);
+      expect(activatedStart).toBeGreaterThan(academyStart);
+      const academyBlock = serviceSource.slice(academyStart, activatedStart);
+      expect(academyBlock).not.toContain('billingState = "trialing"');
+      expect(academyBlock).toContain('planLookupKey = "mpm_free"');
+      expect(academyBlock).toContain('billingState = "free"');
+    });
   });
 });

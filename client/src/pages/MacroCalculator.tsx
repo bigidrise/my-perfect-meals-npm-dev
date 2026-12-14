@@ -908,7 +908,7 @@ function AccountMacroCounter() {
     );
     if (hasExistingSettings) return "done";
     try {
-      const persisted = sessionStorage.getItem("macro_guided_step");
+      const persisted = sessionStorage.getItem(calculatorStorageKeys.step);
       if (persisted) {
         const stepOrder: GuidedStep[] = ["entry","goal","commitmentLevel","bodyType","units","sex","age","height","weight","waist","activity","syncWeight","metabolic","results","nutritionStrategy","starch","clinicalContext","bodyComposition","save","done"];
         if (stepOrder.includes(persisted as GuidedStep)) return persisted as GuidedStep;
@@ -1236,9 +1236,18 @@ function AccountMacroCounter() {
   //   return () => clearTimeout(timer);
   // }, []);
 
-  // Nutrition Profile state
-  // Save calculator settings to localStorage whenever they change
+  // Track which account owns the currently loaded draft so switching personas
+  // or mounting before auth hydration can never leak one account's draft into
+  // another account's localStorage key.
+  const draftOwnerAccountIdRef = useRef<string | null>(calculatorDraftAccountId);
+
+  // Save calculator settings to account-scoped localStorage whenever they change
   useEffect(() => {
+    // If the active account changed while mounted, do NOT overwrite the new
+    // account's draft with the previous account's in-memory React state.
+    if (draftOwnerAccountIdRef.current !== calculatorDraftAccountId) {
+      return;
+    }
     try {
       const settings = {
         goal,
@@ -1270,6 +1279,8 @@ function AccountMacroCounter() {
       console.error("Failed to save macro settings:", error);
     }
   }, [
+    calculatorDraftAccountId,
+    calculatorStorageKeys.settings,
     goal,
     bodyType,
     userType,
@@ -3285,14 +3296,14 @@ function AccountMacroCounter() {
                           const assignedBuilder = getAssignedBuilderFromStorage();
                           if (!setupGuideEnabled) {
                             advanceGuided("done");
-                            try { sessionStorage.removeItem("macro_guided_step"); } catch {}
+                            try { sessionStorage.removeItem(calculatorStorageKeys.step); } catch {}
                           }
                           await performMacroAndBiometricsSave(buildMacroTargetsFromResults(), {
                             successTitle: "Macros & Stats Saved",
                             onComplete: () => {
                               if (setupGuideEnabled) {
                                 advanceGuided("done");
-                                try { sessionStorage.removeItem("macro_guided_step"); } catch {}
+                                try { sessionStorage.removeItem(calculatorStorageKeys.step); } catch {}
                               }
                               if (hasActivePaidSubscription(user)) {
                                 setLocation(assignedBuilder.path);
