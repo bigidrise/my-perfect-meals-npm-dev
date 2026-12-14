@@ -4611,6 +4611,22 @@
     "restoring": "Restoring image…"
   },
   "referralTools": {
+    "loadFailed": "Could not load your affiliate profile. Please refresh and try again.",
+    "unavailable": "Referral tools unavailable",
+    "activationRequired": "Complete your affiliate enrollment and activation to access referral tools.",
+    "noTools": "Your referral credentials are not available yet.",
+    "promoCode": "Promo Code",
+    "referralLink": "Referral Link",
+    "qrCode": "QR Code",
+    "copyCode": "Copy Code",
+    "copyLink": "Copy Link",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "customerDiscount": "Gives customers {{discount}}% off",
+    "downloadPng": "Download PNG",
+    "downloadSvg": "Download SVG",
+    "qrAlt": "Referral QR Code",
+    "downloading": "Downloading QR code as {{format}}…",
     "downloadFailed": "Could not download the QR code. Please try again."
   },
   "allergyConflict": {
@@ -4953,6 +4969,12 @@
     "backToBusiness": "Business Dashboard"
   },
   "affiliateErrors": {
+    "AUTH_REQUIRED": "Please sign in to access your affiliate tools.",
+    "NO_AUTHORIZED_WORKSPACE": "Select an authorized business workspace.",
+    "ORGANIZATION_MANAGER_REQUIRED": "Only an organization owner or administrator can manage these referral tools.",
+    "AFFILIATE_ACCOUNT_NOT_FOUND": "Complete your affiliate enrollment to access referral tools.",
+    "WORKSPACE_SELECTION_REQUIRED": "Select the business workspace you want to manage.",
+    "INVALID_WORKSPACE_SELECTION": "You do not have access to the selected business workspace.",
     "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED": "An active paid Pro or Clinical subscription is required for personal affiliate participation.",
     "FAMILY_PLAN_POLICY_PENDING": "Family plan affiliate eligibility is pending review. An individual paid Pro or Clinical subscription is required.",
     "INTERNAL_EXCEPTION_NOT_ESTABLISHED": "This account type does not automatically qualify for commercial affiliate activation.",

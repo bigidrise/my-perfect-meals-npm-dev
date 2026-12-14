@@ -1,11 +1,13 @@
 import { Request, Response, NextFunction } from "express";
+import { isDevTestHarnessEnabled } from "../services/devTestGuard";
 
 /**
- * Returns true if the Resend email service is configured.
+ * Returns true if the Resend email service is configured (or the Development
+ * email capture inbox is active in local Development).
  * Use this for programmatic checks inside route handlers.
  */
 export function emailServiceAvailable(): boolean {
-  return !!process.env.RESEND_API_KEY;
+  return !!process.env.RESEND_API_KEY || isDevTestHarnessEnabled();
 }
 
 /**
@@ -30,7 +32,7 @@ export function requireEmailService(
   res: Response,
   next: NextFunction
 ): void {
-  if (!process.env.RESEND_API_KEY) {
+  if (!emailServiceAvailable()) {
     res.status(503).json({ ok: false, error: EMAIL_SERVICE_UNAVAILABLE });
     return;
   }

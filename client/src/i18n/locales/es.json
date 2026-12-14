@@ -4900,6 +4900,22 @@
     "restoring": "Restaurando imagen…"
   },
   "referralTools": {
+    "loadFailed": "No se pudo cargar tu perfil de afiliado. Actualiza la página e inténtalo de nuevo.",
+    "unavailable": "Herramientas de referidos no disponibles",
+    "activationRequired": "Completa tu inscripción y activación como afiliado para acceder a las herramientas de referidos.",
+    "noTools": "Tus credenciales de referidos aún no están disponibles.",
+    "promoCode": "Código promocional",
+    "referralLink": "Enlace de referido",
+    "qrCode": "Código QR",
+    "copyCode": "Copiar código",
+    "copyLink": "Copiar enlace",
+    "copy": "Copiar",
+    "copied": "¡Copiado!",
+    "customerDiscount": "Ofrece a los clientes un {{discount}}% de descuento",
+    "downloadPng": "Descargar PNG",
+    "downloadSvg": "Descargar SVG",
+    "qrAlt": "Código QR de referido",
+    "downloading": "Descargando código QR en formato {{format}}…",
     "downloadFailed": "No se pudo descargar el código QR. Inténtalo de nuevo."
   },
   "allergyConflict": {
@@ -5242,6 +5258,12 @@
     "backToBusiness": "Panel de Negocios"
   },
   "affiliateErrors": {
+    "AUTH_REQUIRED": "Inicia sesión para acceder a tus herramientas de afiliado.",
+    "NO_AUTHORIZED_WORKSPACE": "Selecciona un espacio de trabajo empresarial autorizado.",
+    "ORGANIZATION_MANAGER_REQUIRED": "Solo el propietario o administrador de la organización puede gestionar estas herramientas de referidos.",
+    "AFFILIATE_ACCOUNT_NOT_FOUND": "Completa tu inscripción como afiliado para acceder a las herramientas de referidos.",
+    "WORKSPACE_SELECTION_REQUIRED": "Selecciona el espacio de trabajo empresarial que deseas gestionar.",
+    "INVALID_WORKSPACE_SELECTION": "No tienes acceso al espacio de trabajo empresarial seleccionado.",
     "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED": "Se requiere una suscripción activa de pago Pro o Clinical para participar como afiliado personal.",
     "FAMILY_PLAN_POLICY_PENDING": "La elegibilidad de afiliados para planes familiares está pendiente de revisión. Se requiere una suscripción individual de pago Pro o Clinical.",
     "INTERNAL_EXCEPTION_NOT_ESTABLISHED": "Este tipo de cuenta no califica automáticamente para la activación comercial de afiliados.",

@@ -1,3 +1,13 @@
+import {
+  isSimulatedRewardfulAffiliateId,
+  shouldSimulateRewardfulForEmail,
+  simulateCreateRewardfulAffiliate,
+  simulateGetRewardfulAffiliateByEmail,
+  simulateGetRewardfulAffiliateById,
+  simulateGetRewardfulMagicLink,
+  simulateGetRewardfulStatus,
+} from "./devRewardfulSimulator";
+
 const REWARDFUL_API_BASE = "https://api.getrewardful.com/v1";
 export const REWARDFUL_REQUEST_TIMEOUT_MS = 15000;
 
@@ -147,6 +157,9 @@ export async function createRewardfulAffiliate(params: {
   email: string;
   campaignId: string;
 }): Promise<RewardfulAffiliate> {
+  if (shouldSimulateRewardfulForEmail(params.email)) {
+    return simulateCreateRewardfulAffiliate(params);
+  }
   const res = await postRewardfulAffiliate("createAffiliate", params);
 
   if (res.status === 422) {
@@ -170,6 +183,9 @@ export async function createOrganizationRewardfulAffiliate(params: {
   email: string;
   campaignId: string;
 }): Promise<RewardfulAffiliate> {
+  if (shouldSimulateRewardfulForEmail(params.email)) {
+    return simulateCreateRewardfulAffiliate(params);
+  }
   const res = await postRewardfulAffiliate("createOrganizationAffiliate", params);
   if (res.status === 422) throw new RewardfulAffiliateConflictError();
   if (!res.ok) {
@@ -195,6 +211,9 @@ export async function getRewardfulAffiliateByEmail(email: string): Promise<Rewar
   const normalized = String(email ?? "").trim().toLowerCase();
   if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
     throw new RewardfulApiError("getAffiliateByEmail", "REWARDFUL_INVALID_IDENTIFIER", 400);
+  }
+  if (shouldSimulateRewardfulForEmail(normalized)) {
+    return simulateGetRewardfulAffiliateByEmail(normalized);
   }
   const res = await rewardfulFetch(
     "getAffiliateByEmail",
@@ -237,6 +256,9 @@ export async function getRewardfulAffiliateByEmail(email: string): Promise<Rewar
 export async function fetchRewardfulAffiliateStrict(
   affiliateId: string,
 ): Promise<RewardfulAffiliate | null> {
+  if (isSimulatedRewardfulAffiliateId(affiliateId)) {
+    return simulateGetRewardfulAffiliateById(affiliateId);
+  }
   const encodedId = assertSafeIdentifier(affiliateId, "getAffiliate");
   const res = await rewardfulFetch(
     "getAffiliate",
@@ -332,6 +354,10 @@ export async function getRewardfulMagicLink(affiliateId: string): Promise<string
     const expectedId = String(affiliateId ?? "").trim();
     if (!expectedId) return null;
 
+    if (isSimulatedRewardfulAffiliateId(expectedId)) {
+      return validateRewardfulSsoUrl(simulateGetRewardfulMagicLink(expectedId));
+    }
+
     // 1. Verify exact external identity and strictly active state BEFORE requesting SSO.
     const verified = await fetchRewardfulAffiliateStrict(expectedId);
     if (!verified || verified.id !== expectedId || verified.state !== "active") {
@@ -379,6 +405,9 @@ export async function getRewardfulAffiliateStatus(
   try {
     const expectedId = String(affiliateId ?? "").trim();
     if (!expectedId) return null;
+    if (isSimulatedRewardfulAffiliateId(expectedId)) {
+      return simulateGetRewardfulStatus(expectedId);
+    }
     const affiliate = (await fetchRewardfulAffiliateStrict(expectedId)) as
       | (RewardfulAffiliate & {
           email_confirmed_at?: string | null;
