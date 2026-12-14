@@ -40,9 +40,17 @@ import { NutritionPrioritiesSelector } from "@/components/NutritionPrioritiesSel
 import { useAdultNutritionPriorities } from "@/hooks/useNutritionPriorities";
 import { readOnboardingResumeStep, writeOnboardingResumeStep, clearOnboardingResume } from "@/lib/onboardingResume";
 
-const RESUME_FLOW_VERSION = "nutrition-priorities-v1";
+// Paused per founder request until dedicated trainer support is staffed;
+// flip to true to restore the 11-step flow with treatment-related nutrition support.
+const SHOW_ONCOLOGY_ONBOARDING_STEP = false;
+const ACTIVE_STEPS = SHOW_ONCOLOGY_ONBOARDING_STEP
+  ? ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const)
+  : ([1, 2, 3, 5, 6, 7, 8, 9, 10, 11] as const);
+const RESUME_FLOW_VERSION = SHOW_ONCOLOGY_ONBOARDING_STEP
+  ? "nutrition-priorities-v1"
+  : "nutrition-priorities-v2";
 
-const TOTAL_STEPS = 11;
+const TOTAL_STEPS = ACTIVE_STEPS.length;
 const RESUME_FLOW = { flowVersion: RESUME_FLOW_VERSION, totalSteps: TOTAL_STEPS };
 
 const CUISINE_OPTIONS = [
@@ -230,6 +238,7 @@ function AccountOnboardingV3() {
   const [measurementSystem, setMeasurementSystem] = useState<MeasurementPreference>("auto");
   const nutritionPriorities = useAdultNutritionPriorities(user?.id);
 
+  const activeCaseStep = ACTIVE_STEPS[step - 1] ?? 1;
   const progress = (step / TOTAL_STEPS) * 100;
 
   useEffect(() => {
@@ -400,7 +409,7 @@ function AccountOnboardingV3() {
   const handleNext = async () => {
     setSaving(true);
     try {
-      switch (step) {
+      switch (activeCaseStep) {
         case 1:
           if (!firstName.trim() || !lastName.trim()) {
             toast({ title: t("Please enter your first and last name"), variant: "destructive" });
@@ -674,7 +683,7 @@ function AccountOnboardingV3() {
   const canFinish = selectedBuilder && pin.length === 4 && pin === confirmPin;
 
   const renderPage = () => {
-    switch (step) {
+    switch (activeCaseStep) {
       case 1:
         return (
           <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
@@ -1591,18 +1600,18 @@ function AccountOnboardingV3() {
               onClick={handleNext}
               disabled={
               saving ||
-              (step === 6 && (nutritionPriorities.isLoading || Boolean(nutritionPriorities.error))) ||
-              (step === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice) ||
-              (step === 5 && !dietaryStyle) ||
-              (step === 5 && dietaryStyle === "custom" && !customDietInput.trim())
+              (activeCaseStep === 6 && (nutritionPriorities.isLoading || Boolean(nutritionPriorities.error))) ||
+              (activeCaseStep === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice) ||
+              (activeCaseStep === 5 && !dietaryStyle) ||
+              (activeCaseStep === 5 && dietaryStyle === "custom" && !customDietInput.trim())
             }
               className="flex-1 bg-orange-500 active:bg-orange-700 text-white"
             >
               {saving
                 ? t("saving")
-                : step === 4 && !oncologyIntroAnswer
+                : activeCaseStep === 4 && !oncologyIntroAnswer
                   ? t("skip")
-                  : step === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice
+                  : activeCaseStep === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice
                     ? t("selectPath")
                     : t("next")}
               {!saving && <ArrowRight className="w-4 h-4 ml-2" />}
