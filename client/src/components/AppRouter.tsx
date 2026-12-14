@@ -1,7 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
-import WelcomeGate from "./WelcomeGate";
 import { SessionVerificationRecovery } from "./SessionVerificationRecovery";
 import { Route } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,7 +73,6 @@ function isProfessional(user: any): boolean {
 
 export default function AppRouter({ children }: AppRouterProps) {
   const [location, setLocation] = useLocation();
-  const [showWelcomeGate, setShowWelcomeGate] = useState(false);
   const { t } = useTranslation();
   const { user, loading: sessionLoading, initializationError, retryInitialization } = useAuth();
   const loading = sessionLoading || !!initializationError;
@@ -133,8 +131,6 @@ export default function AppRouter({ children }: AppRouterProps) {
 
   useEffect(() => {
     const isAuthenticated = !!user && !user.id.startsWith("guest-");
-    const welcomeGateDoneThisSession = sessionStorage.getItem("mpm.welcomeGateDone") === "true";
-    const skipWelcomeGate = localStorage.getItem("mpm.skipWelcomeGate") === "true";
 
     if (location.startsWith("/onboarding") || location.startsWith("/macro-counter")) {
       return;
@@ -151,24 +147,6 @@ export default function AppRouter({ children }: AppRouterProps) {
       }
       console.log("[AppRouter] Paid user needs onboarding — redirecting to /onboarding");
       setLocation("/onboarding");
-      return;
-    }
-
-    const inProWorkspace = isInProfessionalWorkspace(location) || localStorage.getItem("mpm_active_space") === "workspace";
-    // Business and professional users have their own onboarding paths — never show them the consumer WelcomeGate
-    const isBusinessOrPro = user ? isProfessional(user) : false;
-    if (
-      isAuthenticated &&
-      !isPublicRoute &&
-      !inProWorkspace &&
-      !isBusinessOrPro &&
-      !isAppleReviewMode &&
-      !welcomeGateDoneThisSession &&
-      !skipWelcomeGate &&
-      needsOnboarding === false &&
-      !loading
-    ) {
-      setShowWelcomeGate(true);
       return;
     }
 
@@ -234,25 +212,6 @@ export default function AppRouter({ children }: AppRouterProps) {
     // The redirect effect runs after render. Never mount protected children in
     // the intermediate render following a definitive session rejection.
     return null;
-  }
-
-  if (
-    showWelcomeGate &&
-    location !== "/lifestyle/ai-pairing-advisor" &&
-    !(IS_DEVELOPMENT && location === "/activate/business-pilot") &&
-    !isBusinessPilotOrganizationEntry(sessionStorage, IS_DEVELOPMENT, location, user?.id) &&
-    !location.startsWith("/join/clinic") &&
-    !location.startsWith("/join/business-offer")
-  ) {
-    return (
-      <WelcomeGate
-        onComplete={() => {
-          setShowWelcomeGate(false);
-          const destination = getPersonalDestination();
-          setLocation(destination);
-        }}
-      />
-    );
   }
 
   if (location.startsWith("/join/clinic")) {
