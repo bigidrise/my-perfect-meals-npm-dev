@@ -478,6 +478,13 @@ export default function DevNavigator() {
   const [devTestInitialTab, setDevTestInitialTab] = useState<"runner" | "controls" | "inbox">("runner");
   const [devTestStatus, setDevTestStatus] = useState<DevTestStatusResponse | null>(null);
   const [returningToFounder, setReturningToFounder] = useState(false);
+  const [bannerCollapsed, setBannerCollapsed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem("mpm_dev_test_banner_collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [showWelcomePreview, setShowWelcomePreview] = useState(false);
   const [showDemoStudio, setShowDemoStudio] = useState(false);
@@ -566,40 +573,69 @@ export default function DevNavigator() {
     const hasActiveTestSession = Boolean(
       devTestStatus?.isActingAsDisposableUser || devTestStatus?.activeJourney,
     );
+    const toggleBannerCollapsed = (next: boolean) => {
+      setBannerCollapsed(next);
+      try {
+        sessionStorage.setItem("mpm_dev_test_banner_collapsed", next ? "1" : "0");
+      } catch {}
+    };
     const activeBanner = hasActiveTestSession ? (
-      <div className="fixed bottom-3 right-3 z-[9998] flex flex-wrap items-center gap-2 rounded-full border border-orange-500/60 bg-black/95 px-3.5 py-2 text-xs text-white shadow-2xl backdrop-blur">
-        <span className="font-semibold text-orange-300">
-          DEV TEST:{" "}
-          {devTestStatus?.currentUser?.isDisposableTestUser
-            ? devTestStatus.currentUser.email
-            : `Registration #${devTestStatus?.activeJourney?.journeyId ?? ""}`}
-        </span>
+      bannerCollapsed ? (
         <button
-          onClick={() => {
-            setDevTestInitialTab("inbox");
-            setOpen(true);
-          }}
-          className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
+          type="button"
+          onClick={() => toggleBannerCollapsed(false)}
+          className="fixed top-2 right-3 z-[9998] flex items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/85 px-3 py-1.5 text-[11px] font-semibold text-orange-300 shadow-lg backdrop-blur"
+          title="Expand Dev Test Controls"
         >
-          Inbox ({devTestStatus?.inboxCount ?? 0})
+          DEV TEST ({devTestStatus?.inboxCount ?? 0})
         </button>
-        <button
-          onClick={() => {
-            setDevTestInitialTab("controls");
-            setOpen(true);
-          }}
-          className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
-        >
-          Controls
-        </button>
-        <button
-          onClick={handleQuickReturnToFounder}
-          disabled={returningToFounder}
-          className="rounded-full bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-        >
-          {returningToFounder ? "Returning..." : "Return to My Account"}
-        </button>
-      </div>
+      ) : (
+        <div className="fixed top-2 right-3 z-[9998] flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/90 px-3 py-1.5 text-xs text-white shadow-2xl backdrop-blur">
+          <span className="max-w-[200px] truncate font-semibold text-orange-300" title={devTestStatus?.currentUser?.email ?? ""}>
+            DEV TEST:{" "}
+            {devTestStatus?.currentUser?.isDisposableTestUser
+              ? devTestStatus.currentUser.email
+              : `Registration #${devTestStatus?.activeJourney?.journeyId ?? ""}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setDevTestInitialTab("inbox");
+              setOpen(true);
+            }}
+            className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
+          >
+            Inbox ({devTestStatus?.inboxCount ?? 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDevTestInitialTab("controls");
+              setOpen(true);
+            }}
+            className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
+          >
+            Controls
+          </button>
+          <button
+            type="button"
+            onClick={handleQuickReturnToFounder}
+            disabled={returningToFounder}
+            className="rounded-full bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+          >
+            {returningToFounder ? "Returning..." : "Return to My Account"}
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleBannerCollapsed(true)}
+            aria-label="Minimize Dev Test bar"
+            title="Minimize"
+            className="rounded-full bg-white/10 px-2 py-1 text-[11px] font-bold text-white/80"
+          >
+            −
+          </button>
+        </div>
+      )
     ) : null;
 
     return (
