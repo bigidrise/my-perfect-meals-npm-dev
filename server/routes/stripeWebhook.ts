@@ -1,6 +1,6 @@
 import { Router } from "express";
 import Stripe from "../services/isolatedStripeClient";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { users } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import {
@@ -29,7 +29,10 @@ import {
 } from "../services/verifiedServiceBillingWriter";
 import { isStripeBillingReady } from "../services/stripeBillingReadiness";
 import { requestBillingDuplicateScan } from "../services/billingSafeguards/monitor";
-import { extractInvoiceSubscriptionId } from "../services/billingSafeguards/planChanges";
+import {
+  extractInvoiceSubscriptionId,
+  verifyWebhookPersonalPlanChangeOperation,
+} from "../services/billingSafeguards/planChanges";
 import {
   applyStudioStripeSubscription,
   type StudioStripeMutation,
@@ -562,6 +565,21 @@ router.post("/", async (req, res) => {
                   : `ℹ️ [webhook] invoice.payment_succeeded — stale business event ignored for user ${user.id}`,
               );
             } else {
+              if (stripe) {
+                const verification = await verifyWebhookPersonalPlanChangeOperation({
+                  stripe,
+                  pool,
+                  subscription,
+                  customerId,
+                  invoice,
+                });
+                if (!verification.allowed) {
+                  console.warn(
+                    `[webhook] invoice.payment_succeeded — deferred personal plan promotion for ${subscriptionId} (${verification.reason})`,
+                  );
+                  break;
+                }
+              }
               const mutationResult = await updateUserSubscription({
                 userId: user.id,
                 lookupKey: trustedPlan.planLookupKey,
@@ -827,24 +845,22 @@ router.post("/", async (req, res) => {
         if (subscription.status === "active" || subscription.status === "trialing") {
           if (trustedPlan.planLookupKey === "clinical_business_monthly") {
             await verifyOrganizationSubscriptionConsentEvidence({ metadata: subscription.metadata, userId: user.id, priceId: trustedPlan.priceId, subscriptionStatus: subscription.status });
-          } else {
-            // Prevent webhook processing from bypassing required upgrade payment verification.
-            if (subscription.pending_update) {
-              console.warn(`[webhook] ${event.type} — ignoring subscription ${subscription.id} with unverified pending_update`);
+          } else if (stripe) {
+            const verification = await verifyWebhookPersonalPlanChangeOperation({
+              stripe,
+              pool,
+              subscription,
+              customerId,
+            });
+            if (!verification.allowed) {
+              console.warn(
+                `[webhook] ${event.type} — deferred personal plan promotion for ${subscription.id} (${verification.reason})`,
+              );
               break;
             }
-            if (subscription.metadata?.mpmPlanChangeOperation && subscription.latest_invoice) {
-              const latestInv =
-                typeof subscription.latest_invoice === "string"
-                  ? (stripe ? await stripe.invoices.retrieve(subscription.latest_invoice) : null)
-                  : subscription.latest_invoice;
-              if (latestInv && latestInv.status !== "paid") {
-                console.warn(
-                  `[webhook] ${event.type} — deferring personal plan-change promotion for ${subscription.id} until invoice ${latestInv.id} is paid (status=${latestInv.status})`,
-                );
-                break;
-              }
-            }
+          } else if (subscription.pending_update) {
+            console.warn(`[webhook] ${event.type} — ignoring subscription ${subscription.id} with unverified pending_update`);
+            break;
           }
           const mutationResult = trustedPlan.planLookupKey === "clinical_business_monthly"
             ? await applyBusinessSubscriptionTransition({

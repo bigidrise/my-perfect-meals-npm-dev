@@ -1,5 +1,10 @@
-import { changePersonalSubscriptionPlan } from "../checkout";
+import {
+  changePersonalSubscriptionPlan,
+  fetchAuthoritativeBillingSummary,
+} from "../checkout";
+import i18n from "@/i18n";
 
+jest.mock("@/i18n", () => ({ __esModule: true, default: { language: "en", resolvedLanguage: "en" } }));
 jest.mock("@/lib/platform", () => ({ isIosNativeShell: () => false }));
 jest.mock("@/lib/resolveApiBase", () => ({ apiUrl: (path: string) => path }));
 jest.mock("@/lib/auth", () => ({ getAuthHeaders: () => ({ "X-CSRF-Token": "fixture-csrf" }) }));
@@ -44,5 +49,24 @@ describe("existing-subscription plan-change consent", () => {
     fetchMock.mockResolvedValueOnce(preview()).mockRejectedValueOnce(new Error("fixture provider timeout"));
     await expect(changePersonalSubscriptionPlan("mpm_premium")).rejects.toThrow("fixture provider timeout");
     expect(fetchMock.mock.calls.every(call => String(call[0]).includes("/plan-change/"))).toBe(true);
+  });
+  it("returns null rather than Free when authoritative billing summary is unavailable", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ code: "BILLING_SUMMARY_UNAVAILABLE" }) });
+    await expect(fetchAuthoritativeBillingSummary()).resolves.toBeNull();
+  });
+  it("uses app i18n language preference for Spanish billing errors", async () => {
+    (i18n as any).language = "es";
+    (i18n as any).resolvedLanguage = "es";
+    try {
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({ code: "BILLING_QUOTE_CHANGED", error: "English fallback" }),
+      });
+      await expect(changePersonalSubscriptionPlan("mpm_premium")).rejects.toThrow(/monto prorrateado/i);
+    } finally {
+      (i18n as any).language = "en";
+      (i18n as any).resolvedLanguage = "en";
+    }
   });
 });

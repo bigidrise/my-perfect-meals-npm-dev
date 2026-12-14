@@ -4,7 +4,8 @@ import PlannedFeaturesNotice from "@/components/coming-soon/PlannedFeaturesNotic
 import { useOrgBranding } from "@/hooks/useOrgBranding";
 import { useOrgFlag } from "@/contexts/OrgContext";
 import { motion } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
@@ -65,30 +66,53 @@ export default function PricingPage() {
   const [restoringPurchases, setRestoringPurchases] = useState(false);
   const [billingSummary, setBillingSummary] = useState<AuthoritativeBillingSummary | null>(null);
   const [cancelingPersonal, setCancelingPersonal] = useState(false);
+  const [submittingPlanSku, setSubmittingPlanSku] = useState<string | null>(null);
   const [canceledAccessThrough, setCanceledAccessThrough] = useState<string | null>(null);
+  const billingRequestSeqRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(user?.id ?? null);
+  activeUserIdRef.current = user?.id ?? null;
 
-  const isEs =
-    typeof document !== "undefined" &&
-    document.documentElement.lang?.toLowerCase().startsWith("es");
+  const { i18n } = useTranslation();
+  const isEs = (i18n.resolvedLanguage || i18n.language || "").toLowerCase().startsWith("es");
+  const billingActionInFlight = cancelingPersonal || submittingPlanSku !== null;
 
   useEffect(() => {
-    if (!user || user.id.startsWith("guest-") || isIosNativeShell()) {
-      setBillingSummary(null);
+    // Immediately clear previous account's billing & cancellation state on any account switch
+    // and invalidate any in-flight asynchronous responses belonging to a prior account.
+    billingRequestSeqRef.current += 1;
+    const requestSeq = billingRequestSeqRef.current;
+    const requestUserId = user?.id ?? null;
+    setBillingSummary(null);
+    setCanceledAccessThrough(null);
+    setCancelingPersonal(false);
+    setSubmittingPlanSku(null);
+
+    if (!requestUserId || requestUserId.startsWith("guest-") || isIosNativeShell()) {
       return;
     }
-    let cancelled = false;
     fetchAuthoritativeBillingSummary().then((summary) => {
-      if (!cancelled) setBillingSummary(summary);
+      if (
+        billingRequestSeqRef.current === requestSeq &&
+        activeUserIdRef.current === requestUserId
+      ) {
+        setBillingSummary(summary);
+      }
     });
-    return () => {
-      cancelled = true;
-    };
   }, [user?.id]);
 
   async function handleCancelPersonalSubscription() {
+    if (billingActionInFlight) return;
+    const requestUserId = user?.id ?? null;
+    const requestSeq = billingRequestSeqRef.current;
     setCancelingPersonal(true);
     try {
       const result = await cancelPersonalSubscriptionAtPeriodEndClient();
+      if (
+        activeUserIdRef.current !== requestUserId ||
+        billingRequestSeqRef.current !== requestSeq
+      ) {
+        return;
+      }
       if (result.canceledAtPeriodEnd) {
         const expIso = result.accessThroughAt
           ? new Date(result.accessThroughAt * 1000).toISOString()
@@ -112,16 +136,26 @@ export default function PricingPage() {
               : "Future renewals have been stopped. Your account and saved data remain intact.",
         });
         const refreshed = await fetchAuthoritativeBillingSummary();
-        if (refreshed) setBillingSummary(refreshed);
+        if (
+          refreshed &&
+          activeUserIdRef.current === requestUserId &&
+          billingRequestSeqRef.current === requestSeq
+        ) {
+          setBillingSummary(refreshed);
+        }
       }
     } catch (err: any) {
-      toast({
-        title: isEs ? "No se pudo cancelar la suscripción" : "Unable to cancel subscription",
-        description: err?.message || (isEs ? "Revisa la configuración de facturación." : "Please review billing settings."),
-        variant: "destructive",
-      });
+      if (activeUserIdRef.current === requestUserId) {
+        toast({
+          title: isEs ? "No se pudo cancelar la suscripción" : "Unable to cancel subscription",
+          description: err?.message || (isEs ? "Revisa la configuración de facturación." : "Please review billing settings."),
+          variant: "destructive",
+        });
+      }
     } finally {
-      setCancelingPersonal(false);
+      if (activeUserIdRef.current === requestUserId) {
+        setCancelingPersonal(false);
+      }
     }
   }
 
@@ -577,23 +611,38 @@ export default function PricingPage() {
   };
 
   const handleSelectPlan = async (sku: LookupKey) => {
+    if (billingActionInFlight) return;
     if (!user || user.id.startsWith("guest-")) {
       sessionStorage.setItem("mpm_pending_plan", sku);
       setLocation("/welcome");
       return;
     }
+    const requestUserId = user.id;
+    const requestSeq = billingRequestSeqRef.current;
+    setSubmittingPlanSku(sku);
     try {
       await startCheckout(sku, { context: "pricing_page" });
     } catch (error) {
+      if (
+        activeUserIdRef.current !== requestUserId ||
+        billingRequestSeqRef.current !== requestSeq
+      ) {
+        return;
+      }
       if ((error as any)?.code === IOS_BLOCK_ERROR) {
         toast({ ...IOS_PAYMENT_MESSAGE, variant: "default" });
         return;
       }
       if ((error as any)?.code === SUBSCRIPTION_ALREADY_ACTIVE) {
         if ((error as any)?.canChangePlan === true) {
-          const isEs = typeof document !== "undefined" && document.documentElement.lang?.toLowerCase().startsWith("es");
           try {
             const changed = await changePersonalSubscriptionPlan(sku);
+            if (
+              activeUserIdRef.current !== requestUserId ||
+              billingRequestSeqRef.current !== requestSeq
+            ) {
+              return;
+            }
             if (changed) {
               toast({
                 title: isEs ? "Suscripción existente actualizada" : "Existing subscription updated",
@@ -604,26 +653,36 @@ export default function PricingPage() {
               setLocation("/settings");
             }
           } catch (changeError: any) {
-            toast({
-              title: isEs ? "El cambio de plan requiere revisión" : "Plan change needs review",
-              description: changeError.message,
-              variant: "destructive",
-            });
+            if (activeUserIdRef.current === requestUserId) {
+              toast({
+                title: isEs ? "El cambio de plan requiere revisión" : "Plan change needs review",
+                description: changeError.message,
+                variant: "destructive",
+              });
+            }
           }
           return;
         }
         toast({
-          title: "Subscription already active",
-          description: "Your payment is confirmed. Opening billing settings.",
+          title: isEs ? "Suscripción ya activa" : "Subscription already active",
+          description: isEs
+            ? "Tu suscripción está confirmada. Abriendo configuración de facturación."
+            : "Your payment is confirmed. Opening billing settings.",
         });
         setLocation((error as any)?.billingPath || "/settings");
         return;
       }
       toast({
-        title: "Checkout Error",
-        description: "Failed to start checkout. Please try again.",
+        title: isEs ? "Error de pago" : "Checkout Error",
+        description: isEs
+          ? "No se pudo iniciar el proceso de pago. Inténtalo de nuevo."
+          : "Failed to start checkout. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      if (activeUserIdRef.current === requestUserId) {
+        setSubmittingPlanSku(null);
+      }
     }
   };
 
@@ -839,7 +898,7 @@ export default function PricingPage() {
               ) : canSwitchPersonalToFree ? (
                 <Button
                   onClick={handleCancelPersonalSubscription}
-                  disabled={cancelingPersonal}
+                  disabled={billingActionInFlight}
                   className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/25 font-semibold"
                   size="lg"
                   data-testid="button-cancel-personal-to-free"
@@ -928,7 +987,7 @@ export default function PricingPage() {
                       }`}
                       size="lg"
                       onClick={() => handleSelectPlan(plan.sku)}
-                      disabled={isCurrentPersonalPlan(plan.sku)}
+                      disabled={isCurrentPersonalPlan(plan.sku) || billingActionInFlight}
                       data-testid={`button-select-${plan.sku}`}
                     >
                       {getButtonText(plan.sku)}
@@ -992,7 +1051,7 @@ export default function PricingPage() {
                     className="w-full bg-white/5 hover:bg-white/10 border border-white/20 text-white"
                     size="lg"
                     onClick={() => handleSelectPlan(plan.sku)}
-                    disabled={isCurrentPersonalPlan(plan.sku)}
+                    disabled={isCurrentPersonalPlan(plan.sku) || billingActionInFlight}
                     data-testid={`button-select-${plan.sku}`}
                   >
                     {getButtonText(plan.sku)}

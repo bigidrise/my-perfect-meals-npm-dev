@@ -34,12 +34,24 @@ export interface PersonalPlanChangeQuote {
   nextRenewalAt: number;
   billingCycleAnchor: number;
   subscriptionId: string;
+  subscriptionItemId: string;
   previousPriceId: string;
   targetPriceId: string;
   priorLatestInvoiceId: string | null;
   disclosure: string;
   disclosureEs: string;
 }
+
+export interface EntitlementSyncContext {
+  subscription: Stripe.Subscription;
+  targetPlanKey: string;
+  operationId: string;
+  verifiedAt: Date;
+}
+
+export type EntitlementSyncFn = (
+  ctx: EntitlementSyncContext,
+) => Promise<{ updated: boolean; verifiedCurrentState?: boolean; reason?: string }>;
 
 /**
  * Resolves the subscription ID from a Stripe Invoice across both Stripe SDK 19.3.0
@@ -252,15 +264,60 @@ async function resolveLatestInvoice(
   return latest;
 }
 
+async function collectAllSubscriptionInvoices(
+  stripe: Stripe,
+  subscriptionId: string,
+  customerId: string,
+): Promise<Stripe.Invoice[]> {
+  const listFn = (stripe.invoices as any)?.list;
+  if (typeof listFn !== "function") {
+    throw new BillingSafetyError(
+      "BILLING_UNPAID_PERIOD_CREDIT_BLOCKED",
+      "Invoice history could not be verified for downgrade credit eligibility.",
+      409,
+    );
+  }
+  const all: Stripe.Invoice[] = [];
+  let startingAfter: string | undefined;
+  let pages = 0;
+  while (pages < 20) {
+    pages += 1;
+    const page = await listFn.call(stripe.invoices, {
+      subscription: subscriptionId,
+      customer: customerId,
+      limit: 100,
+      ...(startingAfter ? { starting_after: startingAfter } : {}),
+    });
+    const batch: Stripe.Invoice[] = page?.data ?? [];
+    all.push(...batch);
+    if (!page?.has_more || batch.length === 0) {
+      return all;
+    }
+    startingAfter = batch[batch.length - 1]?.id;
+    if (!startingAfter) {
+      throw new BillingSafetyError(
+        "BILLING_PREVIEW_INCOMPLETE",
+        "Stripe invoice pagination evidence was incomplete.",
+        409,
+      );
+    }
+  }
+  throw new BillingSafetyError(
+    "BILLING_PREVIEW_INCOMPLETE",
+    "Subscription invoice history exceeded safe verification bounds.",
+    409,
+  );
+}
+
 /**
  * Verifies payment evidence for the applicable subscription item and current
  * billing period before allowing a downgrade credit.
+ * - Paginates all subscription invoices and all invoice lines (fails closed if truncated).
  * - Blocks credits if any open/uncollectible invoice exists for the subscription.
- * - Verifies paid invoice evidence for the current billing period and subscription
- *   item (accounting for previous plan changes, legitimate discounts, and applied
- *   customer credits), blocking unpaid or $0-value periods.
- * - Prevents duplicate downgrade credits for the same subscription, prior price,
- *   and billing period.
+ * - Requires exact invoice ID, customer ID, subscription ID, livemode, subscription item ID,
+ *   prior price ID, and explicit billing-period overlap (no permissive missing-field matching).
+ * - Accounts for previously applied downgrade credits and ensures the Stripe-previewed
+ *   credit cannot exceed verified eligible paid value.
  */
 async function assertCurrentPeriodPaidForDowngrade(
   stripe: Stripe,
@@ -274,27 +331,17 @@ async function assertCurrentPeriodPaidForDowngrade(
     previousPriceId: string;
     periodStart: number;
     periodEnd: number;
+    proposedCredit?: number;
   },
-): Promise<{ verifiedPaidPeriodValue: number }> {
+): Promise<{ verifiedEligiblePaidValue: number }> {
   const item = subscription.items.data[0];
 
-  // 1. Collect candidate invoices for this subscription (prefer invoices.list when available).
-  let subInvoices: Stripe.Invoice[] = [];
-  const listFn = (stripe.invoices as any)?.list;
-  if (typeof listFn === "function") {
-    const listed = await listFn.call(stripe.invoices, {
-      subscription: subscription.id,
-      customer: input.customerId,
-      limit: 25,
-    });
-    if (Array.isArray(listed?.data)) {
-      subInvoices = listed.data;
-    }
-  }
-  if (subInvoices.length === 0) {
-    const latest = await resolveLatestInvoice(stripe, subscription);
-    if (latest) subInvoices = [latest];
-  }
+  // 1. Paginate all invoices for this subscription.
+  const subInvoices = await collectAllSubscriptionInvoices(
+    stripe,
+    subscription.id,
+    input.customerId,
+  );
 
   // 2. Any open or uncollectible invoice on this subscription blocks downgrade credits.
   const hasUnpaidInvoice = subInvoices.some(
@@ -310,49 +357,80 @@ async function assertCurrentPeriodPaidForDowngrade(
     );
   }
 
-  // 3. Verify positive paid value (cash paid or verified prior credit balance applied)
-  // for this subscription & current billing period.
+  // 3. Strictly compute verified paid value attributable to this subscription item & current period.
   let verifiedPaidPeriodValue = 0;
   for (const inv of subInvoices) {
     if (inv.status !== "paid") continue;
-    if (typeof inv.livemode === "boolean" && inv.livemode !== input.livemode) continue;
+    if (!inv.id || typeof inv.id !== "string") continue;
+    if (typeof inv.livemode !== "boolean" || inv.livemode !== input.livemode) continue;
     const invCustomer = invoiceCustomerId(inv);
-    if (invCustomer && invCustomer !== input.customerId) continue;
+    if (!invCustomer || invCustomer !== input.customerId) continue;
     const invSub = extractInvoiceSubscriptionId(inv);
-    if (invSub && invSub !== subscription.id) continue;
+    if (!invSub || invSub !== subscription.id) continue;
 
     const lines = await collectAllInvoiceLines(stripe, inv);
-    const hasLineMetadata = lines.length > 0;
-    const matchesCurrentPeriod =
-      !hasLineMetadata ||
-      lines.some((line) => {
-        const lineSubItem = line.parent?.subscription_item_details?.subscription_item;
-        const linePrice = invoiceLinePriceId(line);
-        const itemMatches =
-          (!lineSubItem || lineSubItem === item.id) &&
-          (!linePrice || linePrice === input.previousPriceId || isInvoiceLineProration(line));
-        const pStart = line.period?.start;
-        const pEnd = line.period?.end;
-        const periodMatches =
-          typeof pStart !== "number" ||
-          typeof pEnd !== "number" ||
-          (pEnd > input.periodStart && pStart < input.periodEnd);
-        return itemMatches && periodMatches;
-      });
+    if (lines.length === 0) continue;
 
-    if (!matchesCurrentPeriod) continue;
+    let matchingLineNetTotal = 0;
+    for (const line of lines) {
+      const lineSubItem = line.parent?.subscription_item_details?.subscription_item;
+      const linePrice = invoiceLinePriceId(line);
+      const pStart = line.period?.start;
+      const pEnd = line.period?.end;
 
-    const cashPaid = Math.max(0, inv.amount_paid ?? 0);
+      // Strict matching: require exact subscription item, exact price, and explicit period overlap.
+      if (lineSubItem !== item.id) continue;
+      if (linePrice !== input.previousPriceId) continue;
+      if (typeof pStart !== "number" || typeof pEnd !== "number") continue;
+      if (!(pEnd > input.periodStart && pStart < input.periodEnd)) continue;
+
+      const net = lineNetAmountWithDiscountsAndTax(line);
+      if (net > 0) {
+        matchingLineNetTotal += net;
+      }
+    }
+
+    if (matchingLineNetTotal <= 0) continue;
+
+    const cashPaid = Math.max(0, typeof inv.amount_paid === "number" ? inv.amount_paid : 0);
     // Legitimate prior credit balance applied to settle a positive invoice total counts
     // as paid value for this period, whereas a 100%-free $0 total does not.
     const creditApplied =
-      (inv.total ?? 0) > 0 && (inv.starting_balance ?? 0) < 0
-        ? Math.min(inv.total ?? 0, Math.abs(inv.starting_balance ?? 0))
+      typeof inv.total === "number" &&
+      inv.total > 0 &&
+      typeof inv.starting_balance === "number" &&
+      inv.starting_balance < 0
+        ? Math.min(inv.total, Math.abs(inv.starting_balance))
         : 0;
-    verifiedPaidPeriodValue += cashPaid + creditApplied;
+    const invoiceSettledValue = cashPaid + creditApplied;
+    verifiedPaidPeriodValue += Math.min(matchingLineNetTotal, invoiceSettledValue);
   }
 
-  if (verifiedPaidPeriodValue <= 0) {
+  // 4. Account for previous applied downgrade credits in this billing period and block duplicates.
+  const prevOps = await pool.query(
+    `SELECT operation_id, previous_price_id, quote FROM billing_plan_change_operations
+     WHERE owner_user_id=$1 AND subscription_id=$2 AND account_id=$3 AND livemode=$4
+       AND state='applied'`,
+    [input.ownerUserId, subscription.id, input.accountId, input.livemode],
+  );
+  let priorCreditsThisPeriod = 0;
+  for (const row of prevOps.rows ?? []) {
+    const prevQuote = row.quote as Partial<PersonalPlanChangeQuote> | undefined;
+    if (prevQuote?.changeType === "downgrade" && prevQuote?.nextRenewalAt === input.periodEnd) {
+      const prevCredit = Math.max(0, prevQuote?.creditToNextInvoice ?? 0);
+      if (row.previous_price_id === input.previousPriceId && prevCredit > 0) {
+        throw new BillingSafetyError(
+          "BILLING_DUPLICATE_CREDIT_BLOCKED",
+          "A downgrade credit has already been issued for this billing period.",
+          409,
+        );
+      }
+      priorCreditsThisPeriod += prevCredit;
+    }
+  }
+
+  const verifiedEligiblePaidValue = Math.max(0, verifiedPaidPeriodValue - priorCreditsThisPeriod);
+  if (verifiedEligiblePaidValue <= 0) {
     throw new BillingSafetyError(
       "BILLING_UNPAID_PERIOD_CREDIT_BLOCKED",
       "Downgrade credits are only available after the current billing period has been paid.",
@@ -360,29 +438,18 @@ async function assertCurrentPeriodPaidForDowngrade(
     );
   }
 
-  // 4. Prevent duplicate downgrade credits for the exact same subscription, prior price, and period.
-  const dupCheck = await pool.query(
-    `SELECT operation_id, quote FROM billing_plan_change_operations
-     WHERE owner_user_id=$1 AND subscription_id=$2 AND account_id=$3 AND livemode=$4
-       AND state='applied' AND previous_price_id=$5`,
-    [input.ownerUserId, subscription.id, input.accountId, input.livemode, input.previousPriceId],
-  );
-  for (const row of dupCheck.rows ?? []) {
-    const prevQuote = row.quote as Partial<PersonalPlanChangeQuote> | undefined;
-    if (
-      prevQuote?.changeType === "downgrade" &&
-      prevQuote?.nextRenewalAt === input.periodEnd &&
-      (prevQuote?.creditToNextInvoice ?? 0) > 0
-    ) {
-      throw new BillingSafetyError(
-        "BILLING_DUPLICATE_CREDIT_BLOCKED",
-        "A downgrade credit has already been issued for this billing period.",
-        409,
-      );
-    }
+  if (
+    typeof input.proposedCredit === "number" &&
+    input.proposedCredit > verifiedEligiblePaidValue
+  ) {
+    throw new BillingSafetyError(
+      "BILLING_CREDIT_EXCEEDS_PAID_VALUE",
+      "The proposed downgrade credit exceeds the verified paid value for the current billing period.",
+      409,
+    );
   }
 
-  return { verifiedPaidPeriodValue };
+  return { verifiedEligiblePaidValue };
 }
 
 async function extractPreviewAmounts(
@@ -457,27 +524,40 @@ async function extractPreviewAmounts(
 }
 
 /**
- * Verifies the exact Stripe invoice created by this specific upgrade operation:
- * - Never accepts a previously paid invoice (`priorLatestInvoiceId`).
- * - Verifies subscription identity, customer identity, livemode, currency,
- *   paid status, target price + proration evidence, and authorized payment amount.
- * - Supports legitimate $0 upgrades from verified credits or discounts.
+ * Strictly verifies the exact Stripe invoice associated with a specific upgrade operation.
+ * Missing required evidence fails closed:
+ * - Non-empty invoice ID different from `priorLatestInvoiceId`
+ * - Exact subscription ID, customer ID, livemode, and currency
+ * - Paid settlement (`status === "paid"`, `amount_remaining === 0`)
+ * - Non-empty paginated invoice lines containing proration evidence for the exact
+ *   subscription item and target price
+ * - Exact authorized immediate charge using Stripe settlement semantics
+ *   (no overcharge, no double-counting prior credits), plus verified $0 settlements.
  */
-async function verifyUpgradeInvoiceEvidence(params: {
+export async function verifyUpgradeInvoiceEvidence(params: {
   stripe: Stripe;
   afterSubscription: Stripe.Subscription;
+  invoiceOverride?: Stripe.Invoice | null;
   expectedCustomerId: string;
   expectedLivemode: boolean;
   quote: PersonalPlanChangeQuote;
   targetPriceId: string;
 }): Promise<Stripe.Invoice> {
-  const { stripe, afterSubscription, expectedCustomerId, expectedLivemode, quote, targetPriceId } =
-    params;
-  const latestInvoice = await resolveLatestInvoice(stripe, afterSubscription);
-  if (!latestInvoice) {
+  const {
+    stripe,
+    afterSubscription,
+    invoiceOverride,
+    expectedCustomerId,
+    expectedLivemode,
+    quote,
+    targetPriceId,
+  } = params;
+  const latestInvoice =
+    invoiceOverride ?? (await resolveLatestInvoice(stripe, afterSubscription));
+  if (!latestInvoice || typeof latestInvoice.id !== "string" || !latestInvoice.id) {
     throw new BillingSafetyError(
       "BILLING_UPGRADE_PAYMENT_UNVERIFIED",
-      "Upgrade payment invoice could not be retrieved. Upgraded access has not been granted.",
+      "Upgrade payment invoice identity could not be verified. Upgraded access has not been granted.",
       409,
     );
   }
@@ -494,13 +574,18 @@ async function verifyUpgradeInvoiceEvidence(params: {
   const invSubId = extractInvoiceSubscriptionId(latestInvoice);
   const invCustomerId = invoiceCustomerId(latestInvoice);
   if (
-    (invSubId && invSubId !== afterSubscription.id) ||
-    (invCustomerId && invCustomerId !== expectedCustomerId) ||
-    (typeof latestInvoice.livemode === "boolean" && latestInvoice.livemode !== expectedLivemode) ||
-    (latestInvoice.currency &&
-      latestInvoice.currency.toLowerCase() !== quote.currency.toLowerCase()) ||
+    !invSubId ||
+    invSubId !== afterSubscription.id ||
+    !invCustomerId ||
+    invCustomerId !== expectedCustomerId ||
+    typeof latestInvoice.livemode !== "boolean" ||
+    latestInvoice.livemode !== expectedLivemode ||
+    typeof latestInvoice.currency !== "string" ||
+    latestInvoice.currency.toLowerCase() !== quote.currency.toLowerCase() ||
     latestInvoice.status !== "paid" ||
-    (latestInvoice.amount_remaining ?? 0) !== 0
+    latestInvoice.amount_remaining !== 0 ||
+    typeof latestInvoice.amount_due !== "number" ||
+    typeof latestInvoice.amount_paid !== "number"
   ) {
     throw new BillingSafetyError(
       "BILLING_UPGRADE_PAYMENT_UNVERIFIED",
@@ -509,27 +594,47 @@ async function verifyUpgradeInvoiceEvidence(params: {
     );
   }
 
-  // Verify proration + target price evidence when line items are present on the invoice.
-  const lines = await collectAllInvoiceLines(stripe, latestInvoice);
-  if (lines.length > 0) {
-    const hasTargetProration = lines.some(
-      (line) => isInvoiceLineProration(line) && invoiceLinePriceId(line) === targetPriceId,
+  const expectedItemId =
+    quote.subscriptionItemId || afterSubscription.items.data[0]?.id || "";
+  if (!expectedItemId) {
+    throw new BillingSafetyError(
+      "BILLING_UPGRADE_PAYMENT_UNVERIFIED",
+      "Subscription item identity could not be verified for this upgrade.",
+      409,
     );
-    if (!hasTargetProration) {
-      throw new BillingSafetyError(
-        "BILLING_UPGRADE_PAYMENT_UNVERIFIED",
-        "Upgrade invoice did not contain verified proration evidence for the target plan.",
-        409,
-      );
-    }
   }
 
-  // Verify authorized payment amount vs legitimate $0 credit/discount upgrades.
+  // Invoice line evidence is mandatory; missing or non-matching lines fail closed.
+  const lines = await collectAllInvoiceLines(stripe, latestInvoice);
+  if (lines.length === 0) {
+    throw new BillingSafetyError(
+      "BILLING_UPGRADE_PAYMENT_UNVERIFIED",
+      "Upgrade invoice did not contain required line-item proration evidence.",
+      409,
+    );
+  }
+  const hasTargetProration = lines.some(
+    (line) =>
+      isInvoiceLineProration(line) &&
+      invoiceLinePriceId(line) === targetPriceId &&
+      line.parent?.subscription_item_details?.subscription_item === expectedItemId,
+  );
+  if (!hasTargetProration) {
+    throw new BillingSafetyError(
+      "BILLING_UPGRADE_PAYMENT_UNVERIFIED",
+      "Upgrade invoice did not contain verified proration evidence for the target plan and subscription item.",
+      409,
+    );
+  }
+
+  // Exact Stripe settlement semantics: amount_due is already post-tax, post-discount,
+  // and post-starting_balance. Require exact match (rejects both undercharge and overcharge,
+  // and never double-counts previously applied credits).
   if (quote.amountDueNow > 0) {
-    const paidAmount = latestInvoice.amount_paid ?? 0;
-    const creditApplied =
-      (latestInvoice.starting_balance ?? 0) < 0 ? Math.abs(latestInvoice.starting_balance ?? 0) : 0;
-    if (paidAmount !== quote.amountDueNow && paidAmount + creditApplied < quote.amountDueNow) {
+    if (
+      latestInvoice.amount_due !== quote.amountDueNow ||
+      latestInvoice.amount_paid !== quote.amountDueNow
+    ) {
       throw new BillingSafetyError(
         "BILLING_UPGRADE_PAYMENT_UNVERIFIED",
         "Upgrade invoice payment amount did not match the authorized prorated charge.",
@@ -537,13 +642,15 @@ async function verifyUpgradeInvoiceEvidence(params: {
       );
     }
   } else {
-    // Legitimate $0 upgrade resulting from verified credits or discounts.
+    // Legitimate verified $0 settlement resulting from credits or discounts.
     const hasVerifiedZeroSettlement =
-      (latestInvoice.amount_due ?? 0) === 0 &&
-      ((latestInvoice.total ?? 0) <= 0 ||
+      latestInvoice.amount_due === 0 &&
+      latestInvoice.amount_paid === 0 &&
+      latestInvoice.amount_remaining === 0 &&
+      ((typeof latestInvoice.total === "number" && latestInvoice.total <= 0) ||
         ((latestInvoice as any).total_discount_amounts?.length ?? 0) > 0 ||
-        (latestInvoice.starting_balance ?? 0) < 0 ||
-        (latestInvoice.amount_paid ?? 0) === 0);
+        (typeof latestInvoice.starting_balance === "number" &&
+          latestInvoice.starting_balance < 0));
     if (!hasVerifiedZeroSettlement) {
       throw new BillingSafetyError(
         "BILLING_UPGRADE_PAYMENT_UNVERIFIED",
@@ -554,6 +661,65 @@ async function verifyUpgradeInvoiceEvidence(params: {
   }
 
   return latestInvoice;
+}
+
+/**
+ * Shared webhook / reconciliation guard for Personal subscriptions carrying
+ * `metadata.mpmPlanChangeOperation`. Ensures webhooks (`customer.subscription.updated`
+ * and `invoice.payment_succeeded`) apply the exact same strict upgrade payment
+ * verification as synchronous confirmation before promoting entitlements.
+ */
+export async function verifyWebhookPersonalPlanChangeOperation(params: {
+  stripe: Stripe;
+  pool: Pool;
+  subscription: Stripe.Subscription;
+  customerId: string;
+  invoice?: Stripe.Invoice | null;
+}): Promise<{ allowed: boolean; reason?: string }> {
+  const { stripe, pool, subscription, customerId, invoice } = params;
+  if (subscription.pending_update) {
+    return { allowed: false, reason: "PENDING_UPDATE_UNVERIFIED" };
+  }
+  const opId = subscription.metadata?.mpmPlanChangeOperation;
+  if (!opId) {
+    return { allowed: true };
+  }
+  // Regular subscription renewal cycle invoices are ordinary renewals, not plan-change upgrades.
+  if (invoice && invoice.billing_reason === "subscription_cycle") {
+    return { allowed: true };
+  }
+  const { rows } = await pool.query(
+    `SELECT operation_id, state, target_price_id, quote, livemode
+     FROM billing_plan_change_operations
+     WHERE operation_id=$1 AND subscription_id=$2 AND customer_id=$3`,
+    [opId, subscription.id, customerId],
+  );
+  const op = rows[0];
+  if (!op) {
+    return { allowed: false, reason: "PLAN_CHANGE_OPERATION_UNKNOWN" };
+  }
+  const quote = op.quote as PersonalPlanChangeQuote;
+  if (quote.changeType !== "upgrade") {
+    return { allowed: true };
+  }
+  // If already applied & verified synchronously, ordinary subsequent events are allowed.
+  if (op.state === "applied") {
+    return { allowed: true };
+  }
+  try {
+    await verifyUpgradeInvoiceEvidence({
+      stripe,
+      afterSubscription: subscription,
+      invoiceOverride: invoice ?? null,
+      expectedCustomerId: customerId,
+      expectedLivemode: Boolean(op.livemode),
+      quote,
+      targetPriceId: op.target_price_id,
+    });
+    return { allowed: true };
+  } catch (err: any) {
+    return { allowed: false, reason: err?.code ?? "BILLING_UPGRADE_PAYMENT_UNVERIFIED" };
+  }
 }
 
 function buildDisclosures(params: {
@@ -697,6 +863,20 @@ export async function previewPersonalPlanChange(
     changeType,
     price.currency,
   );
+
+  if (changeType === "downgrade") {
+    await assertCurrentPeriodPaidForDowngrade(input.stripe, input.pool, sub, {
+      ownerUserId: input.ownerUserId,
+      customerId: input.customerId,
+      accountId: authority.accountId,
+      livemode: authority.livemode,
+      previousPriceId: priorPrice.id,
+      periodStart,
+      periodEnd,
+      proposedCredit: creditToNextInvoice,
+    });
+  }
+
   const { disclosure, disclosureEs } = buildDisclosures({
     changeType,
     amountDueNow,
@@ -719,6 +899,7 @@ export async function previewPersonalPlanChange(
     nextRenewalAt: periodEnd,
     billingCycleAnchor: sub.billing_cycle_anchor,
     subscriptionId: sub.id,
+    subscriptionItemId: before.id,
     previousPriceId: priorPrice.id,
     targetPriceId: price.id,
     priorLatestInvoiceId: invoiceIdOf(sub.latest_invoice),
@@ -783,6 +964,7 @@ export async function confirmPersonalPlanChange(
   input: PlanChangeInput & {
     operationId: string;
     acceptedDisclosure: boolean;
+    syncEntitlements?: EntitlementSyncFn;
   },
 ) {
   if (!input.acceptedDisclosure || !/^[a-f0-9-]{36}$/i.test(input.operationId)) {
@@ -793,162 +975,50 @@ export async function confirmPersonalPlanChange(
     );
   }
   const authority = await providerAuthority(input.stripe);
-  const { rows } = await input.pool.query(
-    `SELECT * FROM billing_plan_change_operations WHERE operation_id=$1 AND owner_user_id=$2
-     AND subscription_id=$3 AND customer_id=$4 AND account_id=$5 AND livemode=$6`,
-    [
-      input.operationId,
-      input.ownerUserId,
-      input.subscriptionId,
-      input.customerId,
-      authority.accountId,
-      authority.livemode,
-    ],
-  );
-  const op = rows[0];
-  if (!op) {
-    throw new BillingSafetyError(
-      "BILLING_PLAN_CHANGE_INVALID",
-      "This plan-change confirmation is invalid.",
-    );
-  }
-  const quote = op.quote as PersonalPlanChangeQuote;
-  if (op.state === "applied") {
-    return {
-      applied: true,
-      alreadyApplied: true,
-      operationId: op.operation_id as string,
-      verifiedAt: new Date(op.created_at),
-      subscription: null as Stripe.Subscription | null,
-      subscriptionId: input.subscriptionId,
-      targetPlanKey: op.target_plan_key as string,
-      changeType: quote.changeType,
-      amountDueNow: quote.amountDueNow,
-      creditToNextInvoice: quote.creditToNextInvoice,
-      monthlyAmount: quote.monthlyAmount,
-      currency: quote.currency,
-      nextRenewalAt: quote.nextRenewalAt,
-    };
-  }
-  if (
-    op.state === "review_required" ||
-    op.state === "expired" ||
-    (op.state === "pending" && new Date(op.expires_at).getTime() <= Date.now()) ||
-    Date.now() - new Date(op.created_at).getTime() >= 23 * 60 * 60 * 1000
-  ) {
-    throw new BillingSafetyError(
-      "BILLING_PLAN_CHANGE_EXPIRED",
-      "The plan-change confirmation needs review or a new preview.",
-    );
-  }
-  const sub = await currentSubscription(input, authority);
-  const before = sub.items.data[0];
-  if (
-    before.current_period_end !== quote.nextRenewalAt ||
-    sub.billing_cycle_anchor !== quote.billingCycleAnchor ||
-    (quote.subscriptionId && quote.subscriptionId !== sub.id) ||
-    (quote.targetPriceId && quote.targetPriceId !== op.target_price_id)
-  ) {
-    throw new BillingSafetyError(
-      "BILLING_RENEWAL_CHANGED",
-      "The subscription renewed or changed. Review a fresh plan-change preview.",
-    );
-  }
-  if (
-    typeof quote.prorationDate !== "number" ||
-    quote.prorationDate < (before.current_period_start ?? 0) ||
-    quote.prorationDate >= before.current_period_end
-  ) {
-    throw new BillingSafetyError(
-      "BILLING_PREVIEW_STALE",
-      "The preview proration date is outside the current billing period. Review a fresh preview.",
-    );
-  }
+  const key = subjectKey({ kind: "personal", ownerUserId: input.ownerUserId });
 
-  const currentPrice = before.price.id;
-  if (currentPrice !== op.previous_price_id && currentPrice !== op.target_price_id) {
-    throw new BillingSafetyError(
-      "BILLING_PLAN_CHANGED",
-      "The subscription changed; billing review is required.",
-    );
-  }
-  if (
-    currentPrice === op.target_price_id &&
-    sub.metadata?.mpmPlanChangeOperation !== op.operation_id
-  ) {
-    throw new BillingSafetyError(
-      "BILLING_PLAN_CHANGED",
-      "The requested change cannot be attributed safely.",
-    );
-  }
+  // Hold the shared personal billing advisory lock across the entire critical section
+  // (state check, quote revalidation, Stripe mutation, invoice verification, entitlement sync,
+  // and durable state transition) so confirmation, preview, cancellation, and recovery
+  // cannot perform conflicting mutations.
+  const lockClient = await input.pool.connect();
+  let committed = false;
+  try {
+    await lockClient.query("BEGIN");
+    await lockClient.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+      `mpm-plan-change:${authority.accountId}:${authority.livemode}:${key}`,
+    ]);
 
-  const isUpgrade = quote.changeType === "upgrade";
-  if (!isUpgrade && currentPrice !== op.target_price_id) {
-    await assertCurrentPeriodPaidForDowngrade(input.stripe, input.pool, sub, {
-      ownerUserId: input.ownerUserId,
-      customerId: input.customerId,
-      accountId: authority.accountId,
-      livemode: authority.livemode,
-      previousPriceId: op.previous_price_id,
-      periodStart: before.current_period_start ?? quote.periodStart ?? 0,
-      periodEnd: before.current_period_end,
-    });
-  }
-
-  // Revalidate the Stripe preview quote immediately before mutation.
-  // If financial terms changed since preview, expire this operation and require fresh consent.
-  if (currentPrice !== op.target_price_id) {
-    const freshPreview = await input.stripe.invoices.createPreview({
-      customer: input.customerId,
-      subscription: sub.id,
-      subscription_details: {
-        items: [{ id: before.id, price: op.target_price_id, quantity: 1 }],
-        proration_behavior: isUpgrade ? "always_invoice" : "create_prorations",
-        proration_date: quote.prorationDate,
-        billing_cycle_anchor: "unchanged",
-      },
-    });
-    const freshAmounts = await extractPreviewAmounts(
-      input.stripe,
-      freshPreview,
-      quote.changeType,
-      quote.currency,
+    const { rows } = await lockClient.query(
+      `SELECT * FROM billing_plan_change_operations WHERE operation_id=$1 AND owner_user_id=$2
+       AND subscription_id=$3 AND customer_id=$4 AND account_id=$5 AND livemode=$6`,
+      [
+        input.operationId,
+        input.ownerUserId,
+        input.subscriptionId,
+        input.customerId,
+        authority.accountId,
+        authority.livemode,
+      ],
     );
-    if (
-      freshAmounts.amountDueNow !== quote.amountDueNow ||
-      freshAmounts.creditToNextInvoice !== quote.creditToNextInvoice
-    ) {
-      await input.pool.query(
-        "UPDATE billing_plan_change_operations SET state='expired' WHERE operation_id=$1 AND state='pending'",
-        [op.operation_id],
-      );
+    const op = rows[0];
+    if (!op) {
       throw new BillingSafetyError(
-        "BILLING_QUOTE_CHANGED",
-        "The prorated amount changed since your preview. Review a fresh preview before confirming.",
-        409,
+        "BILLING_PLAN_CHANGE_INVALID",
+        "This plan-change confirmation is invalid.",
       );
     }
-  }
-
-  const claimed = await input.pool.query(
-    `UPDATE billing_plan_change_operations SET state='applying'
-     WHERE operation_id=$1 AND ((state='pending' AND expires_at>now()) OR state='applying')
-     AND created_at>now()-interval '23 hours' RETURNING operation_id`,
-    [op.operation_id],
-  );
-  if (claimed.rowCount !== 1) {
-    const latest = await input.pool.query(
-      "SELECT state FROM billing_plan_change_operations WHERE operation_id=$1",
-      [op.operation_id],
-    );
-    if (latest.rows[0]?.state === "applied") {
+    const quote = op.quote as PersonalPlanChangeQuote;
+    if (op.state === "applied") {
+      await lockClient.query("COMMIT");
+      committed = true;
       return {
         applied: true,
         alreadyApplied: true,
         operationId: op.operation_id as string,
         verifiedAt: new Date(op.created_at),
         subscription: null as Stripe.Subscription | null,
-        subscriptionId: sub.id,
+        subscriptionId: input.subscriptionId,
         targetPlanKey: op.target_plan_key as string,
         changeType: quote.changeType,
         amountDueNow: quote.amountDueNow,
@@ -958,131 +1028,319 @@ export async function confirmPersonalPlanChange(
         nextRenewalAt: quote.nextRenewalAt,
       };
     }
-    throw new BillingSafetyError("BILLING_PLAN_CHANGE_EXPIRED", "Review a fresh plan-change preview.");
-  }
+    if (
+      op.state === "review_required" ||
+      op.state === "expired" ||
+      (op.state === "pending" && new Date(op.expires_at).getTime() <= Date.now()) ||
+      Date.now() - new Date(op.created_at).getTime() >= 23 * 60 * 60 * 1000
+    ) {
+      throw new BillingSafetyError(
+        "BILLING_PLAN_CHANGE_EXPIRED",
+        "The plan-change confirmation needs review or a new preview.",
+      );
+    }
+    const sub = await currentSubscription(input, authority);
+    const before = sub.items.data[0];
+    if (
+      before.current_period_end !== quote.nextRenewalAt ||
+      sub.billing_cycle_anchor !== quote.billingCycleAnchor ||
+      (quote.subscriptionId && quote.subscriptionId !== sub.id) ||
+      (quote.targetPriceId && quote.targetPriceId !== op.target_price_id)
+    ) {
+      throw new BillingSafetyError(
+        "BILLING_RENEWAL_CHANGED",
+        "The subscription renewed or changed. Review a fresh plan-change preview.",
+      );
+    }
+    if (
+      typeof quote.prorationDate !== "number" ||
+      quote.prorationDate < (before.current_period_start ?? 0) ||
+      quote.prorationDate >= before.current_period_end
+    ) {
+      throw new BillingSafetyError(
+        "BILLING_PREVIEW_STALE",
+        "The preview proration date is outside the current billing period. Review a fresh preview.",
+      );
+    }
 
-  if (currentPrice !== op.target_price_id) {
-    try {
-      await input.stripe.subscriptions.update(
-        sub.id,
-        {
+    const currentPrice = before.price.id;
+    if (currentPrice !== op.previous_price_id && currentPrice !== op.target_price_id) {
+      throw new BillingSafetyError(
+        "BILLING_PLAN_CHANGED",
+        "The subscription changed; billing review is required.",
+      );
+    }
+    if (
+      currentPrice === op.target_price_id &&
+      sub.metadata?.mpmPlanChangeOperation !== op.operation_id
+    ) {
+      throw new BillingSafetyError(
+        "BILLING_PLAN_CHANGED",
+        "The requested change cannot be attributed safely.",
+      );
+    }
+
+    const isUpgrade = quote.changeType === "upgrade";
+    if (!isUpgrade && currentPrice !== op.target_price_id) {
+      await assertCurrentPeriodPaidForDowngrade(input.stripe, input.pool, sub, {
+        ownerUserId: input.ownerUserId,
+        customerId: input.customerId,
+        accountId: authority.accountId,
+        livemode: authority.livemode,
+        previousPriceId: op.previous_price_id,
+        periodStart: before.current_period_start ?? quote.periodStart ?? 0,
+        periodEnd: before.current_period_end,
+        proposedCredit: quote.creditToNextInvoice,
+      });
+    }
+
+    // Revalidate the Stripe preview quote immediately before mutation.
+    if (currentPrice !== op.target_price_id) {
+      const freshPreview = await input.stripe.invoices.createPreview({
+        customer: input.customerId,
+        subscription: sub.id,
+        subscription_details: {
           items: [{ id: before.id, price: op.target_price_id, quantity: 1 }],
           proration_behavior: isUpgrade ? "always_invoice" : "create_prorations",
           proration_date: quote.prorationDate,
           billing_cycle_anchor: "unchanged",
-          payment_behavior: "error_if_incomplete",
-          metadata: {
-            ...sub.metadata,
-            sku: op.target_plan_key,
-            mpmPlanChangeOperation: op.operation_id,
-          },
         },
-        { idempotencyKey: `mpm-plan-change:${authority.accountId}:${op.operation_id}` },
+      });
+      const freshAmounts = await extractPreviewAmounts(
+        input.stripe,
+        freshPreview,
+        quote.changeType,
+        quote.currency,
       );
-    } catch (providerErr: any) {
-      const classifiedPaymentError = classifyStripePaymentError(providerErr);
-      if (classifiedPaymentError) {
-        // Verify Stripe kept the subscription intact on the previous paid price.
-        try {
-          const intact = await input.stripe.subscriptions.retrieve(sub.id);
-          const intactPrice = intact.items.data[0]?.price.id;
-          if (
-            intact.id === sub.id &&
-            intact.status === "active" &&
-            !intact.pending_update &&
-            intactPrice === op.previous_price_id
-          ) {
-            await input.pool.query(
-              "UPDATE billing_plan_change_operations SET state='expired' WHERE operation_id=$1 AND state='applying'",
-              [op.operation_id],
-            );
-            throw classifiedPaymentError;
-          }
-        } catch (verifyErr) {
-          if (verifyErr === classifiedPaymentError) throw verifyErr;
-        }
-        await input.pool.query(
-          "UPDATE billing_plan_change_operations SET state='review_required' WHERE operation_id=$1 AND state='applying'",
+      if (
+        freshAmounts.amountDueNow !== quote.amountDueNow ||
+        freshAmounts.creditToNextInvoice !== quote.creditToNextInvoice
+      ) {
+        await lockClient.query(
+          "UPDATE billing_plan_change_operations SET state='expired' WHERE operation_id=$1 AND state='pending'",
           [op.operation_id],
         );
+        await lockClient.query("COMMIT");
+        committed = true;
         throw new BillingSafetyError(
-          "BILLING_PLAN_CHANGE_UNVERIFIED",
-          "The plan change needs provider verification. Do not check out again.",
+          "BILLING_QUOTE_CHANGED",
+          "The prorated amount changed since your preview. Review a fresh preview before confirming.",
+          409,
         );
       }
-      throw providerErr;
     }
-  }
 
-  const after = await input.stripe.subscriptions.retrieve(sub.id);
-  const afterItem = after.items.data[0];
-  if (
-    after.id !== sub.id ||
-    after.status !== "active" ||
-    after.pending_update ||
-    afterItem?.price.id !== op.target_price_id ||
-    after.metadata?.mpmPlanChangeOperation !== op.operation_id ||
-    afterItem?.current_period_end !== quote.nextRenewalAt ||
-    after.billing_cycle_anchor !== quote.billingCycleAnchor ||
-    after.livemode !== authority.livemode ||
-    (typeof after.customer === "string" ? after.customer : after.customer.id) !== input.customerId
-  ) {
-    await input.pool.query(
-      "UPDATE billing_plan_change_operations SET state='review_required' WHERE operation_id=$1 AND state='applying'",
+    const claimed = await lockClient.query(
+      `UPDATE billing_plan_change_operations SET state='applying'
+       WHERE operation_id=$1 AND ((state='pending' AND expires_at>now()) OR state='applying')
+       AND created_at>now()-interval '23 hours' RETURNING operation_id`,
       [op.operation_id],
     );
-    throw new BillingSafetyError(
-      "BILLING_PLAN_CHANGE_UNVERIFIED",
-      "The plan change needs provider verification. Do not check out again.",
-    );
-  }
+    if (claimed.rowCount !== 1) {
+      const latest = await lockClient.query(
+        "SELECT state FROM billing_plan_change_operations WHERE operation_id=$1",
+        [op.operation_id],
+      );
+      if (latest.rows[0]?.state === "applied") {
+        await lockClient.query("COMMIT");
+        committed = true;
+        return {
+          applied: true,
+          alreadyApplied: true,
+          operationId: op.operation_id as string,
+          verifiedAt: new Date(op.created_at),
+          subscription: null as Stripe.Subscription | null,
+          subscriptionId: sub.id,
+          targetPlanKey: op.target_plan_key as string,
+          changeType: quote.changeType,
+          amountDueNow: quote.amountDueNow,
+          creditToNextInvoice: quote.creditToNextInvoice,
+          monthlyAmount: quote.monthlyAmount,
+          currency: quote.currency,
+          nextRenewalAt: quote.nextRenewalAt,
+        };
+      }
+      throw new BillingSafetyError("BILLING_PLAN_CHANGE_EXPIRED", "Review a fresh plan-change preview.");
+    }
 
-  // Founder-approved policy: verify the exact upgrade invoice before granting upgraded access.
-  if (isUpgrade) {
-    try {
-      await verifyUpgradeInvoiceEvidence({
-        stripe: input.stripe,
-        afterSubscription: after,
-        expectedCustomerId: input.customerId,
-        expectedLivemode: authority.livemode,
-        quote,
-        targetPriceId: op.target_price_id,
-      });
-    } catch (verifyErr) {
-      await input.pool.query(
+    if (currentPrice !== op.target_price_id) {
+      try {
+        await input.stripe.subscriptions.update(
+          sub.id,
+          {
+            items: [{ id: before.id, price: op.target_price_id, quantity: 1 }],
+            proration_behavior: isUpgrade ? "always_invoice" : "create_prorations",
+            proration_date: quote.prorationDate,
+            billing_cycle_anchor: "unchanged",
+            payment_behavior: "error_if_incomplete",
+            metadata: {
+              ...sub.metadata,
+              sku: op.target_plan_key,
+              mpmPlanChangeOperation: op.operation_id,
+            },
+          },
+          { idempotencyKey: `mpm-plan-change:${authority.accountId}:${op.operation_id}` },
+        );
+      } catch (providerErr: any) {
+        const classifiedPaymentError = classifyStripePaymentError(providerErr);
+        if (classifiedPaymentError) {
+          try {
+            const intact = await input.stripe.subscriptions.retrieve(sub.id);
+            const intactPrice = intact.items.data[0]?.price.id;
+            if (
+              intact.id === sub.id &&
+              intact.status === "active" &&
+              !intact.pending_update &&
+              intactPrice === op.previous_price_id
+            ) {
+              await lockClient.query(
+                "UPDATE billing_plan_change_operations SET state='expired' WHERE operation_id=$1 AND state='applying'",
+                [op.operation_id],
+              );
+              await lockClient.query("COMMIT");
+              committed = true;
+              throw classifiedPaymentError;
+            }
+          } catch (verifyErr) {
+            if (verifyErr === classifiedPaymentError) throw verifyErr;
+          }
+          await lockClient.query(
+            "UPDATE billing_plan_change_operations SET state='review_required' WHERE operation_id=$1 AND state='applying'",
+            [op.operation_id],
+          );
+          await lockClient.query("COMMIT");
+          committed = true;
+          throw new BillingSafetyError(
+            "BILLING_PLAN_CHANGE_UNVERIFIED",
+            "The plan change needs provider verification. Do not check out again.",
+          );
+        }
+        throw providerErr;
+      }
+    }
+
+    const after = await input.stripe.subscriptions.retrieve(sub.id);
+    const afterItem = after.items.data[0];
+    if (
+      after.id !== sub.id ||
+      after.status !== "active" ||
+      after.pending_update ||
+      afterItem?.price.id !== op.target_price_id ||
+      after.metadata?.mpmPlanChangeOperation !== op.operation_id ||
+      afterItem?.current_period_end !== quote.nextRenewalAt ||
+      after.billing_cycle_anchor !== quote.billingCycleAnchor ||
+      after.livemode !== authority.livemode ||
+      (typeof after.customer === "string" ? after.customer : after.customer.id) !== input.customerId
+    ) {
+      await lockClient.query(
         "UPDATE billing_plan_change_operations SET state='review_required' WHERE operation_id=$1 AND state='applying'",
         [op.operation_id],
       );
-      throw verifyErr;
+      await lockClient.query("COMMIT");
+      committed = true;
+      throw new BillingSafetyError(
+        "BILLING_PLAN_CHANGE_UNVERIFIED",
+        "The plan change needs provider verification. Do not check out again.",
+      );
     }
-  }
 
-  const verifiedAt = new Date();
-  await input.pool.query(
-    "UPDATE billing_plan_change_operations SET state='applied' WHERE operation_id=$1",
-    [op.operation_id],
-  );
-  return {
-    applied: true,
-    alreadyApplied: false,
-    operationId: op.operation_id as string,
-    verifiedAt,
-    subscription: after,
-    subscriptionId: sub.id,
-    targetPlanKey: op.target_plan_key as string,
-    changeType: quote.changeType,
-    amountDueNow: quote.amountDueNow,
-    creditToNextInvoice: quote.creditToNextInvoice,
-    monthlyAmount: quote.monthlyAmount,
-    currency: quote.currency,
-    nextRenewalAt: quote.nextRenewalAt,
-  };
+    // Strict upgrade invoice verification before entitlement synchronization or marking applied.
+    if (isUpgrade) {
+      try {
+        await verifyUpgradeInvoiceEvidence({
+          stripe: input.stripe,
+          afterSubscription: after,
+          expectedCustomerId: input.customerId,
+          expectedLivemode: authority.livemode,
+          quote,
+          targetPriceId: op.target_price_id,
+        });
+      } catch (verifyErr) {
+        await lockClient.query(
+          "UPDATE billing_plan_change_operations SET state='review_required' WHERE operation_id=$1 AND state='applying'",
+          [op.operation_id],
+        );
+        await lockClient.query("COMMIT");
+        committed = true;
+        throw verifyErr;
+      }
+    }
+
+    const verifiedAt = new Date();
+
+    // Never mark an operation 'applied' before required entitlement synchronization is verified.
+    // If synchronization fails, commit 'applying' state so recovery can retry safely without
+    // charging Stripe again.
+    if (input.syncEntitlements) {
+      let syncResult: { updated: boolean; verifiedCurrentState?: boolean; reason?: string };
+      try {
+        syncResult = await input.syncEntitlements({
+          subscription: after,
+          targetPlanKey: op.target_plan_key as string,
+          operationId: op.operation_id as string,
+          verifiedAt,
+        });
+      } catch {
+        await lockClient.query("COMMIT");
+        committed = true;
+        throw new BillingSafetyError(
+          "BILLING_ENTITLEMENT_SYNC_PENDING",
+          "Your plan change was verified with Stripe, but membership synchronization needs retry. Do not pay again.",
+          409,
+        );
+      }
+
+      const syncVerified =
+        syncResult.updated === true ||
+        (syncResult.reason === "STALE_EVENT" && syncResult.verifiedCurrentState === true);
+      if (!syncVerified) {
+        await lockClient.query("COMMIT");
+        committed = true;
+        throw new BillingSafetyError(
+          "BILLING_ENTITLEMENT_SYNC_PENDING",
+          "Your plan change was recorded, but membership access synchronization needs verification. Do not pay again.",
+          409,
+        );
+      }
+    }
+
+    await lockClient.query(
+      "UPDATE billing_plan_change_operations SET state='applied' WHERE operation_id=$1",
+      [op.operation_id],
+    );
+    await lockClient.query("COMMIT");
+    committed = true;
+
+    return {
+      applied: true,
+      alreadyApplied: false,
+      operationId: op.operation_id as string,
+      verifiedAt,
+      subscription: after,
+      subscriptionId: sub.id,
+      targetPlanKey: op.target_plan_key as string,
+      changeType: quote.changeType,
+      amountDueNow: quote.amountDueNow,
+      creditToNextInvoice: quote.creditToNextInvoice,
+      monthlyAmount: quote.monthlyAmount,
+      currency: quote.currency,
+      nextRenewalAt: quote.nextRenewalAt,
+    };
+  } catch (err) {
+    if (!committed) {
+      await lockClient.query("ROLLBACK");
+    }
+    throw err;
+  } finally {
+    lockClient.release();
+  }
 }
 
 /**
  * Cancels a verified Personal/Family subscription at period end (`cancel_at_period_end: true`).
- * Coordinates with open/in-flight plan-change operations via the existing advisory lock
- * and operation table so cancellation never races with an active upgrade/downgrade.
+ * Holds the shared personal billing advisory lock across the entire critical section
+ * (checking active operations, mutating Stripe, verifying the result, and expiring stale previews)
+ * so cancellation cannot race with preview, confirmation, or recovery.
  */
 export async function cancelPersonalSubscriptionAtPeriodEnd(
   input: PlanChangeInput & { acceptedCancellation: boolean },
@@ -1097,7 +1355,6 @@ export async function cancelPersonalSubscriptionAtPeriodEnd(
   const authority = await providerAuthority(input.stripe);
   const key = subjectKey({ kind: "personal", ownerUserId: input.ownerUserId });
 
-  // Coordinate against in-flight or unresolved plan-change operations before touching Stripe.
   const lockClient = await input.pool.connect();
   try {
     await lockClient.query("BEGIN");
@@ -1122,70 +1379,71 @@ export async function cancelPersonalSubscriptionAtPeriodEnd(
         409,
       );
     }
+
+    const sub = await currentSubscription(input, authority, { allowCancelAtPeriodEnd: true });
+    const item = sub.items.data[0];
+
+    if (sub.cancel_at_period_end) {
+      await lockClient.query("COMMIT");
+      return {
+        canceledAtPeriodEnd: true,
+        alreadyScheduled: true,
+        subscription: sub,
+        subscriptionId: sub.id,
+        accessThroughAt: item.current_period_end,
+      };
+    }
+
+    await input.stripe.subscriptions.update(
+      sub.id,
+      {
+        cancel_at_period_end: true,
+        metadata: {
+          ...sub.metadata,
+          mpmCancelAtPeriodEndRequestedBy: input.ownerUserId,
+        },
+      },
+      {
+        idempotencyKey: `mpm-personal-cancel-pe:${authority.accountId}:${sub.id}:${item.current_period_end}`,
+      },
+    );
+
+    const after = await input.stripe.subscriptions.retrieve(sub.id);
+    const afterItem = after.items.data[0];
+    if (
+      after.id !== sub.id ||
+      after.status !== "active" ||
+      after.cancel_at_period_end !== true ||
+      afterItem?.current_period_end !== item.current_period_end ||
+      after.livemode !== authority.livemode ||
+      (typeof after.customer === "string" ? after.customer : after.customer.id) !== input.customerId
+    ) {
+      throw new BillingSafetyError(
+        "BILLING_CANCEL_UNVERIFIED",
+        "Cancellation could not be verified with the billing provider. Please review billing settings.",
+        409,
+      );
+    }
+
+    // Expire any stale pending plan-change previews while still holding the lock.
+    await lockClient.query(
+      `UPDATE billing_plan_change_operations SET state='expired'
+       WHERE subject_key=$1 AND account_id=$2 AND livemode=$3 AND state='pending'`,
+      [key, authority.accountId, authority.livemode],
+    );
     await lockClient.query("COMMIT");
+
+    return {
+      canceledAtPeriodEnd: true,
+      alreadyScheduled: false,
+      subscription: after,
+      subscriptionId: sub.id,
+      accessThroughAt: afterItem.current_period_end,
+    };
   } catch (err) {
     await lockClient.query("ROLLBACK");
     throw err;
   } finally {
     lockClient.release();
   }
-
-  const sub = await currentSubscription(input, authority, { allowCancelAtPeriodEnd: true });
-  const item = sub.items.data[0];
-
-  if (sub.cancel_at_period_end) {
-    return {
-      canceledAtPeriodEnd: true,
-      alreadyScheduled: true,
-      subscription: sub,
-      subscriptionId: sub.id,
-      accessThroughAt: item.current_period_end,
-    };
-  }
-
-  await input.stripe.subscriptions.update(
-    sub.id,
-    {
-      cancel_at_period_end: true,
-      metadata: {
-        ...sub.metadata,
-        mpmCancelAtPeriodEndRequestedBy: input.ownerUserId,
-      },
-    },
-    {
-      idempotencyKey: `mpm-personal-cancel-pe:${authority.accountId}:${sub.id}:${item.current_period_end}`,
-    },
-  );
-
-  const after = await input.stripe.subscriptions.retrieve(sub.id);
-  const afterItem = after.items.data[0];
-  if (
-    after.id !== sub.id ||
-    after.status !== "active" ||
-    after.cancel_at_period_end !== true ||
-    afterItem?.current_period_end !== item.current_period_end ||
-    after.livemode !== authority.livemode ||
-    (typeof after.customer === "string" ? after.customer : after.customer.id) !== input.customerId
-  ) {
-    throw new BillingSafetyError(
-      "BILLING_CANCEL_UNVERIFIED",
-      "Cancellation could not be verified with the billing provider. Please review billing settings.",
-      409,
-    );
-  }
-
-  // Expire any stale pending plan-change previews now that cancellation is active.
-  await input.pool.query(
-    `UPDATE billing_plan_change_operations SET state='expired'
-     WHERE subject_key=$1 AND account_id=$2 AND livemode=$3 AND state='pending'`,
-    [key, authority.accountId, authority.livemode],
-  );
-
-  return {
-    canceledAtPeriodEnd: true,
-    alreadyScheduled: false,
-    subscription: after,
-    subscriptionId: sub.id,
-    accessThroughAt: afterItem.current_period_end,
-  };
 }

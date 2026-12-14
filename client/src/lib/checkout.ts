@@ -156,9 +156,13 @@ export async function startCheckout(
   }
 }
 
+import i18n from "@/i18n";
+
 function isSpanishLocale(): boolean {
   try {
     const lang =
+      i18n?.resolvedLanguage ||
+      i18n?.language ||
       (typeof document !== "undefined" ? document.documentElement.lang : "") ||
       (typeof navigator !== "undefined" ? navigator.language : "") ||
       "en";
@@ -186,6 +190,10 @@ function localizedPlanChangeError(code: string | undefined, fallback: string | u
       return es
         ? "Ya se aplicó un crédito por cambio a un plan menor en este período de facturación."
         : "A downgrade credit has already been issued for this billing period.";
+    case "BILLING_CREDIT_EXCEEDS_PAID_VALUE":
+      return es
+        ? "El crédito propuesto excede el monto pagado verificado para este período de facturación."
+        : "The proposed downgrade credit exceeds the verified paid value for the current billing period.";
     case "BILLING_QUOTE_CHANGED":
       return es
         ? "El monto prorrateado cambió desde tu vista previa. Revisa una nueva vista previa antes de confirmar."
