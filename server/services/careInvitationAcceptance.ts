@@ -229,7 +229,12 @@ export async function acceptStoredCareInvitation(invite: StoredCareInvitation, a
       }, scope);
     return { ...activation, member: member! };
   } catch (error) {
-    if (error instanceof ActivationError) throw new CareInvitationError(error.code, 409, error.message);
+    if (error instanceof ActivationError) {
+      throw new CareInvitationError(error.code, 409, error.message, {
+        ...(error.messageEs ? { messageEs: error.messageEs } : {}),
+        ...(error.details ?? {}),
+      });
+    }
     throw error;
   }
 }

@@ -269,6 +269,15 @@ router.patch("/:studioId/clients/:clientUserId/restore", async (req, res) => {
     console.log(`♻️ [StudioRestore] Client ${clientUserId} fully reactivated by pro ${userId} (studio ${studioId})`);
     res.json({ success: true });
   } catch (error) {
+    if (error instanceof ActivationError) {
+      return res.status(409).json({
+        code: error.code,
+        error: error.message,
+        message: error.message,
+        ...(error.messageEs ? { messageEs: error.messageEs } : {}),
+        ...(error.details ?? {}),
+      });
+    }
     console.error("Error restoring client:", error);
     res.status(500).json({ error: "Failed to restore client" });
   }
