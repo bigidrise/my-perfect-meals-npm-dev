@@ -66,11 +66,17 @@ async function resolveOptionalCurrentUser(req: Request): Promise<typeof users.$i
   return null;
 }
 
+function isAuthorizedDevTestOperator(
+  user: typeof users.$inferSelect | null | undefined,
+): boolean {
+  return Boolean(user && (user.isFounder || user.isAdmin || user.isSandbox));
+}
+
 /**
  * Fail-closed gate for EVERY Dev Test Harness endpoint:
  * 1. Returns 404 outside local Development (Production/Deployed always fails closed).
- * 2. Requires either an authenticated Founder/Admin session OR a valid signed
- *    `mpm_dev_test_origin` cookie backed by an active Founder/Admin record in DB.
+ * 2. Requires either an authenticated Founder/Admin/Sandbox session OR a valid signed
+ *    `mpm_dev_test_origin` cookie backed by an active Founder/Admin/Sandbox record in DB.
  */
 async function requireDevTestAuthorized(req: Request, res: Response, next: NextFunction) {
   if (!isDevTestHarnessEnabled()) {
@@ -88,18 +94,27 @@ async function requireDevTestAuthorized(req: Request, res: Response, next: NextF
         .from(users)
         .where(eq(users.id, origin.founderUserId))
         .limit(1);
-      if (candidate && (candidate.isFounder || candidate.isAdmin)) {
+      if (isAuthorizedDevTestOperator(candidate)) {
         founderUser = candidate;
       }
     }
 
-    if (!founderUser && currentUser && (currentUser.isFounder || currentUser.isAdmin)) {
+    if (!founderUser && isAuthorizedDevTestOperator(currentUser)) {
       founderUser = currentUser;
     }
 
     if (!founderUser) {
+      console.warn("[DevTestHarness] Authorization denied", {
+        hasSessionUser: Boolean((req.session as any)?.userId),
+        hasAuthToken: Boolean(req.headers["x-auth-token"]),
+        currentUserResolved: Boolean(currentUser),
+        isFounder: currentUser?.isFounder === true,
+        isAdmin: currentUser?.isAdmin === true,
+        isSandbox: currentUser?.isSandbox === true,
+        hasValidOrigin: Boolean(origin),
+      });
       return res.status(403).json({
-        error: "Development Test Harness requires authorized Development founder/admin access.",
+        error: "Development Test Harness requires authorized Development founder, admin, or sandbox access.",
       });
     }
 

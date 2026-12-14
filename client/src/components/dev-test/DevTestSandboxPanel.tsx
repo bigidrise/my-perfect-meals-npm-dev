@@ -117,9 +117,13 @@ export default function DevTestSandboxPanel({
     } catch (err: any) {
       setStatus(null);
       onStatusChange?.(null);
+      const rawMsg = String(err?.message || "");
+      const friendlyMsg = rawMsg.includes("403")
+        ? "Development Test Harness requires an authenticated founder, admin, or sandbox account in Development."
+        : rawMsg || "Dev Test Harness unavailable (requires authorized Development session).";
       setFeedback({
         kind: "error",
-        text: err?.message || "Dev Test Harness unavailable (requires authorized Development founder session).",
+        text: friendlyMsg,
       });
     } finally {
       setLoading(false);
