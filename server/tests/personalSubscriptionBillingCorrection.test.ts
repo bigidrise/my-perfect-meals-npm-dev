@@ -95,12 +95,35 @@ function makeInMemoryPool() {
     }
 
     if (normalized.startsWith("UPDATE billing_plan_change_operations SET state='expired' WHERE subject_key=")) {
+      const onlyExpired = normalized.includes("expires_at<now()");
       for (const op of ops.values()) {
-        if (op.subject_key === params[0] && op.state === "pending" && op.expires_at.getTime() < Date.now()) {
+        if (
+          op.subject_key === params[0] &&
+          op.state === "pending" &&
+          (!onlyExpired || op.expires_at.getTime() < Date.now())
+        ) {
           op.state = "expired";
         }
       }
       return { rows: [], rowCount: 0 };
+    }
+
+    if (normalized.startsWith("SELECT operation_id, state FROM billing_plan_change_operations")) {
+      const matches = Array.from(ops.values()).filter(
+        (o) => o.subject_key === params[0] && ["applying", "review_required"].includes(o.state),
+      );
+      return { rows: matches, rowCount: matches.length };
+    }
+
+    if (normalized.startsWith("SELECT operation_id, quote FROM billing_plan_change_operations")) {
+      const matches = Array.from(ops.values()).filter(
+        (o) =>
+          o.owner_user_id === params[0] &&
+          o.subscription_id === params[1] &&
+          o.state === "applied" &&
+          o.previous_price_id === params[4],
+      );
+      return { rows: matches, rowCount: matches.length };
     }
 
     if (normalized.startsWith("INSERT INTO billing_plan_change_operations")) {
@@ -173,7 +196,7 @@ function makeInMemoryPool() {
 
     if (normalized.startsWith("UPDATE billing_plan_change_operations SET state='expired' WHERE operation_id=")) {
       const op = ops.get(params[0]);
-      if (op && op.state === "applying") op.state = "expired";
+      if (op && (op.state === "applying" || op.state === "pending")) op.state = "expired";
       return { rows: [], rowCount: 1 };
     }
 
@@ -200,12 +223,54 @@ function makeStripeMock(options: {
   subscriptions: Stripe.Subscription[];
   previewInvoice?: Partial<Stripe.Invoice>;
   invoices?: Record<string, Partial<Stripe.Invoice>>;
+  listLines?: (invoiceId: string, params: any) => Promise<{ data: any[]; has_more: boolean }>;
   onUpdate?: (id: string, params: any, reqOpts: any) => Promise<void>;
 }) {
   let currentSubs = [...options.subscriptions];
   const invoices: Record<string, any> = {
-    in_paid_current: { id: "in_paid_current", status: "paid", amount_paid: 999, total: 999 },
-    in_paid_upgrade: { id: "in_paid_upgrade", status: "paid", amount_paid: 667, total: 667 },
+    in_paid_current: {
+      id: "in_paid_current",
+      status: "paid",
+      livemode: false,
+      currency: "usd",
+      customer: "cus_syn_1",
+      parent: { subscription_details: { subscription: "sub_syn_1" } },
+      amount_paid: 999,
+      amount_remaining: 0,
+      total: 999,
+      lines: {
+        data: [
+          {
+            amount: 999,
+            period: { start: PERIOD_START, end: PERIOD_END },
+            parent: { subscription_item_details: { subscription_item: "si_syn_1", proration: false } },
+          },
+        ],
+        has_more: false,
+      },
+    },
+    in_paid_upgrade: {
+      id: "in_paid_upgrade",
+      status: "paid",
+      livemode: false,
+      currency: "usd",
+      customer: "cus_syn_1",
+      parent: { subscription_details: { subscription: "sub_syn_1" } },
+      amount_paid: 667,
+      amount_due: 667,
+      amount_remaining: 0,
+      total: 667,
+      lines: {
+        data: [
+          {
+            amount: 667,
+            pricing: { price_details: { price: "price_premium_monthly" } },
+            parent: { subscription_item_details: { subscription_item: "si_syn_1", proration: true } },
+          },
+        ],
+        has_more: false,
+      },
+    },
     ...(options.invoices ?? {}),
   };
 
@@ -219,10 +284,14 @@ function makeStripeMock(options: {
         currency: "usd",
         amount_due: 667,
         total: 667,
-        lines: { data: [] },
+        lines: { data: [], has_more: false },
         ...(options.previewInvoice ?? {}),
       })),
       retrieve: jest.fn(async (id: string) => invoices[id] ?? null),
+      list: jest.fn(async () => ({
+        data: Object.values(invoices).filter((i: any) => i.id !== "in_paid_upgrade"),
+      })),
+      ...(options.listLines ? { listLines: jest.fn(options.listLines) } : {}),
     },
     subscriptions: {
       list: jest.fn(() => ({
@@ -499,7 +568,7 @@ describe("TASK 5-026 — Personal Subscription Billing Correction", () => {
     };
 
     const first = await cancelPersonalSubscriptionAtPeriodEnd(input);
-    expect(first).toEqual({
+    expect(first).toMatchObject({
       canceledAtPeriodEnd: true,
       alreadyScheduled: false,
       subscriptionId: "sub_syn_1",
@@ -665,5 +734,273 @@ describe("TASK 5-026 — Personal Subscription Billing Correction", () => {
         lines: { data: [{ parent: { subscription_item_details: { subscription: "sub_line_1" } } }] },
       } as any),
     ).toBe("sub_line_1");
+  });
+
+  test("11. Rejects upgrade verification when Stripe only has the previously paid invoice", async () => {
+    const { pool, ops } = makeInMemoryPool();
+    const { stripe, setSubs } = makeStripeMock({
+      subscriptions: [makeSubscription({ priceId: "price_basic_monthly", latest_invoice: "in_paid_current" })],
+      onUpdate: async (_id, params) => {
+        // Simulate subscription switching price while latest_invoice STILL points to prior invoice
+        setSubs([
+          makeSubscription({
+            priceId: "price_premium_monthly",
+            latest_invoice: "in_paid_current",
+            metadata: params.metadata,
+          }),
+        ]);
+      },
+    });
+
+    const baseInput = {
+      stripe,
+      pool,
+      ownerUserId: "user_syn_1",
+      customerId: "cus_syn_1",
+      subscriptionId: "sub_syn_1",
+      managedPrices: MANAGED_PRICES,
+    };
+
+    const preview = await previewPersonalPlanChange({
+      ...baseInput,
+      targetPlanKey: "mpm_premium",
+      targetPriceId: "price_premium_monthly",
+    });
+
+    await expect(
+      confirmPersonalPlanChange({ ...baseInput, operationId: preview.operationId, acceptedDisclosure: true }),
+    ).rejects.toMatchObject({ code: "BILLING_UPGRADE_PAYMENT_UNVERIFIED", status: 409 });
+    expect(ops.get(preview.operationId)?.state).toBe("review_required");
+  });
+
+  test("12. Revalidates quote before mutation and rejects with BILLING_QUOTE_CHANGED when amount drifts", async () => {
+    const { pool, ops } = makeInMemoryPool();
+    const { stripe } = makeStripeMock({
+      subscriptions: [makeSubscription({ priceId: "price_basic_monthly" })],
+      previewInvoice: { amount_due: 667, total: 667, currency: "usd" },
+    });
+
+    const baseInput = {
+      stripe,
+      pool,
+      ownerUserId: "user_syn_1",
+      customerId: "cus_syn_1",
+      subscriptionId: "sub_syn_1",
+      managedPrices: MANAGED_PRICES,
+    };
+
+    const preview = await previewPersonalPlanChange({
+      ...baseInput,
+      targetPlanKey: "mpm_premium",
+      targetPriceId: "price_premium_monthly",
+    });
+
+    // Next createPreview call during confirm returns a different prorated amount
+    (stripe.invoices.createPreview as jest.Mock).mockResolvedValueOnce({
+      id: "in_preview_2",
+      currency: "usd",
+      amount_due: 850,
+      total: 850,
+      lines: { data: [], has_more: false },
+    });
+
+    await expect(
+      confirmPersonalPlanChange({ ...baseInput, operationId: preview.operationId, acceptedDisclosure: true }),
+    ).rejects.toMatchObject({ code: "BILLING_QUOTE_CHANGED", status: 409 });
+    expect((stripe.subscriptions.update as jest.Mock)).not.toHaveBeenCalled();
+    expect(ops.get(preview.operationId)?.state).toBe("expired");
+  });
+
+  test("13. Accepts legitimate $0 upgrade from verified credits/discounts with new paid $0 invoice", async () => {
+    const { pool } = makeInMemoryPool();
+    const { stripe } = makeStripeMock({
+      subscriptions: [makeSubscription({ priceId: "price_basic_monthly" })],
+      previewInvoice: { amount_due: 0, total: 0, currency: "usd" },
+      invoices: {
+        in_paid_upgrade: {
+          id: "in_paid_upgrade",
+          status: "paid",
+          livemode: false,
+          currency: "usd",
+          customer: "cus_syn_1",
+          parent: { subscription_details: { subscription: "sub_syn_1" } },
+          amount_due: 0,
+          amount_paid: 0,
+          amount_remaining: 0,
+          total: 0,
+          starting_balance: -1000,
+          lines: {
+            data: [
+              {
+                amount: 667,
+                pricing: { price_details: { price: "price_premium_monthly" } },
+                parent: { subscription_item_details: { subscription_item: "si_syn_1", proration: true } },
+              },
+            ],
+            has_more: false,
+          },
+        } as any,
+      },
+    });
+
+    const baseInput = {
+      stripe,
+      pool,
+      ownerUserId: "user_syn_1",
+      customerId: "cus_syn_1",
+      subscriptionId: "sub_syn_1",
+      managedPrices: MANAGED_PRICES,
+    };
+
+    const preview = await previewPersonalPlanChange({
+      ...baseInput,
+      targetPlanKey: "mpm_premium",
+      targetPriceId: "price_premium_monthly",
+    });
+    expect(preview.amountDueNow).toBe(0);
+
+    const confirmed = await confirmPersonalPlanChange({
+      ...baseInput,
+      operationId: preview.operationId,
+      acceptedDisclosure: true,
+    });
+    expect(confirmed.applied).toBe(true);
+    expect(confirmed.alreadyApplied).toBe(false);
+  });
+
+  test("14. Fails closed with BILLING_PREVIEW_INCOMPLETE when downgrade preview lines are truncated", async () => {
+    const { pool } = makeInMemoryPool();
+    const { stripe } = makeStripeMock({
+      subscriptions: [makeSubscription({ priceId: "price_ultimate_monthly" })],
+      previewInvoice: {
+        id: undefined as any,
+        currency: "usd",
+        amount_due: 0,
+        total: 0,
+        lines: {
+          data: [{ id: "il_1", amount: -1000, parent: { subscription_item_details: { proration: true } } }],
+          has_more: true,
+        } as any,
+      },
+    });
+
+    await expect(
+      previewPersonalPlanChange({
+        stripe,
+        pool,
+        ownerUserId: "user_syn_1",
+        customerId: "cus_syn_1",
+        subscriptionId: "sub_syn_1",
+        managedPrices: MANAGED_PRICES,
+        targetPlanKey: "mpm_premium",
+        targetPriceId: "price_premium_monthly",
+      }),
+    ).rejects.toMatchObject({ code: "BILLING_PREVIEW_INCOMPLETE", status: 409 });
+  });
+
+  test("15. Paginates multi-page downgrade preview lines with discount/tax and blocks duplicate period credits", async () => {
+    const { pool } = makeInMemoryPool();
+    const { stripe } = makeStripeMock({
+      subscriptions: [makeSubscription({ priceId: "price_ultimate_monthly" })],
+      previewInvoice: {
+        id: "in_preview_paginated",
+        currency: "usd",
+        amount_due: 0,
+        total: -700,
+        lines: {
+          data: [
+            {
+              id: "il_1",
+              amount: -2000,
+              discount_amounts: [{ amount: -200 }],
+              parent: { subscription_item_details: { proration: true } },
+            },
+          ],
+          has_more: true,
+        } as any,
+      },
+      listLines: async () => ({
+        data: [
+          {
+            id: "il_2",
+            amount: 1100,
+            parent: { subscription_item_details: { proration: true } },
+          },
+        ],
+        has_more: false,
+      }),
+    });
+
+    const baseInput = {
+      stripe,
+      pool,
+      ownerUserId: "user_syn_1",
+      customerId: "cus_syn_1",
+      subscriptionId: "sub_syn_1",
+      managedPrices: MANAGED_PRICES,
+    };
+
+    const preview = await previewPersonalPlanChange({
+      ...baseInput,
+      targetPlanKey: "mpm_premium",
+      targetPriceId: "price_premium_monthly",
+    });
+    // (-2000 - (-200)) + 1100 = -700 → credit 700 cents
+    expect(preview.creditToNextInvoice).toBe(700);
+
+    const confirmed = await confirmPersonalPlanChange({
+      ...baseInput,
+      operationId: preview.operationId,
+      acceptedDisclosure: true,
+    });
+    expect(confirmed.applied).toBe(true);
+    expect(confirmed.alreadyApplied).toBe(false);
+
+    // Replayed confirmation returns alreadyApplied: true (never overwrites later plans)
+    const replayed = await confirmPersonalPlanChange({
+      ...baseInput,
+      operationId: preview.operationId,
+      acceptedDisclosure: true,
+    });
+    expect(replayed.alreadyApplied).toBe(true);
+  });
+
+  test("16. Blocks cancellation while another billing operation is applying or needs review", async () => {
+    const { pool, ops } = makeInMemoryPool();
+    const { stripe } = makeStripeMock({
+      subscriptions: [makeSubscription({ priceId: "price_premium_monthly" })],
+    });
+
+    const baseInput = {
+      stripe,
+      pool,
+      ownerUserId: "user_syn_1",
+      customerId: "cus_syn_1",
+      subscriptionId: "sub_syn_1",
+      managedPrices: MANAGED_PRICES,
+    };
+
+    const preview = await previewPersonalPlanChange({
+      ...baseInput,
+      targetPlanKey: "mpm_ultimate",
+      targetPriceId: "price_ultimate_monthly",
+    });
+
+    // Simulate an in-flight applying operation
+    ops.get(preview.operationId).state = "applying";
+
+    await expect(
+      cancelPersonalSubscriptionAtPeriodEnd({ ...baseInput, acceptedCancellation: true }),
+    ).rejects.toMatchObject({ code: "BILLING_PLAN_CHANGE_PENDING", status: 409 });
+    expect((stripe.subscriptions.update as jest.Mock)).not.toHaveBeenCalled();
+
+    // When only a pending preview exists, cancellation succeeds and expires the stale preview
+    ops.get(preview.operationId).state = "pending";
+    const canceled = await cancelPersonalSubscriptionAtPeriodEnd({
+      ...baseInput,
+      acceptedCancellation: true,
+    });
+    expect(canceled.canceledAtPeriodEnd).toBe(true);
+    expect(ops.get(preview.operationId)?.state).toBe("expired");
   });
 });

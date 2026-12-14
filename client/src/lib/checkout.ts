@@ -182,6 +182,26 @@ function localizedPlanChangeError(code: string | undefined, fallback: string | u
       return es
         ? "Los créditos por cambio a un plan menor solo están disponibles después de que se haya pagado el período de facturación actual."
         : "Downgrade credits are only available after the current billing period has been paid.";
+    case "BILLING_DUPLICATE_CREDIT_BLOCKED":
+      return es
+        ? "Ya se aplicó un crédito por cambio a un plan menor en este período de facturación."
+        : "A downgrade credit has already been issued for this billing period.";
+    case "BILLING_QUOTE_CHANGED":
+      return es
+        ? "El monto prorrateado cambió desde tu vista previa. Revisa una nueva vista previa antes de confirmar."
+        : "The prorated amount changed since your preview. Review a fresh preview before confirming.";
+    case "BILLING_PREVIEW_INCOMPLETE":
+      return es
+        ? "La vista previa de facturación de Stripe está incompleta. Se requiere revisión de facturación."
+        : "Stripe billing preview evidence was incomplete. Billing review is required.";
+    case "BILLING_UPGRADE_PAYMENT_UNVERIFIED":
+      return es
+        ? "No se pudo verificar el pago de la actualización. Tu acceso actual permanece sin cambios."
+        : "Upgrade payment could not be verified. Your current access remains unchanged.";
+    case "BILLING_ENTITLEMENT_SYNC_PENDING":
+      return es
+        ? "Tu cambio de plan fue registrado, pero la sincronización de tu membresía necesita verificación. No vuelvas a pagar."
+        : "Your plan change was recorded, but membership access synchronization needs verification. Do not pay again.";
     case "BILLING_RENEWAL_CHANGED":
     case "BILLING_PREVIEW_STALE":
     case "BILLING_PLAN_CHANGE_EXPIRED":
@@ -272,6 +292,49 @@ export async function changePersonalSubscriptionPlan(sku: CheckoutLookupKey): Pr
   }
   await send("confirm", { operationId: preview.operationId, acceptedDisclosure: true });
   return true;
+}
+
+export interface AuthoritativeBillingSummary {
+  personal: {
+    purchasedPlanKey: string | null;
+    billingState: "active" | "ending" | "expired" | "free" | "needs_review" | "unverified";
+    paidThrough: string | null;
+    cancelAtPeriodEnd: boolean;
+    canChangePlan: boolean;
+    canCancelAtPeriodEnd: boolean;
+  };
+  studio: {
+    purchasedPlanKey: string | null;
+    studioId: string | null;
+    billingState: "active" | "ending" | "expired" | "none" | "needs_review";
+    paidThrough: string | null;
+    includesFullPersonalAccess: boolean;
+  };
+  organization: {
+    purchasedPlanKey: string | null;
+    businessId: string | null;
+    billingState: "active" | "ending" | "expired" | "none" | "needs_review";
+    paidThrough: string | null;
+    includesFullPersonalAccess: boolean;
+  };
+  effectiveAccess: {
+    planLookupKey: string | null;
+    accessSource: "personal" | "studio" | "organization" | "pilot" | "sponsored" | "free" | "unverified";
+  };
+}
+
+export async function fetchAuthoritativeBillingSummary(): Promise<AuthoritativeBillingSummary | null> {
+  try {
+    const response = await fetch(apiUrl("/api/stripe/billing-summary"), {
+      method: "GET",
+      credentials: "include",
+      headers: { ...getAuthHeaders() },
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as AuthoritativeBillingSummary;
+  } catch {
+    return null;
+  }
 }
 
 /**

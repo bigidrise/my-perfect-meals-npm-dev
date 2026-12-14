@@ -25,7 +25,15 @@ import {
   getDisplayFeaturesForTier,
   IOS_DISPLAY_FEATURES,
 } from "@shared/planFeatures";
-import { startCheckout, changePersonalSubscriptionPlan, IOS_BLOCK_ERROR, SUBSCRIPTION_ALREADY_ACTIVE } from "@/lib/checkout";
+import {
+  startCheckout,
+  changePersonalSubscriptionPlan,
+  cancelPersonalSubscriptionAtPeriodEndClient,
+  fetchAuthoritativeBillingSummary,
+  type AuthoritativeBillingSummary,
+  IOS_BLOCK_ERROR,
+  SUBSCRIPTION_ALREADY_ACTIVE,
+} from "@/lib/checkout";
 import { getAuthHeaders } from "@/lib/auth";
 import {
   isIosNativeShell,
@@ -55,6 +63,67 @@ export default function PricingPage() {
     null,
   );
   const [restoringPurchases, setRestoringPurchases] = useState(false);
+  const [billingSummary, setBillingSummary] = useState<AuthoritativeBillingSummary | null>(null);
+  const [cancelingPersonal, setCancelingPersonal] = useState(false);
+  const [canceledAccessThrough, setCanceledAccessThrough] = useState<string | null>(null);
+
+  const isEs =
+    typeof document !== "undefined" &&
+    document.documentElement.lang?.toLowerCase().startsWith("es");
+
+  useEffect(() => {
+    if (!user || user.id.startsWith("guest-") || isIosNativeShell()) {
+      setBillingSummary(null);
+      return;
+    }
+    let cancelled = false;
+    fetchAuthoritativeBillingSummary().then((summary) => {
+      if (!cancelled) setBillingSummary(summary);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  async function handleCancelPersonalSubscription() {
+    setCancelingPersonal(true);
+    try {
+      const result = await cancelPersonalSubscriptionAtPeriodEndClient();
+      if (result.canceledAtPeriodEnd) {
+        const expIso = result.accessThroughAt
+          ? new Date(result.accessThroughAt * 1000).toISOString()
+          : null;
+        setCanceledAccessThrough(expIso);
+        const formatted = result.accessThroughAt
+          ? new Date(result.accessThroughAt * 1000).toLocaleDateString(isEs ? "es-US" : "en-US", {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })
+          : null;
+        toast({
+          title: isEs ? "Cancelación programada" : "Cancellation scheduled",
+          description: formatted
+            ? isEs
+              ? `Mantendrás tu acceso pagado hasta el ${formatted}. Después pasarás al plan Gratis sin perder tu cuenta ni tus datos.`
+              : `You will keep paid access through ${formatted}, then transition to Free without deleting your account or saved data.`
+            : isEs
+              ? "Las renovaciones futuras se detuvieron. Tu cuenta y datos permanecen intactos."
+              : "Future renewals have been stopped. Your account and saved data remain intact.",
+        });
+        const refreshed = await fetchAuthoritativeBillingSummary();
+        if (refreshed) setBillingSummary(refreshed);
+      }
+    } catch (err: any) {
+      toast({
+        title: isEs ? "No se pudo cancelar la suscripción" : "Unable to cancel subscription",
+        description: err?.message || (isEs ? "Revisa la configuración de facturación." : "Please review billing settings."),
+        variant: "destructive",
+      });
+    } finally {
+      setCancelingPersonal(false);
+    }
+  }
 
   const [procareRole, setProcareRole] = useState<"trainer" | "physician">(
     () => (localStorage.getItem("procare_role") as "trainer" | "physician" | null) || "trainer"
@@ -559,9 +628,35 @@ export default function PricingPage() {
   };
 
   const personalAliases: Record<string, string> = { mpm_basic_monthly: "mpm_basic", mpm_basic_plan_999: "mpm_basic", mpm_premium_monthly: "mpm_premium", mpm_premium_beta_monthly: "mpm_premium", mpm_upgrade_monthly: "mpm_premium", mpm_upgrade_beta_monthly: "mpm_premium", mpm_premium_plan_1999: "mpm_premium", mpm_ultimate_monthly: "mpm_ultimate", mpm_ultimate_plan_2999: "mpm_ultimate", mpm_family_base_monthly: "mpm_family_base", mpm_family_all_upgrade_monthly: "mpm_family_premium", mpm_family_all_premium_monthly: "mpm_family_premium", mpm_family_all_ultimate_monthly: "mpm_family_ultimate" };
-  const recordedPersonalPlan = user?.personalSubscriptionStatus === "active" ? user.personalPlanLookupKey : null;
+  // Use authoritative billing summary when available; never infer a paid Clinical
+  // personal subscription from effective platform access (e.g. Studio/Organization/pilot).
+  const recordedPersonalPlan = billingSummary
+    ? billingSummary.personal.purchasedPlanKey
+    : user?.personalSubscriptionStatus === "active"
+      ? user.personalPlanLookupKey
+      : null;
   const currentPersonalPlan = recordedPersonalPlan ? (personalAliases[recordedPersonalPlan] ?? recordedPersonalPlan) : null;
   const isCurrentPersonalPlan = (sku: string) => currentPersonalPlan === sku;
+  const isVerifiedFree =
+    billingSummary !== null &&
+    billingSummary.personal.billingState === "free" &&
+    !billingSummary.studio.includesFullPersonalAccess &&
+    !billingSummary.organization.includesFullPersonalAccess;
+  const hasIncludedProfessionalPersonalAccess =
+    Boolean(billingSummary?.studio.includesFullPersonalAccess || billingSummary?.organization.includesFullPersonalAccess) &&
+    !currentPersonalPlan;
+  const effectivePaidThroughIso =
+    canceledAccessThrough ||
+    (billingSummary?.personal.billingState === "ending" ? billingSummary.personal.paidThrough : null);
+  const canSwitchPersonalToFree =
+    !isIosNativeShell() &&
+    Boolean(currentPersonalPlan) &&
+    !effectivePaidThroughIso &&
+    (billingSummary ? billingSummary.personal.canCancelAtPeriodEnd : false);
+  const isCurrentStudioPlan = (sku: string) =>
+    billingSummary ? billingSummary.studio.purchasedPlanKey === sku : false;
+  const isCurrentOrgPlan =
+    billingSummary?.organization.purchasedPlanKey === "clinical_business_monthly";
 
   const getButtonText = (sku: string): string => {
     const currentPlan = currentPersonalPlan;
@@ -676,16 +771,43 @@ export default function PricingPage() {
           </p>
         </div>
 
+        {hasIncludedProfessionalPersonalAccess && (
+          <div className="rounded-2xl border border-blue-400/35 bg-blue-950/40 px-5 py-4 text-center shadow-lg backdrop-blur-lg">
+            <p className="font-semibold text-blue-200">
+              {isEs
+                ? "Tu suscripción pagada de Studio u Organización ya incluye acceso personal completo a la plataforma."
+                : "Your paid Studio or Organization subscription already includes full personal platform access."}
+            </p>
+            <p className="mt-1 text-xs text-white/75">
+              {isEs
+                ? "No necesitas comprar una suscripción personal adicional."
+                : "No separate personal subscription is required."}
+            </p>
+          </div>
+        )}
+
         {/* Free Tier Card */}
         <div className="mb-2">
-          <Card className="relative bg-black/30 backdrop-blur-lg text-white shadow-xl border border-white/15">
+          <Card
+            className={`relative bg-black/30 backdrop-blur-lg text-white shadow-xl ${
+              isVerifiedFree
+                ? "border-2 border-orange-400/60 ring-2 ring-orange-400/40"
+                : "border border-white/15"
+            }`}
+            data-testid="plan-card-free"
+          >
+            {isVerifiedFree && (
+              <Badge className="absolute top-3 right-3 bg-orange-600/80 text-white backdrop-blur-sm border border-white/10">
+                {isEs ? "Plan Actual" : "Current Plan"}
+              </Badge>
+            )}
             <CardHeader className="pb-4">
               <div className="space-y-2">
-                <h3 className="text-xl font-bold">Free</h3>
+                <h3 className="text-xl font-bold">{isEs ? "Gratis" : "Free"}</h3>
                 <p className="text-sm text-white/80">
-                  Explore the app at your own pace
+                  {isEs ? "Explora la aplicación a tu propio ritmo" : "Explore the app at your own pace"}
                 </p>
-                <p className="text-lg font-semibold">$0.00 / month</p>
+                <p className="text-lg font-semibold">{isEs ? "$0.00 / mes" : "$0.00 / month"}</p>
               </div>
             </CardHeader>
             <Separator className="bg-white/10" />
@@ -700,11 +822,46 @@ export default function PricingPage() {
               </div>
             </CardContent>
             <Separator className="bg-white/10" />
-            <div className="p-6">
-              <p className="text-xs text-white/50 text-center">
-                Upgrade anytime to unlock AI meal generation, builders, and
-                more.
-              </p>
+            <div className="p-6 space-y-3">
+              {effectivePaidThroughIso ? (
+                <div className="rounded-xl border border-amber-400/35 bg-amber-950/35 px-4 py-3 text-center">
+                  <p className="text-sm font-semibold text-amber-200">
+                    {isEs
+                      ? `Cambio a Gratis programado — acceso pagado activo hasta el ${new Date(effectivePaidThroughIso).toLocaleDateString("es-US", { year: "numeric", month: "long", day: "numeric" })}`
+                      : `Switch to Free scheduled — paid access active through ${new Date(effectivePaidThroughIso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`}
+                  </p>
+                  <p className="text-xs text-white/75 mt-1">
+                    {isEs
+                      ? "Tu cuenta, preferencias e historial se mantendrán intactos al finalizar el período pagado."
+                      : "Your account, saved preferences, and historical data will remain intact when your paid period ends."}
+                  </p>
+                </div>
+              ) : canSwitchPersonalToFree ? (
+                <Button
+                  onClick={handleCancelPersonalSubscription}
+                  disabled={cancelingPersonal}
+                  className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/25 font-semibold"
+                  size="lg"
+                  data-testid="button-cancel-personal-to-free"
+                >
+                  {cancelingPersonal ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      {isEs ? "Programando cancelación..." : "Scheduling cancellation..."}
+                    </>
+                  ) : isEs ? (
+                    "Cambiar a Gratis en la renovación"
+                  ) : (
+                    "Switch to Free at Renewal"
+                  )}
+                </Button>
+              ) : (
+                <p className="text-xs text-white/70 text-center">
+                  {isEs
+                    ? "Actualiza en cualquier momento para desbloquear generación de comidas con IA, constructores y más."
+                    : "Upgrade anytime to unlock AI meal generation, builders, and more."}
+                </p>
+              )}
             </div>
           </Card>
         </div>
@@ -974,7 +1131,7 @@ export default function PricingPage() {
 
             <div className={`grid gap-5 ${procareRolePlans.length <= 2 ? "grid-cols-1 md:grid-cols-2 max-w-2xl mx-auto" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"}`}>
               {procareRolePlans.map((plan) => {
-                const isCurrentPlan = user?.planLookupKey === plan.sku;
+                const isCurrentPlan = isCurrentStudioPlan(plan.sku);
                 const isMostPopular = !!plan.badge;
                 return (
                   <Card
@@ -1064,12 +1221,26 @@ export default function PricingPage() {
           </div>
 
           <div className="max-w-lg mx-auto">
-            <Card className="relative bg-black/30 backdrop-blur-lg border border-blue-500/30 text-white shadow-xl">
+            <Card
+              className={`relative bg-black/30 backdrop-blur-lg text-white shadow-xl ${
+                isCurrentOrgPlan
+                  ? "border-2 border-orange-400/60 ring-2 ring-orange-400/40"
+                  : "border border-blue-500/30"
+              }`}
+              data-testid="plan-card-clinical_business_monthly"
+            >
               <CardHeader className="pb-4">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xl font-bold">Organization</h3>
-                    <Badge className="bg-blue-600/80 text-white border border-blue-400/30">Business Suite</Badge>
+                    <div className="flex items-center gap-2">
+                      {isCurrentOrgPlan && (
+                        <Badge className="bg-lime-500/80 text-white border border-white/10">
+                          {isEs ? "Plan Actual" : "Current Plan"}
+                        </Badge>
+                      )}
+                      <Badge className="bg-blue-600/80 text-white border border-blue-400/30">Business Suite</Badge>
+                    </div>
                   </div>
                   <p className="text-blue-300 text-sm font-medium">Flat-rate organization management</p>
                   <div className="flex items-baseline gap-1 pt-1">

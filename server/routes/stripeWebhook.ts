@@ -825,7 +825,27 @@ router.post("/", async (req, res) => {
         processedUserId = user.id;
 
         if (subscription.status === "active" || subscription.status === "trialing") {
-          if (trustedPlan.planLookupKey === "clinical_business_monthly") await verifyOrganizationSubscriptionConsentEvidence({ metadata: subscription.metadata, userId: user.id, priceId: trustedPlan.priceId, subscriptionStatus: subscription.status });
+          if (trustedPlan.planLookupKey === "clinical_business_monthly") {
+            await verifyOrganizationSubscriptionConsentEvidence({ metadata: subscription.metadata, userId: user.id, priceId: trustedPlan.priceId, subscriptionStatus: subscription.status });
+          } else {
+            // Prevent webhook processing from bypassing required upgrade payment verification.
+            if (subscription.pending_update) {
+              console.warn(`[webhook] ${event.type} — ignoring subscription ${subscription.id} with unverified pending_update`);
+              break;
+            }
+            if (subscription.metadata?.mpmPlanChangeOperation && subscription.latest_invoice) {
+              const latestInv =
+                typeof subscription.latest_invoice === "string"
+                  ? (stripe ? await stripe.invoices.retrieve(subscription.latest_invoice) : null)
+                  : subscription.latest_invoice;
+              if (latestInv && latestInv.status !== "paid") {
+                console.warn(
+                  `[webhook] ${event.type} — deferring personal plan-change promotion for ${subscription.id} until invoice ${latestInv.id} is paid (status=${latestInv.status})`,
+                );
+                break;
+              }
+            }
+          }
           const mutationResult = trustedPlan.planLookupKey === "clinical_business_monthly"
             ? await applyBusinessSubscriptionTransition({
                 ownerUserId: user.id,

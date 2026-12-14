@@ -27,12 +27,15 @@ import { users } from "@shared/schema";
 import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { stripeBillingEvents, stripeIdentityOwners } from "../db/schema/stripeBilling";
 import { studios, studioBilling } from "../db/schema/studio";
+import { businesses } from "../db/schema/business";
 import { serviceBillingSnapshots } from "../db/schema/serviceBillingSnapshots";
 import { randomUUID } from "node:crypto";
 import { getBusinessOfferCheckoutAttribution } from "../services/businessOfferLinkService";
 import { validateRewardfulReferralForAffiliate } from "../services/rewardfulApi";
 import { getExpiredOrganizationForReconnect } from "../services/organizationBillingLifecycleService";
-import { resolveServiceBillingStatus } from "../services/serviceBillingStatus";
+import { readServiceBillingStatus, resolveServiceBillingStatus } from "../services/serviceBillingStatus";
+import { prepareVerifiedSnapshotHook } from "../services/verifiedServiceBillingWriter";
+import { isPersonalPlanKey } from "@shared/planFeatures";
 import {
   businessPilotActivationEnabled, assertOrganizationChargeAllowed,
   validateOrganizationBillingConsent, BusinessPilotActivationError,
@@ -491,23 +494,74 @@ for (const action of ["preview", "confirm", "cancel"] as const) {
         }));
       }
       if (action === "cancel") {
-        return res.json(await cancelPersonalSubscriptionAtPeriodEnd({
+        const canceled = await cancelPersonalSubscriptionAtPeriodEnd({
           ...input, acceptedCancellation: req.body?.acceptedCancellation === true,
-        }));
+        });
+        if (canceled.canceledAtPeriodEnd && canceled.subscription) {
+          const canceledPlanKey =
+            input.managedPrices.get(canceled.subscription.items.data[0]?.price.id ?? "") ??
+            canceled.subscription.metadata?.sku ??
+            null;
+          if (canceledPlanKey) {
+            const onAccepted = await prepareVerifiedSnapshotHook({
+              stripe,
+              subscription: canceled.subscription,
+              customerId: user.customerId,
+              ownerUserId: user.id,
+              expectedPlanKey: canceledPlanKey,
+              mutation: {
+                eventId: `plan-cancel:${canceled.subscriptionId}:${canceled.accessThroughAt}`,
+                eventCreatedAt: new Date(),
+                eventRank: 25,
+                source: "reconciliation",
+              },
+            });
+            if (onAccepted) {
+              await db.transaction(async (tx) => {
+                await onAccepted(tx, user.id, null);
+              });
+            }
+          }
+        }
+        const { subscription: _sub, ...safeCancelResponse } = canceled;
+        return res.json(safeCancelResponse);
       }
       const confirmed = await confirmPersonalPlanChange({
         ...input, operationId: req.body?.operationId, acceptedDisclosure: req.body?.acceptedDisclosure === true,
       });
-      if (confirmed.applied && confirmed.targetPlanKey) {
-        await updateUserSubscription({
+      if (confirmed.applied && !confirmed.alreadyApplied && confirmed.subscription && confirmed.targetPlanKey) {
+        const mutation = {
+          eventId: `plan-change:${confirmed.operationId}`,
+          eventCreatedAt: confirmed.verifiedAt,
+          eventRank: 25,
+          source: "reconciliation" as const,
+        };
+        const onAccepted = await prepareVerifiedSnapshotHook({
+          stripe,
+          subscription: confirmed.subscription,
+          customerId: user.customerId,
+          ownerUserId: user.id,
+          expectedPlanKey: confirmed.targetPlanKey,
+          mutation,
+        });
+        const syncResult = await updateUserSubscription({
           userId: user.id,
           lookupKey: confirmed.targetPlanKey,
           stripeCustomerId: user.customerId,
           stripeSubscriptionId: user.subscriptionId,
           storeAsPersonalPlan: true,
+          mutation,
+          onAccepted,
         });
+        if (!syncResult.updated && syncResult.reason !== "STALE_EVENT") {
+          return res.status(409).json({
+            code: "BILLING_ENTITLEMENT_SYNC_PENDING",
+            error: "Your plan change was recorded, but membership access synchronization needs verification. Do not pay again.",
+          });
+        }
       }
-      return res.json(confirmed);
+      const { subscription: _confirmedSub, ...safeConfirmedResponse } = confirmed;
+      return res.json(safeConfirmedResponse);
     } catch (error) {
       if (billingSafetyResponse(error, res)) return;
       return res.status(503).json({ code: "BILLING_PLAN_CHANGE_UNAVAILABLE",
@@ -515,6 +569,232 @@ for (const action of ["preview", "confirm", "cancel"] as const) {
     }
   });
 }
+
+/**
+ * GET /api/stripe/billing-summary
+ * Authoritative read-only summary distinguishing purchased subscriptions
+ * (Individual/Family, Studio, Organization) from effective platform access.
+ * Never infers a paid Clinical personal subscription from effective access,
+ * and never identifies an unknown or unverified billing state as Free.
+ */
+router.get("/billing-summary", requireAuth, async (req: any, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ error: "Authentication required" });
+
+    const [user] = await db
+      .select({
+        id: users.id,
+        planLookupKey: users.planLookupKey,
+        subscriptionStatus: users.subscriptionStatus,
+        personalPlanLookupKey: users.personalPlanLookupKey,
+        personalSubscriptionStatus: users.personalSubscriptionStatus,
+        stripeCustomerId: users.stripeCustomerId,
+        stripeSubscriptionId: users.stripeSubscriptionId,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const ownedStudios = await db
+      .select({
+        id: studios.id,
+        status: studios.status,
+      })
+      .from(studios)
+      .where(eq(studios.ownerUserId, userId));
+
+    const studioBillingRows =
+      ownedStudios.length > 0
+        ? await db
+            .select({
+              studioId: studioBilling.studioId,
+              stripeCustomerId: studioBilling.stripeCustomerId,
+              stripeSubscriptionId: studioBilling.stripeSubscriptionId,
+              planLookupKey: studioBilling.planLookupKey,
+              status: studioBilling.status,
+            })
+            .from(studioBilling)
+            .where(eq(studioBilling.studioId, ownedStudios[0].id))
+            .limit(1)
+        : [];
+    const activeStudioBilling = studioBillingRows[0] ?? null;
+
+    const ownedBusinesses = await db
+      .select({
+        id: businesses.id,
+        status: businesses.status,
+        stripeCustomerId: businesses.stripeCustomerId,
+        stripeSubscriptionId: businesses.stripeSubscriptionId,
+        commercialAccessMode: businesses.commercialAccessMode,
+      })
+      .from(businesses)
+      .where(eq(businesses.ownerUserId, userId))
+      .limit(5);
+    const paidOrg =
+      ownedBusinesses.find(
+        (b) =>
+          Boolean(b.stripeCustomerId && b.stripeSubscriptionId) &&
+          (b.status === "active" || b.commercialAccessMode === "paid"),
+      ) ?? null;
+
+    // 1. Personal/Family purchased subscription (never inferred from effective access)
+    const hasPersonalIds = Boolean(user.stripeCustomerId && user.stripeSubscriptionId);
+    const recordedPersonalKey =
+      user.personalPlanLookupKey && isPersonalPlanKey(user.personalPlanLookupKey)
+        ? user.personalPlanLookupKey
+        : null;
+    const personalSnapshot = hasPersonalIds
+      ? await readServiceBillingStatus({
+          serviceType: "personal",
+          ownerUserId: user.id,
+          stripeCustomerId: user.stripeCustomerId,
+          stripeSubscriptionId: user.stripeSubscriptionId,
+          trustedPlanKey: recordedPersonalKey,
+        })
+      : null;
+
+    let personalBillingState: "active" | "ending" | "expired" | "free" | "needs_review" | "unverified";
+    if (personalSnapshot && personalSnapshot.state !== "needs_review") {
+      personalBillingState = personalSnapshot.state;
+    } else if (hasPersonalIds && recordedPersonalKey && user.personalSubscriptionStatus === "active") {
+      personalBillingState = "active";
+    } else if (hasPersonalIds) {
+      personalBillingState = "needs_review";
+    } else if (
+      !user.personalSubscriptionStatus ||
+      user.personalSubscriptionStatus === "inactive" ||
+      user.personalSubscriptionStatus === "cancelled" ||
+      user.personalSubscriptionStatus === "canceled" ||
+      user.personalSubscriptionStatus === "free"
+    ) {
+      personalBillingState = "free";
+    } else {
+      personalBillingState = "unverified";
+    }
+
+    const personalPurchasedPlanKey =
+      personalBillingState === "active" || personalBillingState === "ending"
+        ? recordedPersonalKey
+        : null;
+
+    // 2. Studio purchased subscription
+    let studioBillingState: "active" | "ending" | "expired" | "none" | "needs_review" = "none";
+    let studioPaidThrough: string | null = null;
+    let studioPurchasedPlanKey: string | null = null;
+    if (activeStudioBilling?.stripeCustomerId && activeStudioBilling.stripeSubscriptionId) {
+      const studioSnap = await readServiceBillingStatus({
+        serviceType: "professional",
+        ownerUserId: user.id,
+        studioId: activeStudioBilling.studioId,
+        stripeCustomerId: activeStudioBilling.stripeCustomerId,
+        stripeSubscriptionId: activeStudioBilling.stripeSubscriptionId,
+        trustedPlanKey: activeStudioBilling.planLookupKey,
+      });
+      if (studioSnap.state !== "needs_review") {
+        studioBillingState = studioSnap.state;
+        studioPaidThrough = studioSnap.paidThrough;
+      } else if (activeStudioBilling.status === "active") {
+        studioBillingState = "active";
+      } else {
+        studioBillingState = "needs_review";
+      }
+      if (studioBillingState === "active" || studioBillingState === "ending") {
+        studioPurchasedPlanKey = activeStudioBilling.planLookupKey ?? null;
+      }
+    }
+
+    // 3. Organization purchased subscription
+    let orgBillingState: "active" | "ending" | "expired" | "none" | "needs_review" = "none";
+    let orgPaidThrough: string | null = null;
+    let orgPurchasedPlanKey: string | null = null;
+    if (paidOrg?.stripeCustomerId && paidOrg.stripeSubscriptionId) {
+      const orgSnap = await readServiceBillingStatus({
+        serviceType: "organization",
+        ownerUserId: user.id,
+        businessId: paidOrg.id,
+        stripeCustomerId: paidOrg.stripeCustomerId,
+        stripeSubscriptionId: paidOrg.stripeSubscriptionId,
+        trustedPlanKey: "clinical_business_monthly",
+      });
+      if (orgSnap.state !== "needs_review") {
+        orgBillingState = orgSnap.state;
+        orgPaidThrough = orgSnap.paidThrough;
+      } else if (paidOrg.status === "active") {
+        orgBillingState = "active";
+      } else {
+        orgBillingState = "needs_review";
+      }
+      if (orgBillingState === "active" || orgBillingState === "ending") {
+        orgPurchasedPlanKey = "clinical_business_monthly";
+      }
+    }
+
+    const studioIncludesPersonal =
+      studioBillingState === "active" || studioBillingState === "ending";
+    const orgIncludesPersonal =
+      orgBillingState === "active" || orgBillingState === "ending";
+
+    const accessSource =
+      personalPurchasedPlanKey
+        ? "personal"
+        : orgIncludesPersonal
+          ? "organization"
+          : studioIncludesPersonal
+            ? "studio"
+            : user.subscriptionStatus === "active" && user.planLookupKey
+              ? "sponsored"
+              : personalBillingState === "free"
+                ? "free"
+                : "unverified";
+
+    return res.json({
+      personal: {
+        purchasedPlanKey: personalPurchasedPlanKey,
+        billingState: personalBillingState,
+        paidThrough: personalSnapshot?.paidThrough ?? null,
+        cancelAtPeriodEnd: personalBillingState === "ending",
+        canChangePlan:
+          billingSafeguardsEnabled() &&
+          hasPersonalIds &&
+          personalBillingState === "active" &&
+          Boolean(personalPurchasedPlanKey),
+        canCancelAtPeriodEnd:
+          billingSafeguardsEnabled() &&
+          hasPersonalIds &&
+          personalBillingState === "active" &&
+          Boolean(personalPurchasedPlanKey),
+      },
+      studio: {
+        purchasedPlanKey: studioPurchasedPlanKey,
+        studioId: activeStudioBilling?.studioId ?? null,
+        billingState: studioBillingState,
+        paidThrough: studioPaidThrough,
+        includesFullPersonalAccess: studioIncludesPersonal,
+      },
+      organization: {
+        purchasedPlanKey: orgPurchasedPlanKey,
+        businessId: paidOrg?.id ?? null,
+        billingState: orgBillingState,
+        paidThrough: orgPaidThrough,
+        includesFullPersonalAccess: orgIncludesPersonal,
+      },
+      effectiveAccess: {
+        planLookupKey: user.planLookupKey ?? null,
+        accessSource,
+      },
+    });
+  } catch (err) {
+    console.error("[stripe/billing-summary] Error:", err);
+    return res.status(503).json({
+      code: "BILLING_SUMMARY_UNAVAILABLE",
+      error: "Billing status could not be verified right now.",
+    });
+  }
+});
 
 router.post("/reconcile-checkout", requireAuth, async (req: any, res) => {
   if (!stripe) {
