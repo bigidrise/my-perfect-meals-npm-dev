@@ -83,14 +83,7 @@ export default function PricingPage() {
   useEffect(() => {
     if (!planFromUrl || isIosNativeShell()) return;
     if (user && !user.id.startsWith("guest-")) {
-      const t = setTimeout(async () => {
-        try {
-          await startCheckout(planFromUrl, { context: "website_deeplink" });
-        } catch {
-          // user can select the plan manually on the page
-        }
-      }, 600);
-      return () => clearTimeout(t);
+      document.getElementById(`pricing-plan-${planFromUrl}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
     } else {
       sessionStorage.setItem("mpm_pending_plan", planFromUrl);
       setLocation("/welcome");
@@ -529,15 +522,24 @@ export default function PricingPage() {
       }
       if ((error as any)?.code === SUBSCRIPTION_ALREADY_ACTIVE) {
         if ((error as any)?.canChangePlan === true) {
+          const isEs = typeof document !== "undefined" && document.documentElement.lang?.toLowerCase().startsWith("es");
           try {
             const changed = await changePersonalSubscriptionPlan(sku);
             if (changed) {
-              toast({ title: "Existing subscription updated",
-                description: "No new subscription was created. Membership changes are being verified." });
+              toast({
+                title: isEs ? "Suscripción existente actualizada" : "Existing subscription updated",
+                description: isEs
+                  ? "No se creó una suscripción duplicada. Tus cambios de membresía ya están verificados."
+                  : "No new subscription was created. Your membership change has been verified.",
+              });
               setLocation("/settings");
             }
           } catch (changeError: any) {
-            toast({ title: "Plan change needs review", description: changeError.message, variant: "destructive" });
+            toast({
+              title: isEs ? "El cambio de plan requiere revisión" : "Plan change needs review",
+              description: changeError.message,
+              variant: "destructive",
+            });
           }
           return;
         }
@@ -556,8 +558,13 @@ export default function PricingPage() {
     }
   };
 
+  const personalAliases: Record<string, string> = { mpm_basic_monthly: "mpm_basic", mpm_basic_plan_999: "mpm_basic", mpm_premium_monthly: "mpm_premium", mpm_premium_beta_monthly: "mpm_premium", mpm_upgrade_monthly: "mpm_premium", mpm_upgrade_beta_monthly: "mpm_premium", mpm_premium_plan_1999: "mpm_premium", mpm_ultimate_monthly: "mpm_ultimate", mpm_ultimate_plan_2999: "mpm_ultimate", mpm_family_base_monthly: "mpm_family_base", mpm_family_all_upgrade_monthly: "mpm_family_premium", mpm_family_all_premium_monthly: "mpm_family_premium", mpm_family_all_ultimate_monthly: "mpm_family_ultimate" };
+  const recordedPersonalPlan = user?.personalSubscriptionStatus === "active" ? user.personalPlanLookupKey : null;
+  const currentPersonalPlan = recordedPersonalPlan ? (personalAliases[recordedPersonalPlan] ?? recordedPersonalPlan) : null;
+  const isCurrentPersonalPlan = (sku: string) => currentPersonalPlan === sku;
+
   const getButtonText = (sku: string): string => {
-    const currentPlan = user?.planLookupKey;
+    const currentPlan = currentPersonalPlan;
 
     if (currentPlan === sku) {
       return "Current Plan";
@@ -569,6 +576,14 @@ export default function PricingPage() {
 
     // Define tier hierarchy for consumer plans
     const consumerTiers: Record<string, number> = {
+      mpm_basic: 1,
+      mpm_premium: 2,
+      mpm_ultimate: 3,
+      mpm_basic_plan_999: 1,
+      mpm_premium_plan_1999: 2,
+      mpm_ultimate_plan_2999: 3,
+      mpm_upgrade_monthly: 2,
+      mpm_upgrade_beta_monthly: 2,
       mpm_basic_monthly: 1,
       mpm_premium_monthly: 2,
       mpm_premium_beta_monthly: 2, // Same tier as upgrade
@@ -709,10 +724,11 @@ export default function PricingPage() {
                 <Card
                   key={plan.sku}
                   className={`relative h-full bg-black/30 backdrop-blur-lg text-white shadow-xl ${
-                    plan.sku === "mpm_premium"
+                    isCurrentPersonalPlan(plan.sku)
                       ? "border-2 border-orange-400/60 ring-2 ring-orange-400/40"
                       : "border border-white/15"
                   }`}
+                  id={`pricing-plan-${plan.sku}`}
                   data-testid={`plan-card-${plan.sku}`}
                 >
                   {plan.badge && (
@@ -755,7 +771,7 @@ export default function PricingPage() {
                       }`}
                       size="lg"
                       onClick={() => handleSelectPlan(plan.sku)}
-                      disabled={user?.planLookupKey === plan.sku}
+                      disabled={isCurrentPersonalPlan(plan.sku)}
                       data-testid={`button-select-${plan.sku}`}
                     >
                       {getButtonText(plan.sku)}
@@ -774,8 +790,9 @@ export default function PricingPage() {
             {familyPlans.map((plan) => (
               <Card
                 key={plan.sku}
-                className="relative h-full bg-black/30 backdrop-blur-lg border border-white/15 text-white shadow-xl"
-                data-testid={`plan-card-${plan.sku}`}
+                className={`relative h-full bg-black/30 backdrop-blur-lg text-white shadow-xl ${isCurrentPersonalPlan(plan.sku) ? "border-2 border-orange-400/60 ring-2 ring-orange-400/40" : "border border-white/15"}`}
+                id={`pricing-plan-${plan.sku}`}
+                  data-testid={`plan-card-${plan.sku}`}
               >
                 {plan.badge && (
                   <Badge className="absolute top-3 right-3 bg-blue-600/80 text-white backdrop-blur-sm border border-white/10">
@@ -818,7 +835,7 @@ export default function PricingPage() {
                     className="w-full bg-white/5 hover:bg-white/10 border border-white/20 text-white"
                     size="lg"
                     onClick={() => handleSelectPlan(plan.sku)}
-                    disabled={user?.planLookupKey === plan.sku}
+                    disabled={isCurrentPersonalPlan(plan.sku)}
                     data-testid={`button-select-${plan.sku}`}
                   >
                     {getButtonText(plan.sku)}

@@ -156,9 +156,63 @@ export async function startCheckout(
   }
 }
 
+function isSpanishLocale(): boolean {
+  try {
+    const lang =
+      (typeof document !== "undefined" ? document.documentElement.lang : "") ||
+      (typeof navigator !== "undefined" ? navigator.language : "") ||
+      "en";
+    return lang.toLowerCase().startsWith("es");
+  } catch {
+    return false;
+  }
+}
+
+function localizedPlanChangeError(code: string | undefined, fallback: string | undefined, es: boolean): string {
+  switch (code) {
+    case "BILLING_UPGRADE_PAYMENT_FAILED":
+      return es
+        ? "No se pudo completar el pago de la actualización. Tu suscripción y acceso actuales permanecen sin cambios."
+        : "The upgrade payment could not be completed. Your current subscription and access remain unchanged.";
+    case "BILLING_UPGRADE_AUTHENTICATION_REQUIRED":
+      return es
+        ? "Tu banco requiere autenticación adicional antes de completar esta actualización. Tu plan actual sigue activo."
+        : "Your bank requires additional payment authentication before this upgrade can be completed. Your current plan remains active.";
+    case "BILLING_UNPAID_PERIOD_CREDIT_BLOCKED":
+      return es
+        ? "Los créditos por cambio a un plan menor solo están disponibles después de que se haya pagado el período de facturación actual."
+        : "Downgrade credits are only available after the current billing period has been paid.";
+    case "BILLING_RENEWAL_CHANGED":
+    case "BILLING_PREVIEW_STALE":
+    case "BILLING_PLAN_CHANGE_EXPIRED":
+      return es
+        ? "La vista previa del cambio de plan venció o tu suscripción se renovó. Revisa una nueva vista previa antes de confirmar."
+        : "This plan-change preview expired or your subscription renewed. Review a fresh preview before confirming.";
+    case "BILLING_PLAN_CHANGE_PENDING":
+      return es
+        ? "Otro cambio de plan necesita verificación antes de continuar. No realices otro pago."
+        : "Another plan change needs verification before continuing. Do not pay again.";
+    default:
+      return (
+        fallback ||
+        (es
+          ? "Los cambios de plan requieren revisión de facturación. No realices otro pago."
+          : "Plan changes require billing review. Do not pay again.")
+      );
+  }
+}
+
 /** Explicit consent changes the existing contract; it never falls back to a new Checkout. */
 export async function changePersonalSubscriptionPlan(sku: CheckoutLookupKey): Promise<boolean> {
-  if (isIosNativeShell()) throw new Error("Manage App Store subscriptions through Apple.");
+  const es = isSpanishLocale();
+  if (isIosNativeShell()) {
+    throw new Error(
+      es
+        ? "Administra las suscripciones del App Store a través de Apple."
+        : "Manage App Store subscriptions through Apple.",
+    );
+  }
+  const locale = es ? "es-US" : "en-US";
   const send = async (path: string, body: object) => {
     const response = await fetch(apiUrl(`/api/stripe/plan-change/${path}`), {
       method: "POST", credentials: "include",
@@ -166,18 +220,96 @@ export async function changePersonalSubscriptionPlan(sku: CheckoutLookupKey): Pr
       body: JSON.stringify(body),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data?.error || "Plan changes require billing review. Do not pay again.");
+    if (!response.ok) {
+      throw new Error(localizedPlanChangeError(data?.code, data?.error, es));
+    }
     return data;
   };
   const preview = await send("preview", { sku });
-  const monthly = new Intl.NumberFormat(undefined, { style: "currency", currency: preview.currency })
-    .format(preview.monthlyAmount / 100);
-  const renewal = new Date(preview.nextRenewalAt * 1000).toLocaleDateString();
-  if (!window.confirm(`Change your existing subscription to ${monthly}/month?\n\n${preview.disclosure}\n\nNext renewal: ${renewal}. No new subscription will be created.`)) {
+  const fmt = (cents: number) =>
+    new Intl.NumberFormat(locale, { style: "currency", currency: preview.currency || "usd" }).format(cents / 100);
+  const monthly = fmt(preview.monthlyAmount);
+  const renewal = new Date(preview.nextRenewalAt * 1000).toLocaleDateString(locale);
+  const disclosureText = es && preview.disclosureEs ? preview.disclosureEs : preview.disclosure;
+
+  const summaryLines: string[] = [];
+  if (preview.changeType === "upgrade") {
+    summaryLines.push(
+      es
+        ? `¿Actualizar tu suscripción existente a ${monthly}/mes?`
+        : `Upgrade your existing subscription to ${monthly}/month?`,
+    );
+    summaryLines.push(
+      es
+        ? `Cargo prorrateado inmediato hoy: ${fmt(preview.amountDueNow ?? 0)}`
+        : `Immediate prorated charge today: ${fmt(preview.amountDueNow ?? 0)}`,
+    );
+  } else if (preview.changeType === "downgrade") {
+    summaryLines.push(
+      es
+        ? `¿Cambiar tu suscripción existente a ${monthly}/mes?`
+        : `Change your existing subscription to ${monthly}/month?`,
+    );
+    summaryLines.push(
+      es
+        ? `Crédito aplicado a tu próxima factura: ${fmt(preview.creditToNextInvoice ?? 0)} (sin cobro hoy)`
+        : `Credit toward your next invoice: ${fmt(preview.creditToNextInvoice ?? 0)} ($0 due today)`,
+    );
+  } else {
+    summaryLines.push(
+      es
+        ? `¿Cambiar tu suscripción existente a ${monthly}/mes?`
+        : `Change your existing subscription to ${monthly}/month?`,
+    );
+  }
+
+  const promptMessage = es
+    ? `${summaryLines.join("\n")}\n\n${disclosureText}\n\nPróxima renovación: ${renewal}. No se creará una suscripción nueva.`
+    : `${summaryLines.join("\n")}\n\n${disclosureText}\n\nNext renewal: ${renewal}. No new subscription will be created.`;
+
+  if (!window.confirm(promptMessage)) {
     return false;
   }
   await send("confirm", { operationId: preview.operationId, acceptedDisclosure: true });
   return true;
+}
+
+/**
+ * Cancels a Personal/Family Stripe subscription at period end without deleting the account
+ * or historical data. Preserves paid access through the current paid billing period.
+ */
+export async function cancelPersonalSubscriptionAtPeriodEndClient(): Promise<{
+  canceledAtPeriodEnd: boolean;
+  accessThroughAt?: number;
+}> {
+  const es = isSpanishLocale();
+  if (isIosNativeShell()) {
+    throw new Error(
+      es
+        ? "Administra o cancela las suscripciones del App Store a través de Apple."
+        : "Manage or cancel App Store subscriptions through Apple.",
+    );
+  }
+  const confirmMsg = es
+    ? "¿Cancelar las renovaciones futuras de tu suscripción personal? Mantendrás tu acceso pagado hasta el final del período actual, y tu cuenta y datos guardados permanecerán intactos."
+    : "Stop future renewal charges on your personal subscription? You will keep paid access through the end of your current billing period, and your account and saved data will remain intact.";
+  if (!window.confirm(confirmMsg)) {
+    return { canceledAtPeriodEnd: false };
+  }
+  const response = await fetch(apiUrl("/api/stripe/plan-change/cancel"), {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify({ acceptedCancellation: true }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(localizedPlanChangeError(data?.code, data?.error, es));
+  }
+  return {
+    canceledAtPeriodEnd: Boolean(data?.canceledAtPeriodEnd),
+    accessThroughAt: data?.accessThroughAt,
+  };
 }
 
 export async function openCustomerPortal(

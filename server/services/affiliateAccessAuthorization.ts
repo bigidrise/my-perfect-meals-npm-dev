@@ -189,7 +189,7 @@ export async function authorizeAffiliateCommercialAction(
     }
 
     const progression = await getAcademyProgression(userId);
-    if (!progression.summary.coreComplete) {
+    if (progression?.summary?.coreComplete !== true) {
       return {
         authorized: false,
         scope,

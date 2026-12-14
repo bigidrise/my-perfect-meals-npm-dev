@@ -4578,6 +4578,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return t === "premium" || t === "ultimate";
         })(),
         planLookupKey: user.planLookupKey,
+        personalPlanLookupKey: user.personalPlanLookupKey ?? null,
+        personalSubscriptionStatus: user.personalSubscriptionStatus ?? null,
         selectedMealBuilder: user.selectedMealBuilder,
         isTester: user.isTester || false,
         isSandbox: user.isSandbox || false,

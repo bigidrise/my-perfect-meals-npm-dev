@@ -564,6 +564,7 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
       // Block 4C-8: downgraded personal affiliate is also blocked from active SSO link generation
       mockSelectQueue([
         [historicalAccount],
+        [historicalAccount],
         [{ id: "u-downgraded", planLookupKey: "mpm_free", subscriptionStatus: "canceled", stripeCustomerId: null, stripeSubscriptionId: null }],
       ]);
       const portalRes = makeRes();
@@ -572,6 +573,7 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
         portalRes,
       );
       expect(portalRes.status).toHaveBeenCalledWith(403);
+      expect(getRewardfulMagicLink).not.toHaveBeenCalled();
       expect(portalRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED" }));
     });
 

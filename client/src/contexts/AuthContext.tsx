@@ -100,6 +100,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           name: userData.username || userData.firstName,
           entitlements: userData.entitlements || [],
           planLookupKey: userData.planLookupKey,
+          personalPlanLookupKey: userData.personalPlanLookupKey,
+          personalSubscriptionStatus: userData.personalSubscriptionStatus,
           personalClinicalReconciliationEndsAt: userData.personalClinicalReconciliationEndsAt ?? null,
           selectedMealBuilder: userData.selectedMealBuilder,
           isTester: userData.isTester || false,

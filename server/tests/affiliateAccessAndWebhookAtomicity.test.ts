@@ -216,6 +216,15 @@ describe("Task 3B — Block 4C-8: Centralized Access, SSO Verification & Atomic 
         eligible: true,
         basis: "organization_paid_activation",
       });
+      const academyMock = jest.requireMock("../services/academyProgression").getAcademyProgression as jest.Mock;
+      const ownerInput = { scope: "organization" as const, userId: "u-owner", account: orgAccount, workspace: { organizationId: "org-1", organizationRole: "owner" }, action: "issue_sso_link" as const };
+      academyMock.mockResolvedValueOnce(null);
+      expect(await authorizeAffiliateCommercialAction(ownerInput)).toMatchObject({ authorized: false, status: 403, code: "ACADEMY_INCOMPLETE" });
+      academyMock.mockResolvedValueOnce({ summary: { coreComplete: false } });
+      expect(await authorizeAffiliateCommercialAction(ownerInput)).toMatchObject({ authorized: false, status: 403, code: "ACADEMY_INCOMPLETE" });
+      academyMock.mockResolvedValueOnce({ summary: { coreComplete: true } });
+      expect(await authorizeAffiliateCommercialAction({ ...ownerInput, workspace: { ...ownerInput.workspace, organizationRole: "admin" } })).toMatchObject({ authorized: true });
+      academyMock.mockResolvedValueOnce({ summary: { coreComplete: true } });
       const ownerRes = await authorizeAffiliateCommercialAction({
         scope: "organization",
         userId: "u-owner",

@@ -17,7 +17,11 @@ import { claimStripeIdentityOwnership } from "../services/stripeIdentityOwnershi
 import { db, pool } from "../db";
 import { billingCheckoutCreator, billingSafeguardsEnabled, billingSafetyResponse, managedBillingPrices } from "../services/billingSafeguards/runtime";
 import { assertPersonalCheckoutPlan } from "../services/billingSafeguards/subjects";
-import { previewPersonalPlanChange, confirmPersonalPlanChange } from "../services/billingSafeguards/planChanges";
+import {
+  previewPersonalPlanChange,
+  confirmPersonalPlanChange,
+  cancelPersonalSubscriptionAtPeriodEnd,
+} from "../services/billingSafeguards/planChanges";
 import { STRIPE_PRICE_IDS } from "../config/stripePrices";
 import { users } from "@shared/schema";
 import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
@@ -463,7 +467,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
   }
 });
 
-for (const action of ["preview", "confirm"] as const) {
+for (const action of ["preview", "confirm", "cancel"] as const) {
   router.post(`/plan-change/${action}`, requireAuth, async (req: any, res) => {
     if (!billingSafeguardsEnabled() || !stripe) {
       return res.status(503).json({ code: "BILLING_SAFEGUARDS_NOT_RELEASED" });
@@ -486,9 +490,24 @@ for (const action of ["preview", "confirm"] as const) {
           ...input, targetPlanKey: plan.planLookupKey, targetPriceId: plan.priceId,
         }));
       }
-      return res.json(await confirmPersonalPlanChange({
+      if (action === "cancel") {
+        return res.json(await cancelPersonalSubscriptionAtPeriodEnd({
+          ...input, acceptedCancellation: req.body?.acceptedCancellation === true,
+        }));
+      }
+      const confirmed = await confirmPersonalPlanChange({
         ...input, operationId: req.body?.operationId, acceptedDisclosure: req.body?.acceptedDisclosure === true,
-      }));
+      });
+      if (confirmed.applied && confirmed.targetPlanKey) {
+        await updateUserSubscription({
+          userId: user.id,
+          lookupKey: confirmed.targetPlanKey,
+          stripeCustomerId: user.customerId,
+          stripeSubscriptionId: user.subscriptionId,
+          storeAsPersonalPlan: true,
+        });
+      }
+      return res.json(confirmed);
     } catch (error) {
       if (billingSafetyResponse(error, res)) return;
       return res.status(503).json({ code: "BILLING_PLAN_CHANGE_UNAVAILABLE",

@@ -29,6 +29,7 @@ import {
 } from "../services/verifiedServiceBillingWriter";
 import { isStripeBillingReady } from "../services/stripeBillingReadiness";
 import { requestBillingDuplicateScan } from "../services/billingSafeguards/monitor";
+import { extractInvoiceSubscriptionId } from "../services/billingSafeguards/planChanges";
 import {
   applyStudioStripeSubscription,
   type StudioStripeMutation,
@@ -79,9 +80,11 @@ function eventObjectIdentity(event: Stripe.Event): {
     : object.customer?.id ?? null;
   const subscriptionId = object.object === "subscription"
     ? object.id
-    : typeof object.subscription === "string"
-      ? object.subscription
-      : object.subscription?.id ?? null;
+    : object.object === "invoice"
+      ? extractInvoiceSubscriptionId(object)
+      : typeof object.subscription === "string"
+        ? object.subscription
+        : object.subscription?.id ?? null;
   return {
     customerId,
     subscriptionId,
@@ -493,7 +496,7 @@ router.post("/", async (req, res) => {
       case "invoice.payment_succeeded": {
         const invoice = event.data.object as Stripe.Invoice;
         const customerId = stripeObjectId(invoice.customer as any);
-        const subscriptionId = (invoice as any).subscription as string | null;
+        const subscriptionId = extractInvoiceSubscriptionId(invoice);
 
         if (!customerId || !subscriptionId) {
           console.log(`[webhook] invoice.payment_succeeded — no customerId/subscriptionId, skipping`);
@@ -594,7 +597,7 @@ router.post("/", async (req, res) => {
       case "invoice.payment_failed": {
         const invoice = event.data.object as Stripe.Invoice;
         const customerId = stripeObjectId(invoice.customer as any);
-        const subscriptionId = (invoice as any).subscription as string | null;
+        const subscriptionId = extractInvoiceSubscriptionId(invoice);
         if (!customerId || !subscriptionId) {
           console.warn("[webhook] invoice.payment_failed — missing customer or subscription identity");
           break;

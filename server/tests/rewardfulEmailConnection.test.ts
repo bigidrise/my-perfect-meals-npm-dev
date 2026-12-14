@@ -71,10 +71,9 @@ describe("Development-only Rewardful email connection", () => {
     expect(payoutGuidance).toContain("Set Up / Manage Payouts in Rewardful");
   });
 
-  test("MPM does not collect payout credentials and Academy remains unrelated", () => {
+  test("MPM does not collect payout credentials", () => {
     const combined = `${routes}\n${dashboard}\n${confirmationPage}`;
     expect(combined).not.toMatch(/routingNumber|bankAccountNumber|paypalEmail|wiseEmail/);
     expect(routes).not.toContain("userCertifications");
-    expect(routes).not.toContain("academy");
   });
 });

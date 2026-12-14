@@ -68,7 +68,10 @@ describe("future organization setup route (all persistence and providers mocked)
     selections = [
       [account],
       [{ id: 10, rewardfulAffiliateId: null, partnerTier: "founding_partner", commissionRate: null, commissionMonths: null, referralCampaignName: null, status: "pending_approval" }],
+      [{ ...account, rewardfulAffiliateId: affiliate.id, rewardfulState: "active", rewardfulCampaignId: campaign.id }],
+      [{ business: { status: "active", commercialAccessMode: "paid", stripeCustomerId: "cus_mock_org", stripeSubscriptionId: "sub_mock_org" } }],
       [{ partnerTier: "founding_partner", commissionRate: 50, commissionMonths: 48, referralCampaignName: FOUNDING_ORGANIZATION_CAMPAIGN.name }],
+      [{ business: { status: "active", commercialAccessMode: "paid", stripeCustomerId: "cus_mock_org", stripeSubscriptionId: "sub_mock_org" } }],
     ];
     persisted = [];
     mock(db.select).mockImplementation(() => {

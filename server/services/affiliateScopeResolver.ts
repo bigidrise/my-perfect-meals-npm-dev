@@ -68,9 +68,9 @@ export function createScopeError(message: string, code: string, status: number) 
 export async function resolveAffiliateContext(req: any) {
   const userId = (req as AuthenticatedRequest).authUser.id;
   const rawScope = req.query?.scope;
-  const requestedScope = rawScope == null ? "" : String(rawScope).trim().toLowerCase();
+  const requestedScope = rawScope;
 
-  if (requestedScope && requestedScope !== "personal" && requestedScope !== "organization") {
+  if (requestedScope !== undefined && requestedScope !== "personal" && requestedScope !== "organization") {
     throw createScopeError(
       "Invalid affiliate scope. Must be 'personal' or 'organization'.",
       "INVALID_AFFILIATE_SCOPE",
