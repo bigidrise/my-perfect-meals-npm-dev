@@ -1439,17 +1439,26 @@ function AccountOnboardingV3() {
                   }`}
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
-                      <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
                         <h3 className={`font-semibold ${selectedBuilder === builder.id ? "text-orange-300" : "text-white"}`}>
                           {t(builder.name)}
                         </h3>
                         <p className="text-white/60 text-sm mt-1">{t(builder.description)}</p>
                       </div>
                       {builder.id === recommended && (
-                        <span className="text-xs bg-orange-500/30 text-orange-300 px-2 py-1 rounded-full whitespace-nowrap ml-2">
+                        <PillButton
+                          type="button"
+                          active
+                          variant="amber"
+                          className="shrink-0 mt-0.5"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedBuilder(builder.id);
+                          }}
+                        >
                           {t("Recommended")}
-                        </span>
+                        </PillButton>
                       )}
                     </div>
                   </CardContent>
