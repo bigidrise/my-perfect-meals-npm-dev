@@ -279,57 +279,124 @@ export async function validateRewardfulReferralForAffiliate(
   }
 }
 
+const SUPPORTED_REWARDFUL_STATES = new Set(["active", "pending", "disabled", "suspicious"]);
+
+/**
+ * Validates a Rewardful SSO magic link URL against Rewardful's documented contract:
+ * - Must be an absolute `https:` URL with no embedded username/password.
+ * - Hostname must be `getrewardful.com`, a subdomain of `.getrewardful.com`,
+ *   or explicitly listed in `REWARDFUL_PORTAL_ALLOWED_HOSTS` (comma-separated).
+ */
+export function validateRewardfulSsoUrl(rawUrl: unknown): string | null {
+  if (typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2048) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.username || parsed.password) return null;
+
+  const host = parsed.hostname.toLowerCase();
+  const extraHosts = (process.env.REWARDFUL_PORTAL_ALLOWED_HOSTS ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+
+  const isTrustedHost =
+    host === "getrewardful.com" ||
+    host.endsWith(".getrewardful.com") ||
+    extraHosts.includes(host);
+
+  if (!isTrustedHost) return null;
+  return parsed.toString();
+}
+
+/**
+ * Generates a one-time Rewardful SSO magic link.
+ *
+ * Security invariants (Block 4C-8):
+ * - Separates external verification from SSO minting: FIRST fetches and verifies
+ *   exact external affiliate identity AND strictly `state === "active"`.
+ * - NEVER mints SSO for `pending`, `disabled`, `suspicious`, unknown, or missing accounts.
+ * - Validates documented SSO response contract `{ sso: { url }, affiliate: { id } }`:
+ *   requires `data.affiliate?.id === affiliateId` and a verified HTTPS trusted host in `data.sso?.url`.
+ * - NEVER accepts unverified arbitrary fallback `data.url`.
+ * - Fails closed (returns null) on any provider error, identity mismatch, or invalid URL.
+ */
 export async function getRewardfulMagicLink(affiliateId: string): Promise<string | null> {
   try {
-    const encodedId = assertSafeIdentifier(affiliateId, "getMagicLink");
+    const expectedId = String(affiliateId ?? "").trim();
+    if (!expectedId) return null;
+
+    // 1. Verify exact external identity and strictly active state BEFORE requesting SSO.
+    const verified = await fetchRewardfulAffiliateStrict(expectedId);
+    if (!verified || verified.id !== expectedId || verified.state !== "active") {
+      return null;
+    }
+
+    // 2. Request one-time SSO link only after verified active state.
+    const encodedId = assertSafeIdentifier(expectedId, "getMagicLink");
     const res = await rewardfulFetch(
       "getMagicLink",
       `${REWARDFUL_API_BASE}/affiliates/${encodedId}/sso`,
     );
     if (!res.ok) return null;
-    // Rewardful returns { sso: { url, expires }, affiliate: { id, email } }
-    const data = await res.json() as { sso?: { url?: string }; url?: string };
-    return data.sso?.url ?? data.url ?? null;
+
+    // Documented Rewardful contract: { sso: { url, expires }, affiliate: { id, email } }
+    const data = (await res.json()) as {
+      sso?: { url?: unknown; expires?: unknown };
+      affiliate?: { id?: unknown };
+    };
+    if (typeof data?.affiliate?.id !== "string" || data.affiliate.id.trim() !== expectedId) {
+      return null;
+    }
+    return validateRewardfulSsoUrl(data?.sso?.url);
   } catch {
     return null;
   }
 }
 
 export interface RewardfulAffiliateStatus {
+  id: string;
   emailConfirmed: boolean;
   signedIn: boolean;
-  state: string;
+  state: "active" | "pending" | "disabled" | "suspicious";
   portalUrl: string;
 }
 
+/**
+ * Retrieves read-only Rewardful affiliate status WITHOUT minting an SSO link.
+ * Status retrieval is strictly separated from SSO generation so unverified or
+ * non-active accounts never trigger one-time SSO tokens.
+ */
 export async function getRewardfulAffiliateStatus(
   affiliateId: string,
 ): Promise<RewardfulAffiliateStatus | null> {
   try {
-    const encodedId = assertSafeIdentifier(affiliateId, "getAffiliateStatus");
-    const [affiliateRes, ssoRes] = await Promise.all([
-      rewardfulFetch("getAffiliateStatus", `${REWARDFUL_API_BASE}/affiliates/${encodedId}`),
-      rewardfulFetch("getAffiliateSso", `${REWARDFUL_API_BASE}/affiliates/${encodedId}/sso`),
-    ]);
+    const expectedId = String(affiliateId ?? "").trim();
+    if (!expectedId) return null;
+    const affiliate = (await fetchRewardfulAffiliateStrict(expectedId)) as
+      | (RewardfulAffiliate & {
+          email_confirmed_at?: string | null;
+          confirmed_at?: string | null;
+          signed_in_at?: string | null;
+          sign_in_count?: number | null;
+        })
+      | null;
 
-    if (!affiliateRes.ok) return null;
-    const affiliate = await affiliateRes.json() as {
-      state: string;
-      email_confirmed_at?: string | null;
-      signed_in_at?: string | null;
-    };
-
-    let portalUrl = "";
-    if (ssoRes.ok) {
-      const ssoData = await ssoRes.json() as { sso?: { url?: string }; url?: string };
-      portalUrl = ssoData.sso?.url ?? ssoData.url ?? "";
-    }
+    if (!affiliate || affiliate.id !== expectedId) return null;
+    if (!SUPPORTED_REWARDFUL_STATES.has(affiliate.state)) return null;
 
     return {
-      emailConfirmed: !!affiliate.email_confirmed_at,
-      signedIn: !!affiliate.signed_in_at,
+      id: affiliate.id,
+      emailConfirmed: Boolean(affiliate.email_confirmed_at || affiliate.confirmed_at),
+      signedIn: Boolean(affiliate.signed_in_at || (affiliate.sign_in_count ?? 0) > 0),
       state: affiliate.state,
-      portalUrl,
+      portalUrl: "",
     };
   } catch {
     return null;

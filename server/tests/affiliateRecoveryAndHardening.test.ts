@@ -148,6 +148,8 @@ function personalEvidenceLogs(overrides: Partial<{
   const terms = overrides.terms ?? STANDARD_AFFILIATE_CAMPAIGN_TERMS;
   return [
     {
+      id: 101,
+      createdAt: new Date("2026-12-13T11:00:00.000Z"),
       action: "affiliate_activation_claimed",
       userId: actorId,
       actorId,
@@ -166,6 +168,8 @@ function personalEvidenceLogs(overrides: Partial<{
       },
     },
     {
+      id: 102,
+      createdAt: new Date("2026-12-13T11:00:05.000Z"),
       action: "affiliate_external_identity_received",
       userId: actorId,
       actorId,
@@ -180,6 +184,8 @@ function personalEvidenceLogs(overrides: Partial<{
       },
     },
     {
+      id: 103,
+      createdAt: new Date("2026-12-13T11:00:10.000Z"),
       action: "affiliate_activation_reconciliation_required",
       userId: actorId,
       actorId,
@@ -229,8 +235,9 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
         [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required", activatedAt: null }],
         [],
         personalEvidenceLogs(),
+        [], // no conflicting account logs
         [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
-        [{ action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
+        [{ id: 100, createdAt: ACCEPTED_AT, action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
       ]);
 
       const res = makeRes();
@@ -310,6 +317,8 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
           // 3. operation logs accepted by org admin manager u-manager (!== u-owner!)
           [
             {
+              id: 201,
+              createdAt: new Date("2026-12-13T11:00:00.000Z"),
               action: "affiliate_activation_claimed",
               userId: "u-manager",
               actorId: "u-manager",
@@ -329,6 +338,8 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
               },
             },
             {
+              id: 202,
+              createdAt: new Date("2026-12-13T11:00:05.000Z"),
               action: "affiliate_external_identity_received",
               userId: "u-manager",
               actorId: "u-manager",
@@ -339,9 +350,12 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
                 organizationId: "org-1",
                 externalAffiliateId: "rf-org-1",
                 expectedCampaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id,
+                returnedCampaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id,
               },
             },
             {
+              id: 203,
+              createdAt: new Date("2026-12-13T11:00:10.000Z"),
               action: "affiliate_activation_reconciliation_required",
               userId: "u-manager",
               actorId: "u-manager",
@@ -354,10 +368,14 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
               },
             },
           ],
+          // 3b. no conflicting account logs
+          [],
           // 4. exact legal acceptance UUID signed by u-manager
           [{ id: ACC_UUID, userId: "u-manager", documentType: ORGANIZATION_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
           // 5. affiliate_agreement_accepted audit row
           [{
+            id: 200,
+            createdAt: ACCEPTED_AT,
             action: "affiliate_agreement_accepted",
             userId: "u-manager",
             actorId: "u-manager",
@@ -374,8 +392,48 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
           // 6. locked exact partnerRecord #77
           [{ id: 77, organizationId: "org-1", partnerTier: "founding_partner", rewardfulAffiliateId: null, commissionRate: null, commissionMonths: null, referralCampaignName: null }],
         ],
-        [{ id: 20, userId: "u-owner", organizationId: "org-1", rewardfulAffiliateId: "rf-org-1", rewardfulState: "pending" }],
+        [{ id: 77 }],
       );
+      // Adjust mock so first update (partnerRecords) returns [{ id: 77 }] and second (userAffiliateAccounts) returns updated account
+      let updCall = 0;
+      const orgUpdated: any[] = [];
+      mock(db.transaction).mockImplementationOnce(async (cb: any) => {
+        const selectQ: unknown[][] = [
+          [{ id: 20, userId: "u-owner", organizationId: "org-1", rewardfulAffiliateId: null, rewardfulState: "reconciliation_required", activatedAt: null }],
+          [],
+          [
+            { id: 201, createdAt: new Date("2026-12-13T11:00:00.000Z"), action: "affiliate_activation_claimed", userId: "u-manager", actorId: "u-manager", details: { activationOperationId: OP_UUID, scope: "organization", accountId: 20, organizationId: "org-1", partnerRecordId: 77, campaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id, contactEmail: "billing@clinic.org", agreementAcceptanceId: ACC_UUID, agreementDocumentType: ORGANIZATION_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, agreementAcceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: FOUNDING_ORGANIZATION_CAMPAIGN } },
+            { id: 202, createdAt: new Date("2026-12-13T11:00:05.000Z"), action: "affiliate_external_identity_received", userId: "u-manager", actorId: "u-manager", details: { activationOperationId: OP_UUID, scope: "organization", accountId: 20, organizationId: "org-1", externalAffiliateId: "rf-org-1", expectedCampaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id, returnedCampaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id } },
+            { id: 203, createdAt: new Date("2026-12-13T11:00:10.000Z"), action: "affiliate_activation_reconciliation_required", userId: "u-manager", actorId: "u-manager", details: { activationOperationId: OP_UUID, scope: "organization", accountId: 20, organizationId: "org-1", externalAffiliateId: "rf-org-1" } },
+          ],
+          [],
+          [{ id: ACC_UUID, userId: "u-manager", documentType: ORGANIZATION_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
+          [{ id: 200, createdAt: ACCEPTED_AT, action: "affiliate_agreement_accepted", userId: "u-manager", actorId: "u-manager", details: { scope: "organization", organizationId: "org-1", agreementAcceptanceId: ACC_UUID, documentType: ORGANIZATION_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: FOUNDING_ORGANIZATION_CAMPAIGN } }],
+          [{ id: 77, organizationId: "org-1", partnerTier: "founding_partner", rewardfulAffiliateId: null, commissionRate: null, commissionMonths: null, referralCampaignName: null }],
+        ];
+        const tx: any = {
+          select: jest.fn(() => {
+            const c: any = { from: () => c, where: () => { const next = selectQ.shift() ?? []; const r: any = Promise.resolve(next); r.limit = async () => next; r.for = async () => next; return r; } };
+            return c;
+          }),
+          update: jest.fn(() => ({
+            set: (vals: any) => {
+              orgUpdated.push(vals);
+              const idx = updCall++;
+              return {
+                where: () => ({
+                  returning: async () =>
+                    idx === 0
+                      ? [{ id: 77 }]
+                      : [{ id: 20, userId: "u-owner", organizationId: "org-1", rewardfulAffiliateId: "rf-org-1", rewardfulState: "pending" }],
+                }),
+              };
+            },
+          })),
+          insert: jest.fn(() => ({ values: async (v: any) => { inserted.push(v); } })),
+        };
+        return cb(tx);
+      });
 
       const res = await recoverAffiliateAccount({
         actorUserId: "admin-1",
@@ -393,8 +451,8 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
 
       // Pending state preserved (NOT promoted to active) and activatedAt not fabricated
       expect(res.newState).toBe("pending");
-      expect(updated[1].rewardfulState).toBe("pending");
-      expect(updated[1].activatedAt).toBeUndefined();
+      expect(orgUpdated[1].rewardfulState).toBe("pending");
+      expect(orgUpdated[1].activatedAt).toBeUndefined();
       expect(inserted[0].details.recoveredAt).toBe(now.toISOString());
       expect(inserted[0].details.acceptingActorUserId).toBe("u-manager");
     });
@@ -473,6 +531,7 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
         [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
         [],
         personalEvidenceLogs({ accountId: 999 }), // Evidence belongs to different account #999!
+        [],
       ]);
       await expect(
         recoverAffiliateAccount({
@@ -494,6 +553,7 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
         [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
         [],
         personalEvidenceLogs(),
+        [],
         [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: new Date("2020-01-01T00:00:00Z") }],
       ]);
       await expect(
@@ -517,8 +577,9 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
           [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
           [],
           personalEvidenceLogs(),
+          [],
           [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
-          [{ action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
+          [{ id: 100, createdAt: ACCEPTED_AT, action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
         ],
         [], // 0 rows updated concurrently!
       );
@@ -543,8 +604,9 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
           [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
           [],
           personalEvidenceLogs(),
+          [],
           [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
-          [{ action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
+          [{ id: 100, createdAt: ACCEPTED_AT, action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
         ],
         [{ id: 10, rewardfulAffiliateId: "rf-personal-1", rewardfulState: "active" }],
         { failInsert: true },
@@ -563,6 +625,78 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
           now,
         }),
       ).rejects.toThrow("Audit insert failed");
+
+      // Out-of-order chronology rejected (Block 4C-7A/7B)
+      const badOrderLogs = personalEvidenceLogs();
+      badOrderLogs[0].id = 500; // claimLog.id > identityLog.id!
+      setupTxMock([
+        [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
+        [],
+        badOrderLogs,
+        [],
+      ]);
+      await expect(
+        recoverAffiliateAccount({
+          actorUserId: "admin-1",
+          accountId: 10,
+          scope: "personal",
+          ownerUserId: "u-creator",
+          mode: "interrupted_activation",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-personal-1",
+          recoveryReason: "Testing chronology violation rejection.",
+          now,
+        }),
+      ).rejects.toMatchObject({ code: "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT", status: 409 });
+
+      // Conflicting completed activation on same account rejected (Block 4C-8)
+      setupTxMock([
+        [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
+        [],
+        personalEvidenceLogs(),
+        [{ id: 99, action: "personal_rewardful_created", details: { accountId: 10, activationOperationId: "99999999-9999-4999-8999-999999999999" } }],
+      ]);
+      await expect(
+        recoverAffiliateAccount({
+          actorUserId: "admin-1",
+          accountId: 10,
+          scope: "personal",
+          ownerUserId: "u-creator",
+          mode: "interrupted_activation",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-personal-1",
+          recoveryReason: "Testing conflicting completed activation rejection.",
+          now,
+        }),
+      ).rejects.toMatchObject({ code: "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT", status: 409 });
+
+      // Missing REWARDFUL_CAMPAIGN_ID rejected on personal recovery
+      delete process.env.REWARDFUL_CAMPAIGN_ID;
+      setupTxMock([
+        [{ id: 10, userId: "u-creator", organizationId: null, rewardfulAffiliateId: null, rewardfulState: "reconciliation_required" }],
+        [],
+        personalEvidenceLogs(),
+        [],
+        [{ id: ACC_UUID, userId: "u-creator", documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, version: 1, acceptedAt: ACCEPTED_AT }],
+        [{ id: 100, createdAt: ACCEPTED_AT, action: "affiliate_agreement_accepted", userId: "u-creator", actorId: "u-creator", details: { scope: "personal", organizationId: null, agreementAcceptanceId: ACC_UUID, documentType: PERSONAL_AFFILIATE_AGREEMENT.documentType, agreementVersion: 1, acceptedAt: ACCEPTED_AT.toISOString(), commissionTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS } }],
+      ]);
+      await expect(
+        recoverAffiliateAccount({
+          actorUserId: "admin-1",
+          accountId: 10,
+          scope: "personal",
+          ownerUserId: "u-creator",
+          mode: "interrupted_activation",
+          activationOperationId: OP_UUID,
+          agreementAcceptanceId: ACC_UUID,
+          rewardfulAffiliateId: "rf-personal-1",
+          recoveryReason: "Testing missing configured personal campaign rejection.",
+          now,
+        }),
+      ).rejects.toMatchObject({ code: "REWARDFUL_CAMPAIGN_MISMATCH", status: 409 });
+      process.env.REWARDFUL_CAMPAIGN_ID = "std-30-24";
     });
   });
 
@@ -670,15 +804,24 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
       const body = { event: { type: "affiliate.updated" }, object: { id: "rf-del", state: "active" } };
       const { rawBody, sig } = sign(body);
 
-      mock(db.select).mockImplementation(() => {
-        const c: any = { from: () => c, where: () => c, limit: async () => [{ id: 50, userId: "u-1", organizationId: null, rewardfulAffiliateId: "rf-del", rewardfulState: "deleted" }] };
-        return c;
-      });
+      const txUpdates = jest.fn();
+      mock(db.transaction).mockImplementation(async (cb: any) =>
+        cb({
+          select: () => ({
+            from: () => ({
+              where: () => ({
+                for: async () => [{ id: 50, userId: "u-1", organizationId: null, rewardfulAffiliateId: "rf-del", rewardfulState: "deleted" }],
+              }),
+            }),
+          }),
+          update: txUpdates,
+        }),
+      );
 
       const res = makeRes();
       await handleRewardfulWebhook({ body, rawBody, headers: { "x-rewardful-signature": sig } }, res);
       expect(res.status).toHaveBeenCalledWith(200);
-      expect(db.update).not.toHaveBeenCalled();
+      expect(txUpdates).not.toHaveBeenCalled();
 
       // Duplicate affiliate.deleted is also a no-op
       const delBody = { event: { type: "affiliate.deleted" }, object: { id: "rf-del" } };
@@ -686,14 +829,17 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
       const delRes = makeRes();
       await handleRewardfulWebhook({ body: delBody, rawBody: delSigned.rawBody, headers: { "x-rewardful-signature": delSigned.sig } }, delRes);
       expect(delRes.status).toHaveBeenCalledWith(200);
-      expect(db.update).not.toHaveBeenCalled();
+      expect(txUpdates).not.toHaveBeenCalled();
     });
 
     test("restricts sync-link for deleted, disabled, and suspicious accounts", async () => {
-      for (const state of ["deleted", "disabled", "suspicious"]) {
+      for (const [state, expectedCode] of [
+        ["deleted", "AFFILIATE_ACCOUNT_DELETED"],
+        ["disabled", "AFFILIATE_ACCOUNT_RESTRICTED"],
+        ["suspicious", "AFFILIATE_ACCOUNT_RESTRICTED"],
+      ] as const) {
         const queue = [
           [{ id: 60, userId: "u-1", organizationId: null, rewardfulAffiliateId: "rf-60", rewardfulState: state }],
-          [{ planLookupKey: "mpm_premium", subscriptionStatus: "active", stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1" }],
         ];
         mock(db.select).mockImplementation(() => {
           const c: any = { from: () => c, where: () => c, limit: async () => queue.shift() ?? [] };
@@ -706,7 +852,7 @@ describe("TASK 3B-112 — Final Affiliate Security Corrections", () => {
           res,
         );
         expect(res.status).toHaveBeenCalledWith(403);
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: "AFFILIATE_ACCOUNT_RESTRICTED" }));
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: expectedCode }));
       }
     });
   });

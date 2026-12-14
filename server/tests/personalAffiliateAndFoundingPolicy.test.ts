@@ -214,6 +214,10 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
       [{ planLookupKey: "mpm_premium", subscriptionStatus: "active", stripeCustomerId: "cus_creator_1", stripeSubscriptionId: "sub_creator_1" }],
       [{ email: "creator@example.com", firstName: "Maya", lastName: "Lin" }],
       [{ id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
+      [{
+        id: "creator-1", planLookupKey: "mpm_premium", subscriptionStatus: "active",
+        stripeCustomerId: "cus_creator_1", stripeSubscriptionId: "sub_creator_1",
+      }],
     ];
     mock(db.select).mockImplementation(() => {
       const chain: any = { from: () => chain, where: () => chain, limit: async () => selections.shift() ?? [] };

@@ -4971,6 +4971,8 @@
     "HISTORICAL_RECOVERY_SUSPENDED": "Historical account recovery is currently unavailable. Please contact support for assistance.",
     "AFFILIATE_ACCOUNT_DELETED": "This affiliate account has been deleted or disconnected. Historical records remain available, but active referral tools are disabled.",
     "AFFILIATE_ACCOUNT_RESTRICTED": "Active referral tools are currently unavailable for this affiliate account. Please contact support.",
+    "AFFILIATE_NOT_ACTIVE": "An active, commercially eligible affiliate account is required for this action.",
+    "REWARDFUL_SSO_UNAVAILABLE": "Could not open your verified partner portal right now. Please try again shortly.",
     "AFFILIATE_ACTIVATED_SUCCESS": "Your affiliate account is active and ready to share."
   }
 }

@@ -319,6 +319,45 @@ export async function recoverAffiliateAccount(
       .from(partnerActivityLog)
       .where(sql`${partnerActivityLog.details}->>'activationOperationId' = ${activationOperationId}`);
 
+    // Reject if this operation already completed activation or recovery, or if another
+    // incompatible activation/recovery completed for this exact affiliate account.
+    const accountConflictLogs = await tx
+      .select({
+        id: partnerActivityLog.id,
+        action: partnerActivityLog.action,
+        details: partnerActivityLog.details,
+      })
+      .from(partnerActivityLog)
+      .where(sql`(${partnerActivityLog.details}->>'accountId') = ${String(account.id)}`);
+
+    const hasConflictingCompletionOrOperation = accountConflictLogs.some((row) => {
+      const d = (row.details ?? {}) as Record<string, unknown>;
+      const rowOpId = typeof d.activationOperationId === "string" ? d.activationOperationId.trim() : "";
+      if (
+        row.action === "personal_rewardful_created" ||
+        row.action === "organization_rewardful_created" ||
+        row.action === "affiliate_account_recovered"
+      ) {
+        return true;
+      }
+      if (
+        row.action === "affiliate_activation_claimed" &&
+        rowOpId &&
+        rowOpId !== activationOperationId
+      ) {
+        return true;
+      }
+      return false;
+    });
+
+    if (hasConflictingCompletionOrOperation) {
+      throw new AffiliateRecoveryError(
+        "Conflicting activation or recovery evidence exists for this affiliate account.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
+
     const claimLogs = operationLogs.filter((r) => r.action === "affiliate_activation_claimed");
     const identityLogs = operationLogs.filter((r) => r.action === "affiliate_external_identity_received");
     const reconciliationLogs = operationLogs.filter(
@@ -336,6 +375,26 @@ export async function recoverAffiliateAccount(
     const claimLog = claimLogs[0];
     const identityLog = identityLogs[0];
     const reconciliationLog = reconciliationLogs[0];
+
+    const claimTime = new Date(claimLog.createdAt).getTime();
+    const identityTime = new Date(identityLog.createdAt).getTime();
+    const reconciliationTime = new Date(reconciliationLog.createdAt).getTime();
+
+    if (
+      !Number.isFinite(claimTime) ||
+      !Number.isFinite(identityTime) ||
+      !Number.isFinite(reconciliationTime) ||
+      claimTime > identityTime ||
+      identityTime > reconciliationTime ||
+      claimLog.id >= identityLog.id ||
+      identityLog.id >= reconciliationLog.id
+    ) {
+      throw new AffiliateRecoveryError(
+        "Activation evidence chronology is inconsistent.",
+        "REWARDFUL_RECOVERY_EVIDENCE_CONFLICT",
+        409,
+      );
+    }
 
     const claimDetails = (claimLog.details ?? {}) as Record<string, unknown>;
     const identityDetails = (identityLog.details ?? {}) as Record<string, unknown>;
@@ -360,7 +419,9 @@ export async function recoverAffiliateAccount(
     if (
       !acceptingActorUserId ||
       claimLog.userId !== acceptingActorUserId ||
+      identityLog.userId !== acceptingActorUserId ||
       identityLog.actorId !== acceptingActorUserId ||
+      reconciliationLog.userId !== acceptingActorUserId ||
       reconciliationLog.actorId !== acceptingActorUserId
     ) {
       throw new AffiliateRecoveryError(
@@ -393,7 +454,7 @@ export async function recoverAffiliateAccount(
       : null;
     if (
       loggedExternalId !== verified!.id ||
-      (reconExternalId !== null && reconExternalId !== verified!.id)
+      reconExternalId !== verified!.id
     ) {
       throw new AffiliateRecoveryError(
         "Provided Rewardful affiliate ID conflicts with recorded external identity evidence.",
@@ -418,6 +479,7 @@ export async function recoverAffiliateAccount(
     if (
       !expectedCampaignId ||
       String(identityDetails.expectedCampaignId ?? "").trim() !== expectedCampaignId ||
+      String(identityDetails.returnedCampaignId ?? "").trim() !== expectedCampaignId ||
       !recordedEmail ||
       recordedDocType !== expectedDoc.documentType ||
       recordedVersion !== expectedDoc.version ||
@@ -473,6 +535,20 @@ export async function recoverAffiliateAccount(
     }
 
     const agreementAudit = agreementAuditRows[0];
+
+    const agreementAuditTime = new Date(agreementAudit.createdAt).getTime();
+
+    if (
+      !Number.isFinite(agreementAuditTime) ||
+      agreementAuditTime > claimTime ||
+      agreementAudit.id >= claimLog.id
+    ) {
+      throw new AffiliateRecoveryError(
+        "Agreement evidence chronology is inconsistent.",
+        "AFFILIATE_AGREEMENT_EVIDENCE_REQUIRED",
+        409,
+      );
+    }
     const agreementDetails = (agreementAudit.details ?? {}) as Record<string, unknown>;
     const agreedTerms = parseCommissionTerms(agreementDetails.commissionTerms);
     const auditAcceptedAt = agreementDetails.acceptedAt
@@ -582,7 +658,7 @@ export async function recoverAffiliateAccount(
 
       // Preserve existing agreement dates, external creation dates, and negotiated terms.
       // Never fabricate missing rewardfulCreatedAt; recovery timestamp is recorded separately in audit log.
-      await tx
+      const updatedPartners = await tx
         .update(partnerRecords)
         .set({
           rewardfulAffiliateId: verified!.id,
@@ -599,10 +675,22 @@ export async function recoverAffiliateAccount(
             eq(partnerRecords.id, partner.id),
             eq(partnerRecords.organizationId, organizationId!),
           ),
+        )
+        .returning({ id: partnerRecords.id });
+
+      if (
+        updatedPartners.length !== 1 ||
+        updatedPartners[0].id !== partner.id
+      ) {
+        throw new AffiliateRecoveryError(
+          "Exact organization partner update could not be confirmed.",
+          "ORGANIZATION_PARTNER_REVIEW_REQUIRED",
+          409,
         );
+      }
     } else {
       const configuredStandardCampaignId = process.env.REWARDFUL_CAMPAIGN_ID ?? "";
-      if (configuredStandardCampaignId && expectedCampaignId !== configuredStandardCampaignId) {
+      if (!configuredStandardCampaignId || expectedCampaignId !== configuredStandardCampaignId) {
         throw new AffiliateRecoveryError(
           "Recorded personal campaign does not match the approved standard affiliate campaign.",
           "REWARDFUL_CAMPAIGN_MISMATCH",

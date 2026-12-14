@@ -312,6 +312,19 @@ export default function AffiliateDashboard() {
     a.click();
   }, [account]);
 
+  const resolveAffiliateError = useCallback(
+    (error: any, fallback: string) => {
+      const code = typeof error?.code === "string" ? error.code : typeof error?.data?.code === "string" ? error.data.code : "";
+      if (code) {
+        const key = `affiliateErrors.${code}`;
+        const translated = t(key, { defaultValue: "" });
+        if (translated && translated !== key) return translated;
+      }
+      return fallback;
+    },
+    [t],
+  );
+
   const openPortal = useCallback(async () => {
     if (portalLoading) return;
     if (!account?.canManage) {
@@ -336,17 +349,18 @@ export default function AffiliateDashboard() {
             .catch(() => {});
         }, 3000);
       } else {
-        showRewardfulWindowError(win, "This account does not have an active Rewardful portal link yet.");
-        toast({ title: "Unavailable", description: "Could not generate portal link.", variant: "destructive" });
+        const msg = t("affiliateErrors.REWARDFUL_SSO_UNAVAILABLE", { defaultValue: "Could not generate portal link." });
+        showRewardfulWindowError(win, msg);
+        toast({ title: "Unavailable", description: msg, variant: "destructive" });
       }
     } catch (error: any) {
-      const description = error?.message ?? "Failed to open portal. Try again.";
+      const description = resolveAffiliateError(error, "Failed to open portal. Try again.");
       showRewardfulWindowError(win, description);
       toast({ title: "Rewardful portal unavailable", description, variant: "destructive" });
     } finally {
       setPortalLoading(false);
     }
-  }, [toast, portalLoading, account?.canManage, scopeQuery]);
+  }, [toast, portalLoading, account?.canManage, scopeQuery, resolveAffiliateError, t]);
 
   const syncLink = useCallback(async () => {
     setSyncLoading(true);
@@ -358,12 +372,16 @@ export default function AffiliateDashboard() {
       } else {
         toast({ title: "Not Available Yet", description: "Rewardful hasn't generated your link yet. Check back in a few minutes.", variant: "destructive" });
       }
-    } catch {
-      toast({ title: "Sync Failed", description: "Could not fetch your referral link. Try again shortly.", variant: "destructive" });
+    } catch (error: any) {
+      toast({
+        title: "Sync Failed",
+        description: resolveAffiliateError(error, "Could not fetch your referral link. Try again shortly."),
+        variant: "destructive",
+      });
     } finally {
       setSyncLoading(false);
     }
-  }, [toast, scopeQuery]);
+  }, [toast, scopeQuery, resolveAffiliateError]);
 
   const copyDesktopUrl = useCallback(() => {
     navigator.clipboard.writeText(window.location.href).then(() => {
@@ -388,12 +406,16 @@ export default function AffiliateDashboard() {
       setInviteName("");
       setInviteEmail("");
       setShowInvite(false);
-    } catch {
-      toast({ title: "Send Failed", description: "Could not send invitation. Try again.", variant: "destructive" });
+    } catch (error: any) {
+      toast({
+        title: "Send Failed",
+        description: resolveAffiliateError(error, "Could not send invitation. Try again."),
+        variant: "destructive",
+      });
     } finally {
       setInviteSending(false);
     }
-  }, [inviteName, inviteEmail, toast, scopeQuery]);
+  }, [inviteName, inviteEmail, toast, scopeQuery, resolveAffiliateError]);
 
   const completeOrganizationRewardfulAction = useCallback(async (
     path: string,

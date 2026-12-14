@@ -12,16 +12,18 @@ import { checkPersonalAffiliateCommercialEligibility } from "../services/persona
 import { checkOrganizationCommercialEligibility } from "../services/organizationCommercialEligibility";
 import { recordAffiliateAgreementAcceptance } from "../services/affiliateAgreementService";
 import { recoverAffiliateAccount } from "../services/affiliateRecoveryService";
+import { authorizeAffiliateCommercialAction } from "../services/affiliateAccessAuthorization";
 import { getAcademyProgression } from "../services/academyProgression";
 import {
   createOrganizationRewardfulAffiliate,
   createRewardfulAffiliate,
+  fetchRewardfulAffiliateStrict,
   getRewardfulMagicLink,
   getRewardfulAffiliate,
   getRewardfulAffiliateByEmail,
   getRewardfulAffiliateStatus,
   getRewardfulCampaign,
-  } from "../services/rewardfulApi";
+} from "../services/rewardfulApi";
 import { sendAffiliateReferralInvite, sendRewardfulConnectionConfirmationEmail } from "../services/emailService";
 import { requireEmailService, emailServiceAvailable } from "../middleware/requireEmailService";
 import { resolveActiveWorkspace, WorkspaceContextError } from "../services/organizationWorkspaceService";
@@ -224,8 +226,13 @@ async function personalAffiliateResponse(
       organizationRewardfulTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
     } : null;
   }
-  const restrictedState = ["deleted", "disabled", "suspicious"].includes(account.rewardfulState ?? "");
-  const hasActiveLink = Boolean(account.rewardfulAffiliateId) && !restrictedState;
+  const commercialAuth = await authorizeAffiliateCommercialAction({
+    scope: "personal",
+    userId,
+    account,
+    action: "view_referral_credentials",
+  });
+  const canExposeCredentials = commercialAuth.authorized;
   return {
     scope: "personal" as const,
     organizationId: null,
@@ -234,12 +241,14 @@ async function personalAffiliateResponse(
     phase1CompletedAt: account.phase1CompletedAt,
     phase2CompletedAt: account.phase2CompletedAt,
     rewardfulState: account.rewardfulState,
-    rewardfulReferralUrl: hasActiveLink ? account.rewardfulReferralUrl : null,
-    rewardfulReferralToken: hasActiveLink ? account.rewardfulReferralToken : null,
+    rewardfulReferralUrl: canExposeCredentials ? account.rewardfulReferralUrl : null,
+    rewardfulReferralToken: canExposeCredentials ? account.rewardfulReferralToken : null,
     rewardfulCampaignId: account.rewardfulCampaignId,
     activatedAt: account.activatedAt,
-    isActive: hasActiveLink && account.rewardfulState === "active",
-    hasLinkedRewardful: hasActiveLink,
+    isActive: canExposeCredentials,
+    hasLinkedRewardful: Boolean(account.rewardfulAffiliateId) && !["deleted", "disabled", "suspicious"].includes(account.rewardfulState ?? ""),
+    commercialAuthorized: canExposeCredentials,
+    commercialAuthorizationCode: commercialAuth.code,
     canManage: true,
     academyProgression: progression,
     organizationRewardfulTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
@@ -312,9 +321,16 @@ async function organizationAffiliateResponse(
     }
   }
 
+  const commercialAuth = await authorizeAffiliateCommercialAction({
+    scope: "organization",
+    userId: account.userId,
+    account,
+    workspace,
+    action: "view_referral_credentials",
+  });
   const restrictedState = ["deleted", "disabled", "suspicious"].includes(account.rewardfulState ?? "");
-  const hasActiveLink = Boolean(account.rewardfulAffiliateId) && !restrictedState;
-  const exposeReferralCredentials = canManage && hasActiveLink;
+  const hasLinkedRewardful = Boolean(account.rewardfulAffiliateId) && !restrictedState;
+  const exposeReferralCredentials = commercialAuth.authorized;
 
   return {
     scope: "organization" as const,
@@ -328,8 +344,10 @@ async function organizationAffiliateResponse(
     rewardfulReferralToken: exposeReferralCredentials ? account.rewardfulReferralToken : null,
     rewardfulCampaignId: account.rewardfulCampaignId,
     activatedAt: account.activatedAt,
-    isActive: hasActiveLink && account.rewardfulState === "active",
-    hasLinkedRewardful: hasActiveLink,
+    isActive: exposeReferralCredentials,
+    hasLinkedRewardful,
+    commercialAuthorized: exposeReferralCredentials,
+    commercialAuthorizationCode: commercialAuth.code,
     organizationRole: workspace.organizationRole,
     organizationRelationshipType: workspace.organizationRelationshipType,
     canManage,
@@ -882,7 +900,10 @@ router.get("/dashboard", requireAuth, async (req, res) => {
 });
 
 // ─── GET /api/affiliate/dashboard-link ────────────────────────────────────────
-// requireProAccess: generating a Rewardful SSO link is programme participation.
+// Active commercial action: enforces centralized commercial authorization
+// (exact account, active state, paid + Academy / organization eligibility,
+// and manager role) AND live verified external active Rewardful identity before
+// issuing a validated one-time SSO link.
 router.get("/dashboard-link", requireAuth, async (req, res) => {
   try {
     const ctx = await resolveAffiliateContext(req);
@@ -890,44 +911,45 @@ router.get("/dashboard-link", requireAuth, async (req, res) => {
       const { workspace } = ctx;
       requireOrganizationPartnerManager(workspace);
     }
-    const { account } = ctx;
-
-    if (!account) {
-      return res.status(404).json({ error: "No affiliate account found" });
+    const authz = await authorizeAffiliateCommercialAction({
+      scope: ctx.scope,
+      userId: ctx.userId,
+      account: ctx.account,
+      workspace: ctx.workspace,
+      action: "issue_sso_link",
+    });
+    if (!authz.authorized) {
+      return res.status(authz.status).json({ error: authz.reason, code: authz.code });
     }
 
-    if (!account.rewardfulAffiliateId) {
-      return res.status(404).json({ error: "No Rewardful affiliate account linked" });
-    }
-
-    // Generate SSO magic link — this bypasses Rewardful's 2FA entirely.
-    // NEVER fall back to the direct dashboard URL: that route requires Rewardful's
-    // own login + 2FA, which breaks when their email delivery fails (exactly the
-    // "Couldn't send code" error users see). If SSO fails, surface an error so
-    // the user retries; do not silently redirect them to a 2FA wall.
+    // Generate SSO magic link ONLY after verified active external identity.
+    // NEVER fall back to an unverified direct URL.
     let url: string | null = null;
     try {
-      url = await getRewardfulMagicLink(account.rewardfulAffiliateId);
-    } catch (ssoErr) {
-      console.error("[Affiliate] dashboard-link: SSO magic link failed:", ssoErr);
+      url = await getRewardfulMagicLink(authz.rewardfulAffiliateId);
+    } catch {
+      console.error("[Affiliate] dashboard-link: SSO magic link failed");
     }
     if (!url) {
       return res.status(502).json({
         error: "Could not generate your portal link right now. Please try again in a moment.",
+        code: "REWARDFUL_SSO_UNAVAILABLE",
       });
     }
 
     return res.json({ url });
   } catch (err: any) {
-    console.error("[Affiliate] dashboard-link error:", err);
-    return res.status(err?.status ?? 500).json({ error: err?.message ?? "Failed to generate dashboard link" });
+    console.error("[Affiliate] dashboard-link error:", err?.code ?? "DASHBOARD_LINK_ERROR");
+    return res.status(err?.status ?? 500).json({
+      error: err?.message ?? "Failed to generate dashboard link",
+      code: err?.code ?? "REWARDFUL_SSO_UNAVAILABLE",
+    });
   }
 });
 
 // ─── GET /api/affiliate/rewardful-status ─────────────────────────────────────
-// Returns live Rewardful account status: email confirmed, signed in, SSO portal URL.
-// Called once by the dashboard on mount to show the account-setup card when needed.
-// requireProAccess: only active affiliates (Pro+) access their Rewardful account.
+// Read-only live Rewardful account status (strictly separated from SSO generation).
+// Never mints an SSO token concurrently with status retrieval.
 router.get("/rewardful-status", requireAuth, async (req, res) => {
   try {
     const ctx = await resolveAffiliateContext(req);
@@ -938,61 +960,96 @@ router.get("/rewardful-status", requireAuth, async (req, res) => {
     const { account } = ctx;
 
     if (!account?.rewardfulAffiliateId) {
-      return res.status(404).json({ error: "No Rewardful affiliate account" });
+      return res.status(404).json({ error: "No Rewardful affiliate account", code: "AFFILIATE_ACCOUNT_NOT_FOUND" });
+    }
+    if (["deleted", "disabled", "suspicious"].includes(account.rewardfulState ?? "")) {
+      return res.status(403).json({
+        error: "This affiliate account is restricted or disconnected.",
+        code: account.rewardfulState === "deleted" ? "AFFILIATE_ACCOUNT_DELETED" : "AFFILIATE_ACCOUNT_RESTRICTED",
+      });
     }
 
     const status = await getRewardfulAffiliateStatus(account.rewardfulAffiliateId);
     if (!status) {
-      return res.status(502).json({ error: "Could not reach Rewardful" });
+      return res.status(502).json({ error: "Could not reach Rewardful", code: "REWARDFUL_PROVIDER_ERROR" });
     }
 
-    return res.json(status);
+    const authz = await authorizeAffiliateCommercialAction({
+      scope: ctx.scope,
+      userId: ctx.userId,
+      account,
+      workspace: ctx.workspace,
+      action: "view_referral_credentials",
+    });
+
+    return res.json({
+      ...status,
+      portalUrl: "",
+      commercialAuthorized: authz.authorized,
+      commercialAuthorizationCode: authz.code,
+    });
   } catch (err: any) {
-    console.error("[Affiliate] rewardful-status error:", err);
-    return res.status(err?.status ?? 500).json({ error: err?.message ?? "Failed to fetch Rewardful status" });
+    console.error("[Affiliate] rewardful-status error:", err?.code ?? "REWARDFUL_STATUS_ERROR");
+    return res.status(err?.status ?? 500).json({
+      error: err?.message ?? "Failed to fetch Rewardful status",
+      code: err?.code ?? "REWARDFUL_PROVIDER_ERROR",
+    });
   }
 });
 
 // ─── POST /api/affiliate/sync-link ────────────────────────────────────────────
-// Active referral-management action: requires current commercial eligibility,
-// workspace manager authorization for organization scope, active linked account,
-// and guards against concurrent deletion, disconnection, or reassignment.
+// Active referral-management action: enforces centralized commercial authorization
+// and verifies exact external Rewardful identity + active state before updating.
 router.post("/sync-link", requireAuth, async (req, res) => {
   try {
     const ctx = await resolveAffiliateContext(req);
     if (ctx.scope === "organization") {
       const { workspace } = ctx;
       requireOrganizationPartnerManager(workspace);
-      const orgEligibility = await checkOrganizationCommercialEligibility(workspace.organizationId, {
-        verifyLiveStripe: false,
-      });
-      if (!orgEligibility.eligible) {
-        return res.status(403).json({ error: orgEligibility.reason, code: orgEligibility.code });
-      }
-    } else {
-      const personalEligibility = await checkPersonalAffiliateCommercialEligibility(ctx.userId, {
-        includeAcademy: false,
-        verifyLiveStripe: false,
-      });
-      if (!personalEligibility.enrollmentEligible) {
-        return res.status(403).json({ error: personalEligibility.reason, code: personalEligibility.code });
-      }
+    }
+    const authz = await authorizeAffiliateCommercialAction({
+      scope: ctx.scope,
+      userId: ctx.userId,
+      account: ctx.account,
+      workspace: ctx.workspace,
+      action: "sync_link",
+    });
+    if (!authz.authorized) {
+      return res.status(authz.status).json({ error: authz.reason, code: authz.code });
     }
     const { account } = ctx;
 
-    if (!account?.rewardfulAffiliateId) {
-      return res.status(404).json({ error: "No active Rewardful affiliate account found" });
-    }
-    if (["deleted", "disabled", "suspicious"].includes(account.rewardfulState ?? "")) {
-      return res.status(403).json({
-        error: "Referral link synchronization is unavailable for deleted or restricted affiliate accounts.",
-        code: "AFFILIATE_ACCOUNT_RESTRICTED",
+    let rewardfulAffiliate: Awaited<ReturnType<typeof fetchRewardfulAffiliateStrict>>;
+    try {
+      rewardfulAffiliate = await fetchRewardfulAffiliateStrict(authz.rewardfulAffiliateId);
+    } catch (providerErr: any) {
+      return res.status(502).json({
+        error: "Could not verify your Rewardful account right now. Please try again shortly.",
+        code: providerErr?.code ?? "REWARDFUL_PROVIDER_ERROR",
       });
     }
 
-    const rewardfulAffiliate = await getRewardfulAffiliate(account.rewardfulAffiliateId);
-    const fetchedUrl = rewardfulAffiliate?.links?.[0]?.url ?? "";
-    const fetchedToken = rewardfulAffiliate?.links?.[0]?.token ?? "";
+    if (!rewardfulAffiliate || rewardfulAffiliate.id !== authz.rewardfulAffiliateId) {
+      return res.status(404).json({
+        error: "Verified Rewardful affiliate account was not found.",
+        code: "REWARDFUL_AFFILIATE_NOT_FOUND",
+      });
+    }
+    if (rewardfulAffiliate.state !== "active") {
+      return res.status(403).json({
+        error:
+          rewardfulAffiliate.state === "pending"
+            ? "Your affiliate account is pending external confirmation."
+            : "Referral link synchronization is unavailable for restricted affiliate accounts.",
+        code:
+          rewardfulAffiliate.state === "pending"
+            ? "AFFILIATE_PENDING_CONFIRMATION"
+            : "AFFILIATE_ACCOUNT_RESTRICTED",
+      });
+    }
+
+    const fetchedUrl = rewardfulAffiliate.links?.[0]?.url ?? "";
+    const fetchedToken = rewardfulAffiliate.links?.[0]?.token ?? "";
 
     if (!fetchedUrl) {
       return res.status(404).json({ error: "Rewardful has not generated a referral link yet" });
@@ -1001,11 +1058,9 @@ router.post("/sync-link", requireAuth, async (req, res) => {
     const [updated] = await db.update(userAffiliateAccounts)
       .set({ rewardfulReferralUrl: fetchedUrl, rewardfulReferralToken: fetchedToken, updatedAt: new Date() })
       .where(and(
-        eq(userAffiliateAccounts.id, account.id),
-        eq(userAffiliateAccounts.rewardfulAffiliateId, account.rewardfulAffiliateId),
-        ne(userAffiliateAccounts.rewardfulState, "deleted"),
-        ne(userAffiliateAccounts.rewardfulState, "disabled"),
-        ne(userAffiliateAccounts.rewardfulState, "suspicious"),
+        eq(userAffiliateAccounts.id, account!.id),
+        eq(userAffiliateAccounts.rewardfulAffiliateId, authz.rewardfulAffiliateId),
+        eq(userAffiliateAccounts.rewardfulState, "active"),
       ))
       .returning({ id: userAffiliateAccounts.id });
 
@@ -1828,20 +1883,16 @@ router.post("/send-invite", requireAuth, requireEmailService, async (req, res) =
     if (ctx.scope === "organization") {
       const { workspace } = ctx;
       requireOrganizationPartnerManager(workspace);
-      const orgEligibility = await checkOrganizationCommercialEligibility(workspace.organizationId, {
-        verifyLiveStripe: false,
-      });
-      if (!orgEligibility.eligible) {
-        return res.status(403).json({ error: orgEligibility.reason, code: orgEligibility.code });
-      }
-    } else {
-      const personalEligibility = await checkPersonalAffiliateCommercialEligibility(ctx.userId, {
-        includeAcademy: false,
-        verifyLiveStripe: false,
-      });
-      if (!personalEligibility.enrollmentEligible) {
-        return res.status(403).json({ error: personalEligibility.reason, code: personalEligibility.code });
-      }
+    }
+    const authz = await authorizeAffiliateCommercialAction({
+      scope: ctx.scope,
+      userId: ctx.userId,
+      account: ctx.account,
+      workspace: ctx.workspace,
+      action: "send_invite",
+    });
+    if (!authz.authorized) {
+      return res.status(authz.status).json({ error: authz.reason, code: authz.code });
     }
     const { userId, account } = ctx;
     const { name, email } = req.body as { name?: string; email?: string };
@@ -1856,9 +1907,11 @@ router.post("/send-invite", requireAuth, requireEmailService, async (req, res) =
       return res.status(400).json({ error: "Invalid email address" });
     }
 
-    // Verify sender is an active affiliate (deleted/disconnected accounts cannot send invites)
-    if (!account?.rewardfulAffiliateId || !account?.rewardfulReferralUrl || account.rewardfulState !== "active") {
-      return res.status(403).json({ error: "Active affiliate account required to send invitations" });
+    if (!account?.rewardfulReferralUrl) {
+      return res.status(403).json({
+        error: "Active affiliate referral link required to send invitations",
+        code: "AFFILIATE_NOT_ACTIVE",
+      });
     }
 
     // Get sender name
@@ -1944,125 +1997,185 @@ export async function handleRewardfulWebhook(req: any, res: any) {
       return res.status(200).json({ received: true, ignored: true });
     }
 
-    const [account] = await db
-      .select()
-      .from(userAffiliateAccounts)
-      .where(eq(userAffiliateAccounts.rewardfulAffiliateId, affiliateId))
-      .limit(1);
-
-    if (!account) {
-      console.log(`[Rewardful Webhook] ${eventType} for unknown affiliate — ignored`);
-      return res.status(200).json({ received: true, ignored: true });
-    }
-
     const now = new Date();
 
-    switch (eventType) {
-      case "affiliate.created":
-        console.log(`[Rewardful Webhook] affiliate.created for accountId=${account.id}`);
-        break;
+    // 3. Execute account lookup, row locking, conditional affiliate update, and
+    //    organization partner update atomically inside a single DB transaction.
+    await db.transaction(async (tx) => {
+      const [account] = await tx
+        .select()
+        .from(userAffiliateAccounts)
+        .where(eq(userAffiliateAccounts.rewardfulAffiliateId, affiliateId))
+        .for("update");
 
-      case "affiliate.confirmed":
-      case "affiliate.updated": {
-        // Prevent deleted accounts from ever being reactivated by stale/out-of-order updates.
-        if (account.rewardfulState === "deleted") {
-          console.log(`[Rewardful Webhook] Ignored stale ${eventType} for deleted accountId=${account.id}`);
+      if (!account) {
+        console.log(`[Rewardful Webhook] ${eventType} for unknown affiliate — ignored`);
+        return;
+      }
+
+      switch (eventType) {
+        case "affiliate.created":
+          console.log(`[Rewardful Webhook] affiliate.created for accountId=${account.id}`);
+          break;
+
+        case "affiliate.confirmed":
+        case "affiliate.updated": {
+          // Terminal deleted state can never be reactivated by stale/out-of-order updates.
+          if (account.rewardfulState === "deleted") {
+            console.log(`[Rewardful Webhook] Ignored stale ${eventType} for deleted accountId=${account.id}`);
+            break;
+          }
+
+          // Never infer `active` when `object.state` is missing on affiliate.confirmed or affiliate.updated.
+          const rawState = typeof object.state === "string" ? object.state.trim() : "";
+          if (!rawState || !SUPPORTED_REWARDFUL_WEBHOOK_STATES.has(rawState)) {
+            console.warn(`[Rewardful Webhook] Ignored missing or unsupported state on ${eventType} for accountId=${account.id}`);
+            break;
+          }
+
+          // Where durable provider event ordering is unavailable in the current schema,
+          // preserve restrictive states (`disabled` / `suspicious`) against potentially stale
+          // `active` or `pending` deliveries so credentials are never improperly restored.
+          const currentlyRestricted =
+            account.rewardfulState === "disabled" || account.rewardfulState === "suspicious";
+          const targetRestricted = rawState === "disabled" || rawState === "suspicious";
+          if (currentlyRestricted && !targetRestricted) {
+            console.warn(
+              `[Rewardful Webhook] Preserved restrictive state (${account.rewardfulState}) against unordered ${eventType}(${rawState}) for accountId=${account.id}`,
+            );
+            break;
+          }
+
+          const webhookUrl = typeof (object as any).links?.[0]?.url === "string" ? (object as any).links[0].url : undefined;
+          const webhookToken = typeof (object as any).links?.[0]?.token === "string" ? (object as any).links[0].token : undefined;
+
+          const updatedFields: Record<string, unknown> = { updatedAt: now };
+          if (rawState !== account.rewardfulState) {
+            updatedFields.rewardfulState = rawState;
+          }
+          if (targetRestricted) {
+            if (account.rewardfulReferralUrl !== null) updatedFields.rewardfulReferralUrl = null;
+            if (account.rewardfulReferralToken !== null) updatedFields.rewardfulReferralToken = null;
+          } else if (rawState === "active") {
+            if (webhookUrl && !account.rewardfulReferralUrl) updatedFields.rewardfulReferralUrl = webhookUrl;
+            if (webhookToken && !account.rewardfulReferralToken) updatedFields.rewardfulReferralToken = webhookToken;
+          }
+
+          // Duplicate / no-op suppression: skip DB write if nothing actually changed.
+          if (Object.keys(updatedFields).length > 1) {
+            const updatedAccounts = await tx
+              .update(userAffiliateAccounts)
+              .set(updatedFields as any)
+              .where(and(
+                eq(userAffiliateAccounts.id, account.id),
+                eq(userAffiliateAccounts.rewardfulAffiliateId, affiliateId),
+                ne(userAffiliateAccounts.rewardfulState, "deleted"),
+              ))
+              .returning({ id: userAffiliateAccounts.id });
+
+            if (updatedAccounts.length !== 1 || updatedAccounts[0].id !== account.id) {
+              console.warn(`[Rewardful Webhook] Conditional update affected 0 rows for accountId=${account.id}`);
+              break;
+            }
+
+            if (account.organizationId && rawState !== account.rewardfulState) {
+              const [partner] = await tx
+                .select({ id: partnerRecords.id })
+                .from(partnerRecords)
+                .where(and(
+                  partnerRecordScope(account.organizationId),
+                  eq(partnerRecords.rewardfulAffiliateId, affiliateId),
+                ))
+                .for("update");
+
+              if (partner) {
+                const partnerStatus =
+                  rawState === "active"
+                    ? "active"
+                    : targetRestricted
+                      ? rawState
+                      : "setup_in_progress";
+                const updatedPartners = await tx
+                  .update(partnerRecords)
+                  .set({ status: partnerStatus, updatedAt: now })
+                  .where(and(
+                    eq(partnerRecords.id, partner.id),
+                    partnerRecordScope(account.organizationId),
+                    eq(partnerRecords.rewardfulAffiliateId, affiliateId),
+                  ))
+                  .returning({ id: partnerRecords.id });
+
+                if (updatedPartners.length !== 1 || updatedPartners[0].id !== partner.id) {
+                  throw new Error("WEBHOOK_PARTNER_UPDATE_FAILED");
+                }
+              }
+            }
+            console.log(`[Rewardful Webhook] ${eventType} accountId=${account.id} state→${rawState}`);
+          }
+          // Legacy webhook-triggered affiliate welcome email remains intentionally suspended for Task 7.
           break;
         }
 
-        const rawState =
-          eventType === "affiliate.confirmed"
-            ? (typeof object.state === "string" ? object.state.trim() : "active")
-            : (typeof object.state === "string" ? object.state.trim() : "");
-
-        if (rawState && !SUPPORTED_REWARDFUL_WEBHOOK_STATES.has(rawState)) {
-          console.warn(`[Rewardful Webhook] Ignored unsupported state for accountId=${account.id}`);
-          break;
-        }
-
-        const isRestricted = rawState === "disabled" || rawState === "suspicious";
-        const webhookUrl = typeof (object as any).links?.[0]?.url === "string" ? (object as any).links[0].url : undefined;
-        const webhookToken = typeof (object as any).links?.[0]?.token === "string" ? (object as any).links[0].token : undefined;
-
-        const updatedFields: Record<string, unknown> = { updatedAt: now };
-        if (rawState && rawState !== account.rewardfulState) {
-          updatedFields.rewardfulState = rawState;
-        }
-        if (isRestricted) {
-          if (account.rewardfulReferralUrl !== null) updatedFields.rewardfulReferralUrl = null;
-          if (account.rewardfulReferralToken !== null) updatedFields.rewardfulReferralToken = null;
-        } else {
-          if (webhookUrl && !account.rewardfulReferralUrl) updatedFields.rewardfulReferralUrl = webhookUrl;
-          if (webhookToken && !account.rewardfulReferralToken) updatedFields.rewardfulReferralToken = webhookToken;
-        }
-
-        // Duplicate / no-op suppression: skip DB write if nothing actually changed.
-        if (Object.keys(updatedFields).length > 1) {
-          await db.update(userAffiliateAccounts)
-            .set(updatedFields as any)
+        case "affiliate.deleted": {
+          if (account.rewardfulState === "deleted") {
+            console.log(`[Rewardful Webhook] Duplicate affiliate.deleted for accountId=${account.id} — ignored`);
+            break;
+          }
+          // Preserve historical rewardfulAffiliateId & negotiated agreements while
+          // clearing usable referral credentials and preventing stale reactivation.
+          const updatedAccounts = await tx
+            .update(userAffiliateAccounts)
+            .set({
+              rewardfulState: "deleted",
+              rewardfulReferralUrl: null,
+              rewardfulReferralToken: null,
+              updatedAt: now,
+            })
             .where(and(
               eq(userAffiliateAccounts.id, account.id),
               eq(userAffiliateAccounts.rewardfulAffiliateId, affiliateId),
-              ne(userAffiliateAccounts.rewardfulState, "deleted"),
-            ));
+              sql`${userAffiliateAccounts.rewardfulState} IS DISTINCT FROM 'deleted'`,
+            ))
+            .returning({ id: userAffiliateAccounts.id });
 
-          if (account.organizationId && rawState && rawState !== account.rewardfulState) {
-            const partnerStatus =
-              rawState === "active"
-                ? "active"
-                : isRestricted
-                  ? rawState
-                  : "setup_in_progress";
-            await db.update(partnerRecords)
-              .set({ status: partnerStatus, updatedAt: now })
+          if (updatedAccounts.length !== 1 || updatedAccounts[0].id !== account.id) {
+            break;
+          }
+
+          if (account.organizationId) {
+            const [partner] = await tx
+              .select({ id: partnerRecords.id })
+              .from(partnerRecords)
               .where(and(
                 partnerRecordScope(account.organizationId),
                 eq(partnerRecords.rewardfulAffiliateId, affiliateId),
-              ));
-          }
-          console.log(`[Rewardful Webhook] ${eventType} accountId=${account.id} state→${rawState || account.rewardfulState}`);
-        }
-        // Note: Legacy webhook-triggered affiliate welcome email is intentionally suspended
-        // (had missing import, no atomic idempotency claim, and hardcoded 30%/24m terms).
-        // Full idempotent multi-tier automated communications are deferred to Task 7.
-        break;
-      }
+              ))
+              .for("update");
 
-      case "affiliate.deleted": {
-        if (account.rewardfulState === "deleted") {
-          console.log(`[Rewardful Webhook] Duplicate affiliate.deleted for accountId=${account.id} — ignored`);
+            if (partner) {
+              const updatedPartners = await tx
+                .update(partnerRecords)
+                .set({ status: "deleted", updatedAt: now })
+                .where(and(
+                  eq(partnerRecords.id, partner.id),
+                  partnerRecordScope(account.organizationId),
+                  eq(partnerRecords.rewardfulAffiliateId, affiliateId),
+                ))
+                .returning({ id: partnerRecords.id });
+
+              if (updatedPartners.length !== 1 || updatedPartners[0].id !== partner.id) {
+                throw new Error("WEBHOOK_PARTNER_DELETE_UPDATE_FAILED");
+              }
+            }
+          }
+          console.log(`[Rewardful Webhook] affiliate.deleted accountId=${account.id}`);
           break;
         }
-        // Preserve historical rewardfulAffiliateId & negotiated agreements while
-        // clearing usable referral credentials and preventing stale reactivation.
-        await db.update(userAffiliateAccounts)
-          .set({
-            rewardfulState: "deleted",
-            rewardfulReferralUrl: null,
-            rewardfulReferralToken: null,
-            updatedAt: now,
-          })
-          .where(and(
-            eq(userAffiliateAccounts.id, account.id),
-            eq(userAffiliateAccounts.rewardfulAffiliateId, affiliateId),
-            sql`${userAffiliateAccounts.rewardfulState} IS DISTINCT FROM 'deleted'`,
-          ));
 
-        if (account.organizationId) {
-          await db.update(partnerRecords)
-            .set({ status: "deleted", updatedAt: now })
-            .where(and(
-              partnerRecordScope(account.organizationId),
-              eq(partnerRecords.rewardfulAffiliateId, affiliateId),
-            ));
-        }
-        console.log(`[Rewardful Webhook] affiliate.deleted accountId=${account.id}`);
-        break;
+        default:
+          console.log(`[Rewardful Webhook] unhandled event: ${eventType}`);
       }
-
-      default:
-        console.log(`[Rewardful Webhook] unhandled event: ${eventType}`);
-    }
+    });
 
     return res.status(200).json({ received: true });
   } catch (err) {

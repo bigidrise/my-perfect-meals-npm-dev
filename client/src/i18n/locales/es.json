@@ -5260,6 +5260,8 @@
     "HISTORICAL_RECOVERY_SUSPENDED": "La recuperación histórica de cuentas no está disponible en este momento. Contacta con soporte para recibir ayuda.",
     "AFFILIATE_ACCOUNT_DELETED": "Esta cuenta de afiliado ha sido eliminada o desconectada. El historial sigue disponible, pero las herramientas activas de referencia están desactivadas.",
     "AFFILIATE_ACCOUNT_RESTRICTED": "Las herramientas activas de referencia no están disponibles para esta cuenta de afiliado. Contacta con soporte.",
+    "AFFILIATE_NOT_ACTIVE": "Se requiere una cuenta de afiliado activa y comercialmente elegible para realizar esta acción.",
+    "REWARDFUL_SSO_UNAVAILABLE": "No pudimos abrir tu portal de socios verificado en este momento. Inténtalo de nuevo en unos minutos.",
     "AFFILIATE_ACTIVATED_SUCCESS": "Tu cuenta de afiliado está activa y lista para compartir."
   }
 }

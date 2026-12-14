@@ -29,6 +29,7 @@ import {
 import {
   createOrganizationRewardfulAffiliate,
   createRewardfulAffiliate,
+  fetchRewardfulAffiliateStrict,
   getRewardfulAffiliate,
   getRewardfulCampaign,
   getRewardfulMagicLink,
@@ -86,6 +87,7 @@ jest.mock("../services/organizationPartnerRevenueService", () => {
 jest.mock("../services/rewardfulApi", () => ({
   createOrganizationRewardfulAffiliate: jest.fn(),
   createRewardfulAffiliate: jest.fn(),
+  fetchRewardfulAffiliateStrict: jest.fn(),
   getRewardfulAffiliate: jest.fn(),
   getRewardfulAffiliateByEmail: jest.fn(),
   getRewardfulAffiliateStatus: jest.fn(),
@@ -559,23 +561,29 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
       );
       expect(syncRes.status).toHaveBeenCalledWith(403);
 
-      // Historical portal link remains preserved!
-      mockSelectQueue([[historicalAccount]]);
+      // Block 4C-8: downgraded personal affiliate is also blocked from active SSO link generation
+      mockSelectQueue([
+        [historicalAccount],
+        [{ id: "u-downgraded", planLookupKey: "mpm_free", subscriptionStatus: "canceled", stripeCustomerId: null, stripeSubscriptionId: null }],
+      ]);
       const portalRes = makeRes();
       await routeHandler("/dashboard-link", "get")(
         { authUser: { id: "u-downgraded" }, query: { scope: "personal" } },
         portalRes,
       );
-      expect(portalRes.json).toHaveBeenCalledWith({ url: "https://rewardful.test/sso" });
+      expect(portalRes.status).toHaveBeenCalledWith(403);
+      expect(portalRes.json).toHaveBeenCalledWith(expect.objectContaining({ code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED" }));
     });
 
     test("sync-link returns 409 AFFILIATE_ACCOUNT_STATE_CHANGED if account was concurrently deleted/reassigned", async () => {
+      mock(getAcademyProgression).mockResolvedValue({ summary: { coreComplete: true } });
       mockSelectQueue([
         [{ id: 45, userId: "u-pro", organizationId: null, rewardfulAffiliateId: "rf-1", rewardfulState: "active" }],
         [paidProUser],
       ]);
-      mock(getRewardfulAffiliate).mockResolvedValue({
+      mock(fetchRewardfulAffiliateStrict).mockResolvedValue({
         id: "rf-1",
+        state: "active",
         links: [{ url: "https://mpm.ref/new", token: "new" }],
       });
       mock(db.update).mockImplementation(() => ({
@@ -617,14 +625,29 @@ describe("Task 3B Corrective — Commercial Integrity, Isolation & Recovery", ()
       const body = { event: { type: "affiliate.deleted" }, object: { id: "rf-del-1", email: "del@example.com" } };
       const rawBody = Buffer.from(JSON.stringify(body), "utf8");
       const sig = crypto.createHmac("sha256", "mock-webhook-secret").update(rawBody).digest("hex");
-      mockSelectQueue([[{ id: 99, userId: "u-del", organizationId: null, rewardfulAffiliateId: "rf-del-1", rewardfulState: "active" }]]);
       const updatedPayloads: any[] = [];
-      mock(db.update).mockImplementation(() => ({
-        set: (vals: any) => {
-          updatedPayloads.push(vals);
-          return { where: async () => {} };
-        },
-      }));
+      mock(db.transaction).mockImplementation(async (cb: any) => {
+        const tx: any = {
+          select: () => ({
+            from: () => ({
+              where: () => ({
+                for: async () => [{ id: 99, userId: "u-del", organizationId: null, rewardfulAffiliateId: "rf-del-1", rewardfulState: "active" }],
+              }),
+            }),
+          }),
+          update: () => ({
+            set: (vals: any) => {
+              updatedPayloads.push(vals);
+              return {
+                where: () => ({
+                  returning: async () => [{ id: 99 }],
+                }),
+              };
+            },
+          }),
+        };
+        return cb(tx);
+      });
 
       const res = makeRes();
       await handleRewardfulWebhook({ body, rawBody, headers: { "x-rewardful-signature": sig } }, res);
