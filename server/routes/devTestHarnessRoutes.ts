@@ -104,15 +104,6 @@ async function requireDevTestAuthorized(req: Request, res: Response, next: NextF
     }
 
     if (!founderUser) {
-      console.warn("[DevTestHarness] Authorization denied", {
-        hasSessionUser: Boolean((req.session as any)?.userId),
-        hasAuthToken: Boolean(req.headers["x-auth-token"]),
-        currentUserResolved: Boolean(currentUser),
-        isFounder: currentUser?.isFounder === true,
-        isAdmin: currentUser?.isAdmin === true,
-        isSandbox: currentUser?.isSandbox === true,
-        hasValidOrigin: Boolean(origin),
-      });
       return res.status(403).json({
         error: "Development Test Harness requires authorized Development founder, admin, or sandbox access.",
       });
