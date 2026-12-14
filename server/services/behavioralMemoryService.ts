@@ -535,14 +535,17 @@ export async function derivePreferenceProfile(userId: string): Promise<Preferenc
 // PROMPT BUILDER — bounded, structured, soft hints only
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function buildBehavioralMemoryPromptSection(profile: PreferenceProfile): string {
+export function buildBehavioralMemoryPromptSection(
+  profile: PreferenceProfile,
+  options?: { suppressHistoricalCuisines?: boolean },
+): string {
   const lines: string[] = [];
 
   if (profile.likes.length === 0 && profile.avoids.length === 0) return "";
 
-  lines.push("USER PREFERENCE HISTORY (soft hints — do not override dietary or medical rules):");
+  lines.push("USER PREFERENCE HISTORY (soft hints — do not override dietary, medical, or explicit cuisine identity rules):");
 
-  if (profile.patterns.prefersCuisines.length > 0) {
+  if (!options?.suppressHistoricalCuisines && profile.patterns.prefersCuisines.length > 0) {
     lines.push(`  Tends to enjoy: ${profile.patterns.prefersCuisines.join(", ")} cuisine`);
   }
 

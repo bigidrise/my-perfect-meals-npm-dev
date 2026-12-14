@@ -413,6 +413,15 @@ function AccountEditProfilePage() {
     setDietaryStyle(initDietaryStyle(initial.dietaryRestrictions));
     setCustomDietInput(initCustomDietInput(initial.dietaryRestrictions));
     setAllergiesText(initial.allergies.join(", "));
+    setSweetenerPreferences(initial.sweetenerPreferences || []);
+    setHeatPreference(user?.heatPreference || "unsure");
+    const savedCuisine = (initial.cuisinePreference || "").trim();
+    const isPresetCuisine = CUISINE_PILLS.map(c => c.toLowerCase()).includes(savedCuisine.toLowerCase());
+    setCustomCuisineInput(
+      savedCuisine && !isPresetCuisine
+        ? savedCuisine.replace(/\b\w/g, (c: string) => c.toUpperCase())
+        : ""
+    );
     setGoalType(((user as any)?.goalType as GoalType) || null);
     setGoalTarget((user as any)?.goalTarget || "");
     setGoalTimelineWeeks((user as any)?.goalTimelineWeeks ?? null);
@@ -1750,7 +1759,11 @@ function AccountEditProfilePage() {
                           if (form.cuisinePreference === cuisine.toLowerCase()) {
                             setForm((p) => ({ ...p, cuisinePreference: null }));
                           } else {
-                            setForm((p) => ({ ...p, cuisinePreference: cuisine.toLowerCase() }));
+                            setForm((p) => ({
+                              ...p,
+                              cuisinePreference: cuisine.toLowerCase(),
+                              cuisineIntensity: p.cuisineIntensity || "balanced",
+                            }));
                             setCustomCuisineInput("");
                           }
                         }}
@@ -1758,6 +1771,18 @@ function AccountEditProfilePage() {
                         {t(cuisine)}
                       </PillButton>
                     ))}
+                    {form.cuisinePreference && !CUISINE_PILLS.map(c => c.toLowerCase()).includes(form.cuisinePreference.toLowerCase()) && (
+                      <PillButton
+                        data-testid="profile-cuisine-custom-active"
+                        active
+                        onClick={() => {
+                          setForm((p) => ({ ...p, cuisinePreference: null }));
+                          setCustomCuisineInput("");
+                        }}
+                      >
+                        {profileCuisineLabel(t, form.cuisinePreference, CUISINE_PILLS)}
+                      </PillButton>
+                    )}
                     <PillButton
                       active={!!customCuisineInput || (!CUISINE_PILLS.map(c => c.toLowerCase()).includes(form.cuisinePreference || "") && !!form.cuisinePreference)}
                       onClick={() => {}}
@@ -1771,8 +1796,14 @@ function AccountEditProfilePage() {
                     placeholder={t("e.g. Armenian, Ethiopian, Caribbean, Filipino…")}
                     value={customCuisineInput}
                     onChange={(e) => {
-                      setCustomCuisineInput(e.target.value);
-                      setForm((p) => ({ ...p, cuisinePreference: e.target.value.toLowerCase().trim() || null }));
+                      const nextVal = e.target.value;
+                      setCustomCuisineInput(nextVal);
+                      const trimmed = nextVal.toLowerCase().trim() || null;
+                      setForm((p) => ({
+                        ...p,
+                        cuisinePreference: trimmed,
+                        cuisineIntensity: trimmed ? (p.cuisineIntensity || "balanced") : p.cuisineIntensity,
+                      }));
                     }}
                     className="w-full bg-black/40 text-white border border-white/20 px-3 py-2 rounded-lg text-sm placeholder:text-white/40"
                   />

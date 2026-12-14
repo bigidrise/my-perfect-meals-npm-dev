@@ -54,7 +54,7 @@ const TOTAL_STEPS = ACTIVE_STEPS.length;
 const RESUME_FLOW = { flowVersion: RESUME_FLOW_VERSION, totalSteps: TOTAL_STEPS };
 
 const CUISINE_OPTIONS = [
-  "American", "Mexican", "Italian", "Indian", "Chinese",
+  "American", "Soul Food", "Mexican", "Italian", "Indian", "Chinese",
   "Japanese", "Mediterranean", "Thai", "Korean", "Middle Eastern",
 ];
 
@@ -303,7 +303,17 @@ function AccountOnboardingV3() {
         v === "sugar" ? "regular_sugar" : v === "avoid" ? "avoid_sweeteners" : v === "monk-fruit" ? "monk_fruit" : v;
       setSweetenerPreferences(user.sweetenerPreferences.map(normalizeSweetener));
     }
-    if (user.cuisinePreference) setCuisinePreference(user.cuisinePreference);
+    if (user.cuisinePreference) {
+      const normalizedCuisine = user.cuisinePreference.toLowerCase().trim();
+      setCuisinePreference(normalizedCuisine);
+      if (!PRESET_CUISINES_LOWER.includes(normalizedCuisine)) {
+        const displayCuisine = normalizedCuisine.replace(/\b\w/g, (c) => c.toUpperCase());
+        setCustomCuisineInput(displayCuisine);
+      }
+    }
+    if ((user as any).cuisineIntensity) {
+      setCuisineIntensity((user as any).cuisineIntensity);
+    }
     if (user.preferredBuilder) setSelectedBuilder(user.preferredBuilder);
     setMeasurementSystem(measurementPreference(user.measurementSystem));
     if ((user as any).countryCode) setCountryCode((user as any).countryCode);
@@ -1352,6 +1362,17 @@ function AccountOnboardingV3() {
                   {t(cuisine)}
                 </PillButton>
               ))}
+              {cuisinePreference && !PRESET_CUISINES_LOWER.includes(cuisinePreference) && (
+                <PillButton
+                  active
+                  onClick={() => {
+                    setCuisinePreference("");
+                    setCustomCuisineInput("");
+                  }}
+                >
+                  {cuisinePreference.replace(/\b\w/g, (c) => c.toUpperCase())}
+                </PillButton>
+              )}
               <PillButton
                 active={!!customCuisineInput || (!PRESET_CUISINES_LOWER.includes(cuisinePreference) && !!cuisinePreference)}
                 onClick={() => {}}

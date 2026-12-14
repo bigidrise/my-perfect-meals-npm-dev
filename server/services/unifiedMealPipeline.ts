@@ -4051,8 +4051,10 @@ export async function generateFromDescriptionUnified(
       try {
         const behavioralProfile = await derivePreferenceProfile(userId);
         if (behavioralProfile) {
-          behavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile);
-          console.log(`🧠 [BehavioralMemory] Profile loaded — ${behavioralProfile.auditMeta.evidenceCount} signals | proteins: ${behavioralProfile.patterns.prefersProteins.join(", ") || "none"} | cuisines: ${behavioralProfile.patterns.prefersCuisines.join(", ") || "none"}`);
+          behavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
+            suppressHistoricalCuisines: Boolean(chefEnvelope.cuisinePreference),
+          });
+          console.log(`🧠 [BehavioralMemory] Profile loaded — ${behavioralProfile.auditMeta.evidenceCount} signals | proteins: ${behavioralProfile.patterns.prefersProteins.join(", ") || "none"} | cuisines: ${chefEnvelope.cuisinePreference ? `suppressed (explicit=${chefEnvelope.cuisinePreference})` : (behavioralProfile.patterns.prefersCuisines.join(", ") || "none")}`);
         } else {
           console.log(`🧠 [BehavioralMemory] No preference history yet for user ${userId.slice(0, 8)}`);
         }
