@@ -172,7 +172,7 @@ async function createDisposableUser(params: {
   planLookupKey: PlanLookupKey;
   billingState: DevBillingState;
   professionalRole?: "trainer" | "physician" | "business" | null;
-  professionalCategory?: "certified" | "medical" | null;
+  professionalCategory?: "certified" | "experienced" | "non_certified" | null;
   isProCare?: boolean;
   credentialType?: string | null;
   credentialBody?: string | null;
@@ -288,7 +288,7 @@ export async function startDevTestJourney(params: {
   let planLookupKey: PlanLookupKey = "mpm_premium";
   let billingState: DevBillingState = "active";
   let professionalRole: "trainer" | "physician" | "business" | null = null;
-  let professionalCategory: "certified" | "medical" | null = null;
+  let professionalCategory: "certified" | "experienced" | "non_certified" | null = null;
   let isProCare = false;
   let credentialType: string | null = null;
   let credentialBody: string | null = null;
@@ -309,7 +309,7 @@ export async function startDevTestJourney(params: {
       firstName = "Dr. Test";
       lastName = "Physician";
       professionalRole = "physician";
-      professionalCategory = "medical";
+      professionalCategory = "certified";
       planLookupKey = "mpm_physician_50";
       isProCare = true;
     } else if (params.journeyType === "business_organization") {
@@ -344,7 +344,7 @@ export async function startDevTestJourney(params: {
       firstName = "Dr. Test";
       lastName = "Physician";
       professionalRole = "physician";
-      professionalCategory = "medical";
+      professionalCategory = "certified";
       planLookupKey = "mpm_physician_50";
       isProCare = true;
       credentialType = "Physician (MD)";
@@ -818,7 +818,7 @@ export async function simulatePhysicianCredentialsForDisposableUser(
     .update(users)
     .set({
       professionalRole: "physician",
-      professionalCategory: "medical",
+      professionalCategory: "certified",
       isProCare: true,
       credentialType: "Physician (MD)",
       credentialBody: "State Medical Board (DEV Simulated)",

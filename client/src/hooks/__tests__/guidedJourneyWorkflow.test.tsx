@@ -223,7 +223,7 @@ test("late workflow callbacks after navigation/account switching cannot navigate
 test("real workflow signals occur only beyond native successful save boundaries", () => {
   const onboarding = readFileSync("client/src/pages/OnboardingV3.tsx", "utf8");
   expect(onboarding.indexOf('beginWorkflowSave(user?.id, "get_to_know_you"')).toBeGreaterThan(onboarding.indexOf("await refreshUser();"));
-  expect(onboarding).toContain('setLocation("/macro-counter?from=onboarding")');
+  expect(onboarding).toContain('setLocation(consumePostOnboardingReturnTo() || "/macro-counter?from=onboarding")');
   const calculator = readFileSync("client/src/pages/MacroCalculator.tsx", "utf8");
   expect(calculator.indexOf("guidedSave.saved();")).toBeGreaterThan(calculator.indexOf("await setMacroTargets(targets, user?.id);"));
   expect(calculator.indexOf("guidedSave.saved();")).toBeLessThan(calculator.indexOf("const [weightResult, waistResult, bodyFatResult]"));

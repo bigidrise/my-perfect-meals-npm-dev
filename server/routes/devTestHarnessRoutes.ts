@@ -42,7 +42,7 @@ import {
 
 export const devTestHarnessRouter = express.Router();
 
-interface DevTestRequest extends Request {
+interface DevTestRequest<P extends Record<string, string> = Record<string, string>> extends Request<P> {
   devFounderUser: typeof users.$inferSelect;
   devCurrentUser: typeof users.$inferSelect | null;
   devActiveJourneyId: string | null;
@@ -473,7 +473,7 @@ devTestHarnessRouter.post("/personas/switch", async (req, res) => {
 
 // POST /api/dev-test/journeys/:journeyId/reset
 devTestHarnessRouter.post("/journeys/:journeyId/reset", async (req, res) => {
-  const devReq = req as DevTestRequest;
+  const devReq = req as DevTestRequest<{ journeyId: string }>;
   const journeyId = String(req.params.journeyId ?? "").trim();
   if (!journeyId) return res.status(400).json({ error: "journeyId required" });
 
