@@ -37,6 +37,7 @@ import {
   returnToFounderAccountApi,
   setDevEmailCaptureModeApi,
   setDevTestLanguageApi,
+  setDisposableClinicalAccessApi,
   simulatePhysicianCredentialsApi,
   simulateSubscriptionApi,
   skipOnboardingApi,
@@ -614,15 +615,10 @@ export default function DevTestSandboxPanel({
                 <button
                   onClick={() =>
                     runAction("Unlocking Clinical Plan", async () => {
-                      await simulateSubscriptionApi({
-                        lookupKey: "mpm_ultimate",
-                        billingState: "active",
-                      });
-                      setSelectedLookupKey("mpm_ultimate");
-                      setSelectedBillingState("active");
+                      await setDisposableClinicalAccessApi(true);
                       setFeedback({
                         kind: "ok",
-                        text: "Clinical plan (mpm_ultimate) activated on this test account. Reloading view...",
+                        text: "Clinical access unlocked on this disposable test account. Reloading view...",
                       });
                       window.location.reload();
                     })

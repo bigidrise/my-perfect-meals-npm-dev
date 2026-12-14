@@ -138,6 +138,13 @@ export async function simulateSubscriptionApi(payload: {
   });
 }
 
+export async function setDisposableClinicalAccessApi(clinicalUnlocked: boolean) {
+  return apiRequest("/api/dev-test/access-mode", {
+    method: "POST",
+    body: JSON.stringify({ clinicalUnlocked }),
+  });
+}
+
 export async function applyAcademyStageApi(stage: DevAcademyStage) {
   return apiRequest("/api/dev-test/academy/stage", {
     method: "POST",

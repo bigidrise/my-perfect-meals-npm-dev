@@ -313,6 +313,29 @@ devTestHarnessRouter.post("/language", async (req, res) => {
   return res.json({ ok: true, language });
 });
 
+// POST /api/dev-test/access-mode
+// Non-billing Development-only Clinical access toggle for disposable @mpm-dev-test.invalid
+// test accounts. Never writes billing columns or touches Stripe.
+devTestHarnessRouter.post("/access-mode", async (req, res) => {
+  const devReq = req as DevTestRequest;
+  const current = devReq.devCurrentUser;
+  if (!current || !isDisposableDevTestEmail(current.email)) {
+    return res.status(400).json({
+      error: "Clinical access toggle is only available on an active disposable test account.",
+    });
+  }
+  const clinicalUnlocked = Boolean(req.body?.clinicalUnlocked);
+  try {
+    await db
+      .update(users)
+      .set({ isSandbox: clinicalUnlocked })
+      .where(eq(users.id, current.id));
+    return res.json({ ok: true, clinicalUnlocked });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to update test access mode" });
+  }
+});
+
 // POST /api/dev-test/subscription/simulate
 devTestHarnessRouter.post("/subscription/simulate", async (req, res) => {
   const devReq = req as DevTestRequest;
