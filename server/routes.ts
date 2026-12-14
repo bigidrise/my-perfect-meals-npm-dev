@@ -5682,28 +5682,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? (onboardingMode as 'independent' | 'procare')
         : 'independent';
       
-      // Backward-compat trial stamp: new accounts already have trial dates from signup.
-      // This path fires only for existing accounts created before trial-at-signup was
-      // introduced, or for any account that somehow missed stamping at signup.
-      // Never overwrite an existing trial — a longer admin/clinic grant must be preserved.
-      // Never stamp a trial for ProCare, paid, or internal accounts.
+      // Approved subscription policy: standard consumer registration receives a
+      // Free membership, never an automatic 7-day trial on onboarding completion.
+      // Any legitimate pre-existing trial (explicitly authorized pilot, client
+      // access, admin/clinic grant, or existing customer trial) is preserved
+      // untouched on the user row.
       const now = new Date();
-      const trialUpdates: Record<string, any> = {};
-      const canReceiveTrial = !existingUser.planLookupKey && !existingUser.isFounder && !existingUser.isTester;
-      if (canReceiveTrial && !existingUser.trialStartedAt) {
-        trialUpdates.trialStartedAt = now;
-      }
-      if (canReceiveTrial && !existingUser.trialEndsAt) {
-        trialUpdates.trialEndsAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-        trialUpdates.trialSource = 'standard_signup';
-      }
 
       const [user] = await db.update(users)
         .set({
           onboardingCompletedAt: now,
           onboardingMode: resolvedMode,
           selectedMealBuilder: existingUser.preferredBuilder || existingUser.selectedMealBuilder,
-          ...trialUpdates,
         })
         .where(eq(users.id, userId))
         .returning();

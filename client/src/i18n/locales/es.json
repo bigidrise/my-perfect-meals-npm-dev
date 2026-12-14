@@ -1399,6 +1399,8 @@
     "calories": "Calorías",
     "noTargets": "Aún no hay objetivos establecidos. Recalcula tus macros para comenzar.",
     "recalculate": "Recalcular Macros",
+    "returnToMacroCalculatorPrompt": "¿Terminaste de agregar tus medicamentos o valores de laboratorio — o prefieres agregarlos después? Regresa para terminar tu Calculadora de Macros.",
+    "returnToMacroCalculatorCta": "Volver y terminar la Calculadora de Macros",
     "logMacros": "Registrar Macros",
     "addBtn": "Agregar",
     "resetToday": "Restablecer Hoy",

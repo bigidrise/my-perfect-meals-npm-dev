@@ -20,14 +20,19 @@ export function resolveSignupTrial(
   now: Date,
   pendingAccess: Pick<PendingPreRegistrationAccess, "accessType" | "durationDays"> | null,
 ) {
-  const durationDays = pendingAccess?.durationDays ?? 7;
+  // Approved subscription policy: standard new registrations receive a Free
+  // membership with NO automatic 7-day trial. Temporary trial windows are
+  // granted ONLY when backed by an explicit pre-registration authorization
+  // (e.g. Pilot Program or Client Access invite).
+  if (!pendingAccess) {
+    return null;
+  }
+  const durationDays = pendingAccess.durationDays;
   return {
     trialStartedAt: now,
     trialEndsAt: new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000),
-    trialSource: pendingAccess
-      ? trialSourceForAccessType(pendingAccess.accessType)
-      : "standard_signup" as const,
-    trialAccessType: pendingAccess?.accessType ?? null,
+    trialSource: trialSourceForAccessType(pendingAccess.accessType),
+    trialAccessType: pendingAccess.accessType,
     durationDays,
   };
 }

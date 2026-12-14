@@ -1413,6 +1413,8 @@
     "calories": "Calories",
     "noTargets": "No targets set yet. Recalculate your macros to get started.",
     "recalculate": "Recalculate Macros",
+    "returnToMacroCalculatorPrompt": "Done adding your medication or lab details — or want to add them later? Head right back to finish your Macro Calculator.",
+    "returnToMacroCalculatorCta": "Go Back & Finish Macro Calculator",
     "logMacros": "Log Macros",
     "addBtn": "Add",
     "resetToday": "Reset Today",

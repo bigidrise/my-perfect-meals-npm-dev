@@ -851,14 +851,19 @@ function AccountMacroCounter() {
     "even" | "workout" | "morning" | "evening" | "ai"
   >((user?.starchDistributionStrategy as "even" | "workout" | "morning" | "evening" | "ai") ?? "even");
 
-  // Clinical Context Screening — hydrate from DB via user profile on reload
+  // Clinical Context Screening — hydrate from local calculator draft first, then DB user profile
   const [clinicalContextResponse, setClinicalContextResponse] = useState<
     "yes" | "no" | "unsure" | undefined
-  >(user?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined);
+  >(
+    (savedSettings?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined) ??
+    (user?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined)
+  );
   const [clinicalContextCategories, setClinicalContextCategories] = useState<string[]>(
-    Array.isArray(user?.clinicalContextCategories)
-      ? (user.clinicalContextCategories as string[])
-      : []
+    Array.isArray(savedSettings?.clinicalContextCategories)
+      ? (savedSettings.clinicalContextCategories as string[])
+      : Array.isArray(user?.clinicalContextCategories)
+        ? (user.clinicalContextCategories as string[])
+        : []
   );
 
   // Clinical Precision Status — fetched from /api/prescription/clinical-status on the save step.
@@ -1253,6 +1258,8 @@ function AccountMacroCounter() {
         proteinPerKg,
         fatPct,
         sugarCapMode,
+        clinicalContextResponse,
+        clinicalContextCategories,
       };
       localStorage.setItem(
         calculatorStorageKeys.settings,
@@ -1280,6 +1287,8 @@ function AccountMacroCounter() {
     proteinPerKg,
     fatPct,
     sugarCapMode,
+    clinicalContextResponse,
+    clinicalContextCategories,
   ]);
 
   useEffect(() => {
