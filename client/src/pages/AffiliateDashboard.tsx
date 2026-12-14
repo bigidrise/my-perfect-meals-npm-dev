@@ -170,7 +170,12 @@ export default function AffiliateDashboard() {
     account?.scope === "personal" || activeScope === "personal"
       ? "personal"
       : "organization";
-  const scopeQuery = activeScope === "personal" ? "?scope=personal" : "";
+  const scopeQuery =
+    urlScopeParam === "organization"
+      ? "?scope=organization"
+      : activeScope === "personal"
+        ? "?scope=personal"
+        : "";
 
   const backTarget =
     effectiveScope === "personal" || fromParam === "affiliate"

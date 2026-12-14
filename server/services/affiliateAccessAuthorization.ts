@@ -1,6 +1,7 @@
 import type { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
 import { checkPersonalAffiliateCommercialEligibility } from "./personalAffiliateEligibility";
 import { checkOrganizationCommercialEligibility } from "./organizationCommercialEligibility";
+import { getAcademyProgression } from "./academyProgression";
 
 export type AffiliateCommercialScope = "personal" | "organization";
 
@@ -54,7 +55,7 @@ const RESTRICTED_REWARDFUL_STATES = new Set(["deleted", "disabled", "suspicious"
  * - Having a linked `rewardfulAffiliateId` NEVER by itself establishes authorization.
  * - Requires exact account identity + authenticated scope + manager role (for org)
  *   + strictly `rewardfulState === "active"` + live canonical commercial eligibility
- *   (including Academy Phase 1+2 certification for personal affiliates).
+ *   (including Academy core certification for active commercial representatives).
  * - Never uses deprecated verification bypasses.
  */
 export async function authorizeAffiliateCommercialAction(
@@ -175,7 +176,7 @@ export async function authorizeAffiliateCommercialAction(
   if (scope === "organization") {
     const orgEligibility = await checkOrganizationCommercialEligibility(
       workspace!.organizationId,
-      { verifyLiveStripe: false, now },
+      { now },
     );
     if (!orgEligibility.eligible) {
       return {
@@ -186,10 +187,21 @@ export async function authorizeAffiliateCommercialAction(
         reason: orgEligibility.reason,
       };
     }
+
+    const progression = await getAcademyProgression(userId);
+    if (!progression.summary.coreComplete) {
+      return {
+        authorized: false,
+        scope,
+        status: 403,
+        code: "ACADEMY_INCOMPLETE",
+        reason: "Complete My Perfect Meals Academy Phase 1 and Phase 2 before using organization affiliate commercial tools.",
+      };
+    }
   } else {
     const personalEligibility = await checkPersonalAffiliateCommercialEligibility(userId, {
       includeAcademy: true,
-      verifyLiveStripe: false,
+      verifyLiveStripe: true,
     });
     if (!personalEligibility.activationEligible) {
       return {

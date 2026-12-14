@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { ProActionLock } from "@/components/ProActionLock";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
 
@@ -50,7 +49,11 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
   );
 }
 
-export default function ReferralTools() {
+export default function ReferralTools(
+  { scope }: { scope?: "personal" | "organization" }
+) {
+  const scopeQuery = scope ? `?scope=${scope}` : "";
+  const scopeSuffix = scope ? `&scope=${scope}` : "";
   const { toast } = useToast();
   const { t } = useTranslation();
   const [profile, setProfile] = useState<PartnerProfile | null>(null);
@@ -60,7 +63,10 @@ export default function ReferralTools() {
   const [qrLoading, setQrLoading] = useState(false);
 
   useEffect(() => {
-    fetch("/api/marketing-center/profile", { credentials: "include" })
+    fetch(apiUrl(`/api/marketing-center/profile${scopeQuery}`), {
+      headers: getAuthHeaders(),
+      credentials: "include",
+    })
       .then(async (res) => {
         if (!res.ok) {
           const text = await res.text().catch(() => "");
@@ -84,9 +90,13 @@ export default function ReferralTools() {
   async function loadQr() {
     setQrLoading(true);
     try {
-      const res = await fetch("/api/marketing-center/qr?format=png", {
-        credentials: "include",
-      });
+      const res = await fetch(
+        apiUrl(`/api/marketing-center/qr?format=png${scopeSuffix}`),
+        {
+          headers: getAuthHeaders(),
+          credentials: "include",
+        }
+      );
       if (res.ok) {
         const blob = await res.blob();
         setQrSrc(URL.createObjectURL(blob));
@@ -101,7 +111,7 @@ export default function ReferralTools() {
   async function downloadQr(format: "png" | "svg") {
     try {
       const response = await fetch(
-        apiUrl(`/api/marketing-center/qr?format=${format}&download=1`),
+        apiUrl(`/api/marketing-center/qr?format=${format}&download=1${scopeSuffix}`),
         {
           headers: getAuthHeaders(),
           credentials: "include",
@@ -160,7 +170,6 @@ export default function ReferralTools() {
   const hasAnyTool = profile.promoCode || profile.referralUrl;
 
   return (
-    <ProActionLock feature="access your promo code, referral link, and QR code">
     <div className="space-y-4">
       {/* Promo Code */}
       {profile.promoCode && (
@@ -259,6 +268,5 @@ export default function ReferralTools() {
         </div>
       )}
     </div>
-    </ProActionLock>
   );
 }

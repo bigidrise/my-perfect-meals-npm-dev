@@ -13,6 +13,12 @@ import { checkOrganizationCommercialEligibility } from "../services/organization
 import { recordAffiliateAgreementAcceptance } from "../services/affiliateAgreementService";
 import { recoverAffiliateAccount } from "../services/affiliateRecoveryService";
 import { authorizeAffiliateCommercialAction } from "../services/affiliateAccessAuthorization";
+import {
+  sessionSelection,
+  getOrganizationAffiliateAccountReadOnly,
+  createScopeError,
+  resolveAffiliateContext,
+} from "../services/affiliateScopeResolver";
 import { getAcademyProgression } from "../services/academyProgression";
 import {
   createOrganizationRewardfulAffiliate,
@@ -26,7 +32,7 @@ import {
 } from "../services/rewardfulApi";
 import { sendAffiliateReferralInvite, sendRewardfulConnectionConfirmationEmail } from "../services/emailService";
 import { requireEmailService, emailServiceAvailable } from "../middleware/requireEmailService";
-import { resolveActiveWorkspace, WorkspaceContextError } from "../services/organizationWorkspaceService";
+import { resolveActiveWorkspace } from "../services/organizationWorkspaceService";
 import {
   affiliateAccountScope,
   ensureOrganizationPartnerRevenueShell,
@@ -83,29 +89,6 @@ function hashRewardfulConfirmationToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function sessionSelection(req: any) {
-  return req.session?.activeOrganizationId && req.session?.activeLocationId
-    ? {
-        organizationId: req.session.activeOrganizationId as string,
-        locationId: req.session.activeLocationId as string,
-      }
-    : null;
-}
-
-/**
- * Read-only organization affiliate retrieval.
- * NEVER provisions partner/affiliate shells on read paths.
- */
-async function getOrganizationAffiliateAccountReadOnly(req: any) {
-  const userId = (req as AuthenticatedRequest).authUser.id;
-  const workspace = await resolveActiveWorkspace(userId, sessionSelection(req));
-  const [account] = await db
-    .select()
-    .from(userAffiliateAccounts)
-    .where(affiliateAccountScope(workspace.organizationId))
-    .limit(1);
-  return { userId, workspace, account: account ?? null };
-}
 
 /**
  * Authorized organization management retrieval.
@@ -128,71 +111,68 @@ async function getOrganizationAffiliateAccountForManagement(req: any) {
   return { userId, workspace, account: account ?? null };
 }
 
-async function getPersonalAffiliateAccount(userId: string) {
-  const [account] = await db
-    .select()
-    .from(userAffiliateAccounts)
-    .where(and(
-      eq(userAffiliateAccounts.userId, userId),
-      isNull(userAffiliateAccounts.organizationId),
-    ))
-    .limit(1);
-  return account ?? null;
-}
 
-function createScopeError(message: string, code: string, status: number) {
-  const error = new Error(message) as Error & { status: number; code: string };
-  error.status = status;
-  error.code = code;
-  return error;
-}
-
-/**
- * Strict scope resolver:
- * - scope=personal → ONLY authenticated user's personal account
- * - scope=organization → ONLY authorized organization workspace (never falls back to personal)
- * - invalid scope → 400 INVALID_AFFILIATE_SCOPE
- * - omitted scope (legacy navigation compatibility) → read-only organization workspace;
- *   falls back to personal ONLY when the user has NO_AUTHORIZED_WORKSPACE (never swallows DB/auth/selection errors)
- */
-async function resolveAffiliateContext(req: any) {
-  const userId = (req as AuthenticatedRequest).authUser.id;
-  const rawScope = req.query?.scope;
-  const requestedScope = rawScope == null ? "" : String(rawScope).trim().toLowerCase();
-
-  if (requestedScope && requestedScope !== "personal" && requestedScope !== "organization") {
-    throw createScopeError(
-      "Invalid affiliate scope. Must be 'personal' or 'organization'.",
-      "INVALID_AFFILIATE_SCOPE",
-      400,
-    );
-  }
-
-  if (requestedScope === "personal") {
-    const account = await getPersonalAffiliateAccount(userId);
-    return { scope: "personal" as const, userId, workspace: null, account };
-  }
-
-  if (requestedScope === "organization") {
-    const org = await getOrganizationAffiliateAccountReadOnly(req);
-    return { scope: "organization" as const, ...org };
-  }
-
-  // Omitted scope (legacy navigation): try read-only organization workspace,
-  // falling back to personal ONLY when no authorized organization exists.
+async function getAuthorizedAffiliatePortalLink(
+  input: Parameters<typeof authorizeAffiliateCommercialAction>[0],
+  reportAuthorizationError = false,
+): Promise<string | null> {
   try {
-    const org = await getOrganizationAffiliateAccountReadOnly(req);
-    return { scope: "organization" as const, ...org };
-  } catch (err: any) {
-    const isNoWorkspace =
-      (err instanceof WorkspaceContextError && err.code === "NO_AUTHORIZED_WORKSPACE") ||
-      err?.code === "NO_AUTHORIZED_WORKSPACE" ||
-      (err instanceof Error && /no active (workspace|organization)/i.test(err.message));
-    if (isNoWorkspace) {
-      const account = await getPersonalAffiliateAccount(userId);
-      return { scope: "personal" as const, userId, workspace: null, account };
+    if (!input.account) {
+      if (reportAuthorizationError) {
+        throw createScopeError(
+          "No affiliate account found.",
+          "AFFILIATE_ACCOUNT_NOT_FOUND",
+          404,
+        );
+      }
+      return null;
     }
-    throw err;
+
+    const [current] = await db
+      .select()
+      .from(userAffiliateAccounts)
+      .where(eq(userAffiliateAccounts.id, input.account.id))
+      .limit(1);
+
+    if (!current ||
+        current.rewardfulAffiliateId !== input.account.rewardfulAffiliateId) {
+      return null;
+    }
+
+    const authz = await authorizeAffiliateCommercialAction({
+      ...input,
+      account: current,
+      action: "issue_sso_link",
+    });
+
+    if (!authz.authorized) {
+      if (reportAuthorizationError) {
+        throw createScopeError(authz.reason, authz.code, authz.status);
+      }
+      return null;
+    }
+
+    const url = await getRewardfulMagicLink(authz.rewardfulAffiliateId);
+    if (!url) return null;
+
+    const [latest] = await db
+      .select()
+      .from(userAffiliateAccounts)
+      .where(eq(userAffiliateAccounts.id, authz.accountId))
+      .limit(1);
+
+    if (!latest ||
+        latest.userId !== current.userId ||
+        latest.organizationId !== current.organizationId ||
+        latest.rewardfulAffiliateId !== authz.rewardfulAffiliateId ||
+        latest.rewardfulState !== "active") {
+      return null;
+    }
+
+    return url;
+  } catch (err) {
+    if (reportAuthorizationError) throw err;
+    return null;
   }
 }
 
@@ -265,6 +245,7 @@ function requireOrganizationPartnerManager(workspace: { organizationRole: string
 }
 
 async function organizationAffiliateResponse(
+  userId: string,
   account: typeof userAffiliateAccounts.$inferSelect,
   workspace: {
     organizationId: string;
@@ -323,7 +304,7 @@ async function organizationAffiliateResponse(
 
   const commercialAuth = await authorizeAffiliateCommercialAction({
     scope: "organization",
-    userId: account.userId,
+    userId,
     account,
     workspace,
     action: "view_referral_credentials",
@@ -675,7 +656,12 @@ router.post("/personal/activate", requireAuth, requireProAccess, async (req, res
     });
 
     if (claimOutcome.kind === "already_activated") {
-      const portalUrl = await getRewardfulMagicLink(claimOutcome.account.rewardfulAffiliateId!).catch(() => null);
+      const portalUrl = await getAuthorizedAffiliatePortalLink({
+        scope: "personal",
+        userId,
+        account: claimOutcome.account,
+        action: "issue_sso_link",
+      });
       return res.json({
         ...(await personalAffiliateResponse(userId, claimOutcome.account)),
         portalUrl,
@@ -801,7 +787,12 @@ router.post("/personal/activate", requireAuth, requireProAccess, async (req, res
     });
 
     claimedPersonalAccountId = null;
-    const portalUrl = await getRewardfulMagicLink(affiliate.id).catch(() => null);
+    const portalUrl = await getAuthorizedAffiliatePortalLink({
+      scope: "personal",
+      userId,
+      account: updated,
+      action: "issue_sso_link",
+    });
     return res.status(201).json({
       ...(await personalAffiliateResponse(userId, updated)),
       portalUrl,
@@ -874,7 +865,7 @@ router.get("/account", requireAuth, async (req, res) => {
       return res.json({ account: await personalAffiliateResponse(ctx.userId, ctx.account) });
     }
     if (!ctx.account) return res.json({ account: null });
-    return res.json({ account: await organizationAffiliateResponse(ctx.account, ctx.workspace) });
+    return res.json({ account: await organizationAffiliateResponse(ctx.userId, ctx.account, ctx.workspace) });
   } catch (err: any) {
     console.error("[Affiliate] account error:", err);
     return res.status(err?.status ?? 500).json({ error: err?.message ?? "Failed to fetch affiliate account", code: err?.code });
@@ -892,7 +883,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
       return res.json(await personalAffiliateResponse(ctx.userId, ctx.account));
     }
     if (!ctx.account) return res.status(404).json({ error: "No affiliate account found" });
-    return res.json(await organizationAffiliateResponse(ctx.account, ctx.workspace));
+    return res.json(await organizationAffiliateResponse(ctx.userId, ctx.account, ctx.workspace));
   } catch (err: any) {
     console.error("[Affiliate] dashboard error:", err);
     return res.status(err?.status ?? 500).json({ error: err?.message ?? "Failed to fetch affiliate dashboard", code: err?.code });
@@ -911,25 +902,17 @@ router.get("/dashboard-link", requireAuth, async (req, res) => {
       const { workspace } = ctx;
       requireOrganizationPartnerManager(workspace);
     }
-    const authz = await authorizeAffiliateCommercialAction({
+
+
+    // Generate SSO magic link ONLY after verified active external identity.
+    // NEVER fall back to an unverified direct URL.
+    const url = await getAuthorizedAffiliatePortalLink({
       scope: ctx.scope,
       userId: ctx.userId,
       account: ctx.account,
       workspace: ctx.workspace,
       action: "issue_sso_link",
-    });
-    if (!authz.authorized) {
-      return res.status(authz.status).json({ error: authz.reason, code: authz.code });
-    }
-
-    // Generate SSO magic link ONLY after verified active external identity.
-    // NEVER fall back to an unverified direct URL.
-    let url: string | null = null;
-    try {
-      url = await getRewardfulMagicLink(authz.rewardfulAffiliateId);
-    } catch {
-      console.error("[Affiliate] dashboard-link: SSO magic link failed");
-    }
+    }, true);
     if (!url) {
       return res.status(502).json({
         error: "Could not generate your portal link right now. Please try again in a moment.",
@@ -1167,7 +1150,7 @@ async function suspendedOrganizationAttachmentHandler(req: any, res: any) {
       return res.status(400).json({ error: "Rewardful affiliate ID is required." });
     }
     if (account?.rewardfulAffiliateId === affiliateId) {
-      return res.json(await organizationAffiliateResponse(account, workspace));
+      return res.json(await organizationAffiliateResponse(userId, account, workspace));
     }
     if (account?.rewardfulAffiliateId) {
       return res.status(409).json({
@@ -1317,9 +1300,9 @@ async function suspendedOrganizationAttachmentHandler(req: any, res: any) {
       });
       return [saved] as const;
     });
-    const portalUrl = await getRewardfulMagicLink(verified.id).catch(() => null);
+    const portalUrl = null;
     return res.json({
-      ...(await organizationAffiliateResponse(updated, workspace)),
+      ...(await organizationAffiliateResponse(userId, updated, workspace)),
       portalUrl,
     });
   } catch (err: any) {
@@ -1811,9 +1794,15 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
     });
     claimedOrganizationId = null;
     claimedOrganizationAccountId = null;
-    const portalUrl = await getRewardfulMagicLink(affiliate.id).catch(() => null);
+    const portalUrl = await getAuthorizedAffiliatePortalLink({
+      scope: "organization",
+      userId,
+      account: updated,
+      workspace,
+      action: "issue_sso_link",
+    });
     return res.status(201).json({
-      ...(await organizationAffiliateResponse(updated, workspace)),
+      ...(await organizationAffiliateResponse(userId, updated, workspace)),
       portalUrl,
     });
   } catch (err: any) {
