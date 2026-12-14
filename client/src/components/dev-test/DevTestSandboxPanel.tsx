@@ -94,7 +94,7 @@ export default function DevTestSandboxPanel({
   const [startingPoint, setStartingPoint] = useState<DevStartingPoint>("start_from_registration");
 
   // Subscription simulator selections
-  const [selectedLookupKey, setSelectedLookupKey] = useState<string>("mpm_premium");
+  const [selectedLookupKey, setSelectedLookupKey] = useState<string>("mpm_ultimate");
   const [selectedBillingState, setSelectedBillingState] = useState<DevBillingState>("active");
 
   // Email inbox state
@@ -610,6 +610,28 @@ export default function DevTestSandboxPanel({
                 >
                   <SkipForward className="w-3.5 h-3.5" />
                   Skip Onboarding (Simulated)
+                </button>
+                <button
+                  onClick={() =>
+                    runAction("Unlocking Clinical Plan", async () => {
+                      await simulateSubscriptionApi({
+                        lookupKey: "mpm_ultimate",
+                        billingState: "active",
+                      });
+                      setSelectedLookupKey("mpm_ultimate");
+                      setSelectedBillingState("active");
+                      setFeedback({
+                        kind: "ok",
+                        text: "Clinical plan (mpm_ultimate) activated on this test account. Reloading view...",
+                      });
+                      window.location.reload();
+                    })
+                  }
+                  disabled={Boolean(busy)}
+                  className="flex items-center gap-1 rounded-full px-3 py-1.5 bg-orange-600 text-white text-xs font-semibold"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Unlock Clinical Plan
                 </button>
               </div>
 

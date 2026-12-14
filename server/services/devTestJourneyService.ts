@@ -98,7 +98,7 @@ export const DEV_CANONICAL_SUBSCRIPTION_OPTIONS: DevSubscriptionOption[] = [
   { lookupKey: "mpm_free", label: "Free (mpm_free)", category: "consumer" },
   { lookupKey: "mpm_basic", label: "Essential (mpm_basic)", category: "consumer" },
   { lookupKey: "mpm_premium", label: "Pro (mpm_premium)", category: "consumer" },
-  { lookupKey: "mpm_ultimate", label: "Ultimate (mpm_ultimate)", category: "consumer" },
+  { lookupKey: "mpm_ultimate", label: "Clinical / Ultimate (mpm_ultimate)", category: "consumer" },
   { lookupKey: "mpm_trainer_5", label: "Trainer Studio — 5 Clients (mpm_trainer_5)", category: "trainer" },
   { lookupKey: "mpm_trainer_10", label: "Trainer Studio — 10 Clients (mpm_trainer_10)", category: "trainer" },
   { lookupKey: "mpm_trainer_25", label: "Trainer Studio — 25 Clients (mpm_trainer_25)", category: "trainer" },
@@ -360,9 +360,9 @@ export async function startDevTestJourney(params: {
     } else if (params.journeyType === "affiliate_creator") {
       firstName = "Test";
       lastName = "Creator";
-      planLookupKey = "mpm_premium";
+      planLookupKey = "mpm_ultimate";
     } else {
-      planLookupKey = "mpm_premium";
+      planLookupKey = "mpm_ultimate";
     }
   }
 
