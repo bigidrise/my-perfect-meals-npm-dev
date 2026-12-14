@@ -2821,6 +2821,24 @@ function AccountMyBiometrics() {
             </CardContent>
           </Card>
         )}
+
+        {returnSource?.path === "/macro-counter" && !isProSession && (
+          <Card className="bg-orange-950/40 backdrop-blur-lg border border-orange-500/40 rounded-2xl shadow-xl">
+            <CardContent className="p-4 space-y-3">
+              <p className="text-sm text-white/90">
+                {t("Done adding your medication or lab details — or want to add them later? Head right back to finish your Macro Calculator.")}
+              </p>
+              <Button
+                type="button"
+                onClick={() => setLocation(returnSource.path)}
+                className="w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold active:scale-[0.99]"
+                data-testid="button-return-finish-macro-calculator"
+              >
+                {t("Go Back & Finish Macro Calculator")}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
         </div>
 
         {/* Version tag for deployment tracking */}
