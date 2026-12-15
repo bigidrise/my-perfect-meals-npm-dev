@@ -47,8 +47,16 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
       zipCode,
       dietaryRestrictions,
       priceRange,
+      cuisineOverride,
+      requestedCuisine,
       governanceOverrideToken,
     } = req.body;
+    const explicitCuisine =
+      typeof cuisineOverride === "string" && cuisineOverride.trim()
+        ? cuisineOverride.trim()
+        : typeof requestedCuisine === "string" && requestedCuisine.trim()
+          ? requestedCuisine.trim()
+          : null;
     
     // Validate request
     if (!mealQuery || typeof mealQuery !== 'string') {
@@ -216,18 +224,37 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
       new Set([...profileDietRestrictions, ...bodyDietRestrictions]),
     ).filter((diet) => diet.toLowerCase() !== acknowledgedDietIdentity?.toLowerCase());
 
-    // Find meals — pass cuisine preference from the DB user profile so the
-    // restaurant search query is biased toward the user's preferred cuisine type
+    // Find meals — an explicit per-request cuisine override from the builder
+    // supersedes the user's saved profile cuisine for this search only (without
+    // modifying the profile or bypassing allergies/clinical/dietary rules).
+    const effectiveCuisinePreference = explicitCuisine ?? contextUser?.cuisinePreference ?? null;
+    const effectiveContextUser =
+      explicitCuisine && contextUser
+        ? { ...contextUser, cuisinePreference: explicitCuisine }
+        : contextUser;
+    const effectiveProtocolEnvelope =
+      explicitCuisine && protocolEnvelope
+        ? { ...protocolEnvelope, cuisinePreference: explicitCuisine }
+        : protocolEnvelope;
+    const effectiveProtocolBlock = explicitCuisine
+      ? [
+          protocolBlock,
+          `EXPLICIT CUISINE OVERRIDE FOR THIS REQUEST: The user explicitly selected "${explicitCuisine}" cuisine for this search. Honor "${explicitCuisine}" cuisine and ignore any conflicting saved profile cuisine preference for this request only. All allergies, dietary restrictions, and clinical protocols remain strictly enforced.`,
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+      : protocolBlock;
+
     const rawResults = await findMealsNearby({
       mealQuery,
       zipCode,
-      user: contextUser,
+      user: effectiveContextUser,
       dietaryRestrictions: effectiveDietRestrictions.length > 0 ? effectiveDietRestrictions : undefined,
       priceRange: Array.isArray(priceRange) && priceRange.length > 0 ? priceRange : undefined,
-      protocolBlock,
+      protocolBlock: effectiveProtocolBlock,
       builderBlock,
-      cuisinePreference: contextUser?.cuisinePreference ?? null,
-      protocolEnvelope,
+      cuisinePreference: effectiveCuisinePreference,
+      protocolEnvelope: effectiveProtocolEnvelope,
       remainingMacrosBlock,
     });
 

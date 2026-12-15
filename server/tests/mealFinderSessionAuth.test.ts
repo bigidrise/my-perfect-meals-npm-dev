@@ -169,6 +169,28 @@ test("zero verified nearby options is distinct from an authentication failure", 
   });
 });
 
+test("explicit cuisineOverride supersedes saved profile cuisine for that search only", async () => {
+  (db.select as jest.Mock).mockReturnValue({
+    from: () => ({
+      where: () => ({
+        limit: async () => [{ ...actor, cuisinePreference: "indian" }],
+      }),
+    }),
+  });
+  const response = await request(app)
+    .post("/api/meal-finder")
+    .send({ mealQuery: "halibut", zipCode: "76017", cuisineOverride: "japanese" });
+  expect(response.status).toBe(200);
+  expect(findMealsNearby).toHaveBeenCalledWith(
+    expect.objectContaining({
+      cuisinePreference: "japanese",
+      user: expect.objectContaining({ cuisinePreference: "japanese" }),
+      protocolEnvelope: expect.objectContaining({ cuisinePreference: "japanese" }),
+      protocolBlock: expect.stringContaining('explicitly selected "japanese" cuisine'),
+    }),
+  );
+});
+
 test("Production rejects anonymous requests before personalized discovery", async () => {
   process.env.NODE_ENV = "production";
   session = {};
