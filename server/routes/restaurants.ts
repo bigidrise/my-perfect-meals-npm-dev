@@ -118,12 +118,17 @@ router.post("/guide", async (req, res) => {
       restaurantName: requestedRestaurantName,
       craving,
       cuisine,
-      requestedCuisine,
+      requestedCuisine: rawRequestedCuisine,
+      cuisineOverride,
       zipCode,
       dietaryRestrictions,
       governanceOverrideToken,
       governanceAction = "restaurant-guide",
     } = req.body;
+    const requestedCuisine =
+      rawRequestedCuisine !== undefined && rawRequestedCuisine !== null && String(rawRequestedCuisine).trim() !== ""
+        ? rawRequestedCuisine
+        : cuisineOverride;
     if (requestedCuisine !== undefined && requestedCuisine !== null &&
       (typeof requestedCuisine !== "string" || requestedCuisine.length > 80)) {
       return res.status(400).json({ error: getRestaurantGuideMessage(resolveRequestLanguagePreference(null), "cuisineLength") });

@@ -34,6 +34,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import MealGenerationProgress from "@/components/MealGenerationProgress";
 import { normalizeDiet, filterMealsByDiet, mealMatchesDiet } from "@/utils/dietaryFilter";
 import { normalizeCachedRestaurantMeals } from "@/lib/restaurantGuideCache";
+import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import DietBadge from "@/components/meal/DietBadge";
 import { motion } from "framer-motion";
 import {
@@ -220,15 +221,6 @@ function normalizeCachedMeals(meals: any[]): any[] {
 //
 //
 //
-//
-//
-//
-//
-//
-//
-//
-//
-//
 
 const DIET_PILL_CONFIG: Record<string, { label: string; color: string }> = {
   kosher:        { label: "Kosher (Verify Certification)", color: "bg-amber-500/20 border-amber-400/40 text-amber-300" },
@@ -405,7 +397,12 @@ export default function RestaurantGuidePage() {
   );
 
   const [cravingInput, setCravingInput] = useState("");
-  const [requestedCuisine, setRequestedCuisine] = useState("");
+  const [dietOverrideEnabled, setDietOverrideEnabled] = useState(false);
+  const [dietOverrideValue, setDietOverrideValue] = useState("");
+  const [cuisineOverrideEnabled, setCuisineOverrideEnabled] = useState(false);
+  const [cuisineOverrideValue, setCuisineOverrideValue] = useState("");
+  const requestedCuisine = cuisineOverrideEnabled && cuisineOverrideValue ? cuisineOverrideValue : "";
+  const setRequestedCuisine = (value: string) => { setCuisineOverrideEnabled(Boolean(value)); setCuisineOverrideValue(value); };
   const [resultContext, setResultContext] = useState<RestaurantResultContext>();
   const [cuisineNotice, setCuisineNotice] = useState<string | null>(null);
   const [compositionNotice, setCompositionNotice] = useState<string | null>(null);
@@ -593,9 +590,12 @@ export default function RestaurantGuidePage() {
           craving: params.craving,
           cuisine: params.cuisine,
           ...(CUISINE_FIDELITY ? { requestedCuisine: params.requestedCuisine } : {}),
+          ...(cuisineOverrideEnabled && cuisineOverrideValue ? { cuisineOverride: cuisineOverrideValue } : {}),
           zipCode: params.zipCode,
           userId: localStorage.getItem("userId") || "1",
-          dietaryRestrictions: normalizeDiet(user?.dietaryRestrictions),
+          dietaryRestrictions: dietOverrideEnabled && dietOverrideValue
+            ? dietOverrideValue
+            : normalizeDiet(user?.dietaryRestrictions),
           ...(params.governanceOverrideToken ? { governanceOverrideToken: params.governanceOverrideToken } : {}),
           ...(params.governanceOverrideToken ? { governanceAction: "restaurant-guide" } : {}),
         }),
@@ -981,28 +981,17 @@ export default function RestaurantGuidePage() {
                     mode="append"
                     label="Add craving by voice"
                   />
-                  {CUISINE_FIDELITY && (
-                    <div className="space-y-2">
-                      <p className="text-sm text-white/80">
-                        {t("restaurant.savedCuisineGuidance", {
-                          defaultValue: "Saved cuisine guidance: {{cuisine}}. This is a preference, not a restriction.",
-                          cuisine: user?.cuisinePreference?.trim()
-                            ? getCuisinePreferenceDisplay(user.cuisinePreference)
-                            : t("common.notSet", { defaultValue: "Not set" }),
-                        })}
-                      </p>
-                      <label htmlFor="restaurant-requested-cuisine" className="block text-sm font-medium text-white">
-                        {t("restaurant.requestedCuisineLabel", { defaultValue: "Cuisine for this request (optional)" })}
-                      </label>
-                      <Input id="restaurant-requested-cuisine" value={requestedCuisine} maxLength={80}
-                        onChange={event => setRequestedCuisine(event.target.value)}
-                        placeholder={t("restaurant.requestedCuisinePlaceholder", { defaultValue: "For example: Chinese or Chinese-American" })}
-                        className="bg-black/40 border-white/30 text-white" />
-                      <p className="text-xs text-white/70">
-                        {t("restaurant.requestedCuisineHelp", { defaultValue: "This choice overrides saved cuisine guidance for this request only. It does not change your profile or the restaurant's menu. Display language is separate." })}
-                      </p>
-                    </div>
-                  )}
+                  <DietCuisineControlRow
+                    savedCuisine={user?.cuisinePreference}
+                    dietOverrideEnabled={dietOverrideEnabled}
+                    dietOverrideValue={dietOverrideValue}
+                    onDietToggle={setDietOverrideEnabled}
+                    onDietChange={setDietOverrideValue}
+                    cuisineOverrideEnabled={cuisineOverrideEnabled}
+                    cuisineOverrideValue={cuisineOverrideValue}
+                    onCuisineToggle={setCuisineOverrideEnabled}
+                    onCuisineChange={setCuisineOverrideValue}
+                  />
                   <Button
                     onClick={() => advanceGuided("step2")}
                     disabled={!cravingInput.trim()}
