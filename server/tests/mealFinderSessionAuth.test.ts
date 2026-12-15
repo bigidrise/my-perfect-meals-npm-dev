@@ -23,7 +23,6 @@ jest.mock("../services/nutritionContext/getActiveNutritionContext", () => ({ get
 jest.mock("../services/protocolEnvelope", () => ({ loadUserProtocolEnvelope: jest.fn() }));
 jest.mock("../services/nutritionStateService", () => ({ resolveDailyNutritionState: jest.fn().mockResolvedValue(null) }));
 jest.mock("../services/restaurantMealGeneratorAI", () => ({ buildRemainingMacrosBlock: jest.fn(() => "remaining macros") }));
-jest.mock("../services/mealImageGenerator", () => ({ generateMealImageUnified: jest.fn(async () => null) }));
 jest.mock("../services/glp1/resolveGLP1GlobalContext", () => ({
   resolveGLP1GlobalContext: jest.fn(), buildGLP1RecommendationBlock: jest.fn(() => ""),
 }));

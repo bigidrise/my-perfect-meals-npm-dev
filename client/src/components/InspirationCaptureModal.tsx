@@ -1234,7 +1234,7 @@ export default function InspirationCaptureModal({
                         <div className="h-28 overflow-hidden relative">
                           {/* Shimmer: shown while the image is being fetched */}
                           {loadingImages[opt.id] && !opt.imageUrl && (
-                            <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-white/5 via-white/10 to-white/5" />
+                            <div className="absolute inset-0 mpm-image-shimmer animate-pulse" />
                           )}
                           {/* Image: fades in once the browser loads the URL */}
                           {opt.imageUrl && (

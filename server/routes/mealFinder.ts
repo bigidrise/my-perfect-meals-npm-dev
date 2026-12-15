@@ -17,7 +17,6 @@ import { createHumanFoodRequestScope } from '../services/humanFoodContext/reques
 import { buildHumanFoodPromptBlock } from '../services/humanFoodContext/buildHumanFoodPromptBlock';
 import { applyRestaurantGlucoseProduceAdvisory } from '../services/restaurantGlucoseAdvisory';
 import { buildRestaurantVerificationNotice } from "../services/foodCompositionEvidence";
-import { generateMealImageUnified } from "../services/mealImageGenerator";
 import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
 import {
   claimAdvisoryOverrideToken,
@@ -276,22 +275,6 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
     // recommendation data now lets every card render its own shimmer immediately;
     // the client enriches each card independently through /api/meals/generate-image
     // after this response is sent.
-
-    // Pre-warm images in the background for the surviving filtered meals
-    // (same pattern as Create With Chef). generateMealImageUnified deduplicates
-    // in-flight work by (name, ingredients, "meal"), so client /api/meals/generate-image
-    // requests join these promises instead of spawning duplicate DALL-E calls.
-    if (glucoseFilteredResults.length > 0) {
-      for (const r of glucoseFilteredResults) {
-        if (!r.meal?.imageUrl && r.meal?.name) {
-          void generateMealImageUnified(
-            r.meal.name.trim(),
-            Array.isArray(r.meal.ingredients) ? r.meal.ingredients : [],
-            "meal",
-          ).catch(() => {});
-        }
-      }
-    }
 
     if (claimedGovernanceToken) {
       commitAdvisoryOverrideToken(claimedGovernanceToken);

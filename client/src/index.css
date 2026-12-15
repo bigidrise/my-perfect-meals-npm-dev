@@ -1424,6 +1424,41 @@ button, a, [role="button"], .interactive {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
 }
 
+/* Unified diagonal light-sweep shimmer for all meal & restaurant image cards.
+   Independent of the decorative `.animate-pulse` suppression above. */
+.mpm-image-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #121010 0%, #211813 50%, #121010 100%);
+}
+.mpm-image-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.04) 36%,
+    rgba(255, 240, 224, 0.16) 50%,
+    rgba(255, 255, 255, 0.04) 64%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: mpm-image-shimmer-sweep 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+@keyframes mpm-image-shimmer-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mpm-image-shimmer::after {
+    animation: none;
+    transform: none;
+    opacity: 0.35;
+  }
+}
+
 /* Functional lookup feedback, independent of the decorative pulse overrides. */
 .shopping-options-skeleton {
   position: relative;

@@ -3,6 +3,7 @@ import { isPlaceholderImage } from "@shared/imageResult";
 import { useTranslation } from "react-i18next";
 import { post } from "@/lib/api";
 import { isFirstPartyPermanentImageUrl } from "@shared/mediaImageUrls";
+import { MealImageShimmer } from "@/components/ui/MealImageShimmer";
 
 export type ImageSourceType = "beverage" | "dessert" | "snack" | "sushi" | "meal";
 
@@ -279,21 +280,7 @@ export function MealImageSlot({
   if (isLoading) {
     return (
       <div className={`mb-6 rounded-lg overflow-hidden ${className}`}>
-        <div
-          className={`w-full ${height} relative overflow-hidden flex flex-col items-center justify-center gap-2`}
-          style={{ background: "linear-gradient(135deg, #1a0a00 0%, #7c2d0e 50%, #1a0a00 100%)" }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.06) 50%, transparent 100%)",
-              animation: "mpm-shimmer 1.8s ease-in-out infinite",
-            }}
-          />
-          <div className="w-8 h-8 rounded-full border-2 border-orange-400 border-t-transparent animate-spin" />
-          <span className="text-orange-300 text-sm font-medium tracking-wide">Loading image…</span>
-        </div>
+        <MealImageShimmer className={`w-full ${height}`} label="Loading image…" />
       </div>
     );
   }
@@ -316,16 +303,13 @@ export function MealImageSlot({
   return (
     <div className={`mb-6 rounded-lg overflow-hidden relative ${className}`}>
       {!revealed && (
-        <div
-          className={`absolute inset-0 w-full ${height} animate-pulse`}
-          style={{ background: "linear-gradient(135deg, #1a0a00 0%, #7c2d0e 50%, #1a0a00 100%)" }}
-        />
+        <MealImageShimmer className={`absolute inset-0 w-full ${height}`} label="Loading image…" />
       )}
       <img
         ref={imageRef}
         src={renderedUrl}
         alt={mealName}
-        className={`w-full ${height} object-cover transition-opacity duration-300 ${revealed ? "opacity-100" : "opacity-0"}`}
+        className={`w-full ${height} object-cover transition-opacity duration-200 ${revealed ? "opacity-100" : "opacity-0"}`}
         onLoad={(event) => setLoadedUrl(event.currentTarget.getAttribute("src"))}
         onError={() => {
           // Delivery failed: Object Storage URLs get one background recovery
