@@ -103,4 +103,3 @@ export function extractActionableOrderingSafetyText(meal: {
     orderingItems: items,
   };
 }
-
