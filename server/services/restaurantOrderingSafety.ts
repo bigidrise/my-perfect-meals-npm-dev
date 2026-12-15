@@ -74,10 +74,10 @@ export function extractActionableOrderingSafetyText(meal: {
     const cleaned = extractSwapReplacement(meal.modifications);
     if (cleaned) items.push(cleaned);
   }
-  if (meal.medicalWaiterScript) {
-    const cleaned = stripOmissionPhrases(meal.medicalWaiterScript);
-    if (cleaned) items.push(cleaned);
-  }
+  // Do NOT scan medicalWaiterScript as consumed ingredients: it is the
+  // customer's allergy/clinical verification disclaimer to the server
+  // (e.g. "I have a shellfish allergy. Please confirm...") and scanning it
+  // causes false positives that block safe dishes for allergic users.
   if (meal.howToOrder?.askFor) {
     const cleaned = stripOmissionPhrases(meal.howToOrder.askFor);
     if (cleaned) items.push(cleaned);

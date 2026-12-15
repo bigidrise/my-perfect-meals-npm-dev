@@ -201,6 +201,36 @@ describe("Phase 1B — Generation Prompt, Allergy Suitability & Complete Safety 
     }
   });
 
+  test("5b. Shellfish-allergic user ordering Tilapia is NOT falsely blocked by Tell Your Server allergy script", async () => {
+    const tilapiaMeal = {
+      ...VALID_CHICKEN_PLATE,
+      name: "Grilled Tilapia with Lemon Herb Sauce",
+      description: "Grilled tilapia fillet with lemon, olive oil, and steamed vegetables.",
+      ingredients: ["tilapia fillet", "lemon", "olive oil", "herbs", "broccoli"],
+      modifications: "Ask for olive oil instead of butter and confirm no shellfish cross-contact.",
+      medicalWaiterScript:
+        "I have a shellfish allergy. Please confirm ingredients, sauces, cooking oils, and shared fryers/grills are free of shellfish.",
+      howToOrder: {
+        askFor: "Grilled Tilapia with steamed broccoli",
+        modify: ["no shellfish cross-contact", "olive oil on the side"],
+        swap: ["mashed potatoes → steamed broccoli"],
+      },
+    };
+    mockAiMeals([tilapiaMeal]);
+    const envelope = makeEnvelope({ allergies: ["shellfish"] });
+    const meals = await generateRestaurantMealsAI({
+      restaurantName: "The Cheesecake Factory",
+      cuisine: "Unknown",
+      cravingContext: "Tilapia",
+      user: { id: "u1", allergies: ["shellfish"], preferredLanguage: "en" } as any,
+      protocolEnvelope: envelope,
+      skipImages: true,
+    });
+    expect(meals).toHaveLength(1);
+    expect(meals[0].name).toBe("Grilled Tilapia with Lemon Herb Sauce");
+    expect(meals[0].medicalWaiterScript).toMatch(/shellfish/i);
+  });
+
   test("6 & 8. Peanut-containing sauces, oils, and proposed swaps are blocked, while omission directives are allowed", async () => {
     const swapIntroducesPeanutOil = {
       ...VALID_CHICKEN_PLATE,

@@ -1234,12 +1234,6 @@ export default function RestaurantGuidePage() {
           {guidedStep === "results" && generatedMeals.length > 0 && (
             <Card className="bg-black/10 backdrop-blur-lg border border-white/20 shadow-xl rounded-2xl">
               <CardContent className="p-6">
-                {CUISINE_FIDELITY && (
-                  <RestaurantCuisineFeedback previous={resultContext} current={currentCuisineContext}
-                    cuisineNotice={cuisineNotice} compositionNotice={compositionNotice}
-                    showCompositionNotice={false}
-                    onRegenerate={() => advanceGuided("step1")} />
-                )}
                 <div data-wt="rg-results-list" className="space-y-6 mb-6">
                   <div className="mb-4">
                     <div className="flex items-center justify-between">
