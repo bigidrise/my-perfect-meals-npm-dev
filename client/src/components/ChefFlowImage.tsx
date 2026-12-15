@@ -73,12 +73,17 @@ export function ChefFlowImage({ src, alt, className, isLoading = false }: ChefFl
       {/* Shimmer — shown only while actively loading */}
       {showShimmer && (
         <div
-          className="absolute inset-0 animate-pulse bg-gradient-to-r from-white/5 via-white/10 to-white/5"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-zinc-900/90 via-orange-950/30 to-zinc-900/90 animate-pulse"
           aria-label={t("imageStates.generating")}
-        />
+        >
+          <div className="w-8 h-8 rounded-full border-2 border-orange-400/30 border-t-orange-400 animate-spin" />
+          <span className="text-xs font-medium text-orange-200/80 tracking-wide">
+            {t("imageStates.generating")}
+          </span>
+        </div>
       )}
 
-      {/* Image — starts hidden, fades in on successful load */}
+      {/* Image — starts hidden, fades in quickly on successful load */}
       {src && (
         <img
           key={src}
@@ -92,7 +97,7 @@ export function ChefFlowImage({ src, alt, className, isLoading = false }: ChefFl
             setFailed(true);
           }}
           className={cn(
-            "w-full h-full object-cover transition-opacity duration-700",
+            "w-full h-full object-cover transition-opacity duration-200",
             loadedSrc === src ? "opacity-100" : "opacity-0",
           )}
         />
