@@ -31,7 +31,10 @@ jest.mock("../services/humanFoodContext/buildHumanFoodPromptBlock", () => ({ bui
 jest.mock("../services/restaurantGlucoseAdvisory", () => ({
   applyRestaurantGlucoseProduceAdvisory: jest.fn((meals: unknown[]) => meals),
 }));
-jest.mock("../services/foodCompositionEvidence", () => ({ requiresVerifiedIngredientEvidence: jest.fn(() => false) }));
+jest.mock("../services/foodCompositionEvidence", () => ({
+  requiresVerifiedIngredientEvidence: jest.fn(() => false),
+  buildRestaurantVerificationNotice: jest.fn(() => null),
+}));
 jest.mock("../services/safetyPinService", () => ({
   claimAdvisoryOverrideToken: jest.fn(), commitAdvisoryOverrideToken: jest.fn(), rollbackAdvisoryOverrideToken: jest.fn(),
 }));

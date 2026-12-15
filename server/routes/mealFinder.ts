@@ -17,7 +17,7 @@ import { createHumanFoodRequestScope } from '../services/humanFoodContext/reques
 import { buildHumanFoodPromptBlock } from '../services/humanFoodContext/buildHumanFoodPromptBlock';
 import { applyRestaurantGlucoseProduceAdvisory } from '../services/restaurantGlucoseAdvisory';
 import { buildRestaurantVerificationNotice } from "../services/foodCompositionEvidence";
-import { resolveRequestLanguagePreference } from "../services/requestLanguageContext";
+import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
 import {
   claimAdvisoryOverrideToken,
   commitAdvisoryOverrideToken,

@@ -90,8 +90,8 @@ export function buildRestaurantVerificationPromptRule(
   const rules: string[] = [
     "\nRESTAURANT SUITABILITY & VERIFICATION BOUNDARY (CRITICAL):",
     "- Exclude any dish containing known allergens or incompatible ingredients for this customer's active restrictions.",
-    "- Recommend potentially suitable menu options and include practical ordering modifications (e.g., sauce on the side, separate grill/pan, oil instead of butter) where appropriate.",
-    "- NEVER represent an unverified restaurant meal as 'guaranteed safe', '100% allergen-free', or 'completely free of cross-contact'.",
+    "- Only recommend real, supported menu options. Do NOT invent menu items or claim a restaurant offers modifications that have not been confirmed — phrase modifications as requests to ask restaurant staff (e.g., ask for sauce on the side, ask for separate grill/pan, ask for oil instead of butter).",
+    "- Clearly treat unverified restaurant options as requiring staff confirmation. NEVER represent an unverified restaurant meal as 'guaranteed safe', '100% allergen-free', or 'completely free of cross-contact'.",
   ];
   if (envelope.allergies.length > 0) {
     rules.push(`- Active allergies to strictly exclude: ${envelope.allergies.join(", ")}.`);

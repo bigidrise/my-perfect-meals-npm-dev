@@ -196,12 +196,26 @@ test("explicit cuisine reaches verified-menu selection and wrong-cuisine output 
   expect(response.code).toBe(422);
   expect(response.body.code).toBe("RESTAURANT_CUISINE_UNAVAILABLE");
 });
-test("explicit Chinese never bypasses an unknown-ingredients peanut allergy", async () => {
+test("explicit Chinese excludes peanut-containing dishes and attaches confirmation guidance for peanut allergy", async () => {
   envelope.allergies = ["peanut"];
+  mockCreate.mockResolvedValueOnce({
+    choices: [{
+      message: {
+        content: JSON.stringify({
+          meals: [
+            chineseMeal(),
+            { ...chineseMeal(), name: "Kung Pao Peanut Chicken", ingredients: ["chicken", "peanuts", "peanut sauce"] },
+          ],
+        }),
+      },
+    }],
+  });
   const response = await guide({ ...chineseRequest(), requestedCuisine: "Chinese" });
-  expect(response.code).toBe(503);
-  expect(response.body.error).toContain("verified menu ingredients");
-  expect(mockCreate).not.toHaveBeenCalled();
+  expect(response.code).toBe(200);
+  expect(response.body.compositionEvidence).toBe("unverified");
+  expect(response.body.recommendations).toHaveLength(1);
+  expect(response.body.recommendations[0].name).toBe("Steamed ginger chicken");
+  expect(response.body.recommendations[0].medicalWaiterScript).toMatch(/Confirm with restaurant staff.*peanut/i);
 });
 test("Chinese intent never bypasses diabetes or anti-inflammatory protocol scans", async () => {
   envelope.hasDiabetes = true; envelope.diabeticGlucoseState = "high-risk";
@@ -357,14 +371,40 @@ test.each(["unavailable", "ok"])("a guest fallback never replaces member clinica
   expect(mockCreate).not.toHaveBeenCalled();
   expect(generateMenuItemRecommendations).not.toHaveBeenCalled();
 });
-test.each(["allergy", "alpha-gal", "pregnancy"])("selected %s profile requires complete ingredient evidence", async kind => {
-  if (kind === "allergy") envelope.allergies = ["peanuts"];
-  if (kind === "alpha-gal") envelope.alphaGalContext = { active: true } as any;
-  if (kind === "pregnancy") envelope.pregnancySupportContext = { active: true, stage: "trimester-2" } as any;
-  const response = await guide(selected());
-  expect(response.code).toBe(503);
-  expect(mockCreate).not.toHaveBeenCalled();
-});
+test.each(["allergy", "alpha-gal", "pregnancy"])(
+  "selected %s profile excludes incompatible dishes individually and attaches staff confirmation guidance",
+  async kind => {
+    const safeChicken = {
+      ...meal,
+      name: "Grilled Chicken Plate",
+      description: "Grilled chicken breast with vegetables",
+      ingredients: ["chicken", "lettuce", "tomato"],
+    };
+    let incompatible = { ...meal };
+    if (kind === "allergy") {
+      envelope.allergies = ["peanuts"];
+      incompatible = { ...safeChicken, name: "Peanut Glazed Chicken", ingredients: ["chicken", "peanuts"] };
+    }
+    if (kind === "alpha-gal") {
+      envelope.alphaGalContext = { active: true } as any;
+      incompatible = { ...meal, name: "Beef Burger", ingredients: ["beef", "lettuce"] };
+    }
+    if (kind === "pregnancy") {
+      envelope.pregnancySupport = true;
+      envelope.pregnancySupportContext = { active: true, stage: "trimester-2" } as any;
+      incompatible = { ...safeChicken, name: "Raw Tuna Salad", ingredients: ["raw tuna", "lettuce"] };
+    }
+    mockCreate.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({ meals: [safeChicken, incompatible] }) } }],
+    });
+    const response = await guide(selected());
+    expect(response.code).toBe(200);
+    expect(response.body.compositionEvidence).toBe("unverified");
+    expect(response.body.recommendations).toHaveLength(1);
+    expect(response.body.recommendations[0].name).toBe("Grilled Chicken Plate");
+    expect(response.body.recommendations[0].medicalWaiterScript).toMatch(/Confirm with restaurant staff/i);
+  }
+);
 test("provider-controlled structured dietary rules remain authoritative for Getaway", async () => {
   envelope.dietaryIdentity = ["vegan"];
   envelope.providerInterventions = [{ conditionKey: "custom", notes: "Vegan dietary rule" }] as any;

@@ -126,7 +126,7 @@ describe("Restaurant allergy, Alpha-gal, pregnancy, and clinical suitability", (
     expect(results[0].meal.medicalWaiterScript).toContain("Confirm with restaurant staff that this dish contains no shellfish ingredients");
     expect(results[0].meal.medicalWaiterScript).toContain("cross-contact");
 
-    const prompt = mockCreate.mock.calls[0][0].messages[0].content;
+    const prompt = mockCreate.mock.calls[0][0].messages.map((m: any) => m.content).join("\n");
     expect(prompt).toContain("NEVER represent an unverified restaurant meal as 'guaranteed safe'");
   });
 

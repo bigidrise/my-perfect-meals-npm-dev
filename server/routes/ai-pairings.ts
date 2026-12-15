@@ -6,7 +6,7 @@ import { buildPairingsConstraints } from "../services/pairings/pairingsPersonali
 import { generatePairingImages } from "../services/pairings/pairingsImageService";
 import { chatJson } from "../utils/openaiSafe";
 import { log } from "../vite";
-import { buildRestaurantVerificationNotice } from "../services/foodCompositionEvidence";
+import { requiresVerifiedIngredientEvidence } from "../services/foodCompositionEvidence";
 import {
   developmentPairingFoundationEnabled, resolveDevelopmentPairingContext,
   validateDevelopmentPairings, PairingFoundationError,
@@ -147,7 +147,13 @@ router.post("/", async (req, res) => {
     if (!pairingsEnvelope) {
       return res.status(503).json({ error: "Your active food-safety information is unavailable. Please try again." });
     }
-    const pairingsVerificationNotice = buildRestaurantVerificationNotice(pairingsEnvelope);
+    // Pairing names and flavor notes are not a verified ingredient label.
+    // These established high-risk profiles cannot be cleared from a drink name.
+    if (requiresVerifiedIngredientEvidence(pairingsEnvelope)) {
+      return res.status(503).json({
+        error: "Verified pairing ingredients are unavailable for your active food-safety restrictions. Please check a complete label or ask the venue.",
+      });
+    }
     // Apply per-request culture override if provided (overrides saved cuisine profile for this generation only)
     const cultureOverride = req.body?.cultureOverride?.trim() || null;
     if (cultureOverride) {
@@ -231,9 +237,7 @@ router.post("/", async (req, res) => {
       pairings: validatedPairings,
       ...(foundationResult ? { foundation: foundationResult.foundation } : {}),
       compositionEvidence: "unverified",
-      compositionNote: pairingsVerificationNotice
-        ? `Pairing ingredients, nutrition, and preparation have not been verified. ${pairingsVerificationNotice}`
-        : "Pairing ingredients, nutrition, and preparation have not been verified. Check the label or ask the venue before choosing, especially for active dietary or clinical restrictions.",
+      compositionNote: "Pairing ingredients, nutrition, and preparation have not been verified. Check the label or ask the venue before choosing, especially for active dietary or clinical restrictions.",
       safety: {
         result: "SAFE",
         message: "Known conflicts were screened; product composition has not been verified.",
