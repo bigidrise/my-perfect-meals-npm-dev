@@ -24,7 +24,7 @@ import {
   buildRestaurantVerificationPromptRule,
   mergeRestaurantVerificationScript,
 } from "../foodCompositionEvidence";
-import { extractActionableOrderingSafetyText } from "../restaurantMealGeneratorAI";
+import { extractActionableOrderingSafetyText } from "../restaurantOrderingSafety";
 import type {
   NormalizedMenuItem,
   AwayFromHomeRecommendation,

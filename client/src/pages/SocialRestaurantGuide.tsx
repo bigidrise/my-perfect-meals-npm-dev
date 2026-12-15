@@ -1237,6 +1237,7 @@ export default function RestaurantGuidePage() {
                 {CUISINE_FIDELITY && (
                   <RestaurantCuisineFeedback previous={resultContext} current={currentCuisineContext}
                     cuisineNotice={cuisineNotice} compositionNotice={compositionNotice}
+                    showCompositionNotice={false}
                     onRegenerate={() => advanceGuided("step1")} />
                 )}
                 <div data-wt="rg-results-list" className="space-y-6 mb-6">
