@@ -327,6 +327,35 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     expect(hub).not.toContain("40% recurring commission");
     expect(foundingAffiliate).not.toContain("40%");
     expect(foundingPartner).not.toContain("40%");
-    expect(foundingPartner).toContain("50% recurring commission for 48 months");
+    expect(foundingPartner).toContain('commission: "businessCommission"');
+    expect(foundingPartner).toContain('requirement: "approval"');
+
+    const fs = require("node:fs");
+
+    const en = JSON.parse(
+      fs.readFileSync("client/src/i18n/locales/en.json", "utf8")
+    ).foundingPartnerProgram;
+
+    const es = JSON.parse(
+      fs.readFileSync("client/src/i18n/locales/es.json", "utf8")
+    ).foundingPartnerProgram;
+
+    expect(en.businessCommission).toBe(
+      "50% recurring commission for 48 months"
+    );
+    expect(es.businessCommission).toBe(
+      "Comisión recurrente del 50% durante 48 meses"
+    );
+    expect(en.standardCommission).toBe(
+      "30% recurring commission for 24 months"
+    );
+    expect(es.standardCommission).toBe(
+      "Comisión recurrente del 30% durante 24 meses"
+    );
+    expect(en.approval).toContain("founder approval");
+    expect(es.approval).toContain("aprobación del fundador");
+    expect(JSON.stringify(en)).not.toContain("40%");
+    expect(JSON.stringify(es)).not.toContain("40%");
+    expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort());
   });
 });
