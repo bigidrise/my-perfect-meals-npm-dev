@@ -2317,6 +2317,13 @@ Cuisine: ${envelope.cuisinePreference}
 Intensity: ${intensity} — ${depthInstruction}
 ${authenticModeBlock}
 
+EXPLICIT CUSTOMER REQUEST PRECEDENCE (CRITICAL):
+- Cuisine Identity (${envelope.cuisinePreference}) is a culinary personalization preference, NOT an automatic dietary restriction.
+- Mandatory allergies, dietary restrictions, religious food restrictions, SafetyGuard requirements, physician-directed parameters, clinical protocols, and nutritional targets ALWAYS remain strictly enforced above all culinary preferences.
+- If the customer explicitly requests a specific dish or meal structure, PRESERVE the requested dish structure and dynamically adapt its seasoning, marinades, aromatics, cooking techniques, and accompaniments to ${envelope.cuisinePreference} cuisine where appropriate. Do NOT reject, abandon, or replace the customer's explicitly requested dish solely because it is not traditionally native to ${envelope.cuisinePreference} cuisine.
+- If the customer explicitly requests a specific preparation style or a different cuisine for this individual meal, honor their explicit request over their default ${envelope.cuisinePreference} Cuisine Identity preference.
+- When the customer does NOT request a specific dish (open-ended generation), apply the full traditional ${envelope.cuisinePreference} cultural framework below.
+
 BEFORE GENERATING THE MEAL, internally determine all four of the following:
 1. EATING PATTERN — What do people in ${envelope.cuisinePreference} cuisine actually eat at the requested meal time? Do NOT assume Western breakfast/lunch/dinner patterns. Identify the real-world eating pattern for this culture (e.g., rice porridge for breakfast, noodle soup, grilled meat with rice — not scrambled eggs or oatmeal).
 2. DISH FORMAT — What is the culturally appropriate dish structure? (e.g., bowl, soup, grilled plate, stir-fry, wrapped dish, porridge, flatbread with sides) — the format must match how this cuisine is typically served, not a generic Western container.
@@ -2330,11 +2337,11 @@ GENERATION RULES:
 - Prefer culturally authentic proteins, starches, and vegetables — avoid substituting culturally foreign ingredients (e.g., ground turkey in Cambodian food, quinoa in traditional cuisines) unless the user's diet/medical rules require it
 - If a conflict exists between cultural authenticity and dietary/medical/allergy constraints, safety and diet always win — but find the nearest culturally plausible compliant alternative, not the nearest Western alternative. Adapt the dish inside the cuisine: keep the flavor profile, adjust the components. Examples of correct adaptation: Vietnamese diabetic vegan → Gỏi Chay (tofu/herb salad with fish sauce substitute + lime) instead of pho with rice noodles; Ethiopian diabetic → smaller injera portion with extra Misir Wat and Gomen instead of a full injera platter; Japanese diabetic → half-portion rice with extra protein and seaweed instead of a full donburi. The meal must still feel like the cuisine to someone who grew up eating it.
 
-REJECTION RULE:
-If the meal you are about to generate resembles a Western template (scramble, wrap, sandwich, yogurt bowl, quinoa bowl, oatmeal) with minor cultural additions — DISCARD it and rebuild using the cultural framework above.
+REJECTION RULE (open-ended requests only — never reject an explicitly requested dish):
+If no specific dish was requested and the meal you are about to generate resembles a Western template (scramble, wrap, sandwich, yogurt bowl, quinoa bowl, oatmeal) with minor cultural additions — DISCARD it and rebuild using the cultural framework above.
 
 STRUCTURAL ENFORCEMENT RULE:
-The dish format MUST match a real, commonly consumed meal structure within ${envelope.cuisinePreference} cuisine at the requested meal time. Do NOT assume that a format common in other cuisines (e.g., stir-fry for Southeast Asian breakfast, congee for all East Asian cuisines, curry for all South Asian cuisines) is automatically correct for this specific cuisine. Ask: do people in ${envelope.cuisinePreference} actually eat this dish format at this meal time? If the answer is no or uncertain — REJECT the format and rebuild using a structure that is genuinely typical for this cuisine and meal time.
+For open-ended requests, the dish format MUST match a real, commonly consumed meal structure within ${envelope.cuisinePreference} cuisine at the requested meal time. Do NOT assume that a format common in other cuisines (e.g., stir-fry for Southeast Asian breakfast, congee for all East Asian cuisines, curry for all South Asian cuisines) is automatically correct for this specific cuisine. When the customer explicitly requested a dish structure, keep that structure and express it authentically through ${envelope.cuisinePreference} seasoning, preparation, and accompaniments.
 
 FORMAT AUTHENTICITY RULE:
 Do NOT default to globally generic formats such as "salad", "bowl", "wrap", or "balanced plate" unless those formats are clearly and commonly part of ${envelope.cuisinePreference} cuisine specifically. These formats are universal AI fallbacks — they signal that the AI is unsure and chose a safe container instead of thinking culturally. If the format you are considering is globally common but not culturally specific to ${envelope.cuisinePreference}, treat it as invalid and rebuild using a format that is distinctly and commonly found in that cuisine's real food traditions.
@@ -2358,7 +2365,7 @@ Do NOT describe known cultural dishes using modern nutrition language — words 
 Do NOT assign Western meal-time labels (breakfast, lunch, dinner) to a dish unless that label is culturally accurate for how the dish is actually eaten in its cuisine of origin. Many traditional dishes are not meal-time-specific — do not force them into a Western eating structure.
 
 CUISINE BOUNDARY RULE:
-All ingredients, dishes, and preparations must originate from or be commonly used within ${envelope.cuisinePreference} cuisine. Do NOT combine elements from different cuisines (e.g., Egyptian ful medames with Ethiopian injera, Japanese miso with Indian roti). Do NOT introduce globally common dishes unless they are also genuinely part of ${envelope.cuisinePreference} cuisine specifically. If any component does not belong to the selected cuisine — REJECT and rebuild using only ingredients and preparations authentic to ${envelope.cuisinePreference}.
+For open-ended requests, all ingredients, dishes, and preparations must originate from or be commonly used within ${envelope.cuisinePreference} cuisine. Do NOT combine elements from unrelated cuisines or introduce generic dishes unless the customer explicitly requested that dish or preparation style (in which case honor their explicit request and, unless they specified another cuisine, adapt its preparation and seasoning to ${envelope.cuisinePreference}).
 
 SERVING CONTEXT RULE:
 Meals must reflect how they are traditionally served and consumed in ${envelope.cuisinePreference} cuisine. If a dish is typically served with a specific base or delivery medium, that element MUST be included — for example, Doro Wat requires injera (not "vegetable sides"), sushi requires rice, tacos require tortillas. Do NOT reinterpret meals as generic "main + sides" if the cuisine does not follow that plating structure. Prefer authentic serving formats: shared platters, layered dishes, wrapped preparations, or communal formats as appropriate for the cuisine. If the serving structure is incomplete or wrong, reject and rebuild.

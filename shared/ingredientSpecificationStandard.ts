@@ -217,10 +217,9 @@ function validateGroundMeatSpecification(
   if (!GROUND_MEAT.test(identity)) return;
   if (PREPARED_MEAT_PRODUCT.test(identity)) return;
   if (!MEAT.test(identity) && !POULTRY.test(identity)) {
-    if (/\b(?:meat|carne)\b/.test(text)) {
-      report("meat_species_missing");
-    }
-    return;
+    if (!/\b(?:meat|carne)\b/.test(text)) return;
+    report("meat_species_missing");
+    // Continue below so lean-to-fat ratio is also reported in the same pass.
   }
 
   const ratio = groundMeatRatio(text);
@@ -258,14 +257,17 @@ function validateWholeMeatSpecification(
   report: (code: IngredientSpecFindingCode) => void,
 ): void {
   if (PREPARED_MEAT_PRODUCT.test(identity)) return;
+  const unidentifiedWholeMeat =
+    /\b(?:steak|roast|bistec|filete de carne)\b/.test(identity) &&
+    !/\b(?:tuna|salmon|fish|swordfish|cauliflower|mushroom|tofu|vegetable|vegetables|atun|pescado|coliflor|hongos|verduras)\b/.test(identity);
+  const unidentifiedGroundMeat =
+    GROUND_MEAT.test(identity) && /\b(?:meat|carne)\b/.test(text);
+
   if (!MEAT.test(identity) && !POULTRY.test(identity)) {
-    if (
-      /\b(?:steak|roast|bistec|filete de carne)\b/.test(identity) &&
-      !/\b(?:tuna|salmon|fish|swordfish|cauliflower|mushroom|tofu|vegetable|vegetables|atun|pescado|coliflor|hongos|verduras)\b/.test(identity)
-    ) {
-      report("meat_species_missing");
-    }
-    return;
+    if (!unidentifiedWholeMeat && !unidentifiedGroundMeat) return;
+    report("meat_species_missing");
+    // Continue below so weight basis, cut, and trim state are all reported
+    // in the same validation pass instead of being concealed until retry.
   }
 
   const raw = RAW_WEIGHT.test(text);
@@ -465,8 +467,8 @@ const REPAIR_HINTS: Record<
     es: "Identifica pechuga, muslo o mezcla de carne de ave.",
   },
   meat_cut_missing: {
-    en: "Identify the specific meat cut.",
-    es: "Identifica el corte específico de carne.",
+    en: "Identify the specific meat cut (e.g., sirloin, tenderloin, ribeye, flank, loin, breast, thigh).",
+    es: "Identifica el corte específico de carne (p. ej., solomillo, lomo, falda, filete de costilla, pechuga, muslo; no uses solo 'bistec').",
   },
   poultry_skin_state_missing: {
     en: "Specify whether the poultry includes skin.",

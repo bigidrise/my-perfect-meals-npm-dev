@@ -4159,7 +4159,7 @@ FORBIDDEN UNITS — NEVER use: "each", "piece", "pieces", "serving", "servings",
 
 ${buildIngredientSpecificationPromptBlock({
   sourceType: "generated_recipe",
-  language: resolveRequestLanguagePreference(chefEnvelope.preferredLanguage) === "es" ? "es" : "en",
+  language: resolveRequestLanguagePreference(preferredLanguage ?? chefEnvelope.preferredLanguage) === "es" ? "es" : "en",
 })}
 
 FORMAT: Return as JSON object:
@@ -4432,6 +4432,33 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           (offendingRows.length > 0 ? `, offending=[${offendingRows.join(" | ")}]` : "")
         );
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
+          const earlySpecFindings = Array.isArray(mealData?.ingredients)
+            ? validateIngredientSpecifications(
+                mealData.ingredients.map((item: any) =>
+                  typeof item === "string"
+                    ? { name: item }
+                    : {
+                        name: item?.name || item?.item || "",
+                        quantity: item?.quantity,
+                        amount: item?.amount,
+                        unit: item?.unit,
+                        notes: item?.notes,
+                        preparationNote: item?.preparationNote,
+                      }
+                ),
+                {
+                  sourceType: "generated_recipe",
+                  language: resolveRequestLanguagePreference(preferredLanguage ?? chefEnvelope.preferredLanguage) === "es" ? "es" : "en",
+                }
+              )
+            : [];
+          const earlySpecHint = earlySpecFindings.length > 0
+            ? " ALSO FIX INGREDIENT SPECIFICATIONS: " +
+              earlySpecFindings
+                .slice(0, 6)
+                .map(f => `Ingredient "${f.ingredientName}": ${f.repairHint}`)
+                .join(" ")
+            : "";
           lastFixHint =
             "INGREDIENT MEASUREMENT ERROR: Every ingredient MUST have a name, an explicit positive numeric quantity, " +
             "and a supported unit ONLY from: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz " +
@@ -4440,7 +4467,8 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
             (offendingRows.length > 0
               ? `Fix these exact ingredients: ${offendingRows.join("; ")}. `
               : "") +
-            "Preserve the requested dish and all active dietary and clinical protections.";
+            earlySpecHint +
+            " Preserve the requested dish and all active dietary and clinical protections.";
           continue;
         }
         throw Object.assign(
@@ -4896,15 +4924,27 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         console.warn(
           `⚠️ [CreateWithChef] Ingredient specification validation failed (attempt ${attemptCount}/${MAX_REGENERATION_ATTEMPTS}): ` +
           specificationFindings
-            .slice(0, 6)
+            .slice(0, 12)
             .map(finding => `${finding.code}:${finding.ingredientName}`)
             .join(" | ")
         );
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          lastFixHint = specificationFindings
-            .slice(0, 6)
-            .map(finding => `Ingredient "${finding.ingredientName}": ${finding.repairHint} Put this specification directly in the ingredient's "name" or "notes" field.`)
-            .join("\n");
+          const groupedHints = new Map<string, string[]>();
+          for (const finding of specificationFindings) {
+            const existing = groupedHints.get(finding.ingredientName) ?? [];
+            if (!existing.includes(finding.repairHint)) {
+              existing.push(finding.repairHint);
+            }
+            groupedHints.set(finding.ingredientName, existing);
+          }
+          lastFixHint = [
+            ...[...groupedHints.entries()]
+              .slice(0, 8)
+              .map(([ingredientName, hints]) =>
+                `Ingredient "${ingredientName}": ${hints.join(" ")} Put every required specification directly inside the ingredient's "name" field (for example: "raw trimmed beef sirloin steak", "solomillo de res crudo sin grasa externa", "dry whole wheat pasta", "nonfat plain Greek yogurt").`
+              ),
+            'Keep EVERY ingredient on a supported measured unit (oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic; sprigs for listed fresh herbs; NEVER use "each", "piece", "small", "medium", or "large" for produce like lemon, lime, onion, or potato — use tbsp, cup, oz, or g).',
+          ].join("\n");
           continue;
         }
         return {
