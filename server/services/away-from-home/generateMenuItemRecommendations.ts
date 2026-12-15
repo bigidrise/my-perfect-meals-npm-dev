@@ -20,6 +20,10 @@ import { resolveGetawayLocalizedMessage } from "../../../shared/getawayProtected
 
 import OpenAI from "openai";
 import { getRestaurantLanguageInstruction, resolveRequestLanguagePreference } from "../../utils/languageInstruction";
+import {
+  buildRestaurantVerificationPromptRule,
+  mergeRestaurantVerificationScript,
+} from "../foodCompositionEvidence";
 import type {
   NormalizedMenuItem,
   AwayFromHomeRecommendation,
@@ -204,10 +208,12 @@ export async function generateMenuItemRecommendations(
   const dietBlock = buildDietPromptBlock(userDietaryRestrictions);
   const primaryDiet = getPrimaryDiet(userDietaryRestrictions);
 
-  const allergyLine =
+  const allergyLine = [
     userAllergies.length > 0
       ? `\nALLERGY SAFETY (CRITICAL): User is allergic to: ${userAllergies.join(", ")}. NEVER select items with these allergens.`
-      : "";
+      : "",
+    buildRestaurantVerificationPromptRule(protocolEnvelope),
+  ].filter(Boolean).join("\n");
 
   const dietLine = dietBlock
     ? `\nDIET CONSTRAINT:\n${dietBlock}`
@@ -392,7 +398,11 @@ Return ONLY valid JSON — no commentary, no markdown fences:
           : sel.reason,
         modifications: sel.modifications,
         howToOrder: sel.howToOrder,
-        medicalWaiterScript: sel.medicalWaiterScript,
+        medicalWaiterScript: mergeRestaurantVerificationScript(
+          sel.medicalWaiterScript,
+          protocolEnvelope,
+          resolveRequestLanguagePreference(user?.preferredLanguage) === "es" ? "es" : "en",
+        ),
       },
 
       protocol: {

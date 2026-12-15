@@ -9,7 +9,10 @@ import { getRestaurantLanguageInstruction, resolveRequestLanguagePreference } fr
 import { getRestaurantGuideMessage } from "../../shared/restaurantGuideMessages";
 import { bindRestaurantServing, currentRestaurantServing, RESTAURANT_SERVING_INSTRUCTIONS, servingSafetyText, type RestaurantServing } from "../../shared/restaurantServing";
 import { z } from "zod";
-import { requiresVerifiedIngredientEvidence } from "./foodCompositionEvidence";
+import {
+  buildRestaurantVerificationPromptRule,
+  mergeRestaurantVerificationScript,
+} from "./foodCompositionEvidence";
 import { generateMealImageUnified } from './mealImageGenerator';
 import { buildDietPromptBlock, violatesDietaryConstraints, getPrimaryDiet } from './allergyGuardrails';
 import { loadUserProtocolEnvelope, enforceBeforeGenerate, buildGuestEnvelope, scanGeneratedOutput, UserProtocolEnvelope } from './protocolEnvelope';
@@ -347,8 +350,7 @@ export async function generateRestaurantMealsAI(request: RestaurantMealRequest):
     return Promise.resolve([]);
   };
   if (
-    !protocolEnvelope || protocolEnvelope.userId === "guest" ||
-    requiresVerifiedIngredientEvidence(protocolEnvelope)
+    !protocolEnvelope || protocolEnvelope.userId === "guest"
   ) return [];
   const userConditions: string[] = [
     ...(user?.healthConditions || []),
@@ -363,9 +365,12 @@ export async function generateRestaurantMealsAI(request: RestaurantMealRequest):
   const userDietaryRestrictions = user?.dietaryRestrictions || [];
   const userAvoidedFoods = user?.avoidedFoods || user?.dislikedFoods || [];
 
-  const allergyContext = userAllergies.length > 0
-    ? `\n\nCRITICAL ALLERGY SAFETY: User is allergic to: ${userAllergies.join(", ")}. NEVER suggest meals containing these ingredients or any derivatives. This is a medical safety requirement.`
-    : "";
+  const allergyContext = [
+    userAllergies.length > 0
+      ? `\n\nCRITICAL ALLERGY SAFETY: User is allergic to: ${userAllergies.join(", ")}. NEVER suggest meals containing these ingredients or any derivatives. This is a medical safety requirement.`
+      : "",
+    buildRestaurantVerificationPromptRule(protocolEnvelope),
+  ].filter(Boolean).join("\n");
 
   // Use hard dietary constraint block for vegan/vegetarian/pescatarian; generic fallback for others
   const dietPromptBlock = buildDietPromptBlock(userDietaryRestrictions);
@@ -873,6 +878,15 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
           macros: { carbs: meal.carbs },
         }, { glucoseState: protocolEnvelope.diabeticGlucoseState ?? undefined }).isValid;
       });
+      const resolvedRestaurantLang =
+        resolveRequestLanguagePreference(request.user?.preferredLanguage) === "es" ? "es" : "en";
+      for (const meal of safe) {
+        meal.medicalWaiterScript = mergeRestaurantVerificationScript(
+          meal.medicalWaiterScript,
+          protocolEnvelope,
+          resolvedRestaurantLang,
+        );
+      }
       enforcedMeals.length = 0;
       enforcedMeals.push(...safe);
     }

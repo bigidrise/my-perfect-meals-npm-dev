@@ -16,7 +16,8 @@ import { requireAuth } from '../middleware/requireAuth';
 import { createHumanFoodRequestScope } from '../services/humanFoodContext/requestScope';
 import { buildHumanFoodPromptBlock } from '../services/humanFoodContext/buildHumanFoodPromptBlock';
 import { applyRestaurantGlucoseProduceAdvisory } from '../services/restaurantGlucoseAdvisory';
-import { requiresVerifiedIngredientEvidence } from "../services/foodCompositionEvidence";
+import { buildRestaurantVerificationNotice } from "../services/foodCompositionEvidence";
+import { resolveRequestLanguagePreference } from "../services/requestLanguageContext";
 import {
   claimAdvisoryOverrideToken,
   commitAdvisoryOverrideToken,
@@ -173,17 +174,9 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
       }
     }
     
-    if (process.env.NODE_ENV === "development" &&
-      (!protocolEnvelope || protocolEnvelope.userId === "guest")) {
+    if (!protocolEnvelope || protocolEnvelope.userId === "guest") {
       return res.status(503).json({
         error: "Your active food-safety information is unavailable. Please try again.", retryable: true,
-      });
-    }
-    if (process.env.NODE_ENV === "development" && protocolEnvelope &&
-      requiresVerifiedIngredientEvidence(protocolEnvelope)) {
-      return res.status(503).json({
-        code: "INGREDIENT_EVIDENCE_REQUIRED",
-        error: "Complete verified ingredients are required for your active food-safety restrictions. Confirm details with the restaurant before choosing a meal.",
       });
     }
     const bodyDietRestrictions = dietaryRestrictions
@@ -287,16 +280,23 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
       commitAdvisoryOverrideToken(claimedGovernanceToken);
       claimedGovernanceToken = undefined;
     }
+    const resolvedLang = resolveRequestLanguagePreference(contextUser?.preferredLanguage) === "es" ? "es" : "en";
+    const verificationNotice = buildRestaurantVerificationNotice(protocolEnvelope, resolvedLang);
     return res.status(200).json({
       success: true,
       query: mealQuery,
       zipCode,
-       results: glucoseFilteredResults,
-       count: glucoseFilteredResults.length,
-       ...(glucoseFilteredResults.length === 0 && {
-        message: process.env.NODE_ENV === "development"
-          ? "No verified nearby restaurants with suitable meal recommendations were available. Try a different request or ZIP code."
-          : `No restaurants found serving "${mealQuery}" near ZIP ${zipCode}. Try a different search or ZIP code.`
+      results: glucoseFilteredResults,
+      count: glucoseFilteredResults.length,
+      ...(verificationNotice ? { verificationNotice } : {}),
+      ...(glucoseFilteredResults.length === 0 && {
+        message: verificationNotice
+          ? (resolvedLang === "es"
+              ? `No se encontraron platillos cercanos que cumplan con todas tus restricciones activas para "${mealQuery}". Prueba otra búsqueda o confirma ingredientes directamente con el restaurante. ${verificationNotice}`
+              : `No nearby dishes met all of your active safety filters for "${mealQuery}". Try a broader search or confirm ingredients directly with the restaurant. ${verificationNotice}`)
+          : (process.env.NODE_ENV === "development"
+              ? "No verified nearby restaurants with suitable meal recommendations were available. Try a different request or ZIP code."
+              : `No restaurants found serving "${mealQuery}" near ZIP ${zipCode}. Try a different search or ZIP code.`)
       })
     });
     

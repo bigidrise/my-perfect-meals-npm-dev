@@ -31,7 +31,6 @@ import {
   rollbackAdvisoryOverrideToken,
 } from "../services/safetyPinService";
 import { createHumanFoodRequestScope } from "../services/humanFoodContext/requestScope";
-import { requiresVerifiedIngredientEvidence } from "../services/foodCompositionEvidence";
 import { buildHumanFoodPromptBlock } from "../services/humanFoodContext/buildHumanFoodPromptBlock";
 import { applyRestaurantGlucoseProduceAdvisory } from "../services/restaurantGlucoseAdvisory";
 import { resolveGetawayRestaurantContext } from "../services/getawayRestaurantContext";
@@ -368,12 +367,6 @@ router.post("/guide", async (req, res) => {
         releaseClaimedGovernanceToken();
         return res.status(503).json({ error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.safetyInformationUnavailable" }, "Your active food-safety information is unavailable. Please try again."), retryable: true });
       }
-      if (requiresVerifiedIngredientEvidence(fallbackEnvelope)) {
-        releaseClaimedGovernanceToken();
-        return res.status(503).json({
-          error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.verifiedIngredientsUnavailable" }, "This restaurant has no verified menu ingredients for your active food-safety restrictions. Ask the venue for complete ingredients or choose a restaurant with verified details."),
-        });
-      }
 
       // Combine protocol block with GLP-1 recommendation guidance
       const fallbackProtocolBlock = [
@@ -560,14 +553,6 @@ router.post("/guide", async (req, res) => {
     const guideActionEnvelope = acknowledgedDietIdentity
       ? { ...guideContext.envelope, dietaryIdentity: effectiveDiet }
       : guideContext.envelope;
-    // A verified menu item name is not a verified complete ingredient list.
-    // Without that evidence, high-risk profiles cannot be cleared by this path.
-    if (requiresVerifiedIngredientEvidence(guideActionEnvelope)) {
-      releaseClaimedGovernanceToken();
-      return res.status(503).json({
-        error: resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.menuIngredientsIncomplete" }, "This restaurant menu does not provide complete verified ingredients for your active food-safety restrictions. Confirm details with the venue."),
-      });
-    }
 
     // ── Step 4: AI reasons over verified items ─────────────────────────────────
     const aiUser = bodyDiet.length > 0
