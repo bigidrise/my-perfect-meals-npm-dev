@@ -226,7 +226,7 @@ test("Chinese intent never bypasses diabetes or anti-inflammatory protocol scans
   aiReply({ ...chineseMeal(), name: "Chicken with vegetables", ingredients: ["chicken", "canola oil"] });
   expect((await guide({ ...chineseRequest(), requestedCuisine: "Chinese" })).code).toBe(422);
 });
-test("the new cuisine behavior is inactive in Production", async () => {
+test("Phase 1B retains explicit cuisine checks in Production mode without publishing", async () => {
   process.env.NODE_ENV = "production";
   listing("American Casual");
   (restaurantEngine.resolve as jest.Mock).mockResolvedValue({ status: "ok",
@@ -234,9 +234,9 @@ test("the new cuisine behavior is inactive in Production", async () => {
     items: [{ id: "menu-1" }], source: "internal_canonical" });
   (generateMenuItemRecommendations as jest.Mock).mockResolvedValue([canonicalMeal()]);
   const response = await guide({ ...chineseRequest(), requestedCuisine: "Chinese" });
-  expect(response.code).toBe(200);
-  expect(response.body.cuisineContext).toBeUndefined();
-  expect(response.body.restaurantInfo.cuisineRequestContext).toBeUndefined();
+  expect(response.code).toBe(422);
+  expect(response.body.code).toBe("RESTAURANT_CUISINE_MISMATCH");
+  expect(response.body.cuisineContext).toMatchObject({ explicit: "chinese", observed: "american" });
 });
 async function guide(body: any) {
   const layer = (router as any).stack.find((entry: any) => entry.route?.path === "/guide");

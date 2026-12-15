@@ -24,6 +24,7 @@ import {
   buildRestaurantVerificationPromptRule,
   mergeRestaurantVerificationScript,
 } from "../foodCompositionEvidence";
+import { extractActionableOrderingSafetyText } from "../restaurantMealGeneratorAI";
 import type {
   NormalizedMenuItem,
   AwayFromHomeRecommendation,
@@ -212,7 +213,7 @@ export async function generateMenuItemRecommendations(
     userAllergies.length > 0
       ? `\nALLERGY SAFETY (CRITICAL): User is allergic to: ${userAllergies.join(", ")}. NEVER select items with these allergens.`
       : "",
-    buildRestaurantVerificationPromptRule(protocolEnvelope),
+    buildRestaurantVerificationPromptRule(protocolEnvelope, true),
   ].filter(Boolean).join("\n");
 
   const dietLine = dietBlock
@@ -247,7 +248,7 @@ export async function generateMenuItemRecommendations(
 
   // ── Build system prompt ─────────────────────────────────────────────────────
 
-  const cuisineContext = process.env.NODE_ENV === "development" ? request.cuisineContext : undefined;
+  const cuisineContext = request.cuisineContext;
   const systemPrompt = appendWholeFoodStandardPrompt(`You are a clinical nutrition advisor helping a user choose the healthiest options from a REAL, VERIFIED restaurant menu.
 ${cuisineContext ? restaurantCuisinePrompt(cuisineContext) : ""}
 ${getRestaurantLanguageInstruction(user?.preferredLanguage)}
@@ -333,18 +334,15 @@ Return ONLY valid JSON — no commentary, no markdown fences:
       continue;
     }
     let canonicalWholeFoodDecision: ReturnType<typeof evaluateWholeFoodCandidate> | undefined;
+    const { orderingText, orderingItems } = extractActionableOrderingSafetyText(sel);
     if (protocolEnvelope) {
       const protocolDecision = scanGeneratedOutput(
         {
           name: item.name,
           description: item.description,
-          ingredients: item.allergens,
+          ingredients: [...(item.allergens ?? []), ...orderingItems],
           preparationEvidence: "unknown",
-          instructions: [
-            sel.modifications ?? "",
-            ...(sel.howToOrder?.modify ?? []),
-            ...(sel.howToOrder?.swap ?? []),
-          ],
+          instructions: orderingText,
         },
         protocolEnvelope,
         { generatorName: "verified_restaurant_menu" },
@@ -356,7 +354,7 @@ Return ONLY valid JSON — no commentary, no markdown fences:
       canonicalWholeFoodDecision = protocolDecision.wholeFoodDecision;
     }
     const wholeFoodDecision = canonicalWholeFoodDecision ?? evaluateWholeFoodCandidate(
-        { name: item.name, description: item.description, preparationEvidence: "unknown" },
+        { name: item.name, description: item.description, instructions: orderingText, ingredients: orderingItems, preparationEvidence: "unknown" },
         { purposes: wholeFoodPurposes, recommendationSurface: "verified_restaurant_menu" },
       );
     if (wholeFoodDecision.shouldBlock) {

@@ -148,7 +148,7 @@
   "restaurantPortions": {
     "processingUncertain": "La clasificación del procesamiento de los alimentos es incierta porque no se verificaron los ingredientes ni la preparación del restaurante.",
     "estimatedPlateGuidance": "Las cantidades sugeridas y los valores nutricionales son estimaciones para todo el plato, incluidos los acompañamientos y las salsas.",
-    "missingPortionGuidance": "Desglose de porciones no disponible: el modelo no proporcionó cantidades válidas para cada alimento. Esta es una recomendación limitada, no un plato con porciones establecidas. Confirma las porciones antes de utilizar sus estimaciones nutricionales.",
+    "missingPortionGuidance": "Las porciones estimadas no están disponibles para este platillo. Confirma el tamaño de las porciones con el personal del restaurante antes de usar las estimaciones nutricionales.",
     "savedPortionUnavailable": "El desglose de porciones no está disponible en esta recomendación guardada.",
     "publishedPortionGuidance": "La información nutricional procede del plato del menú original. Los cambios solicitados no se han recalculado nutricionalmente; confirma la porción publicada y la preparación.",
     "unknownCuisine": "No se pudo verificar el tipo de cocina de este restaurante. Las sugerencias son ideas no verificadas y no confirman su menú actual. Confirma la disponibilidad y los ingredientes con el establecimiento.",
@@ -157,7 +157,7 @@
     "clinicalVerificationNotice": "Los ingredientes, la preparación y la información nutricional del restaurante no se han verificado por completo. Los valores nutricionales son estimaciones y no demuestran el cumplimiento de los requisitos clínicos; confirma los detalles con el restaurante.",
     "recommendedServing": "Porción recomendada",
     "yourPlate": "Tu plato",
-    "estimatedServing": "Las porciones y los valores nutricionales son estimaciones del modelo para la misma porción sugerida; no se han calculado ni verificado de forma independiente.",
+    "estimatedServing": "Las porciones y los valores nutricionales son estimaciones para este plato sugerido; confirma los detalles con el personal del restaurante.",
     "publishedServing": "Información nutricional procedente del menú; las modificaciones no se han recalculado.",
     "unestablishedServing": "Porción no establecida."
   },

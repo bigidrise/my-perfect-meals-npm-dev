@@ -36,6 +36,53 @@ function isActivePregnancyTrimester(envelope: UserProtocolEnvelope): boolean {
   return Boolean(pregnancy?.active && /^trimester-[123]$/.test(pregnancy.stage));
 }
 
+const SPANISH_ALLERGEN_LABELS: Record<string, string> = {
+  shellfish: "mariscos",
+  crustacean: "crustáceos",
+  crustaceans: "crustáceos",
+  mollusk: "moluscos",
+  mollusks: "moluscos",
+  peanut: "cacahuate (maní)",
+  peanuts: "cacahuates (maní)",
+  "tree nut": "fruto seco",
+  "tree nuts": "frutos secos",
+  treenut: "fruto seco",
+  treenuts: "frutos secos",
+  nuts: "frutos secos",
+  dairy: "lácteos",
+  milk: "leche",
+  egg: "huevo",
+  eggs: "huevos",
+  wheat: "trigo",
+  gluten: "gluten",
+  soy: "soya",
+  soya: "soya",
+  soybean: "soya",
+  soybeans: "soya",
+  fish: "pescado",
+  finfish: "pescado",
+  sesame: "ajonjolí (sésamo)",
+  mustard: "mostaza",
+  celery: "apio",
+  sulfites: "sulfitos",
+  lupin: "altramuz",
+  corn: "maíz",
+  "alpha-gal": "carne de mamífero (alfa-gal)",
+};
+
+export function localizeAllergenList(
+  allergies: string[],
+  language: "en" | "es" = "en",
+): string {
+  if (language !== "es") return allergies.join(", ");
+  return allergies
+    .map((raw) => {
+      const normalized = raw.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+      return SPANISH_ALLERGEN_LABELS[normalized] ?? raw.trim();
+    })
+    .join(", ");
+}
+
 /**
  * Concise, actionable, bilingual confirmation guidance for restaurant and
  * externally prepared recommendations when full kitchen/menu ingredient
@@ -51,11 +98,11 @@ export function buildRestaurantVerificationNotice(
   const es = language === "es";
 
   if (envelope.allergies.length > 0) {
-    const list = envelope.allergies.join(", ");
+    const list = localizeAllergenList(envelope.allergies, language);
     parts.push(
       es
-        ? `Confirma con el personal del restaurante que este platillo no contiene ingredientes de ${list} y se prepara sin equipo compartido ni contacto cruzado.`
-        : `Confirm with restaurant staff that this dish contains no ${list} ingredients and is prepared without shared equipment or cross-contact.`,
+        ? `Confirma con el personal del restaurante que este platillo no contiene ingredientes de ${list} (incluidas salsas, aderezos y aceites) y se prepara sin freidoras ni equipo compartido para evitar el contacto cruzado.`
+        : `Confirm with restaurant staff that this dish contains no ${list} ingredients (including sauces, dressings, and cooking oils) and is prepared without shared fryers or shared equipment to avoid cross-contact.`,
     );
   }
 
@@ -85,13 +132,18 @@ export function buildRestaurantVerificationNotice(
  */
 export function buildRestaurantVerificationPromptRule(
   envelope: UserProtocolEnvelope | undefined,
+  hasConfirmedMenu: boolean = false,
 ): string {
   if (!envelope || !requiresVerifiedIngredientEvidence(envelope)) return "";
   const rules: string[] = [
     "\nRESTAURANT SUITABILITY & VERIFICATION BOUNDARY (CRITICAL):",
-    "- Exclude any dish containing known allergens or incompatible ingredients for this customer's active restrictions.",
-    "- Only recommend real, supported menu options. Do NOT invent menu items or claim a restaurant offers modifications that have not been confirmed — phrase modifications as requests to ask restaurant staff (e.g., ask for sauce on the side, ask for separate grill/pan, ask for oil instead of butter).",
-    "- Clearly treat unverified restaurant options as requiring staff confirmation. NEVER represent an unverified restaurant meal as 'guaranteed safe', '100% allergen-free', or 'completely free of cross-contact'.",
+    "- Exclude incompatible foods, not the customer. A restaurant that also serves an allergen (for example, shellfish) can still offer compatible dishes (such as chicken or compatible finfish) when they fit the customer's complete safety profile.",
+    "- Exclude any dish containing known allergens or incompatible ingredients, and watch for hidden allergens in sauces, dressings, marinades, broths, cooking oils (e.g., peanut oil, sesame oil, fish sauce, oyster sauce, satay, pesto), toppings, and preparation methods.",
+    "- Evaluate every proposed substitution or modification (in modifications, howToOrder.modify, and howToOrder.swap) against the customer's complete safety profile so a swap never introduces an allergen or restricted ingredient.",
+    hasConfirmedMenu
+      ? "- Distinguish confirmed menu items (from the provided official menu) from requested modifications. Phrase modifications as requests to ask restaurant staff and NEVER claim an unconfirmed modification is available."
+      : "- Treat recommendations as suggested orders based on the restaurant's identity and cuisine — NOT confirmed current menu offerings. Phrase modifications as requests to ask restaurant staff (e.g., ask for sauce on the side, ask for a clean grill/pan, ask for olive oil instead of butter) and NEVER claim an unconfirmed dish or modification is guaranteed available.",
+    "- Include shared fryer, shared grill/equipment, and cross-contact confirmation guidance where applicable. NEVER represent an unverified restaurant meal as 'guaranteed safe', '100% allergen-free', or 'completely free of cross-contact'.",
   ];
   if (envelope.allergies.length > 0) {
     rules.push(`- Active allergies to strictly exclude: ${envelope.allergies.join(", ")}.`);

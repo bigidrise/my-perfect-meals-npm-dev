@@ -72,10 +72,10 @@ test("same saved context survives casing changes but language is not cuisine", (
   expect(restaurantCuisinePrompt(context({ explicit: null, saved: null, displayLanguage: "zh" })))
     .toContain("Saved cuisine guidance: not set");
 });
-test("Production retains its prior classification until separately approved promotion", () => {
+test("Phase 1B aligns compiled Production-mode classification without publishing", () => {
   process.env.NODE_ENV = "production";
-  expect(classifyRestaurantArchetype("Golden Lotus").archetype.id).toBe("american_casual");
-  expect(classifyRestaurantArchetype("Golden Lotus", ["chinese_restaurant"]).archetype.id).toBe("chinese_american");
+  expect(classifyRestaurantArchetype("Golden Lotus").archetype.id).toBe("unknown");
+  expect(classifyRestaurantArchetype("Golden Lotus", ["chinese_restaurant"]).archetype.id).toBe("chinese");
 });
 
 

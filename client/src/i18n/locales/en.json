@@ -135,7 +135,7 @@
   "restaurantPortions": {
     "processingUncertain": "Processing classification is uncertain because restaurant ingredients and preparation were not verified.",
     "estimatedPlateGuidance": "Suggested quantities and nutrition are estimates for this entire plate, including sides and sauces.",
-    "missingPortionGuidance": "Portion breakdown unavailable: the model did not supply valid food-by-food quantities. This is a limited recommendation, not an established plate. Confirm portions before using its nutrition estimates.",
+    "missingPortionGuidance": "Estimated portion sizes are not available for this dish. This is a limited recommendation — confirm serving sizes with restaurant staff before relying on nutrition estimates.",
     "savedPortionUnavailable": "Portion breakdown unavailable in this saved recommendation.",
     "publishedPortionGuidance": "Nutrition is copied from the source menu item. Requested changes have not been nutritionally recalculated; confirm the published serving and preparation.",
     "unknownCuisine": "This restaurant's cuisine could not be verified. Any suggestions are unverified ideas, not confirmation of its current menu. Confirm availability and ingredients with the venue.",
@@ -144,7 +144,7 @@
     "clinicalVerificationNotice": "Restaurant ingredients, preparation, and nutrition are not fully verified. Nutrition numbers are estimates, not proof of clinical compliance; confirm details with the restaurant.",
     "recommendedServing": "Recommended serving",
     "yourPlate": "Your plate",
-    "estimatedServing": "Portions and nutrition are model estimates for the same suggested serving, not independently calculated or verified.",
+    "estimatedServing": "Portions and nutrition are estimates for this suggested plate, not independently calculated or verified.",
     "publishedServing": "Menu-source nutrition; modifications not recalculated.",
     "unestablishedServing": "Serving not established."
   },

@@ -338,12 +338,100 @@ UNIVERSAL RULE FOR ALL MEDICAL CONDITIONS:
 }
 
 /**
+ * Strip omission/negation directives from ordering instructions or modifications
+ * so an instruction to omit an allergen ("no peanuts", "without shellfish",
+ * "sin mariscos") is NOT mistaken for an instruction to consume it, while
+ * keeping any added or replacement foods intact for safety validation.
+ */
+export function stripOmissionPhrases(text: string): string {
+  if (!text) return "";
+  return text
+    // Never let an omission clause swallow a subsequent positive food action.
+    .replace(/\s+(?:(?:and|but|then|y|pero|luego)\s+)?(?=(?:add|use|include|serve|top|finish|cook|grill|fry|dress|replace|swap|substitute|añad\w*|agreg\w*|usar?|utiliz\w*|servir|con)\b)/gi, ", ")
+    .replace(/\s+(?:with|in)\s+(?=[^,;.]*\b(?:oil|sauce|butter|dressing|broth)\b)/gi, ", ")
+    .replace(
+      /\b(?:confirm\s+no|ask\s+for\s+no|ask\s+to\s+(?:omit|remove|hold|skip)|instead\s+of|en\s+lugar\s+de|en\s+vez\s+de|no|without|hold(?:\s+the)?|omit(?:\s+the)?|remove(?:\s+the)?|skip(?:\s+the)?|avoid(?:\s+all|\s+any)?|free\s+of|sin(?:\s+ingredientes\s+de)?|evitar?|excluir)\s+[^,;.()]+/gi,
+      " ",
+    )
+    .replace(/\s*[,;]+\s*(?:[,;]+\s*)*/g, ", ")
+    .replace(/^[\s,;]+|[\s,;]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Extract only the consumed/replacement side of a swap instruction
+ * (e.g. "butter → peanut oil" => "peanut oil", "olive oil instead of butter" => "olive oil").
+ */
+export function extractSwapReplacement(swap: string): string {
+  const trimmed = swap.trim();
+  if (!trimmed) return "";
+  const arrowParts = trimmed.split(/\s*(?:→|->|=>)\s*/);
+  if (arrowParts.length >= 2) {
+    return stripOmissionPhrases(arrowParts[arrowParts.length - 1]);
+  }
+  const replaceMatch = trimmed.match(/(?:swap|replace|substitute|trade|cambiar?)\s+.+?\s+(?:for|with|to|por|con)\s+(.+)/i);
+  if (replaceMatch?.[1]) {
+    return stripOmissionPhrases(replaceMatch[1]);
+  }
+  const insteadMatch = trimmed.match(/(.+?)\s+(?:instead\s+of|en\s+lugar\s+de|en\s+vez\s+de)\s+.+/i);
+  if (insteadMatch?.[1]) {
+    return stripOmissionPhrases(insteadMatch[1]);
+  }
+  return stripOmissionPhrases(trimmed);
+}
+
+/**
+ * Collect all actionable food-related text from ordering instructions,
+ * modifications, and structured `howToOrder` fields (askFor, modify, swap)
+ * after stripping omission/negation directives.
+ */
+export function extractActionableOrderingSafetyText(meal: {
+  modifications?: string;
+  medicalWaiterScript?: string;
+  howToOrder?: { askFor?: string; modify?: string[]; swap?: string[] };
+}): { orderingText: string; orderingItems: string[] } {
+  const items: string[] = [];
+  if (meal.modifications) {
+    const cleaned = extractSwapReplacement(meal.modifications);
+    if (cleaned) items.push(cleaned);
+  }
+  if (meal.medicalWaiterScript) {
+    const cleaned = stripOmissionPhrases(meal.medicalWaiterScript);
+    if (cleaned) items.push(cleaned);
+  }
+  if (meal.howToOrder?.askFor) {
+    const cleaned = stripOmissionPhrases(meal.howToOrder.askFor);
+    if (cleaned) items.push(cleaned);
+  }
+  if (Array.isArray(meal.howToOrder?.modify)) {
+    for (const mod of meal.howToOrder.modify) {
+      if (typeof mod === "string") {
+        const cleaned = stripOmissionPhrases(mod);
+        if (cleaned) items.push(cleaned);
+      }
+    }
+  }
+  if (Array.isArray(meal.howToOrder?.swap)) {
+    for (const swap of meal.howToOrder.swap) {
+      if (typeof swap === "string") {
+        const replacement = extractSwapReplacement(swap);
+        if (replacement) items.push(replacement);
+      }
+    }
+  }
+  return {
+    orderingText: items.join(" "),
+    orderingItems: items,
+  };
+}
+
+/**
  * Generate restaurant-specific meals using AI
  * Production retains its legacy fallback; Development fails unavailable.
  */
 export async function generateRestaurantMealsAI(request: RestaurantMealRequest): Promise<RestaurantMeal[]> {
   const { restaurantName, cuisine, user, cravingContext, skipImages, protocolBlock, protocolEnvelope, builderBlock } = request;
-  const development = process.env.NODE_ENV === "development";
   // Never replace failed or rejected recommendations with unvalidated fixed meals.
   const unavailable = () => {
     console.warn("[RestaurantRecommendations] unavailable; legacy fallback disabled");
@@ -394,7 +482,7 @@ export async function generateRestaurantMealsAI(request: RestaurantMealRequest):
   const remainingMacrosBlock = request.remainingMacrosBlock ?? "";
 
   // ── Cuisine archetype classification ────────────────────────────────────────
-  const cuisineContext = development ? request.cuisineContext : undefined;
+  const cuisineContext = request.cuisineContext;
   const archetypeResult = classifyRestaurantArchetype(restaurantName,
     cuisineContext?.observed || cuisineContext?.explicit ? [cuisineContext.observed || cuisineContext.explicit!] : [],
     cravingContext);
@@ -402,27 +490,25 @@ export async function generateRestaurantMealsAI(request: RestaurantMealRequest):
   const anchorPool = archetypeResult.chainPatterns ?? archetype.anchorItems;
   const chainNote = archetypeResult.chainName
     ? `This is a ${archetypeResult.chainName} location.`
-    : `This restaurant is classified as: ${archetype.label}.`;
+    : `Broad category hint: ${archetype.label}.`;
 
-  const archetypeRealism = development && ["buffet", "unknown", "chinese"].includes(archetype.id) ? archetype.menuRealism : `
-RESTAURANT REALISM RULES (CRITICAL — do NOT violate these):
+  const archetypeRealism = ["buffet", "unknown", "chinese"].includes(archetype.id) ? archetype.menuRealism : `
+RESTAURANT CULINARY INTELLIGENCE & REALISM GUIDANCE:
 ${chainNote}
-${archetype.menuRealism}
+Use your culinary knowledge of "${restaurantName}" (its real-world restaurant identity, dining style, and cuisine) FIRST when recommending dishes.
+Archetype examples are supporting context, never mandatory naming formats. Restaurant identity and the customer's explicit request take precedence over these broad category hints.
+${anchorPool.length > 0 ? `Supporting example items (optional context only — use or adapt ONLY if they genuinely fit "${restaurantName}"; NEVER force grab-and-go or coffee-shop items onto a full-service restaurant): ${anchorPool.join(", ")}.` : ""}
+For each meal, set "menuAnchorItem" to the recognizable dish style or menu concept it is based on.
 
-MENU ANCHOR — Every generated meal MUST be based on a recognizable real-world item from this restaurant type.
-Anchor item pool (choose or adapt from these): ${anchorPool.join(", ")}.
-For each meal, set the "menuAnchorItem" field to the anchor it is based on (e.g., "Grilled Chicken Sandwich", "Burrito Bowl").
-
-GUARDRAIL REALISM RULE — When dietary or health adjustments are needed, PRESERVE the restaurant's menu language.
-WRONG: "Healthy protein bowl" (at a burger restaurant)
-RIGHT: "Grilled Chicken Sandwich, no mayo, lettuce wrap"
-Adjustments go in "howToOrder.modify" and "howToOrder.swap" — NOT in the meal name.`;
+GUARDRAIL REALISM RULE — Preserve natural restaurant menu language.
+Put requested changes in "howToOrder.modify" and "howToOrder.swap" as polite requests to ask restaurant staff — never claim an unconfirmed dish or modification is guaranteed available.`;
   // ────────────────────────────────────────────────────────────────────────────
 
   try {
     // Add timestamp for variety on each request
     const varietyTimestamp = Date.now();
     // Build diet-aware variety hints so suggestions don't contradict the user's diet
+    // or override an explicit food/protein request (e.g., cravingContext = "chicken").
     const primaryDiet = getPrimaryDiet(userDietaryRestrictions);
     const proteinVarietyHint = primaryDiet === "vegan"
       ? "Focus on different plant-based protein sources (tofu, tempeh, lentils, chickpeas, black beans)"
@@ -433,11 +519,10 @@ Adjustments go in "howToOrder.modify" and "howToOrder.swap" — NOT in the meal 
           : "Focus on different protein sources (chicken, fish, beef, turkey, plant-based)";
 
     const varietyInstructions = [
-      proteinVarietyHint,
+      ...(cravingContext ? [] : [proteinVarietyHint]),
       "Vary the cooking methods (grilled, baked, steamed, roasted)",
-      "Include different meal types (salads, bowls, wraps, plates)",
-      "Mix appetizers and entrees",
-      "Consider seasonal ingredients and specialties"
+      "Include different meal formats appropriate to this restaurant",
+      "Consider seasonal ingredients and house specialties"
     ];
     const randomVarietyHint = varietyInstructions[Math.floor(Math.random() * varietyInstructions.length)];
 
@@ -496,7 +581,7 @@ ${medicalWaiterBlock}${allergyContext}${dietaryContext}${avoidContext}${cravingI
 ${archetypeRealism}
 
 TONE AND LANGUAGE RULES:
-- For the "reason" field: use system-based language focused on energy balance, satiety, and macro alignment — explain how the meal supports the user's goals. Avoid generic textbook phrases like "good source of calcium", "rich in vitamins", "provides essential nutrients", or "provides carbohydrates for energy." Instead say things like "supports steady energy", "balances protein and carbs for consistency", or "keeps you full without a spike."
+- For the "reason" field: keep it concise and clear — focus on energy balance, satiety, and macro alignment. Avoid generic textbook phrases like "good source of calcium", "rich in vitamins", "provides essential nutrients", or unsupported medical claims like "prevents blood sugar spikes." Instead say things like "supports steady energy", "balances lean protein and fiber", or "keeps you satisfied."
 - Ensure all recommendations feel natural for the user's diet. Do not default to stricter diet behaviors than required by the diet mode specified above.
 
 IMPORTANT: Generate 3 UNIQUE and DIFFERENT meal recommendations. Each time this request is made, create completely different meals from previous suggestions. ${randomVarietyHint}
@@ -633,7 +718,21 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
       aiMeals = aiMeals.filter((meal: unknown) => {
         if (!estimate.safeParse(meal).success) return false;
         const carbs = resolveAICarbsStrict(meal as any);
-        return typeof carbs === "number" && Number.isFinite(carbs) && carbs >= 0;
+        if (typeof carbs !== "number" || !Number.isFinite(carbs) || carbs < 0) return false;
+        // Internal macro-to-calorie sanity check (4/4/9 Atwater) with generous
+        // restaurant tolerance so wildly contradictory estimates are rejected
+        // without triggering extra AI calls.
+        const m = meal as { calories: number; protein: number; fat: number };
+        const atwater = m.protein * 4 + carbs * 4 + m.fat * 9;
+        if (atwater > 0) {
+          const diff = Math.abs(m.calories - atwater);
+          const ratio = diff / Math.max(m.calories, atwater);
+          if (diff > 180 && ratio > 0.45) {
+            console.warn(`[Restaurant/Nutrition] Rejected inconsistent macro/calorie estimate for "${(meal as any).name}" (cal=${m.calories}, atwater=${Math.round(atwater)})`);
+            return false;
+          }
+        }
+        return true;
       });
       if (!aiMeals.length) return unavailable();
     }
@@ -658,7 +757,7 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
       return {
         id: mealId,
         name: meal.name || `${cuisine} Specialty ${index + 1}`,
-        ...(development ? { cuisine: meal.cuisine } : {}),
+        cuisine: meal.cuisine,
         description: meal.description || getRestaurantGuideMessage(resolveRequestLanguagePreference(request.user?.preferredLanguage), "suggestionDescription"),
         calories: meal.calories,
         protein: meal.protein,
@@ -823,22 +922,17 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
     // ─────────────────────────────────────────────────────────────────────────
 
     // Run after every clinical and dietary gate.
-    // Restaurant composition is often incomplete: disclose uncertainty rather
-    // than incorrectly calling an item compliant.
+    // Restaurant composition is often incomplete: block prohibited items while
+    // keeping customer-facing copy free of internal processing-classification jargon.
     const wholeFoodSafeMeals = enforcedMeals.filter((meal) => {
+      const { orderingText } = extractActionableOrderingSafetyText(meal);
       const decision = evaluateWholeFoodCandidate(
-        { name: meal.name, description: meal.description, ingredients: meal.ingredients, instructions: meal.modifications },
+        { name: meal.name, description: meal.description, ingredients: meal.ingredients, instructions: orderingText },
         { purposes: wholeFoodPurposes, recommendationSurface: "restaurant_ai_fallback" },
       );
       if (decision.shouldBlock) {
         console.warn(`🚫 [Restaurant/WFS] Removed "${meal.name}" — ${decision.reason}`);
         return false;
-      }
-      if (decision.classification === "uncertain") {
-        const processingWarning = resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(request.user?.preferredLanguage), { key: "restaurant.processingUncertain.ai" }, "Processing classification is uncertain because restaurant ingredients and preparation were not verified.");
-      if (!meal.reason.includes(processingWarning)) {
-        meal.reason = `${meal.reason} ${processingWarning}`;
-      }
       }
       return true;
     });
@@ -850,20 +944,30 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
     enforcedMeals.push(...wholeFoodSafeMeals);
     {
       // Final boundary after every transform/repair. The structured envelope owns
-      // diet, avoidances, clinical and provider restrictions; no prompt-only pass.
+      // diet, avoidances, allergies, clinical and provider restrictions across ALL
+      // actionable food fields (name, description, ingredients, sauces/oils,
+      // actionable modifications, structured howToOrder, and buffet/serving items)
+      // without treating omission directives ("no peanuts") as consumption.
       const safe = enforcedMeals.filter(meal => {
         if (!restaurantMealHonorsCuisine(meal, cuisineContext)) return false;
         meal.serving = currentRestaurantServing(meal.serving, meal) ?? bindRestaurantServing(undefined, meal);
         meal.buffetItems = meal.serving?.buffetItems;
         meal.portionGuidance = meal.serving?.portionGuidance;
-        const scanDescription = `${meal.description} ${servingSafetyText(meal.serving)}`;
+        const { orderingText, orderingItems } = extractActionableOrderingSafetyText(meal);
+        const scanDescription = [meal.description, stripOmissionPhrases(servingSafetyText(meal.serving)), orderingText]
+          .filter(Boolean)
+          .join(" ");
         // Structured-ingredient validators intentionally prefer ingredient
-        // evidence over prose. Include the new components in that evidence,
-        // without changing image cache identity or the stored ingredient list.
-        const scanIngredients = [...meal.ingredients,
-          ...(meal.serving?.buffetItems.map(item => `${item.food} ${item.portion} ${item.note || ""}`) ?? [])];
+        // evidence over prose. Include serving components and actionable
+        // ordering/swap items in that evidence without mutating the displayed
+        // ingredient list or image cache identity.
+        const scanIngredients = [
+          ...meal.ingredients,
+          ...(meal.serving?.buffetItems.map(item => `${item.food} ${item.portion} ${stripOmissionPhrases(item.note || "")}`.trim()) ?? []),
+          ...orderingItems,
+        ];
         if (evaluateWholeFoodCandidate(
-          { ...meal, description: scanDescription, ingredients: scanIngredients, preparationEvidence: "unknown" },
+          { ...meal, description: scanDescription, ingredients: scanIngredients, instructions: orderingText, preparationEvidence: "unknown" },
           { purposes: wholeFoodPurposes, recommendationSurface: "restaurant_ai_fallback" },
         ).shouldBlock) return false;
         const text = `${meal.name} ${scanDescription} ${meal.ingredients.join(" ")}`.toLowerCase();
@@ -871,7 +975,7 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
         if (violatesDietaryConstraints(text, userDietaryRestrictions).violates) return false;
         if (protocolEnvelope && !scanGeneratedOutput({
           name: meal.name, description: scanDescription, ingredients: scanIngredients,
-          instructions: meal.modifications, preparationEvidence: "unknown",
+          instructions: orderingText, preparationEvidence: "unknown",
         }, protocolEnvelope, { generatorName: "restaurant_meals" }).passed) return false;
         return !protocolEnvelope?.hasDiabetes || validateDiabeticMeal({
           name: meal.name, description: scanDescription, ingredients: scanIngredients,

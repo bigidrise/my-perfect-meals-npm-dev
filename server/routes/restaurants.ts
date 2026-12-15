@@ -240,7 +240,7 @@ router.post("/guide", async (req, res) => {
     let restaurantInfo: { name: string; address: string; rating?: number; photoUrl?: string;
       cuisineRequestContext?: { owner: string; saved: string | null; explicit: string | null };
       cuisineNote?: string | null; compositionNote?: string };
-    const cuisineFidelity = process.env.NODE_ENV === "development";
+    const cuisineFidelity = true;
     let cuisineContext: RestaurantCuisineContext | undefined;
     let detectedCuisine = selectedVenue?.cuisine || (cuisineFidelity ? "Unknown" : cuisine || "American");
 
@@ -628,8 +628,6 @@ router.post("/guide", async (req, res) => {
     } else if (claimedGovernanceToken) {
       releaseClaimedGovernanceToken();
     }
-    if (cuisineFidelity) restaurantInfo.compositionNote =
-      resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.menuCompositionUnverified" }, "Menu items were found. Complete ingredients, preparation and clinical nutrient compliance were not verified.");
     if (cuisineContext?.explicit && finalRecommendations.length === 0) {
       releaseClaimedGovernanceToken();
       return res.status(422).json({

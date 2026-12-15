@@ -167,7 +167,7 @@ describe("Restaurant allergy, Alpha-gal, pregnancy, and clinical suitability", (
 
     expect(meals).toHaveLength(1);
     expect(meals[0].medicalWaiterScript).toContain("Confirma con el personal del restaurante");
-    expect(meals[0].medicalWaiterScript).toContain("shellfish, peanuts");
+    expect(meals[0].medicalWaiterScript).toContain("mariscos, cacahuates (maní)");
   });
 
   test("Alpha-gal excludes mammalian beef dishes while allowing poultry with mammalian cross-contact guidance", async () => {

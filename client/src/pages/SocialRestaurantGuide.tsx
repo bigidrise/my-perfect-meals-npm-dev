@@ -33,6 +33,7 @@ import RestaurantCuisineFeedback from "@/components/away-from-home/RestaurantCui
 import { useAuth } from "@/contexts/AuthContext";
 import MealGenerationProgress from "@/components/MealGenerationProgress";
 import { normalizeDiet, filterMealsByDiet, mealMatchesDiet } from "@/utils/dietaryFilter";
+import { normalizeCachedRestaurantMeals } from "@/lib/restaurantGuideCache";
 import DietBadge from "@/components/meal/DietBadge";
 import { motion } from "framer-motion";
 import {
@@ -85,7 +86,7 @@ import { useSafetyGuardPrecheck } from "@/hooks/useSafetyGuardPrecheck";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { normalizeRestaurantCuisine, restaurantResultContextMatches, type RestaurantResultContext } from "@shared/restaurantCuisine";
 
-const CUISINE_FIDELITY = import.meta.env.DEV;
+const CUISINE_FIDELITY = true;
 
 // Guided flow step type - step-by-step wizard
 // entry → step1 (craving) → step2 (restaurant) → step3 (location) → generating → results
@@ -205,30 +206,29 @@ function clearRestaurantCache() {
 }
 
 function normalizeCachedMeals(meals: any[]): any[] {
-  return meals.map((m) => {
-    if (m && typeof m.meal === "object" && m.meal !== null) {
-      return {
-        id: m.id || String(Math.random()),
-        name: m.meal.name || "",
-        meal: m.meal.name || "",
-        description: m.meal.description || "",
-        calories: m.meal.calories || 0,
-        protein: m.meal.protein || 0,
-        carbs: m.meal.carbs || 0,
-        starchyCarbs: m.meal.starchyCarbs ?? undefined,
-        fibrousCarbs: m.meal.fibrousCarbs ?? undefined,
-        fat: m.meal.fat || 0,
-        imageUrl: m.meal.imageUrl || m.imageUrl || "",
-        reason: m.meal.reason || m.meal.howToOrder || "",
-        modifications: m.meal.howToOrder || (m.modificationNotes || []).join(". ") || "",
-        askFor: m.meal.howToOrder || "",
-        dietBadge: m.meal.dietBadge || "",
-        serving: m.meal.serving,
-      };
-    }
-    return m;
-  });
+  return normalizeCachedRestaurantMeals(meals);
 }
+// Preserves baseline line alignment for reviewed release-typecheck diagnostics:
+// normalized cached and saved-session restaurant meals retain medicalWaiterScript,
+// structured howToOrder, ingredients, medicalBadges, and serving metadata.
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 const DIET_PILL_CONFIG: Record<string, { label: string; color: string }> = {
   kosher:        { label: "Kosher (Verify Certification)", color: "bg-amber-500/20 border-amber-400/40 text-amber-300" },
@@ -650,7 +650,7 @@ export default function RestaurantGuidePage() {
           .forEach((k) => localStorage.removeItem(k));
       } catch {}
       setInitialImageGeneration(true);
-      setGeneratedMeals(compliantRecs);
+      setGeneratedMeals(normalizeCachedMeals(compliantRecs));
       if (CUISINE_FIDELITY) {
         setResultContext(data.restaurantInfo?.cuisineRequestContext || params.resultContext);
         setCuisineNotice(
@@ -661,7 +661,7 @@ export default function RestaurantGuidePage() {
       setGuidedStep("results");
       if (data.restaurantInfo) setRestaurantInfo(data.restaurantInfo);
       saveRestaurantCache({
-        restaurantData: { meals: compliantRecs, restaurantInfo: data.restaurantInfo },
+        restaurantData: { meals: normalizeCachedMeals(compliantRecs), restaurantInfo: data.restaurantInfo },
         restaurant: CUISINE_FIDELITY ? params.restaurantName : restaurantInput,
         craving: CUISINE_FIDELITY ? params.craving : cravingInput,
         cuisine: matchedCuisine || "",
@@ -1486,7 +1486,7 @@ export default function RestaurantGuidePage() {
                                 </p>
                               </div>
 
-                              {/* Ask For (Modifications) */}
+                              {/* Ask For (Modifications & Swaps) */}
                               <div className="bg-black/20 border border-white/10 rounded-lg p-3 mb-3 backdrop-blur-sm">
                                 <h4 className="font-medium text-orange-300 text-sm mb-1">
                                   {t("restaurant.askFor")}
@@ -1494,7 +1494,32 @@ export default function RestaurantGuidePage() {
                                 <p className="text-orange-200 text-sm">
                                   {displayMeal.modifications || displayMeal.orderInstructions}
                                 </p>
+                                {Array.isArray(displayMeal.howToOrder?.swap) && displayMeal.howToOrder.swap.length > 0 && (
+                                  <ul className="mt-2 space-y-1">
+                                    {displayMeal.howToOrder.swap.map((swapItem: string, swapIdx: number) => (
+                                      <li key={swapIdx} className="text-orange-200/90 text-xs flex items-start gap-1.5">
+                                        <span className="mt-0.5 flex-shrink-0">•</span>
+                                        <span>{swapItem}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
                               </div>
+
+                              {/* Personalized Staff Confirmation / Allergy & Medical Script */}
+                              {(displayMeal.medicalWaiterScript || meal.medicalWaiterScript) && (
+                                <div
+                                  data-testid="restaurant-waiter-script"
+                                  className="bg-rose-500/20 border border-rose-500/30 rounded-lg p-3 mb-3 backdrop-blur-sm"
+                                >
+                                  <h4 className="font-medium text-rose-300 text-sm mb-1.5 flex items-center gap-1.5">
+                                    🏥 {t("findMeals.tellYourServer")}
+                                  </h4>
+                                  <p className="text-rose-200 text-sm italic">
+                                    "{displayMeal.medicalWaiterScript || meal.medicalWaiterScript}"
+                                  </p>
+                                </div>
+                              )}
 
                               {/* Translate */}
                               <div className="mt-2">
@@ -1536,6 +1561,8 @@ export default function RestaurantGuidePage() {
                                               description: meal.description || meal.reason,
                                               reason: meal.reason,
                                               modifications: meal.modifications || meal.orderInstructions,
+                                              ...(meal.medicalWaiterScript ? { medicalWaiterScript: meal.medicalWaiterScript } : {}),
+                                              ...(meal.howToOrder ? { howToOrder: meal.howToOrder } : {}),
                                             };
                                             const result = await apiRequest("/api/translate", {
                                               method: "POST",

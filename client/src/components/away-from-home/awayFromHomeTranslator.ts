@@ -147,6 +147,7 @@ export function fromLegacyRecommendation(
       starchyCarbGrams: meal.starchyCarbs ?? null,
       fibrousCarbGrams: meal.fibrousCarbs ?? null,
       ingredients: meal.ingredients,
+      serving: (meal as any).serving,
     },
 
     // ── Recommendation intelligence ──────────────────────────────────────────
@@ -154,7 +155,9 @@ export function fromLegacyRecommendation(
       reason,              // why it fits — the full text explanation
       howToOrder,          // structured ordering instructions (askFor / modify / swap)
       medicalWaiterScript: meal.medicalWaiterScript,
+      portionGuidance: (meal as any).portionGuidance ?? (meal as any).serving?.portionGuidance,
     },
+    buffetItems: (meal as any).buffetItems ?? (meal as any).serving?.buffetItems,
 
     // ── Protocol alignment ───────────────────────────────────────────────────
     // medicalBadges from the AI generator (getMedicalBadges) flow directly into
