@@ -145,7 +145,7 @@ async function getAuthorizedAffiliatePortalLink(
       action: "issue_sso_link",
     });
 
-    if (!authz.authorized) {
+    if (authz.authorized === false) {
       if (reportAuthorizationError) {
         throw createScopeError(authz.reason, authz.code, authz.status);
       }
@@ -997,7 +997,7 @@ router.post("/sync-link", requireAuth, async (req, res) => {
       workspace: ctx.workspace,
       action: "sync_link",
     });
-    if (!authz.authorized) {
+    if (authz.authorized === false) {
       return res.status(authz.status).json({ error: authz.reason, code: authz.code });
     }
     const { account } = ctx;
@@ -1584,7 +1584,7 @@ router.post("/organization/setup", requireAuth, async (req, res) => {
     }
 
     const commissionPolicy = resolveOrganizationCommissionPolicy(existingPartner);
-    if (!commissionPolicy.approved) {
+    if (commissionPolicy.approved === false) {
       return res.status(403).json({
         error: commissionPolicy.reason,
         code: "COMMISSION_TERMS_PENDING_APPROVAL",
@@ -1880,7 +1880,7 @@ router.post("/send-invite", requireAuth, requireEmailService, async (req, res) =
       workspace: ctx.workspace,
       action: "send_invite",
     });
-    if (!authz.authorized) {
+    if (authz.authorized === false) {
       return res.status(authz.status).json({ error: authz.reason, code: authz.code });
     }
     const { userId, account } = ctx;

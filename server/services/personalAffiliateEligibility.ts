@@ -347,7 +347,7 @@ export async function checkPersonalAffiliateCommercialEligibility(
       userRow,
       options.stripeClient,
     );
-    if (!live.verified) {
+    if (live.verified === false) {
       subscription = {
         eligible: false,
         code: live.code,
@@ -369,13 +369,13 @@ export async function checkPersonalAffiliateCommercialEligibility(
   const enrollmentEligible = subscription.eligible;
   const activationEligible = enrollmentEligible && academyComplete;
 
-  const code = !enrollmentEligible
+  const code = subscription.eligible === false
     ? subscription.code
     : !academyComplete
       ? "ACADEMY_INCOMPLETE"
       : "ELIGIBLE_FOR_ACTIVATION";
 
-  const reason = !enrollmentEligible
+  const reason = subscription.eligible === false
     ? subscription.reason
     : !academyComplete
       ? "Complete My Perfect Meals Academy Phase 1 (Platform Mastery) and Phase 2 (Marketing & Coaching) before activating your affiliate account."

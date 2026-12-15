@@ -131,7 +131,7 @@ router.get("/qr", requireAuth, async (req, res) => {
     const download = req.query.download === "1";
     const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
 
-    if (!ctx.authorization.authorized) {
+    if (ctx.authorization.authorized === false) {
       return res.status(ctx.authorization.status).json({
         error: ctx.authorization.reason,
         code: ctx.authorization.code,
@@ -196,7 +196,7 @@ router.get("/campaigns", requireAuth, async (req, res) => {
   try {
     const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
 
-    if (!ctx.authorization.authorized) {
+    if (ctx.authorization.authorized === false) {
       return res.status(ctx.authorization.status).json({
         error: ctx.authorization.reason,
         code: ctx.authorization.code,
@@ -266,7 +266,7 @@ router.get("/campaigns/:campaignId/assets/:assetId/download", requireAuth, async
 
     const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
 
-    if (!ctx.authorization.authorized) {
+    if (ctx.authorization.authorized === false) {
       return res.status(ctx.authorization.status).json({
         error: ctx.authorization.reason,
         code: ctx.authorization.code,
