@@ -8,6 +8,13 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { apiRequest } from "@/lib/apiRequest";
 import WelcomeGate from "@/components/WelcomeGate";
 import DemoStudioLauncher from "@/demo-studio/DemoStudioLauncher";
+import DevTestSandboxPanel from "@/components/dev-test/DevTestSandboxPanel";
+import {
+  type DevTestStatusResponse,
+  applyDevSessionTransition,
+  fetchDevTestStatus,
+  returnToFounderAccountApi,
+} from "@/components/dev-test/devTestApi";
 
 interface NavSection {
   title: string;
@@ -468,11 +475,28 @@ function ProDashboardPreview({ onNavigate }: { onNavigate: (path: string) => voi
 
 export default function DevNavigator() {
   const [open, setOpen] = useState(false);
+  const [devTestInitialTab, setDevTestInitialTab] = useState<"runner" | "controls" | "inbox">("runner");
+  const [devTestStatus, setDevTestStatus] = useState<DevTestStatusResponse | null>(null);
+  const [returningToFounder, setReturningToFounder] = useState(false);
+  const [bannerCollapsed, setBannerCollapsed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem("mpm_dev_test_banner_collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [showWelcomePreview, setShowWelcomePreview] = useState(false);
   const [showDemoStudio, setShowDemoStudio] = useState(false);
   const [, setLocation] = useLocation();
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(["Pro Dashboard Preview"]));
+
+  useEffect(() => {
+    if (import.meta.env.MODE !== "development" || import.meta.env.VITE_SHOW_DEV_TOOLS !== "true") return;
+    fetchDevTestStatus()
+      .then((data) => setDevTestStatus(data))
+      .catch(() => {});
+  }, [open]);
 
   useEffect(() => {
     if (import.meta.env.MODE !== "development" || import.meta.env.VITE_SHOW_DEV_TOOLS !== "true") return;
@@ -520,17 +544,106 @@ export default function DevNavigator() {
 
   if (showDemoStudio) return <DemoStudioLauncher onClose={() => setShowDemoStudio(false)} />;
 
+  const handleQuickReturnToFounder = async () => {
+    setReturningToFounder(true);
+    try {
+      const res = await returnToFounderAccountApi();
+      applyDevSessionTransition({
+        authToken: res.authToken,
+        landingRoute: res.landingRoute || "/dashboard",
+      });
+    } catch {
+      setReturningToFounder(false);
+    }
+  };
+
   if (!open) {
     const trigger = (
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setDevTestInitialTab("runner");
+          setOpen(true);
+        }}
         className={`${headerSlot ? "relative shrink-0" : "fixed top-2 left-1/2 -translate-x-1/2 z-[9999]"} w-9 h-9 rounded-full bg-amber-600 text-white flex items-center justify-center shadow-lg active:scale-[0.95]`}
         aria-label="Dev Navigator"
       >
         <Wrench className="w-4 h-4" />
       </button>
     );
-    return headerSlot ? createPortal(trigger, headerSlot) : trigger;
+    const hasActiveTestSession = Boolean(
+      devTestStatus?.isActingAsDisposableUser || devTestStatus?.activeJourney,
+    );
+    const toggleBannerCollapsed = (next: boolean) => {
+      setBannerCollapsed(next);
+      try {
+        sessionStorage.setItem("mpm_dev_test_banner_collapsed", next ? "1" : "0");
+      } catch {}
+    };
+    const activeBanner = hasActiveTestSession ? (
+      bannerCollapsed ? (
+        <button
+          type="button"
+          onClick={() => toggleBannerCollapsed(false)}
+          className="fixed top-2 right-3 z-[9998] flex items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/85 px-3 py-1.5 text-[11px] font-semibold text-orange-300 shadow-lg backdrop-blur"
+          title="Expand Dev Test Controls"
+        >
+          DEV TEST ({devTestStatus?.inboxCount ?? 0})
+        </button>
+      ) : (
+        <div className="fixed top-2 right-3 z-[9998] flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/90 px-3 py-1.5 text-xs text-white shadow-2xl backdrop-blur">
+          <span className="max-w-[200px] truncate font-semibold text-orange-300" title={devTestStatus?.currentUser?.email ?? ""}>
+            DEV TEST:{" "}
+            {devTestStatus?.currentUser?.isDisposableTestUser
+              ? devTestStatus.currentUser.email
+              : `Registration #${devTestStatus?.activeJourney?.journeyId ?? ""}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setDevTestInitialTab("inbox");
+              setOpen(true);
+            }}
+            className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
+          >
+            Inbox ({devTestStatus?.inboxCount ?? 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDevTestInitialTab("controls");
+              setOpen(true);
+            }}
+            className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
+          >
+            Controls
+          </button>
+          <button
+            type="button"
+            onClick={handleQuickReturnToFounder}
+            disabled={returningToFounder}
+            className="rounded-full bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+          >
+            {returningToFounder ? "Returning..." : "Return to My Account"}
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleBannerCollapsed(true)}
+            aria-label="Minimize Dev Test bar"
+            title="Minimize"
+            className="rounded-full bg-white/10 px-2 py-1 text-[11px] font-bold text-white/80"
+          >
+            −
+          </button>
+        </div>
+      )
+    ) : null;
+
+    return (
+      <>
+        {headerSlot ? createPortal(trigger, headerSlot) : trigger}
+        {activeBanner}
+      </>
+    );
   }
 
   return (
@@ -550,6 +663,12 @@ export default function DevNavigator() {
       </div>
 
       <div className="p-3 space-y-2 pb-24">
+        <DevTestSandboxPanel
+          onNavigate={navigate}
+          initialTab={devTestInitialTab}
+          onStatusChange={setDevTestStatus}
+        />
+
         <section className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 mb-4">
           <h2 className="font-semibold text-amber-100">Demo Studio</h2>
           <p className="text-xs text-white/60 mt-1 mb-3">

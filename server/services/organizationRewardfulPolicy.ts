@@ -16,6 +16,10 @@ export const STANDARD_AFFILIATE_CAMPAIGN_TERMS = {
   commissionMonths: 24,
 } as const;
 
+/**
+ * Development payment-testing helper — strictly separate from campaign approval.
+ * Never grants automatic founding campaign approval to unclassified organizations.
+ */
 export function foundingOrganizationPolicyEnabled() {
   return process.env.NODE_ENV === "development";
 }
@@ -28,14 +32,16 @@ export function isFounderApprovedFoundingPartner(
 
 /**
  * Founder-approved Founding Business Partners receive the 50% / 48-month
- * campaign in both Development and Production. Unapproved organizations do
- * not automatically receive 50% merely for having a professional role.
+ * campaign in BOTH Development and Production ONLY when explicitly approved
+ * (`partnerTier === "founding_partner"`).
+ *
+ * Unclassified or unapproved organizations never receive automatic founding
+ * campaign approval in Development or Production.
  */
 export function organizationFoundingCampaignApproved(
   partner?: { partnerTier?: string | null } | null,
 ): boolean {
-  if (isFounderApprovedFoundingPartner(partner)) return true;
-  return foundingOrganizationPolicyEnabled() && partner?.partnerTier == null;
+  return isFounderApprovedFoundingPartner(partner);
 }
 
 /** Eligibility rollout is independent of campaign selection and founder pilot activation. */
@@ -43,12 +49,81 @@ export function organizationPaidRewardfulPolicyEnabled() {
   return organizationPaidContinuationEnabled() || foundingOrganizationPolicyEnabled();
 }
 
+export type OrganizationCommissionPolicyResult =
+  | {
+      approved: true;
+      status: "approved_founding";
+      campaignId: string;
+      terms: typeof FOUNDING_ORGANIZATION_CAMPAIGN;
+    }
+  | {
+      approved: false;
+      status: "pending_approval";
+      campaignId: null;
+      terms: null;
+      reason: string;
+    };
+
+/**
+ * Authoritative organization commission policy for new organization Rewardful
+ * activation. Regular professional commission duration & campaign are pending
+ * founder confirmation — never invent a duration, never auto-assign founding
+ * 50%/48m to unapproved orgs, and never silently substitute standard 30%/24m.
+ */
+export function resolveOrganizationCommissionPolicy(
+  partner?: {
+    partnerTier?: string | null;
+    commissionRate?: number | null;
+    commissionMonths?: number | null;
+    referralCampaignName?: string | null;
+  } | null,
+): OrganizationCommissionPolicyResult {
+  if (organizationFoundingCampaignApproved(partner)) {
+    const conflictingTerms =
+      (partner?.commissionRate != null &&
+        partner.commissionRate !== FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate) ||
+      (partner?.commissionMonths != null &&
+        partner.commissionMonths !== FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths) ||
+      (partner?.referralCampaignName != null &&
+        partner.referralCampaignName !== FOUNDING_ORGANIZATION_CAMPAIGN.name);
+
+    if (conflictingTerms) {
+      return {
+        approved: false,
+        status: "pending_approval",
+        campaignId: null,
+        terms: null,
+        reason:
+          "Existing partner commission terms require founder review before activation.",
+      };
+    }
+
+    return {
+      approved: true,
+      status: "approved_founding",
+      campaignId: FOUNDING_ORGANIZATION_CAMPAIGN.id,
+      terms: FOUNDING_ORGANIZATION_CAMPAIGN,
+    };
+  }
+  return {
+    approved: false,
+    status: "pending_approval",
+    campaignId: null,
+    terms: null,
+    reason:
+      "Organization commission terms require explicit founder approval before Rewardful activation.",
+  };
+}
+
+/**
+ * Returns the approved Rewardful campaign ID for an organization, or an empty
+ * string when commission terms are still pending founder approval.
+ */
 export function organizationRewardfulCampaignId(
-  partner?: { partnerTier?: string | null } | null,
-) {
-  return organizationFoundingCampaignApproved(partner)
-    ? FOUNDING_ORGANIZATION_CAMPAIGN.id
-    : process.env.REWARDFUL_CAMPAIGN_ID ?? "";
+  partner?: Parameters<typeof resolveOrganizationCommissionPolicy>[0],
+): string {
+  const policy = resolveOrganizationCommissionPolicy(partner);
+  return policy.approved ? policy.campaignId : "";
 }
 
 export type OrganizationPaymentEvidence = {
@@ -113,26 +188,142 @@ export function assertStandardAffiliateCampaign(campaign: {
   }
 }
 
-// Read-only verification immediately before creation. No Stripe mutations.
+export function validateApprovedRewardfulCampaign(
+  campaign: {
+    id?: string | null;
+    name?: string | null;
+    reward_type?: string | null;
+    commission_percent?: number | null;
+    max_commission_period_months?: number | null;
+  } | null | undefined,
+  expected: {
+    id?: string;
+    name?: string;
+    commissionRate: number;
+    commissionMonths: number;
+  },
+) {
+  if (
+    !campaign ||
+    !campaign.id ||
+    (expected.id && campaign.id !== expected.id) ||
+    (expected.name && campaign.name !== expected.name) ||
+    campaign.reward_type !== "percent" ||
+    campaign.commission_percent !== expected.commissionRate ||
+    campaign.max_commission_period_months !== expected.commissionMonths
+  ) {
+    throw new Error(
+      `The Rewardful campaign does not match the approved ${expected.commissionRate}% / ${expected.commissionMonths}-month terms.`,
+    );
+  }
+}
+
+// Read-only verification of paid subscription evidence.
+// Authorized arrangements must be verified independently.
 export async function verifyOrganizationRewardfulPayment(
   business: OrganizationPaymentEvidence,
   stripeClient?: Pick<Stripe, "subscriptions" | "invoices">,
 ): Promise<boolean> {
-  if (hasAuthorizedOrganizationRewardfulException(business)) return true;
-  if (!hasRecordedOrganizationPaidActivation(business)) return false;
+  if (
+    business.status !== "active" ||
+    business.commercialAccessMode !== "paid" ||
+    !business.stripeCustomerId?.startsWith("cus_") ||
+    !business.stripeSubscriptionId?.startsWith("sub_") ||
+    !business.stripeLastEventCreatedAt
+  ) return false;
+
   const key = process.env.STRIPE_SECRET_KEY;
   if (!stripeClient && !key) return false;
-  const stripe = stripeClient ?? new Stripe(key!, { timeout: 15000, maxNetworkRetries: 0 });
-  const subscription = await stripe.subscriptions.retrieve(business.stripeSubscriptionId!);
-  const customerId = typeof subscription.customer === "string"
-    ? subscription.customer : subscription.customer.id;
-  if (subscription.status !== "active" || customerId !== business.stripeCustomerId
-    || (subscription.trial_end != null && subscription.trial_end * 1000 > Date.now())
-    || !subscription.latest_invoice) return false;
-  if (organizationPaidContinuationEnabled()
-    && (planFromSubscription(subscription)?.planLookupKey !== "clinical_business_monthly"
-      || subscription.items.data[0]?.quantity !== 1)) return false;
-  const invoice = typeof subscription.latest_invoice === "string"
-    ? await stripe.invoices.retrieve(subscription.latest_invoice) : subscription.latest_invoice;
-  return invoice.status === "paid" && invoice.amount_paid > 0;
+
+  const stripe = stripeClient ?? new Stripe(key!, {
+    timeout: 15000,
+    maxNetworkRetries: 0,
+  });
+
+  const subscription = await stripe.subscriptions.retrieve(
+    business.stripeSubscriptionId,
+  );
+
+  const customerId =
+    typeof subscription.customer === "string"
+      ? subscription.customer
+      : subscription.customer?.id;
+
+  if (
+    subscription.id !== business.stripeSubscriptionId ||
+    subscription.status !== "active" ||
+    customerId !== business.stripeCustomerId ||
+    (subscription.trial_end != null &&
+      subscription.trial_end * 1000 > Date.now()) ||
+    !subscription.latest_invoice
+  ) return false;
+
+  const items = subscription.items?.data;
+
+  if (
+    !Array.isArray(items) ||
+    items.length !== 1 ||
+    subscription.items.has_more === true ||
+    planFromSubscription(subscription)?.planLookupKey !==
+      "clinical_business_monthly" ||
+    items[0]?.quantity !== 1
+  ) return false;
+
+  const invoice =
+    typeof subscription.latest_invoice === "string"
+      ? await stripe.invoices.retrieve(subscription.latest_invoice)
+      : subscription.latest_invoice;
+
+  const expectedInvoiceId =
+    typeof subscription.latest_invoice === "string"
+      ? subscription.latest_invoice
+      : subscription.latest_invoice.id;
+
+  if (!invoice?.id || invoice.id !== expectedInvoiceId) {
+    return false;
+  }
+
+  const invoiceCustomerId =
+    typeof invoice.customer === "string"
+      ? invoice.customer
+      : invoice.customer?.id;
+
+  if (invoiceCustomerId !== business.stripeCustomerId) {
+    return false;
+  }
+
+  const modernSubscription =
+    invoice.parent?.type === "subscription_details"
+      ? invoice.parent.subscription_details?.subscription
+      : null;
+
+  const legacySubscription = (
+    invoice as Stripe.Invoice & {
+      subscription?: string | Stripe.Subscription | null;
+    }
+  ).subscription;
+
+  const modernId =
+    typeof modernSubscription === "string"
+      ? modernSubscription
+      : modernSubscription?.id;
+
+  const legacyId =
+    typeof legacySubscription === "string"
+      ? legacySubscription
+      : legacySubscription?.id;
+
+  if (
+    (invoice.parent &&
+      invoice.parent.type !== "subscription_details") ||
+    (modernId && modernId !== subscription.id) ||
+    (legacyId && legacyId !== subscription.id) ||
+    (!modernId && !legacyId)
+  ) return false;
+
+  return (
+    invoice.status === "paid" &&
+    Number.isFinite(invoice.amount_paid) &&
+    invoice.amount_paid > 0
+  );
 }

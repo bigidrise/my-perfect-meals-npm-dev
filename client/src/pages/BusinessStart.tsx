@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { getAuthHeaders } from "@/lib/auth";
+import { buildAuthUrl } from "@/lib/safeReturnTo";
 
 type OrganizationState = {
   exists: boolean;
@@ -130,7 +131,10 @@ export default function BusinessStart() {
           </span>
         </button>
         {!loading && !user && (
-          <button onClick={() => setLocation("/auth?mode=login")} className="text-sm text-white/70 hover:text-white">
+          <button
+            onClick={() => setLocation(buildAuthUrl({ mode: "login", returnTo: "/business/setup" }))}
+            className="text-sm text-white/70 hover:text-white"
+          >
             Sign in
           </button>
         )}

@@ -1,8 +1,12 @@
 import { db } from "../db";
 import { studios, studioBilling, studioMemberships } from "../db/schema/studio";
 import { users } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { logClientActivity } from "./activityLog";
+import {
+  assertProfessionalClientCapacityInTx,
+  ClientCapacityError,
+} from "./professionalClientCapacity";
 
 export interface EnsuredStudio {
   studioId: string;
@@ -87,45 +91,76 @@ export async function ensureStudioMembership(
   workspace: string = "trainer"
 ): Promise<string | null> {
   try {
-    const [existing] = await db
-      .select()
-      .from(studioMemberships)
-      .where(eq(studioMemberships.clientUserId, clientUserId));
+    return await db.transaction(async (tx) => {
+      // Deadlock-free lock order: client lock first, then target capacity lock.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"procare-client:" + clientUserId}))`);
 
-    if (existing) {
-      if (existing.studioId === studioId) {
-        if (existing.workspace !== workspace) {
-          await db
-            .update(studioMemberships)
-            .set({ workspace, updatedAt: new Date() })
-            .where(eq(studioMemberships.clientUserId, clientUserId));
-          console.log(`🔄 [StudioBridge] Updated workspace to "${workspace}" for client ${clientUserId}`);
-        }
-        return existing.id;
+      const [targetStudio] = await tx
+        .select({ id: studios.id, ownerUserId: studios.ownerUserId, type: studios.type })
+        .from(studios)
+        .where(eq(studios.id, studioId))
+        .limit(1);
+
+      const [existing] = await tx
+        .select()
+        .from(studioMemberships)
+        .where(eq(studioMemberships.clientUserId, clientUserId));
+
+      const alreadyActiveInTarget = Boolean(
+        existing &&
+        existing.studioId === studioId &&
+        existing.status === "active" &&
+        !existing.isArchived,
+      );
+
+      if (!alreadyActiveInTarget && targetStudio) {
+        await assertProfessionalClientCapacityInTx({
+          tx,
+          studioId: targetStudio.id,
+          studioType: targetStudio.type,
+          proUserId: targetStudio.ownerUserId,
+          clientUserId,
+        });
       }
 
-      const [updated] = await db
-        .update(studioMemberships)
-        .set({ studioId, workspace, status: "active", updatedAt: new Date() })
-        .where(eq(studioMemberships.clientUserId, clientUserId))
+      if (existing) {
+        if (existing.studioId === studioId) {
+          if (existing.workspace !== workspace || existing.status !== "active" || existing.isArchived) {
+            await tx
+              .update(studioMemberships)
+              .set({ workspace, status: "active", isArchived: false, updatedAt: new Date() })
+              .where(eq(studioMemberships.clientUserId, clientUserId));
+            console.log(`🔄 [StudioBridge] Updated membership workspace="${workspace}" for client ${clientUserId}`);
+          }
+          return existing.id;
+        }
+
+        const [updated] = await tx
+          .update(studioMemberships)
+          .set({ studioId, workspace, status: "active", isArchived: false, updatedAt: new Date() })
+          .where(eq(studioMemberships.clientUserId, clientUserId))
+          .returning();
+        console.log(`🔄 [StudioBridge] Moved client ${clientUserId} from studio ${existing.studioId} to ${studioId} with workspace "${workspace}"`);
+        return updated?.id ?? null;
+      }
+
+      const [membership] = await tx
+        .insert(studioMemberships)
+        .values({
+          studioId,
+          clientUserId,
+          status: "active",
+          workspace,
+          joinedAt: new Date(),
+        })
         .returning();
-      console.log(`🔄 [StudioBridge] Moved client ${clientUserId} from studio ${existing.studioId} to ${studioId} with workspace "${workspace}"`);
-      return updated?.id ?? null;
-    }
 
-    const [membership] = await db
-      .insert(studioMemberships)
-      .values({
-        studioId,
-        clientUserId,
-        status: "active",
-        workspace,
-        joinedAt: new Date(),
-      })
-      .returning();
-
-    return membership.id;
+      return membership.id;
+    });
   } catch (error) {
+    if (error instanceof ClientCapacityError) {
+      throw error;
+    }
     console.error("❌ [StudioBridge] Error ensuring studio membership:", error);
     return null;
   }
@@ -169,6 +204,9 @@ export async function bridgeToStudio(
       membershipId,
     };
   } catch (error) {
+    if (error instanceof ClientCapacityError) {
+      throw error;
+    }
     console.error("❌ [StudioBridge] Error bridging to studio:", error);
     return null;
   }

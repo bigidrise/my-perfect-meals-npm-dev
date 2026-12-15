@@ -124,23 +124,12 @@ router.post("/admin/records", requireAuth, requireAdmin, async (req, res) => {
     const { userId, partnerName, partnerTypes, promoCode, customerDiscount, commissionRate,
       commissionMonths, stripePromotionCodeId, rewardfulAffiliateId, status, notes, acceptedAt } = req.body;
     if (!userId) return res.status(400).json({ error: "userId is required" });
-    const [created] = await db
-      .insert(partnerRecords)
-      .values({
-        userId, partnerName: partnerName ?? null, partnerTypes: partnerTypes ?? [],
-        promoCode: promoCode ?? null, customerDiscount: customerDiscount ?? null,
-        commissionRate: commissionRate ?? null, commissionMonths: commissionMonths ?? null,
-        stripePromotionCodeId: stripePromotionCodeId ?? null, rewardfulAffiliateId: rewardfulAffiliateId ?? null,
-        status: status ?? "pending", notes: notes ?? null,
-        acceptedAt: acceptedAt ? new Date(acceptedAt) : null,
-        promoCodeAssignedAt: promoCode ? new Date() : null,
-      })
-      .onConflictDoUpdate({
-        target: partnerRecords.userId,
-        set: { partnerName: partnerName ?? null, partnerTypes: partnerTypes ?? [], updatedAt: new Date() },
-      })
-      .returning();
-    return res.json({ partner: created });
+
+    return res.status(409).json({
+      error: "Legacy partner record creation requires the authorized partner provisioning workflow.",
+      code: "PARTNER_PROVISIONING_REVIEW_REQUIRED",
+    });
+
   } catch (err) {
     console.error("[PartnerRoutes] POST /admin/records error:", err);
     return res.status(500).json({ error: "Failed to create partner record" });
@@ -152,23 +141,35 @@ router.patch("/admin/records/:userId", requireAuth, requireAdmin, async (req, re
   try {
     const { userId } = req.params;
     const updates: Record<string, unknown> = { updatedAt: new Date() };
-    const timestampFields = ["acceptedAt","rewardfulCreatedAt","promoCodeAssignedAt","orgActivatedAt",
-      "managedPayoutsAt","marketingKitReadyAt","campaignActiveAt"];
-    const VALID_BRANDING_MODES = ["standard", "co-branded", "white-label"];
-    if ("brandingMode" in req.body && !VALID_BRANDING_MODES.includes(req.body.brandingMode)) {
-      return res.status(400).json({ error: "Invalid brandingMode. Must be standard, co-branded, or white-label." });
+    const allowed = ["partnerName", "contactName", "notes", "adminNote"];
+
+    const protectedFields = Object.keys(req.body ?? {})
+      .filter((key) => !allowed.includes(key));
+
+    if (protectedFields.length) {
+      return res.status(409).json({
+        error: "Commercial partner fields require an authorized review workflow.",
+        code: "PARTNER_COMMERCIAL_REVIEW_REQUIRED",
+      });
     }
-    const allowed = ["partnerName","partnerTypes","promoCode","promoCodeSecondary","customerDiscount",
-      "discountDurationMonths","commissionRate","commissionMonths","commissionPendingDays",
-      "minimumPayoutCents","cookieDurationDays","stripePromotionCodeId","rewardfulAffiliateId",
-      "referralCampaignName","managedPayoutsStatus","partnerTier","contactName",
-      "brandingMode","status","notes","adminNote", ...timestampFields];
+
     for (const key of allowed) {
-      if (key in req.body) {
-        updates[key] = timestampFields.includes(key) ? (req.body[key] ? new Date(req.body[key]) : null) : req.body[key];
-      }
+      if (key in req.body) updates[key] = req.body[key];
     }
-    const [updated] = await db.update(partnerRecords).set(updates as any).where(eq(partnerRecords.userId, userId)).returning();
+
+    const matches = await db.select({ id: partnerRecords.id })
+      .from(partnerRecords)
+      .where(eq(partnerRecords.userId, userId))
+      .limit(2);
+
+    if (matches.length !== 1) {
+      return res.status(409).json({
+        error: "An exact partner record must be identified before updating.",
+        code: "PARTNER_SCOPE_REVIEW_REQUIRED",
+      });
+    }
+
+    const [updated] = await db.update(partnerRecords).set(updates as any).where(eq(partnerRecords.id, matches[0].id)).returning();
     if (!updated) return res.status(404).json({ error: "Partner record not found" });
     return res.json({ partner: updated });
   } catch (err) {
@@ -236,14 +237,6 @@ router.post("/admin/create", requireAuth, requireAdmin, async (req, res) => {
     const existing = await getRecord(userId);
     if (existing) return res.status(409).json({ error: "A partner record already exists for this user" });
 
-    // Check if user already has Rewardful activated — auto-stamp rewardfulCreatedAt if so
-    const [existingAffiliate] = await db
-      .select({ rewardfulAffiliateId: userAffiliateAccounts.rewardfulAffiliateId, activatedAt: userAffiliateAccounts.activatedAt })
-      .from(userAffiliateAccounts)
-      .where(eq(userAffiliateAccounts.userId, userId))
-      .limit(1);
-    const alreadyOnRewardful = !!existingAffiliate?.rewardfulAffiliateId;
-
     const result = await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(partnerRecords)
@@ -254,12 +247,10 @@ router.post("/admin/create", requireAuth, requireAdmin, async (req, res) => {
           commissionRate: commissionRate ?? null,
           commissionMonths: commissionMonths ?? null,
           customerDiscount: customerDiscount ?? null,
-          status: "active",
+          status: "pending",
           notes: notes ?? null,
-          // Creating the record is the admin's formal acceptance decision
-          acceptedAt: new Date(),
-          // Auto-stamp Rewardful connection if user is already activated
-          ...(alreadyOnRewardful ? { rewardfulCreatedAt: existingAffiliate.activatedAt ?? new Date() } : {}),
+          acceptedAt: null,
+
         })
         .returning();
 
@@ -267,7 +258,7 @@ router.post("/admin/create", requireAuth, requireAdmin, async (req, res) => {
         userId,
         actorId: actor,
         action: "partner_created",
-        details: { partnerName, partnerTypes, commissionRate, commissionMonths, customerDiscount, autoStampedRewardful: alreadyOnRewardful },
+        details: { partnerName, partnerTypes, commissionRate, commissionMonths, customerDiscount },
       });
 
       return created;
@@ -350,31 +341,21 @@ async function lifecycleAction(
 }
 
 // ─── Admin: POST /api/partner/admin/users/:userId/approve ────────────────────
-router.post("/admin/users/:userId/approve", requireAuth, requireAdmin, (req, res) =>
-  lifecycleAction(req as AuthenticatedRequest, res, {
-    action: "agreement_accepted",
-    logLabel: "Agreement Accepted",
-    requireNull: "acceptedAt",
-    setFields: () => ({ acceptedAt: new Date() }),
-  })
-);
+router.post("/admin/users/:userId/approve", requireAuth, requireAdmin, (_req, res) => {
+  return res.status(409).json({
+    error: "Partner agreement acceptance must be recorded through the authorized agreement workflow.",
+    code: "AFFILIATE_AGREEMENT_EVIDENCE_REQUIRED",
+  });
+});
 
-// ─── Admin: POST /api/partner/admin/users/:userId/connect-rewardful ──────────
-router.post("/admin/users/:userId/connect-rewardful", requireAuth, requireAdmin, (req, res) =>
-  lifecycleAction(req as AuthenticatedRequest, res, {
-    action: "rewardful_connected",
-    logLabel: "Rewardful Connected",
-    requireNull: "rewardfulCreatedAt",
-    validate: (body) => (body.rewardfulAffiliateId ? null : "rewardfulAffiliateId is required"),
-    setFields: (body) => ({
-      rewardfulAffiliateId: body.rewardfulAffiliateId as string,
-      rewardfulCreatedAt: body.rewardfulCreatedAt ? new Date(body.rewardfulCreatedAt as string) : new Date(),
-    }),
-    logDetails: (body) => ({ rewardfulAffiliateId: body.rewardfulAffiliateId }),
-  })
-);
+// Legacy manual connection cannot establish external ownership.
+router.post("/admin/users/:userId/connect-rewardful", requireAuth, requireAdmin, (_req, res) => {
+  return res.status(409).json({
+    error: "Rewardful connection requires verified account recovery.",
+    code: "REWARDFUL_RECOVERY_EVIDENCE_REQUIRED",
+  });
+});
 
-// ─── Admin: POST /api/partner/admin/users/:userId/assign-promo ───────────────
 router.post("/admin/users/:userId/assign-promo", requireAuth, requireAdmin, (req, res) =>
   lifecycleAction(req as AuthenticatedRequest, res, {
     action: "promo_assigned",

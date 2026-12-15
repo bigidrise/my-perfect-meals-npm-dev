@@ -31,7 +31,10 @@ jest.mock("../services/humanFoodContext/buildHumanFoodPromptBlock", () => ({ bui
 jest.mock("../services/restaurantGlucoseAdvisory", () => ({
   applyRestaurantGlucoseProduceAdvisory: jest.fn((meals: unknown[]) => meals),
 }));
-jest.mock("../services/foodCompositionEvidence", () => ({ requiresVerifiedIngredientEvidence: jest.fn(() => false) }));
+jest.mock("../services/foodCompositionEvidence", () => ({
+  requiresVerifiedIngredientEvidence: jest.fn(() => false),
+  buildRestaurantVerificationNotice: jest.fn(() => null),
+}));
 jest.mock("../services/safetyPinService", () => ({
   claimAdvisoryOverrideToken: jest.fn(), commitAdvisoryOverrideToken: jest.fn(), rollbackAdvisoryOverrideToken: jest.fn(),
 }));
@@ -164,6 +167,28 @@ test("zero verified nearby options is distinct from an authentication failure", 
     message: expect.stringContaining(runtimeMode === "development"
       ? "No verified nearby restaurants" : "No restaurants found"),
   });
+});
+
+test("explicit cuisineOverride supersedes saved profile cuisine for that search only", async () => {
+  (db.select as jest.Mock).mockReturnValue({
+    from: () => ({
+      where: () => ({
+        limit: async () => [{ ...actor, cuisinePreference: "indian" }],
+      }),
+    }),
+  });
+  const response = await request(app)
+    .post("/api/meal-finder")
+    .send({ mealQuery: "halibut", zipCode: "76017", cuisineOverride: "japanese" });
+  expect(response.status).toBe(200);
+  expect(findMealsNearby).toHaveBeenCalledWith(
+    expect.objectContaining({
+      cuisinePreference: "japanese",
+      user: expect.objectContaining({ cuisinePreference: "japanese" }),
+      protocolEnvelope: expect.objectContaining({ cuisinePreference: "japanese" }),
+      protocolBlock: expect.stringContaining('explicitly selected "japanese" cuisine'),
+    }),
+  );
 });
 
 test("Production rejects anonymous requests before personalized discovery", async () => {

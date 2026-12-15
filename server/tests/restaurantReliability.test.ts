@@ -58,14 +58,32 @@ test.each([
   reply([{ ...meal, ...change }]);
   expect(await generate()).toEqual([]);
 });
-test.each(["allergy", "alpha-gal", "pregnancy"])("ingredient-sensitive %s blocks unknown recipes before AI", async kind => {
-  const envelope = memberEnvelope();
-  if (kind === "allergy") envelope.allergies = ["peanuts"];
-  if (kind === "alpha-gal") envelope.alphaGalContext = { active: true } as any;
-  if (kind === "pregnancy") envelope.pregnancySupportContext = { active: true, stage: "trimester-2" } as any;
-  expect(await generate({ protocolEnvelope: envelope })).toEqual([]);
-  expect(mockCreate).not.toHaveBeenCalled();
-});
+test.each(["allergy", "alpha-gal", "pregnancy"])(
+  "ingredient-sensitive %s excludes incompatible dishes individually and attaches staff confirmation guidance",
+  async kind => {
+    const envelope = memberEnvelope();
+    let incompatible = { ...meal };
+    if (kind === "allergy") {
+      envelope.allergies = ["peanuts"];
+      incompatible = { ...meal, name: "Peanut Noodle Stir-Fry", ingredients: ["chicken", "peanut sauce", "peanuts"] };
+    }
+    if (kind === "alpha-gal") {
+      envelope.alphaGalContext = { active: true } as any;
+      incompatible = { ...meal, name: "Grilled Beef Sirloin", ingredients: ["beef", "garlic"] };
+    }
+    if (kind === "pregnancy") {
+      envelope.pregnancySupport = true;
+      envelope.pregnancySupportContext = { active: true, stage: "trimester-2" } as any;
+      incompatible = { ...meal, name: "Raw Tuna Sashimi Plate", ingredients: ["raw tuna", "soy sauce"] };
+    }
+    reply([meal, incompatible]);
+    const results = await generate({ protocolEnvelope: envelope });
+    expect(results).toHaveLength(1);
+    expect(results[0].name).toBe(meal.name);
+    expect(results[0].medicalWaiterScript).toMatch(/Confirm with restaurant staff/i);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  }
+);
 test("a physician-controlled canonical dietary restriction cannot be overridden by model output", async () => {
   const envelope = memberEnvelope();
   envelope.dietaryIdentity = ["vegan"];

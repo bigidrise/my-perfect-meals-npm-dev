@@ -8,12 +8,24 @@ import { logClientActivity } from "./activityLog";
 import { checkLegalAcceptance } from "./legalCheck";
 import { ensureStudioForTrainer } from "./studioBridge";
 import { retireOncologyPhysicianAuthority } from "../../shared/oncologyOwnership";
+import {
+  assertProfessionalClientCapacityInTx,
+  ClientCapacityError,
+} from "./professionalClientCapacity";
 
 export class ActivationError extends Error {
   code: string;
-  constructor(code: string, message: string) {
+  messageEs?: string;
+  details?: Record<string, unknown>;
+  constructor(
+    code: string,
+    message: string,
+    extra?: { messageEs?: string; details?: Record<string, unknown> },
+  ) {
     super(message);
     this.code = code;
+    this.messageEs = extra?.messageEs;
+    this.details = extra?.details;
     this.name = "ActivationError";
   }
 }
@@ -138,6 +150,42 @@ export async function activateProCareClient(
     let membership;
     let alreadyActive = false;
     let restored = false;
+
+    const isAlreadyActiveInTargetStudio = Boolean(
+      sameStudioMembership &&
+      sameStudioMembership.status === "active" &&
+      !sameStudioMembership.isArchived,
+    );
+
+    // Every capacity-consuming transition (brand-new activation, restoring an archived
+    // client, or transferring a client into a different Studio) must atomically verify
+    // purchased professional client capacity under `procare-client` → `procare-capacity`
+    // lock ordering. Repeated activation of an already-active client stays idempotent.
+    if (!isAlreadyActiveInTargetStudio) {
+      try {
+        await assertProfessionalClientCapacityInTx({
+          tx,
+          studioId: studio.id,
+          studioType: studio.type,
+          proUserId,
+          clientUserId,
+          attribution,
+        });
+      } catch (capErr) {
+        if (capErr instanceof ClientCapacityError) {
+          throw new ActivationError(capErr.code, capErr.message, {
+            messageEs: capErr.messageEs,
+            details: {
+              activeCount: capErr.activeCount,
+              capacity: capErr.capacity,
+              scopeType: capErr.scopeType,
+              planLookupKey: capErr.planLookupKey,
+            },
+          });
+        }
+        throw capErr;
+      }
+    }
 
     if (sameStudioMembership) {
       if (

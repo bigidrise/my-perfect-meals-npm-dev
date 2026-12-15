@@ -46,7 +46,8 @@ export default function OrganizationPaidContinuation({ businessId }: { businessI
   return <section className="space-y-4 rounded-xl border border-orange-500/30 p-4 text-left">
     {!quote ? <button disabled={busy} onClick={review} className="w-full rounded-xl bg-orange-600 p-3 disabled:opacity-50">{busy ? "Verifying price…" : "Review Organization Subscription"}</button> : <>
       <h3 className="font-bold">Organization subscription: {price} every {quote.intervalCount} {quote.interval}{quote.intervalCount === 1 ? "" : "s"}</h3>
-      <p className="text-sm text-white/80">Covers this Organization's business tools. It is not a personal Clinical subscription or a professional Studio subscription, and does not extend anyone's individual trial.</p>
+      <p className="text-sm text-white/85">Covers the entire My Perfect Meals platform for you as the Organization owner — including full Clinical app access, ProCare Studio, Organization management, client and team invitations, and your 50/50 Founding Partner Referral Program once active. No separate personal or Studio subscription is needed.</p>
+      <p className="text-xs text-white/70">Invited coaches and team members receive a one-time 30-day introductory period and choose their own ProCare tier if they need ongoing Studio client capacity.</p>
       <p className="text-sm text-white/80">Recurring billing begins when you authorize payment in Stripe Checkout after your complimentary pilot. It renews until canceled. Cancel renewal through the existing Organization billing controls; paid-through access is retained. No automatic conversion was authorized by joining the pilot.</p>
       <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
         I accept this price, billing interval, and recurring Organization billing terms.</label>

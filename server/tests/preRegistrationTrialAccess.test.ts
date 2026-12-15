@@ -20,10 +20,11 @@ describe("pre-registration trial classification", () => {
       durationDays: 30,
     });
 
-    expect(trial.trialStartedAt).toEqual(NOW);
-    expect(trial.trialEndsAt).toEqual(new Date(NOW.getTime() + 30 * DAY_MS));
-    expect(trial.trialSource).toBe("client_access");
-    expect(trial.trialAccessType).toBe("client");
+    expect(trial).not.toBeNull();
+    expect(trial!.trialStartedAt).toEqual(NOW);
+    expect(trial!.trialEndsAt).toEqual(new Date(NOW.getTime() + 30 * DAY_MS));
+    expect(trial!.trialSource).toBe("client_access");
+    expect(trial!.trialAccessType).toBe("client");
   });
 
   it("activates a pilot invitation for 30 days at account creation", () => {
@@ -32,16 +33,15 @@ describe("pre-registration trial classification", () => {
       durationDays: 30,
     });
 
-    expect(trial.trialEndsAt).toEqual(new Date(NOW.getTime() + 30 * DAY_MS));
-    expect(trial.trialSource).toBe("pilot_program");
-    expect(trial.trialAccessType).toBe("pilot");
+    expect(trial).not.toBeNull();
+    expect(trial!.trialEndsAt).toEqual(new Date(NOW.getTime() + 30 * DAY_MS));
+    expect(trial!.trialSource).toBe("pilot_program");
+    expect(trial!.trialAccessType).toBe("pilot");
   });
 
-  it("preserves the ordinary seven-day signup trial without an invitation", () => {
+  it("returns null (Free membership, no automatic 7-day trial) for ordinary signup without an invitation", () => {
     const trial = resolveSignupTrial(NOW, null);
-    expect(trial.trialEndsAt).toEqual(new Date(NOW.getTime() + 7 * DAY_MS));
-    expect(trial.trialSource).toBe("standard_signup");
-    expect(trial.trialAccessType).toBeNull();
+    expect(trial).toBeNull();
   });
 });
 
@@ -70,5 +70,16 @@ describe("pre-registration persistence contract", () => {
     expect(signupSource).toContain("db.transaction");
     expect(signupSource).toContain("activatedUserId: createdUser.id");
     expect(signupSource).toContain("Pre-registration access was already activated");
+  });
+
+  it("does not stamp an automatic 7-day standard_signup trial during onboarding completion", () => {
+    const routesSource = fs.readFileSync(
+      path.resolve(__dirname, "../routes.ts"),
+      "utf8",
+    );
+    const onboardingIdx = routesSource.indexOf("/api/user/complete-onboarding");
+    expect(onboardingIdx).toBeGreaterThan(-1);
+    const onboardingBlock = routesSource.slice(onboardingIdx, onboardingIdx + 4500);
+    expect(onboardingBlock).not.toContain("standard_signup");
   });
 });

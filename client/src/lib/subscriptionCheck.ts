@@ -5,12 +5,13 @@ interface UserForSubscriptionCheck {
   accessTier?: string;
   isTester?: boolean;
   isFounder?: boolean;
+  isSandbox?: boolean;
   [key: string]: any;
 }
 
 export function hasActivePaidSubscription(user: UserForSubscriptionCheck | null | undefined): boolean {
   if (!user) return false;
-  if (user.isFounder) return true;
+  if (user.isFounder || user.isSandbox) return true;
   if (user.accessTier === "PAID_FULL") return true;
   if (user.planLookupKey && getTierForLookupKey(user.planLookupKey) !== "free") return true;
   return false;
@@ -26,7 +27,7 @@ export function isEssentialOrAbove(user: UserForSubscriptionCheck | null | undef
 
 export function isProOrAbove(user: UserForSubscriptionCheck | null | undefined): boolean {
   if (!user) return false;
-  if (user.isFounder) return true;
+  if (user.isFounder || user.isSandbox) return true;
   if (!hasActivePaidSubscription(user)) return false;
   const tier = getTierForLookupKey(user.planLookupKey);
   if (tier === "free" && user.accessTier === "PAID_FULL") return true;
@@ -42,7 +43,7 @@ export function canAccessAskChef(
 
 export function isClinicalOrAbove(user: UserForSubscriptionCheck | null | undefined): boolean {
   if (!user) return false;
-  if (user.isFounder) return true;
+  if (user.isFounder || user.isSandbox) return true;
   if (!hasActivePaidSubscription(user)) return false;
   const tier = getTierForLookupKey(user.planLookupKey);
   if (tier === "free" && user.accessTier === "PAID_FULL") return true;
@@ -51,11 +52,11 @@ export function isClinicalOrAbove(user: UserForSubscriptionCheck | null | undefi
 
 /**
  * canAccessStrictClinical — Clinical plan only.
- * Founders always pass. Internal accounts (PAID_FULL + no planLookupKey) pass.
+ * Founders and Development sandbox accounts always pass. Internal accounts (PAID_FULL + no planLookupKey) pass.
  */
 function canAccessStrictClinical(user: UserForSubscriptionCheck | null | undefined): boolean {
   if (!user) return false;
-  if (user.isFounder) return true;
+  if (user.isFounder || user.isSandbox) return true;
   if (!hasActivePaidSubscription(user)) return false;
   const tier = getTierForLookupKey(user.planLookupKey);
   if (tier === "free" && user.accessTier === "PAID_FULL") return true;
@@ -82,7 +83,7 @@ export function canAccessTherapeuticNutrition(user: UserForSubscriptionCheck | n
  */
 export function canAccessMealBuilders(user: UserForSubscriptionCheck | null | undefined): boolean {
   if (!user) return false;
-  if (user.isFounder) return true;
+  if (user.isFounder || user.isSandbox) return true;
   if (user.accessTier === "PAID_FULL") {
     const tier = getTierForLookupKey(user.planLookupKey);
     if (tier === "free") return true;

@@ -1048,9 +1048,32 @@ export default function BusinessDashboard() {
           </div>
           <div>
             <h2 className="text-white text-xl font-bold mb-2">{translateHeading("Commercial Access Required")}</h2>
-            <p className="text-white/60 text-sm leading-relaxed">
-              This organization's 30-day Business pilot has ended. Its organization, locations, memberships, and data are preserved.
+            <p className="text-white/75 text-sm leading-relaxed">
+              Your 30-day Business pilot has ended. Activate your flat <span className="font-semibold text-white">$44.99/month</span> Organization subscription to continue — your organization, locations, memberships, and data are all preserved.
             </p>
+          </div>
+          <div className="rounded-xl border border-white/15 bg-black/30 p-4 text-left space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-orange-300">
+              One payment covers the entire platform for you:
+            </p>
+            <ul className="space-y-1.5 text-xs text-white/85">
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-orange-400 mt-0.5 shrink-0" />
+                <span>Full My Perfect Meals Clinical, Pro, and Essential app access for the Organization owner</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-orange-400 mt-0.5 shrink-0" />
+                <span>ProCare Studio included for the Organization owner — no separate personal or Studio plan needed</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-orange-400 mt-0.5 shrink-0" />
+                <span>Organization Dashboard, client invitations, and team invitations</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Check className="w-3.5 h-3.5 text-orange-400 mt-0.5 shrink-0" />
+                <span>50/50 Founding Partner Referral Program unlocked on paid activation</span>
+              </li>
+            </ul>
           </div>
           <OrganizationPaidContinuation businessId={business.id} />
           <button

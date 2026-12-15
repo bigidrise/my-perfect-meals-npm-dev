@@ -1,6 +1,6 @@
 import { Router } from "express";
 import Stripe from "../services/isolatedStripeClient";
-import { db } from "../db";
+import { db, pool } from "../db";
 import { users } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import {
@@ -29,6 +29,10 @@ import {
 } from "../services/verifiedServiceBillingWriter";
 import { isStripeBillingReady } from "../services/stripeBillingReadiness";
 import { requestBillingDuplicateScan } from "../services/billingSafeguards/monitor";
+import {
+  extractInvoiceSubscriptionId,
+  verifyWebhookPersonalPlanChangeOperation,
+} from "../services/billingSafeguards/planChanges";
 import {
   applyStudioStripeSubscription,
   type StudioStripeMutation,
@@ -79,9 +83,11 @@ function eventObjectIdentity(event: Stripe.Event): {
     : object.customer?.id ?? null;
   const subscriptionId = object.object === "subscription"
     ? object.id
-    : typeof object.subscription === "string"
-      ? object.subscription
-      : object.subscription?.id ?? null;
+    : object.object === "invoice"
+      ? extractInvoiceSubscriptionId(object)
+      : typeof object.subscription === "string"
+        ? object.subscription
+        : object.subscription?.id ?? null;
   return {
     customerId,
     subscriptionId,
@@ -493,7 +499,7 @@ router.post("/", async (req, res) => {
       case "invoice.payment_succeeded": {
         const invoice = event.data.object as Stripe.Invoice;
         const customerId = stripeObjectId(invoice.customer as any);
-        const subscriptionId = (invoice as any).subscription as string | null;
+        const subscriptionId = extractInvoiceSubscriptionId(invoice);
 
         if (!customerId || !subscriptionId) {
           console.log(`[webhook] invoice.payment_succeeded — no customerId/subscriptionId, skipping`);
@@ -559,6 +565,21 @@ router.post("/", async (req, res) => {
                   : `ℹ️ [webhook] invoice.payment_succeeded — stale business event ignored for user ${user.id}`,
               );
             } else {
+              if (stripe) {
+                const verification = await verifyWebhookPersonalPlanChangeOperation({
+                  stripe,
+                  pool,
+                  subscription,
+                  customerId,
+                  invoice,
+                });
+                if (!verification.allowed) {
+                  console.warn(
+                    `[webhook] invoice.payment_succeeded — deferred personal plan promotion for ${subscriptionId} (${verification.reason})`,
+                  );
+                  break;
+                }
+              }
               const mutationResult = await updateUserSubscription({
                 userId: user.id,
                 lookupKey: trustedPlan.planLookupKey,
@@ -594,7 +615,7 @@ router.post("/", async (req, res) => {
       case "invoice.payment_failed": {
         const invoice = event.data.object as Stripe.Invoice;
         const customerId = stripeObjectId(invoice.customer as any);
-        const subscriptionId = (invoice as any).subscription as string | null;
+        const subscriptionId = extractInvoiceSubscriptionId(invoice);
         if (!customerId || !subscriptionId) {
           console.warn("[webhook] invoice.payment_failed — missing customer or subscription identity");
           break;
@@ -822,7 +843,25 @@ router.post("/", async (req, res) => {
         processedUserId = user.id;
 
         if (subscription.status === "active" || subscription.status === "trialing") {
-          if (trustedPlan.planLookupKey === "clinical_business_monthly") await verifyOrganizationSubscriptionConsentEvidence({ metadata: subscription.metadata, userId: user.id, priceId: trustedPlan.priceId, subscriptionStatus: subscription.status });
+          if (trustedPlan.planLookupKey === "clinical_business_monthly") {
+            await verifyOrganizationSubscriptionConsentEvidence({ metadata: subscription.metadata, userId: user.id, priceId: trustedPlan.priceId, subscriptionStatus: subscription.status });
+          } else if (stripe) {
+            const verification = await verifyWebhookPersonalPlanChangeOperation({
+              stripe,
+              pool,
+              subscription,
+              customerId,
+            });
+            if (!verification.allowed) {
+              console.warn(
+                `[webhook] ${event.type} — deferred personal plan promotion for ${subscription.id} (${verification.reason})`,
+              );
+              break;
+            }
+          } else if (subscription.pending_update) {
+            console.warn(`[webhook] ${event.type} — ignoring subscription ${subscription.id} with unverified pending_update`);
+            break;
+          }
           const mutationResult = trustedPlan.planLookupKey === "clinical_business_monthly"
             ? await applyBusinessSubscriptionTransition({
                 ownerUserId: user.id,

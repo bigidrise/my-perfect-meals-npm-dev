@@ -8,6 +8,12 @@ import {
 import { deriveOrganizationPartnerLifecycle } from "../services/organizationPartnerRevenueService";
 
 jest.mock("../db", () => ({ db: {} }));
+jest.mock("../services/stripePlanCatalog", () => ({
+  planFromSubscription: (subscription: any) =>
+    subscription.items?.data?.[0]?.price?.id === "price_clinical_business"
+      ? { planLookupKey: "clinical_business_monthly", priceId: "price_clinical_business" }
+      : null,
+}));
 
 const paidBusiness = {
   status: "active" as const,
@@ -37,15 +43,17 @@ describe("Development-only future organization Rewardful policy", () => {
     else process.env.REWARDFUL_CAMPAIGN_ID = priorCampaign;
   });
 
-  test("uses the exact founding campaign ID rather than the legacy shared setting", () => {
+  test("uses the exact founding campaign ID only when explicitly founder-approved", () => {
     process.env.REWARDFUL_CAMPAIGN_ID = "legacy-30-percent";
-    expect(organizationRewardfulCampaignId()).toBe(campaign.id);
+    expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe(campaign.id);
+    expect(organizationRewardfulCampaignId()).toBe("");
     expect(process.env.REWARDFUL_CAMPAIGN_ID).toBe("legacy-30-percent");
   });
-  test("Production retains its existing campaign selection", () => {
+  test("Production requires explicit approval rather than silently substituting legacy campaign", () => {
     process.env.NODE_ENV = "production";
     process.env.REWARDFUL_CAMPAIGN_ID = "legacy-30-percent";
-    expect(organizationRewardfulCampaignId()).toBe("legacy-30-percent");
+    expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe(campaign.id);
+    expect(organizationRewardfulCampaignId()).toBe("");
   });
   test("validates full approved campaign identity and terms", () => {
     expect(() => assertFoundingOrganizationCampaign(campaign)).not.toThrow();
@@ -79,24 +87,40 @@ describe("Development-only future organization Rewardful policy", () => {
       now: new Date("2026-02-01"),
     })).toMatchObject({ setupAvailable: false, reason: "organization_paid_activation_required" });
   });
-  test("recorded paid activation exposes setup", () => {
+  test("verified paid activation exposes setup", () => {
     expect(deriveOrganizationPartnerLifecycle({
-      rewardfulAffiliateId: null, rewardfulState: "not_activated", business: paidBusiness,
-    })).toMatchObject({ setupAvailable: true, reason: "organization_paid_activation" });
+      rewardfulAffiliateId: null,
+      rewardfulState: "not_activated",
+      business: paidBusiness,
+      commercialEligibility: {
+        eligible: true,
+        basis: "verified_paid_organization",
+        code: "ORGANIZATION_COMMERCIALLY_ELIGIBLE",
+        reason: "Verified active paid organization subscription.",
+      },
+    })).toMatchObject({ setupAvailable: true, reason: "verified_paid_organization" });
   });
   test("existing linked identities are unchanged even without paid evidence", () => {
     expect(deriveOrganizationPartnerLifecycle({
       rewardfulAffiliateId: "existing-affiliate", rewardfulState: "active", business: null,
-    })).toMatchObject({ state: "active", setupAvailable: true, reason: "rewardful_active" });
+    })).toMatchObject({ state: "active", setupAvailable: false, reason: "rewardful_active" });
   });
 
   function client(changedSubscription = {}, changedInvoice = {}) {
     return {
       subscriptions: { retrieve: jest.fn().mockResolvedValue({
+        id: "sub_organization",
         status: "active", customer: "cus_organization", trial_end: null,
+        items: {
+          has_more: false,
+          data: [{ quantity: 1, price: { id: "price_clinical_business" } }],
+        },
         latest_invoice: "in_paid", ...changedSubscription,
       }) },
       invoices: { retrieve: jest.fn().mockResolvedValue({
+        id: "in_paid",
+        customer: "cus_organization",
+        subscription: "sub_organization",
         status: "paid", paid: true, amount_paid: 4499, ...changedInvoice,
       }) },
     };

@@ -12,7 +12,8 @@ import { db } from "../db";
 import { mealShares } from "../db/schema/mealShares";
 import { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import { authorizeAffiliateCommercialAction } from "../services/affiliateAccessAuthorization";
 import { z } from "zod";
 import { processMealImageForSave } from "../services/imageLifecycle";
 
@@ -77,21 +78,58 @@ router.post("/share", requireAuth, async (req, res) => {
       fat:             data.fat     != null ? String(data.fat)     : null,
     });
 
-    // Check if the sharing user is an active affiliate with a Rewardful token
-    const [affiliateRow] = await db
-      .select({ rewardfulReferralToken: userAffiliateAccounts.rewardfulReferralToken, activatedAt: userAffiliateAccounts.activatedAt })
-      .from(userAffiliateAccounts)
-      .where(eq(userAffiliateAccounts.userId, userId))
-      .limit(1);
+    // Ordinary meal sharing remains available without commercial certification.
+    // Attach personal affiliate attribution only after current authorization.
+    let referralToken: string | null = null;
 
-    const isActiveAffiliate =
-      !!affiliateRow?.activatedAt && !!affiliateRow?.rewardfulReferralToken;
+    try {
+      const accounts = await db
+        .select()
+        .from(userAffiliateAccounts)
+        .where(and(
+          eq(userAffiliateAccounts.userId, userId),
+          isNull(userAffiliateAccounts.organizationId),
+        ))
+        .limit(2);
+
+      const account = accounts.length === 1 ? accounts[0] : null;
+
+      if (account?.rewardfulReferralToken && account.rewardfulState === "active") {
+        const authz = await authorizeAffiliateCommercialAction({
+          scope: "personal",
+          userId,
+          account,
+          action: "view_referral_credentials",
+        });
+
+        if (authz.authorized) {
+          const [latest] = await db
+            .select()
+            .from(userAffiliateAccounts)
+            .where(and(
+              eq(userAffiliateAccounts.id, authz.accountId),
+              eq(userAffiliateAccounts.userId, userId),
+              isNull(userAffiliateAccounts.organizationId),
+              eq(userAffiliateAccounts.rewardfulState, "active"),
+              eq(userAffiliateAccounts.rewardfulAffiliateId, authz.rewardfulAffiliateId),
+            ))
+            .limit(1);
+
+          if (latest?.rewardfulReferralToken === account.rewardfulReferralToken) {
+            referralToken = latest.rewardfulReferralToken;
+          }
+        }
+      }
+    } catch {
+      // Commercial verification failure must not interrupt ordinary meal sharing.
+      referralToken = null;
+    }
 
     // Build the public share URL — affiliate token travels as ?via= (Rewardful's standard param)
     const origin = process.env.NEXT_PUBLIC_APP_URL || "https://app.myperfectmeals.com";
     const baseUrl = `${origin}/m/${shareToken}`;
-    const shareUrl = isActiveAffiliate
-      ? `${baseUrl}?via=${affiliateRow.rewardfulReferralToken}`
+    const shareUrl = referralToken
+      ? `${baseUrl}?via=${encodeURIComponent(referralToken)}`
       : baseUrl;
 
     return res.json({ shareUrl, shareToken });

@@ -148,7 +148,7 @@
   "restaurantPortions": {
     "processingUncertain": "La clasificación del procesamiento de los alimentos es incierta porque no se verificaron los ingredientes ni la preparación del restaurante.",
     "estimatedPlateGuidance": "Las cantidades sugeridas y los valores nutricionales son estimaciones para todo el plato, incluidos los acompañamientos y las salsas.",
-    "missingPortionGuidance": "Desglose de porciones no disponible: el modelo no proporcionó cantidades válidas para cada alimento. Esta es una recomendación limitada, no un plato con porciones establecidas. Confirma las porciones antes de utilizar sus estimaciones nutricionales.",
+    "missingPortionGuidance": "Las porciones estimadas no están disponibles para este platillo. Confirma el tamaño de las porciones con el personal del restaurante antes de usar las estimaciones nutricionales.",
     "savedPortionUnavailable": "El desglose de porciones no está disponible en esta recomendación guardada.",
     "publishedPortionGuidance": "La información nutricional procede del plato del menú original. Los cambios solicitados no se han recalculado nutricionalmente; confirma la porción publicada y la preparación.",
     "unknownCuisine": "No se pudo verificar el tipo de cocina de este restaurante. Las sugerencias son ideas no verificadas y no confirman su menú actual. Confirma la disponibilidad y los ingredientes con el establecimiento.",
@@ -157,7 +157,7 @@
     "clinicalVerificationNotice": "Los ingredientes, la preparación y la información nutricional del restaurante no se han verificado por completo. Los valores nutricionales son estimaciones y no demuestran el cumplimiento de los requisitos clínicos; confirma los detalles con el restaurante.",
     "recommendedServing": "Porción recomendada",
     "yourPlate": "Tu plato",
-    "estimatedServing": "Las porciones y los valores nutricionales son estimaciones del modelo para la misma porción sugerida; no se han calculado ni verificado de forma independiente.",
+    "estimatedServing": "Las porciones y los valores nutricionales son estimaciones para este plato sugerido; confirma los detalles con el personal del restaurante.",
     "publishedServing": "Información nutricional procedente del menú; las modificaciones no se han recalculado.",
     "unestablishedServing": "Porción no establecida."
   },
@@ -1399,6 +1399,8 @@
     "calories": "Calorías",
     "noTargets": "Aún no hay objetivos establecidos. Recalcula tus macros para comenzar.",
     "recalculate": "Recalcular Macros",
+    "returnToMacroCalculatorPrompt": "¿Terminaste de agregar tus medicamentos o valores de laboratorio — o prefieres agregarlos después? Regresa para terminar tu Calculadora de Macros.",
+    "returnToMacroCalculatorCta": "Volver y terminar la Calculadora de Macros",
     "logMacros": "Registrar Macros",
     "addBtn": "Agregar",
     "resetToday": "Restablecer Hoy",
@@ -4900,6 +4902,22 @@
     "restoring": "Restaurando imagen…"
   },
   "referralTools": {
+    "loadFailed": "No se pudo cargar tu perfil de afiliado. Actualiza la página e inténtalo de nuevo.",
+    "unavailable": "Herramientas de referidos no disponibles",
+    "activationRequired": "Completa tu inscripción y activación como afiliado para acceder a las herramientas de referidos.",
+    "noTools": "Tus credenciales de referidos aún no están disponibles.",
+    "promoCode": "Código promocional",
+    "referralLink": "Enlace de referido",
+    "qrCode": "Código QR",
+    "copyCode": "Copiar código",
+    "copyLink": "Copiar enlace",
+    "copy": "Copiar",
+    "copied": "¡Copiado!",
+    "customerDiscount": "Ofrece a los clientes un {{discount}}% de descuento",
+    "downloadPng": "Descargar PNG",
+    "downloadSvg": "Descargar SVG",
+    "qrAlt": "Código QR de referido",
+    "downloading": "Descargando código QR en formato {{format}}…",
     "downloadFailed": "No se pudo descargar el código QR. Inténtalo de nuevo."
   },
   "allergyConflict": {
@@ -5094,5 +5112,180 @@
     "sourceAll": "Fuente: FDA, CDC, EPA, ACOG",
     "sourceMercury": "Fuente: FDA/EPA",
     "sourceListeria": "Fuente: CDC, FDA"
+  },
+  "partnershipsLanding": {
+    "eyebrow": "My Perfect Meals",
+    "heading": "Tu pasión. Tu negocio.",
+    "subtitle": "Comparte lo que amas. Ayuda a otros. Construye tu negocio con My Perfect Meals.",
+    "affiliate": {
+      "badge": "Autoguiado",
+      "title": "Programa de Afiliados y Creadores",
+      "commission": "Gana 30% de comisiones recurrentes durante los primeros 24 meses de las suscripciones de clientes elegibles.",
+      "description": "Convierte tu pasión por la comida, la nutrición y el bienestar en ingresos recurrentes.",
+      "requirements": "Requiere una suscripción Pro activa o superior y la certificación de My Perfect Meals Academy.",
+      "note": "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización.",
+      "cta": "Conviértete en Afiliado"
+    },
+    "business": {
+      "badge": "Equipos y Prácticas",
+      "title": "Negocios y Profesionales",
+      "price": "Desde $44.99/mes.",
+      "description": "Administra clientes, ofrece apoyo nutricional personalizado y haz crecer tu práctica.",
+      "cta": "Inicia tu Negocio"
+    },
+    "founding": {
+      "badge": "Por solicitud",
+      "title": "Socios Comerciales Fundadores",
+      "description": "Construye una relación estratégica con My Perfect Meals mediante solicitud y consulta.",
+      "cta": "Explorar Alianza"
+    },
+    "additionalHeading": "Oportunidades adicionales",
+    "additional": {
+      "healthcare": "Alianzas de Salud y Clínicas",
+      "industry": "Alianzas Industriales y Estratégicas",
+      "whiteLabel": "Soluciones de Marca Blanca",
+      "howItWorks": "Cómo funcionan las alianzas",
+      "partnerManagement": "Gestión de socios",
+      "adminBadge": "Admin"
+    },
+    "educationHeading": "Educación y recursos en video",
+    "academy": {
+      "title": "My Perfect Meals Academy",
+      "tagline": "Apréndelo. Compártelo. Gana con ello.",
+      "description": "Aprende la plataforma, desarrolla tus habilidades de marketing y construye tu negocio.",
+      "cta": "Abrir Academy"
+    },
+    "videos": {
+      "title": "Tutoriales en Video",
+      "description": "Mira recorridos y demostraciones de la plataforma en el canal oficial de YouTube de My Perfect Meals.",
+      "cta": "Ver Tutoriales en Video"
+    },
+    "consultation": {
+      "prompt": "¿No sabes qué alianza se ajusta mejor a ti?",
+      "cta": "Solicitar una Consulta de Alianza",
+      "disclosure": "Sin compromiso. Cada solicitud se revisa personalmente. Las alianzas aprobadas y comisiones se rigen por sus términos aplicables."
+    },
+    "footer": {
+      "brand": "My Perfect Meals",
+      "signIn": "¿Ya eres miembro? Inicia sesión"
+    },
+    "backToBusinessCenter": "Centro de Negocios",
+    "pageTitle": "Programas de Socios"
+  },
+  "businessSuiteGate": {
+    "title": "Inicia sesión para continuar",
+    "description": "Inicia sesión o crea tu cuenta de My Perfect Meals para acceder a esta sección del Centro de Negocios. Te traeremos de vuelta aquí automáticamente.",
+    "signIn": "Iniciar sesión",
+    "createAccount": "Crear cuenta"
+  },
+  "publicAcademyEntry": {
+    "eyebrow": "My Perfect Meals Academy",
+    "heading": "Apréndelo. Compártelo. Gana con ello.",
+    "description": "Descubre cómo funciona My Perfect Meals a través de lecciones guiadas de Dominio de la Plataforma, el Modo de Aprendizaje y rutas de certificación opcionales después de iniciar sesión o crear una cuenta.",
+    "signIn": "Iniciar sesión para abrir Academy",
+    "createAccount": "Crear una cuenta",
+    "backToPartners": "Alianzas",
+    "youtubeTitle": "Ver Tutoriales en Video Ahora",
+    "youtubeDescription": "Empieza a aprender de inmediato con recorridos y demostraciones de la plataforma en el canal oficial de YouTube de My Perfect Meals.",
+    "youtubeCta": "Ver en YouTube",
+    "tracksHeading": "Qué puedes explorar dentro de la Academy",
+    "track1Title": "Dominio de la Plataforma (Modo de Aprendizaje y Certificación)",
+    "track1Description": "9 módulos guiados sobre perfiles, creadores de comidas, compras inteligentes, comidas fuera de casa, biometría y estándares de marca.",
+    "track2Title": "Marketing y Coaching",
+    "track2Description": "6 módulos de negocio y comunicación que, junto con Dominio de la Plataforma, otorgan la credencial de Especialista MPM.",
+    "track3Title": "Certificación ProCare (Opcional)",
+    "track3Description": "Capacitación específica por rol para entrenadores, coaches, dietistas y profesionales clínicos que atienden clientes."
+  },
+  "academyAffiliateHandoff": {
+    "eyebrow": "Programa de Afiliados y Creadores",
+    "phase1Title": "Paso 1 de 2: Completa Dominio de la Plataforma",
+    "phase1Description": "Termina las 9 lecciones de Dominio de la Plataforma para desbloquear la Fase 2 de Marketing y Coaching.",
+    "phase1Cta": "Continuar Dominio de la Plataforma",
+    "phase2Title": "Paso 2 de 2: Completa Marketing y Coaching",
+    "phase2Description": "Dominio de la Plataforma está completo. Termina los 6 módulos de Marketing y Coaching para obtener tu certificación de Especialista MPM.",
+    "phase2Cta": "Continuar Marketing y Coaching",
+    "readyTitle": "Listo para Activar tu Cuenta de Afiliado",
+    "readyDescription": "Ambas fases requeridas de la Academy están verificadas como completas. Revisa tu estado y activa tu cuenta personal de afiliado (30% / 24 meses) cuando estés listo.",
+    "readyCta": "Continuar a Activación de Afiliado",
+    "activeTitle": "Cuenta de Afiliado Activa",
+    "activeDescription": "Tu cuenta personal de Afiliado y Creador está activa. Abre tu Panel de Afiliado para acceder a tu enlace de referido y herramientas.",
+    "activeCta": "Abrir Panel de Afiliado",
+    "independentNote": "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización."
+  },
+  "affiliateProgress": {
+    "heading": "Tu Progreso de Afiliado y Creador",
+    "steps": {
+      "subscription": "Elegibilidad de Suscripción (Pro o superior)",
+      "enrollment": "Inscripción en Academy",
+      "phase1": "Fase 1: Dominio de la Plataforma (9 lecciones)",
+      "phase2": "Fase 2: Marketing y Coaching (6 módulos)",
+      "specialist": "Certificación de Especialista MPM",
+      "activation": "Activación de Cuenta de Afiliado",
+      "dashboard": "Disponibilidad del Panel de Afiliado"
+    },
+    "status": {
+      "verified": "Verificado",
+      "eligible": "Elegible (Pro+)",
+      "upgradeRequired": "Requiere actualizar a Pro",
+      "enrolled": "Inscrito",
+      "notStarted": "Sin iniciar",
+      "complete": "Completo",
+      "inProgress": "{{completed}}/{{total}} completados",
+      "readyToActivate": "Listo para activar",
+      "pending": "Pendiente de pasos previos",
+      "active": "Activo",
+      "available": "Disponible",
+      "unavailable": "Disponible tras la activación"
+    },
+    "commissionRate": "Tasa de Comisión",
+    "commissionValue": "30% durante los primeros 24 meses por cliente elegible",
+    "independentNote": "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización.",
+    "upgradeCta": "Actualizar a Pro para Continuar",
+    "continueAcademyCta": "Continuar tu Academy",
+    "activateCta": "Activar Cuenta de Afiliado (30%)",
+    "activatingCta": "Activando Cuenta de Afiliado…",
+    "openDashboardCta": "Abrir Panel de Afiliado",
+    "openingDashboardCta": "Abriendo Panel…",
+    "readyHelp": "Dominio de la Plataforma y Marketing y Coaching están verificados como completos. Activa tu cuenta personal de afiliado para desbloquear tu enlace de referido del 30% / 24 meses.",
+    "educationHeading": "Estándares de Marca y Educación en Video",
+    "educationDescription": "My Perfect Meals Academy es el recurso oficial de capacitación para guías de marketing, lenguaje aprobado y recorridos de la plataforma.",
+    "openAcademyCta": "Abrir My Perfect Meals Academy",
+    "watchVideosCta": "Ver Tutoriales Oficiales en Video"
+  },
+  "affiliateDashboardScope": {
+    "personalTab": "Afiliado Personal",
+    "organizationTab": "Ingresos de Organización",
+    "switcherLabel": "Vista de Ingresos Activa",
+    "backToAffiliate": "Programa de Afiliados y Creadores",
+    "backToBusiness": "Panel de Negocios"
+  },
+  "affiliateErrors": {
+    "AUTH_REQUIRED": "Inicia sesión para acceder a tus herramientas de afiliado.",
+    "NO_AUTHORIZED_WORKSPACE": "Selecciona un espacio de trabajo empresarial autorizado.",
+    "ORGANIZATION_MANAGER_REQUIRED": "Solo el propietario o administrador de la organización puede gestionar estas herramientas de referidos.",
+    "AFFILIATE_ACCOUNT_NOT_FOUND": "Completa tu inscripción como afiliado para acceder a las herramientas de referidos.",
+    "WORKSPACE_SELECTION_REQUIRED": "Selecciona el espacio de trabajo empresarial que deseas gestionar.",
+    "INVALID_WORKSPACE_SELECTION": "No tienes acceso al espacio de trabajo empresarial seleccionado.",
+    "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED": "Se requiere una suscripción activa de pago Pro o Clinical para participar como afiliado personal.",
+    "FAMILY_PLAN_POLICY_PENDING": "La elegibilidad de afiliados para planes familiares está pendiente de revisión. Se requiere una suscripción individual de pago Pro o Clinical.",
+    "INTERNAL_EXCEPTION_NOT_ESTABLISHED": "Este tipo de cuenta no califica automáticamente para la activación comercial de afiliados.",
+    "PROFESSIONAL_CAPACITY_PLAN_NOT_PERSONAL": "Los planes de capacidad profesional se administran por separado de las suscripciones de afiliado personal.",
+    "ACADEMY_INCOMPLETE": "Completa la Fase 1 y la Fase 2 de My Perfect Meals Academy antes de activar tu cuenta de afiliado.",
+    "AFFILIATE_TERMS_REQUIRED": "Acepta los términos del programa de afiliados antes de activar tu cuenta.",
+    "ACTIVATION_RECONCILIATION_REQUIRED": "Tu intento anterior de activación requiere verificación antes de volver a intentarlo. Contacta con soporte.",
+    "COMMISSION_TERMS_PENDING_APPROVAL": "Los términos de comisión de la organización requieren aprobación antes de la activación.",
+    "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED": "El acuerdo comercial de esta organización requiere verificación administrativa antes de la activación.",
+    "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED": "Se requiere confirmación de propiedad verificada o recuperación administrativa autorizada para conectar esta cuenta.",
+    "AFFILIATE_ACCOUNT_STATE_CHANGED": "El estado de tu cuenta de afiliado cambió durante la sincronización. Actualiza la página e inténtalo de nuevo.",
+    "PERSONAL_AFFILIATE_ACTIVATION_IN_PROGRESS": "La activación de tu cuenta de afiliado está en curso. Espera un momento y actualiza la página.",
+    "ORGANIZATION_REWARDFUL_SETUP_ALREADY_STARTED": "La configuración de afiliados de la organización ya está en curso. Espera un momento y actualiza la página.",
+    "AFFILIATE_PENDING_CONFIRMATION": "Tu cuenta de afiliado está pendiente de confirmación externa. Revisa tu correo electrónico para completar la confirmación.",
+    "AFFILIATE_RECOVERY_REVIEW_REQUIRED": "La recuperación de cuenta no está disponible en autoservicio en este momento. Contacta con soporte para recibir ayuda.",
+    "HISTORICAL_RECOVERY_SUSPENDED": "La recuperación histórica de cuentas no está disponible en este momento. Contacta con soporte para recibir ayuda.",
+    "AFFILIATE_ACCOUNT_DELETED": "Esta cuenta de afiliado ha sido eliminada o desconectada. El historial sigue disponible, pero las herramientas activas de referencia están desactivadas.",
+    "AFFILIATE_ACCOUNT_RESTRICTED": "Las herramientas activas de referencia no están disponibles para esta cuenta de afiliado. Contacta con soporte.",
+    "AFFILIATE_NOT_ACTIVE": "Se requiere una cuenta de afiliado activa y comercialmente elegible para realizar esta acción.",
+    "REWARDFUL_SSO_UNAVAILABLE": "No pudimos abrir tu portal de socios verificado en este momento. Inténtalo de nuevo en unos minutos.",
+    "AFFILIATE_ACTIVATED_SUCCESS": "Tu cuenta de afiliado está activa y lista para compartir."
   }
 }

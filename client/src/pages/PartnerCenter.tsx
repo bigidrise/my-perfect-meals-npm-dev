@@ -1,7 +1,7 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect } from "react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { ArrowLeft, QrCode, Megaphone, BookOpen } from "lucide-react";
 import { motion } from "framer-motion";
 import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
@@ -19,6 +19,11 @@ type TabId = (typeof TABS)[number]["id"];
 
 export default function PartnerCenter() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const requestedScope = new URLSearchParams(search).get("scope");
+  const scope = requestedScope === "personal" || requestedScope === "organization"
+    ? requestedScope
+    : undefined;
   const [activeTab, setActiveTab] = useState<TabId>("referral");
   const isDesktop = useIsDesktop();
 
@@ -107,8 +112,8 @@ export default function PartnerCenter() {
             </div>
           </div>
         )}
-        {activeTab === "referral" && <ReferralTools />}
-        {activeTab === "marketing" && <MonthlyMarketing />}
+        {activeTab === "referral" && <ReferralTools key={scope ?? "default"} scope={scope} />}
+        {activeTab === "marketing" && <MonthlyMarketing key={scope ?? "default"} scope={scope} />}
         {activeTab === "guidelines" && <MessagingGuide />}
       </div>
     </motion.div>

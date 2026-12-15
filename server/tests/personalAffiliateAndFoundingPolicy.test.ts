@@ -36,6 +36,16 @@ jest.mock("../services/emailService", () => ({
   sendRewardfulConnectionConfirmationEmail: jest.fn(),
 }));
 jest.mock("../services/affiliateEligibility", () => ({ checkBusinessAffiliateEligibility: jest.fn() }));
+jest.mock("../services/personalAffiliateEligibility", () => {
+  const actual = jest.requireActual("../services/personalAffiliateEligibility");
+  return {
+    ...actual,
+    verifyPersonalAffiliateStripePaymentDetailed: jest.fn().mockResolvedValue({ verified: true, trustedPlanKey: "mpm_premium" }),
+    checkPersonalAffiliateCommercialEligibility: jest.fn(async (userId: string, opts?: any) =>
+      actual.checkPersonalAffiliateCommercialEligibility(userId, { ...opts, verifyLiveStripe: false }),
+    ),
+  };
+});
 jest.mock("../services/academyProgression", () => ({ getAcademyProgression: jest.fn() }));
 jest.mock("../services/organizationWorkspaceService", () => ({
   resolveActiveWorkspace: jest.fn().mockRejectedValue(new Error("No active workspace")),
@@ -87,23 +97,43 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     process.env.REWARDFUL_CAMPAIGN_ID = "standard-30-campaign";
   });
 
-  test("register-track and personal/activate both enforce requireProAccess middleware", () => {
+  test("register-track enforces requireAuth (scope-specific commercial gates) and personal/activate enforces requireProAccess", () => {
     const registerLayer = routeLayer("/register-track", "post");
     const activateLayer = routeLayer("/personal/activate", "post");
-    expect(registerLayer.route.stack.length).toBeGreaterThanOrEqual(3);
+    expect(registerLayer.route.stack.length).toBeGreaterThanOrEqual(2);
     expect(activateLayer.route.stack.length).toBeGreaterThanOrEqual(3);
     const routesSrc = read("server/routes/affiliateRoutes.ts");
-    expect(routesSrc).toContain('router.post("/register-track", requireAuth, requireProAccess,');
+    expect(routesSrc).toContain('router.post("/register-track", requireAuth,');
     expect(routesSrc).toContain('router.post("/personal/activate", requireAuth, requireProAccess,');
   });
 
   test("individual social_affiliate registers without an Organization or ProCare and does not duplicate", async () => {
     const insertedValues: unknown[] = [];
     let existingRow: any = null;
+    const paidUserRow = {
+      planLookupKey: "mpm_premium",
+      subscriptionStatus: "active",
+      stripeCustomerId: "cus_creator_1",
+      stripeSubscriptionId: "sub_creator_1",
+    };
+    let selectCount = 0;
     mock(db.select).mockImplementation(() => {
-      const chain: any = { from: () => chain, where: () => chain, limit: async () => (existingRow ? [existingRow] : []) };
+      const idx = selectCount++;
+      const chain: any = {
+        from: () => chain,
+        where: () => chain,
+        limit: async () => (idx % 2 === 0 ? [paidUserRow] : existingRow ? [existingRow] : []),
+      };
       return chain;
     });
+    mock(db.transaction).mockImplementation(async (callback: any) =>
+      callback({
+        execute: jest.fn().mockResolvedValue(undefined),
+        select: db.select,
+        insert: db.insert,
+        update: db.update,
+      }),
+    );
     mock(db.insert).mockImplementation(() => ({
       values: (vals: unknown) => {
         insertedValues.push(vals);
@@ -140,6 +170,19 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
   });
 
   test("personal/activate blocks incomplete Academy (Phase 1 + Phase 2 required, ProCare optional)", async () => {
+    mock(db.select).mockImplementation(() => {
+      const chain: any = {
+        from: () => chain,
+        where: () => chain,
+        limit: async () => [{
+          planLookupKey: "mpm_premium",
+          subscriptionStatus: "active",
+          stripeCustomerId: "cus_creator_1",
+          stripeSubscriptionId: "sub_creator_1",
+        }],
+      };
+      return chain;
+    });
     mock(getAcademyProgression).mockResolvedValue({
       phase1: { complete: true, completed: 9, total: 9 },
       phase2: { complete: false, completed: 2, total: 6 },
@@ -168,13 +211,33 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     });
 
     const selections = [
-      [{ id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null }],
+      [{ planLookupKey: "mpm_premium", subscriptionStatus: "active", stripeCustomerId: "cus_creator_1", stripeSubscriptionId: "sub_creator_1" }],
       [{ email: "creator@example.com", firstName: "Maya", lastName: "Lin" }],
+      [{ id: 55, userId: "creator-1", organizationId: null, affiliateTrack: "social_affiliate", requiredPhases: "phase_1_and_2", rewardfulAffiliateId: null, rewardfulState: "not_activated" }],
+      [{ id: 55, userId: "creator-1", organizationId: null, rewardfulAffiliateId: "rf-creator-1", rewardfulState: "active", rewardfulCampaignId: "standard-30-campaign", rewardfulReferralUrl: "https://myperfectmeals.com/?via=maya", rewardfulReferralToken: "maya" }],
+      [{ id: "creator-1", planLookupKey: "mpm_premium", subscriptionStatus: "active", stripeCustomerId: "cus_creator_1", stripeSubscriptionId: "sub_creator_1" }],
+      [{ id: 55, userId: "creator-1", organizationId: null, rewardfulAffiliateId: "rf-creator-1", rewardfulState: "active", rewardfulCampaignId: "standard-30-campaign", rewardfulReferralUrl: "https://myperfectmeals.com/?via=maya", rewardfulReferralToken: "maya" }],
+      [{ id: "creator-1", planLookupKey: "mpm_premium", subscriptionStatus: "active", stripeCustomerId: "cus_creator_1", stripeSubscriptionId: "sub_creator_1" }],
     ];
     mock(db.select).mockImplementation(() => {
       const chain: any = { from: () => chain, where: () => chain, limit: async () => selections.shift() ?? [] };
       return chain;
     });
+    mock(db.insert).mockImplementation(() => ({
+      values: jest.fn(() => {
+        const res: any = Promise.resolve(undefined);
+        res.returning = jest.fn(async () => [{ id: "22222222-2222-4222-8222-222222222222" }]);
+        return res;
+      }),
+    }));
+    mock(db.transaction).mockImplementation(async (callback: any) =>
+      callback({
+        execute: jest.fn().mockResolvedValue(undefined),
+        select: db.select,
+        insert: db.insert,
+        update: db.update,
+      }),
+    );
     mock(db.update).mockImplementation(() => ({
       set: (values: Record<string, unknown>) => ({
         where: () => ({
@@ -194,6 +257,7 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     });
     mock(createRewardfulAffiliate).mockResolvedValue({
       id: "rf-creator-1",
+      email: "creator@example.com",
       state: "active",
       links: [{ id: "l1", url: "https://myperfectmeals.com/?via=maya", token: "maya" }],
       campaign: { id: "standard-30-campaign", name: STANDARD_AFFILIATE_CAMPAIGN_TERMS.name },
@@ -219,7 +283,7 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     expect(getRewardfulMagicLink).toHaveBeenCalledWith("rf-creator-1");
   });
 
-  test("founder-approved 50% / 48-month policy works in Production only when explicitly approved", () => {
+  test("founder-approved 50% / 48-month policy works in Development and Production only when explicitly approved", () => {
     process.env.NODE_ENV = "production";
     process.env.REWARDFUL_CAMPAIGN_ID = "standard-30-campaign";
 
@@ -227,10 +291,10 @@ describe("Standard Affiliate & Creator pathway (30% / 24 months) and Founder-App
     expect(organizationFoundingCampaignApproved({ partnerTier: "founding_partner" })).toBe(true);
     expect(organizationRewardfulCampaignId({ partnerTier: "founding_partner" })).toBe(FOUNDING_ORGANIZATION_CAMPAIGN.id);
 
-    // Unapproved orgs in Production never receive 50% automatically
+    // Unapproved orgs never receive 50% automatically and never silently substitute standard 30%
     expect(organizationFoundingCampaignApproved({ partnerTier: null })).toBe(false);
     expect(organizationFoundingCampaignApproved({ partnerTier: "standard" })).toBe(false);
-    expect(organizationRewardfulCampaignId({ partnerTier: "standard" })).toBe("standard-30-campaign");
+    expect(organizationRewardfulCampaignId({ partnerTier: "standard" })).toBe("");
 
     // Standard campaign validator enforces 30% / 24 months
     expect(() => assertStandardAffiliateCampaign({

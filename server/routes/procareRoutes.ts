@@ -25,6 +25,10 @@ import {
 import { resolveCanonicalCheckoutCustomer } from "../services/stripeCheckoutGuard";
 import { claimStripeIdentityOwnership } from "../services/stripeIdentityOwnershipService";
 import { assertStripeBillingOwnership } from "../services/stripeRuntimePolicy";
+import {
+  assertProfessionalClientCapacityInTx,
+  ClientCapacityError,
+} from "../services/professionalClientCapacity";
 import { endLink, getActiveLink } from "../services/clientLinkService";
 import { studios, studioMemberships } from "../db/schema/studio";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
@@ -338,6 +342,55 @@ router.post("/checkout/session", requireAuth, async (req, res) => {
 
     if (!pro || pro.status !== "active") {
       return res.status(400).json({ error: "Pro account not active" });
+    }
+
+    // Payment ordering safeguard: never create a Stripe Checkout session that could
+    // charge a client for a managed relationship whose professional is at capacity
+    // or lacks verified subscription capacity.
+    const [proStudio] = await db
+      .select({ id: studios.id, ownerUserId: studios.ownerUserId, type: studios.type })
+      .from(studios)
+      .where(eq(studios.ownerUserId, link.proUserId))
+      .limit(1);
+    if (proStudio) {
+      const [existingActiveMembership] = await db
+        .select({ id: studioMemberships.id })
+        .from(studioMemberships)
+        .where(
+          and(
+            eq(studioMemberships.studioId, proStudio.id),
+            eq(studioMemberships.clientUserId, clientUserId),
+            eq(studioMemberships.status, "active"),
+            eq(studioMemberships.isArchived, false),
+          ),
+        )
+        .limit(1);
+      if (!existingActiveMembership) {
+        try {
+          await db.transaction(async (tx) => {
+            await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"procare-client:" + clientUserId}))`);
+            await assertProfessionalClientCapacityInTx({
+              tx,
+              studioId: proStudio.id,
+              studioType: proStudio.type,
+              proUserId: proStudio.ownerUserId,
+              clientUserId,
+            });
+          });
+        } catch (capErr) {
+          if (capErr instanceof ClientCapacityError) {
+            return res.status(409).json({
+              code: capErr.code,
+              error: capErr.message,
+              message: capErr.message,
+              messageEs: capErr.messageEs,
+              activeCount: capErr.activeCount,
+              capacity: capErr.capacity,
+            });
+          }
+          throw capErr;
+        }
+      }
     }
 
     const customer = await resolveCanonicalCheckoutCustomer({

@@ -1,12 +1,11 @@
 import { Router } from "express";
 import { db } from "../db";
-import { eq, and, desc } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { eq, and, desc, isNull } from "drizzle-orm";
+import { resolveAffiliateContext, createScopeError } from "../services/affiliateScopeResolver";
+import { authorizeAffiliateCommercialAction } from "../services/affiliateAccessAuthorization";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
 import { requireAdmin } from "../middleware/requireAdmin";
-import { requireProAccess } from "../middleware/requireProAccess";
 import { partnerRecords } from "../db/schema/partnerRecords";
-import { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
 import { marketingCampaigns, marketingAssets } from "../db/schema/marketingCenter";
 import { ObjectStorageService } from "../replit_integrations/object_storage/objectStorage";
 import QRCode from "qrcode";
@@ -15,106 +14,141 @@ const router = Router();
 const objectStorage = new ObjectStorageService();
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tier requirement: partner participation endpoints (profile, QR code, campaign
-// downloads) require Pro or higher via requireProAccess. Free and Essential
-// users are blocked when BILLING_ENFORCED=true — partners are only enrolled on
-// Pro+ plans and must remain gated at the API layer, not just the UI.
-// The single exception is GET /guidelines — it returns informational brand copy
-// with no revenue participation, so any authenticated user may read it.
+// Commercial endpoints require authenticated, scoped affiliate authorization.
+// Personal and organization eligibility are evaluated independently.
+// Informational brand guidelines remain available to authenticated users.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-async function getPartnerRecord(userId: string) {
-  const [record] = await db
+async function resolveMarketingPartner(req: AuthenticatedRequest) {
+  const ctx = await resolveAffiliateContext(req);
+
+  if (
+    ctx.scope === "organization" &&
+    !["owner", "admin"].includes(ctx.workspace.organizationRole)
+  ) {
+    throw createScopeError(
+      "Organization owner or administrator access is required.",
+      "ORGANIZATION_MANAGER_REQUIRED",
+      403,
+    );
+  }
+
+  const records = await db
     .select()
     .from(partnerRecords)
-    .where(eq(partnerRecords.userId, userId))
-    .limit(1);
-  return record ?? null;
-}
+    .where(
+      ctx.scope === "organization"
+        ? eq(partnerRecords.organizationId, ctx.workspace.organizationId)
+        : and(
+            eq(partnerRecords.userId, ctx.userId),
+            isNull(partnerRecords.organizationId),
+          )
+    )
+    .limit(2);
 
-/**
- * Returns the branding_mode for an active partner, or null if the user has no
- * active partner record. Never defaults to 'standard' — callers must treat null
- * as unauthorized (403). The fallback-to-standard pattern is intentionally removed
- * to prevent non-partners from accessing standard-visibility campaigns.
- */
-async function getActiveBrandingMode(userId: string): Promise<string | null> {
-  try {
-    const rows = await db.execute(
-      sql`SELECT branding_mode, status FROM partner_records WHERE user_id = ${userId} LIMIT 1`
+  if (records.length > 1) {
+    throw createScopeError(
+      "Partner account requires verification.",
+      "ACTIVATION_RECONCILIATION_REQUIRED",
+      409,
     );
-    const row = rows.rows[0] as any;
-    if (!row || row.status !== "active") return null;
-    return row.branding_mode ?? "standard";
-  } catch {
-    return null;
   }
-}
 
-async function getAffiliateAccount(userId: string) {
-  const [account] = await db
-    .select()
-    .from(userAffiliateAccounts)
-    .where(eq(userAffiliateAccounts.userId, userId))
-    .limit(1);
-  return account ?? null;
+  const partner = records[0] ?? null;
+
+  const authorization = await authorizeAffiliateCommercialAction({
+    ...ctx,
+    action: "view_referral_credentials",
+  });
+
+  const verifiedPartnerRecord =
+    authorization.authorized &&
+    partner?.status === "active" &&
+    !!partner.rewardfulAffiliateId &&
+    partner.rewardfulAffiliateId === authorization.rewardfulAffiliateId;
+
+  // Standard personal affiliates have their own canonical Rewardful account.
+  // A separate organization-style partner record is not required.
+  const commercialAuthorized =
+    authorization.authorized &&
+    (ctx.scope === "personal" || verifiedPartnerRecord);
+
+  return {
+    ...ctx,
+    profilePartner: partner,
+    partner: verifiedPartnerRecord ? partner : null,
+    authorization,
+    commercialAuthorized,
+  };
 }
 
 // ─── Partner: GET /profile ────────────────────────────────────────────────────
-// requireProAccess: exposes promo code and referral URL — revenue participation data.
-router.get("/profile", requireAuth, requireProAccess, async (req, res) => {
+// Profile status is readable; commercial credentials require authorization.
+router.get("/profile", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+
   try {
-    const userId = (req as AuthenticatedRequest).authUser.id;
-    const [partner, affiliate] = await Promise.all([
-      getPartnerRecord(userId),
-      getAffiliateAccount(userId),
-    ]);
-
-    if (!partner) {
-      return res.json({ hasPartnerAccount: false });
-    }
-
-    // Use getActiveBrandingMode so inactive partners show their profile info
-    // (status, promo code) but with brandingMode derived from the DB column.
-    // For inactive partners the value returned is null; surface that as-is so
-    // the client can decide what to show.
-    const brandingMode = await getActiveBrandingMode(userId);
+    const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
+    const { profilePartner, partner, account, authorization, commercialAuthorized } = ctx;
 
     return res.json({
-      hasPartnerAccount: true,
-      partnerName: partner.partnerName,
-      promoCode: partner.promoCode ?? null,
-      promoCodeSecondary: partner.promoCodeSecondary ?? null,
-      customerDiscount: partner.customerDiscount ?? null,
-      referralUrl: affiliate?.rewardfulReferralUrl ?? null,
-      brandingMode, // null when inactive; client receives it as-is
-      status: partner.status,
+      scope: ctx.scope,
+      hasPartnerAccount: !!profilePartner || (ctx.scope === "personal" && !!account),
+      partnerName: profilePartner?.partnerName ?? null,
+      promoCode: commercialAuthorized ? partner?.promoCode ?? null : null,
+      promoCodeSecondary: commercialAuthorized ? partner?.promoCodeSecondary ?? null : null,
+      customerDiscount: commercialAuthorized ? partner?.customerDiscount ?? null : null,
+      referralUrl: commercialAuthorized ? account?.rewardfulReferralUrl ?? null : null,
+      brandingMode: commercialAuthorized
+        ? partner?.brandingMode ?? (ctx.scope === "personal" ? "standard" : null)
+        : null,
+      status: profilePartner?.status ?? account?.rewardfulState ?? null,
+      commercialAuthorized,
+      commercialCode: commercialAuthorized
+        ? "AUTHORIZED"
+        : authorization.authorized
+          ? "ACTIVATION_RECONCILIATION_REQUIRED"
+          : authorization.code,
     });
-  } catch (err) {
+  } catch (err: any) {
     console.error("[MarketingCenter] GET /profile error:", err);
+    if (err?.status >= 400 && err?.status < 500 && typeof err?.code === "string") {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     return res.status(500).json({ error: "Failed to load profile" });
   }
 });
 
 // ─── Partner: GET /qr  (?format=png|svg  &download=0|1) ──────────────────────
-// requireProAccess: QR code generation encodes a live referral URL — revenue participation.
-router.get("/qr", requireAuth, requireProAccess, async (req, res) => {
+// QR generation requires current scoped commercial authorization.
+router.get("/qr", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+
   try {
-    const userId = (req as AuthenticatedRequest).authUser.id;
     const format = req.query.format === "svg" ? "svg" : "png";
     const download = req.query.download === "1";
+    const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
 
-    const [partner, affiliate] = await Promise.all([
-      getPartnerRecord(userId),
-      getAffiliateAccount(userId),
-    ]);
+    if (ctx.authorization.authorized === false) {
+      return res.status(ctx.authorization.status).json({
+        error: ctx.authorization.reason,
+        code: ctx.authorization.code,
+      });
+    }
+
+    if (!ctx.commercialAuthorized) {
+      return res.status(409).json({
+        error: "Partner referral credentials require verification.",
+        code: "ACTIVATION_RECONCILIATION_REQUIRED",
+      });
+    }
 
     const targetUrl =
-      affiliate?.rewardfulReferralUrl ??
-      (partner?.promoCode
-        ? `https://app.myperfectmeals.ai?promo=${partner.promoCode}`
+      ctx.account?.rewardfulReferralUrl ??
+      (ctx.partner?.promoCode
+        ? `https://app.myperfectmeals.ai?promo=${encodeURIComponent(ctx.partner.promoCode)}`
         : null);
 
     if (!targetUrl) {
@@ -145,8 +179,11 @@ router.get("/qr", requireAuth, requireProAccess, async (req, res) => {
       }
       return res.send(buffer);
     }
-  } catch (err) {
+  } catch (err: any) {
     console.error("[MarketingCenter] GET /qr error:", err);
+    if (err?.status >= 400 && err?.status < 500 && typeof err?.code === "string") {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     return res.status(500).json({ error: "Failed to generate QR code" });
   }
 });
@@ -154,14 +191,28 @@ router.get("/qr", requireAuth, requireProAccess, async (req, res) => {
 // ─── Partner: GET /campaigns ──────────────────────────────────────────────────
 // Returns only published campaigns where the partner's branding_mode is
 // included in audienceModes — enforced server-side, never trusted from client.
-// requireProAccess: campaign access is part of revenue participation; a
-// downgraded partner with an active record must not retain access on Free tier.
-router.get("/campaigns", requireAuth, requireProAccess, async (req, res) => {
+router.get("/campaigns", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
   try {
-    const userId = (req as AuthenticatedRequest).authUser.id;
-    const brandingMode = await getActiveBrandingMode(userId);
-    if (brandingMode === null) {
-      return res.status(403).json({ error: "Active partner account required" });
+    const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
+
+    if (ctx.authorization.authorized === false) {
+      return res.status(ctx.authorization.status).json({
+        error: ctx.authorization.reason,
+        code: ctx.authorization.code,
+      });
+    }
+
+    const brandingMode = ctx.commercialAuthorized
+      ? ctx.partner?.brandingMode ??
+        (ctx.scope === "personal" ? "standard" : null)
+      : null;
+
+    if (!brandingMode) {
+      return res.status(409).json({
+        error: "Partner marketing access requires verification.",
+        code: "ACTIVATION_RECONCILIATION_REQUIRED",
+      });
     }
 
     const allPublished = await db
@@ -198,22 +249,40 @@ router.get("/campaigns", requireAuth, requireProAccess, async (req, res) => {
     );
 
     return res.json({ campaigns: campaignsWithAssets });
-  } catch (err) {
+  } catch (err: any) {
     console.error("[MarketingCenter] GET /campaigns error:", err);
+    if (err?.status >= 400 && err?.status < 500 && typeof err?.code === "string") {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     return res.status(500).json({ error: "Failed to load campaigns" });
   }
 });
 
 // ─── Partner: GET /campaigns/:campaignId/assets/:assetId/download ─────────────
-// requireProAccess: downloading marketing assets supports active revenue participation.
-router.get("/campaigns/:campaignId/assets/:assetId/download", requireAuth, requireProAccess, async (req, res) => {
+router.get("/campaigns/:campaignId/assets/:assetId/download", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
   try {
-    const userId = (req as AuthenticatedRequest).authUser.id;
     const { campaignId, assetId } = req.params;
 
-    const brandingMode = await getActiveBrandingMode(userId);
-    if (brandingMode === null) {
-      return res.status(403).json({ error: "Active partner account required" });
+    const ctx = await resolveMarketingPartner(req as AuthenticatedRequest);
+
+    if (ctx.authorization.authorized === false) {
+      return res.status(ctx.authorization.status).json({
+        error: ctx.authorization.reason,
+        code: ctx.authorization.code,
+      });
+    }
+
+    const brandingMode = ctx.commercialAuthorized
+      ? ctx.partner?.brandingMode ??
+        (ctx.scope === "personal" ? "standard" : null)
+      : null;
+
+    if (!brandingMode) {
+      return res.status(409).json({
+        error: "Partner marketing access requires verification.",
+        code: "ACTIVATION_RECONCILIATION_REQUIRED",
+      });
     }
 
     // Verify the campaign is published and this partner can see it
@@ -264,6 +333,9 @@ router.get("/campaigns/:campaignId/assets/:assetId/download", requireAuth, requi
   } catch (err: any) {
     console.error("[MarketingCenter] download error:", err);
     if (!res.headersSent) {
+      if (err?.status >= 400 && err?.status < 500 && typeof err?.code === "string") {
+        return res.status(err.status).json({ error: err.message, code: err.code });
+      }
       return res.status(500).json({ error: "Download failed" });
     }
   }

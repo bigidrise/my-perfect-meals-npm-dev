@@ -12,7 +12,6 @@
 import { resolveRestaurantsByZip, ResolvedRestaurant } from './restaurantResolver';
 import { generateRestaurantMealsAI } from './restaurantMealGeneratorAI';
 import type { RestaurantServing } from "../../shared/restaurantServing";
-import { requiresVerifiedIngredientEvidence } from "./foodCompositionEvidence";
 import type { User } from '@shared/schema';
 import { violatesDietaryConstraints, getPrimaryDiet } from './allergyGuardrails';
 import type { UserProtocolEnvelope } from './protocolEnvelope';
@@ -351,8 +350,6 @@ async function resolveWithFallback(
 
 export async function findMealsNearby(request: MealFinderRequest): Promise<RestaurantResult[]> {
   const { mealQuery, zipCode, user, dietaryRestrictions: bodyDiet, priceRange, protocolBlock, builderBlock, cuisinePreference, protocolEnvelope, remainingMacrosBlock } = request;
-  if (protocolEnvelope &&
-    requiresVerifiedIngredientEvidence(protocolEnvelope)) return [];
 
   // Merge body-supplied dietary restrictions with user's DB restrictions
   const effectiveDiet: string[] = Array.from(new Set([

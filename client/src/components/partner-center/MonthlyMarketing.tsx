@@ -12,7 +12,8 @@ import {
   Video,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { ProActionLock } from "@/components/ProActionLock";
+import { getAuthHeaders } from "@/lib/auth";
+import { apiUrl } from "@/lib/resolveApiBase";
 
 interface Asset {
   id: string;
@@ -149,7 +150,12 @@ function TextAssetRow({ asset }: { asset: Asset }) {
 
 // ─── File asset (image, video, PDF, etc.) ────────────────────────────────────
 
-function FileAssetRow({ asset, campaignId }: { asset: Asset; campaignId: string }) {
+function FileAssetRow({ asset, campaignId, scope }: {
+  asset: Asset;
+  campaignId: string;
+  scope?: "personal" | "organization";
+}) {
+  const scopeQuery = scope ? `?scope=${scope}` : "";
   const { toast } = useToast();
   const [downloading, setDownloading] = useState(false);
 
@@ -157,8 +163,11 @@ function FileAssetRow({ asset, campaignId }: { asset: Asset; campaignId: string 
     setDownloading(true);
     try {
       const res = await fetch(
-        `/api/marketing-center/campaigns/${campaignId}/assets/${asset.id}/download`,
-        { credentials: "include" }
+        apiUrl(`/api/marketing-center/campaigns/${campaignId}/assets/${asset.id}/download${scopeQuery}`),
+        {
+          headers: getAuthHeaders(),
+          credentials: "include",
+        }
       );
       if (!res.ok) throw new Error("Download failed");
       const blob = await res.blob();
@@ -211,7 +220,10 @@ function FileAssetRow({ asset, campaignId }: { asset: Asset; campaignId: string 
 
 // ─── Campaign card ─────────────────────────────────────────────────────────────
 
-function CampaignCard({ campaign }: { campaign: Campaign }) {
+function CampaignCard({ campaign, scope }: {
+  campaign: Campaign;
+  scope?: "personal" | "organization";
+}) {
   const [expanded, setExpanded] = useState(true);
   const fileAssets = campaign.assets.filter((a) => a.captionText === null);
   const textAssets = campaign.assets.filter((a) => a.captionText !== null);
@@ -247,7 +259,7 @@ function CampaignCard({ campaign }: { campaign: Campaign }) {
             <p className="text-xs text-white/35 text-center py-4">No assets published yet.</p>
           )}
           {fileAssets.map((asset) => (
-            <FileAssetRow key={asset.id} asset={asset} campaignId={campaign.id} />
+            <FileAssetRow key={asset.id} asset={asset} campaignId={campaign.id} scope={scope} />
           ))}
           {textAssets.map((asset) => (
             <TextAssetRow key={asset.id} asset={asset} />
@@ -260,14 +272,23 @@ function CampaignCard({ campaign }: { campaign: Campaign }) {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export default function MonthlyMarketing() {
+export default function MonthlyMarketing(
+  { scope }: { scope?: "personal" | "organization" }
+) {
+  const scopeQuery = scope ? `?scope=${scope}` : "";
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/marketing-center/campaigns", { credentials: "include" })
-      .then((r) => r.json())
+    fetch(apiUrl(`/api/marketing-center/campaigns${scopeQuery}`), {
+      headers: getAuthHeaders(),
+      credentials: "include",
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data) => setCampaigns(data.campaigns ?? []))
       .catch(() => setError("Failed to load campaigns"))
       .finally(() => setLoading(false));
@@ -295,7 +316,6 @@ export default function MonthlyMarketing() {
   const previous = campaigns.filter((c) => c.monthKey < thisMonth);
 
   return (
-    <ProActionLock feature="download and copy your monthly marketing assets">
     <div className="space-y-5">
       <p className="text-xs text-white/40 text-center leading-relaxed">
         Download assets and copy for your marketing materials. Only campaigns approved for your
@@ -317,7 +337,7 @@ export default function MonthlyMarketing() {
             Current
           </p>
           {current.map((c) => (
-            <CampaignCard key={c.id} campaign={c} />
+            <CampaignCard key={c.id} campaign={c} scope={scope} />
           ))}
         </div>
       )}
@@ -328,11 +348,10 @@ export default function MonthlyMarketing() {
             Previous Campaigns
           </p>
           {previous.map((c) => (
-            <CampaignCard key={c.id} campaign={c} />
+            <CampaignCard key={c.id} campaign={c} scope={scope} />
           ))}
         </div>
       )}
     </div>
-    </ProActionLock>
   );
 }

@@ -26,7 +26,10 @@ const FULL_SCREEN_ROUTES = [
   "/join/promo",
 ];
 
-const UNAUTHENTICATED_FULL_SCREEN_ROUTES: string[] = [];
+const UNAUTHENTICATED_FULL_SCREEN_ROUTES: string[] = [
+  "/partners",
+  "/academy",
+];
 
 const STUDIO_ROUTE_PREFIXES = ["/pro/", "/care-team", "/pro-portal"];
 

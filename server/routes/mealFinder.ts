@@ -16,7 +16,8 @@ import { requireAuth } from '../middleware/requireAuth';
 import { createHumanFoodRequestScope } from '../services/humanFoodContext/requestScope';
 import { buildHumanFoodPromptBlock } from '../services/humanFoodContext/buildHumanFoodPromptBlock';
 import { applyRestaurantGlucoseProduceAdvisory } from '../services/restaurantGlucoseAdvisory';
-import { requiresVerifiedIngredientEvidence } from "../services/foodCompositionEvidence";
+import { buildRestaurantVerificationNotice } from "../services/foodCompositionEvidence";
+import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
 import {
   claimAdvisoryOverrideToken,
   commitAdvisoryOverrideToken,
@@ -46,8 +47,16 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
       zipCode,
       dietaryRestrictions,
       priceRange,
+      cuisineOverride,
+      requestedCuisine,
       governanceOverrideToken,
     } = req.body;
+    const explicitCuisine =
+      typeof cuisineOverride === "string" && cuisineOverride.trim()
+        ? cuisineOverride.trim()
+        : typeof requestedCuisine === "string" && requestedCuisine.trim()
+          ? requestedCuisine.trim()
+          : null;
     
     // Validate request
     if (!mealQuery || typeof mealQuery !== 'string') {
@@ -173,17 +182,9 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
       }
     }
     
-    if (process.env.NODE_ENV === "development" &&
-      (!protocolEnvelope || protocolEnvelope.userId === "guest")) {
+    if (!protocolEnvelope || protocolEnvelope.userId === "guest") {
       return res.status(503).json({
         error: "Your active food-safety information is unavailable. Please try again.", retryable: true,
-      });
-    }
-    if (process.env.NODE_ENV === "development" && protocolEnvelope &&
-      requiresVerifiedIngredientEvidence(protocolEnvelope)) {
-      return res.status(503).json({
-        code: "INGREDIENT_EVIDENCE_REQUIRED",
-        error: "Complete verified ingredients are required for your active food-safety restrictions. Confirm details with the restaurant before choosing a meal.",
       });
     }
     const bodyDietRestrictions = dietaryRestrictions
@@ -223,18 +224,37 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
       new Set([...profileDietRestrictions, ...bodyDietRestrictions]),
     ).filter((diet) => diet.toLowerCase() !== acknowledgedDietIdentity?.toLowerCase());
 
-    // Find meals — pass cuisine preference from the DB user profile so the
-    // restaurant search query is biased toward the user's preferred cuisine type
+    // Find meals — an explicit per-request cuisine override from the builder
+    // supersedes the user's saved profile cuisine for this search only (without
+    // modifying the profile or bypassing allergies/clinical/dietary rules).
+    const effectiveCuisinePreference = explicitCuisine ?? contextUser?.cuisinePreference ?? null;
+    const effectiveContextUser =
+      explicitCuisine && contextUser
+        ? { ...contextUser, cuisinePreference: explicitCuisine }
+        : contextUser;
+    const effectiveProtocolEnvelope =
+      explicitCuisine && protocolEnvelope
+        ? { ...protocolEnvelope, cuisinePreference: explicitCuisine }
+        : protocolEnvelope;
+    const effectiveProtocolBlock = explicitCuisine
+      ? [
+          protocolBlock,
+          `EXPLICIT CUISINE OVERRIDE FOR THIS REQUEST: The user explicitly selected "${explicitCuisine}" cuisine for this search. Honor "${explicitCuisine}" cuisine and ignore any conflicting saved profile cuisine preference for this request only. All allergies, dietary restrictions, and clinical protocols remain strictly enforced.`,
+        ]
+          .filter(Boolean)
+          .join("\n\n")
+      : protocolBlock;
+
     const rawResults = await findMealsNearby({
       mealQuery,
       zipCode,
-      user: contextUser,
+      user: effectiveContextUser,
       dietaryRestrictions: effectiveDietRestrictions.length > 0 ? effectiveDietRestrictions : undefined,
       priceRange: Array.isArray(priceRange) && priceRange.length > 0 ? priceRange : undefined,
-      protocolBlock,
+      protocolBlock: effectiveProtocolBlock,
       builderBlock,
-      cuisinePreference: contextUser?.cuisinePreference ?? null,
-      protocolEnvelope,
+      cuisinePreference: effectiveCuisinePreference,
+      protocolEnvelope: effectiveProtocolEnvelope,
       remainingMacrosBlock,
     });
 
@@ -287,16 +307,23 @@ router.post('/meal-finder', requireAuth, async (req, res) => {
       commitAdvisoryOverrideToken(claimedGovernanceToken);
       claimedGovernanceToken = undefined;
     }
+    const resolvedLang = resolveRequestLanguagePreference(contextUser?.preferredLanguage) === "es" ? "es" : "en";
+    const verificationNotice = buildRestaurantVerificationNotice(protocolEnvelope, resolvedLang);
     return res.status(200).json({
       success: true,
       query: mealQuery,
       zipCode,
-       results: glucoseFilteredResults,
-       count: glucoseFilteredResults.length,
-       ...(glucoseFilteredResults.length === 0 && {
-        message: process.env.NODE_ENV === "development"
-          ? "No verified nearby restaurants with suitable meal recommendations were available. Try a different request or ZIP code."
-          : `No restaurants found serving "${mealQuery}" near ZIP ${zipCode}. Try a different search or ZIP code.`
+      results: glucoseFilteredResults,
+      count: glucoseFilteredResults.length,
+      ...(verificationNotice ? { verificationNotice } : {}),
+      ...(glucoseFilteredResults.length === 0 && {
+        message: verificationNotice
+          ? (resolvedLang === "es"
+              ? `No se encontraron platillos cercanos que cumplan con todas tus restricciones activas para "${mealQuery}". Prueba otra búsqueda o confirma ingredientes directamente con el restaurante. ${verificationNotice}`
+              : `No nearby dishes met all of your active safety filters for "${mealQuery}". Try a broader search or confirm ingredients directly with the restaurant. ${verificationNotice}`)
+          : (process.env.NODE_ENV === "development"
+              ? "No verified nearby restaurants with suitable meal recommendations were available. Try a different request or ZIP code."
+              : `No restaurants found serving "${mealQuery}" near ZIP ${zipCode}. Try a different search or ZIP code.`)
       })
     });
     

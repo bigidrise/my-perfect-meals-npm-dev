@@ -95,8 +95,7 @@ function getModalConfig(
         headline: `You have ${daysRemaining} days of ${tierLabel} access`,
         body:
           "Make the most of your trial — personalised meal plans, clinical-grade nutrition tools, and AI coaching are all yours right now.",
-        primaryCta: "Explore features",
-        secondaryCta: "Upgrade now",
+        primaryCta: "Continue to Macro Calculator",
       };
     case "3d":
       return {
@@ -181,7 +180,9 @@ export function TrialMilestoneModal() {
   function handlePrimary() {
     setOpen(false);
     if (activeBucket === "7d") {
-      setLocation("/business-center");
+      if (!location.startsWith("/macro-counter")) {
+        setLocation("/macro-counter");
+      }
     } else {
       setLocation("/pricing");
     }

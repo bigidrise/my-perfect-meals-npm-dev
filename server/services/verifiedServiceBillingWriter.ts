@@ -61,6 +61,7 @@ export async function verifySubscriptionBillingFacts(input: {
     priceId: item.price.id,
     stripeLookupKey: item.price.lookup_key,
     metadataSku: subscription.metadata?.sku,
+    livemode: typeof subscription.livemode === "boolean" ? subscription.livemode : undefined,
   });
   if (!plan || plan.planLookupKey !== expectedPlanKey) {
     throw new Error("Stripe price does not match the expected service plan");

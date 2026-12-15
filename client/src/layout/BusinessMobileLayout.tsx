@@ -15,7 +15,7 @@ type ActiveWorkspace = {
 };
 
 const MOBILE_BUSINESS_NAV = [
-  { path: "/business-center", label: "Suite", icon: LayoutDashboard, exact: true },
+  { path: "/business-center/partners", label: "Partners", icon: Handshake, alsoMatches: ["/business-center"] },
   { path: "/business-organizations", label: "Organizations", icon: Building2 },
   { path: "/business-dashboard", label: "Dashboard", icon: CircleGauge },
   { path: "/org-success-center", label: "Success", icon: Handshake },
@@ -29,10 +29,9 @@ function titleForRoute(path: string): string {
   }
   if (path === "/org-success-center") return "Success Center";
   if (path.startsWith("/business-center/academy")) return "Academy";
-  if (path.startsWith("/business-center/partners")) return "Partner Programs";
+  if (path === "/business-center" || path.startsWith("/business-center/partners")) return "Partner Programs";
   if (path.startsWith("/business-center/promotions")) return "Promotions";
   if (path.startsWith("/business-center/affiliate")) return "Partner & Revenue";
-  if (path === "/business-center") return "Business Suite";
   return "Business Suite";
 }
 
@@ -124,9 +123,12 @@ export default function BusinessMobileLayout({
         <div className="grid h-16 grid-cols-5">
           {MOBILE_BUSINESS_NAV.map((item) => {
             const { path, label, icon: Icon } = item;
-            const active = ("exact" in item && item.exact)
-              ? location === path
-              : location === path || location.startsWith(`${path}/`);
+            const alsoMatches: readonly string[] =
+              "alsoMatches" in item ? item.alsoMatches : [];
+            const active =
+              location === path ||
+              location.startsWith(`${path}/`) ||
+              alsoMatches.includes(location);
             return (
               <Link
                 key={path}

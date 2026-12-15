@@ -135,7 +135,7 @@
   "restaurantPortions": {
     "processingUncertain": "Processing classification is uncertain because restaurant ingredients and preparation were not verified.",
     "estimatedPlateGuidance": "Suggested quantities and nutrition are estimates for this entire plate, including sides and sauces.",
-    "missingPortionGuidance": "Portion breakdown unavailable: the model did not supply valid food-by-food quantities. This is a limited recommendation, not an established plate. Confirm portions before using its nutrition estimates.",
+    "missingPortionGuidance": "Estimated portion sizes are not available for this dish. This is a limited recommendation — confirm serving sizes with restaurant staff before relying on nutrition estimates.",
     "savedPortionUnavailable": "Portion breakdown unavailable in this saved recommendation.",
     "publishedPortionGuidance": "Nutrition is copied from the source menu item. Requested changes have not been nutritionally recalculated; confirm the published serving and preparation.",
     "unknownCuisine": "This restaurant's cuisine could not be verified. Any suggestions are unverified ideas, not confirmation of its current menu. Confirm availability and ingredients with the venue.",
@@ -144,7 +144,7 @@
     "clinicalVerificationNotice": "Restaurant ingredients, preparation, and nutrition are not fully verified. Nutrition numbers are estimates, not proof of clinical compliance; confirm details with the restaurant.",
     "recommendedServing": "Recommended serving",
     "yourPlate": "Your plate",
-    "estimatedServing": "Portions and nutrition are model estimates for the same suggested serving, not independently calculated or verified.",
+    "estimatedServing": "Portions and nutrition are estimates for this suggested plate, not independently calculated or verified.",
     "publishedServing": "Menu-source nutrition; modifications not recalculated.",
     "unestablishedServing": "Serving not established."
   },
@@ -1413,6 +1413,8 @@
     "calories": "Calories",
     "noTargets": "No targets set yet. Recalculate your macros to get started.",
     "recalculate": "Recalculate Macros",
+    "returnToMacroCalculatorPrompt": "Done adding your medication or lab details — or want to add them later? Head right back to finish your Macro Calculator.",
+    "returnToMacroCalculatorCta": "Go Back & Finish Macro Calculator",
     "logMacros": "Log Macros",
     "addBtn": "Add",
     "resetToday": "Reset Today",
@@ -4611,6 +4613,22 @@
     "restoring": "Restoring image…"
   },
   "referralTools": {
+    "loadFailed": "Could not load your affiliate profile. Please refresh and try again.",
+    "unavailable": "Referral tools unavailable",
+    "activationRequired": "Complete your affiliate enrollment and activation to access referral tools.",
+    "noTools": "Your referral credentials are not available yet.",
+    "promoCode": "Promo Code",
+    "referralLink": "Referral Link",
+    "qrCode": "QR Code",
+    "copyCode": "Copy Code",
+    "copyLink": "Copy Link",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "customerDiscount": "Gives customers {{discount}}% off",
+    "downloadPng": "Download PNG",
+    "downloadSvg": "Download SVG",
+    "qrAlt": "Referral QR Code",
+    "downloading": "Downloading QR code as {{format}}…",
     "downloadFailed": "Could not download the QR code. Please try again."
   },
   "allergyConflict": {
@@ -4805,5 +4823,180 @@
     "sourceAll": "Source: FDA, CDC, EPA, ACOG",
     "sourceMercury": "Source: FDA/EPA",
     "sourceListeria": "Source: CDC, FDA"
+  },
+  "partnershipsLanding": {
+    "eyebrow": "My Perfect Meals",
+    "heading": "Your Passion. Your Business.",
+    "subtitle": "Share what you love. Help others. Build your business with My Perfect Meals.",
+    "affiliate": {
+      "badge": "Self-Guided",
+      "title": "Affiliate & Creator Program",
+      "commission": "Earn 30% recurring commissions for the first 24 months of qualifying customer subscriptions.",
+      "description": "Turn your passion for food, nutrition and wellness into recurring income.",
+      "requirements": "Requires an active Pro subscription or higher and My Perfect Meals Academy certification.",
+      "note": "Independent affiliates do not need ProCare or an Organization subscription.",
+      "cta": "Become an Affiliate"
+    },
+    "business": {
+      "badge": "Teams & Practices",
+      "title": "Business & Professional",
+      "price": "Starting at $44.99/month.",
+      "description": "Manage clients, deliver personalized nutrition support and grow your practice.",
+      "cta": "Start Your Business"
+    },
+    "founding": {
+      "badge": "By Application",
+      "title": "Founding Business Partners",
+      "description": "Build a strategic relationship with My Perfect Meals by application and consultation.",
+      "cta": "Explore Partnership"
+    },
+    "additionalHeading": "Additional Opportunities",
+    "additional": {
+      "healthcare": "Healthcare & Clinical Partnerships",
+      "industry": "Industry & Strategic Partnerships",
+      "whiteLabel": "White Label Solutions",
+      "howItWorks": "How Partnerships Work",
+      "partnerManagement": "Partner Management",
+      "adminBadge": "Admin"
+    },
+    "educationHeading": "Education & Video Resources",
+    "academy": {
+      "title": "My Perfect Meals Academy",
+      "tagline": "Learn it. Share it. Earn with it.",
+      "description": "Learn the platform, develop your marketing skills and build your business.",
+      "cta": "Open Academy"
+    },
+    "videos": {
+      "title": "Video Tutorials",
+      "description": "Watch platform walkthroughs and demonstrations on the official My Perfect Meals YouTube channel.",
+      "cta": "Watch Video Tutorials"
+    },
+    "consultation": {
+      "prompt": "Not sure which partnership fits best?",
+      "cta": "Request a Partnership Consultation",
+      "disclosure": "Not a commitment. Every request is reviewed personally. Approved partnerships and commissions are governed by their applicable terms."
+    },
+    "footer": {
+      "brand": "My Perfect Meals",
+      "signIn": "Already a member? Sign in"
+    },
+    "backToBusinessCenter": "Business Center",
+    "pageTitle": "Partner Programs"
+  },
+  "businessSuiteGate": {
+    "title": "Sign in to continue",
+    "description": "Sign in or create your My Perfect Meals account to access this Business Center destination. We will bring you right back here.",
+    "signIn": "Sign In",
+    "createAccount": "Create Account"
+  },
+  "publicAcademyEntry": {
+    "eyebrow": "My Perfect Meals Academy",
+    "heading": "Learn it. Share it. Earn with it.",
+    "description": "Explore how My Perfect Meals works through guided Platform Mastery lessons, Learning Mode, and optional certification tracks after signing in or creating an account.",
+    "signIn": "Sign In to Open Academy",
+    "createAccount": "Create an Account",
+    "backToPartners": "Partnerships",
+    "youtubeTitle": "Watch Video Tutorials Now",
+    "youtubeDescription": "Start learning right away with platform walkthroughs and feature demonstrations on the official My Perfect Meals YouTube channel.",
+    "youtubeCta": "Watch on YouTube",
+    "tracksHeading": "What You Can Access Inside the Academy",
+    "track1Title": "Platform Mastery (Learning Mode & Certification)",
+    "track1Description": "9 guided modules covering profiles, meal builders, grocery planning, dining out, biometrics, and brand standards.",
+    "track2Title": "Marketing & Coaching",
+    "track2Description": "6 business and communication modules that pair with Platform Mastery for the MPM Specialist credential.",
+    "track3Title": "ProCare Certification (Optional)",
+    "track3Description": "Role-specific training for coaches, trainers, dietitians, and clinicians managing clients."
+  },
+  "academyAffiliateHandoff": {
+    "eyebrow": "Affiliate & Creator Program",
+    "phase1Title": "Step 1 of 2: Complete Platform Mastery",
+    "phase1Description": "Finish all 9 Platform Mastery lessons to unlock Phase 2 Marketing & Coaching.",
+    "phase1Cta": "Continue Platform Mastery",
+    "phase2Title": "Step 2 of 2: Complete Marketing & Coaching",
+    "phase2Description": "Platform Mastery is complete. Finish all 6 Marketing & Coaching modules to earn your MPM Specialist certification.",
+    "phase2Cta": "Continue Marketing & Coaching",
+    "readyTitle": "Ready for Affiliate Activation",
+    "readyDescription": "Both required Academy phases are verified complete. Review your status and activate your personal 30% / 24-month affiliate account when ready.",
+    "readyCta": "Continue to Affiliate Activation",
+    "activeTitle": "Affiliate Account Active",
+    "activeDescription": "Your personal Affiliate & Creator account is active. Open your Affiliate Dashboard to access your referral link and tools.",
+    "activeCta": "Open Affiliate Dashboard",
+    "independentNote": "Independent affiliates do not need ProCare or an Organization subscription."
+  },
+  "affiliateProgress": {
+    "heading": "Your Affiliate & Creator Progress",
+    "steps": {
+      "subscription": "Subscription Eligibility (Pro or higher)",
+      "enrollment": "Academy Enrollment",
+      "phase1": "Phase 1: Platform Mastery (9 lessons)",
+      "phase2": "Phase 2: Marketing & Coaching (6 modules)",
+      "specialist": "MPM Specialist Certification",
+      "activation": "Affiliate Account Activation",
+      "dashboard": "Affiliate Dashboard Availability"
+    },
+    "status": {
+      "verified": "Verified",
+      "eligible": "Eligible (Pro+)",
+      "upgradeRequired": "Upgrade to Pro Required",
+      "enrolled": "Enrolled",
+      "notStarted": "Not Started",
+      "complete": "Complete",
+      "inProgress": "{{completed}}/{{total}} complete",
+      "readyToActivate": "Ready to Activate",
+      "pending": "Pending Previous Steps",
+      "active": "Active",
+      "available": "Available",
+      "unavailable": "Available After Activation"
+    },
+    "commissionRate": "Commission Rate",
+    "commissionValue": "30% for first 24 months per qualifying customer",
+    "independentNote": "Independent affiliates do not need ProCare or an Organization subscription.",
+    "upgradeCta": "Upgrade to Pro to Continue",
+    "continueAcademyCta": "Continue Your Academy",
+    "activateCta": "Activate 30% Affiliate Account",
+    "activatingCta": "Activating Affiliate Account…",
+    "openDashboardCta": "Open Affiliate Dashboard",
+    "openingDashboardCta": "Opening Dashboard…",
+    "readyHelp": "Platform Mastery and Marketing & Coaching are verified complete. Activate your personal affiliate account to unlock your 30% / 24-month referral link.",
+    "educationHeading": "Brand Standards & Video Education",
+    "educationDescription": "My Perfect Meals Academy is the authoritative training resource for marketing guidelines, approved language, and platform walkthroughs.",
+    "openAcademyCta": "Open My Perfect Meals Academy",
+    "watchVideosCta": "Watch Official Video Tutorials"
+  },
+  "affiliateDashboardScope": {
+    "personalTab": "Personal Affiliate",
+    "organizationTab": "Organization Revenue",
+    "switcherLabel": "Active Revenue View",
+    "backToAffiliate": "Affiliate & Creator Program",
+    "backToBusiness": "Business Dashboard"
+  },
+  "affiliateErrors": {
+    "AUTH_REQUIRED": "Please sign in to access your affiliate tools.",
+    "NO_AUTHORIZED_WORKSPACE": "Select an authorized business workspace.",
+    "ORGANIZATION_MANAGER_REQUIRED": "Only an organization owner or administrator can manage these referral tools.",
+    "AFFILIATE_ACCOUNT_NOT_FOUND": "Complete your affiliate enrollment to access referral tools.",
+    "WORKSPACE_SELECTION_REQUIRED": "Select the business workspace you want to manage.",
+    "INVALID_WORKSPACE_SELECTION": "You do not have access to the selected business workspace.",
+    "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED": "An active paid Pro or Clinical subscription is required for personal affiliate participation.",
+    "FAMILY_PLAN_POLICY_PENDING": "Family plan affiliate eligibility is pending review. An individual paid Pro or Clinical subscription is required.",
+    "INTERNAL_EXCEPTION_NOT_ESTABLISHED": "This account type does not automatically qualify for commercial affiliate activation.",
+    "PROFESSIONAL_CAPACITY_PLAN_NOT_PERSONAL": "Professional capacity plans are managed separately from personal affiliate subscriptions.",
+    "ACADEMY_INCOMPLETE": "Complete My Perfect Meals Academy Phase 1 and Phase 2 before activating your affiliate account.",
+    "AFFILIATE_TERMS_REQUIRED": "Please accept the affiliate program terms before activating your account.",
+    "ACTIVATION_RECONCILIATION_REQUIRED": "Your previous activation attempt needs verification before retrying. Please contact support.",
+    "COMMISSION_TERMS_PENDING_APPROVAL": "Organization commission terms require approval before activation.",
+    "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED": "This organization's commercial arrangement requires administrative verification before activation.",
+    "REWARDFUL_OWNERSHIP_VERIFICATION_REQUIRED": "Verified ownership confirmation or authorized administrative recovery is required to connect this account.",
+    "AFFILIATE_ACCOUNT_STATE_CHANGED": "Your affiliate account status changed while syncing. Please refresh and try again.",
+    "PERSONAL_AFFILIATE_ACTIVATION_IN_PROGRESS": "Your affiliate activation is currently in progress. Please wait a moment and refresh.",
+    "ORGANIZATION_REWARDFUL_SETUP_ALREADY_STARTED": "Organization affiliate setup is already in progress. Please wait a moment and refresh.",
+    "AFFILIATE_PENDING_CONFIRMATION": "Your affiliate account is pending external confirmation. Check your email to finish confirming.",
+    "AFFILIATE_RECOVERY_REVIEW_REQUIRED": "Account recovery is currently unavailable through self-service. Please contact support for assistance.",
+    "HISTORICAL_RECOVERY_SUSPENDED": "Historical account recovery is currently unavailable. Please contact support for assistance.",
+    "AFFILIATE_ACCOUNT_DELETED": "This affiliate account has been deleted or disconnected. Historical records remain available, but active referral tools are disabled.",
+    "AFFILIATE_ACCOUNT_RESTRICTED": "Active referral tools are currently unavailable for this affiliate account. Please contact support.",
+    "AFFILIATE_NOT_ACTIVE": "An active, commercially eligible affiliate account is required for this action.",
+    "REWARDFUL_SSO_UNAVAILABLE": "Could not open your verified partner portal right now. Please try again shortly.",
+    "AFFILIATE_ACTIVATED_SUCCESS": "Your affiliate account is active and ready to share."
   }
 }

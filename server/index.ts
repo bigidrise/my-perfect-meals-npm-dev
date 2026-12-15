@@ -255,7 +255,14 @@ app.use(developmentStripeIsolationMiddleware);
 // IMPORTANT: Use specific path /api/stripe/webhook to avoid intercepting other /api/stripe/* routes
 app.use("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookRouter);
 
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({
+  limit: "10mb",
+  verify: (req: any, _res, buf) => {
+    if (req.originalUrl?.startsWith("/api/webhooks/rewardful")) {
+      req.rawBody = buf;
+    }
+  },
+}));
 app.use(express.urlencoded({ extended: false }));
 
 // ─── SECURITY: SESSION_SECRET must be set — never fall back to a default ──────

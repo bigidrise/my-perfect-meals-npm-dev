@@ -200,10 +200,11 @@ router.post("/api/auth/signup", async (req, res) => {
     const businessPilotAuthorization = await findOpenBusinessPilotAuthorizationByEmail(email);
 
     // Tester accounts get immediate full access via planLookupKey. Normal
-    // consumers get a 7-day signup trial unless their email has a pending
-    // pre-registration access record. Pilot/Client records grant 30 days by
-    // default, but their clock still starts only here at account activation.
-    // ProCare accounts get their plan directly and do not receive a trial.
+    // consumers receive Free membership by default (no automatic 7-day trial).
+    // Temporary trials are granted only when the email has an explicit pending
+    // pre-registration access record (Pilot/Client: 30 days by default, clock
+    // starts here at account activation). ProCare accounts get their plan
+    // directly and do not receive a trial.
     const isNormalConsumer = !isTester
       && !professionalSetupRequested
       && !isValidPilotSignup

@@ -64,6 +64,8 @@ export interface User {
   entitlements?: string[];
 
   planLookupKey?: string | null;
+  personalPlanLookupKey?: string | null;
+  personalSubscriptionStatus?: string | null;
   /** Server-resolved personal access; not a subscription or practitioner credential. */
   personalClinicalReconciliationEndsAt?: string | null;
 

@@ -851,14 +851,19 @@ function AccountMacroCounter() {
     "even" | "workout" | "morning" | "evening" | "ai"
   >((user?.starchDistributionStrategy as "even" | "workout" | "morning" | "evening" | "ai") ?? "even");
 
-  // Clinical Context Screening — hydrate from DB via user profile on reload
+  // Clinical Context Screening — hydrate from local calculator draft first, then DB user profile
   const [clinicalContextResponse, setClinicalContextResponse] = useState<
     "yes" | "no" | "unsure" | undefined
-  >(user?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined);
+  >(
+    (savedSettings?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined) ??
+    (user?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined)
+  );
   const [clinicalContextCategories, setClinicalContextCategories] = useState<string[]>(
-    Array.isArray(user?.clinicalContextCategories)
-      ? (user.clinicalContextCategories as string[])
-      : []
+    Array.isArray(savedSettings?.clinicalContextCategories)
+      ? (savedSettings.clinicalContextCategories as string[])
+      : Array.isArray(user?.clinicalContextCategories)
+        ? (user.clinicalContextCategories as string[])
+        : []
   );
 
   // Clinical Precision Status — fetched from /api/prescription/clinical-status on the save step.
@@ -903,7 +908,7 @@ function AccountMacroCounter() {
     );
     if (hasExistingSettings) return "done";
     try {
-      const persisted = sessionStorage.getItem("macro_guided_step");
+      const persisted = sessionStorage.getItem(calculatorStorageKeys.step);
       if (persisted) {
         const stepOrder: GuidedStep[] = ["entry","goal","commitmentLevel","bodyType","units","sex","age","height","weight","waist","activity","syncWeight","metabolic","results","nutritionStrategy","starch","clinicalContext","bodyComposition","save","done"];
         if (stepOrder.includes(persisted as GuidedStep)) return persisted as GuidedStep;
@@ -1231,9 +1236,18 @@ function AccountMacroCounter() {
   //   return () => clearTimeout(timer);
   // }, []);
 
-  // Nutrition Profile state
-  // Save calculator settings to localStorage whenever they change
+  // Track which account owns the currently loaded draft so switching personas
+  // or mounting before auth hydration can never leak one account's draft into
+  // another account's localStorage key.
+  const draftOwnerAccountIdRef = useRef<string | null>(calculatorDraftAccountId);
+
+  // Save calculator settings to account-scoped localStorage whenever they change
   useEffect(() => {
+    // If the active account changed while mounted, do NOT overwrite the new
+    // account's draft with the previous account's in-memory React state.
+    if (draftOwnerAccountIdRef.current !== calculatorDraftAccountId) {
+      return;
+    }
     try {
       const settings = {
         goal,
@@ -1253,6 +1267,8 @@ function AccountMacroCounter() {
         proteinPerKg,
         fatPct,
         sugarCapMode,
+        clinicalContextResponse,
+        clinicalContextCategories,
       };
       localStorage.setItem(
         calculatorStorageKeys.settings,
@@ -1263,6 +1279,8 @@ function AccountMacroCounter() {
       console.error("Failed to save macro settings:", error);
     }
   }, [
+    calculatorDraftAccountId,
+    calculatorStorageKeys.settings,
     goal,
     bodyType,
     userType,
@@ -1280,6 +1298,8 @@ function AccountMacroCounter() {
     proteinPerKg,
     fatPct,
     sugarCapMode,
+    clinicalContextResponse,
+    clinicalContextCategories,
   ]);
 
   useEffect(() => {
@@ -3027,10 +3047,28 @@ function AccountMacroCounter() {
                                   ].filter(Boolean).join(", ")}.{" "}
                                 </>
                               )}{t("Add your treatment details and relevant lab values in Biometrics so My Perfect Meals can evaluate this context more completely and provide more informed, clinically aware personalization.")}</p>
-                            <a
-                              href="/my-biometrics"
-                              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold"
-                            >{t("Add Medication & Lab Details")}</a>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (clinicalContextResponse && user?.id && !user.id.startsWith("guest-")) {
+                                  try {
+                                    await apiRequest(apiUrl("/api/prescription/clinical-context"), {
+                                      method: "PATCH",
+                                      body: JSON.stringify({
+                                        clinicalContextResponse,
+                                        selectedClinicalCategories:
+                                          clinicalContextResponse === "yes" ? clinicalContextCategories : [],
+                                      }),
+                                      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+                                    });
+                                  } catch {
+                                    // non-blocking save before navigating to Biometrics
+                                  }
+                                }
+                                setLocation("/my-biometrics?section=labs&from=macro-calculator");
+                              }}
+                              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold active:scale-[0.99]"
+                            >{t("Add Medication & Lab Details")}</button>
                           </div>
                         )}
                       </div>
@@ -3258,14 +3296,14 @@ function AccountMacroCounter() {
                           const assignedBuilder = getAssignedBuilderFromStorage();
                           if (!setupGuideEnabled) {
                             advanceGuided("done");
-                            try { sessionStorage.removeItem("macro_guided_step"); } catch {}
+                            try { sessionStorage.removeItem(calculatorStorageKeys.step); } catch {}
                           }
                           await performMacroAndBiometricsSave(buildMacroTargetsFromResults(), {
                             successTitle: "Macros & Stats Saved",
                             onComplete: () => {
                               if (setupGuideEnabled) {
                                 advanceGuided("done");
-                                try { sessionStorage.removeItem("macro_guided_step"); } catch {}
+                                try { sessionStorage.removeItem(calculatorStorageKeys.step); } catch {}
                               }
                               if (hasActivePaidSubscription(user)) {
                                 setLocation(assignedBuilder.path);

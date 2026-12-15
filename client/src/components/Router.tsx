@@ -1058,6 +1058,9 @@ export default function Router() {
     !location.startsWith("/join/clinic") &&
     !location.startsWith("/join/business-offer") &&
     !location.startsWith("/business-center") &&
+    location !== "/partners" &&
+    !location.startsWith("/partners/") &&
+    !(location === "/academy" && !user) &&
     location !== "/business-dashboard" &&
     location !== "/business/dashboard" &&
     location !== "/business-organizations" &&
@@ -1170,7 +1173,17 @@ export default function Router() {
         return p.age && (p.heightFt || p.heightCm) && (p.weightLbs || p.weightKg);
       } catch { return false; }
     })();
-    if (!hasMacroProfile && !hasLocalMacroSettings) {
+    // Allow intentional navigation from Macro Calculator to Biometrics Lab Values
+    // so users can enter medication & lab details before finishing macro targets.
+    const isBiometricsLabEntryFromCalculator =
+      location === "/my-biometrics" &&
+      typeof window !== "undefined" &&
+      (() => {
+        const sp = new URLSearchParams(window.location.search);
+        return sp.get("section") === "labs" || sp.get("from") === "macro-calculator";
+      })();
+
+    if (!hasMacroProfile && !hasLocalMacroSettings && !isBiometricsLabEntryFromCalculator) {
       guardRedirectedRef.current = true;
       toast({
         title: t("One more step"),

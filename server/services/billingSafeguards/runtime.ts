@@ -6,7 +6,12 @@ import {
   BillingSafetyError, subjectKey, subscriptionSubject, terminalSubscriptionStates, type BillingSubject,
 } from "./subjects";
 import { subscriptionInventory } from "./inventory";
-import { STRIPE_PRICE_IDS } from "../../config/stripePrices";
+import {
+  HISTORICAL_STRIPE_PRICES,
+  STRIPE_KEY_MODE,
+  STRIPE_PRICE_IDS,
+  type HistoricalStripePriceEntry,
+} from "../../config/stripePrices";
 
 /** Opt-in only. No env is changed, no DDL is executed, and imports start no workers. */
 export function billingSafeguardsEnabled(): boolean {
@@ -14,7 +19,13 @@ export function billingSafeguardsEnabled(): boolean {
 }
 export const BILLING_CHECKOUT_IMPLEMENTATION_VERSION = "durable-subject-checkout-v1";
 
-export function managedBillingPrices(prices: Record<string, string>): Map<string, string> {
+export function managedBillingPrices(
+  prices: Record<string, string>,
+  options?: {
+    livemode?: boolean;
+    historicalEntries?: readonly HistoricalStripePriceEntry[];
+  },
+): Map<string, string> {
   const result = new Map<string, string>();
   for (const [plan, price] of Object.entries(prices)) {
     if (!price) continue;
@@ -22,6 +33,24 @@ export function managedBillingPrices(prices: Record<string, string>): Map<string
       throw new BillingSafetyError("BILLING_PRICE_CONFIGURATION_CONFLICT", "Billing prices require review.", 503);
     }
     result.set(price, plan);
+  }
+  const mode =
+    typeof options?.livemode === "boolean"
+      ? options.livemode
+        ? "LIVE"
+        : "TEST"
+      : STRIPE_KEY_MODE;
+  const historical = options?.historicalEntries ?? HISTORICAL_STRIPE_PRICES;
+  for (const entry of historical) {
+    if (entry.mode !== mode || !entry.priceId) continue;
+    if (result.has(entry.priceId) && result.get(entry.priceId) !== entry.planLookupKey) {
+      throw new BillingSafetyError(
+        "BILLING_PRICE_CONFIGURATION_CONFLICT",
+        "Historical and current billing prices conflict and require review.",
+        503,
+      );
+    }
+    result.set(entry.priceId, entry.planLookupKey);
   }
   const relationshipPrice = process.env.STRIPE_PRICE_PROCARE;
   if (relationshipPrice && !result.has(relationshipPrice)) {

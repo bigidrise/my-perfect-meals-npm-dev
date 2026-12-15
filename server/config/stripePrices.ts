@@ -110,6 +110,64 @@ const signatureKitchenPartner = safePrice(
   false,
 );
 
+export type StripeKeyMode = "LIVE" | "TEST" | "UNKNOWN";
+
+export const STRIPE_KEY_MODE: StripeKeyMode = keyMode;
+
+export interface HistoricalStripePriceEntry {
+  readonly priceId: string;
+  readonly planLookupKey: LookupKey;
+  readonly mode: "LIVE" | "TEST";
+  readonly label: string;
+}
+
+/**
+ * Founder-verified historical Stripe subscription prices.
+ * Separated from current checkout prices (`STRIPE_PRICE_IDS`):
+ * - NEVER selectable for new checkout (`getTrustedCheckoutPlan` ignores this list).
+ * - Recognized only in their matching Stripe provider mode (`LIVE` vs `TEST`)
+ *   for existing subscriptions, renewals, entitlement verification, cancellation,
+ *   reconciliation, and duplicate-contract detection.
+ */
+export const HISTORICAL_STRIPE_PRICES: readonly HistoricalStripePriceEntry[] = [
+  {
+    priceId: "price_1T7N5TAf3dfji9GPx4u4ItaM",
+    planLookupKey: "mpm_trainer_5",
+    mode: "LIVE",
+    label: "Trainer 5 ($39.99/mo historical)",
+  },
+  {
+    priceId: "price_1Tb1boAf3dfji9GPGlD8czK3",
+    planLookupKey: "mpm_trainer_5",
+    mode: "LIVE",
+    label: "Trainer 5 ($49.99/mo historical)",
+  },
+  {
+    priceId: "price_1T7N5VAf3dfji9GP9BQbUCRz",
+    planLookupKey: "mpm_trainer_10",
+    mode: "LIVE",
+    label: "Trainer 10 ($69.99/mo historical)",
+  },
+  {
+    priceId: "price_1T7N5QAf3dfji9GPmZwTrl8E",
+    planLookupKey: "mpm_trainer_25",
+    mode: "LIVE",
+    label: "Trainer 25 ($99.99/mo historical)",
+  },
+  {
+    priceId: "price_1T7N5UAf3dfji9GPWEPbwynr",
+    planLookupKey: "mpm_trainer_50",
+    mode: "LIVE",
+    label: "Trainer 50+ ($125.99/mo historical)",
+  },
+  {
+    priceId: "price_1T7N5QAf3dfji9GPnxpLdJRl",
+    planLookupKey: "mpm_family_base",
+    mode: "LIVE",
+    label: "Family Base ($49.99/mo historical)",
+  },
+];
+
 /* Mapping must match LookupKey exactly */
 
 export const STRIPE_PRICE_IDS: Record<LookupKey, string> = {

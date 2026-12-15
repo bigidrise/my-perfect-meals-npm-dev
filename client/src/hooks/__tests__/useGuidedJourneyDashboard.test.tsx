@@ -171,7 +171,7 @@ test("failed reads display no invented stages, block navigation, and Retry recov
 });
 test.each([
   { configured: true, partialTargets: true }, { configured: true, builder: null },
-  { configured: true, builder: "diabetic" }, { builder: "diabetic" },
+  { configured: true, builder: "diabetic" }, { builder: "unregistered_builder" },
 ])("unknown progress or unsupported assignments never navigate: %j", async setup => {
   request.mockResolvedValue(await snapshot(setup));
   const options = input();
@@ -351,10 +351,21 @@ test("a conflicting professional Builder assignment is not overwritten or naviga
   expect(owner.studioMembership.assignedBuilder).toBe("diabetic");
 });
 test("unknown later evidence explains the disabled Continue even before onboarding completes", async () => {
-  request.mockResolvedValue(await snapshot({ builder: "diabetic" }));
+  request.mockResolvedValue(await snapshot({ builder: "unregistered_builder" }));
   const { result } = renderHook(() => useGuidedJourneyDashboard(input()));
   await waitFor(() => expect(result.current.model.loading).toBe(false));
   expect(result.current.model.statusText).toContain("assigned Meal Builder isn't available yet");
   expect(result.current.model.canContinue).toBe(false);
   expect(result.current.model.canRetry).toBe(true);
+});
+
+test("supported clinical builder assignment routes to its authorized builder when account matches", async () => {
+  const diabeticOwner: JourneyDashboardAccount = { ...account, activeBoard: "diabetic" };
+  request.mockResolvedValue(await snapshot({ configured: true, builder: "diabetic" }));
+  const options = input(diabeticOwner);
+  const { result } = renderHook(() => useGuidedJourneyDashboard(options));
+  await waitFor(() => expect(result.current.model.loading).toBe(false));
+  expect(result.current.model.canContinue).toBe(true);
+  await act(async () => { await result.current.continueSetup(); });
+  expect(options.navigate).toHaveBeenCalledWith("/diabetic-menu-builder");
 });

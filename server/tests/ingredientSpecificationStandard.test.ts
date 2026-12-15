@@ -270,4 +270,67 @@ describe("Ingredient specification recognition edge cases", () => {
       finding => finding.code === "ground_meat_ratio_missing"
     )?.repairHint).toContain("proporción");
   });
+
+  test("reports all missing whole-meat specifications in a single pass for 'sirloin steak'", () => {
+    const found = codes({ name: "sirloin steak" });
+    expect(found).toEqual(
+      expect.arrayContaining([
+        "meat_species_missing",
+        "meat_weight_basis_missing",
+        "meat_trim_state_missing",
+      ])
+    );
+    expect(found).not.toContain("meat_cut_missing");
+    expect(codes({ name: "raw trimmed beef sirloin steak" })).toEqual([]);
+  });
+
+  test("reports species, cut, weight basis, and trim state simultaneously for bare 'steak' and Spanish 'bistec'", () => {
+    const expectedAllFour = [
+      "meat_species_missing",
+      "meat_weight_basis_missing",
+      "meat_cut_missing",
+      "meat_trim_state_missing",
+    ];
+    expect(codes({ name: "steak" })).toEqual(expect.arrayContaining(expectedAllFour));
+
+    const esFindings = validateIngredientSpecifications(
+      [{ name: "bistec" }],
+      { ...generated, language: "es" }
+    );
+    expect(esFindings.map(f => f.code)).toEqual(expect.arrayContaining(expectedAllFour));
+    expect(esFindings.every(f => f.repairHint.length > 0)).toBe(true);
+  });
+
+  test("reports species and trim state simultaneously for 'raw lean sirloin steak'", () => {
+    const found = codes({ name: "raw lean sirloin steak" });
+    expect(found).toEqual(
+      expect.arrayContaining(["meat_species_missing", "meat_trim_state_missing"])
+    );
+    expect(found).not.toContain("meat_weight_basis_missing");
+    expect(found).not.toContain("meat_cut_missing");
+  });
+
+  test("reports species, ratio, and weight basis simultaneously for 'ground meat' and 'carne molida'", () => {
+    const expected = [
+      "meat_species_missing",
+      "ground_meat_ratio_missing",
+      "meat_weight_basis_missing",
+    ];
+    expect(codes({ name: "ground meat" })).toEqual(expect.arrayContaining(expected));
+
+    const esFindings = validateIngredientSpecifications(
+      [{ name: "carne molida" }],
+      { ...generated, language: "es" }
+    );
+    expect(esFindings.map(f => f.code)).toEqual(expect.arrayContaining(expected));
+  });
+
+  test.each([
+    "cauliflower steak",
+    "tuna steak",
+    "tofu steak",
+    "mushroom steak",
+  ])("exempts non-meat steak %s from meat species checks", name => {
+    expect(codes({ name })).toEqual([]);
+  });
 });

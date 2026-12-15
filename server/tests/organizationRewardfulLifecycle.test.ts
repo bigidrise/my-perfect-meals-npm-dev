@@ -27,21 +27,24 @@ describe("organization-owned Rewardful lifecycle", () => {
     });
   });
 
-  test("pilot completion exposes setup without creating or inferring an identity", () => {
+  test("expired unpaid pilot never independently enables setup", () => {
     expect(deriveOrganizationPartnerLifecycle({
       rewardfulAffiliateId: null,
       rewardfulState: "not_activated",
       business: activePilot,
       now: new Date("2026-01-31T00:00:00Z"),
     })).toMatchObject({
-      state: "setup_available",
-      setupAvailable: true,
-      reason: "onboarding_pilot_completed",
+      state: "not_available",
+      setupAvailable: false,
+      reason: "organization_paid_activation_required",
     });
   });
 
-  test("paid and authorized organizations can set up before a pilot clock", () => {
-    for (const commercialAccessMode of ["paid", "authorized_arrangement"] as const) {
+  test("paid and authorized organizations can set up when commercial eligibility is verified", () => {
+    for (const [commercialAccessMode, basis] of [
+      ["paid", "verified_paid_organization"],
+      ["authorized_arrangement", "authorized_commercial_arrangement"],
+    ] as const) {
       expect(deriveOrganizationPartnerLifecycle({
         rewardfulAffiliateId: null,
         rewardfulState: "not_activated",
@@ -49,6 +52,12 @@ describe("organization-owned Rewardful lifecycle", () => {
           ...activePilot,
           commercialAccessMode,
           commercialAccessEndsAt: null,
+        },
+        commercialEligibility: {
+          eligible: true,
+          basis,
+          code: "ORGANIZATION_COMMERCIALLY_ELIGIBLE",
+          reason: "Verified",
         },
       }).state).toBe("setup_available");
     }
@@ -61,7 +70,7 @@ describe("organization-owned Rewardful lifecycle", () => {
       business: { ...activePilot, status: "cancelled" },
     })).toMatchObject({
       state: "active",
-      setupAvailable: true,
+      setupAvailable: false,
       reason: "rewardful_active",
     });
   });

@@ -2770,6 +2770,8 @@ function AccountMyBiometrics() {
           </CardContent>
         </Card>
 
+        {/* CLINICAL LABS & MEDICATIONS — scroll target for section=labs */}
+        <div id="biometrics-labs-section" className="space-y-6 scroll-mt-24">
         {/* CLINICAL LABS - visible to all, locked for non-Clinical users (trial excluded) */}
         {user && user.id && (
           canAccessClinicalLabs(user) ? (
@@ -2819,6 +2821,25 @@ function AccountMyBiometrics() {
             </CardContent>
           </Card>
         )}
+
+        {returnSource?.path === "/macro-counter" && !isProSession && (
+          <Card className="bg-orange-950/40 backdrop-blur-lg border border-orange-500/40 rounded-2xl shadow-xl">
+            <CardContent className="p-4 space-y-3">
+              <p className="text-sm text-white/90">
+                {t("returnToMacroCalculatorPrompt", "Done adding your medication or lab details — or want to add them later? Head right back to finish your Macro Calculator.")}
+              </p>
+              <Button
+                type="button"
+                onClick={() => setLocation(returnSource.path)}
+                className="w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold active:scale-[0.99]"
+                data-testid="button-return-finish-macro-calculator"
+              >
+                {t("returnToMacroCalculatorCta", "Go Back & Finish Macro Calculator")}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+        </div>
 
         {/* Version tag for deployment tracking */}
         <div className="text-[10px] text-white/40 text-center mt-4 mb-2">
