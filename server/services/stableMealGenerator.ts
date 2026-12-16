@@ -24,9 +24,12 @@ import type { DebugMetadata } from "./aiTelemetry";
 import { 
   ensureHubsRegistered, 
   resolveHubCoupling, 
+  resolveMultiHubCoupling,
   detectHubTypeFromProfile,
-  isValidHubType
+  isValidHubType,
+  type HubCouplingResult
 } from "./hubCoupling";
+import { loadUserProtocolEnvelope } from "./protocolEnvelope";
 import { buildPalateSection, PalatePreferences } from "./promptBuilder";
 import { AVOIDANCE_EXPANSION } from "./allergyGuardrails";
 import { buildOncologySupportPrompt, isOncologySupportEnabled, ONCOLOGY_HARD_BLOCKED_INGREDIENTS, type OncologySupportContext } from "./guardrails/prompt/oncologySupportPromptBuilder";
@@ -873,48 +876,36 @@ export async function generateCravingMeal(targetMealType: MealType, craving?: st
     }
   }
   
-  // 🩺 HUB COUPLING: Get medical context for diabetic/GLP-1 users
+  // 🩺 MULTI-HUB COUPLING: Resolve ALL simultaneously active clinical hubs
+  // (diabetic + GLP-1 + anti-inflammatory) using UserProtocolEnvelope authority.
   let medicalHubContext: any = null;
   let detectedHubType: string | null = null;
+  let diabeticHubContext: HubCouplingResult | null = null;
+  let glp1HubContext: HubCouplingResult | null = null;
+  let antiInflammatoryHubContext: HubCouplingResult | null = null;
   if (userPrefs?.userId) {
     try {
       await ensureHubsRegistered();
-      detectedHubType = await detectHubTypeFromProfile(userPrefs.userId);
-      
-      if (detectedHubType === 'diabetic') {
-        medicalHubContext = await resolveHubCoupling('diabetic', userPrefs.userId, targetMealType);
-        if (medicalHubContext) {
-          console.log(`🩺 [DIABETES INTEGRATION] Active - BGL context loaded for user ${userPrefs.userId.substring(0, 8)}...`);
-          if (medicalHubContext.guardrails?.carbCeiling) {
-            console.log(`🩺 Diabetic guardrails applied`);
-          }
-        }
-      } else if (detectedHubType === 'glp1') {
-        medicalHubContext = await resolveHubCoupling('glp1', userPrefs.userId, targetMealType);
-        if (medicalHubContext) {
-          console.log(`💉 [GLP-1 INTEGRATION] Active - symptom context loaded for user ${userPrefs.userId.substring(0, 8)}...`);
-          if (medicalHubContext.guardrails) {
-            console.log(`💉 GLP-1 guardrails applied`);
-          }
-        }
-      } else if (detectedHubType === 'anti-inflammatory') {
-        medicalHubContext = await resolveHubCoupling('anti-inflammatory', userPrefs.userId, targetMealType);
-        if (medicalHubContext) {
-          console.log(`🌿 [ANTI-INFLAMMATORY INTEGRATION] Active - diet context loaded for user ${userPrefs.userId.substring(0, 8)}...`);
-          if (medicalHubContext.guardrails) {
-            console.log(`🌿 Anti-inflammatory guardrails applied`);
-          }
-        }
+      const envelope = await loadUserProtocolEnvelope(userPrefs.userId).catch(() => null);
+      const multiHub = await resolveMultiHubCoupling({
+        userId: userPrefs.userId,
+        mealType: targetMealType,
+        envelope,
+      });
+
+      detectedHubType = multiHub.primaryHubType;
+      medicalHubContext = multiHub.primaryCoupling;
+      diabeticHubContext = multiHub.couplings.find((c) => c.hubType === "diabetic")?.coupling ?? null;
+      glp1HubContext = multiHub.couplings.find((c) => c.hubType === "glp1")?.coupling ?? null;
+      antiInflammatoryHubContext = multiHub.couplings.find((c) => c.hubType === "anti-inflammatory")?.coupling ?? null;
+
+      if (multiHub.activeHubTypes.length > 0) {
+        console.log(`🔌 [MULTI-HUB] Active hubs for user ${userPrefs.userId.substring(0, 8)}...: [${multiHub.activeHubTypes.join(", ")}]`);
       }
     } catch (err) {
-      console.warn('⚠️ Could not load medical hub context:', err);
+      console.warn('⚠️ Could not load multi-hub medical context:', err);
     }
   }
-  
-  // Alias for backward compatibility
-  const diabeticHubContext = detectedHubType === 'diabetic' ? medicalHubContext : null;
-  const glp1HubContext = detectedHubType === 'glp1' ? medicalHubContext : null;
-  const antiInflammatoryHubContext = detectedHubType === 'anti_inflammatory' ? medicalHubContext : null;
   
   const catalog = loadCatalog();
   // First, correct any meal type mismatches in the catalog

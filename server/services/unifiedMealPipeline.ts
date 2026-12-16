@@ -48,14 +48,17 @@ import { getGLP1FatCeiling } from './glp1/resolveGLP1MealTargets';
 import { normalizeIngredients as normalizeIngredientsToUS } from './ingredientNormalizer';
 import { 
   resolveHubCoupling, 
+  resolveMultiHubCoupling,
   validateMealForHub, 
+  validateMealForActiveHubs,
   hasHardViolations, 
   getRegenerationHint,
   isValidHubType,
   ensureHubsRegistered,
   detectHubTypeFromProfile,
   HubType,
-  HubCouplingResult 
+  HubCouplingResult,
+  type ResolvedMultiHubCoupling
 } from './hubCoupling';
 import { enforceCarbs } from '../utils/carbClassifier';
 import { 
@@ -3960,49 +3963,51 @@ export async function generateFromDescriptionUnified(
   
   try {
     await ensureHubsRegistered();
-    
-    let hubCoupling: HubCouplingResult | null = null;
-    let effectiveHubType: HubType | null = null;
-    
-    if (userId) {
-      if (isValidHubType(dietType)) {
-        // Caller explicitly named a clinical hub — use it directly.
-        effectiveHubType = dietType;
-      } else if (dietType == null) {
-        // No diet type provided at all — auto-detect from the user's profile.
-        // This covers legacy callers that omit the field entirely.
-        effectiveHubType = await detectHubTypeFromProfile(userId);
-      }
-      // else: caller passed an explicit non-hub diet type (e.g. "general-nutrition",
-      // "beachbody") — respect that intent and skip clinical hub injection entirely.
-      // The weekly meal builder, general nutrition builder, etc. all fall here.
-      
-      if (effectiveHubType) {
-        try {
-          hubCoupling = await resolveHubCoupling(
-            effectiveHubType,
-            userId,
-            validMealType,
-            effectiveHubType === "diabetic" ? resolvedDiabetesAttempt : undefined,
-          );
-          if (hubCoupling) {
-            console.log(`🔌 Hub coupling loaded for ${effectiveHubType}`);
-          } else if (effectiveHubType === "diabetic" && resolvedDiabetesAttempt) {
-            throw new ProtocolContextUnavailableError();
-          }
-        } catch (err) {
-          if (effectiveHubType === "diabetic" && resolvedDiabetesAttempt) throw err;
-          console.warn(`⚠️ Failed to load hub coupling for ${effectiveHubType}, continuing without:`, err);
-        }
-      }
-    }
-    
-    // ── Load protocol envelope (drives all dietary enforcement) ───────────────
+
+    // ── Load protocol envelope FIRST (authoritative resolved nutritional identity) ──
     const chefEnvelope = protocolEnvelope ?? (userId
       ? diabetesSubjectScope === "personal"
         ? await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt, { personalSubject: true })
         : await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt)
       : buildGuestEnvelope());
+
+    // ── Centralized multi-hub resolution: enforce ALL simultaneous active hubs ──
+    // Selecting a different builder (e.g. general-nutrition, beachbody) may shape
+    // presentation, but NEVER silently deactivates active mandatory clinical hubs.
+    let multiHubCoupling: ResolvedMultiHubCoupling = {
+      primaryHubType: null,
+      primaryCoupling: null,
+      activeHubTypes: [],
+      couplings: [],
+      combinedPromptFragment: null,
+    };
+    let hubCoupling: HubCouplingResult | null = null;
+    let effectiveHubType: HubType | null = null;
+
+    if (userId) {
+      try {
+        multiHubCoupling = await resolveMultiHubCoupling({
+          userId,
+          mealType: validMealType,
+          requestedDietType: dietType,
+          envelope: chefEnvelope,
+          diabetesAttempt: resolvedDiabetesAttempt,
+        });
+        effectiveHubType = multiHubCoupling.primaryHubType;
+        hubCoupling = multiHubCoupling.primaryCoupling
+          ? {
+              ...multiHubCoupling.primaryCoupling,
+              promptFragment: multiHubCoupling.combinedPromptFragment ?? multiHubCoupling.primaryCoupling.promptFragment,
+            }
+          : null;
+        if (multiHubCoupling.activeHubTypes.length > 0) {
+          console.log(`🔌 Multi-hub coupling loaded: [${multiHubCoupling.activeHubTypes.join(', ')}] (primary: ${effectiveHubType})`);
+        }
+      } catch (err) {
+        if (resolvedDiabetesAttempt) throw new ProtocolContextUnavailableError();
+        console.warn(`⚠️ Failed to load multi-hub coupling, continuing without:`, err);
+      }
+    }
 
     // Temporary diet override replaces the profile diet for this generation.
     // Hard restrictions (allergies, medical, procedural rules) always come from chefEnvelope unchanged.
@@ -4569,19 +4574,19 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         }
       }
 
-      if (effectiveHubType && hubCoupling?.guardrails) {
-        const hubValidation = validateMealForHub(tempMeal, effectiveHubType, hubCoupling.guardrails);
-        if (hasHardViolations(hubValidation)) {
-          console.warn(`🚨 Attempt ${attemptCount}: Hub validation failed - ${hubValidation.violations.map(v => v.message).join(', ')}`);
+      if (multiHubCoupling.couplings.length > 0) {
+        const multiValidation = validateMealForActiveHubs(tempMeal, multiHubCoupling.couplings);
+        if (!multiValidation.isValid) {
+          console.warn(`🚨 Attempt ${attemptCount}: Multi-hub validation failed - ${multiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
           if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-            lastFixHint = getRegenerationHint(effectiveHubType, hubValidation.violations);
+            lastFixHint = multiValidation.combinedFixHint;
             continue;
           } else {
-            console.error(`❌ Hub guardrails exhausted after ${attemptCount} attempts - falling back to safe template`);
+            console.error(`❌ Multi-hub guardrails exhausted after ${attemptCount} attempts - failing closed`);
             throw new Error(`Hub validation failed after ${MAX_REGENERATION_ATTEMPTS} attempts`);
           }
-        } else if (hubValidation.violations.length > 0) {
-          console.warn(`⚠️ Hub validation soft warnings: ${hubValidation.violations.map(v => v.message).join(', ')}`);
+        } else if (multiValidation.violations.length > 0) {
+          console.warn(`⚠️ Multi-hub validation soft warnings: ${multiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
         }
       } else if (dietType) {
         // Run primary-diet validation for non-hub, non-GLP-1-only paths.
@@ -5196,44 +5201,49 @@ export async function generateSnackFromCravingUnified(
   
   try {
     await ensureHubsRegistered();
-    
-    let snackHubCoupling: HubCouplingResult | null = null;
-    let snackEffectiveHubType: HubType | null = null;
-    
-    if (userId) {
-      if (isValidHubType(dietType)) {
-        snackEffectiveHubType = dietType;
-      } else if (dietType == null) {
-        snackEffectiveHubType = await detectHubTypeFromProfile(userId);
-      }
-      // else: explicit non-hub diet type → skip clinical hub injection
-      
-      if (snackEffectiveHubType) {
-        try {
-          snackHubCoupling = await resolveHubCoupling(
-            snackEffectiveHubType,
-            userId,
-            'snack',
-            snackEffectiveHubType === "diabetic" ? resolvedDiabetesAttempt : undefined,
-          );
-          if (snackHubCoupling) {
-            console.log(`🔌 Snack hub coupling loaded for ${snackEffectiveHubType}`);
-          } else if (snackEffectiveHubType === "diabetic" && resolvedDiabetesAttempt) {
-            throw new ProtocolContextUnavailableError();
-          }
-        } catch (err) {
-          if (snackEffectiveHubType === "diabetic" && resolvedDiabetesAttempt) throw err;
-          console.warn(`⚠️ Failed to load hub coupling for snack, continuing without:`, err);
-        }
-      }
-    }
-    
-    // ── Load protocol envelope (drives all dietary enforcement) ───────────────
+
+    // ── Load protocol envelope FIRST (authoritative resolved nutritional identity) ──
     const snackEnvelope = protocolEnvelope ?? (userId
       ? diabetesSubjectScope === "personal"
         ? await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt, { personalSubject: true })
         : await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt)
       : buildGuestEnvelope());
+
+    // ── Centralized multi-hub resolution for snacks ───────────────────────────
+    let snackMultiHubCoupling: ResolvedMultiHubCoupling = {
+      primaryHubType: null,
+      primaryCoupling: null,
+      activeHubTypes: [],
+      couplings: [],
+      combinedPromptFragment: null,
+    };
+    let snackHubCoupling: HubCouplingResult | null = null;
+    let snackEffectiveHubType: HubType | null = null;
+
+    if (userId) {
+      try {
+        snackMultiHubCoupling = await resolveMultiHubCoupling({
+          userId,
+          mealType: 'snack',
+          requestedDietType: dietType,
+          envelope: snackEnvelope,
+          diabetesAttempt: resolvedDiabetesAttempt,
+        });
+        snackEffectiveHubType = snackMultiHubCoupling.primaryHubType;
+        snackHubCoupling = snackMultiHubCoupling.primaryCoupling
+          ? {
+              ...snackMultiHubCoupling.primaryCoupling,
+              promptFragment: snackMultiHubCoupling.combinedPromptFragment ?? snackMultiHubCoupling.primaryCoupling.promptFragment,
+            }
+          : null;
+        if (snackMultiHubCoupling.activeHubTypes.length > 0) {
+          console.log(`🔌 Snack multi-hub coupling loaded: [${snackMultiHubCoupling.activeHubTypes.join(', ')}] (primary: ${snackEffectiveHubType})`);
+        }
+      } catch (err) {
+        if (resolvedDiabetesAttempt) throw new ProtocolContextUnavailableError();
+        console.warn(`⚠️ Failed to load multi-hub coupling for snack, continuing without:`, err);
+      }
+    }
 
     // PIN allergen override — exclude only the exactly-matching authorized
     // allergen(s) from the PROMPT envelope (exact canonical-key matching via
@@ -5446,19 +5456,19 @@ Create the personalized snack for: "${cravingDescription}"`;
         source: 'ai'
       };
 
-      if (snackEffectiveHubType && snackHubCoupling?.guardrails) {
-        const snackHubValidation = validateMealForHub(tempSnack, snackEffectiveHubType, snackHubCoupling.guardrails);
-        if (hasHardViolations(snackHubValidation)) {
-          console.warn(`🚨 Snack attempt ${snackAttemptCount}: Hub validation failed - ${snackHubValidation.violations.map(v => v.message).join(', ')}`);
+      if (snackMultiHubCoupling.couplings.length > 0) {
+        const snackMultiValidation = validateMealForActiveHubs(tempSnack, snackMultiHubCoupling.couplings);
+        if (!snackMultiValidation.isValid) {
+          console.warn(`🚨 Snack attempt ${snackAttemptCount}: Multi-hub validation failed - ${snackMultiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
           if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
-            snackLastFixHint = getRegenerationHint(snackEffectiveHubType, snackHubValidation.violations);
+            snackLastFixHint = snackMultiValidation.combinedFixHint;
             continue;
           } else {
-            console.error(`❌ Snack hub guardrails exhausted after ${snackAttemptCount} attempts - falling back to safe template`);
+            console.error(`❌ Snack multi-hub guardrails exhausted after ${snackAttemptCount} attempts - failing closed`);
             throw new Error(`Snack hub validation failed after ${SNACK_MAX_REGENERATION_ATTEMPTS} attempts`);
           }
-        } else if (snackHubValidation.violations.length > 0) {
-          console.warn(`⚠️ Snack hub validation soft warnings: ${snackHubValidation.violations.map(v => v.message).join(', ')}`);
+        } else if (snackMultiValidation.violations.length > 0) {
+          console.warn(`⚠️ Snack multi-hub validation soft warnings: ${snackMultiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
         }
       } else if (dietType) {
         // Run primary-diet validation for non-hub, non-GLP-1-only paths.

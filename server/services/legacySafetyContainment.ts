@@ -4,10 +4,9 @@ import {
   type UserProtocolEnvelope,
 } from "./protocolEnvelope";
 import {
-  detectHubTypeFromProfile,
   ensureHubsRegistered,
-  resolveHubCoupling,
-  validateMealForHub,
+  resolveMultiHubCoupling,
+  validateMealForActiveHubs,
   type HubType,
 } from "./hubCoupling";
 import { validateOncologyMealSafety } from "./guardrails/validators/oncologySupportValidator";
@@ -81,12 +80,29 @@ export function toClinicalViolationResponse(err: ClinicalRestrictionViolationErr
   };
 }
 
-function normalizeLegacyMeal(candidate: LegacyMealCandidate): UnifiedMeal {
+function parseFiniteNonNegative(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
+interface NormalizedLegacyMealResult {
+  meal: UnifiedMeal;
+  hasValidNutrition: {
+    calories: boolean;
+    protein: boolean;
+    carbs: boolean;
+    fat: boolean;
+  };
+}
+
+function normalizeLegacyMeal(candidate: LegacyMealCandidate): NormalizedLegacyMealResult {
   const nutrition = candidate.nutrition ?? {};
-  const calories = Number(candidate.calories ?? nutrition.calories ?? 0);
-  const protein = Number(candidate.protein ?? nutrition.protein ?? nutrition.protein_g ?? 0);
-  const carbs = Number(candidate.carbs ?? nutrition.carbs ?? nutrition.carbs_g ?? 0);
-  const fat = Number(candidate.fat ?? nutrition.fat ?? nutrition.fat_g ?? 0);
+  const calories = parseFiniteNonNegative(candidate.calories ?? nutrition.calories);
+  const protein = parseFiniteNonNegative(candidate.protein ?? nutrition.protein ?? nutrition.protein_g);
+  const carbs = parseFiniteNonNegative(candidate.carbs ?? nutrition.carbs ?? nutrition.carbs_g);
+  const fat = parseFiniteNonNegative(candidate.fat ?? nutrition.fat ?? nutrition.fat_g);
 
   const normalizedIngredients = (candidate.ingredients ?? []).map((ing: any) => {
     if (typeof ing === "string") {
@@ -107,17 +123,25 @@ function normalizeLegacyMeal(candidate: LegacyMealCandidate): UnifiedMeal {
       : [];
 
   return {
-    id: "legacy-validation",
-    name: String(candidate.name ?? candidate.title ?? "Meal"),
-    description: String(candidate.description ?? ""),
-    ingredients: normalizedIngredients,
-    instructions: normalizedInstructions,
-    calories,
-    protein,
-    carbs,
-    fat,
-    servings: 1,
-  } as unknown as UnifiedMeal;
+    meal: {
+      id: "legacy-validation",
+      name: String(candidate.name ?? candidate.title ?? "Meal"),
+      description: String(candidate.description ?? ""),
+      ingredients: normalizedIngredients,
+      instructions: normalizedInstructions,
+      calories: calories ?? Number.NaN,
+      protein: protein ?? Number.NaN,
+      carbs: carbs ?? Number.NaN,
+      fat: fat ?? Number.NaN,
+      servings: 1,
+    } as unknown as UnifiedMeal,
+    hasValidNutrition: {
+      calories: calories !== null,
+      protein: protein !== null,
+      carbs: carbs !== null,
+      fat: fat !== null,
+    },
+  };
 }
 
 function isRealUserId(userId?: string | null): userId is string {
@@ -151,9 +175,10 @@ export async function validateLegacyMealDelivery(input: {
   surface: string;
   mealType?: "breakfast" | "lunch" | "dinner" | "snack";
   preloadedEnvelope?: UserProtocolEnvelope | null;
+  requestedDietType?: string | null;
 }): Promise<void> {
-  const { userId, meal, surface, mealType = "lunch", preloadedEnvelope } = input;
-  const normalizedMeal = normalizeLegacyMeal(meal);
+  const { userId, meal, surface, mealType = "lunch", preloadedEnvelope, requestedDietType } = input;
+  const { meal: normalizedMeal, hasValidNutrition } = normalizeLegacyMeal(meal);
 
   if (!isRealUserId(userId)) {
     return;
@@ -226,25 +251,54 @@ export async function validateLegacyMealDelivery(input: {
     }
   }
 
-  // 4. Hub guardrail validation (Diabetic carb cap, GLP-1 ceilings, Anti-Inflammatory blocks).
+  // 4. Multi-hub guardrail validation (simultaneous Diabetic, GLP-1, Anti-Inflammatory, Competition Pro).
   try {
     await ensureHubsRegistered();
-    const detectedHub = await detectHubTypeFromProfile(userId);
-    const hubToCheck: HubType | null = detectedHub ?? (envelope.hasDiabetes ? "diabetic" : null);
-    if (hubToCheck) {
-      const coupling = await resolveHubCoupling(hubToCheck, userId, mealType);
-      if (coupling?.guardrails) {
-        const hubResult = validateMealForHub(normalizedMeal, hubToCheck, coupling.guardrails);
-        if (!hubResult.isValid) {
-          const messages = hubResult.violations.map((v) => v.message);
-          throw new ClinicalRestrictionViolationError(
-            mapHubViolationCode(hubToCheck),
-            "We couldn't generate a meal within your active clinical nutrition limits. Please try a lighter or lower-carbohydrate option.",
-            messages,
-            422,
-            true,
-          );
-        }
+    const multiHub = await resolveMultiHubCoupling({
+      userId,
+      mealType,
+      requestedDietType,
+      envelope,
+    });
+
+    if (multiHub.couplings.length > 0) {
+      // Missing or invalid nutrition data must NEVER be interpreted as compliant
+      // when any numeric clinical hub guardrail is active.
+      const requiresNumericNutrition = multiHub.couplings.some(({ coupling }) => {
+        const g = coupling.guardrails;
+        return Boolean(
+          g?.carbCeiling !== undefined ||
+          g?.portionCap !== undefined ||
+          g?.proteinFloor !== undefined ||
+          g?.fatCeiling !== undefined,
+        );
+      });
+
+      if (
+        requiresNumericNutrition &&
+        (!hasValidNutrition.calories || !hasValidNutrition.protein || !hasValidNutrition.carbs || !hasValidNutrition.fat)
+      ) {
+        throw new ClinicalRestrictionViolationError(
+          "MANDATORY_VALIDATION_UNAVAILABLE",
+          "This meal is missing verified nutrition values required for your active clinical limits. Please try again.",
+          ["missing_or_invalid_nutrition_evidence"],
+          503,
+          true,
+        );
+      }
+
+      const hubResult = validateMealForActiveHubs(normalizedMeal, multiHub.couplings);
+      if (!hubResult.isValid) {
+        const hardViolations = hubResult.violations.filter((v) => v.severity === "hard");
+        const firstHub = hardViolations[0]?.hubType ?? multiHub.primaryHubType ?? "diabetic";
+        const messages = hardViolations.map((v) => `[${v.hubType}] ${v.message}`);
+        throw new ClinicalRestrictionViolationError(
+          mapHubViolationCode(firstHub),
+          "We couldn't generate a meal within your active clinical nutrition limits. Please try a lighter or lower-carbohydrate option.",
+          messages,
+          422,
+          true,
+        );
       }
     }
   } catch (err) {

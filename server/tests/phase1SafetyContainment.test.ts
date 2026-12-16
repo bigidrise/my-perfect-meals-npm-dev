@@ -4,9 +4,8 @@ import path from "node:path";
 const mockLoadUserProtocolEnvelope = jest.fn();
 const mockScanGeneratedOutput = jest.fn();
 const mockEnsureHubsRegistered = jest.fn();
-const mockDetectHubTypeFromProfile = jest.fn();
-const mockResolveHubCoupling = jest.fn();
-const mockValidateMealForHub = jest.fn();
+const mockResolveMultiHubCoupling = jest.fn();
+const mockValidateMealForActiveHubs = jest.fn();
 const mockValidateOncologyMealSafety = jest.fn();
 
 jest.mock("../services/protocolEnvelope", () => ({
@@ -16,9 +15,8 @@ jest.mock("../services/protocolEnvelope", () => ({
 
 jest.mock("../services/hubCoupling", () => ({
   ensureHubsRegistered: (...args: unknown[]) => mockEnsureHubsRegistered(...args),
-  detectHubTypeFromProfile: (...args: unknown[]) => mockDetectHubTypeFromProfile(...args),
-  resolveHubCoupling: (...args: unknown[]) => mockResolveHubCoupling(...args),
-  validateMealForHub: (...args: unknown[]) => mockValidateMealForHub(...args),
+  resolveMultiHubCoupling: (...args: unknown[]) => mockResolveMultiHubCoupling(...args),
+  validateMealForActiveHubs: (...args: unknown[]) => mockValidateMealForActiveHubs(...args),
 }));
 
 jest.mock("../services/guardrails/validators/oncologySupportValidator", () => ({
@@ -53,9 +51,19 @@ describe("Phase 1 — Mandatory Safety Enforcement and Legacy Bypass Containment
     jest.clearAllMocks();
     mockEnsureHubsRegistered.mockResolvedValue(undefined);
     mockScanGeneratedOutput.mockReturnValue({ passed: true, violations: [] });
-    mockDetectHubTypeFromProfile.mockResolvedValue(null);
-    mockResolveHubCoupling.mockResolvedValue(null);
-    mockValidateMealForHub.mockReturnValue({ isValid: true, violations: [], warnings: [] });
+    mockResolveMultiHubCoupling.mockResolvedValue({
+      primaryHubType: null,
+      primaryCoupling: null,
+      activeHubTypes: [],
+      couplings: [],
+      combinedPromptFragment: null,
+    });
+    mockValidateMealForActiveHubs.mockReturnValue({
+      isValid: true,
+      violations: [],
+      warnings: [],
+      combinedFixHint: "",
+    });
     mockValidateOncologyMealSafety.mockReturnValue({ isValid: true, violations: [], warnings: [] });
   });
 
@@ -64,14 +72,18 @@ describe("Phase 1 — Mandatory Safety Enforcement and Legacy Bypass Containment
       mockLoadUserProtocolEnvelope.mockResolvedValue(
         makeEnvelope({ hasDiabetes: true, medicalHardLimits: ["type 2 diabetes"] }),
       );
-      mockDetectHubTypeFromProfile.mockResolvedValue("diabetic");
-      mockResolveHubCoupling.mockResolvedValue({
-        guardrails: { carbCeiling: 30 },
+      mockResolveMultiHubCoupling.mockResolvedValue({
+        primaryHubType: "diabetic",
+        primaryCoupling: { context: null, guardrails: { hubType: "diabetic", carbCeiling: 30 }, promptFragment: { userPromptAddition: "", priority: 100 } },
+        activeHubTypes: ["diabetic"],
+        couplings: [{ hubType: "diabetic", coupling: { context: null, guardrails: { hubType: "diabetic", carbCeiling: 30 }, promptFragment: { userPromptAddition: "", priority: 100 } } }],
+        combinedPromptFragment: null,
       });
-      mockValidateMealForHub.mockReturnValue({
+      mockValidateMealForActiveHubs.mockReturnValue({
         isValid: false,
-        violations: [{ message: "Carbs (54g) exceed per-meal limit (30g)" }],
+        violations: [{ hubType: "diabetic", rule: "diabetic_carb_ceiling", severity: "hard", message: "Carbs (54g) exceed per-meal limit (30g)" }],
         warnings: [],
+        combinedFixHint: "Reduce carbs under 30g",
       });
 
       await expect(
@@ -246,9 +258,19 @@ describe("Phase 1 — Mandatory Safety Enforcement and Legacy Bypass Containment
           medicalHardLimits: ["type 2 diabetes", "cardiac"],
         }),
       );
-      mockDetectHubTypeFromProfile.mockResolvedValue("diabetic");
-      mockResolveHubCoupling.mockResolvedValue({ guardrails: { carbCeiling: 30 } });
-      mockValidateMealForHub.mockReturnValue({ isValid: true, violations: [], warnings: [] });
+      mockResolveMultiHubCoupling.mockResolvedValue({
+        primaryHubType: "diabetic",
+        primaryCoupling: { context: null, guardrails: { hubType: "diabetic", carbCeiling: 30 }, promptFragment: { userPromptAddition: "", priority: 100 } },
+        activeHubTypes: ["diabetic"],
+        couplings: [{ hubType: "diabetic", coupling: { context: null, guardrails: { hubType: "diabetic", carbCeiling: 30 }, promptFragment: { userPromptAddition: "", priority: 100 } } }],
+        combinedPromptFragment: null,
+      });
+      mockValidateMealForActiveHubs.mockReturnValue({
+        isValid: true,
+        violations: [],
+        warnings: [],
+        combinedFixHint: "",
+      });
 
       await expect(
         validateLegacyMealDelivery({
@@ -269,6 +291,36 @@ describe("Phase 1 — Mandatory Safety Enforcement and Legacy Bypass Containment
           mealType: "dinner",
         }),
       ).resolves.toBeUndefined();
+    });
+
+    it("fails closed (503 MANDATORY_VALIDATION_UNAVAILABLE) when nutrition values are missing or invalid for a numeric clinical hub", async () => {
+      mockLoadUserProtocolEnvelope.mockResolvedValue(
+        makeEnvelope({ hasDiabetes: true, medicalHardLimits: ["type 2 diabetes"] }),
+      );
+      mockResolveMultiHubCoupling.mockResolvedValue({
+        primaryHubType: "diabetic",
+        primaryCoupling: { context: null, guardrails: { hubType: "diabetic", carbCeiling: 30 }, promptFragment: { userPromptAddition: "", priority: 100 } },
+        activeHubTypes: ["diabetic"],
+        couplings: [{ hubType: "diabetic", coupling: { context: null, guardrails: { hubType: "diabetic", carbCeiling: 30 }, promptFragment: { userPromptAddition: "", priority: 100 } } }],
+        combinedPromptFragment: null,
+      });
+
+      await expect(
+        validateLegacyMealDelivery({
+          userId: "synthetic-diabetic-missing-macros",
+          meal: {
+            name: "Unverified Carb Dish",
+            ingredients: [{ name: "rice", quantity: "1", unit: "cup" }],
+            // calories, protein, carbs, fat intentionally omitted — must NOT default to 0g compliant!
+          },
+          surface: "legacy_craving_creator",
+          mealType: "dinner",
+        }),
+      ).rejects.toMatchObject({
+        code: "MANDATORY_VALIDATION_UNAVAILABLE",
+        status: 503,
+        violations: ["missing_or_invalid_nutrition_evidence"],
+      });
     });
 
     it("fails closed (503 MANDATORY_VALIDATION_UNAVAILABLE) when protocol envelope cannot be loaded", async () => {
@@ -300,7 +352,7 @@ describe("Phase 1 — Mandatory Safety Enforcement and Legacy Bypass Containment
       mockLoadUserProtocolEnvelope.mockResolvedValue(
         makeEnvelope({ hasDiabetes: true, medicalHardLimits: ["type 2 diabetes"] }),
       );
-      mockDetectHubTypeFromProfile.mockRejectedValue(new Error("Hub resolver failed"));
+      mockResolveMultiHubCoupling.mockRejectedValue(new Error("Hub resolver failed"));
 
       await expect(
         validateLegacyMealDelivery({
