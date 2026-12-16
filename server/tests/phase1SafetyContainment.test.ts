@@ -17,6 +17,7 @@ jest.mock("../services/hubCoupling", () => ({
   ensureHubsRegistered: (...args: unknown[]) => mockEnsureHubsRegistered(...args),
   resolveMultiHubCoupling: (...args: unknown[]) => mockResolveMultiHubCoupling(...args),
   validateMealForActiveHubs: (...args: unknown[]) => mockValidateMealForActiveHubs(...args),
+  ProtocolConflictError: class ProtocolConflictError extends Error {},
 }));
 
 jest.mock("../services/guardrails/validators/oncologySupportValidator", () => ({

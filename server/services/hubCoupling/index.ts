@@ -22,6 +22,50 @@ export interface ResolvedHubEntry {
   coupling: HubCouplingResult;
 }
 
+export interface ProtocolConflict {
+  dimension: 'fat' | 'carbs_vs_fiber' | 'calories_vs_macro_floors';
+  message: string;
+  hubTypes: HubType[];
+  lowerBound?: number;
+  upperBound?: number;
+}
+
+export interface MultiHubConstraintIntersection {
+  carbCeiling?: number;
+  fatCeiling?: number;
+  fatFloor?: number;
+  proteinFloor?: number;
+  fiberMin?: number;
+  giCap?: number;
+  portionCap?: number;
+  blockedIngredients: string[];
+}
+
+export class ProtocolConflictError extends Error {
+  readonly code = 'CONFLICTING_MANDATORY_PROTOCOLS';
+  readonly status = 422;
+  readonly requiresProfessionalReview = true;
+  readonly conflicts: ProtocolConflict[];
+
+  constructor(conflicts: ProtocolConflict[]) {
+    super(
+      `Conflicting mandatory clinical restrictions cannot coexist without review: ${conflicts.map((c) => c.message).join('; ')}`,
+    );
+    this.name = 'ProtocolConflictError';
+    this.conflicts = conflicts;
+  }
+}
+
+export class MultiHubResolutionUnavailableError extends Error {
+  readonly code = 'MANDATORY_VALIDATION_UNAVAILABLE';
+  readonly status = 503;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'MultiHubResolutionUnavailableError';
+  }
+}
+
 export interface ResolvedMultiHubCoupling {
   /** Backward-compatible single presentation hub (explicit requested hub if valid, else first active hub). */
   primaryHubType: HubType | null;
@@ -31,6 +75,10 @@ export interface ResolvedMultiHubCoupling {
   activeHubTypes: HubType[];
   /** Resolved coupling results for every active hub. */
   couplings: ResolvedHubEntry[];
+  /** Compatible intersection of numeric & ingredient limits across all active hubs. */
+  constraintIntersection: MultiHubConstraintIntersection;
+  /** Any impossible conflicts detected across active hubs (empty when compatible). */
+  conflicts: ProtocolConflict[];
   /** Merged prompt fragment combining all active hubs (ordered by priority descending). */
   combinedPromptFragment: PromptFragment | null;
 }
@@ -138,7 +186,10 @@ export async function detectActiveHubTypesFromProfile(
       addHub('glp1');
     }
   } catch (err) {
-    console.warn('⚠️ Failed to query DB hub signals from profile:', err);
+    console.error('🚫 Failed to query DB hub signals from profile — failing closed:', err);
+    throw new MultiHubResolutionUnavailableError(
+      'Unable to verify active clinical hub profiles from the database.',
+    );
   }
 
   return active;
@@ -257,28 +308,162 @@ export function hasHardViolations(result: ValidationResult): boolean {
   return result.violations.some(v => v.severity === 'hard');
 }
 
-function mergePromptFragments(couplings: ResolvedHubEntry[]): PromptFragment | null {
+function mergePromptFragments(
+  couplings: ResolvedHubEntry[],
+  intersection: MultiHubConstraintIntersection,
+): PromptFragment | null {
   if (couplings.length === 0) return null;
   const sorted = [...couplings].sort(
     (a, b) => (b.coupling.promptFragment?.priority ?? 0) - (a.coupling.promptFragment?.priority ?? 0),
   );
-  const systemPrompts = sorted
-    .map((entry) => entry.coupling.promptFragment?.systemPrompt?.trim())
-    .filter((s): s is string => Boolean(s));
+  const authorityHeader =
+    'PROTOCOL AUTHORITY: Medical, allergy, dietary identity, and physician-locked limits in the Protocol Envelope take absolute precedence over lower-priority suggestions. Satisfy the strictest compatible intersection of all active clinical hubs simultaneously.';
+
+  const intersectionNotes: string[] = [];
+  if (intersection.carbCeiling !== undefined) intersectionNotes.push(`max ${intersection.carbCeiling}g carbs`);
+  if (intersection.proteinFloor !== undefined) intersectionNotes.push(`min ${intersection.proteinFloor}g protein`);
+  if (intersection.fatFloor !== undefined) intersectionNotes.push(`min ${intersection.fatFloor}g fat`);
+  if (intersection.fatCeiling !== undefined) intersectionNotes.push(`max ${intersection.fatCeiling}g fat`);
+  if (intersection.fiberMin !== undefined) intersectionNotes.push(`min ${intersection.fiberMin}g fiber`);
+  if (intersection.portionCap !== undefined) intersectionNotes.push(`max ${intersection.portionCap} kcal`);
+
+  const intersectionLine =
+    intersectionNotes.length > 0
+      ? `ACTIVE MULTI-HUB INTERSECTION: ${intersectionNotes.join(', ')}.`
+      : '';
+
+  const systemPrompts = [
+    authorityHeader,
+    ...(intersectionLine ? [intersectionLine] : []),
+    ...sorted
+      .map((entry) => entry.coupling.promptFragment?.systemPrompt?.trim())
+      .filter((s): s is string => Boolean(s)),
+  ];
   const userAdditions = sorted
     .map((entry) => entry.coupling.promptFragment?.userPromptAddition?.trim())
     .filter((s): s is string => Boolean(s));
 
   return {
-    systemPrompt: systemPrompts.length > 0 ? systemPrompts.join('\n\n') : undefined,
+    systemPrompt: systemPrompts.join('\n\n'),
     userPromptAddition: userAdditions.join('\n\n'),
     priority: sorted[0]?.coupling.promptFragment?.priority ?? 0,
   };
 }
 
 /**
+ * Computes the compatible intersection of limits across all simultaneously
+ * active hubs and detects impossible mandatory conflicts so conflicting
+ * clinical requirements are never silently weakened or dropped.
+ */
+export function computeMultiHubConstraintIntersection(
+  couplings: ResolvedHubEntry[],
+): { intersection: MultiHubConstraintIntersection; conflicts: ProtocolConflict[] } {
+  const intersection: MultiHubConstraintIntersection = {
+    blockedIngredients: [],
+  };
+  const blockedSet = new Set<string>();
+  const fatFloorHubs: HubType[] = [];
+  const fatCeilingHubs: HubType[] = [];
+  const carbCeilingHubs: HubType[] = [];
+  const fiberMinHubs: HubType[] = [];
+  const portionCapHubs: HubType[] = [];
+  const proteinFloorHubs: HubType[] = [];
+
+  for (const { hubType, coupling } of couplings) {
+    const g = coupling?.guardrails;
+    if (!g) continue;
+
+    if (typeof g.carbCeiling === 'number' && Number.isFinite(g.carbCeiling)) {
+      intersection.carbCeiling =
+        intersection.carbCeiling === undefined ? g.carbCeiling : Math.min(intersection.carbCeiling, g.carbCeiling);
+      carbCeilingHubs.push(hubType);
+    }
+    if (typeof g.fatCeiling === 'number' && Number.isFinite(g.fatCeiling)) {
+      intersection.fatCeiling =
+        intersection.fatCeiling === undefined ? g.fatCeiling : Math.min(intersection.fatCeiling, g.fatCeiling);
+      fatCeilingHubs.push(hubType);
+    }
+    if (typeof g.fatFloor === 'number' && Number.isFinite(g.fatFloor)) {
+      intersection.fatFloor =
+        intersection.fatFloor === undefined ? g.fatFloor : Math.max(intersection.fatFloor, g.fatFloor);
+      fatFloorHubs.push(hubType);
+    }
+    if (typeof g.proteinFloor === 'number' && Number.isFinite(g.proteinFloor)) {
+      intersection.proteinFloor =
+        intersection.proteinFloor === undefined ? g.proteinFloor : Math.max(intersection.proteinFloor, g.proteinFloor);
+      proteinFloorHubs.push(hubType);
+    }
+    if (typeof g.fiberMin === 'number' && Number.isFinite(g.fiberMin)) {
+      intersection.fiberMin =
+        intersection.fiberMin === undefined ? g.fiberMin : Math.max(intersection.fiberMin, g.fiberMin);
+      fiberMinHubs.push(hubType);
+    }
+    if (typeof g.giCap === 'number' && Number.isFinite(g.giCap)) {
+      intersection.giCap =
+        intersection.giCap === undefined ? g.giCap : Math.min(intersection.giCap, g.giCap);
+    }
+    if (typeof g.portionCap === 'number' && Number.isFinite(g.portionCap)) {
+      intersection.portionCap =
+        intersection.portionCap === undefined ? g.portionCap : Math.min(intersection.portionCap, g.portionCap);
+      portionCapHubs.push(hubType);
+    }
+    for (const item of g.blockedIngredients || []) {
+      blockedSet.add(item);
+    }
+  }
+
+  intersection.blockedIngredients = Array.from(blockedSet);
+
+  const conflicts: ProtocolConflict[] = [];
+  if (
+    intersection.fatFloor !== undefined &&
+    intersection.fatCeiling !== undefined &&
+    intersection.fatFloor > intersection.fatCeiling
+  ) {
+    conflicts.push({
+      dimension: 'fat',
+      message: `Minimum fat floor (${intersection.fatFloor}g) exceeds maximum fat ceiling (${intersection.fatCeiling}g)`,
+      hubTypes: Array.from(new Set([...fatFloorHubs, ...fatCeilingHubs])),
+      lowerBound: intersection.fatFloor,
+      upperBound: intersection.fatCeiling,
+    });
+  }
+
+  if (
+    intersection.carbCeiling !== undefined &&
+    intersection.fiberMin !== undefined &&
+    intersection.fiberMin > intersection.carbCeiling
+  ) {
+    conflicts.push({
+      dimension: 'carbs_vs_fiber',
+      message: `Minimum fiber (${intersection.fiberMin}g) exceeds maximum total carbohydrate ceiling (${intersection.carbCeiling}g)`,
+      hubTypes: Array.from(new Set([...fiberMinHubs, ...carbCeilingHubs])),
+      lowerBound: intersection.fiberMin,
+      upperBound: intersection.carbCeiling,
+    });
+  }
+
+  if (intersection.portionCap !== undefined) {
+    const minMacroKcal =
+      (intersection.proteinFloor ?? 0) * 4 + (intersection.fatFloor ?? 0) * 9;
+    if (minMacroKcal > intersection.portionCap) {
+      conflicts.push({
+        dimension: 'calories_vs_macro_floors',
+        message: `Minimum required macro energy (${minMacroKcal} kcal) exceeds maximum portion cap (${intersection.portionCap} kcal)`,
+        hubTypes: Array.from(new Set([...proteinFloorHubs, ...fatFloorHubs, ...portionCapHubs])),
+        lowerBound: minMacroKcal,
+        upperBound: intersection.portionCap,
+      });
+    }
+  }
+
+  return { intersection, conflicts };
+}
+
+/**
  * Centralized multi-hub coupling resolver: resolves every active clinical hub
  * simultaneously so no builder selection can silence another active restriction.
+ * Fails closed if any active hub cannot be resolved or if mandatory limits conflict.
  */
 export async function resolveMultiHubCoupling(input: {
   userId: string;
@@ -303,11 +488,17 @@ export async function resolveMultiHubCoupling(input: {
       input.mealType,
       hubType === 'diabetic' ? input.diabetesAttempt : undefined,
     );
-    if (coupling) {
-      couplings.push({ hubType, coupling });
-    } else if (hubType === 'diabetic' && input.diabetesAttempt) {
-      throw new Error('Diabetic hub coupling unavailable for authorized diabetes attempt');
+    if (!coupling) {
+      throw new MultiHubResolutionUnavailableError(
+        `Mandatory clinical hub coupling unavailable for active hub: ${hubType}`,
+      );
     }
+    couplings.push({ hubType, coupling });
+  }
+
+  const { intersection, conflicts } = computeMultiHubConstraintIntersection(couplings);
+  if (conflicts.length > 0) {
+    throw new ProtocolConflictError(conflicts);
   }
 
   const primaryEntry =
@@ -320,7 +511,9 @@ export async function resolveMultiHubCoupling(input: {
     primaryCoupling: primaryEntry?.coupling ?? null,
     activeHubTypes,
     couplings,
-    combinedPromptFragment: mergePromptFragments(couplings),
+    constraintIntersection: intersection,
+    conflicts,
+    combinedPromptFragment: mergePromptFragments(couplings, intersection),
   };
 }
 

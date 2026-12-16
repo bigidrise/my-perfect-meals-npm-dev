@@ -5,6 +5,7 @@ import {
 } from "./protocolEnvelope";
 import {
   ensureHubsRegistered,
+  ProtocolConflictError,
   resolveMultiHubCoupling,
   validateMealForActiveHubs,
   type HubType,
@@ -18,6 +19,7 @@ export type ClinicalViolationCode =
   | "ANTI_INFLAMMATORY_VIOLATION"
   | "PROTOCOL_SAFETY_VIOLATION"
   | "ONCOLOGY_SAFETY_VIOLATION"
+  | "CONFLICTING_MANDATORY_PROTOCOLS"
   | "MANDATORY_VALIDATION_UNAVAILABLE";
 
 export class ClinicalRestrictionViolationError extends Error {
@@ -304,6 +306,15 @@ export async function validateLegacyMealDelivery(input: {
   } catch (err) {
     if (isClinicalRestrictionViolationError(err)) {
       throw err;
+    }
+    if (err instanceof ProtocolConflictError) {
+      throw new ClinicalRestrictionViolationError(
+        "CONFLICTING_MANDATORY_PROTOCOLS",
+        err.message,
+        err.conflicts.map((c) => c.message),
+        422,
+        false,
+      );
     }
     console.error(`🚫 [LegacyContainment:${surface}] Clinical hub validation unavailable:`, err);
     throw new ClinicalRestrictionViolationError(

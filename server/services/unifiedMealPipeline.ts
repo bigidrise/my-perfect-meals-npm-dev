@@ -56,6 +56,8 @@ import {
   isValidHubType,
   ensureHubsRegistered,
   detectHubTypeFromProfile,
+  ProtocolConflictError,
+  MultiHubResolutionUnavailableError,
   HubType,
   HubCouplingResult,
   type ResolvedMultiHubCoupling
@@ -498,8 +500,16 @@ async function validateAndStampDiabetesResult(
   const { assertDiabetesAttemptSubject } = await import("./diabetesGenerationSnapshot");
   assertDiabetesAttemptSubject(attempt, userId);
   await ensureHubsRegistered();
-  const coupling = await resolveHubCoupling("diabetic", userId, mealType, attempt);
-  if (!coupling?.guardrails) {
+  const envelope = await loadGenerationProtocolEnvelope(userId, attempt);
+  const multiHub = await resolveMultiHubCoupling({
+    userId,
+    mealType,
+    requestedDietType: "diabetic",
+    envelope,
+    diabetesAttempt: attempt,
+  });
+  const diabeticEntry = multiHub.couplings.find((c) => c.hubType === "diabetic");
+  if (!diabeticEntry?.coupling?.guardrails) {
     throw new ProtocolContextUnavailableError();
   }
 
@@ -513,8 +523,8 @@ async function validateAndStampDiabetesResult(
   }
 
   const validated = candidates.filter((meal) => {
-    const validation = validateMealForHub(meal, "diabetic", coupling.guardrails);
-    return !hasHardViolations(validation);
+    const validation = validateMealForActiveHubs(meal, multiHub.couplings);
+    return validation.isValid;
   }).map((meal) => ({
     ...meal,
     diabeticMemory: attempt.snapshot,
@@ -1431,6 +1441,39 @@ The instructions field MUST be an array of ordered strings; each element is one 
             ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
             : "We couldn't verify the ingredient details. Please try again.",
         };
+      }
+
+      // Independent multi-hub clinical validation on Active Craving Creator delivery.
+      if (userId) {
+        try {
+          const cravingMultiHubEnvelope = await loadGenerationProtocolEnvelope(userId);
+          const cravingMultiHub = await resolveMultiHubCoupling({
+            userId,
+            mealType: validMealType,
+            envelope: cravingMultiHubEnvelope,
+          });
+          if (cravingMultiHub.couplings.length > 0) {
+            const cravingHubValidation = validateMealForActiveHubs(unifiedMeal, cravingMultiHub.couplings);
+            if (!cravingHubValidation.isValid) {
+              console.error(`🚫 [CRAVING/MULTI-HUB] Rejected "${unifiedMeal.name}": ${cravingHubValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join('; ')}`);
+              return {
+                success: false,
+                source: 'error',
+                error: "This craving exceeded one or more of your active clinical nutrition limits. Please try a lighter or adjusted version.",
+              };
+            }
+          }
+        } catch (hubErr) {
+          if (hubErr instanceof ProtocolConflictError) {
+            return { success: false, source: 'error', error: hubErr.message };
+          }
+          console.error(`🚫 [CRAVING/MULTI-HUB] Mandatory multi-hub validation unavailable — failing closed:`, hubErr);
+          return {
+            success: false,
+            source: 'error',
+            error: "We couldn't verify this meal against your active clinical guardrails. Please try again shortly.",
+          };
+        }
       }
 
       console.log(`✅ AI generated meal: ${unifiedMeal.name}`);
@@ -3167,16 +3210,57 @@ export async function generateFridgeRescueUnified(
     ? await loadGenerationProtocolEnvelope(userId)
     : buildGuestEnvelope();
 
+  // Resolve ALL simultaneously active clinical hubs for Fridge Rescue — fails closed
+  // if clinical hub discovery fails or mandatory restrictions conflict.
+  let fridgeMultiHub: ResolvedMultiHubCoupling = {
+    primaryHubType: null,
+    primaryCoupling: null,
+    activeHubTypes: [],
+    couplings: [],
+    constraintIntersection: { blockedIngredients: [] },
+    conflicts: [],
+    combinedPromptFragment: null,
+  };
+  if (userId) {
+    try {
+      fridgeMultiHub = await resolveMultiHubCoupling({
+        userId,
+        mealType: validMealType,
+        envelope: _rawFridgeEnvelope,
+      });
+    } catch (err) {
+      if (err instanceof ProtocolConflictError) {
+        return { success: false, source: 'error', error: err.message };
+      }
+      console.error(`🚫 [FRIDGE/MULTI-HUB] Mandatory multi-hub validation unavailable — failing closed:`, err);
+      return {
+        success: false,
+        source: 'error',
+        error: "We couldn't verify these meals against your active clinical guardrails. Please try again shortly.",
+      };
+    }
+  }
+
   // Post-generation safety scan applied to every meal this function returns —
   // cached or freshly generated. Scans against the FULL (unfiltered) envelope;
   // the overriddenAllergens context suppresses only the exact allergen(s) a
   // valid Safety PIN authorized (exact canonical-key matching inside
-  // scanGeneratedOutput). All other allergies and protocol rules stay enforced.
-  const _fridgeScanMeals = (meals: UnifiedMeal[], label: string): UnifiedMeal[] =>
-    filterMealsByProtocol(meals, _rawFridgeEnvelope, {
+  // scanGeneratedOutput). All other allergies, protocol rules, and active clinical
+  // hubs stay enforced simultaneously.
+  const _fridgeScanMeals = (meals: UnifiedMeal[], label: string): UnifiedMeal[] => {
+    const protocolFiltered = filterMealsByProtocol(meals, _rawFridgeEnvelope, {
       generatorName: `fridge_rescue_${label}`,
       overriddenAllergens: overriddenAllergens?.length ? overriddenAllergens : undefined,
     });
+    if (fridgeMultiHub.couplings.length === 0) return protocolFiltered;
+    return protocolFiltered.filter((meal) => {
+      const hubResult = validateMealForActiveHubs(meal, fridgeMultiHub.couplings);
+      if (!hubResult.isValid) {
+        console.warn(`🚫 [FRIDGE/MULTI-HUB:${label}] Filtered out "${meal.name}": ${hubResult.violations.map(v => `[${v.hubType}] ${v.message}`).join('; ')}`);
+      }
+      return hubResult.isValid;
+    });
+  };
 
   const hasFridgeMealIntegrity = (m: {
     ingredients?: unknown;
@@ -3979,6 +4063,8 @@ export async function generateFromDescriptionUnified(
       primaryCoupling: null,
       activeHubTypes: [],
       couplings: [],
+      constraintIntersection: { blockedIngredients: [] },
+      conflicts: [],
       combinedPromptFragment: null,
     };
     let hubCoupling: HubCouplingResult | null = null;
@@ -4004,8 +4090,18 @@ export async function generateFromDescriptionUnified(
           console.log(`🔌 Multi-hub coupling loaded: [${multiHubCoupling.activeHubTypes.join(', ')}] (primary: ${effectiveHubType})`);
         }
       } catch (err) {
-        if (resolvedDiabetesAttempt) throw new ProtocolContextUnavailableError();
-        console.warn(`⚠️ Failed to load multi-hub coupling, continuing without:`, err);
+        if (err instanceof ProtocolConflictError) {
+          return {
+            success: false,
+            source: 'error',
+            error: err.message,
+          };
+        }
+        if (err instanceof MultiHubResolutionUnavailableError || resolvedDiabetesAttempt) {
+          throw new ProtocolContextUnavailableError();
+        }
+        console.error(`🚫 Failed to load multi-hub coupling — failing closed:`, err);
+        throw new ProtocolContextUnavailableError();
       }
     }
 
@@ -4737,7 +4833,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           // must fail closed on starch stacking exhaustion; non-clinical vegetarian/vegan
           // plating optimization remains advisory.
           const mandatoryClinicalCarbRestriction =
-            effectiveHubType === 'diabetic' ||
+            multiHubCoupling.activeHubTypes.includes('diabetic') ||
             diabeticClinicalActive ||
             chefEnvelope.hasDiabetes;
           if (mandatoryClinicalCarbRestriction) {
@@ -5215,6 +5311,8 @@ export async function generateSnackFromCravingUnified(
       primaryCoupling: null,
       activeHubTypes: [],
       couplings: [],
+      constraintIntersection: { blockedIngredients: [] },
+      conflicts: [],
       combinedPromptFragment: null,
     };
     let snackHubCoupling: HubCouplingResult | null = null;
@@ -5240,8 +5338,18 @@ export async function generateSnackFromCravingUnified(
           console.log(`🔌 Snack multi-hub coupling loaded: [${snackMultiHubCoupling.activeHubTypes.join(', ')}] (primary: ${snackEffectiveHubType})`);
         }
       } catch (err) {
-        if (resolvedDiabetesAttempt) throw new ProtocolContextUnavailableError();
-        console.warn(`⚠️ Failed to load multi-hub coupling for snack, continuing without:`, err);
+        if (err instanceof ProtocolConflictError) {
+          return {
+            success: false,
+            source: 'error',
+            error: err.message,
+          };
+        }
+        if (err instanceof MultiHubResolutionUnavailableError || resolvedDiabetesAttempt) {
+          throw new ProtocolContextUnavailableError();
+        }
+        console.error(`🚫 Failed to load multi-hub coupling for snack — failing closed:`, err);
+        throw new ProtocolContextUnavailableError();
       }
     }
 
