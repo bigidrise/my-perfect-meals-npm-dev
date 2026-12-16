@@ -2604,9 +2604,15 @@ export function scanGeneratedOutput(
     deriveWholeFoodPolicyContext(envelope, generatorName),
   );
 
-  // ── Ingredient-level scan ─────────────────────────────────────────────────
+  // ── Ingredient-level + directions-level scan ──────────────────────────────
+  // Scan both structured ingredients AND recipe directions so an instruction
+  // step cannot smuggle in a prohibited allergen or dietary ingredient that was
+  // omitted from the ingredient list.
+  const ingredientAndDirectionText = instructionsText
+    ? `${ingredientText} ${instructionsText}`
+    : ingredientText;
   const rawIngredientViolations = scanForHiddenDietaryViolations(
-    ingredientText,
+    ingredientAndDirectionText,
     envelope.dietaryIdentity,
     envelope.avoidances,
     { skipMeatDairyCombinationCheck: context?.skipAdaptableConflicts === true }
@@ -2617,7 +2623,7 @@ export function scanGeneratedOutput(
   for (const diet of envelope.dietaryIdentity) {
     const normalizedDiet = diet.trim().toLowerCase();
     if (!["vegan", "vegetarian", "pescatarian"].includes(normalizedDiet)) continue;
-    const direct = violatesDietaryConstraints(ingredientText, [normalizedDiet]);
+    const direct = violatesDietaryConstraints(ingredientAndDirectionText, [normalizedDiet]);
     for (const term of direct.reasons) {
       if (!rawIngredientViolations.some(v => v.term.toLowerCase() === term.toLowerCase())) {
         rawIngredientViolations.push({

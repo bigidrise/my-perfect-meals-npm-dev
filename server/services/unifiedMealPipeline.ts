@@ -2382,6 +2382,16 @@ export async function generateCravingMealOptions(
   // Medical/specialty protocol block — BGL guidance, cardiac, thyroid, anti-inflammatory,
   // and all other conditionGuidanceBlocks. Populated from the protocol envelope below.
   let specialtyMedicalBlock = '';
+  let varietyMultiHubBlock = '';
+  let varietyMultiHub: ResolvedMultiHubCoupling = {
+    primaryHubType: null,
+    primaryCoupling: null,
+    activeHubTypes: [],
+    couplings: [],
+    constraintIntersection: { blockedIngredients: [], advisoryNotes: [] },
+    conflicts: [],
+    combinedPromptFragment: null,
+  };
   // Capture presentation once for this variety operation, including retries.
   // The full protocol block contains language, but this path deliberately
   // extracts only selected safety layers from it.
@@ -2482,6 +2492,18 @@ export async function generateCravingMealOptions(
     _varietyOncologyCtx = envelope.oncologySupportContext ?? null;
     varietyLanguageInstruction = getLanguageInstruction(envelope.preferredLanguage);
     varietySpecificationLanguage = resolveRequestLanguagePreference(envelope.preferredLanguage) === 'es' ? 'es' : 'en';
+    varietyMultiHub = await resolveMultiHubCoupling({
+      userId,
+      mealType: validMealType,
+      envelope,
+      diabetesAttempt,
+    });
+    if (varietyMultiHub.combinedPromptFragment) {
+      varietyMultiHubBlock = [
+        varietyMultiHub.combinedPromptFragment.systemPrompt,
+        varietyMultiHub.combinedPromptFragment.userPromptAddition,
+      ].filter(Boolean).join("\n");
+    }
     try {
         const effectiveEnvelope = overriddenDietaryIdentities?.length
           ? (() => {
@@ -2699,7 +2721,7 @@ export async function generateCravingMealOptions(
       // image-scan already anchored the dish concept, so full gpt-4o quality
       // isn't needed for subsequent swipes.
       model: fastMode ? "gpt-4o-mini" : "gpt-4o",
-      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + (ingredientSpecificationBlock ? ingredientSpecificationBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
+      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (varietyMultiHubBlock ? varietyMultiHubBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + (ingredientSpecificationBlock ? ingredientSpecificationBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
       temperature: stricterMode ? 0.6 : singleOption ? 0.55 : 0.85,
       max_tokens: singleOption ? 1300 : fastMode ? 1500 : 2500,
       response_format: { type: "json_object" },
@@ -2773,9 +2795,64 @@ export async function generateCravingMealOptions(
 
       const check = validateRecipePreparation(candidate, { strictIngredientForms: true });
       preparationIssues.push(...check.errors);
-      if (!check.isValid) rejections.recipe_preparation_inconsistent =
-        (rejections.recipe_preparation_inconsistent ?? 0) + 1;
-      return check.isValid;
+      if (!check.isValid) {
+        rejections.recipe_preparation_inconsistent =
+          (rejections.recipe_preparation_inconsistent ?? 0) + 1;
+        return false;
+      }
+
+      // Independent per-option multi-hub clinical enforcement for Create a Dish:
+      // never accept an incompatible option merely to pad to 3 meal choices.
+      if (varietyMultiHub.couplings.length > 0) {
+        const requiresNumeric = varietyMultiHub.couplings.some(({ coupling }) => {
+          const g = coupling.guardrails;
+          return Boolean(
+            g?.carbCeiling !== undefined ||
+            g?.portionCap !== undefined ||
+            g?.proteinFloor !== undefined ||
+            g?.fatCeiling !== undefined,
+          );
+        });
+        const calories = Number(candidate?.calories ?? candidate?.nutrition?.calories);
+        const protein = Number(candidate?.protein ?? candidate?.nutrition?.protein);
+        const carbs = Number(candidate?.carbs ?? candidate?.nutrition?.carbs);
+        const fat = Number(candidate?.fat ?? candidate?.nutrition?.fat);
+        if (
+          requiresNumeric &&
+          (!Number.isFinite(calories) || !Number.isFinite(protein) || !Number.isFinite(carbs) || !Number.isFinite(fat))
+        ) {
+          rejections.multi_hub_nutrition_missing = (rejections.multi_hub_nutrition_missing ?? 0) + 1;
+          return false;
+        }
+        const hubCheck = validateMealForActiveHubs(
+          {
+            id: "variety-candidate",
+            name: String(candidate?.name ?? ""),
+            description: String(candidate?.description ?? ""),
+            ingredients: Array.isArray(candidate?.ingredients)
+              ? candidate.ingredients.map((i: any) =>
+                  typeof i === "string" ? { name: i, quantity: "", unit: "" } : { name: String(i?.name ?? i?.item ?? ""), quantity: String(i?.quantity ?? ""), unit: String(i?.unit ?? "") },
+                )
+              : [],
+            instructions: Array.isArray(candidate?.instructions) ? candidate.instructions : [],
+            calories,
+            protein,
+            carbs,
+            fat,
+            servings: 1,
+          } as unknown as UnifiedMeal,
+          varietyMultiHub.couplings,
+        );
+        if (!hubCheck.isValid) {
+          rejections.multi_hub_clinical_violation = (rejections.multi_hub_clinical_violation ?? 0) + 1;
+          if (hubCheck.combinedFixHint) {
+            preparationIssues.push(hubCheck.combinedFixHint);
+          }
+          return false;
+        }
+      }
+
+      return true;
     });
     if (Object.keys(rejections).length) {
       // Aggregate reason codes only: never log photo text, ingredients, or profile data.

@@ -368,7 +368,7 @@ describe("Phase 2 — Task 6: Protocol Stacking Behavioral Regression Suite (Rea
     ];
     const dailyCheck = computeMultiHubConstraintIntersection(dailyFiberCouplings);
     expect(dailyCheck.conflicts).toHaveLength(0);
-    expect(dailyCheck.intersection.fiberMin).toBe(6); // normalized per-meal estimate (Math.round(25/4))
+    expect(dailyCheck.intersection.fiberMin).toBe(8); // normalized per-meal estimate using approved default mealFrequency=3 (Math.round(25/3))
 
     // 2. Advisory fat/portion tensions must produce advisoryNotes, NOT mandatory conflicts
     const advisoryCouplings: ResolvedHubEntry[] = [

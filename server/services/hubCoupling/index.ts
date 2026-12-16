@@ -162,8 +162,22 @@ export async function detectActiveHubTypesFromProfile(
     addHub('anti-inflammatory');
   }
 
+  if (!userId || !String(userId).trim()) {
+    throw new MultiHubResolutionUnavailableError(
+      'Nutrition subject userId is missing or unresolved.',
+    );
+  }
+
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!UUID_RE.test(userId)) {
+    // Non-UUID IDs cannot exist in Postgres uuid columns (diabetes_profile.user_id).
+    // Fail closed if no authoritative UserProtocolEnvelope was provided so an
+    // invalid/unresolved subject can never silently bypass clinical profile loading.
+    if (!envelope) {
+      throw new MultiHubResolutionUnavailableError(
+        `Invalid or unresolved nutrition subject identifier: ${String(userId).slice(0, 32)}`,
+      );
+    }
     return active;
   }
 
@@ -427,9 +441,14 @@ export function computeMultiHubConstraintIntersection(
     }
     if (typeof g.fiberMin === 'number' && Number.isFinite(g.fiberMin)) {
       // Diabetic hub's fiberMin comes from daily DEFAULT_GUARDRAILS (25g/day), not per-meal.
-      // Convert to per-meal estimate only when comparing per-meal targets; never compare daily vs per-meal.
+      // Use the hub's own approved mealFrequency (from customRules, defaulting to 3 matching
+      // diabetic.ts DEFAULT_GUARDRAILS) instead of inventing a fixed divisor.
       const isDailyFiber = hubType === 'diabetic' && custom.fiberIsPerMeal !== true;
-      const perMealFiber = isDailyFiber ? Math.round(g.fiberMin / 4) : g.fiberMin;
+      const mealFreq =
+        typeof custom.mealFrequency === 'number' && custom.mealFrequency >= 1
+          ? custom.mealFrequency
+          : 3;
+      const perMealFiber = isDailyFiber ? Math.round(g.fiberMin / mealFreq) : g.fiberMin;
       intersection.fiberMin =
         intersection.fiberMin === undefined ? perMealFiber : Math.max(intersection.fiberMin, perMealFiber);
       if (custom.mandatoryFiberMin === true) {
@@ -594,16 +613,73 @@ export function validateMealForActiveHubs(
 
   for (const { hubType, coupling } of couplings) {
     if (!coupling?.guardrails) continue;
-    const result = validateMealForHub(meal, hubType, coupling.guardrails);
+    const g = coupling.guardrails;
+    const custom = (g.customRules ?? {}) as Record<string, unknown>;
+    const result = validateMealForHub(meal, hubType, g);
     if (result.warnings?.length) {
       allWarnings.push(...result.warnings.map((w) => `[${hubType}] ${w}`));
     }
-    if (result.violations?.length) {
-      for (const v of result.violations) {
+    const hubViolations: ValidationViolation[] = [...(result.violations ?? [])];
+
+    // Enforce explicit physician-designated mandatory limits during candidate
+    // validation (not merely during conflict detection).
+    if (custom.mandatoryFatCeiling === true && typeof g.fatCeiling === 'number') {
+      if (!Number.isFinite(meal.fat) || meal.fat > g.fatCeiling) {
+        hubViolations.push({
+          rule: 'physician_mandatory_fat_ceiling',
+          message: `Fat (${meal.fat}g) exceeds physician-directed mandatory maximum (${g.fatCeiling}g)`,
+          severity: 'hard',
+          actualValue: meal.fat,
+          expectedValue: g.fatCeiling,
+        });
+      }
+    }
+    if (custom.mandatoryFatFloor === true && typeof g.fatFloor === 'number') {
+      if (!Number.isFinite(meal.fat) || meal.fat < g.fatFloor) {
+        hubViolations.push({
+          rule: 'physician_mandatory_fat_floor',
+          message: `Fat (${meal.fat}g) is below physician-directed mandatory minimum (${g.fatFloor}g)`,
+          severity: 'hard',
+          actualValue: meal.fat,
+          expectedValue: g.fatFloor,
+        });
+      }
+    }
+    if (custom.mandatoryPortionCap === true && typeof g.portionCap === 'number') {
+      if (!Number.isFinite(meal.calories) || meal.calories > g.portionCap) {
+        hubViolations.push({
+          rule: 'physician_mandatory_portion_cap',
+          message: `Calories (${meal.calories}) exceed physician-directed mandatory portion cap (${g.portionCap} kcal)`,
+          severity: 'hard',
+          actualValue: meal.calories,
+          expectedValue: g.portionCap,
+        });
+      }
+    }
+    if (custom.mandatoryFiberMin === true && typeof g.fiberMin === 'number') {
+      const mealFreq =
+        typeof custom.mealFrequency === 'number' && custom.mealFrequency >= 1 ? custom.mealFrequency : 3;
+      const perMealFiber = hubType === 'diabetic' && custom.fiberIsPerMeal !== true
+        ? Math.round(g.fiberMin / mealFreq)
+        : g.fiberMin;
+      const actualFiber = (meal as any).fiber ?? (meal as any).fibrousCarbs;
+      if (typeof actualFiber === 'number' && Number.isFinite(actualFiber) && actualFiber < perMealFiber) {
+        hubViolations.push({
+          rule: 'physician_mandatory_fiber_min',
+          message: `Fiber (${actualFiber}g) is below physician-directed mandatory minimum (${perMealFiber}g)`,
+          severity: 'hard',
+          actualValue: actualFiber,
+          expectedValue: perMealFiber,
+        });
+      }
+    }
+
+    if (hubViolations.length > 0) {
+      for (const v of hubViolations) {
         allViolations.push({ ...v, hubType });
       }
-      if (hasHardViolations(result)) {
-        const hint = getRegenerationHint(hubType, result.violations);
+      if (hubViolations.some((v) => v.severity === 'hard')) {
+        const hint = getRegenerationHint(hubType, hubViolations);
         if (hint) fixHints.push(`[${hubType.toUpperCase()}] ${hint}`);
       }
     }

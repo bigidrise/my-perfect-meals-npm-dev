@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { requireAuth } from "../middleware/requireAuth";
 import { oneTouchRequestSchema, type OneTouchRequest, type OneTouchConcept } from "@shared/oneTouch";
 import { generateOneTouchDirections, validateDishConcept, validateOneTouchDirectionSafety } from "../services/oneTouch/directions";
+import { resolveMultiHubCoupling } from "../services/hubCoupling";
 import { appendOneTouchHistory, readOneTouchHistory, saveOneTouchConceptSet, refreshOneTouchConceptAuthority } from "../services/oneTouch/history";
 import type { MenuRecipeCard } from "../services/oneTouch/menuRecipeCompletion";
 import { completeSelectedConcept, type SelectedConceptResult } from "../services/oneTouch/selectedConceptHandoff";
@@ -303,6 +304,11 @@ export default function createOneTouchRouter() {
         enforceBeforeGenerate(envelope, { generatorName: "one-touch-directions" }).combined,
         buildGLP1RecommendationBlock(glp1),
       ];
+      const conceptMultiHub = await resolveMultiHubCoupling({
+        userId,
+        mealType: creator === "craving_creator" ? "snack" : "lunch",
+        envelope,
+      });
       const result = await generateOneTouchDirections({
           // Snack is a broad culinary occasion; clinical GLP-1 authority still
           // uses the existing lunch slot, explicitly supplied at completion.
@@ -314,6 +320,8 @@ export default function createOneTouchRouter() {
           history: generatedFingerprints,
           humanFoodContext: context,
           userProtocolEnvelope: envelope,
+          multiHubCouplings: conceptMultiHub.couplings,
+          multiHubPromptFragment: conceptMultiHub.combinedPromptFragment,
           requiredCuisine,
           validate: () => [],
           userContext,
@@ -395,6 +403,11 @@ export default function createOneTouchRouter() {
         enforceBeforeGenerate(envelope, { generatorName: "one-touch-directions" }).combined,
         buildGLP1RecommendationBlock(glp1),
       ];
+      const cravingConceptMultiHub = await resolveMultiHubCoupling({
+        userId,
+        mealType: "snack",
+        envelope,
+      });
       const directionsResult = await generateOneTouchDirections({
         occasion: "snack",
         menuShape: "craving",
@@ -404,6 +417,8 @@ export default function createOneTouchRouter() {
         history: generatedFingerprints,
         humanFoodContext: context,
         userProtocolEnvelope: envelope,
+        multiHubCouplings: cravingConceptMultiHub.couplings,
+        multiHubPromptFragment: cravingConceptMultiHub.combinedPromptFragment,
         requiredCuisine,
         validate: () => [],
         userContext,
