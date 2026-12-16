@@ -39,6 +39,8 @@ export interface MultiHubConstraintIntersection {
   giCap?: number;
   portionCap?: number;
   blockedIngredients: string[];
+  /** Non-blocking advisory tensions (e.g., advisory optimization targets that cannot both be hit simultaneously). */
+  advisoryNotes: string[];
 }
 
 export class ProtocolConflictError extends Error {
@@ -158,6 +160,11 @@ export async function detectActiveHubTypesFromProfile(
   }
   if (envelopeHasSignal(envelope, /anti[\s_-]?inflammatory/i)) {
     addHub('anti-inflammatory');
+  }
+
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!UUID_RE.test(userId)) {
+    return active;
   }
 
   try {
@@ -352,26 +359,43 @@ function mergePromptFragments(
 
 /**
  * Computes the compatible intersection of limits across all simultaneously
- * active hubs and detects impossible mandatory conflicts so conflicting
+ * active hubs and detects impossible MANDATORY conflicts so conflicting
  * clinical requirements are never silently weakened or dropped.
+ *
+ * Unit & mandatory/advisory semantics verified against hubModules:
+ * - carbCeiling: per-meal total carbs (grams) — mandatory hard bound
+ * - proteinFloor: per-meal protein (grams) — mandatory hard bound
+ * - portionCap: per-meal energy (kcal) — advisory by default in glp1.ts (hard only if marked mandatory in customRules)
+ * - fatCeiling / fatFloor: per-meal fat (grams) — advisory by default in glp1.ts / competitionPro.ts (hard only if marked mandatory in customRules)
+ * - fiberMin: advisory; note diabetic.ts stores daily fiberMin (e.g. 25g/day) while glp1/anti-inflammatory store per-meal grams — never compare daily fiberMin against per-meal carbCeiling.
  */
 export function computeMultiHubConstraintIntersection(
   couplings: ResolvedHubEntry[],
 ): { intersection: MultiHubConstraintIntersection; conflicts: ProtocolConflict[] } {
   const intersection: MultiHubConstraintIntersection = {
     blockedIngredients: [],
+    advisoryNotes: [],
   };
   const blockedSet = new Set<string>();
-  const fatFloorHubs: HubType[] = [];
-  const fatCeilingHubs: HubType[] = [];
+
+  // Track mandatory-only bounds separately so advisory optimization targets
+  // never trigger a false mandatory ProtocolConflictError.
+  let mandatoryFatFloor: number | undefined;
+  let mandatoryFatCeiling: number | undefined;
+  let mandatoryPortionCap: number | undefined;
+  let mandatoryPerMealFiberMin: number | undefined;
+
+  const mandatoryFatFloorHubs: HubType[] = [];
+  const mandatoryFatCeilingHubs: HubType[] = [];
   const carbCeilingHubs: HubType[] = [];
-  const fiberMinHubs: HubType[] = [];
-  const portionCapHubs: HubType[] = [];
+  const mandatoryFiberMinHubs: HubType[] = [];
+  const mandatoryPortionCapHubs: HubType[] = [];
   const proteinFloorHubs: HubType[] = [];
 
   for (const { hubType, coupling } of couplings) {
     const g = coupling?.guardrails;
     if (!g) continue;
+    const custom = (g.customRules ?? {}) as Record<string, unknown>;
 
     if (typeof g.carbCeiling === 'number' && Number.isFinite(g.carbCeiling)) {
       intersection.carbCeiling =
@@ -381,12 +405,20 @@ export function computeMultiHubConstraintIntersection(
     if (typeof g.fatCeiling === 'number' && Number.isFinite(g.fatCeiling)) {
       intersection.fatCeiling =
         intersection.fatCeiling === undefined ? g.fatCeiling : Math.min(intersection.fatCeiling, g.fatCeiling);
-      fatCeilingHubs.push(hubType);
+      if (custom.mandatoryFatCeiling === true) {
+        mandatoryFatCeiling =
+          mandatoryFatCeiling === undefined ? g.fatCeiling : Math.min(mandatoryFatCeiling, g.fatCeiling);
+        mandatoryFatCeilingHubs.push(hubType);
+      }
     }
     if (typeof g.fatFloor === 'number' && Number.isFinite(g.fatFloor)) {
       intersection.fatFloor =
         intersection.fatFloor === undefined ? g.fatFloor : Math.max(intersection.fatFloor, g.fatFloor);
-      fatFloorHubs.push(hubType);
+      if (custom.mandatoryFatFloor === true) {
+        mandatoryFatFloor =
+          mandatoryFatFloor === undefined ? g.fatFloor : Math.max(mandatoryFatFloor, g.fatFloor);
+        mandatoryFatFloorHubs.push(hubType);
+      }
     }
     if (typeof g.proteinFloor === 'number' && Number.isFinite(g.proteinFloor)) {
       intersection.proteinFloor =
@@ -394,9 +426,17 @@ export function computeMultiHubConstraintIntersection(
       proteinFloorHubs.push(hubType);
     }
     if (typeof g.fiberMin === 'number' && Number.isFinite(g.fiberMin)) {
+      // Diabetic hub's fiberMin comes from daily DEFAULT_GUARDRAILS (25g/day), not per-meal.
+      // Convert to per-meal estimate only when comparing per-meal targets; never compare daily vs per-meal.
+      const isDailyFiber = hubType === 'diabetic' && custom.fiberIsPerMeal !== true;
+      const perMealFiber = isDailyFiber ? Math.round(g.fiberMin / 4) : g.fiberMin;
       intersection.fiberMin =
-        intersection.fiberMin === undefined ? g.fiberMin : Math.max(intersection.fiberMin, g.fiberMin);
-      fiberMinHubs.push(hubType);
+        intersection.fiberMin === undefined ? perMealFiber : Math.max(intersection.fiberMin, perMealFiber);
+      if (custom.mandatoryFiberMin === true) {
+        mandatoryPerMealFiberMin =
+          mandatoryPerMealFiberMin === undefined ? perMealFiber : Math.max(mandatoryPerMealFiberMin, perMealFiber);
+        mandatoryFiberMinHubs.push(hubType);
+      }
     }
     if (typeof g.giCap === 'number' && Number.isFinite(g.giCap)) {
       intersection.giCap =
@@ -405,7 +445,11 @@ export function computeMultiHubConstraintIntersection(
     if (typeof g.portionCap === 'number' && Number.isFinite(g.portionCap)) {
       intersection.portionCap =
         intersection.portionCap === undefined ? g.portionCap : Math.min(intersection.portionCap, g.portionCap);
-      portionCapHubs.push(hubType);
+      if (custom.mandatoryPortionCap === true) {
+        mandatoryPortionCap =
+          mandatoryPortionCap === undefined ? g.portionCap : Math.min(mandatoryPortionCap, g.portionCap);
+        mandatoryPortionCapHubs.push(hubType);
+      }
     }
     for (const item of g.blockedIngredients || []) {
       blockedSet.add(item);
@@ -415,45 +459,64 @@ export function computeMultiHubConstraintIntersection(
   intersection.blockedIngredients = Array.from(blockedSet);
 
   const conflicts: ProtocolConflict[] = [];
+
+  // 1. Mandatory fat floor vs mandatory fat ceiling (both per-meal grams)
   if (
+    mandatoryFatFloor !== undefined &&
+    mandatoryFatCeiling !== undefined &&
+    mandatoryFatFloor > mandatoryFatCeiling
+  ) {
+    conflicts.push({
+      dimension: 'fat',
+      message: `Mandatory minimum fat floor (${mandatoryFatFloor}g) exceeds mandatory maximum fat ceiling (${mandatoryFatCeiling}g)`,
+      hubTypes: Array.from(new Set([...mandatoryFatFloorHubs, ...mandatoryFatCeilingHubs])),
+      lowerBound: mandatoryFatFloor,
+      upperBound: mandatoryFatCeiling,
+    });
+  } else if (
     intersection.fatFloor !== undefined &&
     intersection.fatCeiling !== undefined &&
     intersection.fatFloor > intersection.fatCeiling
   ) {
-    conflicts.push({
-      dimension: 'fat',
-      message: `Minimum fat floor (${intersection.fatFloor}g) exceeds maximum fat ceiling (${intersection.fatCeiling}g)`,
-      hubTypes: Array.from(new Set([...fatFloorHubs, ...fatCeilingHubs])),
-      lowerBound: intersection.fatFloor,
-      upperBound: intersection.fatCeiling,
-    });
+    intersection.advisoryNotes.push(
+      `Advisory fat target tension: preferred fat floor (${intersection.fatFloor}g) exceeds advisory fat ceiling (${intersection.fatCeiling}g); prioritize lower fat within mandatory medical limits.`,
+    );
   }
 
+  // 2. Mandatory per-meal fiber minimum vs mandatory per-meal total carb ceiling (both per-meal grams)
   if (
     intersection.carbCeiling !== undefined &&
-    intersection.fiberMin !== undefined &&
-    intersection.fiberMin > intersection.carbCeiling
+    mandatoryPerMealFiberMin !== undefined &&
+    mandatoryPerMealFiberMin > intersection.carbCeiling
   ) {
     conflicts.push({
       dimension: 'carbs_vs_fiber',
-      message: `Minimum fiber (${intersection.fiberMin}g) exceeds maximum total carbohydrate ceiling (${intersection.carbCeiling}g)`,
-      hubTypes: Array.from(new Set([...fiberMinHubs, ...carbCeilingHubs])),
-      lowerBound: intersection.fiberMin,
+      message: `Mandatory per-meal fiber minimum (${mandatoryPerMealFiberMin}g) exceeds mandatory per-meal total carbohydrate ceiling (${intersection.carbCeiling}g)`,
+      hubTypes: Array.from(new Set([...mandatoryFiberMinHubs, ...carbCeilingHubs])),
+      lowerBound: mandatoryPerMealFiberMin,
       upperBound: intersection.carbCeiling,
     });
   }
 
-  if (intersection.portionCap !== undefined) {
-    const minMacroKcal =
-      (intersection.proteinFloor ?? 0) * 4 + (intersection.fatFloor ?? 0) * 9;
-    if (minMacroKcal > intersection.portionCap) {
+  // 3. Mandatory macro energy floor (kcal) vs mandatory portionCap (kcal)
+  if (mandatoryPortionCap !== undefined) {
+    const minMandatoryMacroKcal =
+      (intersection.proteinFloor ?? 0) * 4 + (mandatoryFatFloor ?? 0) * 9;
+    if (minMandatoryMacroKcal > mandatoryPortionCap) {
       conflicts.push({
         dimension: 'calories_vs_macro_floors',
-        message: `Minimum required macro energy (${minMacroKcal} kcal) exceeds maximum portion cap (${intersection.portionCap} kcal)`,
-        hubTypes: Array.from(new Set([...proteinFloorHubs, ...fatFloorHubs, ...portionCapHubs])),
-        lowerBound: minMacroKcal,
-        upperBound: intersection.portionCap,
+        message: `Mandatory macro energy floor (${minMandatoryMacroKcal} kcal) exceeds mandatory portion calorie cap (${mandatoryPortionCap} kcal)`,
+        hubTypes: Array.from(new Set([...proteinFloorHubs, ...mandatoryFatFloorHubs, ...mandatoryPortionCapHubs])),
+        lowerBound: minMandatoryMacroKcal,
+        upperBound: mandatoryPortionCap,
       });
+    }
+  } else if (intersection.portionCap !== undefined) {
+    const minMacroKcal = (intersection.proteinFloor ?? 0) * 4 + (intersection.fatFloor ?? 0) * 9;
+    if (minMacroKcal > intersection.portionCap) {
+      intersection.advisoryNotes.push(
+        `Advisory portion cap tension: macro floors (${minMacroKcal} kcal) exceed advisory portion target (${intersection.portionCap} kcal); mandatory protein floor takes precedence.`,
+      );
     }
   }
 

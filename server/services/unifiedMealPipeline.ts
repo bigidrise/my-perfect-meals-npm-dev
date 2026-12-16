@@ -1146,12 +1146,42 @@ REQUIRED STRUCTURE FOR EVERY MEAL:
         );
       }
 
+      // Resolve simultaneous active clinical hubs BEFORE initial prompt build so
+      // Active Craving Creator receives combined clinical constraints up front.
+      let cravingMultiHub: ResolvedMultiHubCoupling | null = null;
+      if (userId) {
+        try {
+          const cravingMultiHubEnvelope = await loadGenerationProtocolEnvelope(userId);
+          cravingMultiHub = await resolveMultiHubCoupling({
+            userId,
+            mealType: validMealType,
+            envelope: cravingMultiHubEnvelope,
+          });
+        } catch (hubErr) {
+          if (hubErr instanceof ProtocolConflictError) {
+            return { success: false, source: 'error', error: hubErr.message };
+          }
+          console.error(`🚫 [CRAVING/MULTI-HUB] Pre-generation multi-hub resolution unavailable — failing closed:`, hubErr);
+          return {
+            success: false,
+            source: 'error',
+            error: "We couldn't verify your active clinical guardrails for this craving. Please try again shortly.",
+          };
+        }
+      }
+      const cravingMultiHubBlock = cravingMultiHub?.combinedPromptFragment
+        ? [
+            cravingMultiHub.combinedPromptFragment.systemPrompt,
+            cravingMultiHub.combinedPromptFragment.userPromptAddition,
+          ].filter(Boolean).join("\n")
+        : "";
+
       const cravingLangInstruction = getLanguageInstruction(preferredLanguage);
       const cravingSpecificationBlock =
         buildIngredientSpecificationPromptBlock(cravingSpecificationContext);
 
       const prompt = `${cravingLangInstruction ? cravingLangInstruction + "\n\n" : ""}You are a creative chef helping someone satisfy their food craving.
-${cravingDietBlock ? `\n${cravingDietBlock}\n` : ""}${glp1CravingBlock ? `\n${glp1CravingBlock}\n` : ""}${oncologyCravingBlock}${strictMode ? `\n${buildStrictModeBlock(cravingInput)}\n` : ""}${starchGuidance ? `\n${starchGuidance}\n` : ""}
+${cravingDietBlock ? `\n${cravingDietBlock}\n` : ""}${cravingMultiHubBlock ? `\n${cravingMultiHubBlock}\n` : ""}${glp1CravingBlock ? `\n${glp1CravingBlock}\n` : ""}${oncologyCravingBlock}${strictMode ? `\n${buildStrictModeBlock(cravingInput)}\n` : ""}${starchGuidance ? `\n${starchGuidance}\n` : ""}
 ${cravingSpecificationBlock}
 
 CRAVING: "${cravingInput}"
@@ -3217,7 +3247,7 @@ export async function generateFridgeRescueUnified(
     primaryCoupling: null,
     activeHubTypes: [],
     couplings: [],
-    constraintIntersection: { blockedIngredients: [] },
+    constraintIntersection: { blockedIngredients: [], advisoryNotes: [] },
     conflicts: [],
     combinedPromptFragment: null,
   };
@@ -4063,7 +4093,7 @@ export async function generateFromDescriptionUnified(
       primaryCoupling: null,
       activeHubTypes: [],
       couplings: [],
-      constraintIntersection: { blockedIngredients: [] },
+      constraintIntersection: { blockedIngredients: [], advisoryNotes: [] },
       conflicts: [],
       combinedPromptFragment: null,
     };
@@ -5311,7 +5341,7 @@ export async function generateSnackFromCravingUnified(
       primaryCoupling: null,
       activeHubTypes: [],
       couplings: [],
-      constraintIntersection: { blockedIngredients: [] },
+      constraintIntersection: { blockedIngredients: [], advisoryNotes: [] },
       conflicts: [],
       combinedPromptFragment: null,
     };

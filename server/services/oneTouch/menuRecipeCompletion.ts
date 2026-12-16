@@ -14,6 +14,8 @@ import { buildDietPromptBlock } from "../allergyGuardrails";
 import {
   enforceBeforeGenerate, loadUserProtocolEnvelope, scanGeneratedOutput,
 } from "../protocolEnvelope";
+import { resolveMultiHubCoupling, validateMealForActiveHubs } from "../hubCoupling";
+import type { UnifiedMeal } from "../unifiedMealPipeline";
 import { withOneTouchDiet, mutableProfileStyles } from "./dietAuthority";
 import { validateOneTouchDirectionSafety } from "./directions";
 import { resolveGLP1GlobalContext, buildGLP1RecommendationBlock } from "../glp1/resolveGLP1GlobalContext";
@@ -502,6 +504,35 @@ export async function completeMenuRecipe(input: MenuRecipeCompletionInput): Prom
           choices, current, withOneTouchDiet(currentEnvelope, dietaryDirection), currentGlp1 ?? inactiveGlp1,
         ) !== authorityFingerprint) {
       return fail("unresolved_authority", true);
+    }
+    // Enforce simultaneous active clinical hubs on the completed recipe for the
+    // exact resolved nutrition subject (individual or household).
+    if (!isHousehold) {
+      const multiHub = await resolveMultiHubCoupling({
+        userId: input.subject.id,
+        mealType,
+        envelope: currentEnvelope,
+      });
+      if (multiHub.couplings.length > 0) {
+        const multiHubCheck = validateMealForActiveHubs(
+          {
+            id: "menu-completed",
+            name: formatted.name,
+            description: formatted.description ?? "",
+            ingredients: finalFood.ingredients,
+            instructions: finalFood.instructions,
+            calories: finalFood.nutrition?.calories ?? Number.NaN,
+            protein: finalFood.nutrition?.protein ?? Number.NaN,
+            carbs: finalFood.nutrition?.carbs ?? Number.NaN,
+            fat: finalFood.nutrition?.fat ?? Number.NaN,
+            servings: 1,
+          } as unknown as UnifiedMeal,
+          multiHub.couplings,
+        );
+        if (!multiHubCheck.isValid) {
+          return fail("final_validation_rejected");
+        }
+      }
     }
     try {
       formatted.imageUrl = await generateMealImageUnified(

@@ -28,6 +28,10 @@ jest.mock("../db", () => ({
   },
 }));
 
+jest.mock("../services/mealImageGenerator", () => ({
+  generateMealImageUnified: jest.fn(),
+}));
+
 // Keep REAL scanGeneratedOutput while mocking only DB-backed loadUserProtocolEnvelope
 jest.mock("../services/protocolEnvelope", () => {
   const actual = jest.requireActual("../services/protocolEnvelope");
@@ -50,6 +54,7 @@ import {
 } from "../services/hubCoupling";
 import { buildGuestEnvelope, scanGeneratedOutput, type UserProtocolEnvelope } from "../services/protocolEnvelope";
 import { validateLegacyMealDelivery } from "../services/legacySafetyContainment";
+import { evaluateHolidayFeastDishes } from "../services/holidayFeastService";
 import type { UnifiedMeal } from "../services/unifiedMealPipeline";
 
 function buildEnvelope(overrides: Partial<UserProtocolEnvelope> = {}): UserProtocolEnvelope {
@@ -349,13 +354,57 @@ describe("Phase 2 — Task 6: Protocol Stacking Behavioral Regression Suite (Rea
     expect(gfCompliantScan.passed).toBe(true);
   });
 
-  it("computes compatible intersection and throws structured ProtocolConflictError when mandatory hub bounds cannot coexist", () => {
-    const conflictingCouplings: ResolvedHubEntry[] = [
+  it("distinguishes mandatory clinical conflicts from advisory optimization tensions and avoids daily-vs-per-meal unit mismatches", () => {
+    // 1. Diabetic daily fiberMin (25g/day) vs per-meal carbCeiling (20g/meal) must NOT false-conflict
+    const dailyFiberCouplings: ResolvedHubEntry[] = [
       {
         hubType: "diabetic",
         coupling: {
           context: null,
-          guardrails: { hubType: "diabetic", fatFloor: 30, carbCeiling: 20 },
+          guardrails: { hubType: "diabetic", carbCeiling: 20, fiberMin: 25 },
+          promptFragment: { userPromptAddition: "", priority: 100 },
+        },
+      },
+    ];
+    const dailyCheck = computeMultiHubConstraintIntersection(dailyFiberCouplings);
+    expect(dailyCheck.conflicts).toHaveLength(0);
+    expect(dailyCheck.intersection.fiberMin).toBe(6); // normalized per-meal estimate (Math.round(25/4))
+
+    // 2. Advisory fat/portion tensions must produce advisoryNotes, NOT mandatory conflicts
+    const advisoryCouplings: ResolvedHubEntry[] = [
+      {
+        hubType: "competition-pro",
+        coupling: {
+          context: null,
+          guardrails: { hubType: "competition-pro", proteinFloor: 40, fatFloor: 20, carbCeiling: 25 },
+          promptFragment: { userPromptAddition: "", priority: 90 },
+        },
+      },
+      {
+        hubType: "glp1",
+        coupling: {
+          context: null,
+          guardrails: { hubType: "glp1", fatCeiling: 12, portionCap: 300, proteinFloor: 25 },
+          promptFragment: { userPromptAddition: "", priority: 95 },
+        },
+      },
+    ];
+    const advisoryCheck = computeMultiHubConstraintIntersection(advisoryCouplings);
+    expect(advisoryCheck.conflicts).toHaveLength(0);
+    expect(advisoryCheck.intersection.advisoryNotes.length).toBeGreaterThanOrEqual(2);
+
+    // 3. Explicit mandatory conflicting bounds MUST produce structured ProtocolConflictError
+    const mandatoryConflictingCouplings: ResolvedHubEntry[] = [
+      {
+        hubType: "diabetic",
+        coupling: {
+          context: null,
+          guardrails: {
+            hubType: "diabetic",
+            fatFloor: 30,
+            carbCeiling: 20,
+            customRules: { mandatoryFatFloor: true },
+          },
           promptFragment: { userPromptAddition: "", priority: 100 },
         },
       },
@@ -363,13 +412,19 @@ describe("Phase 2 — Task 6: Protocol Stacking Behavioral Regression Suite (Rea
         hubType: "glp1",
         coupling: {
           context: null,
-          guardrails: { hubType: "glp1", fatCeiling: 12, portionCap: 350, proteinFloor: 30 },
+          guardrails: {
+            hubType: "glp1",
+            fatCeiling: 12,
+            portionCap: 350,
+            proteinFloor: 30,
+            customRules: { mandatoryFatCeiling: true, mandatoryPortionCap: true },
+          },
           promptFragment: { userPromptAddition: "", priority: 95 },
         },
       },
     ];
 
-    const { conflicts } = computeMultiHubConstraintIntersection(conflictingCouplings);
+    const { conflicts } = computeMultiHubConstraintIntersection(mandatoryConflictingCouplings);
     expect(conflicts.length).toBeGreaterThanOrEqual(2);
     expect(conflicts.some((c) => c.dimension === "fat")).toBe(true);
     expect(conflicts.some((c) => c.dimension === "calories_vs_macro_floors")).toBe(true);
@@ -378,6 +433,55 @@ describe("Phase 2 — Task 6: Protocol Stacking Behavioral Regression Suite (Rea
     expect(err.status).toBe(422);
     expect(err.code).toBe("CONFLICTING_MANDATORY_PROTOCOLS");
     expect(err.requiresProfessionalReview).toBe(true);
+  });
+
+  it("enforces multi-hub clinical guardrails on Holiday Feast dishes without merging unrelated household profiles", async () => {
+    const diabeticEnvelope = buildEnvelope({
+      userId: "synthetic-holiday-diabetic",
+      hasDiabetes: true,
+      medicalHardLimits: ["type 2 diabetes"],
+    });
+    const multiHub = await resolveMultiHubCoupling({
+      userId: diabeticEnvelope.userId,
+      mealType: "dinner",
+      envelope: diabeticEnvelope,
+    });
+
+    const dishes: any[] = [
+      {
+        id: "dish-high-carb",
+        name: "Maple Glazed Sweet Potato Casserole",
+        description: "Rich holiday casserole",
+        category: "sides",
+        servings: 8,
+        calories: 420,
+        protein: 6,
+        carbs: 68,
+        fat: 14,
+        ingredients: [{ name: "sweet potato", quantity: "4", unit: "cup" }],
+        instructions: ["Bake at 350F for 40 minutes"],
+      },
+      {
+        id: "dish-compliant",
+        name: "Herb Roasted Turkey Breast with Green Beans",
+        description: "Lean roasted turkey with sautéed green beans",
+        category: "mains",
+        servings: 8,
+        calories: 290,
+        protein: 42,
+        carbs: 10,
+        fat: 8,
+        ingredients: [
+          { name: "turkey breast", quantity: "3", unit: "lb" },
+          { name: "green beans", quantity: "1", unit: "lb" },
+          { name: "olive oil", quantity: "2", unit: "tbsp" },
+        ],
+        instructions: ["Roast turkey breast at 375F until cooked through"],
+      },
+    ];
+
+    const kept = evaluateHolidayFeastDishes(dishes, diabeticEnvelope, "holiday_feast", multiHub.couplings);
+    expect(kept.map((d) => d.id)).toEqual(["dish-compliant"]);
   });
 
   it("isolates household members and professional client/patient subjects (never bleeds member A restrictions into member B)", async () => {
@@ -433,7 +537,7 @@ describe("Phase 2 — Task 6: Protocol Stacking Behavioral Regression Suite (Rea
     mockDbLimit.mockRejectedValueOnce(new Error("Postgres connection lost"));
 
     await expect(
-      detectActiveHubTypesFromProfile("synthetic-db-error-user", null, null),
+      detectActiveHubTypesFromProfile("00000000-0000-4000-8000-000000000099", null, null),
     ).rejects.toBeInstanceOf(MultiHubResolutionUnavailableError);
   });
 

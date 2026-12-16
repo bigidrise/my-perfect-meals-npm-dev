@@ -11,6 +11,11 @@ import {
   scanGeneratedOutput,
 } from "./protocolEnvelope";
 import type { UserProtocolEnvelope } from "./protocolEnvelope";
+import {
+  validateMealForActiveHubs,
+  type ResolvedHubEntry,
+} from "./hubCoupling";
+import type { UnifiedMeal } from "./unifiedMealPipeline";
 
 let _openai: OpenAI | null = null;
 function getOpenAI(): OpenAI {
@@ -81,6 +86,7 @@ export function evaluateHolidayFeastDishes(
   dishes: MealOut[],
   envelope: UserProtocolEnvelope,
   recommendationSurface = "holiday_feast",
+  multiHubCouplings: ResolvedHubEntry[] = [],
 ): MealOut[] {
   return dishes.flatMap((dish) => {
     // Protocol scan is deliberately first: dietary identity, allergy,
@@ -99,6 +105,26 @@ export function evaluateHolidayFeastDishes(
     if (hasProtocolViolation) {
       console.warn(`[HolidayFeast] Excluding "${dish.name}" for protocol violation: ${protocolScan.message}`);
       return [];
+    }
+    if (multiHubCouplings.length > 0) {
+      const dishAny = dish as any;
+      const normalizedDish = {
+        id: String(dishAny.id ?? "holiday-dish"),
+        name: dish.name,
+        description: dish.description,
+        ingredients: dish.ingredients,
+        instructions: dish.instructions,
+        calories: Number(dishAny.calories ?? dishAny.nutrition?.calories ?? Number.NaN),
+        protein: Number(dishAny.protein ?? dishAny.nutrition?.protein ?? Number.NaN),
+        carbs: Number(dishAny.carbs ?? dishAny.nutrition?.carbs ?? Number.NaN),
+        fat: Number(dishAny.fat ?? dishAny.nutrition?.fat ?? Number.NaN),
+        servings: dish.servings,
+      } as unknown as UnifiedMeal;
+      const hubResult = validateMealForActiveHubs(normalizedDish, multiHubCouplings);
+      if (!hubResult.isValid) {
+        console.warn(`[HolidayFeast] Excluding "${dish.name}" for active clinical hub violation: ${hubResult.violations.map((v) => `[${v.hubType}] ${v.message}`).join("; ")}`);
+        return [];
+      }
     }
     if (!wholeFoodDecision) {
       console.warn(`[HolidayFeast] Excluding "${dish.name}" because central WFS evaluation was unavailable.`);
