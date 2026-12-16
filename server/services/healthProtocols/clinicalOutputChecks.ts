@@ -4,7 +4,7 @@ import type { UserProtocolEnvelope } from "../protocolEnvelope";
 import { validatePregnancyMealSafety } from "../guardrails/validators/pregnancySupportValidator";
 import { validateThyroidSupportMeal } from "../guardrails/validators/thyroidSupportValidator";
 import { validateOncologyMealSafety } from "../guardrails/validators/oncologySupportValidator";
-import { maskNutButters, maskPlantMilks } from "../allergyGuardrails";
+import { maskNutButters, maskPlantMilks, extractActiveInstructionText } from "../allergyGuardrails";
 import { structuredIngredientText } from "@shared/semanticDietaryIngredients";
 
 type GeneratedFood = {
@@ -14,9 +14,9 @@ type GeneratedFood = {
   instructions?: string | string[];
 };
 
-const MAMMALIAN_FOOD = /\b(beef|pork|lamb|mutton|veal|goat|venison|rabbit|bison|buffalo|elk|moose|boar|oxtail|lard|tallow|suet|bacon|ham|prosciutto|salami|pepperoni|beef\s+(broth|stock|fat)|pork\s+(broth|stock|fat)|bone\s+broth|meat\s+gravy)\b/i;
-const GELATIN_FOOD = /\b(gelatin|gelatine|mammalian\s+collagen)\b/i;
-const DAIRY_FOOD = /\b(milk|cheese|butter|cream|yogurt|yoghurt|ghee|whey)\b/i;
+const MAMMALIAN_FOOD = /\b(beef|pork|lamb|mutton|veal|goat|venison|rabbit|bison|buffalo|elk|moose|boar|oxtail|lard|tallow|suet|bacon|ham|prosciutto|salami|pepperoni|beef\s+(broth|stock|fat)|pork\s+(broth|stock|fat)|bone\s+broth|meat\s+gravy|carne\s+de\s+res|res|cerdo|puerco|cordero|ternera|cabra|tocino|jam[oó]n|manteca|caldo\s+de\s+res)\b/i;
+const GELATIN_FOOD = /\b(gelatin|gelatine|gelatina|mammalian\s+collagen|col[aá]geno\s+bovino)\b/i;
+const DAIRY_FOOD = /\b(milk|cheese|butter|cream|yogurt|yoghurt|ghee|whey|leche|queso|mantequilla|crema|yogur|suero\s+de\s+leche)\b/i;
 
 /** Deterministic hard stops shared by routes that already call scanGeneratedOutput.
  * These checks supplement prompts; an absent ingredient list cannot prove that a
@@ -35,6 +35,13 @@ export function scanClinicalFoodSafety(
   }
   const ingredients = food.ingredients ?? [];
   const ingredientText = structuredIngredientText(ingredients).toLowerCase();
+  const rawInstructions = Array.isArray(food.instructions)
+    ? food.instructions.join(" ")
+    : typeof food.instructions === "string"
+      ? food.instructions
+      : "";
+  const activeInstructions = extractActiveInstructionText(rawInstructions).toLowerCase();
+  const alphaScanText = activeInstructions ? `${ingredientText} ${activeInstructions}` : ingredientText;
   const alpha = envelope.alphaGalContext;
 
   if (alpha?.active) {
@@ -45,13 +52,13 @@ export function scanClinicalFoodSafety(
         reason: "Ingredient details are required to verify this food against the active Alpha-gal allergy.",
       });
     } else {
-      if (MAMMALIAN_FOOD.test(ingredientText)) {
+      if (MAMMALIAN_FOOD.test(alphaScanText)) {
         violations.push({ term: "mammalian meat or derivative", category: "alpha-gal", reason: "Mammalian meat and derivatives are prohibited for Alpha-gal." });
       }
-      if (alpha.gelatinRestriction !== "no" && GELATIN_FOOD.test(ingredientText)) {
+      if (alpha.gelatinRestriction !== "no" && GELATIN_FOOD.test(alphaScanText)) {
         violations.push({ term: "gelatin", category: "alpha-gal", reason: "Gelatin is excluded by the active Alpha-gal profile." });
       }
-      if (alpha.dairyTolerance === "no" && DAIRY_FOOD.test(maskNutButters(maskPlantMilks(ingredientText)))) {
+      if (alpha.dairyTolerance === "no" && DAIRY_FOOD.test(maskNutButters(maskPlantMilks(alphaScanText)))) {
         violations.push({ term: "mammalian dairy", category: "alpha-gal", reason: "Dairy is excluded by the active Alpha-gal profile." });
       }
     }

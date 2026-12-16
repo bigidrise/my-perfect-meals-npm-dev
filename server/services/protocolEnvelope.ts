@@ -50,6 +50,7 @@ import {
   scanForHiddenDietaryViolations,
   violatesDietaryConstraints,
   getBilingualAllergenTerms,
+  extractActiveInstructionText,
   allergenKeysMatch,
   classifyKosherMealCategory,
   normalizeForDietaryScan,
@@ -2604,12 +2605,16 @@ export function scanGeneratedOutput(
     deriveWholeFoodPolicyContext(envelope, generatorName),
   );
 
-  // ── Ingredient-level + directions-level scan ──────────────────────────────
-  // Scan both structured ingredients AND recipe directions so an instruction
-  // step cannot smuggle in a prohibited allergen or dietary ingredient that was
-  // omitted from the ingredient list.
-  const ingredientAndDirectionText = instructionsText
-    ? `${ingredientText} ${instructionsText}`
+  // ── Ingredient-level + context-aware directions scan ──────────────────────
+  // Scan structured ingredients AND active (non-omitted) recipe directions so
+  // an instruction step cannot smuggle in a prohibited allergen or dietary
+  // ingredient omitted from the ingredient list, while legitimate unambiguous
+  // omissions ("Serve without butter.", "Sin queso.") do not false-positive and
+  // misleading/conditional negations ("Do not add peanut oil until the pan is
+  // hot.") remain strictly enforced.
+  const activeInstructionsText = extractActiveInstructionText(instructionsText);
+  const ingredientAndDirectionText = activeInstructionsText
+    ? `${ingredientText} ${activeInstructionsText}`
     : ingredientText;
   const rawIngredientViolations = scanForHiddenDietaryViolations(
     ingredientAndDirectionText,
@@ -2648,7 +2653,10 @@ export function scanGeneratedOutput(
   //   • Dairy key  → use plant-milk-masked text (almond milk ≠ dairy violation)
   //   • Non-nut key + "butter" term → use nut-butter-masked text
   //   • Nut key    → use raw text ("almond milk" IS a nut violation)
-  const mealTextLower = ingredientText.toLowerCase();
+  // Scan both structured ingredients and active (non-omitted) instructions using
+  // shared bilingual (EN/ES) allergen recognition so allergy-only instruction
+  // leaks are caught universally across English and Spanish outputs.
+  const mealTextLower = ingredientAndDirectionText.toLowerCase();
   const mealTextPlantMilkMasked = maskPlantMilks(mealTextLower);
   const mealTextNutButterMasked = maskNutButters(mealTextLower);
 

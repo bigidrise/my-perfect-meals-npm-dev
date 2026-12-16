@@ -118,6 +118,46 @@ export function maskNutButters(text: string): string {
  *   2. Mask plant milks (oat milk, almond milk, etc.) → prevents false dairy flags
  *   3. Mask nut butters (peanut butter, almond butter, etc.) → prevents false butter flags
  */
+const DEFERRED_OR_AMBIGUOUS_INSTRUCTION_CUE =
+  /\b(?:until|before|unless|except|then|after|afterward|afterwards|later|once|when|while|instead|rather|otherwise|but|yet|however|or|first|second|next|finally|hasta|antes|a\s+menos|salvo|excepto|luego|despu[eé]s|cuando|mientras|en\s+lugar|pero|sino|o|primero|finalmente)\b/i;
+
+const UNAMBIGUOUS_OMISSION_PHRASE =
+  /\b(?:(?:do\s+not|don't|never|avoid)\s+(?:add|adding|use|using|include|including|serve\s+with|top\s+with|garnish\s+with|stir\s+in|pour|drizzle)|(?:without|omit|omitting|skip|skipping|leave\s+out|no\s+added)|(?:no\s+(?:agregues|agregar|a[ñn]adas|a[ñn]adir|uses|usar|incluyas|incluir|pongas|poner|sirvas\s+con)|evita(?:r)?\s+(?:agregar|a[ñn]adir|usar)|omitir|omita|sin))\s+[^,.;!?]+/gi;
+
+/**
+ * Extract active (non-omitted) preparation instruction text for safety scanning.
+ *
+ * Fail-closed design:
+ *   - Clauses containing temporal, conditional, or deferred-addition cues
+ *     (e.g., "Do not add peanut oil until the pan is hot", "No agregues
+ *     mantequilla hasta que hierva") are KEPT INTACT so the mandatory scanner
+ *     still catches the ingredient.
+ *   - Only short, unambiguous omission/prohibition phrases with NO conditional
+ *     or temporal cue (e.g., "Do not add peanut oil.", "Serve without butter.",
+ *     "Sin queso.") are excluded from active ingredient scanning.
+ */
+export function extractActiveInstructionText(instructionsText: string): string {
+  if (!instructionsText || !instructionsText.trim()) return "";
+  const clauses = instructionsText
+    .split(/[.!?;]+|\n+/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  const activeClauses: string[] = [];
+  for (const clause of clauses) {
+    if (DEFERRED_OR_AMBIGUOUS_INSTRUCTION_CUE.test(clause)) {
+      // Fail closed on any conditional/temporal/ambiguous clause.
+      activeClauses.push(clause);
+      continue;
+    }
+    const stripped = clause.replace(UNAMBIGUOUS_OMISSION_PHRASE, " ").replace(/\s+/g, " ").trim();
+    if (stripped) {
+      activeClauses.push(stripped);
+    }
+  }
+  return activeClauses.join(" ");
+}
+
 export function normalizeForDietaryScan(text: string): string {
   const lowered = text.toLowerCase();
   const milkMasked = maskPlantMilks(lowered);

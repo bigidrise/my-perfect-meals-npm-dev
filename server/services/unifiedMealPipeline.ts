@@ -2383,6 +2383,7 @@ export async function generateCravingMealOptions(
   // and all other conditionGuidanceBlocks. Populated from the protocol envelope below.
   let specialtyMedicalBlock = '';
   let varietyMultiHubBlock = '';
+  let _varietyEffectiveEnvelope: UserProtocolEnvelope | null = null;
   let varietyMultiHub: ResolvedMultiHubCoupling = {
     primaryHubType: null,
     primaryCoupling: null,
@@ -2518,6 +2519,7 @@ export async function generateCravingMealOptions(
               };
             })()
           : envelope;
+        _varietyEffectiveEnvelope = effectiveEnvelope;
         const promptBlock = enforceBeforeGenerate(effectiveEnvelope, {
           userInput: cravingInput,
           generatorName: 'craving_creator',
@@ -2799,6 +2801,28 @@ export async function generateCravingMealOptions(
         rejections.recipe_preparation_inconsistent =
           (rejections.recipe_preparation_inconsistent ?? 0) + 1;
         return false;
+      }
+
+      // Independent per-option ProtocolEnvelope scan (bilingual allergens,
+      // dietary identity, clinical safety, context-aware directions):
+      if (_varietyEffectiveEnvelope) {
+        const protocolScan = scanGeneratedOutput(
+          {
+            name: String(candidate?.name ?? ""),
+            description: String(candidate?.description ?? ""),
+            ingredients: Array.isArray(candidate?.ingredients) ? candidate.ingredients : [],
+            instructions: Array.isArray(candidate?.instructions) ? candidate.instructions : [],
+          },
+          _varietyEffectiveEnvelope,
+          {
+            generatorName: "craving_variety_candidate",
+            overriddenAllergens,
+          },
+        );
+        if (!protocolScan.passed) {
+          rejections.protocol_envelope_violation = (rejections.protocol_envelope_violation ?? 0) + 1;
+          return false;
+        }
       }
 
       // Independent per-option multi-hub clinical enforcement for Create a Dish:
