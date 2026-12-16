@@ -35,6 +35,11 @@ import {
   evaluateWholeFoodCandidate,
 } from "../services/wholeFoodStandard";
 import { findUserByValidAuthToken } from "../services/authTokenService";
+import {
+  isClinicalRestrictionViolationError,
+  toClinicalViolationResponse,
+  validateLegacyMealDelivery,
+} from "../services/legacySafetyContainment";
 
 const router = express.Router();
 
@@ -393,6 +398,17 @@ router.post('/generate', requireAuth, async (req, res) => {
       servings: servings
     };
 
+    // Independent final delivery gate: verify the final response against
+    // UserProtocolEnvelope, Oncology safety, and clinical hub guardrails.
+    await validateLegacyMealDelivery({
+      userId: userId?.toString(),
+      meal: mealWithServings,
+      surface: "legacy_craving_creator",
+      mealType: (normalizedMealType === "breakfast" || normalizedMealType === "lunch" || normalizedMealType === "dinner" || normalizedMealType === "snack")
+        ? normalizedMealType
+        : "lunch",
+    });
+
     console.log('✅ CRAVING ROUTE COMPLETE', Date.now());
     console.log('✅ Craving Creator generated:', generatedMeal.name);
     console.log('🏥 Medical badges:', generatedMeal.medicalBadges?.length || 0);
@@ -400,6 +416,9 @@ router.post('/generate', requireAuth, async (req, res) => {
 
     res.json({ meal: mealWithServings });
   } catch (error) {
+    if (isClinicalRestrictionViolationError(error)) {
+      return res.status(error.status).json(toClinicalViolationResponse(error));
+    }
     console.error("❌ Craving Creator error:", error);
     res.status(500).json({ error: "Failed to generate craving meal" });
   }

@@ -1363,7 +1363,12 @@ The instructions field MUST be an array of ordered strings; each element is one 
                   unifiedMeal = enforceCarbs(regenRaw);
                   cravingDietaryComplianceVerified = true;
                 } else {
-                  console.error(`❌ [DIET GUARD] Craving regeneration still non-compliant for ${cravingPrimaryDiet} — badge suppressed`);
+                  console.error(`❌ [DIET GUARD] Craving regeneration still non-compliant for ${cravingPrimaryDiet} — failing closed`);
+                  return {
+                    success: false,
+                    source: 'error',
+                    error: `We couldn't generate a ${cravingPrimaryDiet}-compliant version of that dish. Please try a different request.`,
+                  };
                 }
               }
             } catch (regenErr) {
@@ -4696,9 +4701,14 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
                 `FORBIDDEN: ${(RESTRICTION_EXPANSION[chefPrimaryDiet] || []).join(', ')}.`;
               continue;
             }
-            // Exhausted retries — meal cannot be certified
-            console.error(`❌ [DIET GUARD] ${chefPrimaryDiet} compliance unresolvable after ${attemptCount} attempts — badge suppressed`);
-            dietaryComplianceVerified = false;
+            // Exhausted retries — mandatory dietary identity violations must fail closed;
+            // badge suppression is never a substitute for enforcing a mandatory diet.
+            console.error(`❌ [DIET GUARD] ${chefPrimaryDiet} compliance unresolvable after ${attemptCount} attempts — failing closed`);
+            return {
+              success: false,
+              source: 'error',
+              error: `We couldn't generate a ${chefPrimaryDiet}-compliant meal for that request. Please try another option.`,
+            };
           } else {
             console.log(`✅ [DIET GUARD] ${chefPrimaryDiet} compliance confirmed after substitution — confidence: ${dietValidation.confidence}`);
             dietaryComplianceVerified = true;
@@ -4718,8 +4728,22 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
             console.warn(`🥦 [STARCH GUARD] Stacking violation on attempt ${attemptCount} — regenerating with fix hint`);
             continue;
           }
-          // Exhausted retries — log and continue (prefer serving over hard-blocking user)
-          console.error(`❌ [STARCH GUARD] Starch stacking unresolvable after ${attemptCount} attempts — serving as-is`);
+          // Mandatory clinical carbohydrate restriction (diabetes / diabetic hub)
+          // must fail closed on starch stacking exhaustion; non-clinical vegetarian/vegan
+          // plating optimization remains advisory.
+          const mandatoryClinicalCarbRestriction =
+            effectiveHubType === 'diabetic' ||
+            diabeticClinicalActive ||
+            chefEnvelope.hasDiabetes;
+          if (mandatoryClinicalCarbRestriction) {
+            console.error(`❌ [STARCH GUARD] Mandatory clinical starch restriction unresolvable after ${attemptCount} attempts — failing closed`);
+            return {
+              success: false,
+              source: 'error',
+              error: "We couldn't balance the carbohydrates in this meal within your clinical starch restriction. Please try a lighter or lower-starch option.",
+            };
+          }
+          console.warn(`⚠️ [STARCH GUARD] Advisory vegetarian/vegan starch stacking unresolvable after ${attemptCount} attempts — continuing as advisory`);
         }
       }
 
@@ -5540,8 +5564,12 @@ Create the personalized snack for: "${cravingDescription}"`;
                 `FORBIDDEN: ${(RESTRICTION_EXPANSION[snackPrimaryDiet] || []).join(', ')}.`;
               continue;
             }
-            console.error(`❌ [DIET GUARD] Snack ${snackPrimaryDiet} compliance unresolvable — badge suppressed`);
-            snackDietaryComplianceVerified = false;
+            console.error(`❌ [DIET GUARD] Snack ${snackPrimaryDiet} compliance unresolvable — failing closed`);
+            return {
+              success: false,
+              source: 'error',
+              error: `We couldn't generate a ${snackPrimaryDiet}-compliant snack for that request. Please try another option.`,
+            };
           } else {
             console.log(`✅ [DIET GUARD] Snack ${snackPrimaryDiet} compliance confirmed after substitution — confidence: ${snackDietValidation.confidence}`);
             snackDietaryComplianceVerified = true;
@@ -5587,14 +5615,41 @@ Create the personalized snack for: "${cravingDescription}"`;
         }
       }
 
-      // ── Oncology snack quality gate ───────────────────────────────────────
+      // ── Oncology snack safety + quality gate ──────────────────────────────
       // Applies when user is on the Cancer Support protocol.
-      // Threshold: 70+ (lighter than the 85+ meal standard).
+      // Step 1 (MANDATORY): Hard-blocked oncology ingredients must never pass.
+      // Step 2 (ADVISORY): Quality score threshold 70+ (safe-but-suboptimal snacks
+      // that passed Step 1 may still be served with snack_fallback_safe status).
       const isOncologySnack =
         dietType === 'oncology-support' ||
-        snackEnvelope.dietaryIdentity.includes('oncology-support');
+        Boolean(snackEnvelope.oncologySupportContext?.enabled) ||
+        snackEnvelope.dietaryIdentity.includes('oncology-support') ||
+        snackEnvelope.medicalHardLimits.some(c => /oncology|cancer/i.test(c));
 
       if (isOncologySnack) {
+        const snackOncologySafety = validateOncologyMealSafety(
+          {
+            name: tempSnack.name,
+            description: tempSnack.description,
+            ingredients: tempSnack.ingredients,
+            instructions: tempSnack.instructions,
+          },
+          snackEnvelope.oncologySupportContext?.symptoms ?? [],
+        );
+        if (!snackOncologySafety.isValid) {
+          console.warn(`🚨 [ONCOLOGY SNACK GUARD] Blocked ingredient detected (attempt ${snackAttemptCount}): ${snackOncologySafety.violations.join(', ')}`);
+          if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
+            snackLastFixHint = `CANCER SUPPORT PROTOCOL VIOLATION: The following ingredients are strictly forbidden: ${snackOncologySafety.violations.join(', ')}. Regenerate a safe oncology-compliant snack.`;
+            continue;
+          }
+          console.error(`❌ [ONCOLOGY SNACK GUARD] Unsafe snack could not be fixed after ${snackAttemptCount} attempts — rejecting`);
+          return {
+            success: false,
+            source: 'error',
+            error: "This snack contains an ingredient restricted by your Cancer Support protocol. Please try another option.",
+          };
+        }
+
         const snackQuality = scoreOncologySnackQuality({
           name: tempSnack.name,
           ingredients: tempSnack.ingredients,

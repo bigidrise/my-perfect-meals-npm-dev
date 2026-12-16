@@ -6337,8 +6337,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       );
 
+      const {
+        isClinicalRestrictionViolationError,
+        toClinicalViolationResponse,
+        validateLegacyMealPlanDelivery,
+      } = await import("./services/legacySafetyContainment");
+      try {
+        await validateLegacyMealPlanDelivery({
+          userId: (req as AuthenticatedRequest).authUser?.id || userId,
+          meals: Array.isArray((result as any)?.meals) ? (result as any).meals : [],
+          surface: "legacy_generate_craving_meal",
+        });
+      } catch (validationErr) {
+        if (isClinicalRestrictionViolationError(validationErr)) {
+          return res.status(validationErr.status).json(toClinicalViolationResponse(validationErr));
+        }
+        throw validationErr;
+      }
+
       res.json(result);
     } catch (error) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("Generate craving meal failed:", error);
       res.status(500).json({ error: "Failed to generate meal" });
     }
@@ -8223,6 +8245,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      const {
+        isClinicalRestrictionViolationError,
+        toClinicalViolationResponse,
+        validateLegacyMealDelivery,
+      } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealDelivery({
+        userId,
+        meal,
+        surface: "legacy_craving_creator_enforced",
+      });
+
       console.log("✅ Medical badges applied:", result.meals[0]?.badges);
       res.json({ 
         meal: result.meals[0],
@@ -8230,6 +8263,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         medicalBadges: result.meals[0]?.badges || []
       });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Enforced craving creator error:", error);
       res.status(500).json({ message: error.message });
     }
@@ -8257,12 +8294,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         medicalFlags: [],
       });
 
+      const { validateLegacyMealPlanDelivery } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealPlanDelivery({
+        userId: authUserId,
+        meals,
+        surface: "legacy_meal_plans_generate_enforced",
+      });
+
       console.log("✅ Generated", meals.length, "meals with medical badges");
       res.json({ 
         meals: meals,
         totalMedicalBadges: meals.reduce((total: number, meal: any) => total + (meal.badges?.length || 0), 0)
       });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Enforced weekly meal plan error:", error);
       res.status(500).json({ message: error.message });
     }
@@ -8874,6 +8922,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       );
 
+      const { validateLegacyMealDelivery } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealDelivery({
+        userId: (req as AuthenticatedRequest).authUser?.id || userId,
+        meal: generatedMeal,
+        surface: "legacy_potluck",
+        mealType: "dinner",
+      });
+
       // Add ingredients to shopping list
       if (generatedMeal.ingredients) {
         // TODO: Implement shopping list service integration
@@ -8885,6 +8941,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ meal: generatedMeal });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Potluck error:", error);
       res.status(500).json({ message: error.message });
     }

@@ -18,6 +18,7 @@ import {
   type GlucoseStateResolution,
 } from "./glucoseStateResolver";
 import { filterCatalogByGlucosePreferences } from "./stableGlucoseFilter";
+import { ClinicalRestrictionViolationError } from "./legacySafetyContainment";
 import * as telemetry from "./aiTelemetry";
 import type { DebugMetadata } from "./aiTelemetry";
 import { 
@@ -1479,8 +1480,15 @@ User request: ${craving}`;
       selected = alternative.meal;
       nutrition = alternative.nutrition;
     } else {
-      console.log(`⚠️ [DIABETES] No alternatives under carb limit, using lowest-carb option`);
-      // No alternatives found - add a warning badge
+      console.error(`🚫 [DIABETES] No catalog alternatives satisfy carb ceiling (${diabeticHubContext.guardrails.carbCeiling}g) — failing closed`);
+      telemetry.closeSession(sessionId);
+      throw new ClinicalRestrictionViolationError(
+        "DIABETIC_CARB_LIMIT_EXCEEDED",
+        `We couldn't find a meal within your ${diabeticHubContext.guardrails.carbCeiling}g carbohydrate limit. Please try a lower-carbohydrate option.`,
+        [`Carbs (${nutrition.carbs}g) exceed per-meal limit (${diabeticHubContext.guardrails.carbCeiling}g)`],
+        422,
+        true,
+      );
     }
   }
   
@@ -1524,7 +1532,15 @@ User request: ${craving}`;
         selected = alternative.meal;
         nutrition = alternative.nutrition;
       } else {
-        console.log(`⚠️ [GLP-1] No alternatives meet all guardrails`);
+        console.error(`🚫 [GLP-1] No catalog alternatives satisfy GLP-1 guardrails — failing closed`);
+        telemetry.closeSession(sessionId);
+        throw new ClinicalRestrictionViolationError(
+          "GLP1_GUARDRAIL_EXCEEDED",
+          "We couldn't find a meal within your current GLP-1 nutrition targets. Please try a lighter preparation or smaller portion.",
+          violations,
+          422,
+          true,
+        );
       }
     }
   }
@@ -1560,7 +1576,15 @@ User request: ${craving}`;
         selected = alternative.meal;
         nutrition = alternative.nutrition;
       } else {
-        console.log(`⚠️ [ANTI-INFLAMMATORY] No alternatives without blocked ingredients`);
+        console.error(`🚫 [ANTI-INFLAMMATORY] No catalog alternatives without blocked ingredients — failing closed`);
+        telemetry.closeSession(sessionId);
+        throw new ClinicalRestrictionViolationError(
+          "ANTI_INFLAMMATORY_VIOLATION",
+          "We couldn't find an anti-inflammatory compliant option for that request. Please try another dish.",
+          violations,
+          422,
+          true,
+        );
       }
     }
   }
