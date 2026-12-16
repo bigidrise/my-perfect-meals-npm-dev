@@ -564,7 +564,7 @@ export default function DevNavigator() {
           setDevTestInitialTab("runner");
           setOpen(true);
         }}
-        className={`${headerSlot ? "relative shrink-0" : "fixed top-2 left-1/2 -translate-x-1/2 z-[9999]"} w-9 h-9 rounded-full bg-amber-600 text-white flex items-center justify-center shadow-lg active:scale-[0.95]`}
+        className={`${"relative shrink-0"} w-9 h-9 rounded-full bg-amber-600 text-white flex items-center justify-center shadow-lg active:scale-[0.95]`}
         aria-label="Dev Navigator"
       >
         <Wrench className="w-4 h-4" />
@@ -584,13 +584,13 @@ export default function DevNavigator() {
         <button
           type="button"
           onClick={() => toggleBannerCollapsed(false)}
-          className="fixed top-2 right-3 z-[9998] flex items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/85 px-3 py-1.5 text-[11px] font-semibold text-orange-300 shadow-lg backdrop-blur"
+          className="relative shrink-0 whitespace-nowrap flex items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/85 px-3 py-1.5 text-[11px] font-semibold text-orange-300 shadow-lg backdrop-blur"
           title="Expand Dev Test Controls"
         >
           DEV TEST ({devTestStatus?.inboxCount ?? 0})
         </button>
       ) : (
-        <div className="fixed top-2 right-3 z-[9998] flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/90 px-3 py-1.5 text-xs text-white shadow-2xl backdrop-blur">
+        <div className="absolute top-full right-0 mt-4 z-[9998] w-max flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/90 px-3 py-1.5 text-xs text-white shadow-2xl backdrop-blur">
           <span className="max-w-[200px] truncate font-semibold text-orange-300" title={devTestStatus?.currentUser?.email ?? ""}>
             DEV TEST:{" "}
             {devTestStatus?.currentUser?.isDisposableTestUser
@@ -638,12 +638,16 @@ export default function DevNavigator() {
       )
     ) : null;
 
-    return (
-      <>
-        {headerSlot ? createPortal(trigger, headerSlot) : trigger}
+    const devControls = (
+      <div className={`${headerSlot ? "relative" : "fixed top-2 left-1/2 -translate-x-1/2"} z-[9999] flex shrink-0 items-center gap-2`}>
         {activeBanner}
-      </>
+        {trigger}
+      </div>
     );
+
+    return headerSlot
+      ? createPortal(devControls, headerSlot)
+      : devControls;
   }
 
   return (

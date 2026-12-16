@@ -141,10 +141,21 @@ export default function MorePage() {
     return () => window.clearTimeout(retryTimer);
   }, [authLoading, businessCard.state, user?.id]);
 
-  const businessCardView = businessCardPresentation(businessCard);
+  const businessCardView = businessCardPresentation(businessCard, rootT);
 
   useEffect(() => {
-    document.title = "More | My Perfect Meals";
+    document.title = t("documentTitle");
+  }, [t]);
+
+  const localizedProviderRole = (role: string) => {
+    const knownRoles = [
+      "business", "trainer", "coach", "physician",
+      "provider", "nurse", "dietitian", "nutritionist"
+    ];
+    return t(`providerRoles.${knownRoles.includes(role) ? role : "unknown"}`);
+  };
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
 
     // Preserve explicit consent: invite deep links prefill the code but never
@@ -234,7 +245,7 @@ export default function MorePage() {
 
   async function connectWithCode() {
     if (!isProOrAbove(user)) {
-      requestUpgrade({ requiredTier: "pro", featureName: "ProCare Coaching" });
+      requestUpgrade({ requiredTier: "pro", featureName: t("upgradeCoaching") });
       return;
     }
     setError(null);
@@ -257,9 +268,9 @@ export default function MorePage() {
           setPendingLegalFlow(data.flow === "patient_physician" ? "patient_physician" : "client");
           setShowClientLegalModal(true);
         } else if (data?.error === "PRO_REQUIRED") {
-          requestUpgrade({ requiredTier: "pro", featureName: "ProCare Coaching" });
+          requestUpgrade({ requiredTier: "pro", featureName: t("upgradeCoaching") });
         } else if (data?.error === "CLINICAL_REQUIRED") {
-          requestUpgrade({ requiredTier: "clinical", featureName: "ProCare Connection" });
+          requestUpgrade({ requiredTier: "clinical", featureName: t("upgradeConnection") });
         } else {
           setError(data?.error || t("errorCodeInvalid"));
         }
@@ -447,7 +458,7 @@ export default function MorePage() {
                   className="relative cursor-pointer active:scale-[0.98] bg-gradient-to-r from-black via-rose-950/30 to-black backdrop-blur-lg border border-rose-500/30 hover:border-rose-500/60 hover:shadow-[0_0_30px_rgba(244,63,94,0.45)] transition-all duration-300 rounded-xl shadow-md overflow-hidden"
                   style={{ backgroundColor: "transparent" }}
                   onClick={() => {
-                    if (favLocked) { requestUpgrade({ requiredTier: "essential", featureName: "Saved Meals" }); return; }
+                    if (favLocked) { requestUpgrade({ requiredTier: "essential", featureName: t("upgradeSavedMeals") }); return; }
                     setLocation("/saved-meals");
                   }}
                   data-testid="card-saved-meals"
@@ -498,7 +509,7 @@ export default function MorePage() {
                     <h3 className="text-sm font-semibold text-white">
                       {businessCardView.title}
                     </h3>
-                    <p className="text-xs text-white/60 truncate">
+                    <p className="text-xs text-white/80 break-words">
                       {businessCardView.description}
                     </p>
                   </div>
@@ -545,19 +556,19 @@ export default function MorePage() {
                   </div>
                   <div className="flex-1 min-w-0 space-y-1">
                     <h3 className="text-sm font-semibold text-white">
-                      Access granted by {user.activeClientAccess.businessName}
+                      {t("accessGrantedBy", { name: user.activeClientAccess.businessName })}
                     </h3>
                     {user.activeClientAccess.programName && (
-                      <p className="text-xs text-white/70 truncate">
-                        Program: {user.activeClientAccess.programName}
+                      <p className="text-xs text-white/80 break-words">
+                        {t("accessProgram", { name: user.activeClientAccess.programName })}
                       </p>
                     )}
                     <p className="text-xs text-white/50">
                       {user.activeClientAccess.trialDays
-                        ? `${user.activeClientAccess.trialDays}-day trial`
-                        : "Trial access"}
+                        ? t("complimentaryAccess", { count: user.activeClientAccess.trialDays })
+                        : t("complimentaryAccess")}
                       {user.activeClientAccess.inviterName
-                        ? ` · Invited by ${user.activeClientAccess.inviterName}`
+                        ? ` · ${t("invitedBy", { name: user.activeClientAccess.inviterName })}`
                         : ""}
                     </p>
                   </div>
@@ -609,7 +620,7 @@ export default function MorePage() {
             <StudioAccessCard userId={user?.id} />
             <OrganizationAccessCard userId={user?.id} />
             {isBusinessPilotOrganizationEntry(sessionStorage, IS_DEVELOPMENT, "/more", user?.id) && (
-              <Button onClick={() => setLocation("/business/setup")}>Start Your Organization</Button>
+              <Button onClick={() => setLocation("/business/setup")}>{t("startOrganization")}</Button>
             )}
 
             {/* Provider Connection Card */}
@@ -623,7 +634,7 @@ export default function MorePage() {
                   <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-1">
                     <p className="text-sm font-semibold text-white">{connectionStatus.provider.name}</p>
                     <p className="text-xs text-white/60 capitalize">
-                      {connectionStatus.provider.role}
+                      {localizedProviderRole(connectionStatus.provider.role)}
                       {connectionStatus.provider.studioName ? ` · ${connectionStatus.provider.studioName}` : ""}
                     </p>
                   </div>
@@ -675,7 +686,7 @@ export default function MorePage() {
                     data-testid="button-submit-code"
                   >
                     <ClipboardEdit className="h-4 w-4 mr-2" />
-                    {t("connectBtn")}
+                    {loading ? t("connecting") : t("connectBtn")}
                   </Button>
                   <p className="text-xs text-white/40 text-center">
                     {t("connectDisclaimer")}
@@ -760,7 +771,7 @@ export default function MorePage() {
                 <h2 className="text-lg font-bold text-white">{t("chooseRole")}</h2>
                 <p className="text-xs text-white/50 mt-0.5">{t("chooseRoleSub")}</p>
               </div>
-              <button onClick={() => setShowProviderModal(false)} className="p-2 rounded-full bg-white/10 active:scale-[0.95]">
+              <button type="button" aria-label={rootT("common.close")} onClick={() => setShowProviderModal(false)} className="p-2 rounded-full bg-white/10 active:scale-[0.95]">
                 <X className="h-4 w-4 text-white/70" />
               </button>
             </div>
@@ -823,7 +834,7 @@ export default function MorePage() {
                 onClick={() => setShowDisconnectConfirm(false)}
                 disabled={disconnecting}
               >
-                Cancel
+                {rootT("common.cancel")}
               </Button>
               <Button
                 variant="destructive"

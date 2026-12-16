@@ -23,7 +23,7 @@ export function WorkspaceChooser({
   const [checking, setChecking] = useState(false);
   const [availability, setAvailability] = useState<WorkspaceAvailability | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"discovery" | "selection" | null>(null);
   const { t } = useTranslation();
   const { t: td } = useTranslation("desktopNav");
 
@@ -32,7 +32,7 @@ export function WorkspaceChooser({
       .then(setAvailability)
       .catch(() => {
         setAvailability(null);
-        setError("Workspace discovery failed. Studio and Organization access could not be determined.");
+        setError("discovery");
       })
       .finally(() => setLoading(false));
   }, []);
@@ -69,14 +69,15 @@ export function WorkspaceChooser({
           locationId: location.id,
         }),
       });
-      const body = await response.json();
+      await response.json();
       if (!response.ok) {
-        throw new Error(body.error || "Could not open this Organization Location.");
+        setError("selection");
+        return;
       }
       onSelected?.();
       setLocation("/business-dashboard");
-    } catch (selectionError: any) {
-      setError(selectionError?.message || "Could not open this organization.");
+    } catch {
+      setError("selection");
     } finally {
       setChecking(false);
     }
@@ -104,6 +105,25 @@ export function WorkspaceChooser({
 
   const organizationCount = availability?.organization.organizations.length ?? 0;
 
+  const restrictionKey = (code: unknown): string => {
+    switch (code) {
+      case "PHYSICIAN_AUTHORITY_UNVERIFIED":
+        return "workspaceChooser.restrictions.PHYSICIAN_AUTHORITY_UNVERIFIED";
+      case "DEVELOPMENT_DEMO_RESTRICTED":
+        return "workspaceChooser.restrictions.DEVELOPMENT_DEMO_RESTRICTED";
+      case "DEVELOPMENT_METADATA_ONLY":
+        return "workspaceChooser.restrictions.DEVELOPMENT_METADATA_ONLY";
+      default:
+        return "workspaceChooser.restrictions.unknown";
+    }
+  };
+
+  const errorMessage = error === "discovery"
+    ? t("Workspace discovery failed. Studio and Organization access could not be determined.")
+    : error === "selection"
+      ? t("workspaceChooser.selectionFailed")
+      : null;
+
   return (
     <AnimatePresence>
       <motion.div
@@ -125,7 +145,7 @@ export function WorkspaceChooser({
               <span className="text-sm font-medium text-orange-300">{t("welcomeBack")}</span>
             </div>
             <h1 className="text-2xl font-bold text-white mb-2">{t("whereToTitle")}</h1>
-            <p className="text-white/60 text-sm">{t("whereToSubtitle")}</p>
+            <p className="text-white/80 text-sm">{t("whereToSubtitle")}</p>
           </div>
 
           {availability && (
@@ -140,7 +160,7 @@ export function WorkspaceChooser({
                 </div>
                 <div className="flex-1">
                   <h3 className="text-white font-semibold text-base">{td("personalSpace")}</h3>
-                  <p className="text-white/50 text-sm mt-0.5">{t("personalSpaceDesc")}</p>
+                  <p className="text-white/80 text-sm mt-0.5">{t("personalSpaceDesc")}</p>
                 </div>
               </div>
             </button>
@@ -163,7 +183,7 @@ export function WorkspaceChooser({
                       ? t("{{count}} available organizations", { count: organizationCount })
                       : availability.organization.organizations[0]?.name}
                   </p>
-                  <p className="text-white/50 text-xs mt-1">
+                  <p className="text-white/80 text-xs mt-1">
                     {availability.organization.destination === "/business-organizations"
                       ? t("Choose an organization")
                       : t("Open Business Suite")}
@@ -189,7 +209,7 @@ export function WorkspaceChooser({
                 </div>
                 <div className="flex-1">
                   <h3 className="text-white font-semibold text-base">{availability.studio.kind === "clinic" ? t("Clinic") : "Studio"}</h3>
-                  <p className="text-white/50 text-sm mt-0.5">
+                  <p className="text-white/80 text-sm mt-0.5">
                     {availability.studio.restriction
                       ? `${availability.studio.name || t("Existing Clinic")} — ${t("access review required")}`
                       : availability.studio.readiness === "ready"
@@ -201,10 +221,19 @@ export function WorkspaceChooser({
             </button>
           )}
 
-          {availability?.restriction && <p role="status" className="text-sm text-amber-200">{availability.restriction.message}</p>}
+          {availability?.restriction && (
+          <p role="status" className="text-sm text-amber-200 leading-relaxed">
+            {t(restrictionKey(availability.restriction.code))}
+          </p>
+        )}
+        {availability?.studio.restriction && (
+          <p role="status" className="text-sm text-amber-200 leading-relaxed">
+            {t(restrictionKey(availability.studio.restriction.code))}
+          </p>
+        )}
           {(loading || error) && (
-            <p role={error ? "alert" : "status"} className={`text-center text-sm ${error ? "text-amber-200" : "text-white/50"}`}>
-              {loading ? t("Loading workspaces…") : error ? t(error) : null}
+            <p role={error ? "alert" : "status"} className={`text-center text-sm ${error ? "text-amber-200" : "text-white/80"}`}>
+              {loading ? t("Loading workspaces…") : errorMessage}
             </p>
           )}
           {!loading && !availability && error && (

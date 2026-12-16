@@ -14,9 +14,75 @@ const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
 describe("Organization Quick Start guide contract", () => {
   const hub = read("client/src/pages/OrganizationHub.tsx");
   const modal = read("client/src/components/business/OrganizationQuickStartModal.tsx");
+  const english = JSON.parse(read("client/src/i18n/locales/en.json"));
+  const spanish = JSON.parse(read("client/src/i18n/locales/es.json"));
+  const guideCopy = JSON.stringify(english.organizationQuickStart);
   const hook = read("client/src/hooks/useOrganizationQuickStart.ts");
   const returnControl = read("client/src/components/business/OrganizationQuickStartReturn.tsx");
   const router = read("client/src/components/Router.tsx");
+
+  test("Organization Hub and Quick Start have complete bilingual catalogs", () => {
+    function flatten(value: Record<string, any>, prefix = ""): Record<string, string> {
+      return Object.fromEntries(
+        Object.entries(value).flatMap(([key, item]) => {
+          const name = prefix ? `${prefix}.${key}` : key;
+          return typeof item === "object" && item !== null
+            ? Object.entries(flatten(item, name))
+            : [[name, item]];
+        })
+      );
+    }
+
+    for (const section of ["organizationHub", "organizationQuickStart"]) {
+      const en = flatten(english[section]);
+      const es = flatten(spanish[section]);
+
+      expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort());
+
+      for (const key of Object.keys(en)) {
+        expect(typeof es[key]).toBe("string");
+        expect(es[key].trim().length).toBeGreaterThan(0);
+        expect(es[key].match(/\\{\\{.*?\\}\\}/g) ?? [])
+          .toEqual(en[key].match(/\\{\\{.*?\\}\\}/g) ?? []);
+
+        if (key !== "roles.coach") {
+          expect(es[key]).not.toBe(en[key]);
+        }
+      }
+    }
+
+    expect(Object.keys(english.organizationQuickStart.steps)).toHaveLength(7);
+    expect(Object.keys(spanish.organizationQuickStart.steps)).toHaveLength(7);
+
+    for (const role of [
+      "owner", "admin", "billing_admin", "member",
+      "coach", "trainer", "physician", "nurse", "staff", "unknown",
+    ]) {
+      expect(english.organizationHub.roles[role]).toBeTruthy();
+      expect(spanish.organizationHub.roles[role]).toBeTruthy();
+    }
+  });
+
+  test("Quick Start renders translated content while preserving stable keys", () => {
+    expect(modal).toContain('title={tr("title")}');
+    expect(modal).toContain('{tr(step.title)}');
+    expect(modal).toContain('{tr(step.description)}');
+    expect(modal).toContain('{tr(step.action)}');
+    expect(modal).toContain('key={step.title}');
+    expect(modal).toContain('tr("disableAutoOpen")');
+    expect(modal).toContain('tr("closeGuide")');
+    expect(modal).toContain('tr("continueHere")');
+    expect(modal).toContain('tr("step", { number: index + 1 })');
+    expect(hub).toContain('organizationQuickStart.title');
+    expect(hub).toContain('organizationQuickStart.openLabel');
+    expect(hub).toContain('tr("location", { count: organization.locations.length })');
+
+    for (const [stepKey, step] of Object.entries(english.organizationQuickStart.steps)) {
+      for (const field of Object.keys(step as object)) {
+        expect(modal).toContain(`steps.${stepKey}.${field}`);
+      }
+    }
+  });
 
   function memoryStorage() {
     const values = new Map<string, string>();
@@ -51,29 +117,29 @@ describe("Organization Quick Start guide contract", () => {
     expect(hub).toContain("onClick={() => quickStart.open()}");
     expect(hub).not.toContain("onClick={quickStart.open}");
     expect(modal).toContain('data-testid="organization-quick-start-disable-auto"');
-    expect(modal).toContain("Don't open automatically again");
+    expect(guideCopy).toContain("Don't open automatically again");
   });
 
   test("opening or closing the guide cannot mutate organization state or pilot timing", () => {
     expect(hook).not.toContain("fetch(");
     expect(modal).not.toContain("fetch(");
     expect(modal).not.toContain("/api/");
-    expect(modal).toContain("never starts, restarts, or extends the pilot");
+    expect(guideCopy).toContain("never starts, restarts, or extends the pilot");
   });
 
   test("content reflects personal Academy and organization-owned Partner & Revenue", () => {
-    expect(modal).toContain("Academy teaches each person");
-    expect(modal).toContain("It does not activate Partner & Revenue");
-    expect(modal).toContain("Partner & Revenue belongs to the organization");
-    expect(modal).toContain("exact existing Rewardful affiliate ID");
-    expect(modal).toContain("organization's own business contact information");
+    expect(guideCopy).toContain("Academy teaches each person");
+    expect(guideCopy).toContain("It does not activate Partner & Revenue");
+    expect(guideCopy).toContain("Partner & Revenue belongs to the organization");
+    expect(guideCopy).toContain("exact existing Rewardful affiliate ID");
+    expect(guideCopy).toContain("organization's own business contact information");
   });
 
   test("contractor, staff, client, referral, and Studio relationships stay distinct", () => {
-    expect(modal).toContain("Internal staff work for the organization");
-    expect(modal).toContain("External delegated contractors can administer it without owning it");
-    expect(modal).toContain("Clients and customers remain separate");
-    expect(modal).toContain("referrals do not automatically become Studio clients");
+    expect(guideCopy).toContain("Internal staff work for the organization");
+    expect(guideCopy).toContain("External delegated contractors can administer it without owning it");
+    expect(guideCopy).toContain("Clients and customers remain separate");
+    expect(guideCopy).toContain("referrals do not automatically become Studio clients");
   });
 
   test("only registered current destinations are linked", () => {
@@ -145,6 +211,6 @@ describe("Organization Quick Start guide contract", () => {
     expect(hub).toContain("quickStart.open(journey.continuationStep)");
     expect(hub).toContain("clearOrganizationQuickStartJourney(sessionStorage");
     expect(modal).toContain("continuationStep: Math.min(originStep + 1");
-    expect(modal).toContain("Continue here");
+    expect(guideCopy).toContain("Continue here");
   });
 });

@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next";
+
 export type BusinessCardDetails = {
   mode: "owner" | "member";
   name: string;
@@ -103,7 +105,7 @@ export async function resolveBusinessCardState(
   }
 }
 
-export function businessCardPresentation(state: BusinessCardState): {
+export function businessCardPresentation(state: BusinessCardState, t: TFunction): {
   title: string;
   description: string;
   destination: "/business-organizations" | "/business/start" | null;
@@ -111,40 +113,40 @@ export function businessCardPresentation(state: BusinessCardState): {
   switch (state.state) {
     case "active":
       return {
-        title: state.organizationCount && state.organizationCount > 1 ? "Open Organization Hub" : "Open Organization Dashboard",
+        title: state.organizationCount && state.organizationCount > 1 ? t("more.businessCard.openHub") : t("more.businessCard.openDashboard"),
         description: state.organizationCount && state.organizationCount > 1
-          ? `${state.organizationCount} organizations · Choose a workspace`
-          : `${state.name} · Clients & Team Members`,
+          ? t("more.businessCard.workspaceCount", { count: state.organizationCount })
+          : t("more.businessCard.clientsAndTeam", { name: state.name }),
         destination: "/business-organizations",
       };
     case "incomplete":
       return {
-        title: "Complete Organization Setup",
-        description: `${state.name} · Setup before payment`,
+        title: t("more.businessCard.completeSetup"),
+        description: t("more.businessCard.setupBeforePayment", { name: state.name }),
         destination: "/business/start",
       };
     case "pilot-ready":
       return {
-        title: "Open Organization Hub",
-        description: "Your complimentary organization access is ready",
+        title: t("more.businessCard.openHub"),
+        description: t("more.businessCard.pilotReady"),
         destination: "/business-organizations",
       };
     case "none":
       return {
-        title: "Start Your Organization",
-        description: "Create an organization · 30-day Business pilot",
+        title: t("more.businessCard.startOrganization"),
+        description: t("more.businessCard.startDescription"),
         destination: "/business/start",
       };
     case "error":
       return {
-        title: "Organization Access Unavailable",
-        description: "Tap to try again",
+        title: t("more.businessCard.unavailable"),
+        description: t("more.businessCard.retry"),
         destination: null,
       };
     case "loading":
       return {
-        title: "Checking Organization Access",
-        description: "Loading your organization details…",
+        title: t("more.businessCard.checking"),
+        description: t("more.businessCard.loading"),
         destination: null,
       };
   }

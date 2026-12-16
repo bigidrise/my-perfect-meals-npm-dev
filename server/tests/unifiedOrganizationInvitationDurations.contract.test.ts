@@ -124,7 +124,8 @@ describe("unified organization invitation durations", () => {
     );
     expect(hub).toContain("/api/business/workspace/options");
     expect(hub).toContain("/api/business/workspace/select");
-    expect(hub).toContain("Open Organization");
+    expect(hub).toContain('translateHeading(`organizationHub.${key}`, options)');
+    expect(hub).toContain('tr("openOrganization")');
     expect(cardState).toContain('destination: "/business-organizations"');
     expect(routes).toContain('eq(businessInvitations.locationId, resolved.locationId)');
     expect(routes).toContain('resolveDashboardBusiness(req, "owner_only")');
@@ -137,8 +138,8 @@ describe("unified organization invitation durations", () => {
     );
     expect(client).toContain('useState<InvitationContext>("standard")');
     expect(client).toContain('invitationContext === "pilot" && Boolean(pilot)');
-    expect(client).toContain("Standard Organization");
-    expect(client).toContain("Pilot Program");
+    expect(client).toContain("organizationInvitations.context.standard");
+    expect(client).toContain("organizationInvitations.context.pilot");
     expect(client).not.toContain('title: "Pilot required"');
   });
 
@@ -154,7 +155,7 @@ describe("unified organization invitation durations", () => {
     expect(routes).toContain("INVITATION_EMAIL_PATTERN");
     expect(routes).toContain("PENDING_INVITATION_EXISTS");
     expect(routes).toContain("Use Resend on the existing invitation.");
-    expect(client).toContain("Resend Email");
+    expect(client).toContain("organizationInvitations.actions.resend");
     expect(client).toContain("/api/business/invitations/${invitation.token}/resend");
   });
 
@@ -167,13 +168,51 @@ describe("unified organization invitation durations", () => {
       path.resolve(process.cwd(), "client/src/components/business/OrganizationInvitationsAccess.tsx"),
       "utf8",
     );
-    expect(client).toContain("Delete the invitation for ${invitation.email}?");
+    expect(client).toContain('t("organizationInvitations.notifications.deleteConfirm", { email: invitation.email })');
     expect(client).toContain('method: "DELETE"');
     expect(client).toContain("deleteInvitation(invitation)");
     expect(routes).toContain('code: "ACCEPTED_INVITATION"');
     expect(routes).toContain("eq(businessInvitations.businessId, business.id)");
     expect(routes).toContain("eq(businessInvitations.locationId, locationId)");
     expect(routes).toContain(".delete(businessInvitations)");
+  });
+
+
+  it("preserves English and Spanish invitation action translations", () => {
+    const locales = ["en", "es"].map((language) =>
+      JSON.parse(fs.readFileSync(
+        path.resolve(process.cwd(), `client/src/i18n/locales/${language}.json`),
+        "utf8",
+      )),
+    );
+
+    const keys = [
+      "organizationHub.openOrganization",
+      "organizationInvitations.context.standard",
+      "organizationInvitations.context.pilot",
+      "organizationInvitations.actions.resend",
+      "organizationInvitations.notifications.deleteConfirm",
+    ];
+
+    for (const key of keys) {
+      const values = locales.map((locale) =>
+        key.split(".").reduce((value, segment) => value?.[segment], locale),
+      );
+
+      for (const value of values) {
+        expect(typeof value).toBe("string");
+        expect(value.trim().length).toBeGreaterThan(0);
+        expect(value).not.toBe(key);
+      }
+
+      expect(values[0]).not.toBe(values[1]);
+    }
+
+    for (const locale of locales) {
+      expect(
+        locale.organizationInvitations.notifications.deleteConfirm
+      ).toContain("{{email}}");
+    }
   });
 
   it("never reports an invitation email as sent when the provider rejects it", () => {

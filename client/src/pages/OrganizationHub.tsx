@@ -26,12 +26,17 @@ type WorkspaceOrganization = {
 };
 type PendingPilot = { authorizationId: string; organizationName: string; action: "setup" };
 
-function roleLabel(role: string) {
-  return role.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
-}
-
 export default function OrganizationHub() {
   const { t: translateHeading } = useHeadingCopy();
+  const tr = (key: string, options?: Record<string, unknown>) =>
+    translateHeading(`organizationHub.${key}`, options);
+  const localizedRole = (role: string) => {
+    const supportedRoles = [
+      "owner", "admin", "billing_admin", "member",
+      "coach", "trainer", "physician", "nurse", "staff",
+    ];
+    return tr(`roles.${supportedRoles.includes(role) ? role : "unknown"}`);
+  };
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const [organizations, setOrganizations] = useState<WorkspaceOrganization[]>([]);
@@ -106,7 +111,11 @@ export default function OrganizationHub() {
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        throw new Error(payload?.error || "Could not open this organization.");
+        throw new Error(
+          typeof payload?.code === "string"
+            ? payload.code
+            : "Could not open this organization."
+        );
       }
       setLocation("/business-dashboard");
     } catch (requestError) {
@@ -123,11 +132,11 @@ export default function OrganizationHub() {
             type="button"
             onClick={() => quickStart.open()}
             className="inline-flex items-center gap-1.5 rounded-xl border border-blue-400/25 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-200 hover:bg-blue-500/20"
-            aria-label="Open Organization Quick Start"
+            aria-label={translateHeading("organizationQuickStart.openLabel")}
             data-testid="organization-quick-start-open"
           >
             <CircleHelp className="h-4 w-4" />
-            Organization Quick Start
+            {translateHeading("organizationQuickStart.title")}
           </button>
         </div>
         <div className="rounded-2xl border border-blue-500/25 bg-gradient-to-br from-blue-950/45 via-white/[0.04] to-black p-5">
@@ -136,9 +145,9 @@ export default function OrganizationHub() {
               <Building2 className="h-5 w-5 text-blue-300" />
             </div>
             <div>
-              <h2 className="font-semibold">{translateHeading("Your organizations")}</h2>
+              <h2 className="font-semibold">{tr("title")}</h2>
               <p className="mt-1 text-sm leading-relaxed text-white/60">
-                Each workspace keeps its own invitations, team, clients, locations, policies, and reporting.
+                {tr("description")}
               </p>
             </div>
           </div>
@@ -147,26 +156,36 @@ export default function OrganizationHub() {
         {loading && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-white/60">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading organizations
+            {tr("loading")}
           </div>
         )}
 
         {error && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">{error}</div>
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">{tr(`errors.${
+                [
+                  "NO_AUTHORIZED_WORKSPACE",
+                  "WORKSPACE_SELECTION_REQUIRED",
+                  "INVALID_WORKSPACE_SELECTION",
+                ].includes(error)
+                  ? error
+                  : error === "Could not load your organizations."
+                    ? "load"
+                    : "open"
+              }`)}</div>
         )}
 
         {!loading && organizations.length === 0 && pendingPilots.length === 0 && !error && (
           <Card className="border-white/10 bg-white/5 text-white">
             <CardContent className="p-6 text-center">
               <Building2 className="mx-auto h-8 w-8 text-white/25" />
-              <h2 className="mt-3 font-semibold">{translateHeading("You don't have any organizations yet.")}</h2>
-              <p className="mt-1 text-sm text-white/50">Add an organization you are authorized to manage.</p>
+              <h2 className="mt-3 font-semibold">{tr("emptyTitle")}</h2>
+              <p className="mt-1 text-sm text-white/50">{tr("emptyDescription")}</p>
               <button
                 type="button"
                 onClick={() => setLocation("/business/setup?createNew=1")}
                 className="mt-5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold hover:bg-blue-500"
               >
-                <span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" /> Start Organization</span>
+                <span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" /> {tr("startOrganization")}</span>
               </button>
             </CardContent>
           </Card>
@@ -176,16 +195,16 @@ export default function OrganizationHub() {
           <Card key={pilot.authorizationId} className="border-amber-400/25 bg-amber-500/10 text-white">
             <CardContent className="flex items-center justify-between gap-4 p-5">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-200">Authorized 30-day organization pilot</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-200">{tr("pilotTitle")}</p>
                 <h2 className="mt-1 font-bold">{pilot.organizationName}</h2>
-                <p className="mt-1 text-xs text-white/50">Unused · No payment required</p>
+                <p className="mt-1 text-xs text-white/50">{tr("pilotStatus")}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setLocation(`/business/setup?pilotCreate=1&pilotAuthorization=${encodeURIComponent(pilot.authorizationId)}`)}
                 className="rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-black hover:bg-amber-300"
               >
-                Add Organization
+                {tr("addOrganization")}
               </button>
             </CardContent>
           </Card>
@@ -201,13 +220,13 @@ export default function OrganizationHub() {
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                       <span className="inline-flex items-center gap-1 rounded-full border border-green-500/25 bg-green-500/10 px-2.5 py-1 text-green-300">
                         <ShieldCheck className="h-3 w-3" />
-                        Active
+                        {tr("active")}
                       </span>
                       <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-white/60">
-                        {roleLabel(organization.role)}
+                        {localizedRole(organization.role)}
                       </span>
                       <span className="text-white/40">
-                        {organization.locations.length} location{organization.locations.length === 1 ? "" : "s"}
+                        {tr("location", { count: organization.locations.length })}
                       </span>
                     </div>
                   </div>
@@ -228,13 +247,13 @@ export default function OrganizationHub() {
                       <MapPin className="h-4 w-4 flex-shrink-0 text-blue-300" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{location.name}</p>
-                        <p className="text-xs text-white/45">{roleLabel(location.role)}</p>
+                        <p className="text-xs text-white/45">{localizedRole(location.role)}</p>
                       </div>
                       {openingKey === key ? (
                         <Loader2 className="h-4 w-4 animate-spin text-blue-300" />
                       ) : (
                         <span className="flex items-center gap-1 text-xs font-semibold text-blue-300">
-                          Open Organization
+                          {tr("openOrganization")}
                           <ChevronRight className="h-4 w-4" />
                         </span>
                       )}
@@ -252,7 +271,7 @@ export default function OrganizationHub() {
             onClick={() => setLocation("/business/setup?createNew=1")}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/10 px-5 py-3 text-sm font-semibold text-blue-200 hover:bg-blue-500/20"
           >
-            <Plus className="h-4 w-4" /> Add Organization
+            <Plus className="h-4 w-4" /> {tr("addOrganization")}
           </button>
         )}
       </main>
