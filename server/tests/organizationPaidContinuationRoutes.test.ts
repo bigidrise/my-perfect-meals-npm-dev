@@ -27,7 +27,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   jest.clearAllMocks();
-  process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = "true";
+  delete process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED;
   process.env.BUSINESS_PILOT_ACTIVATION_ENABLED = "false";
   process.env.BUSINESS_PILOT_ACTIVATION_SCHEMA_APPROVED = "false";
   business = { id: "organization-fixture", ownerUserId: "owner-fixture", status: "active",
@@ -66,8 +66,8 @@ test("owner can review and purchase after expiry with founder switches OFF", asy
   expect(session.subscription_data.metadata.billingTermsVersion).toBe(consent.termsVersion);
   expect(options.idempotencyKey).toContain("organization-fixture:reservation-fixture");
 });
-test("default-off switch blocks quote and direct POST before checkout reservations", async () => {
-  delete process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED;
+test("explicit emergency OFF blocks quote and direct POST before checkout reservations", async () => {
+  process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = "false";
   expect((await invoke("get")).status).toHaveBeenCalledWith(503);
   expect((await invoke("post", { businessId: business.id, billingConsent: consent })).status).toHaveBeenCalledWith(503);
   expect(db.update).not.toHaveBeenCalled();
