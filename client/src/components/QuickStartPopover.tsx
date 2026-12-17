@@ -28,7 +28,7 @@ export function QuickStartPopover({ compact = false }: QuickStartPopoverProps) {
 
   if (!user?.id) return null;
 
-  const hasCompletedPhaseOne = progression?.phase1.complete === true;
+  const hasCompletedPhaseOne = progression?.phase1?.complete === true;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

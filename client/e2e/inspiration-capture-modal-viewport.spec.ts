@@ -126,6 +126,46 @@ async function mockAuth(page: Page): Promise<void> {
       body: JSON.stringify({ meals: [], total: 0, page: 1, limit: 20, hasMore: false }),
     })
   );
+  await page.route("**/api/certifications/academy-progression**", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        phase1: { complete: false, completed: 0, total: 9 },
+        phase2: { complete: false, completed: 0, total: 6 },
+        specialist: { eligible: false, complete: false },
+        proCare: { eligible: false, complete: false, optional: true },
+        summary: { coreComplete: false, allCertificationsComplete: false },
+        nextStep: {
+          kind: "start_platform",
+          route: "/academy/platform-mastery/lesson/lesson-01",
+          label: "Start Platform Mastery",
+        },
+      }),
+    })
+  );
+  await page.route("**/api/my-perfect-menu/effective-builder**", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        subject: {
+          id: FAKE_USER.id,
+          kind: "user",
+          label: FAKE_USER.firstName,
+        },
+        builder: {
+          key: "general_nutrition",
+          namespace: "generalNutrition",
+          route: "/general-nutrition-builder/build",
+          displayName: "General Nutrition",
+          builderMode: "lifestyle",
+          generationMode: "builder",
+          source: "default",
+        },
+      }),
+    })
+  );
   await page.route(`**/api/users/${FAKE_USER.id}/compliance**`, (r) =>
     r.fulfill({
       status: 200,

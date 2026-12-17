@@ -109,7 +109,7 @@ export function NutritionPersonalizationSummaryCard({
   const [, navigate] = useLocation();
   const [acknowledgedUpdateId, setAcknowledgedUpdateId] = useState<string | null>(null);
 
-  if (isLoading || !data) {
+  if (isLoading || !data || !data.activeInputs) {
     const failed = source === "self" && hook.isError;
     const savedMacros = source === "self" && isLoading && !failed
       ? hook.savedProfileMacros

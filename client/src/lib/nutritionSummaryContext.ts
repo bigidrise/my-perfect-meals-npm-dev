@@ -17,26 +17,28 @@ export function composeNutritionSummary(
 ): Summary {
   if (!dynamic) return baseline;
   const stableDrivers = baseline.nutritionDrivers;
+  const stableMetrics = Array.isArray(stableDrivers?.liveMetrics) ? stableDrivers.liveMetrics : [];
+  const dynamicMetrics = Array.isArray(dynamic.liveMetrics) ? dynamic.liveMetrics : [];
   const liveMetrics = [
-    ...(stableDrivers?.liveMetrics ?? []),
-    ...dynamic.liveMetrics,
+    ...stableMetrics,
+    ...dynamicMetrics,
   ];
   return {
     ...baseline,
     activeInputs: {
-      ...baseline.activeInputs,
-      performance: dynamic.performance,
-      pregnancy: dynamic.pregnancy,
+      ...(baseline.activeInputs ?? ({} as Summary["activeInputs"])),
+      performance: dynamic.performance ?? baseline.activeInputs?.performance,
+      pregnancy: dynamic.pregnancy ?? baseline.activeInputs?.pregnancy,
     },
     nutritionDrivers: stableDrivers || liveMetrics.length
       ? {
-          medicalConditions: stableDrivers?.medicalConditions ?? [],
-          therapeuticInputs: stableDrivers?.therapeuticInputs ?? [],
+          medicalConditions: Array.isArray(stableDrivers?.medicalConditions) ? stableDrivers.medicalConditions : [],
+          therapeuticInputs: Array.isArray(stableDrivers?.therapeuticInputs) ? stableDrivers.therapeuticInputs : [],
           liveMetrics,
         }
       : null,
-    compositeExplanation: dynamic.compositeExplanation,
-    hydration: dynamic.hydration,
-    professionalUpdates: dynamic.professionalUpdates,
+    compositeExplanation: dynamic.compositeExplanation ?? baseline.compositeExplanation,
+    hydration: dynamic.hydration ?? baseline.hydration,
+    professionalUpdates: dynamic.professionalUpdates ?? baseline.professionalUpdates,
   };
 }
