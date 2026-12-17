@@ -118,4 +118,22 @@ Customer-facing explanations should remain simple. Additional professional detai
 - Do not introduce additional restrictive validators without evaluating their cumulative impact on meal completion.
 - Never modify existing customer accounts during development or testing.
 
+## 8. Shopping List, Find Brands & Ingredient Intelligence Experience Standards
+
+Observed Shopping List / Ingredient Intelligence customer-experience issues that this standard explicitly addresses:
+
+1. **No excessive or irrelevant medical disclaimers:** Do not repeatedly display generic disclaimers or medical conditions that do not apply to the individual. Preserve applicable allergy, cross-contact, clinical, and physician-directed warnings.
+2. **Concise, personalized explanations first; technical evidence expandable:** Prioritize customer-facing product decisions over raw technical catalog dumps. Keep technical catalog evidence, record IDs, and required source attribution inside expandable Product Details.
+3. **Distinguish incompatible vs. incomplete vs. label-confirmation products:** Ordinary ingredients (such as avocado oil) must not return zero usable options simply because catalog records have incomplete metadata when they have no known conflict. Clearly distinguish genuinely incompatible products, incomplete catalog records, and compatible products requiring package-label confirmation.
+
+Customer-facing product recommendations must prioritize:
+
+- Actual product name and brand.
+- Why the product may fit the individual's needs (concise, evidence-grounded, visually clear — including verified benefit labels when comparison evidence exists).
+- Relevant nutritional information.
+- Applicable personalized cautions.
+- Clear product selection controls.
+
+Do not invent product information, imply unverified medical safety, or silently substitute a different requested ingredient.
+
 **Our objective is not to make food decisions unnecessarily restrictive. Our objective is to make personalized food decisions more intelligently, consistently, and transparently.**
