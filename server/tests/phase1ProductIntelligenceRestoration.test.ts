@@ -1,6 +1,9 @@
 import { CATALOG_FOOD_CATEGORIES, catalogFoodCategory, exactCatalogCategoryTag } from "../../shared/catalogFoodCategories";
 import { shoppingCatalogPreservesIntent } from "../services/productDiscovery/shoppingCatalogIntent";
 import { shoppingCatalogPresentation } from "../services/productDiscovery/shoppingCatalogGuidance";
+import { stripNonEssentialPrepNotes, catalogSearchVocabulary } from "../services/productDiscovery/practicalProductSelection";
+import { buildPersonalizedProductCaution } from "../services/foodCompositionEvidence";
+import type { UserProtocolEnvelope } from "../services/protocolEnvelope";
 import type { ProductCandidate, ProductEligibilityDecision } from "../../shared/productCandidateContract";
 
 const baseCandidate = (): ProductCandidate => ({
@@ -148,5 +151,75 @@ describe("Phase 1 Product Intelligence Restoration — cooking oils & label-conf
     );
     expect(incompleteOptional.shoppingDisplay).toBe("label_review");
     expect(incompleteOptional.shoppingCaution).toBe("Some catalog details are incomplete. Check the current label.");
+  });
+
+  test("strips nonessential recipe preparation/usage notes universally while preserving dietary qualifiers", () => {
+    expect(stripNonEssentialPrepNotes("avocado oil (for cooking)")).toBe("avocado oil");
+    expect(stripNonEssentialPrepNotes("olive oil (for roasting)")).toBe("olive oil");
+    expect(stripNonEssentialPrepNotes("aceite de aguacate (para cocinar)")).toBe("aceite de aguacate");
+    expect(catalogSearchVocabulary("aceite de aguacate (para cocinar)")).toBe("avocado oil");
+    expect(stripNonEssentialPrepNotes("black beans (drained and rinsed)")).toBe("black beans");
+    expect(stripNonEssentialPrepNotes("garlic, finely minced")).toBe("garlic");
+    expect(stripNonEssentialPrepNotes("fresh parsley (for garnish)")).toBe("fresh parsley");
+
+    // Meaningful dietary/product qualifiers are NEVER stripped
+    expect(stripNonEssentialPrepNotes("soy sauce (low sodium)")).toBe("soy sauce (low sodium)");
+    expect(stripNonEssentialPrepNotes("pasta (gluten-free)")).toBe("pasta (gluten-free)");
+    expect(stripNonEssentialPrepNotes("almond milk (unsweetened)")).toBe("almond milk (unsweetened)");
+    expect(stripNonEssentialPrepNotes("cream cheese (vegan)")).toBe("cream cheese (vegan)");
+
+    // Real recipe-generated shopping items match real branded catalog records
+    expect(shoppingCatalogPreservesIntent("avocado oil (for cooking)", {
+      name: "Avocado Oil",
+      brand: "Spectrum",
+      category: "en:avocado-oils",
+    })).toBe(true);
+    expect(shoppingCatalogPreservesIntent("olive oil (for roasting)", {
+      name: "Extra Virgin Olive Oil",
+      brand: "California Olive Ranch",
+      category: "en:olive-oils",
+    })).toBe(true);
+  });
+
+  test("personalizes customer-facing cautions to actual active requirements without irrelevant Alpha-Gal or pregnancy text", () => {
+    const baseEnvelope = (overrides: Partial<UserProtocolEnvelope> = {}): UserProtocolEnvelope => ({
+      userId: "synthetic-user",
+      dietaryIdentity: [],
+      allergies: [],
+      medicalHardLimits: [],
+      medicalOptimization: [],
+      conditionGuidanceBlocks: [],
+      preferences: [],
+      providerInterventions: [],
+      ...overrides,
+    } as unknown as UserProtocolEnvelope);
+
+    const standard = buildPersonalizedProductCaution(baseEnvelope());
+    expect(standard).toBe("Check the current ingredient list, nutrition label, and serving size before choosing.");
+    expect(standard).not.toMatch(/Alpha-Gal|pregnancy/i);
+
+    const peanutAllergyOnly = buildPersonalizedProductCaution(baseEnvelope({ allergies: ["peanut"] }));
+    expect(peanutAllergyOnly).toContain("allergen and cross-contact statements");
+    expect(peanutAllergyOnly).not.toMatch(/Alpha-Gal|pregnancy/i);
+
+    const allergyAndCardiac = buildPersonalizedProductCaution(baseEnvelope({
+      allergies: ["shellfish"],
+      medicalHardLimits: ["cardiac"],
+    }));
+    expect(allergyAndCardiac).toContain("allergen and cross-contact statements");
+    expect(allergyAndCardiac).toContain("active medical requirements");
+    expect(allergyAndCardiac).not.toMatch(/Alpha-Gal|pregnancy/i);
+
+    const alphaGalActive = buildPersonalizedProductCaution(baseEnvelope({
+      alphaGalContext: { active: true } as any,
+    }));
+    expect(alphaGalActive).toContain("Alpha-Gal");
+    expect(alphaGalActive).not.toMatch(/pregnancy/i);
+
+    const pregnancyActive = buildPersonalizedProductCaution(baseEnvelope({
+      pregnancySupportContext: { active: true, stage: "trimester-2" } as any,
+    }));
+    expect(pregnancyActive).toContain("pregnancy");
+    expect(pregnancyActive).not.toMatch(/Alpha-Gal/i);
   });
 });

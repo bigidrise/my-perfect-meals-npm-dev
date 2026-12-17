@@ -36,6 +36,39 @@ function isActivePregnancyTrimester(envelope: UserProtocolEnvelope): boolean {
   return Boolean(pregnancy?.active && /^trimester-[123]$/.test(pregnancy.stage));
 }
 
+/**
+ * Concise, profile-grounded product caution. Mentions Alpha-Gal, pregnancy,
+ * allergens, or medical restrictions ONLY when actually active in the user's
+ * resolved envelope. Never manufactures a safety clearance.
+ */
+export function buildPersonalizedProductCaution(envelope: UserProtocolEnvelope): string {
+  const hasAllergies = envelope.allergies.length > 0;
+  const hasAlphaGal = isAlphaGalActive(envelope);
+  const hasPregnancy = isActivePregnancyTrimester(envelope);
+  const hasClinical =
+    envelope.medicalHardLimits.length > 0 ||
+    (envelope.providerInterventions?.length ?? 0) > 0;
+
+  if (!hasAllergies && !hasAlphaGal && !hasPregnancy) {
+    return "Check the current ingredient list, nutrition label, and serving size before choosing.";
+  }
+
+  const checks: string[] = ["the current ingredient label"];
+  if (hasAllergies || hasAlphaGal) checks.push("allergen and cross-contact statements");
+  if (hasAlphaGal) checks.push("your Alpha-Gal restrictions");
+  if (hasPregnancy) checks.push("your pregnancy safety requirements");
+  if (hasClinical) checks.push("your active medical requirements");
+
+  const joined =
+    checks.length === 1
+      ? checks[0]
+      : checks.length === 2
+        ? `${checks[0]} and ${checks[1]}`
+        : `${checks.slice(0, -1).join(", ")}, and ${checks[checks.length - 1]}`;
+
+  return `Check ${joined} before buying.`;
+}
+
 const SPANISH_ALLERGEN_LABELS: Record<string, string> = {
   shellfish: "mariscos",
   crustacean: "crustáceos",

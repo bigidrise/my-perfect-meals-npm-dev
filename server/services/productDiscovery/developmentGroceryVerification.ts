@@ -345,13 +345,15 @@ export async function verifyDevelopmentScanResult(
         scoreCards: cards,
         betterFor: [],
         ...(keepCategoryGuidance ? { outcomeCards: [], betterFor: [] } : {}),
-        // A nutrition grade is not a compatibility decision. Keep the separate warning visible.
-        ingredientConsiderations: [...new Set([
-          keepCategoryGuidance
-            ? "Category guidance does not verify an individual package. Check its current label and your restrictions."
-            : notice,
-          ...(result.ingredientConsiderations ?? []),
-        ])],
+        // A nutrition grade is not a compatibility decision. Keep one concise label caution visible without stacking duplicate boilerplate.
+        ingredientConsiderations: (() => {
+          const existing = (result.ingredientConsiderations ?? []).filter((item): item is string => typeof item === "string" && Boolean(item.trim()));
+          const hasLabelCaution = existing.some(item => /current (?:ingredient |package )?label|check the current/i.test(item));
+          const lead = keepCategoryGuidance
+            ? (hasLabelCaution ? null : "Category guidance does not verify an individual package. Check its current label and your restrictions.")
+            : notice;
+          return [...new Set([...(lead ? [lead] : []), ...existing])];
+        })(),
         educationalFooter: keepCategoryGuidance
           ? "Personalized category guidance is not allergy, medical or current-package clearance."
           : "A nutritional alignment grade is not allergy, medical or current-package clearance.",
