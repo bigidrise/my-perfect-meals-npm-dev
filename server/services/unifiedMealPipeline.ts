@@ -107,7 +107,7 @@ import { scoreOncologySnackQuality } from './guardrails/validators/oncologySnack
 import { applyOncologySymptomPriority, oncologySymptomPriorityEnabled } from './guardrails/prompt/oncologySymptomPriority';
 import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
-import { estimateCaloriesFromIngredients, checkIngredientSanity, validateGeneratedIngredientMeasurements } from './calorieEstimator';
+import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements } from './calorieEstimator';
 import { mealVerificationFailure } from "./mealVerificationFailure";
 import { isClinicalAdaptationActive } from './clinicalMacroGate';
 import { resolveVarietyClassificationInput } from './createDish/varietyClassificationInput';
@@ -4575,11 +4575,22 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       : null;
     let substitutionPassUsed = false;
     let specRepairUsed = false;
-    let pendingTargetedSpecRepair: {
+    type TargetedSpecRepairState = {
       baseMealJson: string;
+      baseName: string;
       ingredientCount: number;
+      baseQuantities: Array<{ quantity: string; unit: string }>;
+      baseInstructions: string[];
+      baseNutrition: {
+        calories: unknown;
+        protein: unknown;
+        starchyCarbs: unknown;
+        fibrousCarbs: unknown;
+        fat: unknown;
+      };
       repairLines: string[];
-    } | null = null;
+    };
+    let pendingTargetedSpecRepair: TargetedSpecRepairState | null = null;
     const specLang: "en" | "es" =
       resolveRequestLanguagePreference(preferredLanguage ?? chefEnvelope.preferredLanguage) === "es" ? "es" : "en";
     const buildEarlySpecHint = (rawIngredients: unknown): string => {
@@ -4614,7 +4625,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
 
     while (attemptCount < MAX_REGENERATION_ATTEMPTS) {
       attemptCount++;
-      const activeTargetedSpecRepair = pendingTargetedSpecRepair;
+      const activeTargetedSpecRepair: TargetedSpecRepairState | null = pendingTargetedSpecRepair;
       pendingTargetedSpecRepair = null;
       if (!activeTargetedSpecRepair && previousRejectedCandidate && humanFoodExecutionState && rejectionTools) {
         rejectionTools.recordRejectedHumanFoodCandidate(
@@ -4709,22 +4720,49 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       }
       
       const mealData = JSON.parse(content);
-      if (
-        activeTargetedSpecRepair &&
-        (!Array.isArray(mealData?.ingredients) ||
-          mealData.ingredients.length !== activeTargetedSpecRepair.ingredientCount)
-      ) {
-        console.warn(
-          `⚠️ [CreateWithChef] Targeted specification repair altered ingredient count ` +
-          `(${Array.isArray(mealData?.ingredients) ? mealData.ingredients.length : 0} vs ${activeTargetedSpecRepair.ingredientCount}) — failing closed`
-        );
-        return {
-          success: false,
-          source: "error",
-          error: specLang === "es"
-            ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
-            : "We couldn't verify the ingredient details. Please try again.",
-        };
+      if (activeTargetedSpecRepair) {
+        const normText = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+        const sameName = normText(mealData?.name) === normText(activeTargetedSpecRepair.baseName);
+        const sameCount =
+          Array.isArray(mealData?.ingredients) &&
+          mealData.ingredients.length === activeTargetedSpecRepair.ingredientCount;
+        const sameQuantities =
+          sameCount &&
+          mealData.ingredients.every((ing: any, idx: number) => {
+            const expected = activeTargetedSpecRepair.baseQuantities[idx];
+            return (
+              normText(ing?.quantity ?? ing?.amount) === expected.quantity &&
+              normText(ing?.unit) === expected.unit
+            );
+          });
+        const repairedInstructions = Array.isArray(mealData?.instructions)
+          ? mealData.instructions.map((s: unknown) => normText(s))
+          : [];
+        const sameInstructions =
+          repairedInstructions.length === activeTargetedSpecRepair.baseInstructions.length &&
+          repairedInstructions.every((s: string, idx: number) => s === activeTargetedSpecRepair.baseInstructions[idx]);
+        const bn: TargetedSpecRepairState["baseNutrition"] = activeTargetedSpecRepair.baseNutrition;
+        const sameNutrition =
+          mealData?.calories === bn.calories &&
+          mealData?.protein === bn.protein &&
+          mealData?.starchyCarbs === bn.starchyCarbs &&
+          mealData?.fibrousCarbs === bn.fibrousCarbs &&
+          mealData?.fat === bn.fat;
+
+        if (!sameName || !sameCount || !sameQuantities || !sameInstructions || !sameNutrition) {
+          console.warn(
+            `⚠️ [CreateWithChef] Targeted specification repair altered protected fields ` +
+            `(sameName=${sameName}, sameCount=${sameCount}, sameQuantities=${sameQuantities}, ` +
+            `sameInstructions=${sameInstructions}, sameNutrition=${sameNutrition}) — failing closed`
+          );
+          return {
+            success: false,
+            source: "error",
+            error: specLang === "es"
+              ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
+              : "We couldn't verify the ingredient details. Please try again.",
+          };
+        }
       }
       // Validate original measurements before normalization can conceal defects.
       const measurementsValid = validateGeneratedIngredientMeasurements(mealData?.ingredients);
@@ -4811,29 +4849,43 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
 
       // ── Nutrition plausibility gate ───────────────────────────────────────
       // Compares LLM-reported calories against an ingredient-derived estimate.
-      // Catches catastrophic disconnects (LLM reports 800 kcal, ingredients imply 8,000+).
-      // Estimator is approximate — thresholds catch order-of-magnitude failures, not rounding.
+      // Distinguishes explicit deep-frying bath oil from consumed/incorporated
+      // oils while keeping exact [0.35, 2.5] thresholds and never excluding oil.
       {
-        const estPerServing = estimateCaloriesFromIngredients(tempMeal.ingredients, requestedServings);
-        const repPerServing = tempMeal.calories;
-        const ratio = estPerServing > 0 ? repPerServing / estPerServing : 1;
-        const LOW = 0.35;   // reported < 35% of estimate → catastrophic under-reporting
-        const HIGH = 2.5;   // reported > 250% of estimate → suspicious over-reporting
-        const plausible = ratio >= LOW && ratio <= HIGH;
+        const plausibility = evaluateNutritionPlausibility(
+          tempMeal.ingredients,
+          tempMeal.calories,
+          requestedServings,
+          {
+            instructions: Array.isArray(tempMeal.instructions)
+              ? tempMeal.instructions
+              : typeof tempMeal.instructions === "string"
+                ? [tempMeal.instructions]
+                : undefined,
+            description,
+          },
+        );
+        const estPerServing = plausibility.estimatedPerServing;
+        const repPerServing = plausibility.reportedPerServing;
+        const ratio = plausibility.ratio;
+        const plausible = plausibility.plausible;
 
         console.log(
           `[NUTRITION PLAUSIBILITY] reported=${repPerServing} kcal/serving | ` +
-          `estimated=${Math.round(estPerServing)} kcal/serving | ratio=${ratio.toFixed(2)} | ` +
-          `servings=${requestedServings} | outcome=${plausible ? 'PASS' : 'FAIL'}`
+          `estimated=${Math.round(estPerServing)} kcal/serving` +
+          (plausibility.hasCookingMediumOil
+            ? ` (edibleBase=${Math.round(plausibility.baseFoodPerServing)}, fryingBath=${Math.round(plausibility.cookingMediumPerServing)})`
+            : "") +
+          ` | ratio=${ratio.toFixed(2)} | servings=${requestedServings} | outcome=${plausible ? 'PASS' : 'FAIL'}`
         );
 
         if (!plausible && attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          const dir = ratio < LOW ? 'under-reported' : 'over-reported';
+          const dir = plausibility.direction === 'under-reported' ? 'under-reported' : 'over-reported';
           const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
           lastFixHint =
             `NUTRITION MISMATCH: Recipe reports ${repPerServing} kcal/serving but ingredient quantities ` +
-            `imply approximately ${Math.round(estPerServing)} kcal/serving (ratio ${ratio.toFixed(2)} — ${dir}). ` +
-            (ratio < LOW
+            `imply approximately ${Math.round(plausibility.hasCookingMediumOil ? plausibility.baseFoodPerServing : estPerServing)} kcal/serving (ratio ${ratio.toFixed(2)} — ${dir}). ` +
+            (dir === 'under-reported'
               ? `High-calorie ingredients (oil, butter, flour, sugar, cream) produce far more calories than reported. ` +
                 `Either reduce quantities to match ~${repPerServing} kcal/serving, or correct the reported calories to reflect the actual ingredients.`
               : `Reported calories exceed what the ingredient quantities could plausibly contain. ` +
@@ -5259,6 +5311,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         }
         if (!specRepairUsed && Array.isArray(mealData?.ingredients) && mealData.ingredients.length > 0) {
           specRepairUsed = true;
+          const normField = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
           pendingTargetedSpecRepair = {
             baseMealJson: JSON.stringify({
               name: mealData.name,
@@ -5274,7 +5327,22 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
               difficulty: mealData.difficulty,
               ...(Array.isArray(mealData.substitutionNotes) ? { substitutionNotes: mealData.substitutionNotes } : {}),
             }),
+            baseName: String(mealData.name ?? ""),
             ingredientCount: mealData.ingredients.length,
+            baseQuantities: mealData.ingredients.map((ing: any) => ({
+              quantity: normField(ing?.quantity ?? ing?.amount),
+              unit: normField(ing?.unit),
+            })),
+            baseInstructions: Array.isArray(mealData.instructions)
+              ? mealData.instructions.map((s: unknown) => normField(s))
+              : [],
+            baseNutrition: {
+              calories: mealData.calories,
+              protein: mealData.protein,
+              starchyCarbs: mealData.starchyCarbs,
+              fibrousCarbs: mealData.fibrousCarbs,
+              fat: mealData.fat,
+            },
             repairLines,
           };
           // Re-run strictly once through the full validation loop with the

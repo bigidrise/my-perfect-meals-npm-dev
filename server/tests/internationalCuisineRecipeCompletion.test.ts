@@ -79,6 +79,7 @@ import {
   type UserProtocolEnvelope,
 } from "../services/protocolEnvelope";
 import { mealVerificationFailure } from "../services/mealVerificationFailure";
+import { evaluateNutritionPlausibility } from "../services/calorieEstimator";
 
 const mockedLoadEnvelope = loadGenerationProtocolEnvelope as jest.MockedFunction<
   typeof loadGenerationProtocolEnvelope
@@ -818,5 +819,149 @@ describe("International Cuisine Recipe Completion Regression", () => {
       "Chef couldn't verify the ingredient quantities. No meal was added. Please try again.",
     );
     expect(mockOpenAICreate).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([
+    ["food identity (name)", { name: "Grilled Chicken Salad" }],
+    ["ingredient quantity", {
+      ingredients: [
+        { name: "raw bone-in skin-on turkey wings", quantity: "4", unit: "oz" },
+        { name: "olive oil", quantity: "1", unit: "tbsp" },
+      ],
+    }],
+    ["preparation instructions", {
+      instructions: ["Bake turkey wings without oil."],
+    }],
+    ["nutritional values", { calories: 320, fat: 12 }],
+  ])(
+    "Targeted specification repair FAILS CLOSED if it silently alters %s",
+    async (_label, mutation) => {
+      mockedLoadEnvelope.mockResolvedValue(makeEnvelope({ cuisinePreference: "Soul Food" }));
+      const base = {
+        name: "Smothered Turkey Wings",
+        description: "Savory turkey wings.",
+        ingredients: [
+          { name: "turkey wings", quantity: "8", unit: "oz" },
+          { name: "olive oil", quantity: "1", unit: "tbsp" },
+        ],
+        instructions: ["Brown turkey wings in olive oil."],
+        calories: 480, protein: 42, starchyCarbs: 2, fibrousCarbs: 0, fat: 30,
+        cookingTime: "50 minutes", difficulty: "Medium",
+      };
+      mockOpenAICreate.mockResolvedValueOnce(aiJson(base));
+      mockOpenAICreate.mockResolvedValueOnce(aiJson(base));
+      mockOpenAICreate.mockResolvedValueOnce(
+        aiJson({
+          ...base,
+          ingredients: [
+            { name: "raw bone-in skin-on turkey wings", quantity: "8", unit: "oz" },
+            { name: "olive oil", quantity: "1", unit: "tbsp" },
+          ],
+          ...mutation,
+        }),
+      );
+
+      const result = await generateFromDescriptionUnified(
+        "Smothered Turkey Wings.",
+        "dinner",
+        "11111111-1111-4111-8111-111111111111",
+        undefined, undefined, undefined, false, true,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("We couldn't verify the ingredient details. Please try again.");
+      expect(mockOpenAICreate).toHaveBeenCalledTimes(3);
+    },
+  );
+});
+
+describe("Cooking-medium oil vs consumed oil nutrition plausibility", () => {
+  test("deep-frying immersion bath oil is distinguished from edible serving without excluding frying oil or weakening bounds", () => {
+    const choleBhature = [
+      { name: "canned chickpeas, drained and rinsed", quantity: "1", unit: "cup" },
+      { name: "all-purpose wheat flour", quantity: "0.75", unit: "cup" },
+      { name: "plain low-fat yogurt", quantity: "2", unit: "tbsp" },
+      { name: "vegetable oil, for deep frying", quantity: "1.5", unit: "cup" },
+    ];
+    const ctx = {
+      instructions: ["Roll dough and deep-fry in hot vegetable oil until puffed; drain well on paper towels."],
+      description: "Chole Bhature. Spiced chickpeas served with deep-fried bhature bread.",
+    };
+
+    const realistic = evaluateNutritionPlausibility(choleBhature, 650, 1, ctx);
+    expect(realistic.hasCookingMediumOil).toBe(true);
+    expect(realistic.cookingMediumPerServing).toBeGreaterThan(2000);
+    expect(realistic.plausible).toBe(true);
+
+    // Catastrophic under-reporting against the edible base STILL FAILS
+    const under = evaluateNutritionPlausibility(choleBhature, 100, 1, ctx);
+    expect(under.plausible).toBe(false);
+    expect(under.direction).toBe("under-reported");
+
+    // Over-reporting beyond the entire pot STILL FAILS
+    const over = evaluateNutritionPlausibility(choleBhature, 5000, 1, ctx);
+    expect(over.plausible).toBe(false);
+    expect(over.direction).toBe("over-reported");
+  });
+
+  test("universal across cuisines (Spanish churros deep-fry bath)", () => {
+    const churros = [
+      { name: "all-purpose wheat flour", quantity: "0.5", unit: "cup" },
+      { name: "aceite vegetal para freír", quantity: "1.5", unit: "cup" },
+    ];
+    const res = evaluateNutritionPlausibility(churros, 380, 1, {
+      instructions: ["Freír en aceite abundante hasta dorar y escurrir bien."],
+    });
+    expect(res.hasCookingMediumOil).toBe(true);
+    expect(res.plausible).toBe(true);
+  });
+
+  test("shallow-frying counts 100% of oil (never treated as cooking medium)", () => {
+    const shallow = [
+      { name: "raw boneless skinless chicken breast", quantity: "6", unit: "oz" },
+      { name: "vegetable oil", quantity: "0.5", unit: "cup" },
+    ];
+    const res = evaluateNutritionPlausibility(shallow, 300, 1, {
+      instructions: ["Shallow-fry chicken in a skillet until golden."],
+    });
+    expect(res.hasCookingMediumOil).toBe(false);
+    expect(res.plausible).toBe(false);
+    expect(res.direction).toBe("under-reported");
+  });
+
+  test("sautéing counts 100% of oil", () => {
+    const saute = [
+      { name: "broccoli florets", quantity: "2", unit: "cup" },
+      { name: "olive oil", quantity: "0.5", unit: "cup" },
+    ];
+    const res = evaluateNutritionPlausibility(saute, 220, 1, {
+      instructions: ["Sauté broccoli in olive oil over medium heat."],
+    });
+    expect(res.hasCookingMediumOil).toBe(false);
+    expect(res.plausible).toBe(false);
+  });
+
+  test("oil incorporated into sauces/dressings counts 100% even at >= 100g", () => {
+    const pesto = [
+      { name: "dry whole wheat pasta", quantity: "2", unit: "oz" },
+      { name: "olive oil, for pesto sauce", quantity: "0.75", unit: "cup" },
+    ];
+    const res = evaluateNutritionPlausibility(pesto, 350, 1, {
+      instructions: ["Blend basil and olive oil into a smooth pesto sauce and toss with pasta."],
+    });
+    expect(res.hasCookingMediumOil).toBe(false);
+    expect(res.plausible).toBe(false);
+  });
+
+  test("oil directly added/drizzled onto finished meals counts 100%", () => {
+    const finished = [
+      { name: "cooked quinoa", quantity: "1", unit: "cup" },
+      { name: "extra-virgin olive oil, drizzled to finish", quantity: "0.5", unit: "cup" },
+    ];
+    const res = evaluateNutritionPlausibility(finished, 280, 1, {
+      instructions: ["Drizzle extra-virgin olive oil directly over the finished bowl."],
+    });
+    expect(res.hasCookingMediumOil).toBe(false);
+    expect(res.plausible).toBe(false);
   });
 });
