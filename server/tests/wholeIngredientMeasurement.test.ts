@@ -23,6 +23,12 @@ describe("Whole ingredient measurement integrity", () => {
     ["clavos de olor", "2", "clavos"],
     ["canela", "1", "rama"],
     ["laurel", "2", "hojas"],
+    ["curry leaves", "10", "leaves"],
+    ["curry leaves", "10", "each"],
+    ["green chilies", "2", "each"],
+    ["saffron", "1", "pinch"],
+    ["azafran", "1", "pizca"],
+    ["lemongrass", "1", "stalk"],
   ])("accepts and preserves %s (%s %s)", (name, quantity, unit) => {
     const ingredients = [{ name, quantity, unit }];
 
@@ -49,6 +55,7 @@ describe("Whole ingredient measurement integrity", () => {
     ["rice", "whole"],
     ["peanuts", "each"],
     ["sugar", "handful"],
+    ["sugar", "pinch"],
     ["cardamom powder", "pods"],
     ["cinnamon powder", "stick"],
     ["eggplant parmesan", "whole"],
@@ -76,5 +83,11 @@ describe("Whole ingredient measurement integrity", () => {
         { name: "eggplant", quantity: "20", unit: "whole" },
       ],
     }], 1)).toBe(false);
+  });
+
+  test("allows realistic frying oil volume for deep-fried dishes like Chole Bhature without loosening baked bread cap", () => {
+    const ingredients = [{ name: "vegetable oil", quantity: "1.5", unit: "cup" }];
+    expect(checkIngredientSanity([{ ingredients }], 1, "Chole Bhature. Spiced chickpeas served with fluffy deep-fried bread.")).toBe(true);
+    expect(checkIngredientSanity([{ ingredients }], 1, "Whole wheat sourdough bread")).toBe(false);
   });
 });

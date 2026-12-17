@@ -108,6 +108,12 @@ export function approximateWholeIngredientGrams(
     { pattern: /^(limes?|limas?)$/, grams: [35, 45, 65] },
     { pattern: /^(apples?|manzanas?)$/, grams: [150, 180, 220] },
     { pattern: /^(bananas?|platanos?)$/, grams: [100, 118, 140] },
+    { pattern: /^(?:(?:green|red|thai|serrano|bird's eye) )?(?:chil(?:i|e|ies|es)|chili peppers?|chile peppers?|jalapenos?|serranos?)$|^chiles?(?: (?:verdes?|rojos?|serranos?|jalapenos?))?$/, grams: [10, 15, 25] },
+    { pattern: /^(shallots?|chalotas?|escalonias?)$/, grams: [20, 35, 50] },
+    { pattern: /^(scallions?|green onions?|spring onions?|cebollin(?:es)?|cebollas? de verdeo)$/, grams: [10, 15, 25] },
+    { pattern: /^(cucumbers?|pepinos?)$/, grams: [150, 220, 300] },
+    { pattern: /^(radishes?|rabanos?)$/, grams: [10, 15, 25] },
+    { pattern: /^(sweet potatoes?|sweet potato|camotes?|batatas?)$/, grams: [115, 160, 250] },
   ];
 
   if (["whole", "small", "medium", "large", "each", "count", "piece", "pieces"].includes(unit)) {
@@ -124,15 +130,17 @@ export function approximateWholeIngredientGrams(
     pattern: RegExp;
     grams: number;
   }> = [
-    { units: ["pod", "pods"], pattern: /^(cardamom(?: pods?)?|cardamomo)$/, grams: 0.2 },
-    { units: ["clove", "cloves"], pattern: /^(cloves?|clavos? de olor)$/, grams: 0.15 },
-    { units: ["stick", "sticks"], pattern: /^(cinnamon(?: sticks?)?|canela(?: en rama)?)$/, grams: 2.5 },
-    { units: ["leaf", "leaves"], pattern: /^(bay leaf|bay leaves|laurel|hojas? de laurel)$/, grams: 0.2 },
-    { units: ["leaf", "leaves"], pattern: /^(curry leaves?|curry leaf|hojas? de curry|kaffir lime leaves?|makrut lime leaves?|hojas? de lima kaffir)$/, grams: 0.2 },
-    { units: ["leaf", "leaves"], pattern: /^(basil|mint|oregano|albahaca|menta|hierbabuena|oregano)(?: leaves?)?$|^hojas? de (?:albahaca|menta|hierbabuena|oregano)$/, grams: 0.3 },
-    { units: ["leaf", "leaves"], pattern: /^(sage|shiso|epazote|salvia)(?: leaves?)?$|^hojas? de (?:salvia|shiso|epazote)$/, grams: 0.5 },
-    { units: ["clove", "cloves"], pattern: /^(garlic(?: cloves?)?|ajo|dientes? de ajo)$/, grams: 3 },
-    { units: ["star", "stars"], pattern: /^(star anise|anis estrellado)$/, grams: 1 },
+    { units: ["pod", "pods", "each"], pattern: /^(cardamom(?: pods?)?|cardamomo)$/, grams: 0.2 },
+    { units: ["clove", "cloves", "each"], pattern: /^(cloves?|clavos? de olor)$/, grams: 0.15 },
+    { units: ["stick", "sticks", "each"], pattern: /^(cinnamon(?: sticks?)?|canela(?: en rama)?)$/, grams: 2.5 },
+    { units: ["leaf", "leaves", "each"], pattern: /^(bay leaf|bay leaves|laurel|hojas? de laurel)$/, grams: 0.2 },
+    { units: ["leaf", "leaves", "each"], pattern: /^(curry leaves?|curry leaf|hojas? de curry|kaffir lime leaves?|makrut lime leaves?|hojas? de lima kaffir)$/, grams: 0.2 },
+    { units: ["leaf", "leaves", "each"], pattern: /^(basil|mint|oregano|albahaca|menta|hierbabuena|oregano)(?: leaves?)?$|^hojas? de (?:albahaca|menta|hierbabuena|oregano)$/, grams: 0.3 },
+    { units: ["leaf", "leaves", "each"], pattern: /^(sage|shiso|epazote|salvia)(?: leaves?)?$|^hojas? de (?:salvia|shiso|epazote)$/, grams: 0.5 },
+    { units: ["clove", "cloves", "each"], pattern: /^(garlic(?: cloves?)?|ajo|dientes? de ajo)$/, grams: 3 },
+    { units: ["star", "stars", "each"], pattern: /^(star anise|anis estrellado)$/, grams: 1 },
+    { units: ["pinch", "thread", "threads", "strand", "strands"], pattern: /^(saffron(?: (?:threads?|strands?))?|azafran(?: en hebras?)?)$/, grams: 0.1 },
+    { units: ["stalk", "stalks", "each"], pattern: /^(lemongrass(?: stalks?)?|hierba de limon|zacate de limon)$/, grams: 15 },
   ];
 
   const match = spices.find(entry =>

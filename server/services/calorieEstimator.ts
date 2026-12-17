@@ -216,7 +216,8 @@ export function checkIngredientSanity(
 
   // Dish-class detection — calibrates thresholds to realistic culinary ratios
   const desc = (description || '').toLowerCase();
-  const isBaked = /\b(cake|cookie|cookies|bread|loaf|muffin|muffins|brownie|brownies|pastry|cupcake|cupcakes|scone|scones|biscuit|biscuits|pancake|pancakes|waffle|waffles|tart|pie|danish|croissant)\b/.test(desc);
+  const isDeepFried = /\b(deep[- ]fried|bhature|tempura|fritters?|pakoras?|samosas?|churros?|donuts?|doughnuts?)\b/.test(desc);
+  const isBaked = !isDeepFried && /\b(cake|cookie|cookies|bread|loaf|muffin|muffins|brownie|brownies|pastry|cupcake|cupcakes|scone|scones|biscuit|biscuits|pancake|pancakes|waffle|waffles|tart|pie|danish|croissant)\b/.test(desc);
   const isConfection = /\b(truffle|fudge|candy|caramel|toffee|praline|nougat)\b/.test(desc);
   const isBakedOrConfection = isBaked || isConfection;
 
@@ -258,10 +259,14 @@ export function checkIngredientSanity(
         }
       }
 
-      // Added fats in cups — baked: ≤0.5 cup total (≤0.25/serving); standard: ≤1 cup total
+      // Added fats in cups — baked: ≤0.5 cup total (≤0.25/serving); deep-fried: ≤2 cups; standard: ≤1 cup total
       const isFat = /\b(oil|butter|coconut oil|ghee|shortening|lard|margarine)\b/.test(name);
       if (isFat && isCup) {
-        const fatLimit = isBakedOrConfection ? Math.max(0.5, 0.25 * s) : Math.max(1.0, 0.5 * s);
+        const fatLimit = isDeepFried
+          ? Math.max(2.0, 0.5 * s)
+          : isBakedOrConfection
+            ? Math.max(0.5, 0.25 * s)
+            : Math.max(1.0, 0.5 * s);
         if (qty > fatLimit) {
           return false;
         }
