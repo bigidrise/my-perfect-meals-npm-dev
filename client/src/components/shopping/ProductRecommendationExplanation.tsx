@@ -4,6 +4,7 @@ import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { shoppingCatalogPresentation } from "@/lib/shoppingCatalogPresentation";
 import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
+import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
 import { ProductNutrientSummary } from "./ProductNutrientSummary";
 import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
 import type { PersonalFitComparison } from "@shared/productPersonalFit";
@@ -75,6 +76,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
           {observationsInDetails ? (
             <>
               <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
+              {!!nutritionalObservations?.length && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
               <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
               {evidence
                 .filter(fact => /^(?:Catalog ingredient declaration|Catalog ingredients) \(/.test(fact))

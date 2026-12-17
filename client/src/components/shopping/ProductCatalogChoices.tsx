@@ -55,6 +55,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
       source="grocery-coach"
       badgeLabel={t("Shopping options")}
       showEvidenceNote={false}
+      observationsInDetails
       cardTestId={(_alternative, index) => `catalog-choice-${visible[index].productKey}`}
       renderAction={(_alternative, index) => {
         const product = visible[index];

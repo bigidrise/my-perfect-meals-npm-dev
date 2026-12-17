@@ -381,7 +381,7 @@ test("Find a Product retains comparison evidence in details without a comparativ
   fireEvent.change(screen.getByTestId("input-find-product"), { target: { value: "pasta sauce" } });
   fireEvent.click(screen.getByTestId("button-product-search"));
   expect(await screen.findByText("Original Brand Sauce")).toBeInTheDocument();
-  expect(screen.queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
+  expect(screen.getByTestId("product-nutritional-benefits")).toBeInTheDocument();
   expect(screen.getByTestId("product-nutritional-benefit-details").closest("details")).not.toHaveAttribute("open");
   expect(screen.getByText(/TOMATOES, OLIVE OIL/).closest("details")).not.toHaveAttribute("open");
   expect(post).toHaveBeenCalledTimes(1);

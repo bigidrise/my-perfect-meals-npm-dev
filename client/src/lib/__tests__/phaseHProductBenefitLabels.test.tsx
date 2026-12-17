@@ -198,13 +198,11 @@ test.each(["en", "es"])(
         ? "Sodio: 100,5 mg por 100 g"
         : "Sodium: 100.5 mg per 100 g"
     );
-    const warning = screen.getByText(
+    expect(screen.queryByText(
       language === "es"
         ? "Los detalles del producto no están completamente verificados."
         : "Product details not fully verified."
-    );
-    expect(details.contains(warning)).toBe(true);
-    expect(warning.className).toContain("text-white");
+    )).not.toBeInTheDocument();
   }
 );
 
