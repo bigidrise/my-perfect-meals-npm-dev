@@ -67,6 +67,13 @@ async function capture() {
       viewport: { width: viewport.width, height: viewport.height },
     });
     const page = await context.newPage();
+    await page.route("**/release-manifest.json**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ version: "dev", releaseId: "e2e-current-release", notes: [] }),
+      })
+    );
 
     for (const variant of VARIANTS) {
       const label    = `${variant}-${viewport.name}`;
@@ -74,17 +81,21 @@ async function capture() {
 
       try {
         await page.goto(`${BASE_URL}/__modal-test__?variant=${variant}`, {
-          waitUntil: "networkidle",
+          waitUntil: "domcontentloaded",
           timeout:   20_000,
         });
 
         // Confirm the harness rendered — gate on the test-id sentinel element
         await page.waitForSelector('[data-testid="modal-test-harness"]', {
-          timeout: 10_000,
+          timeout: 15_000,
         });
 
         // Clip to the dialog region + 16px breathing room on each side
         const dialog = page.locator('[role="dialog"]').first();
+        await dialog.waitFor({ state: "visible", timeout: 10_000 });
+        await dialog.evaluate((el) =>
+          Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})))
+        );
         const box    = await dialog.boundingBox().catch(() => null);
 
         const clip = box
