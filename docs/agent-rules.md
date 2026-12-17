@@ -8,6 +8,14 @@ The [Development-to-Production Functionality Parity policy](engineering-producti
 
 Follow the policy's exception requirements and nine-item release checklist. Its platform-wide automated gate, registry, and restriction detector remain proposed until separately implemented and verified; this instruction does not activate held features or authorize release operations.
 
+## Permanent Nutrition Intelligence & Decision Transparency Standard
+
+The [Permanent Nutrition Intelligence and Decision Transparency Standard](nutrition-intelligence-decision-transparency-standard.md) is mandatory for all food, product, dining, and ProCare work:
+
+- **Adapt rather than reject** (**Understand → Personalize → Generate → Validate → Correct → Explain → Deliver**): preserve mandatory safety validation while prioritizing reliable meal completion (~95–96% engineering accuracy target, not a guaranteed claim) and culinary identity across overlapping dietary and clinical requirements.
+- **Explain actual system decisions** (suggested customer heading: **Why Chef Made It This Way**) from resolved authority and validated food decisions, reusing shared explanation infrastructure and preserving rationale for authorized ProCare review. Never invent unsupported medical claims, percentages, or comparisons.
+- **Do not introduce additional restrictive validators** without evaluating their cumulative impact on meal completion, and do not redesign existing Builders, Hubs, or clinical activation architecture.
+
 ## Routing
 
 - Routes must only be mounted inside `server/routes.ts` via `registerRoutes(app)`.
