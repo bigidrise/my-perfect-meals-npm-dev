@@ -964,4 +964,74 @@ describe("Cooking-medium oil vs consumed oil nutrition plausibility", () => {
     expect(res.hasCookingMediumOil).toBe(false);
     expect(res.plausible).toBe(false);
   });
+
+  test("deep-fried recipe with TWO oils classifies ONLY the frying-bath oil as cooking medium and keeps curry/sauce oil 100% in edible base", () => {
+    const twoOilDeepFry = [
+      { name: "canned chickpeas, drained and rinsed", quantity: "1", unit: "cup" },
+      { name: "all-purpose wheat flour", quantity: "0.75", unit: "cup" },
+      { name: "olive oil", quantity: "0.5", unit: "cup" }, // ~963 kcal consumed in curry/sauce!
+      { name: "vegetable oil, for deep frying", quantity: "1.5", unit: "cup" }, // ~2,891 kcal frying bath
+    ];
+    const ctx = {
+      instructions: [
+        "Simmer chickpeas in olive oil with spices.",
+        "Deep-fry rolled dough in hot vegetable oil and drain well.",
+      ],
+    };
+    // edibleBase includes chickpeas + flour + 100% of olive oil (~1,470 kcal).
+    // Reporting only 400 kcal (ratio ~0.27 vs edibleBase) MUST FAIL!
+    const res = evaluateNutritionPlausibility(twoOilDeepFry, 400, 1, ctx);
+    expect(res.hasCookingMediumOil).toBe(true);
+    expect(res.baseFoodPerServing).toBeGreaterThan(1300);
+    expect(res.plausible).toBe(false);
+    expect(res.direction).toBe("under-reported");
+  });
+
+  test("adjustable culinary expressions ('as needed', 'to taste', 'approximately') are never auto-invented and trigger universal starting-quantity retry guidance", async () => {
+    mockedLoadEnvelope.mockResolvedValue(makeEnvelope({ cuisinePreference: "Indian" }));
+    mockOpenAICreate.mockResolvedValueOnce(
+      aiJson({
+        name: "Chole Bhature",
+        description: "Spiced chickpeas with bhature.",
+        ingredients: [
+          { name: "canned chickpeas, drained and rinsed", quantity: "1", unit: "cup" },
+          { name: "water", quantity: "as needed", unit: "cup" },
+          { name: "salt", quantity: "to taste", unit: "tsp" },
+        ],
+        instructions: ["Simmer chickpeas with water and salt."],
+        calories: 450, protein: 16, starchyCarbs: 55, fibrousCarbs: 12, fat: 14,
+        cookingTime: "30 minutes", difficulty: "Medium",
+      }),
+    );
+    mockOpenAICreate.mockResolvedValueOnce(
+      aiJson({
+        name: "Chole Bhature",
+        description: "Spiced chickpeas with bhature.",
+        ingredients: [
+          { name: "canned chickpeas, drained and rinsed", quantity: "1", unit: "cup" },
+          { name: "water", quantity: "0.5", unit: "cup" },
+          { name: "kosher salt", quantity: "0.25", unit: "tsp" },
+          { name: "olive oil", quantity: "1", unit: "tbsp" },
+        ],
+        instructions: ["Simmer chickpeas with 0.5 cup water (adjust liquid as needed) and season to taste."],
+        calories: 420, protein: 16, starchyCarbs: 52, fibrousCarbs: 12, fat: 15,
+        cookingTime: "30 minutes", difficulty: "Medium",
+      }),
+    );
+
+    const res = await generateFromDescriptionUnified(
+      "Chole Bhature",
+      "lunch",
+      "11111111-1111-4111-8111-111111111111",
+      undefined, undefined, undefined, false, true,
+    );
+
+    expect(res.success).toBe(true);
+    expect(mockOpenAICreate).toHaveBeenCalledTimes(2);
+    const retryText = (mockOpenAICreate.mock.calls[1][0].messages as Array<{ content: string }>)
+      .map(m => m.content)
+      .join("\n");
+    expect(retryText).toContain("explicit positive numeric starting quantity");
+    expect(retryText).toContain("place adjustment guidance in instructions");
+  });
 });

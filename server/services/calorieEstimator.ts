@@ -38,43 +38,50 @@ export interface NutritionPlausibilityResult {
 export const NUTRITION_PLAUSIBILITY_LOW = 0.35;
 export const NUTRITION_PLAUSIBILITY_HIGH = 2.5;
 
-const DEEP_FRY_BATH_MIN_GRAMS = 100; // ~0.46 cup; excludes shallow-fry, sauté, drizzle, and small pan-oil amounts
+const DEEP_FRY_BATH_EXPLICIT_MIN_GRAMS = 100; // ~0.46 cup when ingredient explicitly states "for deep frying"
+const DEEP_FRY_BATH_INFERRED_MIN_GRAMS = 200; // ~0.92 cup when inferred from deep-fry instructions
 
 const COOKING_OIL_PATTERN = /\b(oil|vegetable oil|canola oil|peanut oil|sunflower oil|corn oil|avocado oil|olive oil|coconut oil|ghee|shortening|lard|aceite|manteca)\b/i;
+const FINISHING_OR_FLAVOR_OIL_PATTERN = /\b(extra[- ]?virgin|sesame oil|toasted sesame|chili oil|truffle oil|walnut oil|flaxseed oil|hemp oil|pumpkin seed oil|aceite de s[eé]samo|aceite de oliva virgen extra)\b/i;
 const DEEP_FRY_EXPLICIT_PATTERN = /\b(deep[- ]?fry(?:ing)?|deep[- ]?fried|for\s+frying|frying\s+oil|submerge\s+in\s+hot\s+oil|fre[ií]r\s+en\s+aceite\s+abundante|fre[ií]r\s+por\s+inmersi[oó]n|para\s+fre[ií]r)\b/i;
-const NON_BATH_USE_PATTERN = /\b(shallow[- ]?fry(?:ing)?|pan[- ]?fry(?:ing)?|saut[eé](?:ing)?|stir[- ]?fry(?:ing)?|sauce|dressing|vinaigrette|marinade|aioli|mayo|pesto|drizzle|finish(?:ing)?|toss(?:ed)?|whisk(?:ed)?|batter|dough|roast(?:ing)?|bake|baking|saltear|salsa|aderezo|rociar)\b/i;
+const NON_BATH_USE_PATTERN = /\b(shallow[- ]?fry(?:ing)?|pan[- ]?fry(?:ing)?|saut[eé](?:ing)?|stir[- ]?fry(?:ing)?|sauce|dressing|vinaigrette|marinade|aioli|mayo|pesto|drizzle|finish(?:ing)?|toss(?:ed)?|whisk(?:ed)?|batter|dough|roast(?:ing)?|bake|baking|curry|tadka|tempering|saltear|salsa|aderezo|rociar)\b/i;
+
+function ingredientText(ingredient: SanityIngredient): string {
+  return [ingredient.name, ingredient.notes, ingredient.preparationNote]
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .join(" ");
+}
+
+function isExplicitFryingBathIngredient(ingredient: SanityIngredient, grams: number): boolean {
+  if (!Number.isFinite(grams) || grams < DEEP_FRY_BATH_EXPLICIT_MIN_GRAMS) return false;
+  const text = ingredientText(ingredient);
+  if (!COOKING_OIL_PATTERN.test(text)) return false;
+  if (NON_BATH_USE_PATTERN.test(text) || FINISHING_OR_FLAVOR_OIL_PATTERN.test(text)) return false;
+  return DEEP_FRY_EXPLICIT_PATTERN.test(text);
+}
 
 /**
- * Identifies oil explicitly used as an immersion deep-frying cooking medium
- * rather than oil incorporated into sauces, batters, sautéing, shallow-frying,
- * or drizzled onto finished food.
+ * Identifies an individual oil ingredient used as an immersion deep-frying
+ * cooking medium rather than oil incorporated into sauces, batters, sautéing,
+ * shallow-frying, or drizzled onto finished food.
  */
 export function isDeepFryingBathOil(
   ingredient: SanityIngredient,
   grams: number,
   context?: PlausibilityContext,
 ): boolean {
-  if (!Number.isFinite(grams) || grams < DEEP_FRY_BATH_MIN_GRAMS) return false;
-  const ingText = [ingredient.name, ingredient.notes, ingredient.preparationNote]
-    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
-    .join(" ");
+  if (isExplicitFryingBathIngredient(ingredient, grams)) return true;
+  if (!Number.isFinite(grams) || grams < DEEP_FRY_BATH_INFERRED_MIN_GRAMS) return false;
+  const ingText = ingredientText(ingredient);
   if (!COOKING_OIL_PATTERN.test(ingText)) return false;
+  if (NON_BATH_USE_PATTERN.test(ingText) || FINISHING_OR_FLAVOR_OIL_PATTERN.test(ingText)) return false;
 
-  // If the ingredient itself explicitly labels a non-bath culinary use, never treat as bath medium.
-  if (NON_BATH_USE_PATTERN.test(ingText)) return false;
-
-  // Direct ingredient-level deep-fry bath label (e.g. "vegetable oil, for deep frying").
-  if (DEEP_FRY_EXPLICIT_PATTERN.test(ingText)) return true;
-
-  // Recipe-level instruction/description confirmation: must explicitly indicate
-  // immersion deep-frying (never shallow-fry, sauté, or sauce incorporation).
   const instructionText = Array.isArray(context?.instructions)
     ? context!.instructions.join(" ")
     : "";
   const combinedContext = `${instructionText} ${context?.description || ""}`;
   if (!DEEP_FRY_EXPLICIT_PATTERN.test(combinedContext)) return false;
 
-  // Guard against misclassifying shallow-fry/pan-fry when no immersion deep-fry is stated.
   if (/\b(shallow[- ]?fry|pan[- ]?fry)\b/i.test(instructionText) && !/\bdeep[- ]?fry/i.test(instructionText)) {
     return false;
   }
@@ -204,8 +211,7 @@ export function evaluateNutritionPlausibility(
     };
   }
 
-  let baseFoodTotal = 0;
-  let cookingMediumTotal = 0;
+  const estimatedRows: Array<{ ing: SanityIngredient; grams: number; kcal: number }> = [];
   for (const ing of ingredients) {
     const est = estimateIngredientKcal(ing);
     if (!est) {
@@ -220,12 +226,38 @@ export function evaluateNutritionPlausibility(
         hasCookingMediumOil: false,
       };
     }
-    if (isDeepFryingBathOil(ing, est.grams, context)) {
-      cookingMediumTotal += est.kcal;
-    } else {
-      baseFoodTotal += est.kcal;
-    }
+    estimatedRows.push({ ing, grams: est.grams, kcal: est.kcal });
   }
+
+  // Classify frying-medium oil strictly per individual ingredient so other oils
+  // in the same recipe (e.g. curry/sauce/finishing oil) stay 100% in baseFood.
+  const explicitBathIndices = new Set<number>();
+  estimatedRows.forEach((row, idx) => {
+    if (isExplicitFryingBathIngredient(row.ing, row.grams)) {
+      explicitBathIndices.add(idx);
+    }
+  });
+  let inferredBathIndex = -1;
+  if (explicitBathIndices.size === 0) {
+    let largestGrams = 0;
+    estimatedRows.forEach((row, idx) => {
+      if (isDeepFryingBathOil(row.ing, row.grams, context) && row.grams > largestGrams) {
+        largestGrams = row.grams;
+        inferredBathIndex = idx;
+      }
+    });
+  }
+
+  let baseFoodTotal = 0;
+  let cookingMediumTotal = 0;
+  estimatedRows.forEach((row, idx) => {
+    const isBath = explicitBathIndices.has(idx) || idx === inferredBathIndex;
+    if (isBath) {
+      cookingMediumTotal += row.kcal;
+    } else {
+      baseFoodTotal += row.kcal;
+    }
+  });
 
   const baseFoodPerServing = baseFoodTotal / servings;
   const cookingMediumPerServing = cookingMediumTotal / servings;
