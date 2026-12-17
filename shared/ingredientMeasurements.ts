@@ -128,6 +128,9 @@ export function approximateWholeIngredientGrams(
     { units: ["clove", "cloves"], pattern: /^(cloves?|clavos? de olor)$/, grams: 0.15 },
     { units: ["stick", "sticks"], pattern: /^(cinnamon(?: sticks?)?|canela(?: en rama)?)$/, grams: 2.5 },
     { units: ["leaf", "leaves"], pattern: /^(bay leaf|bay leaves|laurel|hojas? de laurel)$/, grams: 0.2 },
+    { units: ["leaf", "leaves"], pattern: /^(curry leaves?|curry leaf|hojas? de curry|kaffir lime leaves?|makrut lime leaves?|hojas? de lima kaffir)$/, grams: 0.2 },
+    { units: ["leaf", "leaves"], pattern: /^(basil|mint|oregano|albahaca|menta|hierbabuena|oregano)(?: leaves?)?$|^hojas? de (?:albahaca|menta|hierbabuena|oregano)$/, grams: 0.3 },
+    { units: ["leaf", "leaves"], pattern: /^(sage|shiso|epazote|salvia)(?: leaves?)?$|^hojas? de (?:salvia|shiso|epazote)$/, grams: 0.5 },
     { units: ["clove", "cloves"], pattern: /^(garlic(?: cloves?)?|ajo|dientes? de ajo)$/, grams: 3 },
     { units: ["star", "stars"], pattern: /^(star anise|anis estrellado)$/, grams: 1 },
   ];

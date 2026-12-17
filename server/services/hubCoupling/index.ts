@@ -14,7 +14,7 @@ import type { UserProtocolEnvelope } from '../protocolEnvelope';
 
 export type EnvelopeHubSignal = Pick<
   UserProtocolEnvelope,
-  'hasDiabetes' | 'medicalHardLimits' | 'medicalOptimization' | 'dietaryIdentity'
+  'hasDiabetes' | 'medicalHardLimits' | 'medicalOptimization' | 'dietaryIdentity' | 'resolvedProtocolIds'
 >;
 
 export interface ResolvedHubEntry {
@@ -178,6 +178,15 @@ export async function detectActiveHubTypesFromProfile(
         `Invalid or unresolved nutrition subject identifier: ${String(userId).slice(0, 32)}`,
       );
     }
+    return active;
+  }
+
+  // Use existing resolved protocol authority when available.
+  // Historical clinical records alone must not reactivate inactive hubs.
+  if (Array.isArray(envelope?.resolvedProtocolIds)) {
+    if (envelope.resolvedProtocolIds.includes('diabetes')) addHub('diabetic');
+    if (envelope.resolvedProtocolIds.includes('glp1')) addHub('glp1');
+    if (envelope.resolvedProtocolIds.includes('anti-inflammatory')) addHub('anti-inflammatory');
     return active;
   }
 
