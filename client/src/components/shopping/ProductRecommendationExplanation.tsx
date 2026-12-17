@@ -11,7 +11,7 @@ import type { PersonalFitComparison } from "@shared/productPersonalFit";
 import { useTranslation } from "react-i18next";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
-export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, observationsInDetails = false, nutritionalBenefits, nutritionalObservations, productKey, nutritionStatements, personalFitComparison }: {
+export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, observationsInDetails = false, nutritionalBenefits, nutritionalObservations, productKey, productCategory, productName, nutritionStatements, personalFitComparison }: {
   whyBetter: readonly string[];
   targetCriteria: string;
   marker?: string;
@@ -20,6 +20,8 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
   nutritionalBenefits?: readonly ProductNutritionalBenefit[];
   nutritionalObservations?: readonly ProductNutritionalObservation[];
   productKey?: string;
+  productCategory?: string;
+  productName?: string;
   nutritionStatements?: readonly string[];
   personalFitComparison?: PersonalFitComparison;
 }) {
@@ -53,7 +55,7 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
     targetCriteria === "Compatibility is not confirmed.";
 
   return <>
-    <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />
+    <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
     {reasons.length > 0 && (
       <div className="space-y-1.5 mb-2">
         {reasons.map((why, index) => (

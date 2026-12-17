@@ -32,6 +32,8 @@ export interface CatalogProductEvidence {
   shoppingReference?: ShoppingProductReference;
   shoppingDisplay?: "selectable" | "label_review" | "hidden";
   shoppingCaution?: string;
+  mandatorySafetyUnresolved?: boolean;
+  category?: string;
   nutritionalBenefits?: ProductNutritionalBenefit[];
   nutritionalObservations?: ProductNutritionalObservation[];
 }

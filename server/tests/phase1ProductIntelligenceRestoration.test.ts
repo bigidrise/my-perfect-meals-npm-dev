@@ -1,6 +1,8 @@
 import { CATALOG_FOOD_CATEGORIES, catalogFoodCategory, exactCatalogCategoryTag } from "../../shared/catalogFoodCategories";
 import { shoppingCatalogPreservesIntent } from "../services/productDiscovery/shoppingCatalogIntent";
 import { shoppingCatalogPresentation } from "../services/productDiscovery/shoppingCatalogGuidance";
+import { buildProductNutritionalObservations } from "../services/productDiscovery/productNutritionalBenefits";
+import { normalizeProductEvidence } from "../services/productDiscovery/productEvidenceAdapters";
 import { stripNonEssentialPrepNotes, catalogSearchVocabulary } from "../services/productDiscovery/practicalProductSelection";
 import { buildPersonalizedProductCaution } from "../services/foodCompositionEvidence";
 import type { UserProtocolEnvelope } from "../services/protocolEnvelope";
@@ -137,6 +139,7 @@ describe("Phase 1 Product Intelligence Restoration — cooking oils & label-conf
       input,
     );
     expect(mandatoryUnresolved.shoppingDisplay).toBe("label_review");
+    expect(mandatoryUnresolved.mandatorySafetyUnresolved).toBe(true);
     expect(mandatoryUnresolved.shoppingCaution).toBe("Required safety or dietary checks aren't confirmed. Check the current label.");
 
     // 3. Incomplete optional catalog details (no hard_conflict, no unresolved mandatory safety) -> label_review with incomplete caution
@@ -150,7 +153,47 @@ describe("Phase 1 Product Intelligence Restoration — cooking oils & label-conf
       input,
     );
     expect(incompleteOptional.shoppingDisplay).toBe("label_review");
+    expect(incompleteOptional.mandatorySafetyUnresolved).toBe(false);
     expect(incompleteOptional.shoppingCaution).toBe("Some catalog details are incomplete. Check the current label.");
+  });
+
+  test("does not emit zero protein on cooking oil as relevant to a higher-protein priority", () => {
+    const now = new Date().toISOString();
+    const oilCandidate = normalizeProductEvidence({
+      source: "open_food_facts",
+      sourceRecordId: "0022506133051",
+      observedAt: now,
+      identityObservedAt: now,
+      retrievedAt: now,
+      name: "Avocado Oil",
+      brand: "Spectrum",
+      variant: "14 g",
+      category: "en:vegetable-oils, en:avocado-oils",
+      market: "United States",
+      exactVariantMatch: true,
+      facts: [
+        { kind: "ingredients", originalStatement: "100% cold pressed avocado oil.", completeness: "unknown" },
+        { kind: "nutrition", target: "protein_g_per_100g", originalStatement: "proteins: 0 g per 100g (OFF record)", completeness: "unknown", nutritionMeasurement: { value: 0, unit: "g", basis: "per_100g" } },
+        { kind: "nutrition", target: "fat_g_per_100g", originalStatement: "fat: 100 g per 100g (OFF record)", completeness: "unknown", nutritionMeasurement: { value: 100, unit: "g", basis: "per_100g" } },
+        { kind: "nutrition", target: "monounsaturated_fat_g_per_100g", originalStatement: "monounsaturated-fat: 71.4285714 g per 100g (OFF record)", completeness: "unknown", nutritionMeasurement: { value: 71.4285714, unit: "g", basis: "per_100g" } },
+        { kind: "nutrition", target: "saturated_fat_g_per_100g", originalStatement: "saturated-fat: 14.2857143 g per 100g (OFF record)", completeness: "unknown", nutritionMeasurement: { value: 14.2857143, unit: "g", basis: "per_100g" } },
+      ],
+    });
+    const subject = {
+      status: "resolved",
+      subjectKind: "account",
+      subjectId: "user-1",
+      fingerprint: "fp-1",
+      dietaryIdentity: [],
+      allergies: [],
+      explicitAvoidances: [],
+      profileFactors: [],
+      medicalOptimizationNames: [],
+      shoppingGuidance: ["Prioritize higher protein at every meal."],
+      pregnancyActive: false,
+    } as any;
+    const observations = buildProductNutritionalObservations(oilCandidate, subject);
+    expect(observations).toEqual([]);
   });
 
   test("strips nonessential recipe preparation/usage notes universally while preserving dietary qualifiers", () => {

@@ -164,6 +164,8 @@ interface ProductAdviceResult {
     shoppingSelection?: ShoppingCatalogDecision;
     shoppingDisplay?: "selectable" | "label_review" | "hidden";
     shoppingCaution?: string;
+    mandatorySafetyUnresolved?: boolean;
+    category?: string;
   }[];
   sourceFailures?: string[];
   catalogSearchAvailable?: boolean;

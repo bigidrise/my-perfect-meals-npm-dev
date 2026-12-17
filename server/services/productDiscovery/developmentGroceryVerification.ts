@@ -1,7 +1,7 @@
 import type { IngredientScanResult, BetterAlternative } from "../ingredientScanService";
 import { canonicalShoppingIngredient, type ShoppingIngredientRequest } from "../../../shared/shoppingProductSelection";
 import type { UserProtocolEnvelope } from "../protocolEnvelope";
-import type { catalogShoppingOptionsDevelopment } from "./catalogShoppingOptionsDevelopment";
+import { buildConciseCatalogReasons, type catalogShoppingOptionsDevelopment } from "./catalogShoppingOptionsDevelopment";
 import { createHash } from "node:crypto";
 import { catalogFoodCategory, normalizeCatalogFoodText } from "../../../shared/catalogFoodCategories";
 import { catalogSearchVocabulary } from "./practicalProductSelection";
@@ -82,6 +82,7 @@ export async function verifiedGroceryCatalog(
       // The shared renderer collapses the original evidence under Product Details.
       // A declaration is not a comparative advantage.
       whyBetter: [
+        ...buildConciseCatalogReasons(product),
         ...(product.scanRationale ?? []).map(reason => `Product Scan rationale: ${reason}`),
         ...(product.ingredients ? [`Catalog ingredient declaration (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
         ...product.nutrition.map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),
@@ -93,6 +94,8 @@ export async function verifiedGroceryCatalog(
       productKey: product.productKey,
       catalogProduct: {
         productKey: product.productKey,
+        category: product.category,
+        mandatorySafetyUnresolved: product.mandatorySafetyUnresolved,
         name: product.name,
         brand: product.brand,
         barcode: product.barcode,

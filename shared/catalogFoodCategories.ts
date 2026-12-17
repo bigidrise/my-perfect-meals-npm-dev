@@ -49,3 +49,112 @@ export function catalogCategorySearchVocabulary(value: string): string {
 export function exactCatalogCategoryTag(category: { tag: string }, tags: string | undefined) {
   return !!tags?.split(/,\s*|\s+/).includes(category.tag);
 }
+
+export type ProductCategoryNutrientKind =
+  | "cooking_oil"
+  | "broth_soup"
+  | "sauce_condiment"
+  | "nut_butter"
+  | "sweetener_juice"
+  | "dairy"
+  | "grain_legume"
+  | "general";
+
+export type ProductSummaryNutrientKey =
+  | "monounsaturated_fat"
+  | "saturated_fat"
+  | "polyunsaturated_fat"
+  | "fat"
+  | "sodium"
+  | "protein"
+  | "carbs"
+  | "fiber"
+  | "added_sugars"
+  | "total_sugars"
+  | "calories";
+
+const CATEGORY_NUTRIENT_ORDER: Record<ProductCategoryNutrientKind, readonly ProductSummaryNutrientKey[]> = {
+  cooking_oil: ["monounsaturated_fat", "saturated_fat", "polyunsaturated_fat", "fat", "calories"],
+  broth_soup: ["sodium", "protein", "calories", "carbs", "fat"],
+  sauce_condiment: ["sodium", "added_sugars", "total_sugars", "saturated_fat", "fat", "carbs", "fiber"],
+  nut_butter: ["protein", "fat", "saturated_fat", "added_sugars", "fiber", "sodium", "carbs"],
+  sweetener_juice: ["total_sugars", "added_sugars", "carbs", "calories"],
+  dairy: ["protein", "saturated_fat", "fat", "total_sugars", "added_sugars", "carbs", "sodium"],
+  grain_legume: ["fiber", "carbs", "protein", "sodium", "added_sugars"],
+  general: ["protein", "carbs", "fat", "fiber", "sodium", "saturated_fat", "total_sugars", "calories"],
+};
+
+/**
+ * Deterministic presentation profile selecting meaningful nutrients by product
+ * category (reusing Open Food Facts tags and product names). Never alters
+ * eligibility, safety screening, or underlying source values.
+ */
+export function productCategoryNutrientProfile(
+  category?: string | null,
+  productName?: string | null,
+): { kind: ProductCategoryNutrientKind; nutrients: readonly ProductSummaryNutrientKey[] } {
+  const tags = (category ?? "").toLowerCase();
+  const name = normalizeCatalogFoodText(productName ?? "");
+
+  if (
+    /\ben:(?:vegetable-oils|avocado-oils|olive-oils|coconut-oils|sesame-oils|sunflower-oils|canola-oils|cooking-oils|vegetable-fats|fats|ghee|butters?)\b/.test(tags) ||
+    /\b(?:avocado|olive|coconut|sesame|sunflower|canola|vegetable|grapeseed|safflower|peanut|walnut|flaxseed|almond|corn|soybean|cooking|frying|salad)\s+oil\b|\bghee\b|\bshortening\b|\btallow\b|\blard\b/.test(name) ||
+    /\baceite\b/.test(name)
+  ) {
+    return { kind: "cooking_oil", nutrients: CATEGORY_NUTRIENT_ORDER.cooking_oil };
+  }
+  if (
+    /\ben:(?:broths?|stocks?|bouillons?|soups?)\b/.test(tags) ||
+    /\b(?:broth|stock|bouillon|consomme|soup|caldo|sopa)\b/.test(name)
+  ) {
+    return { kind: "broth_soup", nutrients: CATEGORY_NUTRIENT_ORDER.broth_soup };
+  }
+  if (
+    /\ben:(?:pasta-sauces|salad-dressings|sauces|condiments|tomato-sauces|dressings|salsas|ketchups|mustards|vinegars|mayonnaises)\b/.test(tags) ||
+    /\b(?:sauce|marinara|dressing|vinaigrette|salsa|ketchup|mustard|vinegar|marinade|glaze|teriyaki|tamari|mayonnaise|mayo|aderezo|salsa)\b/.test(name)
+  ) {
+    return { kind: "sauce_condiment", nutrients: CATEGORY_NUTRIENT_ORDER.sauce_condiment };
+  }
+  if (
+    /\ben:(?:peanut-butters|nut-butters|seed-butters)\b/.test(tags) ||
+    /\b(?:peanut|almond|cashew|sunflower|hazelnut|pistachio|walnut|nut|seed)\s+butter\b|\btahini\b|\b(?:crema|mantequilla|pasta)\s+de\s+(?:mani|cacahuate|cacahuete|almendra)\b/.test(name)
+  ) {
+    return { kind: "nut_butter", nutrients: CATEGORY_NUTRIENT_ORDER.nut_butter };
+  }
+  if (
+    /\ben:(?:honeys|orange-juices|fruit-juices|juices|sweeteners|syrups)\b/.test(tags) ||
+    /\b(?:honey|syrup|agave|molasses|juice|nectar|miel|jugo|zumo)\b/.test(name)
+  ) {
+    return { kind: "sweetener_juice", nutrients: CATEGORY_NUTRIENT_ORDER.sweetener_juice };
+  }
+  if (
+    /\ben:(?:yogurts|cheeses|milks|dairies|fermented-milk-products|cottage-cheeses|ricotta)\b/.test(tags) ||
+    /\b(?:yogurt|yogur|cheese|queso|milk|leche|ricotta|kefir|cottage|mozzarella|cheddar|parmesan|feta|cream)\b/.test(name)
+  ) {
+    return { kind: "dairy", nutrients: CATEGORY_NUTRIENT_ORDER.dairy };
+  }
+  if (
+    /\ben:(?:breads|pastas|cereals|legumes|beans|rices|oats|tortillas|crackers)\b/.test(tags) ||
+    /\b(?:bread|pasta|spaghetti|noodles|rice|oats|oatmeal|quinoa|tortilla|beans|lentils|chickpeas|cereal|crackers|granola|flour|pan|arroz|avena|frijoles)\b/.test(name)
+  ) {
+    return { kind: "grain_legume", nutrients: CATEGORY_NUTRIENT_ORDER.grain_legume };
+  }
+  return { kind: "general", nutrients: CATEGORY_NUTRIENT_ORDER.general };
+}
+
+/**
+ * Filter out non-meaningful zero measurements so e.g. 0 g protein on cooking oil
+ * is never surfaced as relevant to a "higher protein" priority.
+ */
+export function isTrivialNutrientForCategory(
+  kind: ProductCategoryNutrientKind,
+  nutrient: string,
+  value: number,
+  direction?: "lower" | "higher",
+): boolean {
+  if (direction === "higher" && value <= 0) return true;
+  if (kind === "cooking_oil" && (nutrient === "protein" || nutrient === "carbs" || nutrient === "fiber") && value <= 0) {
+    return true;
+  }
+  return false;
+}

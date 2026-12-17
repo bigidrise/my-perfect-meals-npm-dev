@@ -21,15 +21,22 @@ export function existingCatalogReference(product: CatalogProductMatch, ingredien
 }
 
 /** Existing confirmed-reference contract, exposed on catalog fallback cards. */
-export default function ShoppingReferenceAction({ reference, disabled, onConfirm, recommendation }: {
+export default function ShoppingReferenceAction({ reference, disabled, mandatorySafetyUnresolved = false, onConfirm, recommendation }: {
   reference: ShoppingProductReference;
   disabled: boolean;
+  mandatorySafetyUnresolved?: boolean;
   onConfirm: (reference: ShoppingProductReference) => Promise<void>;
   /** Explicitly distinguish a related source listing from the AI suggestion. */
   recommendation?: string;
 }) {
   const { t } = useConsumerCopy();
   const [confirming, setConfirming] = useState(false);
+  if (mandatorySafetyUnresolved) return <div className="mt-2">
+    <Button type="button" disabled className="min-h-11 w-full whitespace-normal bg-orange-600/40 text-white/70">{t("Choose Product")}</Button>
+    <p className="mt-2 rounded-lg border border-amber-200/20 bg-amber-100/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-50/90">
+      {t("Required safety or dietary checks aren't confirmed for this product. Review the current package label before buying.")}
+    </p>
+  </div>;
   if (shoppingProductActionsDevelopmentEnabled) return <div className="mt-2">
     <Button type="button" disabled={disabled} onClick={() => void onConfirm(reference)}
       className="min-h-11 w-full whitespace-normal bg-orange-600 text-white hover:bg-orange-500">{t("Choose Product")}</Button>

@@ -9,29 +9,33 @@ export function shoppingCatalogPresentation(
   decision: ProductEligibilityDecision,
   selection: ShoppingCatalogDecision,
   input: ShoppingIngredientRequest,
-): { shoppingDisplay: "selectable" | "label_review" | "hidden"; shoppingCaution: string } {
+  unresolvedMandatoryCount = 0,
+): { shoppingDisplay: "selectable" | "label_review" | "hidden"; shoppingCaution: string; mandatorySafetyUnresolved: boolean } {
   if (decision.status === "rejected" || decision.reasons.some(reason => reason.code === "hard_conflict")) {
-    return { shoppingDisplay: "hidden", shoppingCaution: "" };
+    return { shoppingDisplay: "hidden", shoppingCaution: "", mandatorySafetyUnresolved: true };
   }
   if (decision.status === "eligible" && selection.eligible) {
-    return { shoppingDisplay: "selectable", shoppingCaution: "Check the current package for ingredient or allergen changes." };
+    return { shoppingDisplay: "selectable", shoppingCaution: "Check the current package for ingredient or allergen changes.", mandatorySafetyUnresolved: false };
   }
   // Reuse the existing catalog's minimum useful information, without inventing
   // a nutritional threshold or treating a marketing claim as compatibility.
   if (!candidate.identity.name.trim() || !candidate.identity.brand.trim() ||
       !["ingredients", "nutrition"].every(kind =>
         candidate.facts.some(fact => fact.kind === kind && fact.statement.trim()))) {
-    return { shoppingDisplay: "hidden", shoppingCaution: "" };
+    return { shoppingDisplay: "hidden", shoppingCaution: "", mandatorySafetyUnresolved: true };
   }
   const explicit = canonicalShoppingIngredient(input).requirements.filter(r => r.origin !== "profile_guidance");
-  const hasUnresolvedMandatorySafety = decision.reasons.some(reason =>
-    Boolean(reason.requirementId) ||
-    reason.code === "context_unavailable" ||
-    reason.code === "policy_unavailable" ||
-    reason.code === "assessment_missing"
-  );
+  const hasUnresolvedMandatorySafety =
+    unresolvedMandatoryCount > 0 ||
+    decision.reasons.some(reason =>
+      Boolean(reason.requirementId) ||
+      reason.code === "context_unavailable" ||
+      reason.code === "policy_unavailable" ||
+      reason.code === "assessment_missing"
+    );
   return {
     shoppingDisplay: "label_review",
+    mandatorySafetyUnresolved: hasUnresolvedMandatorySafety || explicit.length > 0,
     shoppingCaution: explicit.length
       ? `The requested ${explicit.map(r => r.value).join(", ")} requirement hasn't been verified. Check the current label.`
       : hasUnresolvedMandatorySafety

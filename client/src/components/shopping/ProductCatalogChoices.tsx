@@ -86,7 +86,7 @@ export default function ProductCatalogChoices({ products, selectedLabel, onSelec
                 <h3 className="font-semibold text-white">{label}</h3>
                 <ProductDietaryGuidance guidance={product.dietaryGuidance} productKey={product.productKey} />
                 <ProductNutritionalBenefitLabels benefits={product.nutritionalBenefits} productKey={product.productKey} />
-                <ProductNutrientSummary statements={product.nutrition?.map(fact => fact.statement)} observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} />
+                <ProductNutrientSummary statements={product.nutrition?.map(fact => fact.statement)} observations={product.nutritionalObservations} benefits={product.nutritionalBenefits} productKey={product.productKey} category={product.category} productName={product.name} />
                 <p className={`mt-1 text-xs ${assessment.matched ? "text-white/75" : "text-orange-300"}`}>
                   {shoppingOnly && !product.needsProfileReview && !product.policyUnresolved
                     ? t("Evidence-supported catalog option")

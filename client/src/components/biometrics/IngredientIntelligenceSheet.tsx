@@ -385,6 +385,8 @@ export function BetterAlternativesSection({
               nutritionalBenefits={alt.nutritionalBenefits}
               nutritionalObservations={alt.nutritionalObservations}
               productKey={alt.productKey}
+              productCategory={alt.catalogProduct?.category}
+              productName={alt.productName ?? alt.category}
               personalFitComparison={alt.personalFitComparison}
               nutritionStatements={alt.catalogProduct?.productKey === alt.productKey ? alt.catalogProduct?.nutrition?.map(fact => fact.statement) : undefined}
             />
