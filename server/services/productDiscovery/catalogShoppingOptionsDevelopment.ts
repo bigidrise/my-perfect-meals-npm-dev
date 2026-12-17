@@ -10,10 +10,15 @@ type DiscoveryOptions = Pick<NonNullable<Parameters<typeof findProductDevelopmen
 
 function activeProfileSummary(profileUsed?: readonly string[]): string | null {
   if (!profileUsed?.length) return null;
-  // Never imply allergen or avoidance clearance in a product highlight.
+  // Only cite actual active medical protocols or dietary identities — omit
+  // generic fitness/maintenance goals and never imply allergen clearance.
   const factors = profileUsed
     .map(item => item.trim())
-    .filter(item => item && !/^(?:Allergy|Avoid):/i.test(item))
+    .filter(item =>
+      item &&
+      !/^(?:Allergy|Avoid):/i.test(item) &&
+      !/\b(?:maintenance|weight\s*loss|fat\s*loss|muscle\s*gain|general\s*health|fitness)\s*goal\b/i.test(item)
+    )
     .slice(0, 2);
   if (!factors.length) return null;
   return factors.join(" & ");

@@ -4,7 +4,6 @@ import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { shoppingCatalogPresentation } from "@/lib/shoppingCatalogPresentation";
 import { CatalogClassificationAttribution } from "./CatalogClassificationAttribution";
 import { ProductNutritionalBenefitDetails } from "./ProductNutritionalBenefitDetails";
-import { ProductNutritionalObservations } from "./ProductNutritionalObservations";
 import { ProductNutrientSummary } from "./ProductNutrientSummary";
 import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
 import type { PersonalFitComparison } from "@shared/productPersonalFit";
@@ -73,27 +72,39 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
-          {observationsInDetails && (
-            <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
+          {observationsInDetails ? (
+            <>
+              <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
+              <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
+              {evidence
+                .filter(fact => /^(?:Catalog ingredient declaration|Catalog ingredients) \(/.test(fact))
+                .map((fact, index) => (
+                  <p key={`${index}-${fact}`} className="text-xs text-white/85 leading-relaxed break-words">
+                    {explanation(fact)}
+                  </p>
+                ))}
+            </>
+          ) : (
+            <>
+              {isUnverifiedNotice && (
+                <p className="text-xs text-white leading-snug">
+                  {t("Product details not fully verified.")}
+                </p>
+              )}
+              {personalFitComparison?.version === "personal-fit.v1" && (
+                <p className="text-sm text-white leading-relaxed" data-testid="personal-fit-comparison">
+                  {translate(`productPersonalFit.comparison.${personalFitComparison.status}`)}
+                </p>
+              )}
+              <CatalogClassificationAttribution />
+              <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
+              {evidence.map((fact, index) => (
+                <p key={`${index}-${fact}`} className="text-xs text-white leading-relaxed break-words">
+                  {explanation(fact)}
+                </p>
+              ))}
+            </>
           )}
-          {isUnverifiedNotice && (
-            <p className="text-xs text-white leading-snug">
-              {t("Product details not fully verified.")}
-            </p>
-          )}
-          {personalFitComparison?.version === "personal-fit.v1" && (
-            <p className="text-sm text-white leading-relaxed" data-testid="personal-fit-comparison">
-              {translate(`productPersonalFit.comparison.${personalFitComparison.status}`)}
-            </p>
-          )}
-          <CatalogClassificationAttribution />
-          {observationsInDetails && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
-          <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
-          {evidence.map((fact, index) => (
-            <p key={`${index}-${fact}`} className="text-xs text-white leading-relaxed break-words">
-              {explanation(fact)}
-            </p>
-          ))}
         </div>
       </details>
     )}

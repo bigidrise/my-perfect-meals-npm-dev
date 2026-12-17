@@ -335,7 +335,6 @@ export default function ShoppingProductPicker({
         }
       } catch { /* incomplete catalog evidence remains review-only */ }
     }
-    const safetyUnresolved = check?.mandatorySafetyUnresolved === true || match?.mandatorySafetyUnresolved === true;
     const facts = match ? [
       ...(match.nutrition ?? []).map(item => ({ text: item.statement, source: item.source })),
       ...(match.allergenInformation ?? []).map(item => ({ text: item.statement, source: item.source })),
@@ -360,15 +359,7 @@ export default function ShoppingProductPicker({
           disabled={saving}
           onClick={() => void commit(verifiedSelection)}
           className="shopping-recommendation-action min-h-11 w-full whitespace-normal bg-orange-600 text-white hover:bg-orange-500"
-        >{t(shoppingProductActionsDevelopmentEnabled ? "Choose Product" : "Choose for My List")}</Button> : safetyUnresolved ? <div>
-          {shoppingProductActionsDevelopmentEnabled && <Button type="button" disabled
-            className="min-h-11 w-full whitespace-normal bg-orange-600/40 text-white/70"
-            aria-describedby={`shopping-safety-review-${recommendations?.indexOf(alternative) ?? 0}`}
-          >{t("Choose Product")}</Button>}
-          <p id={`shopping-safety-review-${recommendations?.indexOf(alternative) ?? 0}`} className="mt-2 rounded-lg border border-amber-200/20 bg-amber-100/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-50/90">
-            {t("Required safety or dietary checks aren't confirmed for this product. Review the current package label before buying.")}
-          </p>
-        </div> : shoppingReference && shoppingProductActionsDevelopmentEnabled ? <div>
+        >{t(shoppingProductActionsDevelopmentEnabled ? "Choose Product" : "Choose for My List")}</Button> : shoppingReference && shoppingProductActionsDevelopmentEnabled ? <div>
           <Button type="button" disabled={saving} onClick={() => void commitReference(shoppingReference)}
             className="min-h-11 w-full whitespace-normal bg-orange-600 text-white hover:bg-orange-500">{t("Choose Product")}</Button>
         </div> : shoppingReference ? <div className="space-y-2">
