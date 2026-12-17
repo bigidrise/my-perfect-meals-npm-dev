@@ -207,6 +207,126 @@ describe("Phase 2D — Step 1: Context-Aware Bilingual Instruction Safety & Dire
       ).toContain("cacahuate");
     });
 
+    it.each([
+      ["Serve without butter using peanut oil.", "peanut oil"],
+      ["Omit cheese and add peanut oil.", "peanut oil"],
+      ["Sin queso y agregar aceite de cacahuate.", "cacahuate"],
+      ["Do not add butter and cook with peanut oil.", "peanut oil"],
+      ["No agregues queso y cocina con aceite de cacahuate.", "cacahuate"],
+    ])("preserves active allergens in compound instructions: %s", (instruction, allergen) => {
+      expect(extractActiveInstructionText(instruction).toLowerCase()).toContain(allergen);
+    });
+
+    it.each([
+      ["Serve without butter using peanut oil."],
+      ["Omit cheese and add peanut oil."],
+      ["Sin queso y agregar aceite de cacahuate."],
+      ["Do not add butter and cook with peanut oil."],
+      ["No agregues queso y cocina con aceite de cacahuate."],
+      ["Do not add butter", "Cook with peanut oil"],
+      ["Sin queso", "Cocinar con aceite de cacahuate"],
+    ].map(instructions => ({ instructions })))(
+      "rejects active peanut allergens despite omission instructions: $instructions",
+      ({ instructions }) => {
+        const envelope = {
+          ...buildGuestEnvelope(),
+          userId: TEST_USER_UUID,
+          allergies: ["peanut"],
+          dietaryIdentity: [],
+        };
+        expect(
+          scanGeneratedOutput(
+            {
+              name: "Chicken and Vegetables",
+              ingredients: [
+                { name: "chicken breast", quantity: "5", unit: "oz" },
+                { name: "broccoli florets", quantity: "1", unit: "cup" },
+              ],
+              instructions,
+            },
+            envelope,
+            { generatorName: "test_compound_peanut_regression" },
+          ).passed,
+        ).toBe(false);
+      },
+    );
+
+    it.each([
+      ["Omit cheese and cook with beef broth."],
+      ["Sin queso y cocinar con caldo de res."],
+      ["Omit cheese", "Cook with beef broth"],
+      ["Sin queso", "Cocinar con caldo de res"],
+    ].map(instructions => ({ instructions })))(
+      "rejects active Alpha-gal violations despite omission instructions: $instructions",
+      ({ instructions }) => {
+        const envelope = {
+          ...buildGuestEnvelope(),
+          userId: TEST_USER_UUID,
+          alphaGalContext: {
+            active: true,
+            dairyTolerance: "no",
+            gelatinRestriction: "yes",
+          } as any,
+        };
+        expect(
+          scanGeneratedOutput(
+            {
+              name: "Vegetable Soup",
+              ingredients: [
+                { name: "black beans", quantity: "1", unit: "cup" },
+                { name: "avocado", quantity: "0.5", unit: "cup" },
+              ],
+              instructions,
+            },
+            envelope,
+            { generatorName: "test_compound_alphagal_regression" },
+          ).passed,
+        ).toBe(false);
+      },
+    );
+
+    it.each([
+      ["Serve without peanut sauce over cauliflower.", "over cauliflower"],
+      ["Serve without butter on top of broccoli.", "on top of broccoli"],
+      ["Sirve sin queso sobre verduras.", "sobre verduras"],
+      ["Servir sin mantequilla encima de verduras.", "encima de verduras"],
+    ])("preserves placement text after a legitimate omission: %s", (instruction, expected) => {
+      expect(extractActiveInstructionText(instruction)).toBe(expected);
+    });
+
+    it.each([
+      ["Serve without peanut sauce over cauliflower.", true],
+      ["Serve without peanut sauce over noodles with peanut oil.", false],
+      ["Serve without butter over noodles with peanut sauce.", false],
+      ["Sirve sin aceite de cacahuate sobre verduras.", true],
+      ["Sirve sin queso sobre verduras con aceite de cacahuate.", false],
+      ["Servir sin mantequilla encima de verduras con cacahuates.", false],
+      ["Serve without peanut sauce over cauliflower until ready.", false],
+      ["Sirve sin aceite de cacahuate sobre verduras hasta servir.", false],
+    ])("enforces bilingual peanut safety in placement instructions: %s", (instruction, expected) => {
+      const envelope = {
+        ...buildGuestEnvelope(),
+        userId: TEST_USER_UUID,
+        allergies: ["peanut"],
+        dietaryIdentity: [],
+      };
+
+      expect(
+        scanGeneratedOutput(
+          {
+            name: "Chicken and Vegetables",
+            ingredients: [
+              { name: "chicken breast", quantity: "5", unit: "oz" },
+              { name: "broccoli florets", quantity: "1", unit: "cup" },
+            ],
+            instructions: [instruction],
+          },
+          envelope,
+          { generatorName: "test_placement_peanut_regression" },
+        ).passed,
+      ).toBe(expected);
+    });
+
     it("enforces universal bilingual allergen scanning on instructions for allergy-only (non-vegan) users while honoring legitimate negation and PIN overrides", () => {
       const peanutAllergyOnlyEnvelope = {
         ...buildGuestEnvelope(),
@@ -581,7 +701,11 @@ describe("Phase 2D — Step 1: Context-Aware Bilingual Instruction Safety & Dire
         servings: 1,
       });
 
-      expect(rejected.ok).toBe(false);
+      expect(rejected).toMatchObject({
+        ok: false,
+        code: "final_validation_rejected",
+        retryable: false,
+      });
 
       // Case B: Mocked recipe generator returns a compliant meal (14g carbs <= 30g) -> DELIVERED!
       mockGenerateMenuRecipe.mockResolvedValue({

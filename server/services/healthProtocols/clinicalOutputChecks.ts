@@ -36,7 +36,7 @@ export function scanClinicalFoodSafety(
   const ingredients = food.ingredients ?? [];
   const ingredientText = structuredIngredientText(ingredients).toLowerCase();
   const rawInstructions = Array.isArray(food.instructions)
-    ? food.instructions.join(" ")
+    ? food.instructions.join("\n")
     : typeof food.instructions === "string"
       ? food.instructions
       : "";

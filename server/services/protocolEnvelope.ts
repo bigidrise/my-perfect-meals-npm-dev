@@ -1,3 +1,4 @@
+import { ADAPTABLE_DISH_NAME_TERMS, hasPreparedDishComponent } from "./allergyGuardrails";
 import {
   buildIngredientSpecificationPromptBlock,
   type IngredientSpecContext,
@@ -50,6 +51,7 @@ import {
   scanForHiddenDietaryViolations,
   violatesDietaryConstraints,
   getBilingualAllergenTerms,
+  canonicalAllergenKey,
   extractActiveInstructionText,
   allergenKeysMatch,
   classifyKosherMealCategory,
@@ -2538,7 +2540,7 @@ function extractInstructionsText(meal: {
 }): string {
   if (!meal.instructions) return "";
   return Array.isArray(meal.instructions)
-    ? meal.instructions.join(" ")
+    ? meal.instructions.join("\n")
     : String(meal.instructions);
 }
 
@@ -2620,7 +2622,10 @@ export function scanGeneratedOutput(
     ingredientAndDirectionText,
     envelope.dietaryIdentity,
     envelope.avoidances,
-    { skipMeatDairyCombinationCheck: context?.skipAdaptableConflicts === true }
+    {
+      skipMeatDairyCombinationCheck: context?.skipAdaptableConflicts === true,
+      avoidanceTitle: meal.name,
+    }
   );
   // The hidden-term scanner catches derivatives but intentionally does not
   // include obvious animal foods. The outer dietary wall still has to reject
@@ -2644,8 +2649,8 @@ export function scanGeneratedOutput(
   // Scan envelope.allergies using shared bilingual recognition so allergen leaks are
   // caught at every surface that calls scanGeneratedOutput — not only in the
   // Phase 3 ALLERGEN_ADAPT scan. Matching mirrors scanMealsForAllergenViolations:
-  // word-bounded, case-insensitive, against the raw meal text (name +
-  // ingredients + instructions + description). Allergens the user explicitly
+  // word-bounded, case-insensitive, against structured ingredients,
+  // active instructions and descriptions. Allergens the user explicitly
   // overrode are excluded entirely (their derivative terms are authorized).
   //
   // Masking is applied per-allergen key so plant milks don't false-positive
@@ -2656,7 +2661,14 @@ export function scanGeneratedOutput(
   // Scan both structured ingredients and active (non-omitted) instructions using
   // shared bilingual (EN/ES) allergen recognition so allergy-only instruction
   // leaks are caught universally across English and Spanish outputs.
-  const mealTextLower = ingredientAndDirectionText.toLowerCase();
+  const activeDescriptionText = extractActiveInstructionText(
+    meal.description ?? ""
+  );
+  const mealTextLower = [
+    ingredientText,
+    activeInstructionsText,
+    activeDescriptionText,
+  ].filter(Boolean).join("\n").toLowerCase();
   const mealTextPlantMilkMasked = maskPlantMilks(mealTextLower);
   const mealTextNutButterMasked = maskNutButters(mealTextLower);
 
@@ -2670,8 +2682,11 @@ export function scanGeneratedOutput(
   for (const allergen of effectiveAllergies) {
     const key = allergen.trim().toLowerCase();
     if (!key) continue;
-    const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key);
-    const isNutKey   = NUT_ALLERGEN_KEYS.has(key);
+    const canonicalKey = canonicalAllergenKey(key);
+    const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key) ||
+      DAIRY_ALLERGEN_KEYS.has(canonicalKey);
+    const isNutKey = NUT_ALLERGEN_KEYS.has(key) ||
+      NUT_ALLERGEN_KEYS.has(canonicalKey);
     const expanded = getBilingualAllergenTerms(allergen);
     for (const term of expanded) {
       const termLower = term.toLowerCase();
@@ -2684,7 +2699,14 @@ export function scanGeneratedOutput(
         // Mask nut butters so "almond butter" doesn't trigger non-nut "butter" term.
         textToScan = mealTextNutButterMasked;
       }
-      if (containsFoodRecognitionTerm(textToScan, term)) {
+      const matchedEvidence = ADAPTABLE_DISH_NAME_TERMS.has(termLower)
+        ? containsFoodRecognitionTerm(ingredientText, term) ||
+          hasPreparedDishComponent(ingredientText, term) ||
+          hasPreparedDishComponent(activeInstructionsText, term) ||
+          hasPreparedDishComponent(activeDescriptionText, term)
+        : containsFoodRecognitionTerm(textToScan, term);
+
+      if (matchedEvidence) {
         if (!rawIngredientViolations.find(v => v.term.toLowerCase() === termLower && v.category === `allergy:${key}`)) {
           rawIngredientViolations.push({
             term,
