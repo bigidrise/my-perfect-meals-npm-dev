@@ -861,7 +861,7 @@ export async function generateCravingMeal(targetMealType: MealType, craving?: st
     try {
       behavioralProfile = await derivePreferenceProfile(userPrefs.userId);
       if (behavioralProfile && hasBehavioralMemorySignals(behavioralProfile)) {
-        behavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile);
+        // Build preference hints after authoritative context resolves.
         console.log(
           `🧠 [BehavioralMemory] Loaded profile — ` +
           `evidence=${behavioralProfile.auditMeta.evidenceCount}, ` +
@@ -892,6 +892,12 @@ export async function generateCravingMeal(targetMealType: MealType, craving?: st
         mealType: targetMealType,
         envelope,
       });
+
+      if (behavioralProfile && hasBehavioralMemorySignals(behavioralProfile)) {
+        behavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
+          activeConstraints: envelope,
+        });
+      }
 
       detectedHubType = multiHub.primaryHubType;
       medicalHubContext = multiHub.primaryCoupling;

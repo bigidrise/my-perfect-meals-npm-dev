@@ -2711,7 +2711,7 @@ export async function generateCravingMealOptions(
     const selectionBlock = cravingSelection ? buildCravingSelectionPrompt(cravingSelection) + '\n\n' : '';
     const measurementUnitsBlock =
       "\n\nMEASUREMENT UNITS: Every ingredient MUST have a positive numeric quantity and an explicit measured unit " +
-      "(oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic; whole for bell peppers; sprigs for fresh herbs; " +
+      "(oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic or whole cloves; whole or sized counts for recognized fresh produce; pods for cardamom; sticks for cinnamon; leaves for bay leaves; sprigs for fresh herbs; " +
       'named-size "each" for eggs only). NEVER use "to taste", "pinch", "dash", "slice", "medium", or vague counts.';
     const singleOptionBlock = singleOption
       ? "\n\n[SINGLE RECIPE MODE — OVERRIDE COUNT]\nReturn EXACTLY 1 complete recipe object inside the \"options\" array (options.length === 1), NOT 3 options. Put all detail into that single selected dish."
@@ -4290,6 +4290,7 @@ export async function generateFromDescriptionUnified(
         if (behavioralProfile) {
           behavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
             suppressHistoricalCuisines: Boolean(chefEnvelope.cuisinePreference),
+            activeConstraints: chefEnvelope,
           });
           console.log(`🧠 [BehavioralMemory] Profile loaded — ${behavioralProfile.auditMeta.evidenceCount} signals | proteins: ${behavioralProfile.patterns.prefersProteins.join(", ") || "none"} | cuisines: ${chefEnvelope.cuisinePreference ? `suppressed (explicit=${chefEnvelope.cuisinePreference})` : (behavioralProfile.patterns.prefersCuisines.join(", ") || "none")}`);
         } else {
@@ -4423,7 +4424,7 @@ Create the recipe for: "${description}"${requestedMacroPrompt ? `\n\n${requested
 
 STRICT INGREDIENT MEASUREMENT UNITS (MANDATORY — recipes with unsupported units are rejected):
 - Every ingredient MUST have a positive numeric quantity (e.g. "0.5", "1", "4") and one of these EXACT supported units: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz.
-- Allowed culinary exceptions ONLY: "clove"/"cloves" for garlic; "sprig"/"sprigs" for fresh rosemary, thyme, oregano, sage, parsley, cilantro, dill, mint, basil, tarragon, or marjoram; "scoop"/"scoops" for protein powder; "whole" ONLY for bell peppers; "each" ONLY for fresh eggs with an explicit size in the name (e.g. "large eggs").
+- Allowed culinary exceptions ONLY: "clove"/"cloves" for garlic; "sprig"/"sprigs" for fresh rosemary, thyme, oregano, sage, parsley, cilantro, dill, mint, basil, tarragon, or marjoram; "scoop"/"scoops" for protein powder; "whole", "small", "medium", or "large" for recognized fresh produce such as eggplant, onion, tomato, bell pepper, potato, carrot, zucchini, avocado, lemon, lime, apple, or banana; pods for cardamom; sticks for cinnamon; leaves for bay leaves; cloves for whole clove spice; "each" ONLY for fresh eggs with an explicit size in the name (e.g. "large eggs").
 - NEVER use "to taste", "pinch", "dash", "piece", "inch", "knob", "pod", "pods", "leaf", "leaves", "stick", "sticks", "slice", "slices", "small", "medium", "large", "handful", "serving", "unit", "each" (for non-eggs), or "whole" (for non-bell-peppers).
 - Convert whole/aromatic/produce items to measured mass or volume (e.g. ginger -> "1 tbsp grated fresh ginger", cucumber/onion/tomato -> "0.5 cup diced cucumber", green chili -> "1 tsp minced green chili", whole spices/leaves -> "0.5 tsp cardamom" or "1 tbsp chopped curry leaves", flatbread/roti -> "2 oz whole wheat roti").`;
 
@@ -4699,8 +4700,8 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           lastFixHint =
             "INGREDIENT MEASUREMENT ERROR: Every ingredient MUST have a name, an explicit positive numeric quantity, " +
             "and a supported unit ONLY from: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz " +
-            "(plus cloves for garlic, sprigs for listed fresh herbs, scoop for protein powder, whole ONLY for bell peppers, or sized large/medium/small eggs). " +
-            "NEVER use pinch, dash, to taste, piece, inch, pod, leaf, stick, slice, small, medium, large, handful, or each for non-eggs. " +
+            "(plus cloves for garlic, sprigs for listed fresh herbs, scoop for protein powder, whole or sized counts for recognized fresh produce, pods for cardamom, sticks for cinnamon, leaves for bay leaves, cloves for whole clove spice, or sized large/medium/small eggs). " +
+            "NEVER use vague or unsupported measurements such as pinch, dash, to taste, handful, or inch. Use count-based and size-based units ONLY for ingredients explicitly supported by the measurement rules above. All other ingredients require supported weight or volume units. " +
             (offendingRows.length > 0
               ? `Fix these exact ingredients: ${offendingRows.join("; ")}. `
               : "") +
@@ -5199,7 +5200,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
               .map(([ingredientName, hints]) =>
                 `Ingredient "${ingredientName}": ${hints.join(" ")} Put every required specification directly inside the ingredient's "name" field (for example: "raw trimmed beef sirloin steak", "solomillo de res crudo sin grasa externa", "dry whole wheat pasta", "nonfat plain Greek yogurt").`
               ),
-            'Keep EVERY ingredient on a supported measured unit (oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic; sprigs for listed fresh herbs; NEVER use "each", "piece", "small", "medium", or "large" for produce like lemon, lime, onion, or potato — use tbsp, cup, oz, or g).',
+            'Keep EVERY ingredient on a supported measured unit (oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic; sprigs for listed fresh herbs; whole or sized counts for recognized fresh produce; pods for cardamom; sticks for cinnamon; leaves for bay leaves; cloves for whole clove spice; use weight or volume for unsupported ingredients).',
           ].join("\n");
           continue;
         }

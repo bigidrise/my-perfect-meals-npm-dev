@@ -578,7 +578,9 @@ beverageCreatorRouter.post("/", async (req, res) => {
       try {
         const behavioralProfile = await derivePreferenceProfile(userId);
         if (behavioralProfile) {
-          beverageBehavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile);
+          beverageBehavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
+            activeConstraints: beverageEnvelope ?? null,
+          });
           console.log(`[BEVERAGE] Behavioral preferences loaded; requestId=${(req as any).id ?? "unavailable"}`);
         }
       } catch (err) {

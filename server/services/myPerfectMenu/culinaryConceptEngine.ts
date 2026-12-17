@@ -139,6 +139,8 @@ export async function generateCulinaryConcepts(input: CulinaryConceptRequest): P
     "primaryIngredients must name every meaningful food needed to validate the concept.",
     "signature must be a compact normalized dish-format + protein + method identity.",
     "Include culinaryIdentity for every candidate. It describes the food and supports recommendation breadth; it is not a health or nutrition rule.",
+    "MENU METADATA CONTRACT: title 3–80 characters; description 3–180; primaryIngredients 2–10 explicit ingredients; signature 5–180. Keep culinary identity fields concise and accurate. Never omit meaningful food evidence to satisfy a display limit.",
+    "Compatible ingredients may recur across genuinely different culinary preparations. Explore distinct cooking structures within the requested cuisine and authoritative restrictions rather than forcing incompatible ingredients for variety.",
     "Treat changing only the protein, adjective, or cuisine label on an otherwise identical bowl, salad, wrap, plate, or other structure as substantial similarity.",
     "Explore meaningfully different dish forms, bases, preparations, flavors, textures, and temperatures when they fit the person. Do not use quotas or force every dimension to differ.",
     "Do not default to generic healthy-food templates such as bowls, salads, grilled protein with vegetables, yogurt, oatmeal, or wraps.",
@@ -240,9 +242,12 @@ export async function generateCulinaryConcepts(input: CulinaryConceptRequest): P
       providerFailureCount++;
       continue;
     }
-    const parsed = parseGeneratedMenuCandidates(raw, input.occasion, dessertRepairEnabled ? {
-      developmentDessertRepair: true, attempt: attempt + 1, onDiagnostic: emit,
-    } : undefined);
+    const parsed = parseGeneratedMenuCandidates(raw, input.occasion, {
+      developmentDessertRepair: dessertRepairEnabled,
+      recoverMealMetadata: true,
+      attempt: attempt + 1,
+      onDiagnostic: emit,
+    });
     rejectedReasons.push(...parsed.rejectionCodes);
     schemaRepairInstructions = parsed.repairInstructions ?? [];
     metadataRepairCount += parsed.metadataRepairCount;

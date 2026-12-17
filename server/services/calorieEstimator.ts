@@ -11,7 +11,7 @@
 
 import { parseMeasurementNumber } from "../../shared/units";
 import {
-  approximateEggGrams, EGG_COUNT_UNITS, freshEggPart,
+  approximateEggGrams, approximateWholeIngredientGrams, EGG_COUNT_UNITS, freshEggPart,
   ingredientMeasurementName, ingredientMeasurementUnit, hasEggSize, isProteinPowder,
 } from "../../shared/ingredientMeasurements";
 
@@ -98,6 +98,7 @@ export function estimateCaloriesFromIngredients(
     const qty = resolveIngredientQuantity(ing);
     if (qty === null) return 0;
     const grams = approximateEggGrams(ing.name, String(qty), ing.unit || '') ??
+      approximateWholeIngredientGrams(ing.name, qty, ing.unit) ??
       toGrams(qty, ingredientMeasurementUnit(ing.unit || ''), ing.name);
     if (grams === null || !Number.isFinite(grams) || grams <= 0) return 0;
     totalKcal += (grams / 100) * kcalPer100g(ing.name);
@@ -175,16 +176,12 @@ export function validateGeneratedIngredientMeasurements(input: unknown): boolean
       return hasEggSize(row.name, unit);
     }
 
-    if (unit === "clove" || unit === "cloves") {
-      return /\b(garlic|ajo)\b/.test(name);
+    if (approximateWholeIngredientGrams(row.name, quantity, unit) !== null) {
+      return true;
     }
 
     if (unit === "sprig" || unit === "sprigs") {
       return /\b(rosemary|thyme|oregano|sage|parsley|cilantro|dill|mint|basil|tarragon|marjoram|romero|tomillo|perejil|albahaca)\b/.test(name);
-    }
-
-    if (unit === "whole") {
-      return /\b(bell peppers?|pimientos?)\b/.test(name);
     }
 
     return false;
@@ -235,7 +232,14 @@ export function checkIngredientSanity(
       ]);
       const countedEgg = freshEggPart(ing.name || "") !== null &&
         EGG_COUNT_UNITS.has(unit);
-      if (!measuredUnits.has(unit) && !countedEgg) return false;
+      const countQuantity = resolveIngredientQuantity(ing);
+      if (countQuantity === null) return false;
+      const wholeGrams = approximateWholeIngredientGrams(
+        ing.name, countQuantity, unit
+      );
+      if (!measuredUnits.has(unit) && !countedEgg && wholeGrams === null) return false;
+      if (unit === "whole" && !countedEgg && wholeGrams === null) return false;
+      if (wholeGrams !== null && wholeGrams > 2000 * s) return false;
       // Reject missing, malformed, nonfinite and nonpositive quantities
       // before applying existing culinary sanity thresholds.
       const qty = resolveIngredientQuantity(ing);

@@ -167,12 +167,20 @@ export function compareCulinaryFingerprints(
     same(left.temperature, right.temperature) * 0.25;
   const exact = left.fingerprint === right.fingerprint;
 
+  // Shared compatible ingredients do not independently establish
+  // duplication when both culinary form and preparation differ.
+  const distinctStructure =
+    left.dishForm !== right.dishForm &&
+    left.preparationStyle !== right.preparationStyle;
+
   return {
     exact,
     ingredient,
     structural,
     sensory,
-    nearDuplicate: exact || ingredient >= 0.75 || structural >= 0.73,
+    nearDuplicate: exact ||
+      (ingredient >= 0.75 && !distinctStructure) ||
+      structural >= 0.73,
   };
 }
 

@@ -405,7 +405,9 @@ CELEBRATION CAKE REQUIREMENTS:
       try {
         const behavioralProfile = await derivePreferenceProfile(userId);
         if (behavioralProfile) {
-          dessertBehavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile);
+          dessertBehavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
+            activeConstraints: dessertEnvelope ?? null,
+          });
           console.log(`[DESSERT] Behavioral preferences loaded; requestId=${(req as any).id ?? "unavailable"}`);
         }
       } catch (err) {
