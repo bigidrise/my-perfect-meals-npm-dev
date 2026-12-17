@@ -9,9 +9,11 @@ const source = fs.readFileSync(
 describe("Recipe Maker capture layout contract", () => {
   it("places Recipe Maker help above the title in Development and Production", () => {
     const topHelp = source.indexOf('data-testid="recipe-maker-top-help"');
-    const header = source.indexOf('<DialogHeader className="mb-5 shrink-0">');
+    const headerMatch = /<DialogHeader\b[^>]*>/.exec(source);
+    const header = headerMatch?.index ?? -1;
 
     expect(topHelp).toBeGreaterThan(0);
+    expect(header).toBeGreaterThan(0);
     expect(topHelp).toBeLessThan(header);
     expect(source.slice(topHelp, header)).toContain('featureKey="recipeMaker"');
     expect(source.slice(topHelp - 150, topHelp)).toContain(
