@@ -10,7 +10,9 @@ export function shoppingCatalogPresentation(
   selection: ShoppingCatalogDecision,
   input: ShoppingIngredientRequest,
 ): { shoppingDisplay: "selectable" | "label_review" | "hidden"; shoppingCaution: string } {
-  if (decision.status === "rejected") return { shoppingDisplay: "hidden", shoppingCaution: "" };
+  if (decision.status === "rejected" || decision.reasons.some(reason => reason.code === "hard_conflict")) {
+    return { shoppingDisplay: "hidden", shoppingCaution: "" };
+  }
   if (decision.status === "eligible" && selection.eligible) {
     return { shoppingDisplay: "selectable", shoppingCaution: "Check the current package for ingredient or allergen changes." };
   }
@@ -22,11 +24,19 @@ export function shoppingCatalogPresentation(
     return { shoppingDisplay: "hidden", shoppingCaution: "" };
   }
   const explicit = canonicalShoppingIngredient(input).requirements.filter(r => r.origin !== "profile_guidance");
+  const hasUnresolvedMandatorySafety = decision.reasons.some(reason =>
+    Boolean(reason.requirementId) ||
+    reason.code === "context_unavailable" ||
+    reason.code === "policy_unavailable" ||
+    reason.code === "assessment_missing"
+  );
   return {
     shoppingDisplay: "label_review",
     shoppingCaution: explicit.length
       ? `The requested ${explicit.map(r => r.value).join(", ")} requirement hasn't been verified. Check the current label.`
-      : "Compatibility with your requirements isn't confirmed. Check the current label.",
+      : hasUnresolvedMandatorySafety
+        ? "Required safety or dietary checks aren't confirmed. Check the current label."
+        : "Some catalog details are incomplete. Check the current label.",
   };
 }
 

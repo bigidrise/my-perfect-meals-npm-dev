@@ -62,6 +62,8 @@ export const productVerificationSpanish: Record<string, string> = {
   "This product conflicts with your food requirements.": "Este producto entra en conflicto con tus requisitos alimentarios.",
   "Do not use this product while the identified conflict applies.": "No utilices este producto mientras persista el conflicto identificado.",
   "Catalog information is not permanent medical or current-package approval.": "La información del catálogo no constituye una aprobación médica permanente ni una aprobación del producto en su envase actual.",
+  "Required safety or dietary checks aren't confirmed. Check the current label.": "Las verificaciones obligatorias de seguridad o dieta no están confirmadas. Revisa la etiqueta actual.",
+  "Some catalog details are incomplete. Check the current label.": "Algunos detalles del catálogo están incompletos. Revisa la etiqueta actual.",
 };
 
 export const isProductVerificationCopy = (text: string) =>

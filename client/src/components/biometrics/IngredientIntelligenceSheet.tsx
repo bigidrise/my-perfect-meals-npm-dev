@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import RecommendedProductActions from '@/components/shopping/RecommendedProductActions';
 import { ProductRecommendationExplanation } from '@/components/shopping/ProductRecommendationExplanation';
+import { ProductNutritionalBenefitLabels } from '@/components/shopping/ProductNutritionalBenefitLabels';
 import { groceryProductLabel, recommendationIdentity, recommendationProductKey } from '@/lib/savedGroceryRecommendation';
 import { scanSavePayload, restoreSavedAnalysis, type SavedAnalysisKind } from '@/lib/savedGroceryAnalysis';
 import { isCompleteIngredientAnalysis } from '@shared/ingredientAnalysisSnapshot';
@@ -351,6 +352,7 @@ export function BetterAlternativesSection({
                   ? formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))
                   : <IngredientAnalysisText text={alt.category} />}</p>
                 <ProductDietaryGuidance guidance={alt.dietaryGuidance ?? alt.catalogProduct?.dietaryGuidance} productKey={alt.productKey} />
+                <ProductNutritionalBenefitLabels benefits={alt.nutritionalBenefits} productKey={alt.productKey} />
               </div>
               {!renderAction && onAddToList && (
                 <button

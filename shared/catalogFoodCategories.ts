@@ -3,7 +3,7 @@
  * or medical database. Contains data from Open Food Facts, available under ODbL
  * 1.0: https://opendatacommons.org/licenses/odbl/1.0/
  * Source: https://github.com/openfoodfacts/openfoodfacts-server/blob/main/taxonomies/food/categories.txt
- * Verified 2026-11-30; source SHA256 d33597300f50fa9dd7f9b639c9f85af0cbafb5f8a0f5507928f435218d2f01bf.
+ * Verified 2026-11-30 (oils verified 2026-12-17 against Open Food Facts categories.txt).
  * This attributable subset and its adaptations remain available under ODbL.
  * No runtime taxonomy download. Tags classify food, never medical suitability.
  */
@@ -11,6 +11,11 @@ export const CATALOG_FOOD_CATEGORIES = [
   { tag: "en:peanut-butters", search: "peanut butter", aliases: ["peanut butters", "peanut paste", "peanut creme", "mantecas de cacahuete", "cremas de cacahuete", "crema de maní", "pasta de maní", "mantequilla de maní"] },
   { tag: "en:honeys", search: "honey", aliases: ["honeys", "mieles", "miel"] },
   { tag: "en:olive-oils", search: "olive oil", aliases: ["olive oils", "aceites de oliva", "aceite de oliva"] },
+  { tag: "en:avocado-oils", search: "avocado oil", aliases: ["avocado oils", "aceites de aguacate", "aceite de aguacate"] },
+  { tag: "en:coconut-oils", search: "coconut oil", aliases: ["coconut oils", "aceites de coco", "aceite de coco"] },
+  { tag: "en:sesame-oils", search: "sesame oil", aliases: ["sesame oils", "aceites de sésamo", "aceite de sésamo", "aceite de ajonjolí"] },
+  { tag: "en:sunflower-oils", search: "sunflower oil", aliases: ["sunflower oils", "aceites de girasol", "aceite de girasol"] },
+  { tag: "en:canola-oils", search: "canola oil", aliases: ["canola oils", "aceites de canola", "aceite de canola"] },
   { tag: "en:salad-dressings", search: "salad dressing", aliases: ["salad dressings", "dressings", "salad sauce", "aderezos para ensaladas", "aliño"] },
   { tag: "en:yogurts", search: "yogurt", aliases: ["yogurts", "yoghourts", "yoghurts", "yogourts", "jogurts", "yogures", "yogur"] },
   { tag: "en:pasta-sauces", search: "pasta sauce", aliases: ["pasta sauces", "salsas para pastas", "salsas para pasta"] },
