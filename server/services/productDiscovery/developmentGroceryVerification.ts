@@ -82,7 +82,7 @@ export async function verifiedGroceryCatalog(
       // The shared renderer collapses the original evidence under Product Details.
       // A declaration is not a comparative advantage.
       whyBetter: [
-        ...buildConciseCatalogReasons(product),
+        ...buildConciseCatalogReasons(product, result.profileUsed),
         ...(product.scanRationale ?? []).map(reason => `Product Scan rationale: ${reason}`),
         ...(product.ingredients ? [`Catalog ingredient declaration (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
         ...product.nutrition.map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),

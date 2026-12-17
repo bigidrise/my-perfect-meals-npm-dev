@@ -8,16 +8,33 @@ import { catalogProviderTransport } from "./catalogProviderFetch";
 type DiscoveryOptions = Pick<NonNullable<Parameters<typeof findProductDevelopment>[2]>,
   "sources" | "adapter" | "fallbackAdapter" | "scanIdentity" | "previousProductKeys" | "scanDiscovery" | "scanRequirementCheck">;
 
+function activeProfileSummary(profileUsed?: readonly string[]): string | null {
+  if (!profileUsed?.length) return null;
+  // Never imply allergen or avoidance clearance in a product highlight.
+  const factors = profileUsed
+    .map(item => item.trim())
+    .filter(item => item && !/^(?:Allergy|Avoid):/i.test(item))
+    .slice(0, 2);
+  if (!factors.length) return null;
+  return factors.join(" & ");
+}
+
 /**
- * Concise, evidence-backed catalog summary lines from verified record facts only.
- * Never fabricates comparative advantages, nutritional superiority, or medical clearance.
+ * Concise, plain-English, evidence-backed highlight from verified catalog facts
+ * and the user's actual active medical/dietary profile. Never fabricates
+ * comparative advantages or medical/allergen clearance.
  */
-export function buildConciseCatalogReasons(match: DevelopmentProductMatch): string[] {
-  const reasons: string[] = [];
+export function buildConciseCatalogReasons(
+  match: DevelopmentProductMatch,
+  profileUsed?: readonly string[],
+): string[] {
   const ingredients = match.ingredients?.trim() ?? "";
-  if (ingredients && !/[,;()\[\]]/.test(ingredients) && ingredients.length <= 80 && !/\b(?:and|with|contains)\b/i.test(ingredients)) {
-    reasons.push("Single-ingredient catalog listing.");
-  }
+  const isSingleIngredient = Boolean(
+    ingredients &&
+    !/[,;()\[\]]/.test(ingredients) &&
+    ingredients.length <= 80 &&
+    !/\b(?:and|with|contains)\b/i.test(ingredients),
+  );
 
   const profile = productCategoryNutrientProfile(match.category, match.name);
   const parseNumeric = (pattern: RegExp): number | null => {
@@ -31,19 +48,33 @@ export function buildConciseCatalogReasons(match: DevelopmentProductMatch): stri
     return null;
   };
 
+  let headline: string | null = null;
   if (profile.kind === "cooking_oil") {
     const mono = parseNumeric(/^(?:monounsaturated[- ]fat(?:_100g)?|Fatty acids, total monounsaturated):\s*([0-9.eE+-]+)\s*g\b/i);
     const totalFat = parseNumeric(/^(?:fat(?:_100g)?|Total lipid \(fat\)):\s*([0-9.eE+-]+)\s*g\b/i);
     if (mono !== null && totalFat !== null && totalFat > 0 && mono / totalFat >= 0.5) {
-      reasons.push("Primarily monounsaturated fat based on the catalog nutrition record.");
+      const roundedMono = Math.round(mono);
+      headline = isSingleIngredient
+        ? `Single-ingredient oil — mostly monounsaturated fat (${roundedMono} g per 100 g).`
+        : `Mostly monounsaturated fat (${roundedMono} g per 100 g).`;
+    } else if (isSingleIngredient) {
+      headline = "Single-ingredient cooking oil.";
     }
   } else if (profile.kind === "broth_soup") {
     const sodium = parseNumeric(/^(?:sodium(?:_100g)?|Sodium, Na):\s*([0-9.eE+-]+)\s*mg\b/i);
     if (sodium !== null) {
-      reasons.push("Catalog sodium is listed for comparison using the same serving size.");
+      headline = `Lists ${Math.round(sodium)} mg sodium per 100 g.`;
     }
+  } else if (isSingleIngredient) {
+    headline = "Single-ingredient option.";
   }
 
+  const reasons: string[] = [];
+  if (headline) reasons.push(headline);
+  const activeProfile = activeProfileSummary(profileUsed);
+  if (activeProfile) {
+    reasons.push(`Selected with your ${activeProfile} profile in mind.`);
+  }
   return reasons.slice(0, 2);
 }
 
@@ -84,7 +115,7 @@ export async function catalogShoppingOptionsDevelopment(
     nutritionalObservations: match.nutritionalObservations,
     dietaryGuidance: match.dietaryGuidance,
     whyBetter: [
-      ...buildConciseCatalogReasons(match),
+      ...buildConciseCatalogReasons(match, result.profileUsed),
       ...(match.ingredients ? [`Catalog ingredient declaration (${match.source}): ${match.ingredients.slice(0, 500)}`] : []),
       ...match.nutrition.map(fact => `Catalog nutrition (${match.source}): ${fact.statement}`),
     ],

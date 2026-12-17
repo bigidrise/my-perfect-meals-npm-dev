@@ -55,11 +55,13 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
     targetCriteria === "Compatibility is not confirmed.";
 
   return <>
-    <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
+    {!observationsInDetails && (
+      <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
+    )}
     {reasons.length > 0 && (
-      <div className="space-y-1.5 mb-2">
+      <div className="my-2 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 space-y-1">
         {reasons.map((why, index) => (
-          <p key={`${index}-${why}`} className="text-sm text-white/85 leading-snug">
+          <p key={`${index}-${why}`} className={index === 0 ? "text-sm font-medium text-emerald-200 leading-snug" : "text-xs text-emerald-100/85 leading-snug"}>
             {explanation(why)}
           </p>
         ))}
@@ -71,6 +73,9 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
+          {observationsInDetails && (
+            <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
+          )}
           {isUnverifiedNotice && (
             <p className="text-xs text-white leading-snug">
               {t("Product details not fully verified.")}
