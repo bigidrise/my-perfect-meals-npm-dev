@@ -84,3 +84,12 @@ console.log("");
 console.log(CHECK_ONLY ? `  Verified (no file written): ${DEFAULT_REGISTRY_PATH}` : `  Output: ${OUT_PATH}`);
 console.log("  These strings require clinical review before any translation.");
 console.log("═══════════════════════════════════════════════════════════\n");
+
+if (CHECK_ONLY && added.length > 0) {
+  console.error(`FAIL: Clinical registry is incomplete — ${added.length} unregistered clinical candidate(s) found:`);
+  for (const item of added) {
+    console.error(`  - ${item.file}:${item.line} #${item.proposedKey} "${item.text.slice(0, 80)}${item.text.length > 80 ? "…" : ""}"`);
+  }
+  console.error("Run `npx tsx scripts/i18n-clinical-registry.ts` to reconcile additively, then review and commit.");
+  process.exit(1);
+}

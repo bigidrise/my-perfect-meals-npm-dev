@@ -38,10 +38,12 @@ function detectTypeFromName(name: string): ImageSourceType {
 /** Neutral branded placeholder shown when image generation or delivery failed. */
 function UnavailablePlaceholder({
   label,
+  unavailableText,
   height,
   className,
 }: {
   label: string;
+  unavailableText: string;
   height: string;
   className: string;
 }) {
@@ -60,7 +62,7 @@ function UnavailablePlaceholder({
         </div>
         <div className="text-center">
           <p className="text-orange-300 text-sm font-medium">{label}</p>
-          <p className="text-white/40 text-xs mt-0.5">Image unavailable</p>
+          <p className="text-white/40 text-xs mt-0.5">{unavailableText}</p>
         </div>
       </div>
     </div>
@@ -276,18 +278,21 @@ export function MealImageSlot({
     }
   };
 
+  const loadingImageLabel = t("imageStates.loading");
+  const unavailableImageLabel = t("imageStates.unavailable");
+
   // Shimmer while actively loading
   if (isLoading) {
     return (
       <div className={`mb-6 rounded-lg overflow-hidden ${className}`}>
-        <MealImageShimmer className={`w-full ${height}`} label="Loading image…" />
+        <MealImageShimmer className={`w-full ${height}`} label={loadingImageLabel} />
       </div>
     );
   }
 
   // No image URL — generation failed or not yet completed
   if (!renderedUrl) {
-    return <UnavailablePlaceholder label={label} height={height} className={className} />;
+    return <UnavailablePlaceholder label={label} unavailableText={unavailableImageLabel} height={height} className={className} />;
   }
 
   if (recoveryState === "restoring") {
@@ -296,14 +301,14 @@ export function MealImageSlot({
 
   // Delivery failed — image URL existed but could not be loaded
   if (failed) {
-    return <UnavailablePlaceholder label={label} height={height} className={className} />;
+    return <UnavailablePlaceholder label={label} unavailableText={unavailableImageLabel} height={height} className={className} />;
   }
 
   // Successful path: render the actual generated image
   return (
     <div className={`mb-6 rounded-lg overflow-hidden relative ${className}`}>
       {!revealed && (
-        <MealImageShimmer className={`absolute inset-0 w-full ${height}`} label="Loading image…" />
+        <MealImageShimmer className={`absolute inset-0 w-full ${height}`} label={loadingImageLabel} />
       )}
       <img
         ref={imageRef}

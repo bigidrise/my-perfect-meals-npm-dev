@@ -204,3 +204,35 @@ test("conflicting identities already inside an existing registry fail explicitly
     /identity collision/i
   );
 });
+
+test("completeness check detects unregistered clinical candidates without mutating existing registry", () => {
+  const existing = makeHistoricalRegistry([
+    {
+      file: "client/src/pages/Existing.tsx",
+      line: 10,
+      text: "Consult your doctor before changing medication.",
+      category: "medication",
+      proposedKey: "existing.consult_doctor",
+    },
+  ]);
+  const incomingFindings = [
+    {
+      relPath: "client/src/pages/NewClinicalSurface.tsx",
+      line: 44,
+      original: "Warning: severe peanut allergy risk detected.",
+      classification: "CLINICAL_SAFETY",
+      proposedKey: "newclinicalsurface.warning_severe_peanut_allergy",
+    },
+  ];
+  const reachMap = new Map([["client/src/pages/NewClinicalSurface.tsx", "ACTIVE"]]);
+  const result = reconcileClinicalRegistry({
+    existingRegistry: existing,
+    findings: incomingFindings,
+    reachMap,
+  });
+
+  // Completeness enforcement in i18n-clinical-registry.ts --check fails whenever added.length > 0.
+  assert.equal(result.added.length, 1);
+  assert.equal(result.added[0].proposedKey, "newclinicalsurface.warning_severe_peanut_allergy");
+  assert.equal(existing.allStrings.length, 1);
+});

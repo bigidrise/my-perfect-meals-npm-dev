@@ -1,16 +1,16 @@
 {
   "_meta": {
     "description": "Protected clinical/safety string registry. Strings here cannot be auto-migrated. Require qualified medical translator + clinical review.",
-    "generatedAt": "2026-12-17T23:23:41.770Z",
+    "generatedAt": "2026-12-17T23:44:57.848Z",
     "basedOn": "Additive reconciliation of protected historical clinical registry × Step 1A audit (CLINICAL_SAFETY class) × Step 1B reachability (ACTIVE/CONDITIONAL/HIDDEN_RESERVED surfaces)",
     "governanceRule": "Any change to these strings in any locale file requires a [clinical-translation] PR annotation and clinical reviewer sign-off."
   },
-  "totalClinicalStrings": 537,
-  "filesWithClinicalStrings": 105,
+  "totalClinicalStrings": 538,
+  "filesWithClinicalStrings": 106,
   "byCategory": {
     "allergy_safety": 53,
     "diabetes_glp1": 139,
-    "general_clinical": 248,
+    "general_clinical": 249,
     "medication": 51,
     "lab_biometric": 34,
     "pregnancy_pediatric": 12
@@ -3446,6 +3446,14 @@
         "text": "Only first name, last name, and language are editable here. Clinical and professional fields remain unchanged.",
         "category": "general_clinical",
         "proposedKey": "demophysicianworkspace.only_first_name_last"
+      }
+    ],
+    "client/src/components/dev-test/DevTestSandboxPanel.tsx": [
+      {
+        "line": 621,
+        "text": "Clinical access unlocked on this disposable test account. Reloading view...",
+        "category": "general_clinical",
+        "proposedKey": "devtestsandboxpanel.clinical_access_unlocked_on"
       }
     ]
   },
@@ -7208,6 +7216,13 @@
       "text": "Only first name, last name, and language are editable here. Clinical and professional fields remain unchanged.",
       "category": "general_clinical",
       "proposedKey": "demophysicianworkspace.only_first_name_last"
+    },
+    {
+      "file": "client/src/components/dev-test/DevTestSandboxPanel.tsx",
+      "line": 621,
+      "text": "Clinical access unlocked on this disposable test account. Reloading view...",
+      "category": "general_clinical",
+      "proposedKey": "devtestsandboxpanel.clinical_access_unlocked_on"
     }
   ]
 }

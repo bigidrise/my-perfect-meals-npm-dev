@@ -36,7 +36,15 @@ const campaign = {
 describe("Development-only future organization Rewardful policy", () => {
   const priorEnvironment = process.env.NODE_ENV;
   const priorCampaign = process.env.REWARDFUL_CAMPAIGN_ID;
-  beforeEach(() => { process.env.NODE_ENV = "development"; });
+  const priorPaidContinuation = process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED;
+  beforeEach(() => {
+    process.env.NODE_ENV = "development";
+    delete process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED;
+  });
+  afterEach(() => {
+    if (priorPaidContinuation === undefined) delete process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED;
+    else process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = priorPaidContinuation;
+  });
   afterAll(() => {
     process.env.NODE_ENV = priorEnvironment;
     if (priorCampaign === undefined) delete process.env.REWARDFUL_CAMPAIGN_ID;
@@ -73,10 +81,26 @@ describe("Development-only future organization Rewardful policy", () => {
     { status: "past_due" }, { status: "cancelled" }, { status: "pending_billing" },
     { stripeCustomerId: null }, { stripeSubscriptionId: null },
     { stripeSubscriptionId: "dev_subscription" }, { stripeLastEventCreatedAt: null },
+  ])("requires complete authoritative paid evidence in default paid-continuation mode: %j", changed => {
+    expect(hasRecordedOrganizationPaidActivation({ ...paidBusiness, ...changed })).toBe(false);
+  });
+  test("accepts verified paid activation in default paid-continuation mode without waiting 30 days", () => {
+    expect(hasRecordedOrganizationPaidActivation({
+      ...paidBusiness,
+      createdAt: new Date(),
+      commercialAccessEndsAt: new Date("2035-01-01"),
+    })).toBe(true);
+  });
+  test.each([
     { createdAt: null }, { createdAt: new Date() },
     { commercialAccessEndsAt: new Date("2035-01-01") },
-  ])("requires complete authoritative paid evidence: %j", changed => {
+  ])("enforces 30-day trialCompleted backstop when ORGANIZATION_PAID_CONTINUATION_ENABLED=false: %j", changed => {
+    process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = "false";
     expect(hasRecordedOrganizationPaidActivation({ ...paidBusiness, ...changed })).toBe(false);
+  });
+  test("accepts verified paid activation with completed 30-day trial when ORGANIZATION_PAID_CONTINUATION_ENABLED=false", () => {
+    process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = "false";
+    expect(hasRecordedOrganizationPaidActivation(paidBusiness)).toBe(true);
   });
   test("expired trial alone never enables setup", () => {
     expect(deriveOrganizationPartnerLifecycle({

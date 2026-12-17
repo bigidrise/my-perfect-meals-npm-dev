@@ -92,3 +92,24 @@ Changes concern builder navigation dates and meal-board persistence.
 The protected Diabetes Hub label remains bound to diabeticBuilder.backLabel.
 Only its source fingerprint is renewed. No clinical wording or resource
 approval is expanded.
+
+
+## December 17, 2026 — PR #504 renewed source ownership & commercial dispositions
+
+Founder-authorized release recovery review covering:
+
+1. **Renewed source fingerprints (existing retired dispositions only):**
+   - `client/src/pages/AcademyLandingPage.tsx`: `130db594...` → `0dc71889...` (commit `586628e99` added `AffiliateAcademyNextStepCard` and renamed "modules" to "lessons"; all 3 retired Coming Soon headings remain absent).
+   - `client/src/pages/academy/AcademyHome.tsx`: `a5f30006...` → `d89fb7d2...` (commits `a8f7511fb`, `586628e99` added affiliate card, auth/YouTube/return-to plumbing, and renamed "modules" to "lessons"; both retired headings remain absent).
+   - `client/src/pages/physician/DiabeticMenuBuilder.tsx`: unchanged (`8542cb9c...`).
+2. **Authorized localization ownership transfers (no new clinical wording approval):**
+   - `client/src/pages/MyPerfectPregnancyPage.tsx` (`Clinical Plan Required`) → `translation:pregnancyPage.clinicalRequired` (exact EN/ES verified, direct bound `t()` call at line 560).
+   - `client/src/pages/PartnerProgramsHub.tsx` and `client/src/pages/PublicPartnersHub.tsx` (`Healthcare & Clinical Partnerships`) → delegated ownership verified against `client/src/components/partnerships/PartnershipsLandingView.tsx` (`translation:partnershipsLanding.additional.healthcare`, hash-bound import + render + bound `t()` call).
+3. **Authorized commercial wording dispositions (pricing, billing logic, and entitlements unchanged):**
+   - `client/src/pages/BusinessDashboard.tsx` (`owns the client relationship...`) → exact verbatim wording retained in `translation:businessDashboard.organizationPolicies.organizationResponsibility` (EN/ES SHA-256 fingerprinted, bound `t()` call at line 1634).
+   - `client/src/components/business/OrganizationPaidContinuation.tsx` (`Covers this Organization's business tools...`) → controlled retirement of obsolete historical billing copy superseded by approved Organization subscription coverage wording.
+
+All 13 original clinical holds and 5 additional unresolved clinical obligations
+(see `docs/localization/clinical-review-packet-pr504.md`) remain unresolved and
+unapproved.
+

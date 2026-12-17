@@ -6,7 +6,7 @@
       "proposedKey": "academylandingpage.clinical_deep_dives",
       "text": "Clinical Deep Dives",
       "disposition": "retired",
-      "sourceSha256": "130db594af14c58ef48dff94a8195244408f8330800f95550b0e28f65d98dadd",
+      "sourceSha256": "0dc718897e0620ca71e0db4c5c5f11c3b4a0709d46caba9263e32928cb2cf3ff",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -15,7 +15,7 @@
       "proposedKey": "academylandingpage.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "130db594af14c58ef48dff94a8195244408f8330800f95550b0e28f65d98dadd",
+      "sourceSha256": "0dc718897e0620ca71e0db4c5c5f11c3b4a0709d46caba9263e32928cb2cf3ff",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -24,7 +24,7 @@
       "proposedKey": "academylandingpage.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "130db594af14c58ef48dff94a8195244408f8330800f95550b0e28f65d98dadd",
+      "sourceSha256": "0dc718897e0620ca71e0db4c5c5f11c3b4a0709d46caba9263e32928cb2cf3ff",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -33,7 +33,7 @@
       "proposedKey": "academyhome.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "a5f30006a479632e1db801b5255f228e5dc58257ee3522e34ce4367c0cd55e4b",
+      "sourceSha256": "d89fb7d20d57b88f16c1053fe615b0859934b678874478c6c338722316df9427",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -42,7 +42,7 @@
       "proposedKey": "academyhome.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "a5f30006a479632e1db801b5255f228e5dc58257ee3522e34ce4367c0cd55e4b",
+      "sourceSha256": "d89fb7d20d57b88f16c1053fe615b0859934b678874478c6c338722316df9427",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -65,7 +65,7 @@
       "proposedKey": "onboardingv3.not_a_medical_protocol",
       "text": "not a medical protocol",
       "disposition": "retired",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Founder-authorized retirement of obsolete pregnancy wording only; feature and current safeguards preserved.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md"
     },
@@ -75,7 +75,7 @@
       "proposedKey": "onboardingv3.not_a_medical_diagnosis",
       "text": "not a medical diagnosis",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -91,7 +91,7 @@
       "proposedKey": "onboardingv3.not_a_treatment_plan",
       "text": ", not a treatment plan, and",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -107,7 +107,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for",
       "text": "not a substitute for your doctor or endocrinologist's care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -123,7 +123,7 @@
       "proposedKey": "onboardingv3.not_a_medical_protocol",
       "text": "not a medical protocol",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -139,7 +139,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for_2",
       "text": "not a substitute for your doctor's care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -155,7 +155,7 @@
       "proposedKey": "onboardingv3.not_a_diagnosis",
       "text": "not a diagnosis",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -171,7 +171,7 @@
       "proposedKey": "onboardingv3.not_a_treatment_plan",
       "text": ", not a treatment plan, and",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -187,7 +187,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for_3",
       "text": "not a substitute for your oncology team's medical care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "7065871c7781f87ab7f6242b11da412e50d8d06d7e0a013a199ef2dfd6080483",
+      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -196,6 +196,79 @@
         "enSha256": "1bf78a9b76204db71e5fd4edb5cd9715ed001ecbc971f12a5dca06ea40c94e02",
         "esSha256": "463c92f0afc1cc88608358e3212c1e39ee803057af2bfd828d7295592ec828d5"
       }
+    },
+    {
+      "file": "client/src/pages/MyPerfectPregnancyPage.tsx",
+      "proposedKey": "myperfectpregnancypage.clinical_plan_required",
+      "text": "Clinical Plan Required",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "c88524c8560cc533a1513a60040ebefe875854c99f85f686ef5920a89583ea81",
+      "reason": "Founder-authorized localization ownership transfer: unchanged English label owned by translation:pregnancyPage.clinicalRequired with verified Spanish translation and bound t() call. Not new clinical wording approval.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "pregnancyPage.clinicalRequired"
+      }
+    },
+    {
+      "file": "client/src/pages/PartnerProgramsHub.tsx",
+      "proposedKey": "partnerprogramshub.healthcare_clinical_partnerships",
+      "text": "Healthcare & Clinical Partnerships",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "979b25e0e36e3e8d9c1742af969f9327ac0dc0a867ae6401de4f5900e46b2522",
+      "reason": "Founder-authorized delegated localization ownership transfer: PartnerProgramsHub imports and renders PartnershipsLandingView, which owns the exact English/Spanish heading via translation:partnershipsLanding.additional.healthcare. Not new clinical wording approval.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "delegatedOwner": {
+        "file": "client/src/components/partnerships/PartnershipsLandingView.tsx",
+        "component": "PartnershipsLandingView",
+        "sourceSha256": "b3160acbf5b9088d91d1407e39db7d8aee0ae9098acdaeda2f2832597c8f6b40"
+      },
+      "resource": {
+        "namespace": "translation",
+        "key": "partnershipsLanding.additional.healthcare"
+      }
+    },
+    {
+      "file": "client/src/pages/PublicPartnersHub.tsx",
+      "proposedKey": "publicpartnershub.healthcare_clinical_partnerships",
+      "text": "Healthcare & Clinical Partnerships",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "f667b54a54165beff07adf6eae250aa28b68db77e6ef6300c30ca2a4982e05d4",
+      "reason": "Founder-authorized delegated localization ownership transfer: PublicPartnersHub imports and renders PartnershipsLandingView, which owns the exact English/Spanish heading via translation:partnershipsLanding.additional.healthcare. Not new clinical wording approval.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "delegatedOwner": {
+        "file": "client/src/components/partnerships/PartnershipsLandingView.tsx",
+        "component": "PartnershipsLandingView",
+        "sourceSha256": "b3160acbf5b9088d91d1407e39db7d8aee0ae9098acdaeda2f2832597c8f6b40"
+      },
+      "resource": {
+        "namespace": "translation",
+        "key": "partnershipsLanding.additional.healthcare"
+      }
+    },
+    {
+      "file": "client/src/pages/BusinessDashboard.tsx",
+      "proposedKey": "businessdashboard.owns_the_client_relationship",
+      "text": "owns the client relationship — the intake, the care plan, the coaching conversations, and the clinical decisions. MPM is the tool your team uses; you remain the professional of record. The Client Ownership Policy above determines what happens to those relationships if a team member leaves.",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "4da117dd263f2ac798ed0cc3bf614039affcf7663d10aca7ce666ef8e14f1e2a",
+      "reason": "Founder-authorized commercial/legal wording localization ownership transfer: exact historical wording retained verbatim in translation:businessDashboard.organizationPolicies.organizationResponsibility with verified EN/ES fingerprints and bound t() call.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "businessDashboard.organizationPolicies.organizationResponsibility",
+        "enSha256": "c3603f509e7941437a5c6eb24f9f7071b92490bf04cf905a7aa1961c8fac4960",
+        "esSha256": "c38f4fb9e20395b7205ad9c56795441548a6adea1fbe1d95a09bcf59468422d1"
+      }
+    },
+    {
+      "file": "client/src/components/business/OrganizationPaidContinuation.tsx",
+      "proposedKey": "organizationpaidcontinuation.covers_this_organizations_business",
+      "text": "Covers this Organization's business tools. It is not a personal Clinical subscription or a professional Studio subscription, and does not extend anyone's individual trial.",
+      "disposition": "retired",
+      "sourceSha256": "98a75169e4327c9b5f3432f57c83dad7c08eda8410274e9377e054c34ff4c1d5",
+      "reason": "Founder-authorized controlled retirement of obsolete historical billing copy superseded by approved Organization subscription coverage copy (including eligible owner Clinical/Studio access without duplicate personal subscription). Commercial policy, pricing, and entitlements unchanged.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     }
   ]
 }

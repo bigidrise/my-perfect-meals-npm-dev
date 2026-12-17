@@ -1,10 +1,10 @@
 {
   "generatedAt": "2026-08-15T00:12:54.129Z",
-  "note": "Per-file hardcoded-string baseline for ALL ACTIVE client/src/components/ .tsx files (including zero-finding files). Generated from the uncapped audit reports. GATE_08b uses this to detect per-file regressions \u2014 any file whose count exceeds its baseline triggers a CI failure. New ACTIVE component files absent from this baseline also trigger a CI failure.",
-  "totalComponentFiles": 567,
-  "totalComponentFilesWithFindings": 298,
-  "totalComponentFindings": 2553,
-  "controlledEnrollment": "2026-11-19: 68 classified omissions enrolled at verified counts; all 479 existing file thresholds unchanged. See release-gate-corrections.md. 2026-11-25: Corrected stale component-count metadata from 547 to 548; three new ACTIVE components enrolled at verified zero findings. All 548 existing thresholds unchanged. 2026-11-28: Founder-approved enrollment of MealSafetyHeading.tsx at verified zero findings. All 551 existing thresholds unchanged. 2026-12-13: Release recovery enrollment of 15 ACTIVE components at verified zero findings. All 552 existing thresholds unchanged.",
+  "note": "Per-file hardcoded-string baseline for ALL ACTIVE client/src/components/ .tsx files (including zero-finding files). Generated from the uncapped audit reports. GATE_08b uses this to detect per-file regressions — any file whose count exceeds its baseline triggers a CI failure. New ACTIVE component files absent from this baseline also trigger a CI failure.",
+  "totalComponentFiles": 571,
+  "totalComponentFilesWithFindings": 299,
+  "totalComponentFindings": 2571,
+  "controlledEnrollment": "2026-11-19: 68 classified omissions enrolled at verified counts; all 479 existing file thresholds unchanged. See release-gate-corrections.md. 2026-11-25: Corrected stale component-count metadata from 547 to 548; three new ACTIVE components enrolled at verified zero findings. All 548 existing thresholds unchanged. 2026-11-28: Founder-approved enrollment of MealSafetyHeading.tsx at verified zero findings. All 551 existing thresholds unchanged. 2026-12-13: Release recovery enrollment of 15 ACTIVE components at verified zero findings. All 552 existing thresholds unchanged. 2026-12-17: PR #504 recovery enrollment of 3 verified zero-finding ACTIVE components (AffiliateAcademyNextStepCard.tsx, PartnershipsLandingView.tsx, MealImageShimmer.tsx) plus Development-only DevTestSandboxPanel.tsx (18, strictly isolated behind import.meta.env.MODE===development && VITE_SHOW_DEV_TOOLS===true). All existing thresholds unchanged.",
   "files": {
     "client/src/components/ClinicalSupportLabel.tsx": 0,
     "client/src/components/HydrationEverydayCreatorButton.tsx": 1,
@@ -572,6 +572,10 @@
     "client/src/components/shopping/ProductNutritionalBenefitDetails.tsx": 0,
     "client/src/components/shopping/ProductNutritionalBenefitLabels.tsx": 0,
     "client/src/components/shopping/ProductNutritionalObservations.tsx": 0,
-    "client/src/components/shopping/ProductVerificationWarnings.tsx": 0
+    "client/src/components/shopping/ProductVerificationWarnings.tsx": 0,
+    "client/src/components/academy/AffiliateAcademyNextStepCard.tsx": 0,
+    "client/src/components/partnerships/PartnershipsLandingView.tsx": 0,
+    "client/src/components/ui/MealImageShimmer.tsx": 0,
+    "client/src/components/dev-test/DevTestSandboxPanel.tsx": 18
   }
 }
