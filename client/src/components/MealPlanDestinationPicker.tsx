@@ -384,7 +384,9 @@ export function MealPlanDestinationPicker({
                       <div className="min-w-0 flex-1 text-left">
                          <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-white">
                            <span>{menuCopy.slots[option.value] ?? option.label}</span>
-                           {suggested && <span className="text-xs font-semibold text-violet-200">{t("Suggested slot")}</span>}
+                           {suggested && option.value !== "snacks" && (
+                             <span className="text-xs font-semibold text-violet-200">{t("Suggested slot")}</span>
+                           )}
                          </p>
                         {occupied && <p className="truncate text-xs text-white/40">{existing?.title || existing?.name}</p>}
                       </div>

@@ -106,7 +106,7 @@ describe("Add to Plan snack guidance", () => {
     const snack = screen.getByRole("button", { name: /Snack/ });
     expect(snack.className).toContain("border-violet-400");
     expect(screen.getByText("Snack is recommended. You can also choose any Meal 1–6 slot.")).toBeInTheDocument();
-    expect(screen.getAllByText("Suggested slot")).toHaveLength(1);
+    expect(screen.queryByText("Suggested slot")).not.toBeInTheDocument();
     fireEvent.click(snack);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith({
