@@ -1,3 +1,6 @@
+import type { TFunction } from "i18next";
+import { localizeBusinessApiError } from "@/lib/businessApiErrors";
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
 import type { OrganizationAccessEntry, OrganizationAccessStatus } from "@shared/serviceBilling";
@@ -7,10 +10,16 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { Button } from "@/components/ui/button";
 import { ConfirmationModal } from "@/components/ui/universal-modal";
 
-export function formatPaidThrough(value: string): string {
+export function formatPaidThrough(
+  value: string,
+  locale?: string,
+  t?: TFunction,
+): string {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "an unverified date";
-  return new Intl.DateTimeFormat(undefined, {
+  if (Number.isNaN(date.getTime())) {
+    return t ? t("workspaceAccess.unverifiedDate") : "an unverified date";
+  }
+  return new Intl.DateTimeFormat(locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -20,29 +29,60 @@ export function formatPaidThrough(value: string): string {
   }).format(date);
 }
 
-function organizationCopy(entry: OrganizationAccessEntry): string {
+function getWorkspaceErrorPayload(error: unknown): unknown {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "workspaceApiError" in error &&
+    error.workspaceApiError === true &&
+    "payload" in error
+  ) {
+    return error.payload;
+  }
+
+  return null;
+}
+
+function organizationCopy(
+  entry: OrganizationAccessEntry,
+  t: TFunction,
+  locale: string,
+): string {
   switch (entry.state) {
-    case "active": return "Active paid Organization access";
+    case "active":
+      return t("organizationAccess.activePaid");
     case "ending":
-      return entry.paidThrough
-        ? `Ending ${formatPaidThrough(entry.paidThrough)} · access remains available until then`
-        : "Billing date needs review";
-    case "expired": return "Paid Organization access has expired";
+      return entry.paidThrough &&
+        Number.isFinite(new Date(entry.paidThrough).getTime())
+        ? t("organizationAccess.ending", {
+            date: formatPaidThrough(entry.paidThrough, locale, t),
+          })
+        : t("organizationAccess.billingDateReview");
+    case "expired":
+      return t("organizationAccess.expired");
     case "managed_access":
       return entry.accessSource === "pilot"
-        ? "Temporary Organization access · no paid Organization renewal to cancel"
+        ? t("organizationAccess.managedPilot")
         : entry.accessSource === "arrangement"
-          ? "Organization access is provided by an arrangement · no self-service renewal to cancel"
-          : "Access is provided by the Organization · only its paying owner can end a verified subscription";
-    case "not_active": return "Not active";
-    default: return "Billing details need review · no renewal change is available until the paid-through date is verified";
+          ? t("organizationAccess.managedArrangement")
+          : t("organizationAccess.managedOrganization");
+    case "not_active":
+      return t("workspaceAccess.notActive");
+    default:
+      return t("organizationAccess.billingReview");
   }
 }
 
 export function OrganizationAccessCard({ userId }: { userId: string | undefined }) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage || i18n.language || "en")
+    .toLowerCase().startsWith("es") ? "es-US" : "en-US";
   const [status, setStatus] = useState<OrganizationAccessStatus | null>(null);
   const [error, setError] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{
+    context: "organizationRenewal" | "organizationCheckout" | "organizationAttachment";
+    payload: unknown;
+  } | null>(null);
   const [busyBusinessId, setBusyBusinessId] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState<OrganizationAccessEntry | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState<OrganizationAccessEntry | null>(null);
@@ -93,12 +133,14 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body?.error || "We couldn't confirm the Organization renewal change.");
+        throw { workspaceApiError: true, payload: body };
       }
       setStatus(await loadStatus());
     } catch (err) {
-      setActionError(err instanceof Error
-        ? err.message : "We couldn't confirm the Organization renewal change.");
+      setActionError({
+        context: "organizationRenewal",
+        payload: getWorkspaceErrorPayload(err),
+      });
       try { setStatus(await loadStatus()); } catch { setError(true); }
     } finally {
       setBusyBusinessId(null);
@@ -118,13 +160,18 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
         body: JSON.stringify({ businessId: entry.businessId, seats: 1 }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok || typeof body?.url !== "string") {
-        throw new Error(body?.error || "We couldn't start Organization reconnection.");
+      if (!response.ok) {
+        throw { workspaceApiError: true, payload: body };
+      }
+      if (typeof body?.url !== "string") {
+        throw new Error("Unverified checkout destination");
       }
       window.location.assign(body.url);
     } catch (err) {
-      setActionError(err instanceof Error
-        ? err.message : "We couldn't start Organization reconnection.");
+      setActionError({
+        context: "organizationCheckout",
+        payload: getWorkspaceErrorPayload(err),
+      });
       setBusyBusinessId(null);
     }
   }
@@ -146,13 +193,16 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body?.error || "We couldn't change the Organization connection.");
+        throw { workspaceApiError: true, payload: body };
       }
       await loadStatus();
       // Re-read the workspace chooser and all location selections from the server.
       window.location.reload();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "We couldn't change the Organization connection.");
+      setActionError({
+        context: "organizationAttachment",
+        payload: getWorkspaceErrorPayload(err),
+      });
       try { setStatus(await loadStatus()); } catch { setError(true); }
       setBusyBusinessId(null);
     }
@@ -164,14 +214,14 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
       <GlassCardContent className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <Building2 className="h-5 w-5 text-blue-400" aria-hidden="true" />
-          <h2 className="text-lg font-bold text-white">Organization Access</h2>
+          <h2 className="text-lg font-bold text-white">{t("organizationAccess.title")}</h2>
         </div>
         {error ? (
-          <p className="text-sm text-white/70" role="status">Unable to check Organization access right now. Please try again later.</p>
+          <p className="text-sm text-white/70" role="status">{t("organizationAccess.unavailable")}</p>
         ) : !status ? (
-          <p className="text-sm text-white/70" role="status">Checking Organization access…</p>
+          <p className="text-sm text-white/70" role="status">{t("organizationAccess.checking")}</p>
         ) : status.organizations.length === 0 ? (
-          <p className="text-sm text-white/70" role="status">No Organization workspace is attached to this account.</p>
+          <p className="text-sm text-white/70" role="status">{t("organizationAccess.empty")}</p>
         ) : (
           <ul className="space-y-2">
             {status.organizations.map((organization, index) => (
@@ -179,18 +229,20 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                 <p className="text-sm font-semibold text-white">{organization.name}</p>
                 <p className={`text-xs ${organization.canReconnectAddon ? "text-red-200" : "text-white/70"}`}>
                   {organization.canReconnectAddon
-                    ? `Owner workspace disconnected · ${organizationCopy(organization)} · billing and other members are unchanged`
-                    : organizationCopy(organization)}
+                    ? t("organizationAccess.disconnected", {
+                        status: organizationCopy(organization, t, locale),
+                      })
+                    : organizationCopy(organization, t, locale)}
                 </p>
                 {(organization.canDisconnectAddon || organization.canReconnectAddon) && (
-                  <p className="text-xs font-semibold text-white/80">Your workspace connection</p>
+                  <p className="text-xs font-semibold text-white/80">{t("organizationAccess.workspaceConnection")}</p>
                 )}
                 {organization.canDisconnectAddon && organization.addonBusinessId && (
                   <Button type="button" disabled={busyBusinessId !== null}
                     className="h-11 w-full border border-white/70 bg-black px-5 font-semibold text-white hover:bg-zinc-900 focus-visible:ring-white sm:w-auto"
                     onClick={() => setConfirmDisconnect(organization)}
                     data-testid="disconnect-organization-addon">
-                    Disconnect Organization
+                    {t("organizationAccess.disconnect")}
                   </Button>
                 )}
                 {organization.canReconnectAddon && organization.addonBusinessId && (
@@ -198,18 +250,18 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                     className="h-11 w-full border border-white/70 bg-black px-5 font-semibold text-white hover:bg-zinc-900 focus-visible:ring-white sm:w-auto"
                     onClick={() => void changeAttachment(organization, "reconnect")}
                     data-testid="reconnect-organization-addon">
-                    {busyBusinessId === organization.addonBusinessId ? "Checking…" : "Reconnect Organization"}
+                    {busyBusinessId === organization.addonBusinessId ? t("workspaceAccess.checking") : t("organizationAccess.reconnect")}
                   </Button>
                 )}
                 {(organization.canManageRenewal || organization.canReconnect) && (
-                  <p className="text-xs font-semibold text-white/80">Subscription and renewal</p>
+                  <p className="text-xs font-semibold text-white/80">{t("organizationAccess.subscriptionRenewal")}</p>
                 )}
                 {organization.canManageRenewal && organization.businessId &&
                   organization.state === "active" && organization.paidThrough && (
                   <Button type="button" variant="outline" disabled={busyBusinessId !== null}
                     onClick={() => setConfirmEnd(organization)}
                     data-testid="end-organization-access">
-                    End Organization
+                    {t("organizationAccess.end")}
                   </Button>
                 )}
                 {organization.canManageRenewal && organization.businessId &&
@@ -217,72 +269,79 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                   <Button type="button" variant="outline" disabled={busyBusinessId !== null}
                     onClick={() => void changeRenewal(organization, "keep")}
                     data-testid="keep-organization">
-                    {busyBusinessId === organization.businessId ? "Checking…" : "Keep Organization"}
+                    {busyBusinessId === organization.businessId ? t("workspaceAccess.checking") : t("organizationAccess.keep")}
                   </Button>
                 )}
                 {organization.canReconnect && organization.businessId && organization.state === "expired" && (
                   <Button type="button" variant="outline" disabled={busyBusinessId !== null}
                     onClick={() => void reconnect(organization)}
                     data-testid="reconnect-organization">
-                    {busyBusinessId === organization.businessId ? "Checking…" : "Restart Organization Subscription"}
+                    {busyBusinessId === organization.businessId ? t("workspaceAccess.checking") : t("organizationAccess.restartSubscription")}
                   </Button>
                 )}
               </li>
             ))}
           </ul>
         )}
-        {actionError && <p role="alert" className="text-sm text-red-300">{actionError}</p>}
-        <p className="text-xs text-white/55">Organization access is separate from your personal My Perfect Meals account.</p>
+        {actionError && (
+          <p role="alert" className="text-sm text-red-300">
+            {localizeBusinessApiError(actionError.payload, t, actionError.context)}
+          </p>
+        )}
+        <p className="text-xs text-white/80">{t("organizationAccess.personalSeparate")}</p>
       </GlassCardContent>
     </GlassCard>
     <ConfirmationModal
       open={confirmDisconnect !== null}
       onOpenChange={(open) => { if (!busyBusinessId && !open) setConfirmDisconnect(null); }}
       className="border border-white/25 bg-black/90 text-white shadow-2xl backdrop-blur-xl"
-      title="Disconnect Organization workspace?"
-      description={<span className="text-white/85">This hides your Organization workspace from your account. It does not end renewal or close the Organization for anyone else.</span>}
+      title={t("organizationAccess.disconnectTitle")}
+      description={<span className="text-white/85">{t("organizationAccess.disconnectDescription")}</span>}
       footer={
         <>
           <Button type="button" disabled={busyBusinessId !== null}
             className="h-11 w-full border border-green-500 bg-green-700 px-4 font-semibold text-white hover:bg-green-800 hover:text-white focus-visible:ring-green-400 sm:w-auto"
-            onClick={() => setConfirmDisconnect(null)}>Keep Connected</Button>
+            onClick={() => setConfirmDisconnect(null)}>{t("organizationAccess.keepConnected")}</Button>
           <Button type="button" disabled={busyBusinessId !== null}
             className="h-11 w-full border border-red-500 bg-red-700 px-4 font-semibold text-white hover:bg-red-800 hover:text-white focus-visible:ring-red-400 sm:w-auto"
             onClick={() => confirmDisconnect && void changeAttachment(confirmDisconnect, "disconnect")}
-            data-testid="confirm-disconnect-organization">Disconnect Organization</Button>
+            data-testid="confirm-disconnect-organization">{t("organizationAccess.disconnect")}</Button>
         </>
       }
     >
       <p className="text-sm text-white/80">
-        The same Business, Locations, members, clients, history, and billing remain unchanged.
-        Staff and clients retain their access. You remain the owner and can reconnect from More.
+        {t("organizationAccess.disconnectDetails")}
       </p>
     </ConfirmationModal>
     <ConfirmationModal
       open={confirmEnd !== null}
       onOpenChange={(open) => { if (!busyBusinessId && !open) setConfirmEnd(null); }}
-      title="End Organization renewal?"
-      description="This stops renewal for this Organization subscription, not your personal My Perfect Meals account."
+      title={t("organizationAccess.endTitle")}
+      description={t("organizationAccess.endDescription")}
       footer={
         <>
           <Button type="button" variant="outline" disabled={busyBusinessId !== null}
             onClick={() => setConfirmEnd(null)}>
-            Keep Organization
+            {t("organizationAccess.keep")}
           </Button>
           <Button type="button" disabled={busyBusinessId !== null || !confirmEnd}
             onClick={() => confirmEnd && void changeRenewal(confirmEnd, "end")}
             data-testid="confirm-end-organization">
-            {busyBusinessId ? "Checking…" : "Confirm End Organization"}
+            {busyBusinessId ? t("workspaceAccess.checking") : t("organizationAccess.confirmEnd")}
           </Button>
         </>
       }
     >
       <ul className="list-disc space-y-2 pl-5 text-sm text-white/80">
-        <li>Renewal stops at the end of the current paid Organization period.</li>
-        <li>Organization access remains available through {confirmEnd?.paidThrough
-          ? formatPaidThrough(confirmEnd.paidThrough) : "the verified paid-through date"}.</li>
-        <li>Your personal My Perfect Meals account and subscription stay independent.</li>
-        <li>The Organization and its data remain available for reconnection after expiration.</li>
+        <li>{t("organizationAccess.endRenewal")}</li>
+        <li>{confirmEnd?.paidThrough &&
+            Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
+            ? t("organizationAccess.endPaidThrough", {
+                date: formatPaidThrough(confirmEnd.paidThrough, locale, t),
+              })
+            : t("organizationAccess.billingDateReview")}</li>
+        <li>{t("organizationAccess.endPersonal")}</li>
+        <li>{t("organizationAccess.endHistory")}</li>
       </ul>
     </ConfirmationModal>
     </>

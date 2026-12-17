@@ -22,6 +22,14 @@ export function ingredientMeasurementUnit(value: string): string {
     diente: "clove", dientes: "cloves",
     entero: "whole", entera: "whole", enteros: "whole", enteras: "whole",
     pieza: "piece", piezas: "pieces",
+    vaina: "pod", vainas: "pods",
+    rama: "stick", ramas: "sticks",
+    hoja: "leaf", hojas: "leaves",
+    clavo: "clove", clavos: "cloves",
+    estrella: "star", estrellas: "stars",
+    pizca: "pinch", pizcas: "pinch", pinches: "pinch",
+    hebra: "thread", hebras: "threads",
+    tallo: "stalk", tallos: "stalks",
   };
   return Object.prototype.hasOwnProperty.call(aliases, unit) ? aliases[unit] : unit;
 }

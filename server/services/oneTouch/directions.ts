@@ -14,6 +14,7 @@ import type { HumanFoodContext } from "../../../shared/humanFoodContext";
 import { validateDietaryRestriction, type DietaryMode } from "../guardrails/validators/dietaryRestrictionValidator";
 import { scanGeneratedOutput, type UserProtocolEnvelope } from "../protocolEnvelope";
 import { hasConcreteDishIngredients } from "./selectedIngredientEvidence";
+import type { PromptFragment, ResolvedHubEntry } from "../hubCoupling";
 
 export interface DirectionGenerationAttempt {
   requestedCount: number;
@@ -37,6 +38,9 @@ export interface GenerateOneTouchDirectionsInput {
   /** Authoritative, request-scoped safety inputs. When supplied they are always enforced. */
   humanFoodContext?: HumanFoodContext;
   userProtocolEnvelope?: UserProtocolEnvelope;
+  /** Simultaneous active clinical hubs resolved server-side (injected into concept generation & checked). */
+  multiHubCouplings?: ResolvedHubEntry[];
+  multiHubPromptFragment?: PromptFragment | null;
   requiredCuisine?: string | null;
   targetCount?: 1 | 2 | 3;
 }
@@ -62,6 +66,8 @@ export async function generateOneTouchDirections(
     input.menuShape === "dish"
       ? 'CONCRETE PRIMARY INGREDIENTS: Every primaryIngredients entry must name a specific food in the output language, not an unspecified group such as "mixed vegetables", "verduras mixtas", "spices", "especias", or "fresh herbs". Choose the actual vegetables, herbs and spices before presenting the idea and list each advertised food separately. The finished recipe must preserve these exact food promises under all resolved protections. Naming ingredients is culinary identity, not proof of safety or nutrition.'
       : "",
+    input.multiHubPromptFragment?.systemPrompt ?? "",
+    input.multiHubPromptFragment?.userPromptAddition ?? "",
   ].filter(Boolean);
   const result = await generateCulinaryConcepts({
     occasion: input.occasion,
@@ -87,6 +93,9 @@ export async function generateOneTouchDirections(
         ...(input.humanFoodContext
           ? validateOneTouchDirectionSafety(direction, input.humanFoodContext, input.userProtocolEnvelope, input.requiredCuisine)
           : []),
+        ...(input.multiHubCouplings?.length
+          ? validateOneTouchDirectionMultiHub(direction, input.multiHubCouplings)
+          : []),
       ];
     },
     generate: input.generate ? (request) => input.generate!(request) : undefined,
@@ -100,6 +109,25 @@ export async function generateOneTouchDirections(
     metadataRepairCount: result.metadataRepairCount,
     rejectionCodes: result.rejectionCodes,
   };
+}
+
+export function validateOneTouchDirectionMultiHub(
+  direction: OneTouchDirection,
+  multiHubCouplings: ResolvedHubEntry[],
+): string[] {
+  const codes: string[] = [];
+  const text = `${direction.title} ${direction.description} ${direction.primaryIngredients.join(" ")}`.toLowerCase();
+  for (const { hubType, coupling } of multiHubCouplings) {
+    const blocked = coupling?.guardrails?.blockedIngredients ?? [];
+    for (const term of blocked) {
+      const normalized = String(term).toLowerCase().trim();
+      if (!normalized) continue;
+      if (text.includes(normalized)) {
+        codes.push(`multi_hub_blocked:${hubType}:${normalized}`);
+      }
+    }
+  }
+  return codes;
 }
 
 /** A DISH is a coherent preparation, not a bare ingredient or a composed plate. */

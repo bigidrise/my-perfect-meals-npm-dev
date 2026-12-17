@@ -1311,6 +1311,7 @@ export default function ShoppingListMasterView() {
         <IngredientIntelligenceSheet
           key={`shopping-analysis:${user?.id || "signed-out"}`}
           open={shoppingSheetOpen && scanOwner === (user?.id ?? null)}
+          observationsInDetails
           hideSaveAction={!!evidenceTarget}
           savedContext={evidenceTarget && shoppingSheetResult ? <SavedGroceryEvidenceUpdate
             key={`${user?.id}:${evidenceTarget.id}`}

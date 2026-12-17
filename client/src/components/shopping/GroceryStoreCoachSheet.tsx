@@ -164,6 +164,8 @@ interface ProductAdviceResult {
     shoppingSelection?: ShoppingCatalogDecision;
     shoppingDisplay?: "selectable" | "label_review" | "hidden";
     shoppingCaution?: string;
+    mandatorySafetyUnresolved?: boolean;
+    category?: string;
   }[];
   sourceFailures?: string[];
   catalogSearchAvailable?: boolean;
@@ -1387,6 +1389,7 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
                       open
                       result={productSearch.analysis}
                       hideCategoryAssessment
+                      observationsInDetails
                       saveSource="grocery-coach"
                       onClose={handleCompareAnother}
                       onAddProduct={(name, catalogProduct) => catalogProduct

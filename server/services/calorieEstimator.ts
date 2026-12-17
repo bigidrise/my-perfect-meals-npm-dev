@@ -11,7 +11,7 @@
 
 import { parseMeasurementNumber } from "../../shared/units";
 import {
-  approximateEggGrams, EGG_COUNT_UNITS, freshEggPart,
+  approximateEggGrams, approximateWholeIngredientGrams, EGG_COUNT_UNITS, freshEggPart,
   ingredientMeasurementName, ingredientMeasurementUnit, hasEggSize, isProteinPowder,
 } from "../../shared/ingredientMeasurements";
 
@@ -19,43 +19,105 @@ import {
 // estimateCaloriesFromIngredients
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Rough per-serving calorie estimate from ingredient list.
- *  Used ONLY as a plausibility gate — not as a nutrition calculator.
- *  Catches catastrophic AI-reported vs. ingredient-implied calorie mismatches.
- *  Accuracy is intentionally approximate; tolerances are loose enough to allow
- *  cooking-loss variance while catching order-of-magnitude failures. */
-export function estimateCaloriesFromIngredients(
-  ingredients: SanityIngredient[],
-  servings: number = 1
-): number {
-  if (!Number.isInteger(servings) || servings <= 0) return 0;
-  const s = servings;
+export interface PlausibilityContext {
+  instructions?: string[];
+  description?: string;
+}
 
-  // qty + unit → approximate grams
-  const toGrams = (qty: number, unit: string, name: string): number | null => {
+export interface NutritionPlausibilityResult {
+  plausible: boolean;
+  reportedPerServing: number;
+  estimatedPerServing: number;
+  baseFoodPerServing: number;
+  cookingMediumPerServing: number;
+  ratio: number;
+  direction: "ok" | "under-reported" | "over-reported";
+  hasCookingMediumOil: boolean;
+}
+
+export const NUTRITION_PLAUSIBILITY_LOW = 0.35;
+export const NUTRITION_PLAUSIBILITY_HIGH = 2.5;
+
+const DEEP_FRY_BATH_EXPLICIT_MIN_GRAMS = 100; // ~0.46 cup when ingredient explicitly states "for deep frying"
+const DEEP_FRY_BATH_INFERRED_MIN_GRAMS = 200; // ~0.92 cup when inferred from deep-fry instructions
+
+const COOKING_OIL_PATTERN = /\b(oil|vegetable oil|canola oil|peanut oil|sunflower oil|corn oil|avocado oil|olive oil|coconut oil|ghee|shortening|lard|aceite|manteca)\b/i;
+const FINISHING_OR_FLAVOR_OIL_PATTERN = /\b(extra[- ]?virgin|sesame oil|toasted sesame|chili oil|truffle oil|walnut oil|flaxseed oil|hemp oil|pumpkin seed oil|aceite de s[eé]samo|aceite de oliva virgen extra)\b/i;
+const DEEP_FRY_EXPLICIT_PATTERN = /\b(deep[- ]?fry(?:ing)?|deep[- ]?fried|for\s+frying|frying\s+oil|submerge\s+in\s+hot\s+oil|fre[ií]r\s+en\s+aceite\s+abundante|fre[ií]r\s+por\s+inmersi[oó]n|para\s+fre[ií]r)\b/i;
+const NON_BATH_USE_PATTERN = /\b(shallow[- ]?fry(?:ing)?|pan[- ]?fry(?:ing)?|saut[eé](?:ing)?|stir[- ]?fry(?:ing)?|sauce|dressing|vinaigrette|marinade|aioli|mayo|pesto|drizzle|finish(?:ing)?|toss(?:ed)?|whisk(?:ed)?|batter|dough|roast(?:ing)?|bake|baking|curry|tadka|tempering|saltear|salsa|aderezo|rociar)\b/i;
+
+function ingredientText(ingredient: SanityIngredient): string {
+  return [ingredient.name, ingredient.notes, ingredient.preparationNote]
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .join(" ");
+}
+
+function isExplicitFryingBathIngredient(ingredient: SanityIngredient, grams: number): boolean {
+  if (!Number.isFinite(grams) || grams < DEEP_FRY_BATH_EXPLICIT_MIN_GRAMS) return false;
+  const text = ingredientText(ingredient);
+  if (!COOKING_OIL_PATTERN.test(text)) return false;
+  if (NON_BATH_USE_PATTERN.test(text) || FINISHING_OR_FLAVOR_OIL_PATTERN.test(text)) return false;
+  return DEEP_FRY_EXPLICIT_PATTERN.test(text);
+}
+
+/**
+ * Identifies an individual oil ingredient used as an immersion deep-frying
+ * cooking medium rather than oil incorporated into sauces, batters, sautéing,
+ * shallow-frying, or drizzled onto finished food.
+ */
+export function isDeepFryingBathOil(
+  ingredient: SanityIngredient,
+  grams: number,
+  context?: PlausibilityContext,
+): boolean {
+  if (isExplicitFryingBathIngredient(ingredient, grams)) return true;
+  if (!Number.isFinite(grams) || grams < DEEP_FRY_BATH_INFERRED_MIN_GRAMS) return false;
+  const ingText = ingredientText(ingredient);
+  if (!COOKING_OIL_PATTERN.test(ingText)) return false;
+  if (NON_BATH_USE_PATTERN.test(ingText) || FINISHING_OR_FLAVOR_OIL_PATTERN.test(ingText)) return false;
+
+  const instructionText = Array.isArray(context?.instructions)
+    ? context!.instructions.join(" ")
+    : "";
+  const combinedContext = `${instructionText} ${context?.description || ""}`;
+  if (!DEEP_FRY_EXPLICIT_PATTERN.test(combinedContext)) return false;
+
+  if (/\b(shallow[- ]?fry|pan[- ]?fry)\b/i.test(instructionText) && !/\bdeep[- ]?fry/i.test(instructionText)) {
+    return false;
+  }
+
+  return true;
+}
+
+function estimateIngredientKcal(ing: SanityIngredient): { grams: number; kcal: number } | null {
+  if (!ing || typeof ing.name !== "string" || !ing.name.trim()) return null;
+  if (typeof ing.unit !== "string" || !ing.unit.trim()) return null;
+  const qty = resolveIngredientQuantity(ing);
+  if (qty === null) return null;
+
+  const toGrams = (q: number, unit: string, name: string): number | null => {
     const u = unit.toLowerCase().trim();
     const n = ingredientMeasurementName(name);
     if (u === 'cup' || u === 'cups') {
-      if (n.includes('flour') && !n.includes('almond')) return qty * 125;
-      if (n.includes('almond flour') || n.includes('almond meal')) return qty * 96;
-      if (n.includes('sugar') || n.includes('sweetener')) return qty * 200;
-      if (n.includes('oil') || n.includes('butter') || n.includes('ghee') || n.includes('shortening')) return qty * 218;
-      if (n.includes('cream') || n.includes('milk') || n.includes('water') || n.includes('juice')) return qty * 240;
-      return qty * 150; // default solid
+      if (n.includes('flour') && !n.includes('almond')) return q * 125;
+      if (n.includes('almond flour') || n.includes('almond meal')) return q * 96;
+      if (n.includes('sugar') || n.includes('sweetener')) return q * 200;
+      if (n.includes('oil') || n.includes('butter') || n.includes('ghee') || n.includes('shortening')) return q * 218;
+      if (n.includes('cream') || n.includes('milk') || n.includes('water') || n.includes('juice')) return q * 240;
+      return q * 150;
     }
-    if (u === 'tbsp' || u === 'tablespoon' || u === 'tablespoons') return qty * 14;
-    if (u === 'tsp' || u === 'teaspoon' || u === 'teaspoons') return qty * 5;
-    if (u === 'oz' || u === 'ounce' || u === 'ounces') return qty * 28;
-    if (u === 'lb' || u === 'pound' || u === 'pounds') return qty * 454;
-    if (u === 'g' || u === 'gram' || u === 'grams') return qty;
-    if (u === 'kg') return qty * 1000;
-    if (u === 'ml' || u === 'milliliter' || u === 'milliliters') return qty;
-    if (u === 'l') return qty * 1000;
-    if (u === 'fl oz') return qty * 29.5735295625;
-    return null; // No defensible conversion available.
+    if (u === 'tbsp' || u === 'tablespoon' || u === 'tablespoons') return q * 14;
+    if (u === 'tsp' || u === 'teaspoon' || u === 'teaspoons') return q * 5;
+    if (u === 'oz' || u === 'ounce' || u === 'ounces') return q * 28;
+    if (u === 'lb' || u === 'pound' || u === 'pounds') return q * 454;
+    if (u === 'g' || u === 'gram' || u === 'grams') return q;
+    if (u === 'kg') return q * 1000;
+    if (u === 'ml' || u === 'milliliter' || u === 'milliliters') return q;
+    if (u === 'l') return q * 1000;
+    if (u === 'fl oz') return q * 29.5735295625;
+    return null;
   };
 
-  // kcal per 100g by ingredient category
   const kcalPer100g = (name: string): number => {
     const n = name.toLowerCase();
     if (/\b(oil|coconut oil|vegetable oil|olive oil|avocado oil|canola)\b/.test(n)) return 884;
@@ -88,22 +150,159 @@ export function estimateCaloriesFromIngredients(
     if (/\b(bean|lentil|chickpea|legume)\b/.test(n)) return 110;
     if (/\b(tofu|tempeh)\b/.test(n)) return 120;
     if (/\b(vegetable|broccoli|spinach|kale|carrot|onion|pepper|tomato|zucchini|mushroom|cucumber|lettuce|celery|cauliflower|asparagus)\b/.test(n)) return 25;
-    return 80; // default: moderate density
+    return 80;
   };
 
+  const grams = approximateEggGrams(ing.name, String(qty), ing.unit || '') ??
+    approximateWholeIngredientGrams(ing.name, qty, ing.unit) ??
+    toGrams(qty, ingredientMeasurementUnit(ing.unit || ''), ing.name);
+  if (grams === null || !Number.isFinite(grams) || grams <= 0) return null;
+  return { grams, kcal: (grams / 100) * kcalPer100g(ing.name) };
+}
+
+/** Rough per-serving calorie estimate from ingredient list.
+ *  Used ONLY as a plausibility gate — not as a nutrition calculator.
+ *  Catches catastrophic AI-reported vs. ingredient-implied calorie mismatches.
+ *  Accuracy is intentionally approximate; tolerances are loose enough to allow
+ *  cooking-loss variance while catching order-of-magnitude failures. */
+export function estimateCaloriesFromIngredients(
+  ingredients: SanityIngredient[],
+  servings: number = 1
+): number {
+  if (!Number.isInteger(servings) || servings <= 0) return 0;
   let totalKcal = 0;
   for (const ing of ingredients) {
-    if (!ing || typeof ing.name !== "string" || !ing.name.trim()) return 0;
-    if (typeof ing.unit !== "string" || !ing.unit.trim()) return 0;
-    const qty = resolveIngredientQuantity(ing);
-    if (qty === null) return 0;
-    const grams = approximateEggGrams(ing.name, String(qty), ing.unit || '') ??
-      toGrams(qty, ingredientMeasurementUnit(ing.unit || ''), ing.name);
-    if (grams === null || !Number.isFinite(grams) || grams <= 0) return 0;
-    totalKcal += (grams / 100) * kcalPer100g(ing.name);
+    const est = estimateIngredientKcal(ing);
+    if (!est) return 0;
+    totalKcal += est.kcal;
+  }
+  return Number.isFinite(totalKcal) ? totalKcal / servings : 0;
+}
+
+/**
+ * Evaluates reported per-serving calories against ingredient-implied energy.
+ *
+ * For standard cooking (sautéing, shallow-frying, sauces, dressings, finishing
+ * oil, baking, grilling), 100% of every ingredient is counted in the denominator
+ * with the exact [0.35, 2.5] plausibility ratio bounds.
+ *
+ * When a recipe explicitly includes an immersion deep-frying oil bath (≥100g),
+ * consumed energy physically lies between the non-bath edible ingredients
+ * (plus retained frying oil — never excluding frying oil or assuming an
+ * unsupported absorption percentage) and the total pot energy. The exact same
+ * [0.35, 2.5] plausibility bounds are applied to that physical interval.
+ */
+export function evaluateNutritionPlausibility(
+  ingredients: SanityIngredient[],
+  reportedPerServing: number,
+  servings: number = 1,
+  context?: PlausibilityContext,
+): NutritionPlausibilityResult {
+  if (!Number.isInteger(servings) || servings <= 0 || ingredients.length === 0) {
+    return {
+      plausible: true,
+      reportedPerServing,
+      estimatedPerServing: 0,
+      baseFoodPerServing: 0,
+      cookingMediumPerServing: 0,
+      ratio: 1,
+      direction: "ok",
+      hasCookingMediumOil: false,
+    };
   }
 
-  return Number.isFinite(totalKcal) ? totalKcal / s : 0; // per-serving estimate
+  const estimatedRows: Array<{ ing: SanityIngredient; grams: number; kcal: number }> = [];
+  for (const ing of ingredients) {
+    const est = estimateIngredientKcal(ing);
+    if (!est) {
+      return {
+        plausible: true,
+        reportedPerServing,
+        estimatedPerServing: 0,
+        baseFoodPerServing: 0,
+        cookingMediumPerServing: 0,
+        ratio: 1,
+        direction: "ok",
+        hasCookingMediumOil: false,
+      };
+    }
+    estimatedRows.push({ ing, grams: est.grams, kcal: est.kcal });
+  }
+
+  // Classify frying-medium oil strictly per individual ingredient so other oils
+  // in the same recipe (e.g. curry/sauce/finishing oil) stay 100% in baseFood.
+  const explicitBathIndices = new Set<number>();
+  estimatedRows.forEach((row, idx) => {
+    if (isExplicitFryingBathIngredient(row.ing, row.grams)) {
+      explicitBathIndices.add(idx);
+    }
+  });
+  let inferredBathIndex = -1;
+  if (explicitBathIndices.size === 0) {
+    let largestGrams = 0;
+    estimatedRows.forEach((row, idx) => {
+      if (isDeepFryingBathOil(row.ing, row.grams, context) && row.grams > largestGrams) {
+        largestGrams = row.grams;
+        inferredBathIndex = idx;
+      }
+    });
+  }
+
+  let baseFoodTotal = 0;
+  let cookingMediumTotal = 0;
+  estimatedRows.forEach((row, idx) => {
+    const isBath = explicitBathIndices.has(idx) || idx === inferredBathIndex;
+    if (isBath) {
+      cookingMediumTotal += row.kcal;
+    } else {
+      baseFoodTotal += row.kcal;
+    }
+  });
+
+  const baseFoodPerServing = baseFoodTotal / servings;
+  const cookingMediumPerServing = cookingMediumTotal / servings;
+  const totalPerServing = baseFoodPerServing + cookingMediumPerServing;
+  const hasCookingMediumOil = cookingMediumPerServing > 0;
+
+  if (!hasCookingMediumOil) {
+    const ratio = totalPerServing > 0 ? reportedPerServing / totalPerServing : 1;
+    const plausible = ratio >= NUTRITION_PLAUSIBILITY_LOW && ratio <= NUTRITION_PLAUSIBILITY_HIGH;
+    const direction = plausible ? "ok" : (ratio < NUTRITION_PLAUSIBILITY_LOW ? "under-reported" : "over-reported");
+    return {
+      plausible,
+      reportedPerServing,
+      estimatedPerServing: totalPerServing,
+      baseFoodPerServing,
+      cookingMediumPerServing: 0,
+      ratio,
+      direction,
+      hasCookingMediumOil: false,
+    };
+  }
+
+  // Deep-frying cooking medium present:
+  // Consumed calories must neither catastrophically under-report the edible
+  // food (ratio against baseFoodPerServing < 0.35) nor exceed total pot energy
+  // (baseFood + bath oil). Because deep-frying retains oil, when baseFood > 0
+  // reported calories below 0.35 * baseFood fail; reported calories above
+  // totalPerServing also fail.
+  const lowerRatio = baseFoodPerServing > 0 ? reportedPerServing / baseFoodPerServing : 1;
+  const upperRatio = totalPerServing > 0 ? reportedPerServing / totalPerServing : 1;
+  const underReported = baseFoodPerServing > 0 && lowerRatio < NUTRITION_PLAUSIBILITY_LOW;
+  const overReported = totalPerServing > 0 && upperRatio > 1.0 && lowerRatio > NUTRITION_PLAUSIBILITY_HIGH;
+  const plausible = !underReported && !overReported;
+  const direction = underReported ? "under-reported" : overReported ? "over-reported" : "ok";
+
+  return {
+    plausible,
+    reportedPerServing,
+    estimatedPerServing: totalPerServing,
+    baseFoodPerServing,
+    cookingMediumPerServing,
+    ratio: underReported ? lowerRatio : upperRatio,
+    direction,
+    hasCookingMediumOil: true,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -115,6 +314,8 @@ export interface SanityIngredient {
   quantity?: string | number;
   amount?: string | number;
   unit: string;
+  notes?: string;
+  preparationNote?: string;
 }
 
 export interface SanityOption {
@@ -175,16 +376,12 @@ export function validateGeneratedIngredientMeasurements(input: unknown): boolean
       return hasEggSize(row.name, unit);
     }
 
-    if (unit === "clove" || unit === "cloves") {
-      return /\b(garlic|ajo)\b/.test(name);
+    if (approximateWholeIngredientGrams(row.name, quantity, unit) !== null) {
+      return true;
     }
 
     if (unit === "sprig" || unit === "sprigs") {
       return /\b(rosemary|thyme|oregano|sage|parsley|cilantro|dill|mint|basil|tarragon|marjoram|romero|tomillo|perejil|albahaca)\b/.test(name);
-    }
-
-    if (unit === "whole") {
-      return /\b(bell peppers?|pimientos?)\b/.test(name);
     }
 
     return false;
@@ -219,7 +416,8 @@ export function checkIngredientSanity(
 
   // Dish-class detection — calibrates thresholds to realistic culinary ratios
   const desc = (description || '').toLowerCase();
-  const isBaked = /\b(cake|cookie|cookies|bread|loaf|muffin|muffins|brownie|brownies|pastry|cupcake|cupcakes|scone|scones|biscuit|biscuits|pancake|pancakes|waffle|waffles|tart|pie|danish|croissant)\b/.test(desc);
+  const isDeepFried = /\b(deep[- ]fried|bhature|tempura|fritters?|pakoras?|samosas?|churros?|donuts?|doughnuts?)\b/.test(desc);
+  const isBaked = !isDeepFried && /\b(cake|cookie|cookies|bread|loaf|muffin|muffins|brownie|brownies|pastry|cupcake|cupcakes|scone|scones|biscuit|biscuits|pancake|pancakes|waffle|waffles|tart|pie|danish|croissant)\b/.test(desc);
   const isConfection = /\b(truffle|fudge|candy|caramel|toffee|praline|nougat)\b/.test(desc);
   const isBakedOrConfection = isBaked || isConfection;
 
@@ -235,7 +433,14 @@ export function checkIngredientSanity(
       ]);
       const countedEgg = freshEggPart(ing.name || "") !== null &&
         EGG_COUNT_UNITS.has(unit);
-      if (!measuredUnits.has(unit) && !countedEgg) return false;
+      const countQuantity = resolveIngredientQuantity(ing);
+      if (countQuantity === null) return false;
+      const wholeGrams = approximateWholeIngredientGrams(
+        ing.name, countQuantity, unit
+      );
+      if (!measuredUnits.has(unit) && !countedEgg && wholeGrams === null) return false;
+      if (unit === "whole" && !countedEgg && wholeGrams === null) return false;
+      if (wholeGrams !== null && wholeGrams > 2000 * s) return false;
       // Reject missing, malformed, nonfinite and nonpositive quantities
       // before applying existing culinary sanity thresholds.
       const qty = resolveIngredientQuantity(ing);
@@ -254,10 +459,14 @@ export function checkIngredientSanity(
         }
       }
 
-      // Added fats in cups — baked: ≤0.5 cup total (≤0.25/serving); standard: ≤1 cup total
+      // Added fats in cups — baked: ≤0.5 cup total (≤0.25/serving); deep-fried: ≤2 cups; standard: ≤1 cup total
       const isFat = /\b(oil|butter|coconut oil|ghee|shortening|lard|margarine)\b/.test(name);
       if (isFat && isCup) {
-        const fatLimit = isBakedOrConfection ? Math.max(0.5, 0.25 * s) : Math.max(1.0, 0.5 * s);
+        const fatLimit = isDeepFried
+          ? Math.max(2.0, 0.5 * s)
+          : isBakedOrConfection
+            ? Math.max(0.5, 0.25 * s)
+            : Math.max(1.0, 0.5 * s);
         if (qty > fatLimit) {
           return false;
         }

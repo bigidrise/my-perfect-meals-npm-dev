@@ -110,8 +110,8 @@ export function presentProductNutritionalBenefits(
   return result;
 }
 
-export function formatProductBenefitNumber(value: number, locale = "en"): string {
-  return formatProductNutrientDisplay(value, locale);
+export function formatProductBenefitNumber(value: number, locale = "en", unit?: string): string {
+  return formatProductNutrientDisplay(value, locale, unit);
 }
 
 export function productBenefitBasisLabel(basis: "per_100g" | "per_100ml"): string {

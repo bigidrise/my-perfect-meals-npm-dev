@@ -2909,6 +2909,7 @@ function AccountMyBiometrics() {
       <IngredientIntelligenceSheet
         open={ingredientSheetOpen}
         result={ingredientResult}
+        observationsInDetails
         onClose={() => setIngredientSheetOpen(false)}
         onRescan={() => {
           setIngredientSheetOpen(false);

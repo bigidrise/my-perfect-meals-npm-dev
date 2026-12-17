@@ -92,6 +92,7 @@ export default function MealIngredientBrands({ ingredient, servings, selectedLab
           key={ingredient.item}
           open embedded result={analysis}
           hideCategoryAssessment
+          observationsInDetails
           saveSource="grocery-coach"
           onClose={() => setExpanded(false)}
           onAddProduct={recipeShoppingQuantity(ingredient.quantity) === null ? undefined : (name, catalogProduct) => catalogProduct

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { Capacitor } from "@capacitor/core";
@@ -29,54 +30,54 @@ const MOBILE_SAFARI_DIALOG_GEOMETRY =
 const steps = [
   {
     icon: Building2,
-    title: "Complete Your Organization",
-    description: "This is your clinic or business's permanent My Perfect Meals home. Confirm organization-owned details, including its name, business contact, and business email.",
-    action: "Open Organization Dashboard",
+    title: "steps.completeOrganization.title",
+    description: "steps.completeOrganization.description",
+    action: "steps.completeOrganization.action",
     route: "/business-dashboard",
     needsOrganization: true,
   },
   {
     icon: MapPin,
-    title: "Add Locations",
-    description: "Add clinics, offices, or other locations when needed. Each location stays inside the organization you selected.",
-    action: "Manage Locations",
+    title: "steps.addLocations.title",
+    description: "steps.addLocations.description",
+    action: "steps.addLocations.action",
     route: "/business-dashboard",
     needsOrganization: true,
   },
   {
     icon: Users,
-    title: "Add or Manage People",
-    description: "Internal staff work for the organization. External delegated contractors can administer it without owning it. Clients and customers remain separate.",
-    action: "Manage Team & Clients",
+    title: "steps.managePeople.title",
+    description: "steps.managePeople.description",
+    action: "steps.managePeople.action",
     route: "/business-dashboard",
     needsOrganization: true,
   },
   {
     icon: BookOpen,
-    title: "Learn My Perfect Meals",
-    description: "Academy teaches each person how to use the platform. Training belongs to the person and is not repeated for every organization they manage. It does not activate Partner & Revenue.",
-    action: "Launch Academy",
+    title: "steps.academy.title",
+    description: "steps.academy.description",
+    action: "steps.academy.action",
     route: "/business-center/academy",
     needsOrganization: false,
   },
   {
     icon: Rocket,
-    title: "Use Your 30-Day Business Pilot",
-    description: "Use the organization's existing pilot to complete setup and learn the business tools. Opening this guide never starts, restarts, or extends the pilot.",
+    title: "steps.pilot.title",
+    description: "steps.pilot.description",
   },
   {
     icon: DollarSign,
-    title: "Set Up Partner & Revenue",
-    description: "Partner & Revenue belongs to the organization. When eligible, attach its exact existing Rewardful affiliate ID or create a setup using the organization's own business contact information.",
-    action: "Open Partner & Revenue",
+    title: "steps.partnerRevenue.title",
+    description: "steps.partnerRevenue.description",
+    action: "steps.partnerRevenue.action",
     route: "/business-center/affiliate/dashboard",
     needsOrganization: true,
   },
   {
     icon: UserRoundCheck,
-    title: "Invite and Work With People",
-    description: "A referral introduces someone to My Perfect Meals. A Studio relationship is separate and must be created intentionally; referrals do not automatically become Studio clients.",
-    action: "Open ProCare Studio",
+    title: "steps.invitePeople.title",
+    description: "steps.invitePeople.description",
+    action: "steps.invitePeople.action",
     route: "/care-team",
     needsOrganization: false,
   },
@@ -90,6 +91,9 @@ export function OrganizationQuickStartModal({
   onClose,
 }: OrganizationQuickStartModalProps) {
   const [, navigate] = useLocation();
+  const { t } = useTranslation();
+  const tr = (key: string, options?: Record<string, unknown>) =>
+    t(`organizationQuickStart.${key}`, options);
   const [disableFutureAutoOpen, setDisableFutureAutoOpen] = useState(false);
   const isNative = Capacitor.isNativePlatform();
 
@@ -112,8 +116,8 @@ export function OrganizationQuickStartModal({
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose(disableFutureAutoOpen);
       }}
-      title="Organization Quick Start"
-      description="Seven practical steps for setting up and using an organization."
+      title={tr("title")}
+      description={tr("description")}
       className={`border-blue-400/20 bg-zinc-950 text-white lg:max-w-xl ${
         isNative ? "" : MOBILE_SAFARI_DIALOG_GEOMETRY
       }`}
@@ -124,14 +128,14 @@ export function OrganizationQuickStartModal({
             onClick={() => setDisableFutureAutoOpen((current) => !current)}
             data-testid="organization-quick-start-disable-auto"
           >
-            Don't open automatically again
+            {tr("disableAutoOpen")}
           </PillButton>
           <Button
             type="button"
             onClick={() => onClose(disableFutureAutoOpen)}
             className="rounded-xl bg-blue-600 font-semibold text-white hover:bg-blue-500"
           >
-            Close Guide
+            {tr("closeGuide")}
           </Button>
         </div>
       }
@@ -157,22 +161,22 @@ export function OrganizationQuickStartModal({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wide text-blue-300">
-                    Step {index + 1}{isContinuation ? " · Continue here" : ""}
+                    {tr("step", { number: index + 1 })}{isContinuation ? ` · ${tr("continueHere")}` : ""}
                   </p>
-                  <h3 className="mt-0.5 text-sm font-bold text-white">{step.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-white/65">{step.description}</p>
+                  <h3 className="mt-0.5 text-sm font-bold text-white">{tr(step.title)}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-white/65">{tr(step.description)}</p>
                   {canNavigate && "route" in step && "action" in step && (
                     <button
                       type="button"
                       onClick={() => goTo(step.route, index)}
                       className="mt-3 text-xs font-semibold text-blue-300 underline-offset-4 hover:text-blue-200 hover:underline"
                     >
-                      {step.action}
+                      {tr(step.action)}
                     </button>
                   )}
                   {"route" in step && !canNavigate && (
                     <p className="mt-3 text-xs text-amber-200">
-                      Open the organization you want to manage before using this step.
+                      {tr("organizationRequired")}
                     </p>
                   )}
                 </div>

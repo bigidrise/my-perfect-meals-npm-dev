@@ -6,6 +6,13 @@ import { validateHumanFoodCandidate } from "./humanFoodContext/finalValidation";
 import { createHumanFoodRequestExecutionState } from "./humanFoodContext/requestExecutionState";
 import { validateMealForDiet } from "./guardrails";
 import { loadUserProtocolEnvelope, scanGeneratedOutput } from "./protocolEnvelope";
+import {
+  ProtocolConflictError,
+  resolveMultiHubCoupling,
+  validateMealForActiveHubs,
+  type ResolvedMultiHubCoupling,
+} from "./hubCoupling";
+import type { UnifiedMeal } from "./unifiedMealPipeline";
 
 export class WeeklyMealGenerationError extends Error {
   readonly code: string;
@@ -28,7 +35,12 @@ async function loadWeeklyProtocolEnvelope(userId: string) {
   return envelope;
 }
 
-function assertWeeklyMealProtocolSafe(meal: any, envelope: Awaited<ReturnType<typeof loadWeeklyProtocolEnvelope>>, dateISO: string) {
+function assertWeeklyMealProtocolSafe(
+  meal: any,
+  envelope: Awaited<ReturnType<typeof loadWeeklyProtocolEnvelope>>,
+  dateISO: string,
+  multiHub?: ResolvedMultiHubCoupling | null,
+) {
   const ingredients = meal?.ingredients;
   const ingredientNames = Array.isArray(ingredients)
     ? ingredients.map((ingredient: any) =>
@@ -75,6 +87,62 @@ function assertWeeklyMealProtocolSafe(meal: any, envelope: Awaited<ReturnType<ty
       "PROTOCOL_MEAL_REJECTED",
       `Meal for ${dateISO} failed protocol validation: ${result.message || "protocol conflict detected"}.`,
     );
+  }
+
+  // Per-meal simultaneous multi-hub validation: daily averages must never
+  // conceal a violation of an individual meal's mandatory clinical limits.
+  if (multiHub && multiHub.couplings.length > 0) {
+    const normalizedForHub = {
+      id: String(meal?.id ?? "weekly-meal"),
+      name: String(meal?.name ?? ""),
+      description: String(meal?.description ?? ""),
+      ingredients: Array.isArray(ingredients)
+        ? ingredients.map((ing: any) =>
+            typeof ing === "string"
+              ? { name: ing, quantity: "", unit: "" }
+              : { name: String(ing?.name ?? ing?.item ?? ""), quantity: String(ing?.quantity ?? ing?.amount ?? ""), unit: String(ing?.unit ?? "") },
+          )
+        : [],
+      instructions: Array.isArray(meal?.steps ?? meal?.instructions) ? (meal.steps ?? meal.instructions) : [],
+      calories: Number(meal?.calories ?? meal?.nutrition?.calories ?? Number.NaN),
+      protein: Number(meal?.protein ?? meal?.nutrition?.protein ?? meal?.nutrition?.protein_g ?? Number.NaN),
+      carbs: Number(meal?.carbs ?? meal?.nutrition?.carbs ?? meal?.nutrition?.carbs_g ?? Number.NaN),
+      fat: Number(meal?.fat ?? meal?.nutrition?.fat ?? meal?.nutrition?.fat_g ?? Number.NaN),
+      servings: 1,
+    } as unknown as UnifiedMeal;
+
+    const hubValidation = validateMealForActiveHubs(normalizedForHub, multiHub.couplings);
+    if (!hubValidation.isValid) {
+      throw new WeeklyMealGenerationError(
+        "MULTI_HUB_MEAL_REJECTED",
+        `Meal for ${dateISO} failed active clinical hub validation: ${hubValidation.violations.map((v) => `[${v.hubType}] ${v.message}`).join("; ")}.`,
+      );
+    }
+  }
+}
+
+async function resolveWeeklyMultiHub(
+  userId: string,
+  envelope: Awaited<ReturnType<typeof loadWeeklyProtocolEnvelope>>,
+): Promise<ResolvedMultiHubCoupling | null> {
+  try {
+    return await resolveMultiHubCoupling({
+      userId,
+      mealType: "lunch",
+      envelope,
+    });
+  } catch (err) {
+    if (err instanceof ProtocolConflictError) {
+      throw new WeeklyMealGenerationError("CONFLICTING_MANDATORY_PROTOCOLS", err.message, 422);
+    }
+    if (envelope.hasDiabetes || envelope.medicalHardLimits.some((m) => /diabet|glp[\s_-]?1|anti[\s_-]?inflammatory/i.test(m))) {
+      throw new WeeklyMealGenerationError(
+        "MULTI_HUB_VALIDATION_UNAVAILABLE",
+        "Active clinical hub guardrails could not be verified for weekly meal planning.",
+        503,
+      );
+    }
+    return null;
   }
 }
 
@@ -290,8 +358,9 @@ async function generateCanonicalDay(input: {
   const meals = source.plan?.[0]?.days?.[input.dayIndex]?.meals;
   if (!Array.isArray(meals) || !meals.length) throw new WeeklyMealGenerationError("CANDIDATE_DAY_INCOMPLETE", `No meals generated for ${input.dateISO}.`);
   const execution = input.executionState ?? createHumanFoodRequestExecutionState();
+  const weeklyMultiHub = await resolveWeeklyMultiHub(input.userId, protocolEnvelope);
   const validated = meals.map((meal: any) => {
-    assertWeeklyMealProtocolSafe(meal, protocolEnvelope, input.dateISO);
+    assertWeeklyMealProtocolSafe(meal, protocolEnvelope, input.dateISO, weeklyMultiHub);
     const validation = validateHumanFoodCandidate(candidateFrom(meal, context), context, { executionState: execution });
     if (validation.outcome !== "pass") {
       throw new WeeklyMealGenerationError(validation.outcome === "repairable" ? "CANDIDATE_REPAIR_REQUIRED" : "CANDIDATE_REJECTED",
@@ -349,6 +418,7 @@ export async function generateCanonicalWeeklyMealPlan(input: CanonicalWeeklyGene
   }
 
   const execution = createHumanFoodRequestExecutionState();
+  const weeklyMultiHub = await resolveWeeklyMultiHub(input.userId, protocolEnvelope);
   const normalizedWeeks = sourceWeeks.map((week: any, weekIndex: number) => {
     if (!Array.isArray(week.days) || week.days.length !== 7) {
       throw new WeeklyMealGenerationError("CANDIDATE_WEEK_INCOMPLETE", "Candidate source did not produce seven days.");
@@ -359,7 +429,7 @@ export async function generateCanonicalWeeklyMealPlan(input: CanonicalWeeklyGene
         throw new WeeklyMealGenerationError("CANDIDATE_DAY_INCOMPLETE", `No meals generated for ${dates[weekIndex * 7 + dayIndex]}.`);
       }
       const meals = day.meals.map((meal: any) => {
-        assertWeeklyMealProtocolSafe(meal, protocolEnvelope, dates[weekIndex * 7 + dayIndex]);
+        assertWeeklyMealProtocolSafe(meal, protocolEnvelope, dates[weekIndex * 7 + dayIndex], weeklyMultiHub);
         const validation = validateHumanFoodCandidate(candidateFrom(meal, context), context, { executionState: execution });
         if (validation.outcome !== "pass") {
           // A repair needs a materially different candidate source. Legacy

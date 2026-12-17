@@ -1,59 +1,415 @@
-import { useState } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useTranslation } from "react-i18next";
 import { getAuthHeaders } from "@/lib/auth";
+import { navigateOrganizationCheckout } from "@/lib/organizationCheckoutNavigation";
+import { localizeBusinessApiError } from "@/lib/businessApiErrors";
 import type { OrganizationPriceQuote } from "../../../../server/services/organizationCheckoutConsent";
 
-export default function OrganizationPaidContinuation({ businessId }: { businessId: string }) {
+type ContinuationError =
+  | {
+      kind: "translation";
+      key:
+        | "organizationPaidContinuation.quoteUnavailable"
+        | "organizationPaidContinuation.invalidCheckout"
+        | "organizationPaidContinuation.invalidRecovery"
+        | "businessApiErrors.fallbacks.billing";
+    }
+  | {
+      kind: "api";
+      payload: unknown;
+    };
+
+function isVerifiedOrganizationQuote(
+  value: unknown
+): value is OrganizationPriceQuote {
+  if (!value || typeof value !== "object") return false;
+
+  const quote = value as Partial<OrganizationPriceQuote>;
+
+  return (
+    typeof quote.priceId === "string" &&
+    /^price_[A-Za-z0-9]+$/.test(quote.priceId) &&
+    Number.isInteger(quote.unitAmount) &&
+    quote.unitAmount === 4499 &&
+    quote.currency === "usd" &&
+    quote.interval === "month" &&
+    quote.intervalCount === 1 &&
+    quote.termsVersion === "organization-monthly-v1"
+  );
+}
+
+function verifiedStripeCheckoutUrl(value: unknown): string | null {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("https://checkout.stripe.com/") ||
+    /[\s\\\x00-\x1f\x7f]/.test(value)
+  ) return null;
+
+  try {
+    const url = new URL(value);
+
+    if (
+      url.protocol !== "https:" ||
+      url.hostname !== "checkout.stripe.com" ||
+      url.port !== "" ||
+      url.username !== "" ||
+      url.password !== "" ||
+      url.pathname === "/"
+    ) return null;
+
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function verifiedBillingRecoveryUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+
+  const match = value.match(
+    /^\/business-dashboard\?checkout=success&session_id=(cs_(?:test|live)_[A-Za-z0-9]+)$/
+  );
+
+  if (!match || match[0] !== value) return null;
+
+  return value;
+}
+
+export default function OrganizationPaidContinuation({
+  businessId,
+}: {
+  businessId: string;
+}) {
+  const { user, loading } = useAuth();
+
+  if (loading || !user?.id || !businessId) return null;
+
+  return (
+    <OrganizationSubscriptionReview
+      key={JSON.stringify([user.id, businessId])}
+      businessId={businessId}
+    />
+  );
+}
+
+function OrganizationSubscriptionReview({
+  businessId,
+}: {
+  businessId: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const displayLocale = (i18n.resolvedLanguage || i18n.language || "en")
+    .toLowerCase().startsWith("es") ? "es-US" : "en-US";
+
   const [quote, setQuote] = useState<OrganizationPriceQuote | null>(null);
   const [accepted, setAccepted] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ContinuationError | null>(null);
+  const errorMessage = error
+    ? error.kind === "translation"
+      ? t(error.key)
+      : localizeBusinessApiError(error.payload, t, "billing")
+    : "";
   const [busy, setBusy] = useState(false);
-  async function review() {
-    setBusy(true); setError(""); setAccepted(false);
-    try {
-      const response = await fetch(`/api/stripe/checkout/business/quote?businessId=${encodeURIComponent(businessId)}`, {
-        credentials: "include", headers: getAuthHeaders(), cache: "no-store",
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not verify the subscription price.");
-      setQuote(data);
-    } catch (error: any) { setError(error.message); }
-    finally { setBusy(false); }
+  const requestRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(false);
+
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+      requestRef.current?.abort();
+      requestRef.current = null;
+    };
+  }, []);
+
+  function beginRequest() {
+    if (!mountedRef.current || requestRef.current) return null;
+
+    const controller = new AbortController();
+
+    requestRef.current = controller;
+    setBusy(true);
+    setError(null);
+
+    return controller;
   }
+
+  function isCurrent(controller: AbortController) {
+    return (
+      mountedRef.current &&
+      requestRef.current === controller &&
+      !controller.signal.aborted
+    );
+  }
+
+  function finishRequest(controller: AbortController) {
+    if (!isCurrent(controller)) return;
+
+    requestRef.current = null;
+    setBusy(false);
+  }
+
+  async function review() {
+    const controller = beginRequest();
+
+    if (!controller) return;
+
+    setAccepted(false);
+    setQuote(null);
+
+    try {
+      const response = await fetch(
+        `/api/stripe/checkout/business/quote?businessId=${encodeURIComponent(businessId)}`,
+        {
+          credentials: "include",
+          headers: getAuthHeaders(),
+          cache: "no-store",
+          signal: controller.signal,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!isCurrent(controller)) return;
+
+      if (!response.ok) {
+        setError({ kind: "api", payload: data });
+        return;
+      }
+
+      if (!isVerifiedOrganizationQuote(data)) {
+        setError({
+          kind: "translation",
+          key: "organizationPaidContinuation.quoteUnavailable",
+        });
+        return;
+      }
+
+      setQuote(data);
+
+    } catch {
+      if (isCurrent(controller)) {
+        setError({
+          kind: "translation",
+          key: "organizationPaidContinuation.quoteUnavailable",
+        });
+      }
+    } finally {
+      finishRequest(controller);
+    }
+  }
+
   async function checkout() {
-    if (!quote || !accepted) return;
-    setBusy(true); setError("");
+    if (
+      busy ||
+      !accepted ||
+      !isVerifiedOrganizationQuote(quote)
+    ) return;
+
+    const controller = beginRequest();
+
+    if (!controller) return;
+
+    let navigating = false;
+
     try {
       const response = await fetch("/api/stripe/checkout/business", {
-        method: "POST", credentials: "include",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...getAuthHeaders(),
+        },
+        signal: controller.signal,
         body: JSON.stringify({
-          businessId, seats: 1,
-          billingConsent: { accepted: true, priceId: quote.priceId, termsVersion: quote.termsVersion },
+          businessId,
+          seats: 1,
+          billingConsent: {
+            accepted: true,
+            priceId: quote.priceId,
+            termsVersion: quote.termsVersion,
+          },
         }),
       });
+
       const data = await response.json();
+
+      if (!isCurrent(controller)) return;
+
       if (!response.ok) {
-        if (data.recoveryUrl) { window.location.assign(data.recoveryUrl); return; }
-        throw new Error(data.error || "Checkout could not start. No new payment was verified.");
+        if (data?.recoveryUrl !== undefined) {
+          const recoveryUrl =
+            response.status === 409 &&
+            data.code === "BILLING_VERIFICATION_PENDING"
+              ? verifiedBillingRecoveryUrl(data.recoveryUrl)
+              : null;
+
+          if (!recoveryUrl) {
+            setAccepted(false);
+            setError({
+              kind: "translation",
+              key: "organizationPaidContinuation.invalidRecovery",
+            });
+            return;
+          }
+
+          navigateOrganizationCheckout(recoveryUrl);
+          navigating = true;
+          return;
+        }
+
+        setAccepted(false);
+
+        if (response.status >= 500) {
+          setError({
+            kind: "translation",
+            key: "businessApiErrors.fallbacks.billing",
+          });
+        } else {
+          setError({ kind: "api", payload: data });
+        }
+
+        return;
       }
-      if (!data.url || !data.url.startsWith("https://checkout.stripe.com/")) throw new Error("Unrecognized checkout destination.");
-      window.location.assign(data.url);
-    } catch (error: any) { setError(error.message); setBusy(false); }
+
+      const checkoutUrl = verifiedStripeCheckoutUrl(data?.url);
+
+      if (!checkoutUrl) {
+        setAccepted(false);
+        setError({
+          kind: "translation",
+          key: "organizationPaidContinuation.invalidCheckout",
+        });
+        return;
+      }
+
+      navigateOrganizationCheckout(checkoutUrl);
+      navigating = true;
+
+    } catch {
+      if (isCurrent(controller)) {
+        setAccepted(false);
+        setError({
+          kind: "translation",
+          key: "businessApiErrors.fallbacks.billing",
+        });
+      }
+    } finally {
+      if (!navigating) {
+        finishRequest(controller);
+      }
+    }
   }
-  const price = quote ? new Intl.NumberFormat(undefined, {
+
+  const price = quote ? new Intl.NumberFormat(displayLocale, {
     style: "currency", currency: quote.currency.toUpperCase(),
   }).format(quote.unitAmount / 100) : "";
-  return <section className="space-y-4 rounded-xl border border-orange-500/30 p-4 text-left">
-    {!quote ? <button disabled={busy} onClick={review} className="w-full rounded-xl bg-orange-600 p-3 disabled:opacity-50">{busy ? "Verifying price…" : "Review Organization Subscription"}</button> : <>
-      <h3 className="font-bold">Organization subscription: {price} every {quote.intervalCount} {quote.interval}{quote.intervalCount === 1 ? "" : "s"}</h3>
-      <p className="text-sm text-white/85">Covers the entire My Perfect Meals platform for you as the Organization owner — including full Clinical app access, ProCare Studio, Organization management, client and team invitations, and your 50/50 Founding Partner Referral Program once active. No separate personal or Studio subscription is needed.</p>
-      <p className="text-xs text-white/70">Invited coaches and team members receive a one-time 30-day introductory period and choose their own ProCare tier if they need ongoing Studio client capacity.</p>
-      <p className="text-sm text-white/80">Recurring billing begins when you authorize payment in Stripe Checkout after your complimentary pilot. It renews until canceled. Cancel renewal through the existing Organization billing controls; paid-through access is retained. No automatic conversion was authorized by joining the pilot.</p>
-      <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
-        I accept this price, billing interval, and recurring Organization billing terms.</label>
-      <button disabled={!accepted || busy} onClick={checkout} className="w-full rounded-xl bg-orange-600 p-3 disabled:opacity-50">{busy ? "Opening secure checkout…" : "Continue to Stripe to Authorize Payment"}</button>
-    </>}
-    {error && <p role="alert" className="text-red-300">{error}</p>}
-    <p className="text-sm text-white/60">Not continuing? Your Organization and records remain preserved. Paid business operations stay restricted. No charge.</p>
-  </section>;
+  return (
+    <section
+      aria-label={t("organizationPaidContinuation.title")}
+      className="space-y-4 rounded-xl border border-orange-500/30 p-4 text-left"
+    >
+      <h3 className="text-lg font-bold text-white">
+        {t("organizationPaidContinuation.title")}
+      </h3>
+
+      <p className="text-sm leading-relaxed text-white/85">
+        {t("organizationPaidContinuation.description")}
+      </p>
+
+      {!quote ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={review}
+          className="w-full rounded-xl bg-orange-600 p-3 font-semibold text-white disabled:opacity-50"
+        >
+          {busy
+            ? t("organizationPaidContinuation.reviewing")
+            : t("organizationPaidContinuation.reviewPrice")}
+        </button>
+      ) : (
+        <>
+          <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-4">
+            <p className="text-xl font-bold text-orange-200 break-words">
+              {t("organizationPaidContinuation.monthlyPrice", { price })}
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="font-semibold text-white">
+              {t("organizationPaidContinuation.includedTitle")}
+            </h4>
+
+            <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-white/85">
+              <li>{t("organizationPaidContinuation.ownerAccess")}</li>
+              <li>{t("organizationPaidContinuation.studioAccess")}</li>
+              <li>{t("organizationPaidContinuation.organizationManagement")}</li>
+              <li>{t("organizationPaidContinuation.partnerAccess")}</li>
+              <li>{t("organizationPaidContinuation.foundingPartner")}</li>
+              <li>{t("organizationPaidContinuation.noDuplicateSubscription")}</li>
+            </ul>
+
+            <p className="text-sm leading-relaxed text-white/80">
+              {t("organizationPaidContinuation.teamAccess")}
+            </p>
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-white/20 bg-white/5 p-4">
+            <h4 className="font-semibold text-white">
+              {t("organizationPaidContinuation.billingTitle")}
+            </h4>
+
+            <p className="text-sm leading-relaxed text-white/85">
+              {t("organizationPaidContinuation.billingDescription")}
+            </p>
+
+            <p className="text-sm leading-relaxed text-white/85">
+              {t("organizationPaidContinuation.renewal")}
+            </p>
+
+            <p className="text-sm leading-relaxed text-white/85">
+              {t("organizationPaidContinuation.noAutomaticConversion")}
+            </p>
+          </div>
+
+          <label className="flex items-start gap-3 rounded-xl border border-white/20 p-3 text-sm leading-relaxed text-white/90">
+            <input
+              type="checkbox"
+              checked={accepted}
+              disabled={busy}
+              onChange={e => setAccepted(e.target.checked)}
+              className="mt-1 h-5 w-5 shrink-0 accent-orange-500"
+            />
+            <span>
+              {t("organizationPaidContinuation.consent")}
+            </span>
+          </label>
+
+          <button
+            type="button"
+            disabled={!accepted || busy}
+            onClick={checkout}
+            className="w-full rounded-xl bg-orange-600 p-3 font-semibold text-white disabled:opacity-50"
+          >
+            {busy
+              ? t("organizationPaidContinuation.openingCheckout")
+              : t("organizationPaidContinuation.continueCheckout")}
+          </button>
+        </>
+      )}
+
+      {errorMessage && (
+        <p role="alert" className="text-sm leading-relaxed text-red-200 break-words">
+          {errorMessage}
+        </p>
+      )}
+
+      <p className="text-sm leading-relaxed text-white/80">
+        {t("organizationPaidContinuation.declineContinuation")}
+      </p>
+    </section>
+  );
 }

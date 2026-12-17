@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import RecommendedProductActions from '@/components/shopping/RecommendedProductActions';
 import { ProductRecommendationExplanation } from '@/components/shopping/ProductRecommendationExplanation';
+import { ProductNutritionalBenefitLabels } from '@/components/shopping/ProductNutritionalBenefitLabels';
 import { groceryProductLabel, recommendationIdentity, recommendationProductKey } from '@/lib/savedGroceryRecommendation';
 import { scanSavePayload, restoreSavedAnalysis, type SavedAnalysisKind } from '@/lib/savedGroceryAnalysis';
 import { isCompleteIngredientAnalysis } from '@shared/ingredientAnalysisSnapshot';
@@ -351,6 +352,7 @@ export function BetterAlternativesSection({
                   ? formatCatalogProductName(groceryProductLabel(recommendationIdentity(alt)))
                   : <IngredientAnalysisText text={alt.category} />}</p>
                 <ProductDietaryGuidance guidance={alt.dietaryGuidance ?? alt.catalogProduct?.dietaryGuidance} productKey={alt.productKey} />
+                <ProductNutritionalBenefitLabels benefits={alt.nutritionalBenefits} productKey={alt.productKey} />
               </div>
               {!renderAction && onAddToList && (
                 <button
@@ -383,6 +385,8 @@ export function BetterAlternativesSection({
               nutritionalBenefits={alt.nutritionalBenefits}
               nutritionalObservations={alt.nutritionalObservations}
               productKey={alt.productKey}
+              productCategory={alt.catalogProduct?.category}
+              productName={alt.productName ?? alt.category}
               personalFitComparison={alt.personalFitComparison}
               nutritionStatements={alt.catalogProduct?.productKey === alt.productKey ? alt.catalogProduct?.nutrition?.map(fact => fact.statement) : undefined}
             />

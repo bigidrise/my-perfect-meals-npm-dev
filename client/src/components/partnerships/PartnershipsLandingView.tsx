@@ -192,7 +192,7 @@ export function PartnershipsLandingView({
           <button
             type="button"
             onClick={() => setLocation(routes.founding)}
-            className="w-full py-3 px-4 rounded-xl bg-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+            className="w-full py-3 px-4 rounded-xl bg-orange-600 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
           >
             <span>{t("partnershipsLanding.founding.cta")}</span>
             <ChevronRight className="h-4 w-4" />

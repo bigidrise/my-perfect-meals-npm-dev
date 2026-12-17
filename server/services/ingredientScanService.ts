@@ -2,7 +2,7 @@ import type { ShoppingDiscoveryOutcome } from "../../shared/shoppingDiscoveryOut
 import { openai, chatJson } from '../utils/openaiSafe';
 import { loadUserProtocolEnvelope, UserProtocolEnvelope } from './protocolEnvelope';
 import { scanTextForHighRiskIngredients } from './ingredientIntelligence';
-import { requiresVerifiedIngredientEvidence } from './foodCompositionEvidence';
+import { buildPersonalizedProductCaution, requiresVerifiedIngredientEvidence } from './foodCompositionEvidence';
 import { assertSupportedProductMedicalClaims } from './productMedicalClaimPolicy';
 import { PRODUCT_NUTRITION_GUIDANCE_PROMPT } from "./productNutritionGuidancePrompt";
 import { classifyProductLookupFailure, type ProductLookupFailure } from './productLookupFailure';
@@ -1283,9 +1283,7 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
     });
     const enforcedVerdict = enforceWholeFoodProductVerdict(alignment, wholeFoodDecision);
     const needsIngredientVerification = requiresVerifiedIngredientEvidence(envelope);
-    const verificationNote = needsIngredientVerification
-      ? 'These are unverified options for consideration, not allergy or medical safety clearance. Check the complete current ingredient label, allergen and cross-contact statements, and any requirements for your medical restrictions, including Alpha-Gal or pregnancy where applicable. Do not consume until the relevant safety information is confirmed.'
-      : 'Based on product knowledge, not a verified label scan. Formulas and availability can change. Check the current ingredient list, nutrition label, and serving size before choosing.';
+    const verificationNote = buildPersonalizedProductCaution(envelope);
 
     return {
       alignmentGrade: enforcedVerdict.alignmentGrade,

@@ -11,7 +11,7 @@ import type { PersonalFitComparison } from "@shared/productPersonalFit";
 import { useTranslation } from "react-i18next";
 
 /** Shared Find a Product explanation; never renders a save or selection action. */
-export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, observationsInDetails = false, nutritionalBenefits, nutritionalObservations, productKey, nutritionStatements, personalFitComparison }: {
+export function ProductRecommendationExplanation({ whyBetter, targetCriteria, marker, highlightAvailability = false, observationsInDetails = false, nutritionalBenefits, nutritionalObservations, productKey, productCategory, productName, nutritionStatements, personalFitComparison }: {
   whyBetter: readonly string[];
   targetCriteria: string;
   marker?: string;
@@ -20,6 +20,8 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
   nutritionalBenefits?: readonly ProductNutritionalBenefit[];
   nutritionalObservations?: readonly ProductNutritionalObservation[];
   productKey?: string;
+  productCategory?: string;
+  productName?: string;
   nutritionStatements?: readonly string[];
   personalFitComparison?: PersonalFitComparison;
 }) {
@@ -53,11 +55,13 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
     targetCriteria === "Compatibility is not confirmed.";
 
   return <>
-    <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />
+    {!observationsInDetails && (
+      <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
+    )}
     {reasons.length > 0 && (
-      <div className="space-y-1.5 mb-2">
+      <div className="my-2 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 space-y-1">
         {reasons.map((why, index) => (
-          <p key={`${index}-${why}`} className="text-sm text-white/85 leading-snug">
+          <p key={`${index}-${why}`} className={index === 0 ? "text-sm font-medium text-emerald-200 leading-snug" : "text-xs text-emerald-100/85 leading-snug"}>
             {explanation(why)}
           </p>
         ))}
@@ -69,24 +73,40 @@ export function ProductRecommendationExplanation({ whyBetter, targetCriteria, ma
           {t("Product Details")}
         </summary>
         <div className="mt-2 space-y-2">
-          {isUnverifiedNotice && (
-            <p className="text-xs text-white leading-snug">
-              {t("Product details not fully verified.")}
-            </p>
+          {observationsInDetails ? (
+            <>
+              <ProductNutrientSummary statements={nutritionStatements ?? evidence} observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} category={productCategory} productName={productName} />
+              {!!nutritionalObservations?.length && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
+              <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
+              {evidence
+                .filter(fact => /^(?:Catalog ingredient declaration|Catalog ingredients) \(/.test(fact))
+                .map((fact, index) => (
+                  <p key={`${index}-${fact}`} className="text-xs text-white/85 leading-relaxed break-words">
+                    {explanation(fact)}
+                  </p>
+                ))}
+            </>
+          ) : (
+            <>
+              {isUnverifiedNotice && (
+                <p className="text-xs text-white leading-snug">
+                  {t("Product details not fully verified.")}
+                </p>
+              )}
+              {personalFitComparison?.version === "personal-fit.v1" && (
+                <p className="text-sm text-white leading-relaxed" data-testid="personal-fit-comparison">
+                  {translate(`productPersonalFit.comparison.${personalFitComparison.status}`)}
+                </p>
+              )}
+              <CatalogClassificationAttribution />
+              <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
+              {evidence.map((fact, index) => (
+                <p key={`${index}-${fact}`} className="text-xs text-white leading-relaxed break-words">
+                  {explanation(fact)}
+                </p>
+              ))}
+            </>
           )}
-          {personalFitComparison?.version === "personal-fit.v1" && (
-            <p className="text-sm text-white leading-relaxed" data-testid="personal-fit-comparison">
-              {translate(`productPersonalFit.comparison.${personalFitComparison.status}`)}
-            </p>
-          )}
-          <CatalogClassificationAttribution />
-          {observationsInDetails && <ProductNutritionalObservations observations={nutritionalObservations} benefits={nutritionalBenefits} productKey={productKey} />}
-          <ProductNutritionalBenefitDetails benefits={nutritionalBenefits} productKey={productKey} />
-          {evidence.map((fact, index) => (
-            <p key={`${index}-${fact}`} className="text-xs text-white leading-relaxed break-words">
-              {explanation(fact)}
-            </p>
-          ))}
         </div>
       </details>
     )}

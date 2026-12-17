@@ -9,6 +9,53 @@ import { approvedProductDiscoveryEnabled } from "../../../shared/productDiscover
 /** Runtime-independent approval; candidate evidence and safety remain separate. */
 export const practicalSelectionEnabled = approvedProductDiscoveryEnabled;
 
+const NON_ESSENTIAL_PREP_NOTE = new RegExp(
+  "^(?:" +
+    "for\\s+(?:cooking|frying|deep\\s+frying|pan\\s+frying|stir\\s+frying|sauteing|saute|roasting|baking|grilling|greasing|brushing|drizzling|dusting|coating|dredging|garnish|garnishing|serving|topping|dipping|finishing|simmering|searing|basting|boiling|steaming|the\\s+\\w+)" +
+    "|to\\s+(?:serve|taste|garnish|cook|fry|roast|bake|grill)" +
+    "|as\\s+needed" +
+    "|para\\s+(?:cocinar|freir|hornear|asar|saltear|decorar|servir|engrasar|dorar|cubrir)" +
+    "|al\\s+gusto|segun\\s+sea\\s+necesario" +
+    "|(?:(?:finely|coarsely|thinly|thickly|freshly|lightly|roughly|well|gently)\\s+)?(?:" +
+      "divided|optional|minced|diced|chopped|sliced|grated|shredded|crushed|peeled|seeded|deseeded|pitted|cored|halved|quartered|cubed|beaten|whisked|melted|softened|chilled|cooled|warmed|thawed|defrosted|drained|rinsed|trimmed|hulled|julienned|mashed|pureed|zested|squeezed|pressed|toasted|sifted|crumbled|torn" +
+      "|room\\s+temperature|at\\s+room\\s+temperature" +
+      "|cut\\s+into\\b.*|broken\\s+into\\b.*" +
+      "|drained\\s+and\\s+rinsed|rinsed\\s+and\\s+drained" +
+      "|peeled\\s+and\\s+(?:diced|chopped|sliced|minced|grated|deveined)" +
+      "|cored\\s+and\\s+(?:diced|chopped|sliced)" +
+      "|seeded\\s+and\\s+(?:diced|chopped|minced|sliced)" +
+      "|trimmed\\s+and\\s+(?:halved|chopped|sliced)" +
+      "|dividid[oa]s?|opcional|picad[oa]s?|rallad[oa]s?|rebanad[oa]s?|cortad[oa]s?.*|derretid[oa]s?|suavizad[oa]s?|escurrid[oa]s?|enjuagad[oa]s?|escurrid[oa]s?\\s+y\\s+enjuagad[oa]s?|pelad[oa]s?|deshuesad[oa]s?|a\\s+temperatura\\s+ambiente" +
+    ")" +
+  ")$",
+  "i",
+);
+
+/**
+ * Strip nonessential recipe preparation/usage notes (e.g. "(for cooking)",
+ * "(drained and rinsed)", ", finely chopped") for catalog lookup only.
+ * Preserves dietary qualifiers (e.g. "(low sodium)", "(gluten-free)", "(vegan)")
+ * and never alters the customer's saved shopping-list ingredient name.
+ */
+export function stripNonEssentialPrepNotes(query: string): string {
+  const normalized = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let stripped = normalized.replace(/\(([^()]+)\)/g, (full, inner: string) => {
+    const cleaned = inner.replace(/\s+/g, " ").trim();
+    return NON_ESSENTIAL_PREP_NOTE.test(cleaned) ? " " : full;
+  });
+  const commaParts = stripped.split(",");
+  if (commaParts.length > 1) {
+    const kept = [commaParts[0]];
+    for (let i = 1; i < commaParts.length; i += 1) {
+      const part = commaParts[i].replace(/\s+/g, " ").trim();
+      if (part && !NON_ESSENTIAL_PREP_NOTE.test(part)) kept.push(commaParts[i]);
+    }
+    stripped = kept.join(",");
+  }
+  const result = stripped.replace(/\s+/g, " ").trim();
+  return result || normalized.trim();
+}
+
 /** Search vocabulary only. Never translate or rewrite a manufacturer's evidence. */
 export function catalogSearchVocabulary(query: string): string {
   const aliases: [RegExp, string][] = [
@@ -25,7 +72,7 @@ export function catalogSearchVocabulary(query: string): string {
     [/\bsalsa (?:para|de) pasta\b/gi, "pasta sauce"],
     [/\bspaghetti (?:and |with )?meatballs\b/gi, "spaghetti meatballs"],
   ];
-  let text = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let text = stripNonEssentialPrepNotes(query);
   for (const [pattern, replacement] of aliases) text = text.replace(pattern, replacement);
   return catalogCategorySearchVocabulary(text);
 }

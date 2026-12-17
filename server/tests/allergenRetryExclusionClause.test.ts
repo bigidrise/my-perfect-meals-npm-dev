@@ -20,7 +20,7 @@
  * Run: npx jest server/tests/allergenRetryExclusionClause.test.ts --runInBand
  */
 
-import { buildForbiddenTermsFromAllergens, scanMealsForAllergenViolations } from "../services/allergyGuardrails";
+import { buildForbiddenTermsFromAllergens, scanMealsForAllergenViolations, buildRetryExclusionClause } from "../services/allergyGuardrails";
 
 // ── Thin wrapper so existing test suites keep their { safe, violations } API ───
 // This delegates entirely to the real exported function — no reimplementation.
@@ -30,16 +30,6 @@ function runPhase3Scan(
 ): { safe: typeof meals; violations: Set<string> } {
   const result = scanMealsForAllergenViolations(meals, allergens);
   return { safe: result.safe, violations: result.violations };
-}
-
-/**
- * Mirrors the retry exclusion clause construction in routes.ts.
- */
-function buildRetryExclusionClause(detectedViolations: Set<string>): string {
-  const detectedViolationList = Array.from(detectedViolations).slice(0, 12);
-  return detectedViolationList.length > 0
-    ? ` [ALLERGEN RETRY — previous attempt leaked these terms, which MUST NOT appear in any ingredient, stock, broth, sauce, or preparation: ${detectedViolationList.join(", ")}. Remove ALL of them completely.]`
-    : ` [ALLERGEN RETRY — regenerate with no allergen derivatives whatsoever.]`;
 }
 
 /**
@@ -168,15 +158,16 @@ describe("Retry exclusion clause — constructed from detected violations", () =
       "calamari", "octopus", "abalone", "krill",
     ]);
     const clause = buildRetryExclusionClause(violations);
-    // Should cap at 12
-    const termCount = clause
-      .replace(/.*leaked these terms.*?: /, "")
-      .replace(/\. Remove.*/, "")
-      .split(", ")
-      .filter(Boolean).length;
-    expect(termCount).toBeLessThanOrEqual(12);
-    // But must include at least some of the terms
-    expect(clause).toContain("shrimp");
+    const expected = Array.from(violations).slice(0, 12);
+    const excluded = Array.from(violations).slice(12);
+
+    for (const term of expected) {
+      expect(clause).toContain(term);
+    }
+
+    for (const term of excluded) {
+      expect(clause).not.toContain(term);
+    }
   });
 
   it("falls back to the generic clause when no specific violations were collected", () => {
@@ -184,9 +175,70 @@ describe("Retry exclusion clause — constructed from detected violations", () =
     const clause = buildRetryExclusionClause(emptyViolations);
 
     expect(clause).toContain("ALLERGEN RETRY");
-    expect(clause).toContain("regenerate with no allergen derivatives whatsoever");
+    expect(clause).toContain("Regenerate with no prohibited allergens or derivatives whatsoever.");
     // Must NOT claim to name specific terms when there are none
     expect(clause).not.toContain("leaked these terms");
+  });
+
+  it("targets actual allergen derivatives for complete exclusion", () => {
+    const clause = buildRetryExclusionClause(
+      new Set(["shrimp paste", "shellfish stock"])
+    );
+
+    expect(clause).toContain("MUST NOT appear");
+    expect(clause).toContain("shrimp paste, shellfish stock");
+    expect(clause).toContain("Remove ALL of them completely.");
+  });
+
+  it("replaces prepared components without banning the dish identity", () => {
+    const clause = buildRetryExclusionClause(new Set(["gumbo"]));
+
+    expect(clause).toContain(
+      "Replace unverified prepared components associated with: gumbo"
+    );
+    expect(clause).toContain("Preserve the requested dish identity");
+    expect(clause).not.toContain("MUST NOT appear");
+    expect(clause).not.toContain("Remove ALL of them completely.");
+  });
+
+  it("separates actual allergens from prepared-component concerns", () => {
+    const clause = buildRetryExclusionClause(
+      new Set(["shrimp paste", "gumbo", "shellfish stock"])
+    );
+
+    expect(clause).toContain(
+      "preparation: shrimp paste, shellfish stock."
+    );
+    expect(clause).toContain(
+      "Replace unverified prepared components associated with: gumbo"
+    );
+    expect(clause).not.toContain(
+      "preparation: shrimp paste, gumbo"
+    );
+  });
+
+  it("retains rejected-candidate instructions", () => {
+    const rejectedPrompt =
+      "Do not repeat the previously rejected preparation.";
+
+    const clause = buildRetryExclusionClause(
+      new Set(["peanut oil"]),
+      rejectedPrompt
+    );
+
+    expect(clause).toContain(rejectedPrompt);
+    expect(clause).toContain("peanut oil");
+  });
+
+  it("preserves all governing safety restrictions", () => {
+    const clause = buildRetryExclusionClause(new Set());
+
+    expect(clause).toContain(
+      "Do not relax any allergy, dietary, or clinical restriction."
+    );
+    expect(clause).toContain(
+      "Preserve the requested dish identity and culinary technique."
+    );
   });
 
   it("produces a retry cravingInput that starts with the original prompt", () => {
@@ -353,7 +405,7 @@ describe("Client toast handler — uses structured allergen and dish names", () 
 // ── Suite 6: dish-level hard-block terms caught even with clean ingredients ────
 
 describe("Phase 3 scan — dish-level block terms (paella, gumbo, bisque)", () => {
-  it("flags a meal named 'Paella' even when all listed ingredients are shellfish-free", () => {
+  it("does not reject Paella solely because of its dish name", () => {
     const meals = [
       {
         name: "Paella",
@@ -362,14 +414,11 @@ describe("Phase 3 scan — dish-level block terms (paella, gumbo, bisque)", () =
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["shellfish"]);
-    // Paella is a dish-level hard-block — must be excluded regardless of ingredients
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("paella"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
-  it("flags a meal named 'Gumbo' even when all listed ingredients are shellfish-free", () => {
+  it("does not reject Gumbo solely because of its dish name", () => {
     const meals = [
       {
         name: "Gumbo",
@@ -378,14 +427,11 @@ describe("Phase 3 scan — dish-level block terms (paella, gumbo, bisque)", () =
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["shellfish"]);
-    // Gumbo is a dish-level hard-block
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("gumbo"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
-  it("flags a meal named 'Bisque' even when all listed ingredients are shellfish-free", () => {
+  it("does not reject Bisque solely because of its dish name", () => {
     const meals = [
       {
         name: "Bisque",
@@ -394,39 +440,42 @@ describe("Phase 3 scan — dish-level block terms (paella, gumbo, bisque)", () =
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["shellfish"]);
-    // Bisque is a dish-level hard-block
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("bisque"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
-  it("includes 'paella' in the retry exclusion clause when the meal name triggered the block", () => {
+  it("requests replacement of an unverified paella component while preserving dish identity", () => {
     const meals = [
       {
         name: "Paella",
         ingredients: ["rice", "saffron", "chicken breast", "bell peppers"],
-        instructions: "Traditional paella pan preparation.",
+        instructions: "Cook rice using commercial paella base.",
       },
     ];
     const { violations } = runPhase3Scan(meals, ["shellfish"]);
     const clause = buildRetryExclusionClause(violations);
     expect(clause).toContain("ALLERGEN RETRY");
     expect(clause).toContain("paella");
+    expect(clause).toContain("Replace unverified prepared components");
+    expect(clause).toContain("Preserve the requested dish identity");
+    expect(clause).not.toContain("MUST NOT appear");
   });
 
-  it("includes 'gumbo' in the retry exclusion clause when the meal name triggered the block", () => {
+  it("requests replacement of an unverified gumbo component while preserving dish identity", () => {
     const meals = [
       {
         name: "Gumbo",
         ingredients: ["andouille sausage", "okra", "chicken thighs", "onion"],
-        instructions: "Classic Louisiana gumbo without shellfish.",
+        instructions: "Simmer chicken and okra using commercial gumbo base.",
       },
     ];
     const { violations } = runPhase3Scan(meals, ["shellfish"]);
     const clause = buildRetryExclusionClause(violations);
     expect(clause).toContain("ALLERGEN RETRY");
     expect(clause).toContain("gumbo");
+    expect(clause).toContain("Replace unverified prepared components");
+    expect(clause).toContain("Preserve the requested dish identity");
+    expect(clause).not.toContain("MUST NOT appear");
   });
 
   it("passes a clean chicken-and-rice dish that shares no dish-level block names", () => {
@@ -443,7 +492,7 @@ describe("Phase 3 scan — dish-level block terms (paella, gumbo, bisque)", () =
     expect(violations.size).toBe(0);
   });
 
-  it("keeps a clean alternative while blocking the dish-level-named option", () => {
+  it("retains both compatible options regardless of culinary identity", () => {
     const meals = [
       {
         name: "Paella",
@@ -457,9 +506,12 @@ describe("Phase 3 scan — dish-level block terms (paella, gumbo, bisque)", () =
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["shellfish"]);
-    expect(safe).toHaveLength(1);
-    expect(safe[0].name).toBe("Lemon Herb Chicken with Rice");
-    expect(violations.size).toBeGreaterThan(0);
+    expect(safe).toHaveLength(2);
+    expect(safe.map(meal => meal.name)).toEqual([
+      "Paella",
+      "Lemon Herb Chicken with Rice",
+    ]);
+    expect(violations.size).toBe(0);
   });
 
   it("flags a meal named 'Cioppino' even when all listed ingredients are shellfish-free", () => {
@@ -478,7 +530,7 @@ describe("Phase 3 scan — dish-level block terms (paella, gumbo, bisque)", () =
     expect(violationArray.some(v => v.toLowerCase().includes("cioppino"))).toBe(true);
   });
 
-  it("flags a meal named 'Jambalaya' even when all listed ingredients are shellfish-free", () => {
+  it("does not reject Jambalaya solely because of its dish name", () => {
     const meals = [
       {
         name: "Jambalaya",
@@ -487,39 +539,42 @@ describe("Phase 3 scan — dish-level block terms (paella, gumbo, bisque)", () =
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["shellfish"]);
-    // Jambalaya is a dish-level hard-block
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("jambalaya"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
-  it("includes 'cioppino' in the retry exclusion clause when the meal name triggered the block", () => {
+  it("requests replacement of an unverified cioppino component while preserving dish identity", () => {
     const meals = [
       {
         name: "Cioppino",
         ingredients: ["tomatoes", "white wine", "garlic", "fennel", "olive oil"],
-        instructions: "A classic San Francisco seafood stew.",
+        instructions: "Simmer vegetables using commercial cioppino base.",
       },
     ];
     const { violations } = runPhase3Scan(meals, ["shellfish"]);
     const clause = buildRetryExclusionClause(violations);
     expect(clause).toContain("ALLERGEN RETRY");
     expect(clause).toContain("cioppino");
+    expect(clause).toContain("Replace unverified prepared components");
+    expect(clause).toContain("Preserve the requested dish identity");
+    expect(clause).not.toContain("MUST NOT appear");
   });
 
-  it("includes 'jambalaya' in the retry exclusion clause when the meal name triggered the block", () => {
+  it("requests replacement of an unverified jambalaya component while preserving dish identity", () => {
     const meals = [
       {
         name: "Jambalaya",
         ingredients: ["andouille sausage", "chicken thighs", "long grain rice", "onion"],
-        instructions: "Classic Louisiana jambalaya without seafood.",
+        instructions: "Cook chicken and rice using commercial jambalaya mix.",
       },
     ];
     const { violations } = runPhase3Scan(meals, ["shellfish"]);
     const clause = buildRetryExclusionClause(violations);
     expect(clause).toContain("ALLERGEN RETRY");
     expect(clause).toContain("jambalaya");
+    expect(clause).toContain("Replace unverified prepared components");
+    expect(clause).toContain("Preserve the requested dish identity");
+    expect(clause).not.toContain("MUST NOT appear");
   });
 });
 
@@ -608,7 +663,7 @@ describe("Phase 3 allergen scan — violations in instructions or description (n
 // ── Suite 7: dish-level hard-block terms caught for peanut allergy ────────────
 
 describe("Phase 3 scan — peanut dish-level block terms (satay, pad thai, kung pao, etc.)", () => {
-  it("flags a meal named 'Satay' even when all listed ingredients are peanut-free", () => {
+  it("allows Satay when no peanut evidence is present", () => {
     const meals = [
       {
         name: "Satay",
@@ -617,30 +672,24 @@ describe("Phase 3 scan — peanut dish-level block terms (satay, pad thai, kung 
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["peanuts"]);
-    // Satay is a dish-level hard-block for peanut allergy — must be excluded regardless of ingredients
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("satay"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
-  it("flags a meal named 'Pad Thai' even when all listed ingredients are peanut-free", () => {
+  it("preserves Pad Thai with explicitly identified sauce ingredients", () => {
     const meals = [
       {
         name: "Pad Thai",
         ingredients: ["rice noodles", "tofu", "bean sprouts", "green onion", "lime", "tamarind"],
-        instructions: "Stir-fry noodles with tofu, sprouts, and tamarind sauce.",
+        instructions: "Stir-fry noodles with tofu and sprouts. Season with the listed tamarind and lime.",
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["peanuts"]);
-    // Pad Thai is a dish-level hard-block for peanut allergy
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("pad thai"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
-  it("flags a meal named 'Kung Pao Chicken' even when all listed ingredients are peanut-free", () => {
+  it("allows Kung Pao Chicken when no peanut evidence is present", () => {
     const meals = [
       {
         name: "Kung Pao Chicken",
@@ -649,40 +698,34 @@ describe("Phase 3 scan — peanut dish-level block terms (satay, pad thai, kung 
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["peanuts"]);
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("kung pao"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
-  it("flags a meal named 'Gado Gado' even when all listed ingredients are peanut-free", () => {
+  it("preserves Gado Gado with explicitly identified dressing ingredients", () => {
     const meals = [
       {
         name: "Gado Gado",
-        ingredients: ["tempeh", "green beans", "cabbage", "cucumber", "boiled egg"],
-        instructions: "Arrange vegetables and tempeh, top with dressing.",
+        ingredients: ["tempeh", "green beans", "cabbage", "cucumber", "boiled egg", "lime juice", "salt"],
+        instructions: "Arrange vegetables and tempeh. Dress with the listed lime juice and salt.",
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["peanuts"]);
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("gado gado"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
-  it("flags a meal named 'Dan Dan Noodles' even when all listed ingredients are peanut-free", () => {
+  it("allows Dan Dan Noodles with explicitly listed sauce ingredients", () => {
     const meals = [
       {
         name: "Dan Dan Noodles",
         ingredients: ["wheat noodles", "ground pork", "soy sauce", "chili oil", "sesame paste"],
-        instructions: "Cook noodles and top with spiced pork and sauce.",
+        instructions: "Cook noodles and top with pork, soy sauce, chili oil, and sesame paste.",
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["peanuts"]);
-    expect(safe).toHaveLength(0);
-    expect(violations.size).toBeGreaterThan(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("dan dan"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 
   it("flags a meal named 'Massaman Curry' even when all listed ingredients are peanut-free", () => {
@@ -700,32 +743,36 @@ describe("Phase 3 scan — peanut dish-level block terms (satay, pad thai, kung 
     expect(violationArray.some(v => v.toLowerCase().includes("massaman"))).toBe(true);
   });
 
-  it("includes 'satay' in the retry exclusion clause when the meal name triggered the block", () => {
+  it("requests replacement of an unverified satay sauce while preserving dish identity", () => {
     const meals = [
       {
         name: "Satay",
         ingredients: ["chicken breast", "lemongrass", "turmeric", "coconut milk"],
-        instructions: "Grill on skewers.",
+        instructions: "Add commercial satay sauce.",
       },
     ];
     const { violations } = runPhase3Scan(meals, ["peanuts"]);
     const clause = buildRetryExclusionClause(violations);
     expect(clause).toContain("ALLERGEN RETRY");
     expect(clause).toContain("satay");
+    expect(clause).toContain("Replace unverified prepared components");
+    expect(clause).toContain("Preserve the requested dish identity");
   });
 
-  it("includes 'pad thai' in the retry exclusion clause when the meal name triggered the block", () => {
+  it("requests replacement of an unverified pad thai sauce while preserving dish identity", () => {
     const meals = [
       {
         name: "Pad Thai",
         ingredients: ["rice noodles", "tofu", "bean sprouts", "lime", "tamarind"],
-        instructions: "Stir-fry noodles with tofu.",
+        instructions: "Add commercial pad thai sauce.",
       },
     ];
     const { violations } = runPhase3Scan(meals, ["peanuts"]);
     const clause = buildRetryExclusionClause(violations);
     expect(clause).toContain("ALLERGEN RETRY");
     expect(clause).toContain("pad thai");
+    expect(clause).toContain("Replace unverified prepared components");
+    expect(clause).toContain("Preserve the requested dish identity");
   });
 
   it("passes a clean Thai-inspired dish that shares no peanut dish-level block names", () => {
@@ -742,7 +789,7 @@ describe("Phase 3 scan — peanut dish-level block terms (satay, pad thai, kung 
     expect(violations.size).toBe(0);
   });
 
-  it("keeps a clean alternative while blocking the peanut dish-level-named option", () => {
+  it("retains both compatible peanut-allergy options regardless of dish identity", () => {
     const meals = [
       {
         name: "Satay",
@@ -756,12 +803,15 @@ describe("Phase 3 scan — peanut dish-level block terms (satay, pad thai, kung 
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["peanuts"]);
-    expect(safe).toHaveLength(1);
-    expect(safe[0].name).toBe("Lemongrass Grilled Chicken");
-    expect(violations.size).toBeGreaterThan(0);
+    expect(safe).toHaveLength(2);
+    expect(safe.map(meal => meal.name)).toEqual([
+      "Satay",
+      "Lemongrass Grilled Chicken",
+    ]);
+    expect(violations.size).toBe(0);
   });
 
-  it("flags satay via the 'peanut' alias as well as 'peanuts'", () => {
+  it("preserves Satay identity with the singular peanut allergy alias", () => {
     const meals = [
       {
         name: "Chicken Satay",
@@ -770,9 +820,8 @@ describe("Phase 3 scan — peanut dish-level block terms (satay, pad thai, kung 
       },
     ];
     const { safe, violations } = runPhase3Scan(meals, ["peanut"]);
-    expect(safe).toHaveLength(0);
-    const violationArray = Array.from(violations);
-    expect(violationArray.some(v => v.toLowerCase().includes("satay"))).toBe(true);
+    expect(safe).toHaveLength(1);
+    expect(violations.size).toBe(0);
   });
 });
 
@@ -842,5 +891,37 @@ describe("End-to-end: scan → retry clause → 422 response", () => {
     expect(toast).toContain('"bisque"');
     expect(toast).toContain("(we tried twice)");
     expect(toast).not.toContain("your allergen");
+  });
+});
+
+// Terminal omission statements must preserve all active food evidence.
+describe("Terminal allergen omissions — English and Spanish", () => {
+  it.each([
+    ["Cook chicken and rice — no shellfish.", true],
+    ["Cook chicken and rice – no shellfish.", true],
+    ["Cook chicken and rice - no shellfish.", true],
+    ["Cocinar pollo y arroz — sin mariscos.", true],
+    ["Cook shrimp and rice — no shellfish.", false],
+    ["Cook chicken — no shellfish until serving.", false],
+    ["Cook chicken — no shellfish; add shrimp stock.", false],
+    ["Cook chicken — no shellfish but add shrimp paste.", false],
+    ["Cocinar camarones y arroz — sin mariscos.", false],
+    ["Cocinar pollo — sin mariscos hasta servir.", false],
+    ["Cocinar pollo — sin mariscos; agregar camarones.", false],
+    ["Cocinar pollo — sin mariscos pero agregar camarones.", false],
+  ])("validates preparation evidence: %s", (instructions, expectedSafe) => {
+    const meals = [{
+      name: "Chicken Jambalaya",
+      ingredients: ["chicken", "rice", "onion", "olive oil"],
+      instructions,
+    }];
+
+    const result = runPhase3Scan(meals, ["shellfish"]);
+
+    expect(result.safe).toHaveLength(expectedSafe ? 1 : 0);
+
+    if (!expectedSafe) {
+      expect(result.violations.size).toBeGreaterThan(0);
+    }
   });
 });

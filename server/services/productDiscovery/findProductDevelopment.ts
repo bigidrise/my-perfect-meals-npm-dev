@@ -42,6 +42,7 @@ export interface DevelopmentProductMatch {
   shoppingSelection?: ShoppingCatalogDecision;
   shoppingDisplay?: "selectable" | "label_review" | "hidden";
   shoppingCaution?: string;
+  mandatorySafetyUnresolved?: boolean;
   productKey: string;
   name: string;
   brand: string;
@@ -742,7 +743,7 @@ export async function findProductDevelopment(
             "This exact catalog product passed the existing Shopping selection checks. This is not verification of the physical package or a guarantee of allergen or medical safety.",
         ...(shoppingIngredient && shoppingSelection ? {
           shoppingSelection,
-          ...shoppingCatalogPresentation(candidate, decision, shoppingSelection, shoppingIngredient),
+          ...shoppingCatalogPresentation(candidate, decision, shoppingSelection, shoppingIngredient, unresolvedHard.length),
        } : {}),
     };
   };

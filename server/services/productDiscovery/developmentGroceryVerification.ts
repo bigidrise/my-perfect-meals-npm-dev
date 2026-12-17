@@ -1,7 +1,7 @@
 import type { IngredientScanResult, BetterAlternative } from "../ingredientScanService";
 import { canonicalShoppingIngredient, type ShoppingIngredientRequest } from "../../../shared/shoppingProductSelection";
 import type { UserProtocolEnvelope } from "../protocolEnvelope";
-import type { catalogShoppingOptionsDevelopment } from "./catalogShoppingOptionsDevelopment";
+import { buildConciseCatalogReasons, type catalogShoppingOptionsDevelopment } from "./catalogShoppingOptionsDevelopment";
 import { createHash } from "node:crypto";
 import { catalogFoodCategory, normalizeCatalogFoodText } from "../../../shared/catalogFoodCategories";
 import { catalogSearchVocabulary } from "./practicalProductSelection";
@@ -82,6 +82,7 @@ export async function verifiedGroceryCatalog(
       // The shared renderer collapses the original evidence under Product Details.
       // A declaration is not a comparative advantage.
       whyBetter: [
+        ...buildConciseCatalogReasons(product, result.profileUsed),
         ...(product.scanRationale ?? []).map(reason => `Product Scan rationale: ${reason}`),
         ...(product.ingredients ? [`Catalog ingredient declaration (${product.source}): ${product.ingredients.slice(0, 500)}`] : []),
         ...product.nutrition.map(fact => `Catalog nutrition (${product.source}): ${fact.statement}`),
@@ -93,6 +94,8 @@ export async function verifiedGroceryCatalog(
       productKey: product.productKey,
       catalogProduct: {
         productKey: product.productKey,
+        category: product.category,
+        mandatorySafetyUnresolved: product.mandatorySafetyUnresolved,
         name: product.name,
         brand: product.brand,
         barcode: product.barcode,
@@ -345,13 +348,15 @@ export async function verifyDevelopmentScanResult(
         scoreCards: cards,
         betterFor: [],
         ...(keepCategoryGuidance ? { outcomeCards: [], betterFor: [] } : {}),
-        // A nutrition grade is not a compatibility decision. Keep the separate warning visible.
-        ingredientConsiderations: [...new Set([
-          keepCategoryGuidance
-            ? "Category guidance does not verify an individual package. Check its current label and your restrictions."
-            : notice,
-          ...(result.ingredientConsiderations ?? []),
-        ])],
+        // A nutrition grade is not a compatibility decision. Keep one concise label caution visible without stacking duplicate boilerplate.
+        ingredientConsiderations: (() => {
+          const existing = (result.ingredientConsiderations ?? []).filter((item): item is string => typeof item === "string" && Boolean(item.trim()));
+          const hasLabelCaution = existing.some(item => /current (?:ingredient |package )?label|check the current/i.test(item));
+          const lead = keepCategoryGuidance
+            ? (hasLabelCaution ? null : "Category guidance does not verify an individual package. Check its current label and your restrictions.")
+            : notice;
+          return [...new Set([...(lead ? [lead] : []), ...existing])];
+        })(),
         educationalFooter: keepCategoryGuidance
           ? "Personalized category guidance is not allergy, medical or current-package clearance."
           : "A nutritional alignment grade is not allergy, medical or current-package clearance.",

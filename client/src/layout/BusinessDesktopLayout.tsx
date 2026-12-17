@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import {
   Building2,
   CircleGauge,
@@ -13,33 +14,33 @@ import DesktopHeader from "./DesktopHeader";
 export const BUSINESS_NAV = [
   {
     path: "/business-center/partners",
-    label: "Partner Programs",
+    label: "routeTitles.partnerPrograms",
     icon: Handshake,
     alsoMatches: ["/business-center"],
   },
   {
     path: "/business-organizations",
-    label: "Organizations",
+    label: "businessNavigation.organizations",
     icon: Building2,
   },
   {
     path: "/business-dashboard",
-    label: "Organization Dashboard",
+    label: "routeTitles.organizationDashboard",
     icon: CircleGauge,
   },
   {
     path: "/org-success-center",
-    label: "Success Center",
+    label: "businessNavigation.successCenter",
     icon: Handshake,
   },
   {
     path: "/business-center/academy",
-    label: "Academy",
+    label: "routeTitles.academy",
     icon: GraduationCap,
   },
   {
     path: "/business-center/promotions",
-    label: "Promotions",
+    label: "routeTitles.promotions",
     icon: Megaphone,
   },
 ] as const;
@@ -50,6 +51,7 @@ export default function BusinessDesktopLayout({
   children: ReactNode;
 }) {
   const [location] = useLocation();
+  const { t } = useTranslation();
 
   return (
     <div className="flex h-screen overflow-hidden bg-neutral-950 text-white">
@@ -59,7 +61,7 @@ export default function BusinessDesktopLayout({
             My Perfect Meals
           </div>
           <div className="mt-1 text-xs font-semibold uppercase tracking-wider text-orange-400">
-            Business Suite
+            {t("businessNavigation.suite")}
           </div>
         </div>
 
@@ -83,7 +85,7 @@ export default function BusinessDesktopLayout({
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {label}
+                {t(label)}
               </Link>
             );
           })}
@@ -95,7 +97,7 @@ export default function BusinessDesktopLayout({
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5 hover:text-white"
           >
             <LayoutDashboard className="h-4 w-4 shrink-0" />
-            Personal Space
+            {t("desktopNav.personalSpace")}
           </Link>
         </div>
       </aside>

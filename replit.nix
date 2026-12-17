@@ -1,5 +1,6 @@
 {pkgs}: {
   deps = [
+    pkgs.tecoc
     pkgs.ffmpeg
     pkgs.libgbm
     pkgs.libGL

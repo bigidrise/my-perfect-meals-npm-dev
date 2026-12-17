@@ -48,14 +48,19 @@ import { getGLP1FatCeiling } from './glp1/resolveGLP1MealTargets';
 import { normalizeIngredients as normalizeIngredientsToUS } from './ingredientNormalizer';
 import { 
   resolveHubCoupling, 
+  resolveMultiHubCoupling,
   validateMealForHub, 
+  validateMealForActiveHubs,
   hasHardViolations, 
   getRegenerationHint,
   isValidHubType,
   ensureHubsRegistered,
   detectHubTypeFromProfile,
+  ProtocolConflictError,
+  MultiHubResolutionUnavailableError,
   HubType,
-  HubCouplingResult 
+  HubCouplingResult,
+  type ResolvedMultiHubCoupling
 } from './hubCoupling';
 import { enforceCarbs } from '../utils/carbClassifier';
 import { 
@@ -102,7 +107,7 @@ import { scoreOncologySnackQuality } from './guardrails/validators/oncologySnack
 import { applyOncologySymptomPriority, oncologySymptomPriorityEnabled } from './guardrails/prompt/oncologySymptomPriority';
 import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
-import { estimateCaloriesFromIngredients, checkIngredientSanity, validateGeneratedIngredientMeasurements } from './calorieEstimator';
+import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements } from './calorieEstimator';
 import { mealVerificationFailure } from "./mealVerificationFailure";
 import { isClinicalAdaptationActive } from './clinicalMacroGate';
 import { resolveVarietyClassificationInput } from './createDish/varietyClassificationInput';
@@ -495,8 +500,16 @@ async function validateAndStampDiabetesResult(
   const { assertDiabetesAttemptSubject } = await import("./diabetesGenerationSnapshot");
   assertDiabetesAttemptSubject(attempt, userId);
   await ensureHubsRegistered();
-  const coupling = await resolveHubCoupling("diabetic", userId, mealType, attempt);
-  if (!coupling?.guardrails) {
+  const envelope = await loadGenerationProtocolEnvelope(userId, attempt);
+  const multiHub = await resolveMultiHubCoupling({
+    userId,
+    mealType,
+    requestedDietType: "diabetic",
+    envelope,
+    diabetesAttempt: attempt,
+  });
+  const diabeticEntry = multiHub.couplings.find((c) => c.hubType === "diabetic");
+  if (!diabeticEntry?.coupling?.guardrails) {
     throw new ProtocolContextUnavailableError();
   }
 
@@ -510,8 +523,8 @@ async function validateAndStampDiabetesResult(
   }
 
   const validated = candidates.filter((meal) => {
-    const validation = validateMealForHub(meal, "diabetic", coupling.guardrails);
-    return !hasHardViolations(validation);
+    const validation = validateMealForActiveHubs(meal, multiHub.couplings);
+    return validation.isValid;
   }).map((meal) => ({
     ...meal,
     diabeticMemory: attempt.snapshot,
@@ -1133,12 +1146,42 @@ REQUIRED STRUCTURE FOR EVERY MEAL:
         );
       }
 
+      // Resolve simultaneous active clinical hubs BEFORE initial prompt build so
+      // Active Craving Creator receives combined clinical constraints up front.
+      let cravingMultiHub: ResolvedMultiHubCoupling | null = null;
+      if (userId) {
+        try {
+          const cravingMultiHubEnvelope = await loadGenerationProtocolEnvelope(userId);
+          cravingMultiHub = await resolveMultiHubCoupling({
+            userId,
+            mealType: validMealType,
+            envelope: cravingMultiHubEnvelope,
+          });
+        } catch (hubErr) {
+          if (hubErr instanceof ProtocolConflictError) {
+            return { success: false, source: 'error', error: hubErr.message };
+          }
+          console.error(`🚫 [CRAVING/MULTI-HUB] Pre-generation multi-hub resolution unavailable — failing closed:`, hubErr);
+          return {
+            success: false,
+            source: 'error',
+            error: "We couldn't verify your active clinical guardrails for this craving. Please try again shortly.",
+          };
+        }
+      }
+      const cravingMultiHubBlock = cravingMultiHub?.combinedPromptFragment
+        ? [
+            cravingMultiHub.combinedPromptFragment.systemPrompt,
+            cravingMultiHub.combinedPromptFragment.userPromptAddition,
+          ].filter(Boolean).join("\n")
+        : "";
+
       const cravingLangInstruction = getLanguageInstruction(preferredLanguage);
       const cravingSpecificationBlock =
         buildIngredientSpecificationPromptBlock(cravingSpecificationContext);
 
       const prompt = `${cravingLangInstruction ? cravingLangInstruction + "\n\n" : ""}You are a creative chef helping someone satisfy their food craving.
-${cravingDietBlock ? `\n${cravingDietBlock}\n` : ""}${glp1CravingBlock ? `\n${glp1CravingBlock}\n` : ""}${oncologyCravingBlock}${strictMode ? `\n${buildStrictModeBlock(cravingInput)}\n` : ""}${starchGuidance ? `\n${starchGuidance}\n` : ""}
+${cravingDietBlock ? `\n${cravingDietBlock}\n` : ""}${cravingMultiHubBlock ? `\n${cravingMultiHubBlock}\n` : ""}${glp1CravingBlock ? `\n${glp1CravingBlock}\n` : ""}${oncologyCravingBlock}${strictMode ? `\n${buildStrictModeBlock(cravingInput)}\n` : ""}${starchGuidance ? `\n${starchGuidance}\n` : ""}
 ${cravingSpecificationBlock}
 
 CRAVING: "${cravingInput}"
@@ -1363,7 +1406,12 @@ The instructions field MUST be an array of ordered strings; each element is one 
                   unifiedMeal = enforceCarbs(regenRaw);
                   cravingDietaryComplianceVerified = true;
                 } else {
-                  console.error(`❌ [DIET GUARD] Craving regeneration still non-compliant for ${cravingPrimaryDiet} — badge suppressed`);
+                  console.error(`❌ [DIET GUARD] Craving regeneration still non-compliant for ${cravingPrimaryDiet} — failing closed`);
+                  return {
+                    success: false,
+                    source: 'error',
+                    error: `We couldn't generate a ${cravingPrimaryDiet}-compliant version of that dish. Please try a different request.`,
+                  };
                 }
               }
             } catch (regenErr) {
@@ -1423,6 +1471,39 @@ The instructions field MUST be an array of ordered strings; each element is one 
             ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
             : "We couldn't verify the ingredient details. Please try again.",
         };
+      }
+
+      // Independent multi-hub clinical validation on Active Craving Creator delivery.
+      if (userId) {
+        try {
+          const cravingMultiHubEnvelope = await loadGenerationProtocolEnvelope(userId);
+          const cravingMultiHub = await resolveMultiHubCoupling({
+            userId,
+            mealType: validMealType,
+            envelope: cravingMultiHubEnvelope,
+          });
+          if (cravingMultiHub.couplings.length > 0) {
+            const cravingHubValidation = validateMealForActiveHubs(unifiedMeal, cravingMultiHub.couplings);
+            if (!cravingHubValidation.isValid) {
+              console.error(`🚫 [CRAVING/MULTI-HUB] Rejected "${unifiedMeal.name}": ${cravingHubValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join('; ')}`);
+              return {
+                success: false,
+                source: 'error',
+                error: "This craving exceeded one or more of your active clinical nutrition limits. Please try a lighter or adjusted version.",
+              };
+            }
+          }
+        } catch (hubErr) {
+          if (hubErr instanceof ProtocolConflictError) {
+            return { success: false, source: 'error', error: hubErr.message };
+          }
+          console.error(`🚫 [CRAVING/MULTI-HUB] Mandatory multi-hub validation unavailable — failing closed:`, hubErr);
+          return {
+            success: false,
+            source: 'error',
+            error: "We couldn't verify this meal against your active clinical guardrails. Please try again shortly.",
+          };
+        }
       }
 
       console.log(`✅ AI generated meal: ${unifiedMeal.name}`);
@@ -2301,6 +2382,17 @@ export async function generateCravingMealOptions(
   // Medical/specialty protocol block — BGL guidance, cardiac, thyroid, anti-inflammatory,
   // and all other conditionGuidanceBlocks. Populated from the protocol envelope below.
   let specialtyMedicalBlock = '';
+  let varietyMultiHubBlock = '';
+  let _varietyEffectiveEnvelope: UserProtocolEnvelope | null = null;
+  let varietyMultiHub: ResolvedMultiHubCoupling = {
+    primaryHubType: null,
+    primaryCoupling: null,
+    activeHubTypes: [],
+    couplings: [],
+    constraintIntersection: { blockedIngredients: [], advisoryNotes: [] },
+    conflicts: [],
+    combinedPromptFragment: null,
+  };
   // Capture presentation once for this variety operation, including retries.
   // The full protocol block contains language, but this path deliberately
   // extracts only selected safety layers from it.
@@ -2401,6 +2493,18 @@ export async function generateCravingMealOptions(
     _varietyOncologyCtx = envelope.oncologySupportContext ?? null;
     varietyLanguageInstruction = getLanguageInstruction(envelope.preferredLanguage);
     varietySpecificationLanguage = resolveRequestLanguagePreference(envelope.preferredLanguage) === 'es' ? 'es' : 'en';
+    varietyMultiHub = await resolveMultiHubCoupling({
+      userId,
+      mealType: validMealType,
+      envelope,
+      diabetesAttempt,
+    });
+    if (varietyMultiHub.combinedPromptFragment) {
+      varietyMultiHubBlock = [
+        varietyMultiHub.combinedPromptFragment.systemPrompt,
+        varietyMultiHub.combinedPromptFragment.userPromptAddition,
+      ].filter(Boolean).join("\n");
+    }
     try {
         const effectiveEnvelope = overriddenDietaryIdentities?.length
           ? (() => {
@@ -2415,6 +2519,7 @@ export async function generateCravingMealOptions(
               };
             })()
           : envelope;
+        _varietyEffectiveEnvelope = effectiveEnvelope;
         const promptBlock = enforceBeforeGenerate(effectiveEnvelope, {
           userInput: cravingInput,
           generatorName: 'craving_creator',
@@ -2606,7 +2711,7 @@ export async function generateCravingMealOptions(
     const selectionBlock = cravingSelection ? buildCravingSelectionPrompt(cravingSelection) + '\n\n' : '';
     const measurementUnitsBlock =
       "\n\nMEASUREMENT UNITS: Every ingredient MUST have a positive numeric quantity and an explicit measured unit " +
-      "(oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic; whole for bell peppers; sprigs for fresh herbs; " +
+      "(oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic or whole cloves; whole or sized counts for recognized fresh produce; pods for cardamom; sticks for cinnamon; leaves for bay leaves; sprigs for fresh herbs; " +
       'named-size "each" for eggs only). NEVER use "to taste", "pinch", "dash", "slice", "medium", or vague counts.';
     const singleOptionBlock = singleOption
       ? "\n\n[SINGLE RECIPE MODE — OVERRIDE COUNT]\nReturn EXACTLY 1 complete recipe object inside the \"options\" array (options.length === 1), NOT 3 options. Put all detail into that single selected dish."
@@ -2618,7 +2723,7 @@ export async function generateCravingMealOptions(
       // image-scan already anchored the dish concept, so full gpt-4o quality
       // isn't needed for subsequent swipes.
       model: fastMode ? "gpt-4o-mini" : "gpt-4o",
-      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + (ingredientSpecificationBlock ? ingredientSpecificationBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
+      messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (varietyMultiHubBlock ? varietyMultiHubBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + (ingredientSpecificationBlock ? ingredientSpecificationBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
       temperature: stricterMode ? 0.6 : singleOption ? 0.55 : 0.85,
       max_tokens: singleOption ? 1300 : fastMode ? 1500 : 2500,
       response_format: { type: "json_object" },
@@ -2692,9 +2797,86 @@ export async function generateCravingMealOptions(
 
       const check = validateRecipePreparation(candidate, { strictIngredientForms: true });
       preparationIssues.push(...check.errors);
-      if (!check.isValid) rejections.recipe_preparation_inconsistent =
-        (rejections.recipe_preparation_inconsistent ?? 0) + 1;
-      return check.isValid;
+      if (!check.isValid) {
+        rejections.recipe_preparation_inconsistent =
+          (rejections.recipe_preparation_inconsistent ?? 0) + 1;
+        return false;
+      }
+
+      // Independent per-option ProtocolEnvelope scan (bilingual allergens,
+      // dietary identity, clinical safety, context-aware directions):
+      if (_varietyEffectiveEnvelope) {
+        const protocolScan = scanGeneratedOutput(
+          {
+            name: String(candidate?.name ?? ""),
+            description: String(candidate?.description ?? ""),
+            ingredients: Array.isArray(candidate?.ingredients) ? candidate.ingredients : [],
+            instructions: Array.isArray(candidate?.instructions) ? candidate.instructions : [],
+          },
+          _varietyEffectiveEnvelope,
+          {
+            generatorName: "craving_variety_candidate",
+            overriddenAllergens,
+          },
+        );
+        if (!protocolScan.passed) {
+          rejections.protocol_envelope_violation = (rejections.protocol_envelope_violation ?? 0) + 1;
+          return false;
+        }
+      }
+
+      // Independent per-option multi-hub clinical enforcement for Create a Dish:
+      // never accept an incompatible option merely to pad to 3 meal choices.
+      if (varietyMultiHub.couplings.length > 0) {
+        const requiresNumeric = varietyMultiHub.couplings.some(({ coupling }) => {
+          const g = coupling.guardrails;
+          return Boolean(
+            g?.carbCeiling !== undefined ||
+            g?.portionCap !== undefined ||
+            g?.proteinFloor !== undefined ||
+            g?.fatCeiling !== undefined,
+          );
+        });
+        const calories = Number(candidate?.calories ?? candidate?.nutrition?.calories);
+        const protein = Number(candidate?.protein ?? candidate?.nutrition?.protein);
+        const carbs = Number(candidate?.carbs ?? candidate?.nutrition?.carbs);
+        const fat = Number(candidate?.fat ?? candidate?.nutrition?.fat);
+        if (
+          requiresNumeric &&
+          (!Number.isFinite(calories) || !Number.isFinite(protein) || !Number.isFinite(carbs) || !Number.isFinite(fat))
+        ) {
+          rejections.multi_hub_nutrition_missing = (rejections.multi_hub_nutrition_missing ?? 0) + 1;
+          return false;
+        }
+        const hubCheck = validateMealForActiveHubs(
+          {
+            id: "variety-candidate",
+            name: String(candidate?.name ?? ""),
+            description: String(candidate?.description ?? ""),
+            ingredients: Array.isArray(candidate?.ingredients)
+              ? candidate.ingredients.map((i: any) =>
+                  typeof i === "string" ? { name: i, quantity: "", unit: "" } : { name: String(i?.name ?? i?.item ?? ""), quantity: String(i?.quantity ?? ""), unit: String(i?.unit ?? "") },
+                )
+              : [],
+            instructions: Array.isArray(candidate?.instructions) ? candidate.instructions : [],
+            calories,
+            protein,
+            carbs,
+            fat,
+            servings: 1,
+          } as unknown as UnifiedMeal,
+          varietyMultiHub.couplings,
+        );
+        if (!hubCheck.isValid) {
+          rejections.multi_hub_clinical_violation = (rejections.multi_hub_clinical_violation ?? 0) + 1;
+          if (hubCheck.combinedFixHint) {
+            preparationIssues.push(hubCheck.combinedFixHint);
+          }
+          return false;
+        }
+      }
+
+      return true;
     });
     if (Object.keys(rejections).length) {
       // Aggregate reason codes only: never log photo text, ingredients, or profile data.
@@ -3159,16 +3341,57 @@ export async function generateFridgeRescueUnified(
     ? await loadGenerationProtocolEnvelope(userId)
     : buildGuestEnvelope();
 
+  // Resolve ALL simultaneously active clinical hubs for Fridge Rescue — fails closed
+  // if clinical hub discovery fails or mandatory restrictions conflict.
+  let fridgeMultiHub: ResolvedMultiHubCoupling = {
+    primaryHubType: null,
+    primaryCoupling: null,
+    activeHubTypes: [],
+    couplings: [],
+    constraintIntersection: { blockedIngredients: [], advisoryNotes: [] },
+    conflicts: [],
+    combinedPromptFragment: null,
+  };
+  if (userId) {
+    try {
+      fridgeMultiHub = await resolveMultiHubCoupling({
+        userId,
+        mealType: validMealType,
+        envelope: _rawFridgeEnvelope,
+      });
+    } catch (err) {
+      if (err instanceof ProtocolConflictError) {
+        return { success: false, source: 'error', error: err.message };
+      }
+      console.error(`🚫 [FRIDGE/MULTI-HUB] Mandatory multi-hub validation unavailable — failing closed:`, err);
+      return {
+        success: false,
+        source: 'error',
+        error: "We couldn't verify these meals against your active clinical guardrails. Please try again shortly.",
+      };
+    }
+  }
+
   // Post-generation safety scan applied to every meal this function returns —
   // cached or freshly generated. Scans against the FULL (unfiltered) envelope;
   // the overriddenAllergens context suppresses only the exact allergen(s) a
   // valid Safety PIN authorized (exact canonical-key matching inside
-  // scanGeneratedOutput). All other allergies and protocol rules stay enforced.
-  const _fridgeScanMeals = (meals: UnifiedMeal[], label: string): UnifiedMeal[] =>
-    filterMealsByProtocol(meals, _rawFridgeEnvelope, {
+  // scanGeneratedOutput). All other allergies, protocol rules, and active clinical
+  // hubs stay enforced simultaneously.
+  const _fridgeScanMeals = (meals: UnifiedMeal[], label: string): UnifiedMeal[] => {
+    const protocolFiltered = filterMealsByProtocol(meals, _rawFridgeEnvelope, {
       generatorName: `fridge_rescue_${label}`,
       overriddenAllergens: overriddenAllergens?.length ? overriddenAllergens : undefined,
     });
+    if (fridgeMultiHub.couplings.length === 0) return protocolFiltered;
+    return protocolFiltered.filter((meal) => {
+      const hubResult = validateMealForActiveHubs(meal, fridgeMultiHub.couplings);
+      if (!hubResult.isValid) {
+        console.warn(`🚫 [FRIDGE/MULTI-HUB:${label}] Filtered out "${meal.name}": ${hubResult.violations.map(v => `[${v.hubType}] ${v.message}`).join('; ')}`);
+      }
+      return hubResult.isValid;
+    });
+  };
 
   const hasFridgeMealIntegrity = (m: {
     ingredients?: unknown;
@@ -3955,49 +4178,63 @@ export async function generateFromDescriptionUnified(
   
   try {
     await ensureHubsRegistered();
-    
-    let hubCoupling: HubCouplingResult | null = null;
-    let effectiveHubType: HubType | null = null;
-    
-    if (userId) {
-      if (isValidHubType(dietType)) {
-        // Caller explicitly named a clinical hub — use it directly.
-        effectiveHubType = dietType;
-      } else if (dietType == null) {
-        // No diet type provided at all — auto-detect from the user's profile.
-        // This covers legacy callers that omit the field entirely.
-        effectiveHubType = await detectHubTypeFromProfile(userId);
-      }
-      // else: caller passed an explicit non-hub diet type (e.g. "general-nutrition",
-      // "beachbody") — respect that intent and skip clinical hub injection entirely.
-      // The weekly meal builder, general nutrition builder, etc. all fall here.
-      
-      if (effectiveHubType) {
-        try {
-          hubCoupling = await resolveHubCoupling(
-            effectiveHubType,
-            userId,
-            validMealType,
-            effectiveHubType === "diabetic" ? resolvedDiabetesAttempt : undefined,
-          );
-          if (hubCoupling) {
-            console.log(`🔌 Hub coupling loaded for ${effectiveHubType}`);
-          } else if (effectiveHubType === "diabetic" && resolvedDiabetesAttempt) {
-            throw new ProtocolContextUnavailableError();
-          }
-        } catch (err) {
-          if (effectiveHubType === "diabetic" && resolvedDiabetesAttempt) throw err;
-          console.warn(`⚠️ Failed to load hub coupling for ${effectiveHubType}, continuing without:`, err);
-        }
-      }
-    }
-    
-    // ── Load protocol envelope (drives all dietary enforcement) ───────────────
+
+    // ── Load protocol envelope FIRST (authoritative resolved nutritional identity) ──
     const chefEnvelope = protocolEnvelope ?? (userId
       ? diabetesSubjectScope === "personal"
         ? await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt, { personalSubject: true })
         : await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt)
       : buildGuestEnvelope());
+
+    // ── Centralized multi-hub resolution: enforce ALL simultaneous active hubs ──
+    // Selecting a different builder (e.g. general-nutrition, beachbody) may shape
+    // presentation, but NEVER silently deactivates active mandatory clinical hubs.
+    let multiHubCoupling: ResolvedMultiHubCoupling = {
+      primaryHubType: null,
+      primaryCoupling: null,
+      activeHubTypes: [],
+      couplings: [],
+      constraintIntersection: { blockedIngredients: [], advisoryNotes: [] },
+      conflicts: [],
+      combinedPromptFragment: null,
+    };
+    let hubCoupling: HubCouplingResult | null = null;
+    let effectiveHubType: HubType | null = null;
+
+    if (userId) {
+      try {
+        multiHubCoupling = await resolveMultiHubCoupling({
+          userId,
+          mealType: validMealType,
+          requestedDietType: dietType,
+          envelope: chefEnvelope,
+          diabetesAttempt: resolvedDiabetesAttempt,
+        });
+        effectiveHubType = multiHubCoupling.primaryHubType;
+        hubCoupling = multiHubCoupling.primaryCoupling
+          ? {
+              ...multiHubCoupling.primaryCoupling,
+              promptFragment: multiHubCoupling.combinedPromptFragment ?? multiHubCoupling.primaryCoupling.promptFragment,
+            }
+          : null;
+        if (multiHubCoupling.activeHubTypes.length > 0) {
+          console.log(`🔌 Multi-hub coupling loaded: [${multiHubCoupling.activeHubTypes.join(', ')}] (primary: ${effectiveHubType})`);
+        }
+      } catch (err) {
+        if (err instanceof ProtocolConflictError) {
+          return {
+            success: false,
+            source: 'error',
+            error: err.message,
+          };
+        }
+        if (err instanceof MultiHubResolutionUnavailableError || resolvedDiabetesAttempt) {
+          throw new ProtocolContextUnavailableError();
+        }
+        console.error(`🚫 Failed to load multi-hub coupling — failing closed:`, err);
+        throw new ProtocolContextUnavailableError();
+      }
+    }
 
     // Temporary diet override replaces the profile diet for this generation.
     // Hard restrictions (allergies, medical, procedural rules) always come from chefEnvelope unchanged.
@@ -4053,6 +4290,7 @@ export async function generateFromDescriptionUnified(
         if (behavioralProfile) {
           behavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
             suppressHistoricalCuisines: Boolean(chefEnvelope.cuisinePreference),
+            activeConstraints: chefEnvelope,
           });
           console.log(`🧠 [BehavioralMemory] Profile loaded — ${behavioralProfile.auditMeta.evidenceCount} signals | proteins: ${behavioralProfile.patterns.prefersProteins.join(", ") || "none"} | cuisines: ${chefEnvelope.cuisinePreference ? `suppressed (explicit=${chefEnvelope.cuisinePreference})` : (behavioralProfile.patterns.prefersCuisines.join(", ") || "none")}`);
         } else {
@@ -4155,7 +4393,7 @@ ${hubCoupling?.promptFragment?.userPromptAddition || ''}
 INGREDIENT MEASUREMENT RULES (NON-NEGOTIABLE):
 Every ingredient MUST use a precise, measurable quantity. No vague units. No guessing.
 ${getMeasurementPromptBlock(descMeasurementSystem)}
-FORBIDDEN UNITS — NEVER use: "each", "piece", "pieces", "serving", "servings", "handful", "unit", "units", "medium", "large", "small" as a unit
+FORBIDDEN VAGUE UNITS — NEVER use: "to taste", "as needed", "dash", "handful", "serving", "servings", "unit", "units", "knob", "inch", "slice", "slices", or count units ("each", "piece", "small", "medium", "large", "whole") for meats, seafood, cheeses, oils, fats, grains, pasta, nuts, or sweeteners.
 
 ${buildIngredientSpecificationPromptBlock({
   sourceType: "generated_recipe",
@@ -4185,10 +4423,11 @@ FORMAT: Return as JSON object:
 Create the recipe for: "${description}"${requestedMacroPrompt ? `\n\n${requestedMacroPrompt}` : ""}
 
 STRICT INGREDIENT MEASUREMENT UNITS (MANDATORY — recipes with unsupported units are rejected):
-- Every ingredient MUST have a positive numeric quantity (e.g. "0.5", "1", "4") and one of these EXACT supported units: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz.
-- Allowed culinary exceptions ONLY: "clove"/"cloves" for garlic; "sprig"/"sprigs" for fresh rosemary, thyme, oregano, sage, parsley, cilantro, dill, mint, basil, tarragon, or marjoram; "scoop"/"scoops" for protein powder; "whole" ONLY for bell peppers; "each" ONLY for fresh eggs with an explicit size in the name (e.g. "large eggs").
-- NEVER use "to taste", "pinch", "dash", "piece", "inch", "knob", "pod", "pods", "leaf", "leaves", "stick", "sticks", "slice", "slices", "small", "medium", "large", "handful", "serving", "unit", "each" (for non-eggs), or "whole" (for non-bell-peppers).
-- Convert whole/aromatic/produce items to measured mass or volume (e.g. ginger -> "1 tbsp grated fresh ginger", cucumber/onion/tomato -> "0.5 cup diced cucumber", green chili -> "1 tsp minced green chili", whole spices/leaves -> "0.5 tsp cardamom" or "1 tbsp chopped curry leaves", flatbread/roti -> "2 oz whole wheat roti").`;
+- Every ingredient MUST have a positive numeric quantity (e.g. "0.5", "1", "4") and an explicit supported unit: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz.
+- Supported culinary count exceptions: "clove"/"cloves" for garlic or whole cloves; "sprig"/"sprigs" for listed fresh herbs; "leaf"/"leaves" (or "each") for culinary aromatic leaves (bay, curry, kaffir lime, basil, mint, oregano, sage, shiso, epazote); "pod"/"pods" for cardamom; "stick"/"sticks" for cinnamon; "star"/"stars" for star anise; "pinch"/"thread"/"threads"/"strand"/"strands" for saffron; "stalk"/"stalks" for lemongrass; "scoop"/"scoops" for protein powder; "whole"/"small"/"medium"/"large"/"each" ONLY for recognized whole produce (eggplant, onion, tomato, bell pepper, potato, sweet potato, carrot, zucchini, cucumber, avocado, lemon, lime, apple, banana, green chili/jalapeño/serrano, shallot, scallion, radish) and sized fresh eggs (e.g. "large eggs").
+- NEVER put adjustable or vague phrases ("to taste", "as needed", "approximately", "about", "for frying", "for dusting", "optional", "dash", "handful", "serving", "unit", "knob", "inch", "slice", "al gusto", "según sea necesario") in "quantity" or "unit", and NEVER use count units for meats, poultry, seafood, cheeses, oils/fats, grains/flours, nuts, sauces, or sweeteners (always use weight or volume for those).
+- ADJUSTABLE PREPARATION QUANTITIES: When a dish uses an adjustable liquid, seasoning, or frying medium, ALWAYS provide an explicit positive numeric starting quantity and supported unit in the ingredient row (for example: "0.25" + "tsp" for seasoning, "0.5" + "cup" for dough/simmering liquid, "1.5" + "cup" for a deep-frying oil bath labeled "for deep frying" in "name"), and place any adjustment guidance (such as "adjust liquid for dough consistency" or "season to taste") in "instructions" — NEVER in "quantity" or "unit". Preserve strict measured quantities for calorie-dense, sodium-sensitive, and clinically restricted ingredients.
+- Convert unsupported whole/aromatic/produce items to measured mass or volume (e.g. ginger -> "1 tbsp grated fresh ginger", flatbread/roti -> "2 oz whole wheat roti").`;
 
     // Apply diet-specific guardrails — skip dietary rules when strictMode is ON
     // (guardrails inject balance/wholefood rules that add unwanted ingredients).
@@ -4336,13 +4575,60 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       ? await import("./humanFoodContext/requestExecutionState")
       : null;
     let substitutionPassUsed = false;
+    let specRepairUsed = false;
+    type TargetedSpecRepairState = {
+      baseMealJson: string;
+      baseName: string;
+      ingredientCount: number;
+      baseQuantities: Array<{ quantity: string; unit: string }>;
+      baseInstructions: string[];
+      baseNutrition: {
+        calories: unknown;
+        protein: unknown;
+        starchyCarbs: unknown;
+        fibrousCarbs: unknown;
+        fat: unknown;
+      };
+      repairLines: string[];
+    };
+    let pendingTargetedSpecRepair: TargetedSpecRepairState | null = null;
+    const specLang: "en" | "es" =
+      resolveRequestLanguagePreference(preferredLanguage ?? chefEnvelope.preferredLanguage) === "es" ? "es" : "en";
+    const buildEarlySpecHint = (rawIngredients: unknown): string => {
+      if (!Array.isArray(rawIngredients)) return "";
+      const findings = validateIngredientSpecifications(
+        rawIngredients.map((item: any) =>
+          typeof item === "string"
+            ? { name: item }
+            : {
+                name: item?.name || item?.item || "",
+                quantity: item?.quantity,
+                amount: item?.amount,
+                unit: item?.unit,
+                notes: item?.notes,
+                preparationNote: item?.preparationNote,
+              }
+        ),
+        { sourceType: "generated_recipe", language: specLang },
+      );
+      if (findings.length === 0) return "";
+      return (
+        " ALSO FIX INGREDIENT SPECIFICATIONS: " +
+        findings
+          .slice(0, 8)
+          .map(f => `Ingredient "${f.ingredientName}": ${f.repairHint}`)
+          .join(" ")
+      );
+    };
     // undefined = no validation context (non-vegan/vegetarian/pescatarian or legacy path)
     // true  = compliance confirmed   false = compliance failed / unresolvable
     let dietaryComplianceVerified: boolean | undefined = undefined;
 
     while (attemptCount < MAX_REGENERATION_ATTEMPTS) {
       attemptCount++;
-      if (previousRejectedCandidate && humanFoodExecutionState && rejectionTools) {
+      const activeTargetedSpecRepair: TargetedSpecRepairState | null = pendingTargetedSpecRepair;
+      pendingTargetedSpecRepair = null;
+      if (!activeTargetedSpecRepair && previousRejectedCandidate && humanFoodExecutionState && rejectionTools) {
         rejectionTools.recordRejectedHumanFoodCandidate(
           humanFoodExecutionState,
           previousRejectedCandidate,
@@ -4358,10 +4644,31 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       // (no budget ceilings) so the AI can still produce a clean compliant meal even when
       // the remaining budget math would make the constraint unsolvable.
       const isLastAttempt = attemptCount === MAX_REGENERATION_ATTEMPTS;
-      const useRelaxedPrompt = isLastAttempt && relaxedMessages !== null;
-      const currentMessages = useRelaxedPrompt ? [...relaxedMessages!] : [...messages];
+      const useRelaxedPrompt = !activeTargetedSpecRepair && isLastAttempt && relaxedMessages !== null;
+      const currentMessages = activeTargetedSpecRepair
+        ? [
+            ...(systemPrompt ? [{ role: 'system' as const, content: systemPrompt }] : []),
+            {
+              role: 'user' as const,
+              content:
+                `TARGETED INGREDIENT SPECIFICATION REPAIR (NO SUBSTITUTIONS, NO INVENTED ATTRIBUTES).\n` +
+                `The following recipe already passed safety, dietary, clinical, measurement, and calorie checks, ` +
+                `but specific ingredient labels need explicit form/cut/state qualifiers consistent with the recipe's own preparation steps.\n\n` +
+                `RULES (MANDATORY):\n` +
+                `- Return the SAME JSON object structure with the EXACT SAME ${activeTargetedSpecRepair.ingredientCount} ingredients in the same order.\n` +
+                `- Do NOT substitute foods, add/remove ingredients, weaken any allergy/dietary/clinical rule, or invent attributes unsupported by the recipe's own instructions.\n` +
+                `- Clarify ONLY the flagged ingredient "name" fields below so they match the recipe's actual preparation and nutrition.\n` +
+                `- Keep all measurements in supported units and keep reported macros accurate to the clarified ingredients.\n\n` +
+                `REQUIRED CLARIFICATIONS:\n` +
+                activeTargetedSpecRepair.repairLines.join('\n') + `\n\n` +
+                `CURRENT RECIPE JSON:\n${activeTargetedSpecRepair.baseMealJson}`,
+            },
+          ]
+        : (useRelaxedPrompt ? [...relaxedMessages!] : [...messages]);
 
-      if (useRelaxedPrompt) {
+      if (activeTargetedSpecRepair) {
+        console.log(`🔧 [CreateWithChef] Running 1 bounded targeted ingredient-specification repair pass`);
+      } else if (useRelaxedPrompt) {
         console.log(`🔄 [BeachBody] Last attempt — remaining macro ceiling relaxed, applying clean-eating fallback`);
         if (lastFixHint) {
           currentMessages.push({ role: 'user', content: `IMPORTANT CORRECTION: ${lastFixHint} (Remaining macro budget constraints have been relaxed for this attempt — focus on phase rules and clean ingredients only.)` });
@@ -4376,7 +4683,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       // to ADAPT the requested dish: strip the ceiling-violating components
       // (roux, heavy fat, white rice/pasta base) while preserving the dish's
       // identity, flavors, and protein.
-      if (clinicalAdaptationActive && isLastAttempt && attemptCount > 1) {
+      if (!activeTargetedSpecRepair && clinicalAdaptationActive && isLastAttempt && attemptCount > 1) {
         const ceilingLines: string[] = [];
         // Remaining daily carbs are not clinical authority. The independent
         // diabetes protocol remains responsible for glucose safety.
@@ -4414,6 +4721,50 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       }
       
       const mealData = JSON.parse(content);
+      if (activeTargetedSpecRepair) {
+        const normText = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+        const sameName = normText(mealData?.name) === normText(activeTargetedSpecRepair.baseName);
+        const sameCount =
+          Array.isArray(mealData?.ingredients) &&
+          mealData.ingredients.length === activeTargetedSpecRepair.ingredientCount;
+        const sameQuantities =
+          sameCount &&
+          mealData.ingredients.every((ing: any, idx: number) => {
+            const expected = activeTargetedSpecRepair.baseQuantities[idx];
+            return (
+              normText(ing?.quantity ?? ing?.amount) === expected.quantity &&
+              normText(ing?.unit) === expected.unit
+            );
+          });
+        const repairedInstructions = Array.isArray(mealData?.instructions)
+          ? mealData.instructions.map((s: unknown) => normText(s))
+          : [];
+        const sameInstructions =
+          repairedInstructions.length === activeTargetedSpecRepair.baseInstructions.length &&
+          repairedInstructions.every((s: string, idx: number) => s === activeTargetedSpecRepair.baseInstructions[idx]);
+        const bn: TargetedSpecRepairState["baseNutrition"] = activeTargetedSpecRepair.baseNutrition;
+        const sameNutrition =
+          mealData?.calories === bn.calories &&
+          mealData?.protein === bn.protein &&
+          mealData?.starchyCarbs === bn.starchyCarbs &&
+          mealData?.fibrousCarbs === bn.fibrousCarbs &&
+          mealData?.fat === bn.fat;
+
+        if (!sameName || !sameCount || !sameQuantities || !sameInstructions || !sameNutrition) {
+          console.warn(
+            `⚠️ [CreateWithChef] Targeted specification repair altered protected fields ` +
+            `(sameName=${sameName}, sameCount=${sameCount}, sameQuantities=${sameQuantities}, ` +
+            `sameInstructions=${sameInstructions}, sameNutrition=${sameNutrition}) — failing closed`
+          );
+          return {
+            success: false,
+            source: "error",
+            error: specLang === "es"
+              ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
+              : "We couldn't verify the ingredient details. Please try again.",
+          };
+        }
+      }
       // Validate original measurements before normalization can conceal defects.
       const measurementsValid = validateGeneratedIngredientMeasurements(mealData?.ingredients);
       const sanityValid = measurementsValid
@@ -4432,38 +4783,13 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           (offendingRows.length > 0 ? `, offending=[${offendingRows.join(" | ")}]` : "")
         );
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          const earlySpecFindings = Array.isArray(mealData?.ingredients)
-            ? validateIngredientSpecifications(
-                mealData.ingredients.map((item: any) =>
-                  typeof item === "string"
-                    ? { name: item }
-                    : {
-                        name: item?.name || item?.item || "",
-                        quantity: item?.quantity,
-                        amount: item?.amount,
-                        unit: item?.unit,
-                        notes: item?.notes,
-                        preparationNote: item?.preparationNote,
-                      }
-                ),
-                {
-                  sourceType: "generated_recipe",
-                  language: resolveRequestLanguagePreference(preferredLanguage ?? chefEnvelope.preferredLanguage) === "es" ? "es" : "en",
-                }
-              )
-            : [];
-          const earlySpecHint = earlySpecFindings.length > 0
-            ? " ALSO FIX INGREDIENT SPECIFICATIONS: " +
-              earlySpecFindings
-                .slice(0, 6)
-                .map(f => `Ingredient "${f.ingredientName}": ${f.repairHint}`)
-                .join(" ")
-            : "";
+          const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
           lastFixHint =
             "INGREDIENT MEASUREMENT ERROR: Every ingredient MUST have a name, an explicit positive numeric quantity, " +
-            "and a supported unit ONLY from: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz " +
-            "(plus cloves for garlic, sprigs for listed fresh herbs, scoop for protein powder, whole ONLY for bell peppers, or sized large/medium/small eggs). " +
-            "NEVER use pinch, dash, to taste, piece, inch, pod, leaf, stick, slice, small, medium, large, handful, or each for non-eggs. " +
+            "and a supported unit from: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz " +
+            "(plus supported culinary counts: cloves for garlic/whole cloves, sprigs for listed fresh herbs, leaves/each for culinary aromatic leaves, pods for cardamom, sticks for cinnamon, stars for star anise, pinch/threads/strands for saffron, stalks for lemongrass, scoop for protein powder, whole/small/medium/large/each for recognized whole produce, or sized large/medium/small eggs). " +
+            "NEVER put adjustable or vague phrases (to taste, as needed, approximately, about, for frying, for dusting, dash, handful, serving, unit, knob, inch, slice, al gusto, según sea necesario) in quantity or unit, and never use count units for meats, cheeses, oils/fats, grains, nuts, sauces, or sweeteners. " +
+            "For any adjustable liquid, seasoning, or frying medium, give an explicit positive numeric starting quantity and supported unit in the ingredient row and place adjustment guidance in instructions. " +
             (offendingRows.length > 0
               ? `Fix these exact ingredients: ${offendingRows.join("; ")}. `
               : "") +
@@ -4506,11 +4832,13 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       // dietary validation. One retry with an explicit correction hint.
       if (!checkIngredientSanity([mealData], requestedServings, description)) {
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
+          const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
           lastFixHint =
             `INGREDIENT QUANTITY ERROR: The recipe has unrealistic quantities for ${requestedServings} serving(s). ` +
             `For baked goods, oil/fat must not exceed ½ cup total, sugar ½ cup total, ` +
             `and flour ~1.5 cups per serving. Scale all ingredients to realistic culinary ratios ` +
-            `for exactly ${requestedServings} serving(s).`;
+            `for exactly ${requestedServings} serving(s).` +
+            earlySpecHint;
           console.warn(`[CHEF SANITY] Ingredient sanity failed — attempt ${attemptCount} — regenerating`);
           continue;
         }
@@ -4523,33 +4851,49 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
 
       // ── Nutrition plausibility gate ───────────────────────────────────────
       // Compares LLM-reported calories against an ingredient-derived estimate.
-      // Catches catastrophic disconnects (LLM reports 800 kcal, ingredients imply 8,000+).
-      // Estimator is approximate — thresholds catch order-of-magnitude failures, not rounding.
+      // Distinguishes explicit deep-frying bath oil from consumed/incorporated
+      // oils while keeping exact [0.35, 2.5] thresholds and never excluding oil.
       {
-        const estPerServing = estimateCaloriesFromIngredients(tempMeal.ingredients, requestedServings);
-        const repPerServing = tempMeal.calories;
-        const ratio = estPerServing > 0 ? repPerServing / estPerServing : 1;
-        const LOW = 0.35;   // reported < 35% of estimate → catastrophic under-reporting
-        const HIGH = 2.5;   // reported > 250% of estimate → suspicious over-reporting
-        const plausible = ratio >= LOW && ratio <= HIGH;
+        const plausibility = evaluateNutritionPlausibility(
+          tempMeal.ingredients,
+          tempMeal.calories,
+          requestedServings,
+          {
+            instructions: Array.isArray(tempMeal.instructions)
+              ? tempMeal.instructions
+              : typeof tempMeal.instructions === "string"
+                ? [tempMeal.instructions]
+                : undefined,
+            description,
+          },
+        );
+        const estPerServing = plausibility.estimatedPerServing;
+        const repPerServing = plausibility.reportedPerServing;
+        const ratio = plausibility.ratio;
+        const plausible = plausibility.plausible;
 
         console.log(
           `[NUTRITION PLAUSIBILITY] reported=${repPerServing} kcal/serving | ` +
-          `estimated=${Math.round(estPerServing)} kcal/serving | ratio=${ratio.toFixed(2)} | ` +
-          `servings=${requestedServings} | outcome=${plausible ? 'PASS' : 'FAIL'}`
+          `estimated=${Math.round(estPerServing)} kcal/serving` +
+          (plausibility.hasCookingMediumOil
+            ? ` (edibleBase=${Math.round(plausibility.baseFoodPerServing)}, fryingBath=${Math.round(plausibility.cookingMediumPerServing)})`
+            : "") +
+          ` | ratio=${ratio.toFixed(2)} | servings=${requestedServings} | outcome=${plausible ? 'PASS' : 'FAIL'}`
         );
 
         if (!plausible && attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          const dir = ratio < LOW ? 'under-reported' : 'over-reported';
+          const dir = plausibility.direction === 'under-reported' ? 'under-reported' : 'over-reported';
+          const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
           lastFixHint =
             `NUTRITION MISMATCH: Recipe reports ${repPerServing} kcal/serving but ingredient quantities ` +
-            `imply approximately ${Math.round(estPerServing)} kcal/serving (ratio ${ratio.toFixed(2)} — ${dir}). ` +
-            (ratio < LOW
+            `imply approximately ${Math.round(plausibility.hasCookingMediumOil ? plausibility.baseFoodPerServing : estPerServing)} kcal/serving (ratio ${ratio.toFixed(2)} — ${dir}). ` +
+            (dir === 'under-reported'
               ? `High-calorie ingredients (oil, butter, flour, sugar, cream) produce far more calories than reported. ` +
                 `Either reduce quantities to match ~${repPerServing} kcal/serving, or correct the reported calories to reflect the actual ingredients.`
               : `Reported calories exceed what the ingredient quantities could plausibly contain. ` +
                 `Ensure ingredient amounts match the stated calorie level.`) +
-            ` For ${requestedServings} serving(s), total recipe calories should be ~${repPerServing * requestedServings} kcal.`;
+            ` For ${requestedServings} serving(s), total recipe calories should be ~${repPerServing * requestedServings} kcal.` +
+            earlySpecHint;
           console.warn(`[NUTRITION PLAUSIBILITY] ${dir} — ratio=${ratio.toFixed(2)} — attempt ${attemptCount} — regenerating`);
           continue;
         }
@@ -4564,19 +4908,19 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         }
       }
 
-      if (effectiveHubType && hubCoupling?.guardrails) {
-        const hubValidation = validateMealForHub(tempMeal, effectiveHubType, hubCoupling.guardrails);
-        if (hasHardViolations(hubValidation)) {
-          console.warn(`🚨 Attempt ${attemptCount}: Hub validation failed - ${hubValidation.violations.map(v => v.message).join(', ')}`);
+      if (multiHubCoupling.couplings.length > 0) {
+        const multiValidation = validateMealForActiveHubs(tempMeal, multiHubCoupling.couplings);
+        if (!multiValidation.isValid) {
+          console.warn(`🚨 Attempt ${attemptCount}: Multi-hub validation failed - ${multiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
           if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-            lastFixHint = getRegenerationHint(effectiveHubType, hubValidation.violations);
+            lastFixHint = multiValidation.combinedFixHint;
             continue;
           } else {
-            console.error(`❌ Hub guardrails exhausted after ${attemptCount} attempts - falling back to safe template`);
+            console.error(`❌ Multi-hub guardrails exhausted after ${attemptCount} attempts - failing closed`);
             throw new Error(`Hub validation failed after ${MAX_REGENERATION_ATTEMPTS} attempts`);
           }
-        } else if (hubValidation.violations.length > 0) {
-          console.warn(`⚠️ Hub validation soft warnings: ${hubValidation.violations.map(v => v.message).join(', ')}`);
+        } else if (multiValidation.violations.length > 0) {
+          console.warn(`⚠️ Multi-hub validation soft warnings: ${multiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
         }
       } else if (dietType) {
         // Run primary-diet validation for non-hub, non-GLP-1-only paths.
@@ -4696,9 +5040,14 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
                 `FORBIDDEN: ${(RESTRICTION_EXPANSION[chefPrimaryDiet] || []).join(', ')}.`;
               continue;
             }
-            // Exhausted retries — meal cannot be certified
-            console.error(`❌ [DIET GUARD] ${chefPrimaryDiet} compliance unresolvable after ${attemptCount} attempts — badge suppressed`);
-            dietaryComplianceVerified = false;
+            // Exhausted retries — mandatory dietary identity violations must fail closed;
+            // badge suppression is never a substitute for enforcing a mandatory diet.
+            console.error(`❌ [DIET GUARD] ${chefPrimaryDiet} compliance unresolvable after ${attemptCount} attempts — failing closed`);
+            return {
+              success: false,
+              source: 'error',
+              error: `We couldn't generate a ${chefPrimaryDiet}-compliant meal for that request. Please try another option.`,
+            };
           } else {
             console.log(`✅ [DIET GUARD] ${chefPrimaryDiet} compliance confirmed after substitution — confidence: ${dietValidation.confidence}`);
             dietaryComplianceVerified = true;
@@ -4718,8 +5067,22 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
             console.warn(`🥦 [STARCH GUARD] Stacking violation on attempt ${attemptCount} — regenerating with fix hint`);
             continue;
           }
-          // Exhausted retries — log and continue (prefer serving over hard-blocking user)
-          console.error(`❌ [STARCH GUARD] Starch stacking unresolvable after ${attemptCount} attempts — serving as-is`);
+          // Mandatory clinical carbohydrate restriction (diabetes / diabetic hub)
+          // must fail closed on starch stacking exhaustion; non-clinical vegetarian/vegan
+          // plating optimization remains advisory.
+          const mandatoryClinicalCarbRestriction =
+            multiHubCoupling.activeHubTypes.includes('diabetic') ||
+            diabeticClinicalActive ||
+            chefEnvelope.hasDiabetes;
+          if (mandatoryClinicalCarbRestriction) {
+            console.error(`❌ [STARCH GUARD] Mandatory clinical starch restriction unresolvable after ${attemptCount} attempts — failing closed`);
+            return {
+              success: false,
+              source: 'error',
+              error: "We couldn't balance the carbohydrates in this meal within your clinical starch restriction. Please try a lighter or lower-starch option.",
+            };
+          }
+          console.warn(`⚠️ [STARCH GUARD] Advisory vegetarian/vegan starch stacking unresolvable after ${attemptCount} attempts — continuing as advisory`);
         }
       }
 
@@ -4928,29 +5291,72 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
             .map(finding => `${finding.code}:${finding.ingredientName}`)
             .join(" | ")
         );
-        if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          const groupedHints = new Map<string, string[]>();
-          for (const finding of specificationFindings) {
-            const existing = groupedHints.get(finding.ingredientName) ?? [];
-            if (!existing.includes(finding.repairHint)) {
-              existing.push(finding.repairHint);
-            }
-            groupedHints.set(finding.ingredientName, existing);
+        const groupedHints = new Map<string, string[]>();
+        for (const finding of specificationFindings) {
+          const existing = groupedHints.get(finding.ingredientName) ?? [];
+          if (!existing.includes(finding.repairHint)) {
+            existing.push(finding.repairHint);
           }
+          groupedHints.set(finding.ingredientName, existing);
+        }
+        const repairLines = [...groupedHints.entries()]
+          .slice(0, 8)
+          .map(([ingredientName, hints]) =>
+            `Ingredient "${ingredientName}": ${hints.join(" ")} Put every required specification directly inside the ingredient's "name" field (for example: "raw trimmed beef sirloin steak", "solomillo de res crudo sin grasa externa", "dry whole wheat pasta", "nonfat plain Greek yogurt").`
+          );
+        if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
           lastFixHint = [
-            ...[...groupedHints.entries()]
-              .slice(0, 8)
-              .map(([ingredientName, hints]) =>
-                `Ingredient "${ingredientName}": ${hints.join(" ")} Put every required specification directly inside the ingredient's "name" field (for example: "raw trimmed beef sirloin steak", "solomillo de res crudo sin grasa externa", "dry whole wheat pasta", "nonfat plain Greek yogurt").`
-              ),
-            'Keep EVERY ingredient on a supported measured unit (oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic; sprigs for listed fresh herbs; NEVER use "each", "piece", "small", "medium", or "large" for produce like lemon, lime, onion, or potato — use tbsp, cup, oz, or g).',
+            ...repairLines,
+            'Keep EVERY ingredient on a supported measured unit (oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; plus supported culinary counts for garlic/whole cloves, listed fresh herb sprigs, culinary aromatic leaves, cardamom pods, cinnamon sticks, star anise, saffron pinch/threads, lemongrass stalks, recognized whole produce, and sized eggs; use weight or volume for meats, cheeses, oils, grains, nuts, sauces, and sweeteners).',
           ].join("\n");
+          continue;
+        }
+        if (!specRepairUsed && Array.isArray(mealData?.ingredients) && mealData.ingredients.length > 0) {
+          specRepairUsed = true;
+          const normField = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+          pendingTargetedSpecRepair = {
+            baseMealJson: JSON.stringify({
+              name: mealData.name,
+              description: mealData.description,
+              ingredients: mealData.ingredients,
+              instructions: mealData.instructions,
+              calories: mealData.calories,
+              protein: mealData.protein,
+              starchyCarbs: mealData.starchyCarbs,
+              fibrousCarbs: mealData.fibrousCarbs,
+              fat: mealData.fat,
+              cookingTime: mealData.cookingTime,
+              difficulty: mealData.difficulty,
+              ...(Array.isArray(mealData.substitutionNotes) ? { substitutionNotes: mealData.substitutionNotes } : {}),
+            }),
+            baseName: String(mealData.name ?? ""),
+            ingredientCount: mealData.ingredients.length,
+            baseQuantities: mealData.ingredients.map((ing: any) => ({
+              quantity: normField(ing?.quantity ?? ing?.amount),
+              unit: normField(ing?.unit),
+            })),
+            baseInstructions: Array.isArray(mealData.instructions)
+              ? mealData.instructions.map((s: unknown) => normField(s))
+              : [],
+            baseNutrition: {
+              calories: mealData.calories,
+              protein: mealData.protein,
+              starchyCarbs: mealData.starchyCarbs,
+              fibrousCarbs: mealData.fibrousCarbs,
+              fat: mealData.fat,
+            },
+            repairLines,
+          };
+          // Re-run strictly once through the full validation loop with the
+          // targeted repair payload so every original safety, measurement,
+          // sanity, plausibility, clinical, and specification gate re-verifies it.
+          attemptCount--;
           continue;
         }
         return {
           success: false,
           source: "error",
-          error: resolveRequestLanguagePreference(preferredLanguage) === "es"
+          error: specLang === "es"
             ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
             : "We couldn't verify the ingredient details. Please try again.",
         };
@@ -5172,44 +5578,61 @@ export async function generateSnackFromCravingUnified(
   
   try {
     await ensureHubsRegistered();
-    
-    let snackHubCoupling: HubCouplingResult | null = null;
-    let snackEffectiveHubType: HubType | null = null;
-    
-    if (userId) {
-      if (isValidHubType(dietType)) {
-        snackEffectiveHubType = dietType;
-      } else if (dietType == null) {
-        snackEffectiveHubType = await detectHubTypeFromProfile(userId);
-      }
-      // else: explicit non-hub diet type → skip clinical hub injection
-      
-      if (snackEffectiveHubType) {
-        try {
-          snackHubCoupling = await resolveHubCoupling(
-            snackEffectiveHubType,
-            userId,
-            'snack',
-            snackEffectiveHubType === "diabetic" ? resolvedDiabetesAttempt : undefined,
-          );
-          if (snackHubCoupling) {
-            console.log(`🔌 Snack hub coupling loaded for ${snackEffectiveHubType}`);
-          } else if (snackEffectiveHubType === "diabetic" && resolvedDiabetesAttempt) {
-            throw new ProtocolContextUnavailableError();
-          }
-        } catch (err) {
-          if (snackEffectiveHubType === "diabetic" && resolvedDiabetesAttempt) throw err;
-          console.warn(`⚠️ Failed to load hub coupling for snack, continuing without:`, err);
-        }
-      }
-    }
-    
-    // ── Load protocol envelope (drives all dietary enforcement) ───────────────
+
+    // ── Load protocol envelope FIRST (authoritative resolved nutritional identity) ──
     const snackEnvelope = protocolEnvelope ?? (userId
       ? diabetesSubjectScope === "personal"
         ? await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt, { personalSubject: true })
         : await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt)
       : buildGuestEnvelope());
+
+    // ── Centralized multi-hub resolution for snacks ───────────────────────────
+    let snackMultiHubCoupling: ResolvedMultiHubCoupling = {
+      primaryHubType: null,
+      primaryCoupling: null,
+      activeHubTypes: [],
+      couplings: [],
+      constraintIntersection: { blockedIngredients: [], advisoryNotes: [] },
+      conflicts: [],
+      combinedPromptFragment: null,
+    };
+    let snackHubCoupling: HubCouplingResult | null = null;
+    let snackEffectiveHubType: HubType | null = null;
+
+    if (userId) {
+      try {
+        snackMultiHubCoupling = await resolveMultiHubCoupling({
+          userId,
+          mealType: 'snack',
+          requestedDietType: dietType,
+          envelope: snackEnvelope,
+          diabetesAttempt: resolvedDiabetesAttempt,
+        });
+        snackEffectiveHubType = snackMultiHubCoupling.primaryHubType;
+        snackHubCoupling = snackMultiHubCoupling.primaryCoupling
+          ? {
+              ...snackMultiHubCoupling.primaryCoupling,
+              promptFragment: snackMultiHubCoupling.combinedPromptFragment ?? snackMultiHubCoupling.primaryCoupling.promptFragment,
+            }
+          : null;
+        if (snackMultiHubCoupling.activeHubTypes.length > 0) {
+          console.log(`🔌 Snack multi-hub coupling loaded: [${snackMultiHubCoupling.activeHubTypes.join(', ')}] (primary: ${snackEffectiveHubType})`);
+        }
+      } catch (err) {
+        if (err instanceof ProtocolConflictError) {
+          return {
+            success: false,
+            source: 'error',
+            error: err.message,
+          };
+        }
+        if (err instanceof MultiHubResolutionUnavailableError || resolvedDiabetesAttempt) {
+          throw new ProtocolContextUnavailableError();
+        }
+        console.error(`🚫 Failed to load multi-hub coupling for snack — failing closed:`, err);
+        throw new ProtocolContextUnavailableError();
+      }
+    }
 
     // PIN allergen override — exclude only the exactly-matching authorized
     // allergen(s) from the PROMPT envelope (exact canonical-key matching via
@@ -5422,19 +5845,19 @@ Create the personalized snack for: "${cravingDescription}"`;
         source: 'ai'
       };
 
-      if (snackEffectiveHubType && snackHubCoupling?.guardrails) {
-        const snackHubValidation = validateMealForHub(tempSnack, snackEffectiveHubType, snackHubCoupling.guardrails);
-        if (hasHardViolations(snackHubValidation)) {
-          console.warn(`🚨 Snack attempt ${snackAttemptCount}: Hub validation failed - ${snackHubValidation.violations.map(v => v.message).join(', ')}`);
+      if (snackMultiHubCoupling.couplings.length > 0) {
+        const snackMultiValidation = validateMealForActiveHubs(tempSnack, snackMultiHubCoupling.couplings);
+        if (!snackMultiValidation.isValid) {
+          console.warn(`🚨 Snack attempt ${snackAttemptCount}: Multi-hub validation failed - ${snackMultiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
           if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
-            snackLastFixHint = getRegenerationHint(snackEffectiveHubType, snackHubValidation.violations);
+            snackLastFixHint = snackMultiValidation.combinedFixHint;
             continue;
           } else {
-            console.error(`❌ Snack hub guardrails exhausted after ${snackAttemptCount} attempts - falling back to safe template`);
+            console.error(`❌ Snack multi-hub guardrails exhausted after ${snackAttemptCount} attempts - failing closed`);
             throw new Error(`Snack hub validation failed after ${SNACK_MAX_REGENERATION_ATTEMPTS} attempts`);
           }
-        } else if (snackHubValidation.violations.length > 0) {
-          console.warn(`⚠️ Snack hub validation soft warnings: ${snackHubValidation.violations.map(v => v.message).join(', ')}`);
+        } else if (snackMultiValidation.violations.length > 0) {
+          console.warn(`⚠️ Snack multi-hub validation soft warnings: ${snackMultiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
         }
       } else if (dietType) {
         // Run primary-diet validation for non-hub, non-GLP-1-only paths.
@@ -5540,8 +5963,12 @@ Create the personalized snack for: "${cravingDescription}"`;
                 `FORBIDDEN: ${(RESTRICTION_EXPANSION[snackPrimaryDiet] || []).join(', ')}.`;
               continue;
             }
-            console.error(`❌ [DIET GUARD] Snack ${snackPrimaryDiet} compliance unresolvable — badge suppressed`);
-            snackDietaryComplianceVerified = false;
+            console.error(`❌ [DIET GUARD] Snack ${snackPrimaryDiet} compliance unresolvable — failing closed`);
+            return {
+              success: false,
+              source: 'error',
+              error: `We couldn't generate a ${snackPrimaryDiet}-compliant snack for that request. Please try another option.`,
+            };
           } else {
             console.log(`✅ [DIET GUARD] Snack ${snackPrimaryDiet} compliance confirmed after substitution — confidence: ${snackDietValidation.confidence}`);
             snackDietaryComplianceVerified = true;
@@ -5587,14 +6014,41 @@ Create the personalized snack for: "${cravingDescription}"`;
         }
       }
 
-      // ── Oncology snack quality gate ───────────────────────────────────────
+      // ── Oncology snack safety + quality gate ──────────────────────────────
       // Applies when user is on the Cancer Support protocol.
-      // Threshold: 70+ (lighter than the 85+ meal standard).
+      // Step 1 (MANDATORY): Hard-blocked oncology ingredients must never pass.
+      // Step 2 (ADVISORY): Quality score threshold 70+ (safe-but-suboptimal snacks
+      // that passed Step 1 may still be served with snack_fallback_safe status).
       const isOncologySnack =
         dietType === 'oncology-support' ||
-        snackEnvelope.dietaryIdentity.includes('oncology-support');
+        Boolean(snackEnvelope.oncologySupportContext?.enabled) ||
+        snackEnvelope.dietaryIdentity.includes('oncology-support') ||
+        snackEnvelope.medicalHardLimits.some(c => /oncology|cancer/i.test(c));
 
       if (isOncologySnack) {
+        const snackOncologySafety = validateOncologyMealSafety(
+          {
+            name: tempSnack.name,
+            description: tempSnack.description,
+            ingredients: tempSnack.ingredients,
+            instructions: tempSnack.instructions,
+          },
+          snackEnvelope.oncologySupportContext?.symptoms ?? [],
+        );
+        if (!snackOncologySafety.isValid) {
+          console.warn(`🚨 [ONCOLOGY SNACK GUARD] Blocked ingredient detected (attempt ${snackAttemptCount}): ${snackOncologySafety.violations.join(', ')}`);
+          if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
+            snackLastFixHint = `CANCER SUPPORT PROTOCOL VIOLATION: The following ingredients are strictly forbidden: ${snackOncologySafety.violations.join(', ')}. Regenerate a safe oncology-compliant snack.`;
+            continue;
+          }
+          console.error(`❌ [ONCOLOGY SNACK GUARD] Unsafe snack could not be fixed after ${snackAttemptCount} attempts — rejecting`);
+          return {
+            success: false,
+            source: 'error',
+            error: "This snack contains an ingredient restricted by your Cancer Support protocol. Please try another option.",
+          };
+        }
+
         const snackQuality = scoreOncologySnackQuality({
           name: tempSnack.name,
           ingredients: tempSnack.ingredients,

@@ -98,6 +98,15 @@ Investigate shared dependencies and existing restrictions before editing; preser
 
 The platform-wide parity gate, release registry, and restriction detector are proposed work, not existing automated enforcement. Follow the policy's nine-item release checklist and exception requirements; documentation of the policy is not implementation of those systems.
 
+## Permanent Engineering Standard — Nutrition Intelligence and Decision Transparency
+
+The [Permanent Nutrition Intelligence and Decision Transparency Standard](docs/nutrition-intelligence-decision-transparency-standard.md) governs all food, product, dining, and ProCare workflows across My Perfect Meals.
+
+- **Practical accuracy target:** Aim for approximately 95–96% engineering nutritional accuracy (an engineering quality target, never a guaranteed or independently verified accuracy claim); correct material discrepancies without blocking meal completion over unrealistic precision.
+- **Adapt rather than reject:** Follow **Understand → Personalize → Generate → Validate → Correct → Explain → Deliver**. Combine overlapping dietary, cultural, allergy, glucose, GLP-1, clinical, and physician requirements using existing Builders, Hubs, and clinical activation architecture (no redesign). Preserve mandatory safety validation; never manufacture a safety clearance.
+- **Decision transparency:** When a meal, ingredient, product, or preparation method is meaningfully modified for the user's requirements, explain what changed and why using actual resolved authority and validated decisions (suggested heading: **Why Chef Made It This Way**), reusing shared explanation mechanisms rather than creating competing per-feature systems, and preserving decision rationale for authorized ProCare review.
+- **Guardrail discipline:** Maintain EN/ES compatibility and Development-to-Production parity; test overlapping requirements; never add restrictive validators without evaluating cumulative impact on meal completion; never modify existing customer accounts during development or testing.
+
 ## MPM Development Completion Standard
 
 ### Preview and Published Development parity

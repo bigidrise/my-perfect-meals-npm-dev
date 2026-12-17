@@ -63,3 +63,91 @@ const PROTEIN_POWDER_PATTERN = /\b(protein\s+powder|whey\s+protein|casein\s+prot
 export function isProteinPowder(name: string): boolean {
   return PROTEIN_POWDER_PATTERN.test(name);
 }
+
+
+/**
+ * Approximate count-based culinary measurements for plausibility checks.
+ * Exact ingredient identity is required. This is not clinical clearance
+ * or a verified nutrient-composition calculation.
+ */
+export function approximateWholeIngredientGrams(
+  name: string,
+  quantity: string | number,
+  rawUnit: string,
+): number | null {
+  const amount = parseMeasurementNumber(quantity);
+  if (amount === null || !Number.isFinite(amount) || amount <= 0) return null;
+
+  const unit = ingredientMeasurementUnit(rawUnit);
+  const text = ingredientMeasurementName(name);
+
+  const sizes = Array.from(new Set(
+    `${text} ${unit}`.match(/\b(small|medium|large)\b/g) ?? []
+  ));
+  if (sizes.length > 1) return null;
+
+  const size = sizes[0] ?? "medium";
+  const identity = text
+    .replace(/\b(small|medium|large|whole|entero|entera|enteros|enteras|fresh|fresco|fresca)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const produce: ReadonlyArray<{
+    pattern: RegExp;
+    grams: readonly [number, number, number];
+  }> = [
+    { pattern: /^(eggplants?|aubergines?|berenjenas?)$/, grams: [200, 350, 550] },
+    { pattern: /^(?:(?:red|yellow|white) )?onions?$|^cebollas?(?: (?:rojas?|blancas?|amarillas?))?$/, grams: [70, 110, 150] },
+    { pattern: /^(tomatoes?|tomato|tomates?)$/, grams: [90, 125, 180] },
+    { pattern: /^(bell peppers?|pimientos?)$/, grams: [75, 120, 165] },
+    { pattern: /^(potatoes?|potato|papas?|patatas?)$/, grams: [130, 175, 300] },
+    { pattern: /^(zucchinis?|calabacines?|calabacin)$/, grams: [120, 195, 320] },
+    { pattern: /^(carrots?|zanahorias?)$/, grams: [50, 60, 75] },
+    { pattern: /^(avocados?|aguacates?)$/, grams: [100, 150, 200] },
+    { pattern: /^(lemons?|limones?|limon)$/, grams: [45, 60, 85] },
+    { pattern: /^(limes?|limas?)$/, grams: [35, 45, 65] },
+    { pattern: /^(apples?|manzanas?)$/, grams: [150, 180, 220] },
+    { pattern: /^(bananas?|platanos?)$/, grams: [100, 118, 140] },
+    { pattern: /^(?:(?:green|red|thai|serrano|bird's eye) )?(?:chil(?:i|e|ies|es)|chili peppers?|chile peppers?|jalapenos?|serranos?)$|^chiles?(?: (?:verdes?|rojos?|serranos?|jalapenos?))?$/, grams: [10, 15, 25] },
+    { pattern: /^(shallots?|chalotas?|escalonias?)$/, grams: [20, 35, 50] },
+    { pattern: /^(scallions?|green onions?|spring onions?|cebollin(?:es)?|cebollas? de verdeo)$/, grams: [10, 15, 25] },
+    { pattern: /^(cucumbers?|pepinos?)$/, grams: [150, 220, 300] },
+    { pattern: /^(radishes?|rabanos?)$/, grams: [10, 15, 25] },
+    { pattern: /^(sweet potatoes?|sweet potato|camotes?|batatas?)$/, grams: [115, 160, 250] },
+  ];
+
+  if (["whole", "small", "medium", "large", "each", "count", "piece", "pieces"].includes(unit)) {
+    const match = produce.find(entry => entry.pattern.test(identity));
+    if (match) {
+      const index = size === "small" ? 0 : size === "large" ? 2 : 1;
+      const grams = amount * match.grams[index];
+      return Number.isFinite(grams) ? grams : null;
+    }
+  }
+
+  const spices: ReadonlyArray<{
+    units: readonly string[];
+    pattern: RegExp;
+    grams: number;
+  }> = [
+    { units: ["pod", "pods", "each"], pattern: /^(cardamom(?: pods?)?|cardamomo)$/, grams: 0.2 },
+    { units: ["clove", "cloves", "each"], pattern: /^(cloves?|clavos? de olor)$/, grams: 0.15 },
+    { units: ["stick", "sticks", "each"], pattern: /^(cinnamon(?: sticks?)?|canela(?: en rama)?)$/, grams: 2.5 },
+    { units: ["leaf", "leaves", "each"], pattern: /^(bay leaf|bay leaves|laurel|hojas? de laurel)$/, grams: 0.2 },
+    { units: ["leaf", "leaves", "each"], pattern: /^(curry leaves?|curry leaf|hojas? de curry|kaffir lime leaves?|makrut lime leaves?|hojas? de lima kaffir)$/, grams: 0.2 },
+    { units: ["leaf", "leaves", "each"], pattern: /^(basil|mint|oregano|albahaca|menta|hierbabuena|oregano)(?: leaves?)?$|^hojas? de (?:albahaca|menta|hierbabuena|oregano)$/, grams: 0.3 },
+    { units: ["leaf", "leaves", "each"], pattern: /^(sage|shiso|epazote|salvia)(?: leaves?)?$|^hojas? de (?:salvia|shiso|epazote)$/, grams: 0.5 },
+    { units: ["clove", "cloves", "each"], pattern: /^(garlic(?: cloves?)?|ajo|dientes? de ajo)$/, grams: 3 },
+    { units: ["star", "stars", "each"], pattern: /^(star anise|anis estrellado)$/, grams: 1 },
+    { units: ["pinch", "thread", "threads", "strand", "strands"], pattern: /^(saffron(?: (?:threads?|strands?))?|azafran(?: en hebras?)?)$/, grams: 0.1 },
+    { units: ["stalk", "stalks", "each"], pattern: /^(lemongrass(?: stalks?)?|hierba de limon|zacate de limon)$/, grams: 15 },
+  ];
+
+  const match = spices.find(entry =>
+    entry.units.includes(unit) && entry.pattern.test(identity)
+  );
+  if (!match) return null;
+
+  const grams = amount * match.grams;
+  return Number.isFinite(grams) ? grams : null;
+}

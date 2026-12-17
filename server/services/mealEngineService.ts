@@ -566,6 +566,7 @@ export class MealEngineService {
         error.message,
       );
       const { createFallbackMeal } = await import("./fallbackMealService");
+      const { validateLegacyMealDelivery } = await import("./legacySafetyContainment");
       const mealCount = mealTypes.length * days;
 
       for (let i = meals.length; i < mealCount; i++) {
@@ -576,6 +577,12 @@ export class MealEngineService {
           mealType,
         });
         fallbackMeal.description = `${mealType.charAt(0).toUpperCase() + mealType.slice(1)} - Day ${Math.floor(i / mealTypes.length) + 1}`;
+        await validateLegacyMealDelivery({
+          userId: req.userId,
+          meal: fallbackMeal,
+          surface: "meal_engine_weekly_fallback",
+          mealType: mealType as "breakfast" | "lunch" | "dinner" | "snack",
+        });
         meals.push(fallbackMeal);
       }
     }

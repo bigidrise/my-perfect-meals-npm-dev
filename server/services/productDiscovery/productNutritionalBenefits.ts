@@ -1,6 +1,7 @@
 import type { ProductCandidate } from "../../../shared/productCandidateContract";
 import type { ProductNutritionalBenefit, ProductNutritionalObservation } from "../../../shared/productNutritionalBenefits";
 import { productNutritionIsPlausible } from "../../../shared/productNutritionIntegrity";
+import { isTrivialNutrientForCategory, productCategoryNutrientProfile } from "../../../shared/catalogFoodCategories";
 import { PREGNANCY_CUSTOMER_AVAILABLE } from "../../../shared/pregnancyAvailability";
 import type { ProductSubjectSnapshot } from "./subjectAuthority";
 import { practicalSelectionEnabled } from "./practicalProductSelection";
@@ -53,10 +54,12 @@ export function buildProductNutritionalObservations(candidate: ProductCandidate,
   if (!practicalSelectionEnabled() || subject.status !== "resolved" || !subject.fingerprint || (subject.pregnancyActive && !PREGNANCY_CUSTOMER_AVAILABLE)) return undefined;
   const priorities = nutritionalBenefitPriorities(subject);
   if (!priorities.length) return undefined;
+  const categoryProfile = productCategoryNutrientProfile(candidate.identity.category, candidate.identity.name);
   const observations: ProductNutritionalObservation[] = [];
   for (const priority of priorities) {
     const observed = readProductNutrientMeasurement(candidate, priority.nutrient);
     if (!observed) continue;
+    if (isTrivialNutrientForCategory(categoryProfile.kind, priority.nutrient, observed.value, priority.direction)) continue;
     observations.push({
       version: "product-observation.v1",
       productKey: candidate.identity.key,

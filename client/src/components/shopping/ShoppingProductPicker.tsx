@@ -517,7 +517,7 @@ export default function ShoppingProductPicker({
               const reference = !catalogUnavailable && onCommitReference ? existingCatalogReference(product, ingredient) : null;
               return <>
                 {reference && <ShoppingReferenceAction key={`${identity}:${product.productKey}`} reference={reference}
-                  disabled={saving} onConfirm={commitReference} />}
+                  disabled={saving} mandatorySafetyUnresolved={product.mandatorySafetyUnresolved === true} onConfirm={commitReference} />}
                 <RecommendedProductActions
                   alternative={{ category: product.name, productName: product.name, brand: product.brand,
                     whyBetter: product.recommendationExplanation?.whyBetter ?? [],

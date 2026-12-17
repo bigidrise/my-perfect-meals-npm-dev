@@ -320,7 +320,9 @@ This is for athlete meal planning - precision is critical for contest preparatio
     try {
       const behavioralProfile = await derivePreferenceProfile(fridgeUserId);
       if (behavioralProfile) {
-        fridgeBehavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile);
+        fridgeBehavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
+            activeConstraints: protocolEnvelope ?? null,
+          });
         console.log(`🧠 [BehavioralMemory/Fridge] Profile loaded — ${behavioralProfile.auditMeta.evidenceCount} signals`);
       }
     } catch (err) {

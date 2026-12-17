@@ -143,12 +143,15 @@ export function parseGeneratedMenuCandidates(
   ideaType: MyPerfectMenuCategory,
   options?: {
     developmentDessertRepair: boolean;
+    recoverMealMetadata?: boolean;
     attempt: number;
     onDiagnostic?: DessertDiagnosticSink;
   },
 ): ParsedGeneratedMenuCandidates {
   const dessertRepair = ideaType === "snack" &&
     options?.developmentDessertRepair === true;
+  const metadataRecovery = dessertRepair ||
+    options?.recoverMealMetadata === true;
   const diagnostic = dessertRepair && developmentSnackRepairEnabled()
     ? options?.onDiagnostic : undefined;
   const normalized = normalizeGeneratedMenuResponse(value, ideaType,
@@ -182,10 +185,10 @@ export function parseGeneratedMenuCandidates(
     const normalizationRepair = dessertRepair && isRecord(originalCandidate) && isRecord(candidate) &&
       originalCandidate.foodIdentity !== candidate.foodIdentity;
     const before = diagnostic ? generatedMenuConceptSchema.safeParse(originalCandidate) : undefined;
-    const repaired = repairGeneratedConceptMetadata(candidate, dessertRepair);
+    const repaired = repairGeneratedConceptMetadata(candidate, metadataRecovery);
     let parsed = generatedMenuConceptSchema.safeParse(repaired.value);
     let validationDescription: string | undefined;
-    if (dessertRepair && !parsed.success) {
+    if (metadataRecovery && !parsed.success) {
       const full = dessertSourceSchema.safeParse(repaired.value);
       if (full.success) {
         // Preserve the COMPLETE source for both initial and restored validation.

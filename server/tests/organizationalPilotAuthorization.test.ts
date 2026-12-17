@@ -8,7 +8,11 @@ const service = fs.readFileSync(
 );
 const routes = fs.readFileSync(path.join(root, "server/routes/businessRoutes.ts"), "utf8");
 const auth = fs.readFileSync(path.join(root, "server/routes/auth.session.ts"), "utf8");
-const chooser = fs.readFileSync(path.join(root, "client/src/components/WorkspaceChooser.tsx"), "utf8");
+const more = fs.readFileSync(path.join(root, "client/src/pages/More.tsx"), "utf8");
+const businessCard = fs.readFileSync(path.join(root, "client/src/lib/businessCardState.ts"), "utf8");
+const organizationHub = fs.readFileSync(path.join(root, "client/src/pages/OrganizationHub.tsx"), "utf8");
+const english = JSON.parse(fs.readFileSync(path.join(root, "client/src/i18n/locales/en.json"), "utf8"));
+const spanish = JSON.parse(fs.readFileSync(path.join(root, "client/src/i18n/locales/es.json"), "utf8"));
 const setup = fs.readFileSync(path.join(root, "client/src/pages/BusinessSetup.tsx"), "utf8");
 const premier = fs.readFileSync(path.join(root, "server/services/premierPilotReconciliation.ts"), "utf8");
 const effectiveAccess = fs.readFileSync(path.join(root, "server/services/effectiveAccess.ts"), "utf8");
@@ -69,17 +73,60 @@ describe("organizational pilot Champion authorization contract", () => {
     expect(auth).toContain("&& !isValidPilotAuthorizationSignup");
   });
 
-  test("Workspace Chooser only receives exact pending authorizations or owner/admin memberships", () => {
+  test("Organization entry preserves exact pending authorization and owner/admin requirements", () => {
     expect(service).toContain("normalizedChampionEmail, normalizedEmail");
     expect(service).toContain('inArray(businessMembers.role, ["owner", "admin"])');
-    expect(chooser).toContain("authorizationId: workspace.authorizationId");
+    expect(businessCard).toContain("/api/business/workspaces");
+    expect(businessCard).toContain('workspace.action === "setup"');
+    expect(businessCard).toContain('state: "pilot-ready"');
+    expect(businessCard).toContain('destination: "/business-organizations"');
+    expect(more).toContain("resolveBusinessCardState");
+    expect(more).toContain("setLocation(businessCardView.destination)");
+    expect(organizationHub).toContain("/api/business/workspaces");
+    expect(organizationHub).toContain("authorizationId");
+    expect(setup).toContain("item.authorizationId === pilotAuthorizationId");
+    expect(setup).toContain('item.action === "setup"');
+    expect(setup).toContain("validatePilot(authorized)");
   });
 
   test("pilot setup is non-Stripe and preserves fixed capacities", () => {
     expect(setup).toContain('/api/business/pilot-setup');
-    expect(setup).toContain("cannot be increased here");
-    const pilotBranch = setup.slice(setup.indexOf("if (pilotMode)"), setup.indexOf("// Step 1: Create the organization record"));
-    expect(pilotBranch).not.toMatch(/stripe|checkout/i);
+    expect(setup).toContain('t("businessSetup.approvedLimits")');
+    expect(typeof english.businessSetup.approvedLimits).toBe("string");
+    expect(typeof spanish.businessSetup.approvedLimits).toBe("string");
+    expect(english.businessSetup.approvedLimits.trim()).not.toBe("");
+    expect(spanish.businessSetup.approvedLimits.trim()).not.toBe("");
+    expect(spanish.businessSetup.approvedLimits).not.toBe(english.businessSetup.approvedLimits);
+    expect(setup).toContain("professionalCapacity: authorized.professionalCapacity");
+    expect(setup).toContain("clientCapacity: authorized.clientCapacity");
+    expect(setup).toContain("accessVerified && verifiedCapacity && pilotSetup");
+    expect(english.businessSetup.approvedLimits).toContain("cannot be increased here");
+    expect(spanish.businessSetup.approvedLimits).toContain("No puedes aumentar aquí");
+
+    const submitStart = setup.indexOf("async function handleSubmit(");
+    expect(submitStart).toBeGreaterThanOrEqual(0);
+
+    const branchStart = setup.indexOf("if (pilotMode)", submitStart);
+    expect(branchStart).toBeGreaterThan(submitStart);
+
+    const branchEnd = setup.indexOf("let workspace = workspaceRecoveryRef.current", branchStart);
+    expect(branchEnd).toBeGreaterThan(branchStart);
+
+    const pilotBranch = setup.slice(branchStart, branchEnd);
+    expect(pilotBranch).toContain('fetch("/api/business/pilot-setup"');
+    expect(pilotBranch).toContain('method: "PATCH"');
+    expect(pilotBranch).toContain("body: JSON.stringify({ name })");
+    expect(pilotBranch).toContain('setLocation("/business-dashboard")');
+    expect(pilotBranch.trim()).toMatch(/return;\s*}\s*$/);
+    expect(pilotBranch).not.toMatch(/stripe|checkout|professionalCapacity|clientCapacity/i);
+
+    const submitEnd = setup.indexOf("<form onSubmit={handleSubmit}", branchEnd);
+    expect(submitEnd).toBeGreaterThan(branchEnd);
+
+    const creationBranch = setup.slice(branchEnd, submitEnd);
+    expect(creationBranch).toContain('"/api/business/pilot-organizations"');
+    expect(creationBranch).toMatch(/authorizationId: pilotAuthorizationId,\s*creationRequestId,\s*}/);
+    expect(creationBranch).not.toMatch(/stripe|checkout/i);
   });
 
   test("ordinary participant invitation API still rejects Champion escalation", () => {
@@ -109,7 +156,9 @@ describe("organizational pilot Champion authorization contract", () => {
     expect(effectiveAccess).toContain('membership.plan === "organizational_pilot"');
     expect(effectiveAccess).toContain("pilotFullAccess");
     expect(effectiveAccess).toContain("!isOrganizationalPilotBusiness");
-    expect(orgAdminMiddleware).toContain('eq(businessMembers.role, "admin")');
+    expect(orgAdminMiddleware).toContain('inArray(businessMembers.role, ["owner", "admin"])');
+    expect(orgAdminMiddleware).toContain("eq(businessMembers.userId,");
+    expect(orgAdminMiddleware).toContain('eq(businessMembers.status, "active")');
     expect(orgAdminMiddleware).not.toContain("pilotFullAccess");
   });
 });

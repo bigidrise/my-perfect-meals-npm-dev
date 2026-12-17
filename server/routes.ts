@@ -6337,8 +6337,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       );
 
+      const {
+        isClinicalRestrictionViolationError,
+        toClinicalViolationResponse,
+        validateLegacyMealPlanDelivery,
+      } = await import("./services/legacySafetyContainment");
+      try {
+        await validateLegacyMealPlanDelivery({
+          userId: (req as AuthenticatedRequest).authUser?.id || userId,
+          meals: Array.isArray((result as any)?.meals) ? (result as any).meals : [],
+          surface: "legacy_generate_craving_meal",
+        });
+      } catch (validationErr) {
+        if (isClinicalRestrictionViolationError(validationErr)) {
+          return res.status(validationErr.status).json(toClinicalViolationResponse(validationErr));
+        }
+        throw validationErr;
+      }
+
       res.json(result);
     } catch (error) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("Generate craving meal failed:", error);
       res.status(500).json({ error: "Failed to generate meal" });
     }
@@ -7275,7 +7297,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // sauce, shellfish broth). Scan each option and exclude any that leaked.
       if (safetyMode === "ALLERGEN_ADAPT" && protocolEnvelope.allergies.length > 0) {
         try {
-          const { buildForbiddenTermsFromAllergens, scanMealsForAllergenViolations } = await import("./services/allergyGuardrails");
+          const { scanMealsForAllergenViolations, buildRetryExclusionClause } = await import("./services/allergyGuardrails");
           // Requested-dish exemption: adaptation intentionally keeps the dish's
           // name ("gumbo", "pad thai"), so the pure dish-name term matching the
           // user's request is exempt from the scan. Every ingredient/derivative
@@ -7292,13 +7314,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const sample = Array.from(_allDetectedViolations).slice(0, 3).join(', ');
             console.warn(`⚠️ [ALLERGEN-ADAPT SCAN] "${meal.name}" has hidden allergen traces: ${sample} — excluded`);
           });
-          // Re-derive forbiddenTerms (with exemptions applied) for the retry scan below.
-          const forbiddenTerms = buildForbiddenTermsFromAllergens(protocolEnvelope.allergies)
-            .filter(t => !_adaptExemptTerms?.has(t.toLowerCase()));
-          const forbiddenRegexes = forbiddenTerms.map(
-            t => new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
-          );
-
           if (safeAdaptedOptions.length === 0 && scannedOptions.length > 0 && humanFoodCreator !== "create_a_dish") {
             scannedOptions.forEach((candidate: any) =>
               recordRejectedHumanFoodCandidate(humanFoodExecutionState, candidate)
@@ -7309,9 +7324,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.log(`[AllergenAdapt] First-pass all failed — detected: ${detectedViolationList.join(", ")}. Attempting targeted retry.`);
             let retrySucceeded = false;
             try {
-              const retryExclusionClause = detectedViolationList.length > 0
-                ? ` [ALLERGEN RETRY — previous attempt leaked these terms, which MUST NOT appear in any ingredient, stock, broth, sauce, or preparation: ${detectedViolationList.join(", ")}. Remove ALL of them completely. ${buildRejectedCandidatePrompt(humanFoodExecutionState)}]`
-                : ` [ALLERGEN RETRY — regenerate with no allergen derivatives whatsoever. ${buildRejectedCandidatePrompt(humanFoodExecutionState)}]`;
+              const retryExclusionClause = buildRetryExclusionClause(
+                _allDetectedViolations,
+                buildRejectedCandidatePrompt(humanFoodExecutionState),
+              );
               const retryInput = `${cravingInput}${retryExclusionClause}`;
               const retryOptions = await generateCravingMealOptions(
                 retryInput,
@@ -7336,15 +7352,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 cravingSelection,
               );
               if (retryOptions && retryOptions.length > 0) {
-                const retrySafe = retryOptions.filter(meal => {
-                  const mealText = [
-                    meal.name || '',
-                    (meal.ingredients || []).map((i: any) => typeof i === 'string' ? i : (i?.name || '')).join(' '),
-                    meal.instructions || '',
-                    meal.description || '',
-                  ].join(' ');
-                  return forbiddenTerms.every((_, idx) => !forbiddenRegexes[idx].test(mealText));
-                });
+                const retryResult = scanMealsForAllergenViolations(
+                  retryOptions,
+                  protocolEnvelope.allergies,
+                  _adaptExemptTerms,
+                );
+                const retrySafe = retryResult.safe;
                 if (retrySafe.length > 0) {
                   console.log(`[AllergenAdapt] Targeted retry succeeded — ${retrySafe.length} safe option(s) produced`);
                   scannedOptions = retrySafe;
@@ -8223,6 +8236,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      const {
+        isClinicalRestrictionViolationError,
+        toClinicalViolationResponse,
+        validateLegacyMealDelivery,
+      } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealDelivery({
+        userId,
+        meal,
+        surface: "legacy_craving_creator_enforced",
+      });
+
       console.log("✅ Medical badges applied:", result.meals[0]?.badges);
       res.json({ 
         meal: result.meals[0],
@@ -8230,6 +8254,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         medicalBadges: result.meals[0]?.badges || []
       });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Enforced craving creator error:", error);
       res.status(500).json({ message: error.message });
     }
@@ -8257,12 +8285,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         medicalFlags: [],
       });
 
+      const { validateLegacyMealPlanDelivery } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealPlanDelivery({
+        userId: authUserId,
+        meals,
+        surface: "legacy_meal_plans_generate_enforced",
+      });
+
       console.log("✅ Generated", meals.length, "meals with medical badges");
       res.json({ 
         meals: meals,
         totalMedicalBadges: meals.reduce((total: number, meal: any) => total + (meal.badges?.length || 0), 0)
       });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Enforced weekly meal plan error:", error);
       res.status(500).json({ message: error.message });
     }
@@ -8874,6 +8913,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       );
 
+      const { validateLegacyMealDelivery } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealDelivery({
+        userId: (req as AuthenticatedRequest).authUser?.id || userId,
+        meal: generatedMeal,
+        surface: "legacy_potluck",
+        mealType: "dinner",
+      });
+
       // Add ingredients to shopping list
       if (generatedMeal.ingredients) {
         // TODO: Implement shopping list service integration
@@ -8885,6 +8932,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ meal: generatedMeal });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Potluck error:", error);
       res.status(500).json({ message: error.message });
     }

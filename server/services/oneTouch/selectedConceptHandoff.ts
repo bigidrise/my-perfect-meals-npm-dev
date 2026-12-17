@@ -8,6 +8,7 @@ import { validateHumanFoodResult } from "../humanFoodContext/validateHumanFoodRe
 import { toPerServingNutrition } from "../humanFoodContext/servingNutrition";
 import { buildCreatorHumanFoodPrompt } from "../humanFoodContext/adapters";
 import { enforceBeforeGenerate, filterMealsByProtocol, scanGeneratedOutput } from "../protocolEnvelope";
+import { resolveMultiHubCoupling, validateMealForActiveHubs, type ResolvedHubEntry } from "../hubCoupling";
 import { validateDishConcept, validateOneTouchDirectionSafety } from "./directions";
 import { missingSelectedIngredientPositions } from "./selectedIngredientEvidence";
 import { validateDishIdentity } from "../dishAdaptation/dishIdentityValidator";
@@ -36,6 +37,8 @@ export interface SelectedConceptHandoff {
   diabetesAttempt?: DiabetesGenerationAttempt;
   /** Profile styles replaced by a server-validated, request-scoped Builder diet. */
   overriddenDietaryIdentities: string[];
+  /** Optional pre-resolved simultaneous clinical hubs (resolved server-side when omitted). */
+  multiHubCouplings?: ResolvedHubEntry[];
 }
 
 export type SelectedConceptResult =
@@ -222,10 +225,22 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
       },
     };
   };
+  const activeMultiHubCouplings: ResolvedHubEntry[] =
+    input.multiHubCouplings ??
+    (await resolveMultiHubCoupling({
+      userId: input.actorUserId,
+      mealType: concept.occasion,
+      envelope,
+      diabetesAttempt,
+    })).couplings;
+
   const safe = (meal: UnifiedMeal) => {
     if (!matches(meal) ||
         !Number.isFinite(meal.calories) || !Number.isFinite(meal.protein) ||
         !Number.isFinite(meal.carbs) || !Number.isFinite(meal.fat)) return false;
+    if (activeMultiHubCouplings.length > 0 && !validateMealForActiveHubs(meal, activeMultiHubCouplings).isValid) {
+      return false;
+    }
     const assessed = candidate(meal);
     if ((envelope.hasDiabetes && assessed.evidence?.diabetesCompliant !== true) ||
         (input.glp1.isActive && assessed.evidence?.glp1Compliant !== true)) return false;
@@ -324,7 +339,17 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
     fat: Number(perServing.fat),
     ...(perServing.starchyCarbs != null ? { starchyCarbs: Number(perServing.starchyCarbs) } : {}),
   });
+  const finalHubMeal = {
+    ...selected,
+    ingredients,
+    instructions: meal.instructions,
+    calories: Number(perServing.calories),
+    protein: Number(perServing.protein),
+    carbs: Number(perServing.carbs),
+    fat: Number(perServing.fat),
+  } as UnifiedMeal;
   if (!matches({ ...selected, ingredients }) ||
+      (activeMultiHubCouplings.length > 0 && !validateMealForActiveHubs(finalHubMeal, activeMultiHubCouplings).isValid) ||
       !validateHumanFoodResult(returnedCandidate, context).valid ||
        !scanGeneratedOutput(meal, envelope, { generatorName: "menu-selected-final", exemptDishNameTerms }).passed ||
       validateHumanFoodCandidate(returnedCandidate, context, {

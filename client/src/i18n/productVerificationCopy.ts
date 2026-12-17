@@ -62,6 +62,14 @@ export const productVerificationSpanish: Record<string, string> = {
   "This product conflicts with your food requirements.": "Este producto entra en conflicto con tus requisitos alimentarios.",
   "Do not use this product while the identified conflict applies.": "No utilices este producto mientras persista el conflicto identificado.",
   "Catalog information is not permanent medical or current-package approval.": "La información del catálogo no constituye una aprobación médica permanente ni una aprobación del producto en su envase actual.",
+  "Required safety or dietary checks aren't confirmed. Check the current label.": "Las verificaciones obligatorias de seguridad o dieta no están confirmadas. Revisa la etiqueta actual.",
+  "Some catalog details are incomplete. Check the current label.": "Algunos detalles del catálogo están incompletos. Revisa la etiqueta actual.",
+  "Check the current ingredient list, nutrition label, and serving size before choosing.": "Revisa la lista actual de ingredientes, la etiqueta nutricional y el tamaño de la porción antes de elegir.",
+  "Check the current ingredient label and allergen and cross-contact statements before buying.": "Revisa la etiqueta actual de ingredientes y las declaraciones de alérgenos y contacto cruzado antes de comprar.",
+  "Check the current ingredient label, allergen and cross-contact statements, and your active medical requirements before buying.": "Revisa la etiqueta actual de ingredientes, las declaraciones de alérgenos y contacto cruzado y tus requisitos médicos activos antes de comprar.",
+  "Check the current ingredient label, allergen and cross-contact statements, and your Alpha-Gal restrictions before buying.": "Revisa la etiqueta actual de ingredientes, las declaraciones de alérgenos y contacto cruzado y tus restricciones por Alpha-Gal antes de comprar.",
+  "Check the current ingredient label and your pregnancy safety requirements before buying.": "Revisa la etiqueta actual de ingredientes y tus requisitos de seguridad durante el embarazo antes de comprar.",
+  "Check the current ingredient label, your pregnancy safety requirements, and your active medical requirements before buying.": "Revisa la etiqueta actual de ingredientes, tus requisitos de seguridad durante el embarazo y tus requisitos médicos activos antes de comprar.",
 };
 
 export const isProductVerificationCopy = (text: string) =>

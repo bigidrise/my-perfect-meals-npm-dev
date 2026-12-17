@@ -62,7 +62,7 @@ describe("authenticated Business workspace routing", () => {
       "utf8",
     );
     expect(mobileLayout).toContain('data-testid="business-mobile-navigation"');
-    expect(mobileLayout).toContain('aria-label="Business workspace navigation"');
+    expect(mobileLayout).toContain('aria-label={t("businessNavigation.navigation")}');
     expect(mobileLayout).toContain(
       '"--business-safe-top": "env(safe-area-inset-top, 0px)"',
     );
@@ -96,5 +96,51 @@ describe("authenticated Business workspace routing", () => {
     expect(dashboard).toContain('import { useIsDesktop } from "@/hooks/useIsDesktop"');
     expect(dashboard).toContain("const isDesktop = useIsDesktop();");
     expect(dashboard).toContain("isDesktop={isDesktop}");
+  });
+});
+
+describe("Business workspace localization", () => {
+  const read = (file: string) =>
+    fs.readFileSync(path.join(root, file), "utf8");
+
+  const en = JSON.parse(read("client/src/i18n/locales/en.json"));
+  const es = JSON.parse(read("client/src/i18n/locales/es.json"));
+
+  const resolve = (catalog: any, key: string) =>
+    key.split(".").reduce((value, part) => value?.[part], catalog);
+
+  it.each(["BusinessDesktopLayout", "BusinessMobileLayout"])(
+    "provides English and Spanish navigation translations for %s",
+    (layout) => {
+      const source = read(`client/src/layout/${layout}.tsx`);
+      expect(source).toContain("useTranslation()");
+      expect(source).toContain("t(label)");
+
+      const keys = [...source.matchAll(
+        /"(businessNavigation|routeTitles|desktopNav)\.[A-Za-z]+"(?=[\s,;)}])/g
+      )].map((match) => match[0].slice(1, -1));
+
+      expect(keys.length).toBeGreaterThan(5);
+
+      for (const key of new Set(keys)) {
+        expect(typeof resolve(en, key)).toBe("string");
+        expect(typeof resolve(es, key)).toBe("string");
+        expect(resolve(es, key)).not.toBe(resolve(en, key));
+      }
+    },
+  );
+
+  it("maintains matching Business Navigation translation keys", () => {
+    expect(Object.keys(es.businessNavigation).sort()).toEqual(
+      Object.keys(en.businessNavigation).sort(),
+    );
+  });
+
+  it("localizes Business Center navigation and preserves ProCare branding", () => {
+    expect(es.businessCenter.title).toBe("Centro Empresarial");
+    expect(es.businessCenter.pillars.partners).toBe("Programas de socios");
+    expect(es.businessCenter.pillars.promotions).toBe("Promociones");
+    expect(es.businessCenter.pillars.academy).toBe("Academia My Perfect Meals");
+    expect(es.businessCenter.pillars.procare).toBe("ProCare");
   });
 });

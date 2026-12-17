@@ -206,3 +206,52 @@ describe("My Perfect Menu generated response normalization", () => {
     });
   });
 });
+describe("Shared meal metadata recovery", () => {
+  const base = {
+    title: "Indian Chickpea Curry",
+    description: "Chickpeas simmered with tomatoes and spices.",
+    primaryIngredients: ["chickpeas", "tomatoes", "cumin"],
+    primaryProtein: "chickpeas",
+    produceItems: ["tomatoes"],
+    cuisine: "Indian",
+    preparationMethod: "simmered",
+    signature: "bad",
+    dietaryEvidence: ["existing claim", null, {}],
+  };
+
+  test.each(["breakfast", "lunch", "dinner", "snack"] as const)(
+    "recovers metadata for %s without losing original food evidence",
+    occasion => {
+      const description = base.description + " " +
+        "Additional original preparation details. ".repeat(8);
+
+      const result = parseGeneratedMenuCandidates({
+        concepts: [{ ...base, description }],
+      }, occasion, {
+        developmentDessertRepair: false,
+        recoverMealMetadata: true,
+        attempt: 1,
+      });
+
+      expect(result.candidates).toHaveLength(1);
+      expect(result.metadataRepairCount).toBe(1);
+      expect(result.candidates[0].description.length).toBeLessThanOrEqual(180);
+      expect(result.candidates[0].validationDescription).toBe(description.trim());
+      expect(result.candidates[0].primaryIngredients).toEqual(base.primaryIngredients);
+      expect(result.candidates[0].dietaryEvidence).toEqual(["existing claim"]);
+      expect(result.candidates[0].cuisine).toBe("Indian");
+    }
+  );
+
+  it("never repairs missing actual ingredient evidence", () => {
+    const result = parseGeneratedMenuCandidates({
+      concepts: [{ ...base, primaryIngredients: [] }],
+    }, "dinner", {
+      developmentDessertRepair: false,
+      recoverMealMetadata: true,
+      attempt: 1,
+    });
+
+    expect(result.candidates).toEqual([]);
+  });
+});

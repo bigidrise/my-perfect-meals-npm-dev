@@ -21,9 +21,10 @@ export function existingCatalogReference(product: CatalogProductMatch, ingredien
 }
 
 /** Existing confirmed-reference contract, exposed on catalog fallback cards. */
-export default function ShoppingReferenceAction({ reference, disabled, onConfirm, recommendation }: {
+export default function ShoppingReferenceAction({ reference, disabled, mandatorySafetyUnresolved = false, onConfirm, recommendation }: {
   reference: ShoppingProductReference;
   disabled: boolean;
+  mandatorySafetyUnresolved?: boolean;
   onConfirm: (reference: ShoppingProductReference) => Promise<void>;
   /** Explicitly distinguish a related source listing from the AI suggestion. */
   recommendation?: string;

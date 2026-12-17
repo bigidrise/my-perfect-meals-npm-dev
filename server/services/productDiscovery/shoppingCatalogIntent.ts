@@ -81,8 +81,13 @@ export function shoppingCatalogPreservesIntent(
     if (role && requested === role.search && exactCatalogCategoryTag(role, product.category)) {
       const contradictoryRole = candidateRole && candidateRole.tag !== role.tag;
       const compound = /\b(?:cookie|cookies|candy|cereal|bar|bars|mayonnaise|mayo|spray|popcorn|ice cream)\b/.test(name);
-      if (contradictoryRole || compound ||
-          (role.search === "olive oil" && /\b(?:avocado|coconut|sunflower|canola|soybean) oil\b/.test(name)) ||
+      const singleOils = ["olive oil", "avocado oil", "coconut oil", "sesame oil", "sunflower oil", "canola oil"];
+      const conflictingOil = singleOils.includes(role.search) && (
+        /\bblend\b/.test(name) ||
+        ["olive", "avocado", "coconut", "sesame", "sunflower", "canola", "soybean", "corn", "peanut", "vegetable"]
+          .some(other => `${other} oil` !== role.search && new RegExp(`\\b${other}\\b`).test(name))
+      );
+      if (contradictoryRole || compound || conflictingOil ||
           (role.search === "orange juice" && /\b(?:drink|beverage|cocktail|soda|lemonade)\b/.test(name))) return false;
       return true;
     }
@@ -122,14 +127,16 @@ export function shoppingCatalogPreservesIntent(
   // noun changes the principal ingredient/culinary use. Unknown additions fail
   // closed rather than being accepted merely because the title contains it.
   const descriptors = new Set([
-    ...requested.split(" "), "organic", "natural", "all", "pure", "premium", "gourmet",
+    ...requested.split(" "), "organic", "natural", "naturally", "all", "pure", "premium", "gourmet",
     "certified", "kosher", "non", "gmo", "fresh", "freshly", "ground", "whole",
     "fine", "finely", "coarse", "coarsely", "cracked", "chopped", "diced", "sliced",
     "frozen", "dried", "dry", "regular", "original", "plain", "smooth", "creamy",
     "thick", "style", "strained", "light", "nonfat", "lowfat", "extra", "virgin",
-    "refined", "unrefined", "filtered", "unfiltered", "quick", "instant", "old",
+    "refined", "unrefined", "filtered", "unfiltered", "cold", "pressed", "expeller",
+    "toasted", "cooking", "culinary", "quick", "instant", "old",
     "fashioned", "steel", "cut", "grinder", "refill", "oz", "ounce", "ounces",
-    "g", "gram", "grams", "kg", "lb", "lbs", "pack", "count", "bottle", "canned",
+    "fl", "fluid", "ml", "l", "liter", "liters",
+    "g", "gram", "grams", "kg", "lb", "lbs", "pack", "count", "bottle", "jar", "tin", "pouch", "bag", "box", "canned",
     "unsweetened", "sweetened", "unsalted", "salted", "crunchy", "chunky",
   ]);
   if (/\byogurt\b/.test(requested)) ["milk", "fat", "free", "percent"].forEach(t => descriptors.add(t));
