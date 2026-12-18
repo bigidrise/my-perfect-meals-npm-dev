@@ -105,7 +105,7 @@ export function GlobalMealActionBar({
           title={t("Open My Perfect Menu")}
           aria-label={t("Open My Perfect Menu")}
           active={true}
-          variant="emerald"
+          variant="violet"
           className="px-3"
           data-testid={`button-menu-${slot}`}
         >
