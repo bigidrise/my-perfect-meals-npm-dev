@@ -1,3 +1,7 @@
+import {
+  INGREDIENT_MEASUREMENT_GUIDANCE,
+  buildIngredientMeasurementRepairHint,
+} from "../../shared/ingredientMeasurementGuidance";
 import { INGREDIENT_SPEC_VERSION, buildIngredientSpecificationPromptBlock, validateIngredientSpecifications } from "../../shared/ingredientSpecificationStandard";
 import { verifyGeneratedIngredients } from './generatedIngredientAdapter';
 import { isPregnancyRecommendationPause, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
@@ -4430,9 +4434,7 @@ FORMAT: Return as JSON object:
 Create the recipe for: "${description}"${requestedMacroPrompt ? `\n\n${requestedMacroPrompt}` : ""}
 
 STRICT INGREDIENT MEASUREMENT UNITS (MANDATORY — recipes with unsupported units are rejected):
-- Every ingredient MUST have a positive numeric quantity (e.g. "0.5", "1", "4") and an explicit supported unit: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz.
-- Supported culinary count exceptions: "clove"/"cloves" for garlic or whole cloves; "sprig"/"sprigs" for listed fresh herbs; "leaf"/"leaves" (or "each") for culinary aromatic leaves (bay, curry, kaffir lime, basil, mint, oregano, sage, shiso, epazote); "pod"/"pods" for cardamom; "stick"/"sticks" for cinnamon; "star"/"stars" for star anise; "pinch"/"thread"/"threads"/"strand"/"strands" for saffron; "stalk"/"stalks" for lemongrass; "scoop"/"scoops" for protein powder; "whole"/"small"/"medium"/"large"/"each" ONLY for recognized whole produce (eggplant, onion, tomato, bell pepper, potato, sweet potato, carrot, zucchini, cucumber, avocado, lemon, lime, apple, banana, green chili/jalapeño/serrano, shallot, scallion, radish) and sized fresh eggs (e.g. "large eggs").
-- NEVER put adjustable or vague phrases ("to taste", "as needed", "approximately", "about", "for frying", "for dusting", "optional", "dash", "handful", "serving", "unit", "knob", "inch", "slice", "al gusto", "según sea necesario") in "quantity" or "unit", and NEVER use count units for meats, poultry, seafood, cheeses, oils/fats, grains/flours, nuts, sauces, or sweeteners (always use weight or volume for those).
+${INGREDIENT_MEASUREMENT_GUIDANCE}
 - ADJUSTABLE PREPARATION QUANTITIES: When a dish uses an adjustable liquid, seasoning, or frying medium, ALWAYS provide an explicit positive numeric starting quantity and supported unit in the ingredient row (for example: "0.25" + "tsp" for seasoning, "0.5" + "cup" for dough/simmering liquid, "1.5" + "cup" for a deep-frying oil bath labeled "for deep frying" in "name"), and place any adjustment guidance (such as "adjust liquid for dough consistency" or "season to taste") in "instructions" — NEVER in "quantity" or "unit". Preserve strict measured quantities for calorie-dense, sodium-sensitive, and clinically restricted ingredients.
 - Convert unsupported whole/aromatic/produce items to measured mass or volume (e.g. ginger -> "1 tbsp grated fresh ginger", flatbread/roti -> "2 oz whole wheat roti").`;
 
@@ -4792,14 +4794,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
           const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
           lastFixHint = !measurementsValid
-            ? "INGREDIENT MEASUREMENT ERROR: Every ingredient MUST have a name, an explicit positive numeric quantity, " +
-              "and a supported unit from: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz " +
-              "(plus supported culinary counts: cloves for garlic/whole cloves, sprigs for listed fresh herbs, leaves/each for culinary aromatic leaves, pods for cardamom, sticks for cinnamon, stars for star anise, pinch/threads/strands for saffron, stalks for lemongrass, scoop for protein powder, slices for bacon/turkey bacon/bread/cheese/deli meat, links/patties for sausage, whole/small/medium/large/each for recognized whole produce/tortillas/pitas, or sized large/medium/small eggs). " +
-              "NEVER put adjustable or vague phrases (to taste, as needed, approximately, about, for frying, for dusting, dash, handful, serving, unit, knob, inch, al gusto, según sea necesario) in quantity or unit. " +
-              "For any adjustable liquid, seasoning, or frying medium, give an explicit positive numeric starting quantity and supported unit in the ingredient row and place adjustment guidance in instructions. " +
-              (offendingRows.length > 0
-                ? `Fix these exact ingredients: ${offendingRows.join("; ")}. `
-                : "") +
+            ? buildIngredientMeasurementRepairHint(offendingRows) + " " +
               earlySpecHint +
               " Preserve the requested dish and all active dietary and clinical protections."
             : `INGREDIENT QUANTITY ERROR: The recipe has unrealistic quantities for ${requestedServings} serving(s). ` +
@@ -5347,7 +5342,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
             lastFixHint = [
               ...repairLines,
-              'Keep EVERY ingredient on a supported measured unit (oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; plus supported culinary counts for garlic/whole cloves, listed fresh herb sprigs, culinary aromatic leaves, cardamom pods, cinnamon sticks, star anise, saffron pinch/threads, lemongrass stalks, recognized whole produce, slices for bacon/bread/cheese/deli meat, links/patties for sausage, and sized eggs).',
+              INGREDIENT_MEASUREMENT_GUIDANCE,
             ].join("\n");
             continue;
           }
@@ -5857,11 +5852,16 @@ Create the personalized snack for: "${cravingDescription}"`;
         : false;
       if (!snackMeasurementsValid || !snackSanityValid) {
         if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
-          snackLastFixHint =
-            "INGREDIENT MEASUREMENT ERROR: Provide every ingredient with a name, " +
-            "an explicit positive numeric quantity and a supported measurement unit. " +
-            "Do not use vague portions or invent conversions. Preserve the requested dish " +
-            "and all active dietary and clinical protections.";
+          snackLastFixHint = !snackMeasurementsValid
+            ? buildIngredientMeasurementRepairHint(
+                Array.isArray(snackData?.ingredients)
+                  ? snackData.ingredients
+                      .filter((row: any) => !validateGeneratedIngredientMeasurements([row]))
+                      .slice(0, 6)
+                      .map((row: any) => `${String(row?.quantity ?? row?.amount ?? "?")} ${String(row?.unit ?? "?")} ${String(row?.name ?? "?")}`)
+                  : [],
+              )
+            : "INGREDIENT QUANTITY ERROR: Correct unrealistic ingredient quantities for one serving. Preserve the requested snack and all active safety restrictions. Reconcile instructions and nutrition.";
           continue;
         }
         if (!snackMeasurementsValid) {
