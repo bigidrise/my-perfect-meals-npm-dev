@@ -11,7 +11,7 @@ import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useState, useMemo } from "react";
 import { ExternalLink, X, ShoppingCart, Check } from "lucide-react";
 import {
-  GROCERY_RETAILERS,
+  getGroceryRetailers,
   GroceryRetailerId,
   normalizeForRetailerSearch,
   retailerSearchName,
@@ -21,7 +21,7 @@ import { groceryProductLabel } from "@/lib/savedGroceryRecommendation";
 import { shoppingProductActionsDevelopmentEnabled } from "@/lib/shoppingProductActionsGate";
 import type { ShoppingListItem } from "@/stores/shoppingListStore";
 import { buildConsolidatedItems } from "@/lib/shoppingConsolidation";
-import { getRetailQuantity } from "@/lib/retailIntelligence";
+import { getRetailQuantity, usesUsRetailEstimates } from "@/lib/retailIntelligence";
 import { formatQuantity } from "@/lib/formatQuantity";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { useTranslation } from "react-i18next";
@@ -32,6 +32,7 @@ import "./GroceryExportModal.css";
 interface GroceryExportModalProps {
   items: ShoppingListItem[];
   defaultRetailerId?: GroceryRetailerId;
+  countryCode?: string;
   onClose: () => void;
 }
 
@@ -40,6 +41,7 @@ interface GroceryExportModalProps {
 export default function GroceryExportModal({
   items,
   defaultRetailerId = "walmart",
+  countryCode = "US",
   onClose,
 }: GroceryExportModalProps) {
   const { t } = useConsumerCopy();
@@ -55,15 +57,18 @@ export default function GroceryExportModal({
     [items],
   );
 
-  const activeRetailer = GROCERY_RETAILERS.find(
+  const regionalRetailers = getGroceryRetailers(countryCode);
+  const activeRetailer = regionalRetailers.find(
     (r) => r.id === activeRetailerId,
-  )!;
+  ) ?? regionalRetailers[0];
 
   function handleItemClick(id: string) {
     setOpened((prev) => new Set([...prev, id]));
   }
 
   const openedCount = consolidated.filter((i) => opened.has(i.id)).length;
+
+  if (!activeRetailer) return null;
 
   return (
     <div
@@ -81,14 +86,13 @@ export default function GroceryExportModal({
             <ShoppingCart className="h-5 w-5 text-orange-400" />
             <div>
               <div className="text-white font-bold text-base leading-tight">
-                Shop Online
+                {t("Shop Online")}
               </div>
               <div className="text-white/50 text-xs mt-0.5">
-                {consolidated.length} item
-                {consolidated.length !== 1 ? "s" : ""} ready
+                {t(consolidated.length === 1 ? "{{count}} item ready" : "{{count}} items ready", { count: consolidated.length })}
                 {openedCount > 0 && (
                   <span className="text-orange-400 ml-1">
-                    · {openedCount} searched
+                    {t("· {{count}} searched", { count: openedCount })}
                   </span>
                 )}
               </div>
@@ -108,12 +112,12 @@ export default function GroceryExportModal({
           className="shop-online-retailers px-4 pb-3 flex gap-2 overflow-x-auto flex-shrink-0"
           style={{ scrollbarWidth: "none" }}
         >
-          {GROCERY_RETAILERS.map((retailer) => (
+          {regionalRetailers.map((retailer) => (
             <button
               key={retailer.id}
               onClick={() => setActiveRetailerId(retailer.id)}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition-all whitespace-nowrap flex-shrink-0 ${
-                activeRetailerId === retailer.id
+                activeRetailer.id === retailer.id
                   ? "bg-orange-600 border-orange-500 text-white"
                   : "bg-white/10 border-white/15 text-white/60"
               }`}
@@ -128,9 +132,8 @@ export default function GroceryExportModal({
 
         {/* Hint */}
         <div className="px-5 py-2.5 flex-shrink-0">
-          <p className="text-white/40 text-[11px]">
-            Tap each item to search on {activeRetailer.name} — one at a time
-            for accurate results.
+          <p className="text-white text-sm">
+            {t("Tap each item to search on {{retailer}} — one at a time for accurate results.", { retailer: activeRetailer.name })}
           </p>
         </div>
 
@@ -138,7 +141,7 @@ export default function GroceryExportModal({
         <div className="shop-online-items flex-1 min-h-0 overflow-y-auto px-4 pb-4 flex flex-col gap-1.5">
           {consolidated.length === 0 ? (
             <div className="text-center py-10 text-white/40 text-sm">
-              No items to export. Add items to your list first.
+              {t("No items to export. Add items to your list first.")}
             </div>
           ) : (
             consolidated.map((item) => {
@@ -152,7 +155,10 @@ export default function GroceryExportModal({
               const searchName = selected ? retailerSearchName(productName, searchOptions) : normalizeForRetailerSearch(item.name);
 
               // Retail quantity: human shopping language (e.g. "1 lb", "1 bag")
-              const qty = getRetailQuantity(item);
+              const qty = usesUsRetailEstimates(countryCode, measurementSystem)
+                ? getRetailQuantity(item)
+                : item.requiredAmounts.map(amount =>
+                    formatQuantity(amount.quantity, amount.unit, measurementSystem)).join(" + ");
               const needed = shoppingProductActionsDevelopmentEnabled
                 ? item.requiredAmounts.map(amount =>
                     formatQuantity(amount.quantity, amount.unit, measurementSystem)).join(" + ")
@@ -199,12 +205,12 @@ export default function GroceryExportModal({
                       </div>
                     )}
                     {needed && (
-                      <div className="text-orange-400/70 text-xs mt-0.5 font-medium">
+                      <div className="text-orange-400 text-sm mt-0.5 font-medium">
                         {shoppingT("quantityNeeded", { quantity: needed })}
                       </div>
                     )}
                     {qty && (
-                      <div className="text-orange-400/70 text-xs mt-0.5 font-medium">
+                      <div className="text-orange-400 text-sm mt-0.5 font-medium">
                         {shoppingProductActionsDevelopmentEnabled
                           ? shoppingT("quantityBuy", { quantity: qty }) : qty}
                       </div>
@@ -225,9 +231,8 @@ export default function GroceryExportModal({
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-white/10 flex-shrink-0">
-          <p className="text-white/25 text-[10px] leading-tight text-center">
-            Search results open on the retailer&rsquo;s site. My Perfect Meals
-            does not process payments or handle delivery.
+          <p className="text-white/80 text-xs leading-tight text-center">
+            {t("Each item opens a separate search on the retailer's site. My Perfect Meals does not process payments or handle delivery.")}
           </p>
         </div>
       </div>

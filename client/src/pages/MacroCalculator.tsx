@@ -2430,11 +2430,12 @@ function AccountMacroCounter() {
                         }
                         setSyncingWeight(true);
                         try {
-                          const today = new Date().toISOString().split("T")[0];
+                          const today = new Date().toLocaleDateString("en-CA");
                           const res = await fetch(apiUrl("/api/biometrics/weight"), {
                             method: "POST",
+                            credentials: "include",
                             headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-                            body: JSON.stringify({ value: weightLbs, unit: "lb", localDate: today }),
+                            body: JSON.stringify({ value: weightValue, unit: units === "imperial" ? "lb" : "kg", localDate: today }),
                           });
                           if (!res.ok) throw new Error("Save failed");
                           toast({ title: t("Weight saved to biometrics"), description: t("Your progress is being tracked.") });

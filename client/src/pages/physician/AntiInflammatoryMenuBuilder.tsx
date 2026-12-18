@@ -45,6 +45,7 @@ import { lockDay, isDayLocked } from "@/lib/lockedDays";
 import { setQuickView } from "@/lib/macrosQuickView";
 import { getMacroTargets } from "@/lib/dailyLimits";
 import { useAuth } from "@/contexts/AuthContext";
+import { BuilderCalendarBoundary, useBuilderTimezone } from "@/components/BuilderCalendarBoundary";
 import WeeklyOverviewModal from "@/components/WeeklyOverviewModal";
 import BuilderShoppingBar from "@/components/BuilderShoppingBar";
 import { useOnboardingProfile } from "@/hooks/useOnboardingProfile";
@@ -137,6 +138,20 @@ import { isClinicalOrAbove } from "@/lib/subscriptionCheck";
 // Using noon UTC anchor pattern to prevent day-shift bugs
 
 export default function AntiInflammatoryMenuBuilder() {
+  const [, calendarParams0] = useRoute("/pro/clients/:id/anti-inflammatory-builder");
+  const [, calendarParams1] = useRoute("/pro/clients/:id/kidney-disease-builder");
+  const [, calendarParams2] = useRoute("/pro/clients/:id/heart-failure-builder");
+  const [, calendarParams3] = useRoute("/pro/clients/:id/liver-disease-builder");
+  const calendarClientId = calendarParams0?.id || calendarParams1?.id || calendarParams2?.id || calendarParams3?.id;
+  return (
+    <BuilderCalendarBoundary clientId={calendarClientId}>
+      <AntiInflammatoryMenuBuilderContent />
+    </BuilderCalendarBoundary>
+  );
+}
+
+function AntiInflammatoryMenuBuilderContent() {
+  const nutritionTimezone = useBuilderTimezone();
   const [, setLocation] = useLocation();
   const search = useSearch();
   const householdProfileId = useMemo(
@@ -181,7 +196,7 @@ export default function AntiInflammatoryMenuBuilder() {
   // 🎯 BULLETPROOF BOARD LOADING: Cache-first, guaranteed to render
   // CHICAGO CALENDAR FIX v1.0: Using noon UTC anchor pattern
   const [weekStartISO, setWeekStartISO] =
-    React.useState<string>(() => getInitialBuilderWeekStart("America/Chicago"));
+    React.useState<string>(() => getInitialBuilderWeekStart(nutritionTimezone));
 
   // Mode, namespace and indicators share verified subject-owned protocol status.
   // Tracks thyroid support when user self-selected via edit page / onboarding.
@@ -472,11 +487,11 @@ export default function AntiInflammatoryMenuBuilder() {
   
   // Handle "Go to Today" from locked day dialog
   const handleGoToToday = useCallback(() => {
-    const today = todayISOInTZ("America/Chicago");
+    const today = todayISOInTZ(nutritionTimezone);
     setActiveDayISO(today);
     setLockedDayDialogOpen(false);
     setPendingLockedDayISO('');
-  }, []);
+  }, [nutritionTimezone]);
 
   // Handler for snack selection
   const handleSnackSelect = useCallback(
@@ -677,18 +692,18 @@ export default function AntiInflammatoryMenuBuilder() {
   // Generate week dates for day planning
   // CHICAGO CALENDAR FIX v1.0: Using safe weekDatesInTZ with noon UTC anchor
   const weekDatesList = useMemo(() => {
-    return weekStartISO ? weekDatesInTZ(weekStartISO, "America/Chicago") : [];
+    return weekStartISO ? weekDatesInTZ(weekStartISO, nutritionTimezone) : [];
   }, [weekStartISO]);
 
   // Set initial active day when week loads
   // CHICAGO CALENDAR FIX v1.0: Default to today if in current week, otherwise Monday
   useEffect(() => {
     if (weekDatesList.length > 0 && !activeDayISO) {
-      const todayISO = getTodayISOSafe("America/Chicago");
+      const todayISO = getTodayISOSafe(nutritionTimezone);
       const todayInWeek = weekDatesList.find((d) => d === todayISO);
       setActiveDayISO(todayInWeek ?? weekDatesList[0]);
     }
-  }, [weekDatesList, activeDayISO]);
+  }, [weekDatesList, activeDayISO, nutritionTimezone]);
 
   // 🔋 Load AI meals from localStorage on mount or day change (Fridge Rescue pattern)
   useEffect(() => {
@@ -940,7 +955,7 @@ export default function AntiInflammatoryMenuBuilder() {
   };
 
   // 🔧 FIX #2: Auto-reset macros at midnight in user's timezone
-  const userTimezone = user?.timezone || "UTC";
+  const userTimezone = nutritionTimezone;
 
   useMidnightReset(userTimezone, () => {
     console.log("🌅 Midnight macro reset triggered");
@@ -1040,13 +1055,13 @@ export default function AntiInflammatoryMenuBuilder() {
 
   const onPrevWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(prevWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(prevWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   const onNextWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(nextWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(nextWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   function onItemUpdated(
     list: "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6",

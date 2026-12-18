@@ -189,13 +189,15 @@ describe("checked saves and authoritative restoration, entirely local mocks", ()
   });
 });
 
-test.each(["en", "es"])("existing preference controls show three modes and exactly five countries in %s", async language => {
+test.each(["en", "es"])("existing preference controls show three modes and exactly six countries in %s", async language => {
   await i18n.changeLanguage(language);
   const onChange = jest.fn(), onCountryChange = jest.fn();
   render(<MeasurementPreferencesControls value="imperial" country="CA" onChange={onChange} onCountryChange={onCountryChange} />);
-  expect(screen.getAllByRole("button")).toHaveLength(8);
+  expect(screen.getAllByRole("button")).toHaveLength(9);
   fireEvent.click(screen.getByRole("button", { name: language === "en" ? "United States" : "Estados Unidos" }));
   expect(onCountryChange).toHaveBeenCalledWith("US");
+  fireEvent.click(screen.getByRole("button", { name: "India" }));
+  expect(onCountryChange).toHaveBeenLastCalledWith("IN");
   expect(onChange).not.toHaveBeenCalled();
 });
 

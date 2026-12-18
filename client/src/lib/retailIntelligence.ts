@@ -744,3 +744,14 @@ export function getRetailQuantity(item: ShoppingListItem): string | null {
   // No recognized retail unit — show name only, no confusing raw numbers
   return null;
 }
+
+
+/** US packaging estimates are not universal retail measurements. */
+export function usesUsRetailEstimates(
+  country: unknown,
+  measurementSystem: string,
+): boolean {
+  return typeof country === "string"
+    && country.trim().toUpperCase() === "US"
+    && measurementSystem === "imperial";
+}

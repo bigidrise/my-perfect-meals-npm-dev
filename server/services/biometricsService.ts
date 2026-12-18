@@ -44,6 +44,7 @@ export function calculateDailySummaries(samples: BiometricSample[]) {
     maxHeartRate: number;
     avgHeartRate: number;
     weight: number | null;
+    weightUnit: "kg" | null;
   }>();
 
   for (const sample of samples) {
@@ -53,6 +54,7 @@ export function calculateDailySummaries(samples: BiometricSample[]) {
       maxHeartRate: 0,
       avgHeartRate: 0,
       weight: null,
+      weightUnit: null,
     };
 
     switch (sample.type) {
@@ -65,7 +67,13 @@ export function calculateDailySummaries(samples: BiometricSample[]) {
         current.avgHeartRate = Math.max(current.avgHeartRate, sample.value);
         break;
       case 'weight':
-        current.weight = sample.value; // Use most recent weight
+        // Samples arrive newest-first. Retain the latest valid weight.
+        if (current.weight === null &&
+            Number.isFinite(sample.value) && sample.value > 0 &&
+            ["kg", "lb", "lbs"].includes(sample.unit.toLowerCase())) {
+          current.weight = normalizeWeightToKg(sample.value, sample.unit);
+          current.weightUnit = "kg";
+        }
         break;
     }
 

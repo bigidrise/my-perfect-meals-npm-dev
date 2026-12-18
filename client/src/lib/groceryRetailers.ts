@@ -1,4 +1,6 @@
-export type GroceryRetailerId = 'walmart' | 'instacart' | 'amazon-fresh' | 'kroger';
+import { resolveProductMarketCountry, type SupportedCountryCode } from "@shared/regionalConfig";
+
+export type GroceryRetailerId = 'walmart' | 'instacart' | 'amazon-fresh' | 'kroger' | 'bigbasket';
 
 export interface GroceryRetailer {
   id: GroceryRetailerId;
@@ -83,3 +85,34 @@ export const GROCERY_RETAILERS: GroceryRetailer[] = [
     },
   },
 ];
+
+
+/** Only approved retailer integrations belong in this registry.
+ * Account market is the interim authority until travel-location integration.
+ * An unconfigured market must never inherit another country's retailers.
+ */
+const REGIONAL_GROCERY_RETAILERS: Partial<
+  Record<SupportedCountryCode, readonly GroceryRetailer[]>
+> = {
+  US: GROCERY_RETAILERS,
+  IN: [
+    {
+      id: "bigbasket",
+      name: "BigBasket",
+      color: "bg-green-800/50 border-green-500/30",
+      buildItemUrl: (name, options) => {
+        const q = retailerSearchName(name, options);
+        return q
+          ? `https://www.bigbasket.com/ps/?q=${encodeURIComponent(q)}`
+          : "https://www.bigbasket.com/";
+      },
+    },
+  ],
+};
+
+export function getGroceryRetailers(
+  country: unknown = "US",
+): readonly GroceryRetailer[] {
+  const market = resolveProductMarketCountry(country);
+  return market ? REGIONAL_GROCERY_RETAILERS[market] ?? [] : [];
+}

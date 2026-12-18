@@ -1430,8 +1430,10 @@ function AccountMyBiometrics() {
     if (!w || w <= 0) return null;
     try {
       const settings = JSON.parse(localStorage.getItem(macroCalculatorStorageKeys(user?.id ?? null).settings) || "{}");
-      const baseline = settings.weightLbs;
-      if (!baseline) return null;
+      const baseline = settings.units === "metric"
+        ? parseWeightToLbs(String(settings.weightKg ?? ""), "metric")
+        : parseWeightToLbs(String(settings.weightLbs ?? ""), "imperial");
+      if (!baseline || baseline <= 0) return null;
       const diff = Math.round(Math.abs(w - baseline));
       if (diff < 3) return null;
       return `${convertWeightLbsDisplay(diff, measurementSystem)} ${w < baseline ? "below" : "above"} your Macro Calculator weight`;

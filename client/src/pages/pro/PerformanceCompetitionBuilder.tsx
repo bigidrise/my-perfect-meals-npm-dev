@@ -53,6 +53,7 @@ import { useNutritionBudget } from "@/hooks/useNutritionBudget";
 import { DailyTargetsCard } from "@/components/biometrics/DailyTargetsCard";
 import { ProTipCard } from "@/components/ProTipCard";
 import { useAuth } from "@/contexts/AuthContext";
+import { BuilderCalendarBoundary, useBuilderTimezone } from "@/components/BuilderCalendarBoundary";
 import { lockDay, isDayLocked } from "@/lib/lockedDays";
 import WeeklyOverviewModal from "@/components/WeeklyOverviewModal";
 import BuilderShoppingBar from "@/components/BuilderShoppingBar";
@@ -129,6 +130,16 @@ interface AthleteBoardProps {
 }
 
 export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
+  const [, proParams] = useRoute("/pro/clients/:id/performance-competition-builder");
+  return (
+    <BuilderCalendarBoundary clientId={proParams?.id}>
+      <AthleteBoardContent mode={mode} />
+    </BuilderCalendarBoundary>
+  );
+}
+
+function AthleteBoardContent({ mode = "athlete" }: AthleteBoardProps) {
+  const nutritionTimezone = useBuilderTimezone();
   const { t, i18n } = useTranslation();
   usePageTitle(t("performanceCompetitionBuilder.pageTitle"));
   const [, setLocation] = useLocation();
@@ -203,8 +214,8 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
     : null;
   const [weekStartISO, setWeekStartISO] =
     React.useState<string>(initialDestinationDate
-      ? getWeekStartFromDate(initialDestinationDate, "America/Chicago")
-      : getWeekStartISOInTZ("America/Chicago"));
+      ? getWeekStartFromDate(initialDestinationDate, nutritionTimezone)
+      : getWeekStartISOInTZ(nutritionTimezone));
   const {
     board: hookBoard,
     loading: hookLoading,
@@ -461,18 +472,18 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
   // Generate week dates
   // CHICAGO CALENDAR FIX v1.0: Using safe weekDatesInTZ with noon UTC anchor
   const weekDatesList = useMemo(() => {
-    return weekStartISO ? weekDatesInTZ(weekStartISO, "America/Chicago") : [];
+    return weekStartISO ? weekDatesInTZ(weekStartISO, nutritionTimezone) : [];
   }, [weekStartISO]);
 
   // Set initial active day when week loads
   // CHICAGO CALENDAR FIX v1.0: Default to today if in current week, otherwise Monday
   useEffect(() => {
     if (weekDatesList.length > 0 && !activeDayISO) {
-      const todayISO = getTodayISOSafe("America/Chicago");
+      const todayISO = getTodayISOSafe(nutritionTimezone);
       const todayInWeek = weekDatesList.find((d) => d === todayISO);
       setActiveDayISO(todayInWeek ?? weekDatesList[0]);
     }
-  }, [weekDatesList, activeDayISO]);
+  }, [weekDatesList, activeDayISO, nutritionTimezone]);
 
   // Broadcast the active day to the shared performance date signal.
   // This keeps macroResolver, biometrics, and the Hub all in sync with
@@ -769,13 +780,13 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
 
   const onPrevWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(prevWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(prevWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   const onNextWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(nextWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(nextWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   async function quickAdd(
     list: "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6",

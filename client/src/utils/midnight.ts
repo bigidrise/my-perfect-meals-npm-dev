@@ -25,7 +25,11 @@ import { DateTime } from 'luxon';
  */
 
 const MS_DAY = 86400000;
+// Legacy default retained until callers supply the account timezone.
 const CANONICAL_TZ = "America/Chicago";
+
+// Calendar-only dates use UTC arithmetic and formatting to preserve their
+// literal date. Only actual instants are converted into account timezones.
 
 /**
  * Convert YYYY-MM-DD string to a Date anchored at UTC noon (12:00:00Z).
@@ -42,12 +46,14 @@ export function isoToUtcNoonDate(iso: string): Date {
  * Uses "en-CA" locale which reliably outputs ISO format (YYYY-MM-DD).
  */
 export function formatISOInTZ(date: Date, timeZone: string = CANONICAL_TZ): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(date);
+  }).formatToParts(date);
+  const get = (type: string) => parts.find(part => part.type === type)?.value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 /**
@@ -64,7 +70,7 @@ export function getTodayISOSafe(timeZone: string = CANONICAL_TZ): string {
  */
 export function addDaysISOSafe(iso: string, days: number, timeZone: string = CANONICAL_TZ): string {
   const base = isoToUtcNoonDate(iso);
-  return formatISOInTZ(new Date(base.getTime() + days * MS_DAY), timeZone);
+  return new Date(base.getTime() + days * MS_DAY).toISOString().slice(0, 10);
 }
 
 /**
@@ -82,7 +88,7 @@ export function getWeekStartFromDate(dateISO: string, timeZone: string = CANONIC
   const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
   
   const mondayDate = new Date(base.getTime() - daysToMonday * MS_DAY);
-  return formatISOInTZ(mondayDate, timeZone);
+  return mondayDate.toISOString().slice(0, 10);
 }
 
 /**
@@ -101,7 +107,7 @@ export function getWeekStartISOInTZ(timeZone: string = CANONICAL_TZ): string {
 export function weekDatesInTZ(weekStartISO: string, timeZone: string = CANONICAL_TZ): string[] {
   const base = isoToUtcNoonDate(weekStartISO);
   return Array.from({ length: 7 }, (_, i) =>
-    formatISOInTZ(new Date(base.getTime() + i * MS_DAY), timeZone)
+    new Date(base.getTime() + i * MS_DAY).toISOString().slice(0, 10)
   );
 }
 
@@ -130,7 +136,7 @@ export function formatWeekLabel(weekStartISO: string, timeZone: string = CANONIC
     new Intl.DateTimeFormat(locale, {
       month: "short",
       day: "numeric",
-      timeZone,
+      timeZone: "UTC",
     }).format(d);
   
   return `${fmt(start)}–${fmt(end)}`;
@@ -146,7 +152,7 @@ export function formatDateDisplay(
   timeZone: string = CANONICAL_TZ, locale?: string
 ): string {
   const date = isoToUtcNoonDate(dateISO);
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date);
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(date);
 }
 
 // ============================================================================

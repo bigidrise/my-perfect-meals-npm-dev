@@ -189,7 +189,7 @@ export default function DesktopHeader() {
   const planBadge = getPlanLabel(user);
 
   return (
-    <header className="h-14 shrink-0 bg-black/40 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-6">
+    <header className="relative z-30 h-14 shrink-0 bg-black/40 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-6">
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-semibold text-white">{title}</h1>
       </div>

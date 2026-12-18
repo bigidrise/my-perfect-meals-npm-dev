@@ -1,3 +1,4 @@
+import { normalizeProductEvidence } from "../services/productDiscovery/productEvidenceAdapters";
 import { createOpenFoodFactsSearchAdapter } from "../services/productDiscovery/openFoodFactsSearchAdapter";
 
 test.each(["current", "legacy"])("%s OFF search fields retain US products and exclude foreign-only products", async shape => {
@@ -56,4 +57,57 @@ test("taxonomy decoding never excuses a contradictory brand or market", async ()
       searchCategories: [{ category: "black pepper", preservesPurpose: true, adaptationReasonRequirementIds: [] }] }, null, 25);
     await expect(provider.read(page.references[0])).rejects.toThrow("Catalog provider identity_mismatch");
   }
+});
+
+test.each([
+  ["IN", "en:india", "India"],
+  ["CA", "en:canada", "Canada"],
+  ["UK", "en:united-kingdom", "United Kingdom"],
+  ["AU", "en:australia", "Australia"],
+  ["NZ", "en:new-zealand", "New Zealand"],
+])("%s catalog search preserves regional identity and evidence", async (country, tag, market) => {
+  const fetcher = jest.fn(async (url: URL) => ({
+    ok: true, status: 200,
+    json: async () => url.hostname === "search.openfoodfacts.org"
+      ? { hits: [
+          { code: "8902905422418", product_name: "Black Pepper",
+            brands: ["Synthetic Regional Brand"], countries: [tag] },
+          { code: "0078742230450", product_name: "Black Pepper",
+            brands: ["Synthetic US Brand"], countries: ["en:united-states"] },
+        ] }
+      : { status: 1, product: {
+          code: "8902905422418", product_name: "Black Pepper",
+          brands: "Synthetic Regional Brand",
+          countries_tags: [tag], ingredients_text: "Black pepper.",
+        } },
+  })) as unknown as typeof fetch;
+
+  const provider = createOpenFoodFactsSearchAdapter(fetcher, 1, 25, country);
+  const page = await provider.search({
+    requestedFood: "black pepper", purpose: "unknown",
+    searchCategories: [{
+      category: "black pepper", preservesPurpose: true,
+      adaptationReasonRequirementIds: [],
+    }],
+  }, null, 25);
+
+  expect(page.references).toEqual([
+    { source: "open_food_facts", sourceRecordId: "8902905422418" },
+  ]);
+  const record = await provider.read(page.references[0]);
+  expect(record.market).toBe(market);
+  expect(record.facts.length).toBeGreaterThan(0);
+  const normalized = normalizeProductEvidence(record);
+  expect(normalized.identity.provenance.market).toBe(market);
+  expect(normalized.facts.length).toBeGreaterThan(0);
+  expect(normalized.facts.every(fact => fact.provenance.market === market)).toBe(true);
+
+  const url = (fetcher as jest.Mock).mock.calls[0][0] as URL;
+  expect(url.searchParams.get("q")).toContain(`countries:"${tag}"`);
+});
+
+test("unsupported explicit markets cannot silently use the US catalog", () => {
+  expect(() => createOpenFoodFactsSearchAdapter(
+    jest.fn() as unknown as typeof fetch, 1, 25, "XX",
+  )).toThrow("Unsupported product catalog market.");
 });

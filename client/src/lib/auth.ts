@@ -1,3 +1,5 @@
+import type { SupportedCountryCode } from "@shared/regionalConfig";
+import { detectedTimezone } from "@/lib/canonicalTimezones";
 // client/src/lib/auth.ts
 import type { AccountProfessionalRole, CanonicalPractitionerRole } from "@shared/professionalRoles";
 import { apiUrl } from '@/lib/resolveApiBase';
@@ -277,7 +279,7 @@ export interface User {
 
   measurementSystem?: "auto" | "imperial" | "metric";
 
-  countryCode?: "US" | "CA" | "AU" | "UK" | "NZ";
+  countryCode?: SupportedCountryCode;
   // Language Preference
 
   preferredLanguage?: string;
@@ -519,6 +521,7 @@ export async function signUp(
         email,
         password,
         preferredLanguage,
+        timezone: detectedTimezone(),
         ...(procareData ? { procare: procareData } : {}),
         ...(businessAccount ? { businessAccount: true } : {}),
         ...(signupSource ? { signupSource } : {}),
@@ -549,6 +552,8 @@ export async function signUp(
       email: userData.email,
       name: userData.username,
       preferredLanguage: userData.preferredLanguage ?? preferredLanguage,
+      timezone: userData.timezone ?? null,
+      timezoneUpdatedAt: userData.timezoneUpdatedAt ?? null,
       // New accounts have NO onboarding completion
       onboardingCompletedAt: null,
     };

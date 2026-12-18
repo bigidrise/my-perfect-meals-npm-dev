@@ -33,6 +33,7 @@ import { RemainingMacrosFooter } from "@/components/biometrics/RemainingMacrosFo
 import { DailyTargetsCard } from "@/components/biometrics/DailyTargetsCard";
 import { ProTipCard } from "@/components/ProTipCard";
 import { useAuth } from "@/contexts/AuthContext";
+import { BuilderCalendarBoundary, useBuilderTimezone } from "@/components/BuilderCalendarBoundary";
 import { isClinicalOrAbove } from "@/lib/subscriptionCheck";
 import { lockDay, isDayLocked } from "@/lib/lockedDays";
 import { setQuickView } from "@/lib/macrosQuickView";
@@ -105,6 +106,17 @@ import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
 // Using noon UTC anchor pattern to prevent day-shift bugs
 
 export default function WeeklyMealBoard() {
+  const [, calendarParams0] = useRoute("/pro/clients/:id/general-nutrition-builder");
+  const calendarClientId = calendarParams0?.id;
+  return (
+    <BuilderCalendarBoundary clientId={calendarClientId}>
+      <WeeklyMealBoardContent />
+    </BuilderCalendarBoundary>
+  );
+}
+
+function WeeklyMealBoardContent() {
+  const nutritionTimezone = useBuilderTimezone();
   const { t, i18n } = useTranslation();
   usePageTitle(t("generalNutritionBuilder.pageTitle"));
   const [, setLocation] = useLocation();
@@ -149,7 +161,7 @@ export default function WeeklyMealBoard() {
   // CHICAGO CALENDAR FIX v1.0: Using noon UTC anchor pattern
   const [weekStartISO, setWeekStartISO] = React.useState<string>(() => {
     const requested = IS_DEVELOPMENT && !proClientId && !householdProfileId ? new URLSearchParams(search).get("week") : null;
-    return validPlanningWeek(requested) ? requested : getInitialBuilderWeekStart("America/Chicago");
+    return validPlanningWeek(requested) ? requested : getInitialBuilderWeekStart(nutritionTimezone);
   });
 
   // Local mutable board state for optimistic updates
@@ -519,18 +531,18 @@ export default function WeeklyMealBoard() {
   // Generate week dates for day planning
   // CHICAGO CALENDAR FIX v1.0: Using safe weekDatesInTZ with noon UTC anchor
   const weekDatesList = useMemo(() => {
-    return weekStartISO ? weekDatesInTZ(weekStartISO, "America/Chicago") : [];
+    return weekStartISO ? weekDatesInTZ(weekStartISO, nutritionTimezone) : [];
   }, [weekStartISO]);
 
   // Set initial active day when week loads
   // CHICAGO CALENDAR FIX v1.0: Default to today if in current week, otherwise Monday
   useEffect(() => {
     if (weekDatesList.length > 0 && !activeDayISO) {
-      const todayISO = getTodayISOSafe("America/Chicago");
+      const todayISO = getTodayISOSafe(nutritionTimezone);
       const todayInWeek = weekDatesList.find((d) => d === todayISO);
       setActiveDayISO(todayInWeek ?? weekDatesList[0]);
     }
-  }, [weekDatesList, activeDayISO]);
+  }, [weekDatesList, activeDayISO, nutritionTimezone]);
 
   // 🔋 Load AI meals from localStorage on mount or day change (Fridge Rescue pattern)
   useEffect(() => {
@@ -623,7 +635,7 @@ export default function WeeklyMealBoard() {
   };
 
   // 🔧 FIX #2: Auto-reset macros at midnight in user's timezone
-  const userTimezone = 'America/Chicago'; // Default timezone - could be enhanced with user preference
+  const userTimezone = nutritionTimezone;
 
   useMidnightReset(userTimezone, () => {
     console.log('🌅 Midnight macro reset triggered');
@@ -712,13 +724,13 @@ export default function WeeklyMealBoard() {
 
   const onPrevWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(prevWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(prevWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   const onNextWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(nextWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(nextWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   function onItemUpdated(list: "breakfast"|"lunch"|"dinner"|"snacks"|"meal4"|"meal5"|"meal6", idx: number, m: Meal|null) {
     setBoard((prev:any) => {

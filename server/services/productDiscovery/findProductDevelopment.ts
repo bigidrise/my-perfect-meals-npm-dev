@@ -7,6 +7,7 @@ import type { ProductEvidenceAdapter } from "./productEvidenceAdapters";
 import type { ProductSubjectSnapshot, ProductSubjectSources } from "./subjectAuthority";
 import { existingProductSubjectSources } from "./subjectAuthority";
 import { createUsdaBrandedAdapter } from "./usdaBrandedAdapter";
+import { resolveProductMarketCountry, type SupportedCountryCode } from "../../../shared/regionalConfig";
 import { createOpenFoodFactsSearchAdapter } from "./openFoodFactsSearchAdapter";
 import { interpretCatalogProduct } from "./catalogProductInterpretation";
 import { DEVELOPMENT_CATALOG_IDENTITY_POLICY } from "./ruleEvidenceRegistry";
@@ -397,6 +398,7 @@ export async function findProductDevelopment(
   }
   const sources = options.sources ?? existingProductSubjectSources;
   let dateISO: string;
+  let marketCountry: SupportedCountryCode | undefined = "US";
   if (options.sources) {
     // Injected tests supply their own exact subject context.
     dateISO = new Date().toISOString().slice(0, 10);
@@ -404,9 +406,10 @@ export async function findProductDevelopment(
     const { db } = await import("../../db");
     const { users } = await import("../../../shared/schema");
     const { eq } = await import("drizzle-orm");
-    const [user] = await db.select({ timezone: users.timezone })
+    const [user] = await db.select({ timezone: users.timezone, countryCode: users.countryCode })
       .from(users).where(eq(users.id, userId)).limit(1);
     if (!user) throw new Error("Nutrition subject not found.");
+    marketCountry = resolveProductMarketCountry(user.countryCode ?? "US");
     dateISO = new Intl.DateTimeFormat("en-CA", {
       timeZone: user.timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit",
     }).format(new Date());
@@ -488,12 +491,19 @@ export async function findProductDevelopment(
   const adapters = options.adapter
     ? [options.adapter, ...(options.fallbackAdapter ? [options.fallbackAdapter] : [])]
     : [
-      createOpenFoodFactsSearchAdapter(catalogProviderFetch, options.recommendationLeads ? 1 : catalogFirstShopping ? 2 : intent.searchCategories.length === 1 ? 4 : 1,
-        options.recommendationLeads ? 3 : 8),
-      createUsdaBrandedAdapter(catalogProviderFetch, {
-        broadenRetrieval: catalogFirstShopping && !options.recommendationLeads,
-      }),
+      ...(marketCountry ? [
+        createOpenFoodFactsSearchAdapter(catalogProviderFetch, options.recommendationLeads ? 1 : catalogFirstShopping ? 2 : intent.searchCategories.length === 1 ? 4 : 1,
+          options.recommendationLeads ? 3 : 8, marketCountry),
+      ] : []),
+      ...(marketCountry === "US" ? [
+        createUsdaBrandedAdapter(catalogProviderFetch, {
+          broadenRetrieval: catalogFirstShopping && !options.recommendationLeads,
+        }),
+      ] : []),
     ];
+  if (!adapters.length) {
+    throw new Error("Product catalog is unavailable for this market.");
+  }
   // Scan substitutions may span several categories. Reserve the bounded
   // request budget for exact USDA records before a rate-limited OFF provider.
   if (options.scanDiscovery && !options.adapter) adapters.reverse();

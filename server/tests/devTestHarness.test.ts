@@ -279,3 +279,172 @@ describe("Development Test Harness — Security, Isolation, Email Inbox & Simula
     });
   });
 });
+
+
+describe("Regional Simulator — HTTP authorization and preference integrity", () => {
+  const founder = {
+    id: "regional-founder",
+    email: "founder@example.invalid",
+    isFounder: true,
+  };
+
+  const disposable = {
+    id: "regional-disposable",
+    email: buildDisposableDevTestEmail("regional123", "primary"),
+    preferredLanguage: "en",
+  };
+
+  const valid = {
+    countryCode: "IN",
+    measurementSystem: "auto",
+    timezone: "Asia/Kolkata",
+  };
+
+  beforeEach(() => {
+    setDevEnv();
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    restoreEnv();
+  });
+
+  async function setup(options: {
+    current?: typeof disposable;
+    owner?: string;
+    member?: boolean;
+    hasJourney?: boolean;
+  } = {}) {
+    const { db } = await import("../db");
+    const service = await import("../services/devTestJourneyService");
+    const current = options.current ?? disposable;
+
+    jest.spyOn(service, "getJourneyById").mockReturnValue(
+      options.hasJourney === false ? null as any : {
+        journeyId: "regional123",
+        founderUserId: options.owner ?? founder.id,
+        personas: options.member === false ? [] : [
+          { userId: disposable.id },
+        ],
+      } as any
+    );
+
+    (db.select as jest.Mock).mockImplementation(() => ({
+      from: () => ({
+        where: () => ({
+          limit: jest.fn()
+            .mockResolvedValueOnce([current]),
+        }),
+      }),
+    }));
+
+    (db.select as jest.Mock)
+      .mockImplementationOnce(() => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [current],
+          }),
+        }),
+      }))
+      .mockImplementationOnce(() => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [founder],
+          }),
+        }),
+      }));
+
+    const where = jest.fn().mockResolvedValue(undefined);
+    const set = jest.fn().mockReturnValue({ where });
+    (db.update as jest.Mock).mockReturnValue({ set });
+
+    const { devTestHarnessRouter } = await import("../routes/devTestHarnessRoutes");
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      (req as any).session = { userId: current.id };
+      next();
+    });
+    app.use("/api/dev-test", devTestHarnessRouter);
+
+    const cookie = encodeDevTestOriginToken({
+      founderUserId: founder.id,
+      activeJourneyId: "regional123",
+      issuedAt: Date.now(),
+    });
+
+    return {
+      db,
+      set,
+      send: (body: unknown) => request(app)
+        .post("/api/dev-test/region")
+        .set("Cookie", `${DEV_TEST_ORIGIN_COOKIE}=${cookie}`)
+        .send(body as any),
+    };
+  }
+
+  test("applies India preferences without changing language or billing", async () => {
+    const { send, set } = await setup();
+    const res = await send(valid);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ok: true, ...valid });
+    expect(set).toHaveBeenCalledWith({
+      ...valid,
+      timezoneUpdatedAt: expect.any(Date),
+    });
+  });
+
+  test("allows independent country, measurement and timezone choices", async () => {
+    const { send, set } = await setup();
+    const preferences = {
+      countryCode: "IN",
+      measurementSystem: "imperial",
+      timezone: "America/Chicago",
+    };
+    expect((await send(preferences)).status).toBe(200);
+    expect(set).toHaveBeenCalledWith({
+      ...preferences,
+      timezoneUpdatedAt: expect.any(Date),
+    });
+  });
+
+  test.each([
+    { countryCode: "XX" },
+    { countryCode: "__proto__" },
+    { measurementSystem: "invalid" },
+    { timezone: "Invalid/Timezone" },
+    { timezone: "" },
+    { timezone: null },
+  ])("rejects invalid regional preferences: %j", async (invalid) => {
+    const { send, db } = await setup();
+    expect((await send({ ...valid, ...invalid })).status).toBe(400);
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { current: { ...disposable, email: "customer@example.com" } },
+    { current: { ...disposable, id: founder.id, email: founder.email } },
+    { owner: "another-founder" },
+    { member: false },
+    { hasJourney: false },
+  ])("rejects unauthorized profile mutations: %j", async (options) => {
+    const { send, db } = await setup(options);
+    expect((await send(valid)).status).toBe(403);
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
+  test.each(["production", "deployed"])(
+    "rejects regional simulation in %s",
+    async (environment) => {
+      const { send, db } = await setup();
+      if (environment === "production") {
+        process.env.NODE_ENV = "production";
+      } else {
+        process.env.REPLIT_DEPLOYMENT = "1";
+      }
+      expect((await send(valid)).status).toBe(404);
+      expect(db.update).not.toHaveBeenCalled();
+    }
+  );
+});

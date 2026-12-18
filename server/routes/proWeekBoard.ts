@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireBoardAccess, BoardAccessRequest } from "../middleware/requireBoardAccess";
 import { getWeekStartISO, isValidISODate } from "../utils/week";
+import { getUserTimezoneStrict, todayInTimezone } from "../services/nutritionDayService";
 import { getWeekBoard, upsertWeekBoard } from "../data/weekBoardsRepo";
 import { processMealImageForSave } from "../services/imageLifecycle";
 import { logActivityFireAndForget } from "../services/activityLog";
@@ -175,6 +176,30 @@ async function processAllMealImagesForSave(
 
 const router = Router();
 
+/** Read-only calendar context for an authorized nutrition owner. */
+router.get(
+  "/clients/:clientId/calendar-context",
+  requireAuth,
+  requireBoardAccess,
+  async (req: Request, res: Response) => {
+    try {
+      const { clientUserId } = (req as BoardAccessRequest).boardAccess!;
+      const timezone = await getUserTimezoneStrict(clientUserId);
+      const todayISO = todayInTimezone(timezone);
+      res.setHeader("Cache-Control", "private, no-store");
+      return res.json({
+        timezone,
+        todayISO,
+        weekStartISO: getWeekStartISO(todayISO, timezone),
+      });
+    } catch (error) {
+      console.error("Pro calendar context error:", error);
+      return res.status(500).json({ error: "Failed to load calendar context" });
+    }
+  }
+);
+
+
 router.get(
   "/week-boards/:clientId/current-week",
   requireAuth,
@@ -183,7 +208,7 @@ router.get(
     try {
       const access = (req as BoardAccessRequest).boardAccess!;
       const clientUserId = access.clientUserId;
-      const weekStartISO = getWeekStartISO();
+      const weekStartISO = getWeekStartISO(undefined, await getUserTimezoneStrict(clientUserId));
       const builderType = (req.query.bt as string | undefined) || (req.query.ns as string | undefined) || '';
 
       let board = await getWeekBoard(clientUserId, weekStartISO, builderType);
@@ -238,7 +263,9 @@ router.get(
       const access = (req as BoardAccessRequest).boardAccess!;
       const clientUserId = access.clientUserId;
       const weekParam = req.query.week as string | undefined;
-      const weekStartISO = weekParam && isValidISODate(weekParam) ? weekParam : getWeekStartISO();
+      const weekStartISO = weekParam && isValidISODate(weekParam)
+        ? weekParam
+        : getWeekStartISO(undefined, await getUserTimezoneStrict(clientUserId));
       const builderType = (req.query.bt as string | undefined) || (req.query.ns as string | undefined) || '';
 
       let board = await getWeekBoard(clientUserId, weekStartISO, builderType);
@@ -347,7 +374,9 @@ router.put(
       const access = (req as BoardAccessRequest).boardAccess!;
       const clientUserId = access.clientUserId;
       const weekParam = req.query.week as string | undefined;
-      const weekStartISO = weekParam && isValidISODate(weekParam) ? weekParam : getWeekStartISO();
+      const weekStartISO = weekParam && isValidISODate(weekParam)
+        ? weekParam
+        : getWeekStartISO(undefined, await getUserTimezoneStrict(clientUserId));
       const builderType = (req.query.bt as string | undefined) || (req.query.ns as string | undefined) || '';
 
       const incoming = normalizeBoard(req.body?.week ?? req.body);

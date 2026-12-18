@@ -83,7 +83,7 @@ export async function demoRequest(store: DemoStore, input: string, init: Request
     if (path === "/api/household/active") return json({ activeProfileId: null, profile: null });
     if (path === "/api/org/config") return json({ organization: null, config: null });
     if (path === `/api/users/${uid}/body-composition/latest`) return json({ entry: store.state.bodyComposition, source: "synthetic" });
-    if (path === "/api/biometrics/latest") return json({ weight: user().weight, samples: [] });
+    if (path === "/api/biometrics/latest") return json({ weight: user().weight, weightUnit: user().weight ? "kg" : null, samples: [] });
     if (path === "/api/prescription/clinical-status") return json({
       status: "standard_personalization", clinicalStatus: "standard_personalization", conditions: [], flags: {},
       hasClinicalContext: false, warnings: [], missingFields: [],

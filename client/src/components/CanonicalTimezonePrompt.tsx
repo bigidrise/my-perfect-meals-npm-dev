@@ -1,28 +1,28 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTranslation } from "react-i18next";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { ConfirmationModal } from "@/components/ui/universal-modal";
 import {
   SUPPORTED_TIMEZONES,
   timezoneLabel,
+  detectedTimezone,
+  normalizeTimezoneIdentifier,
 } from "@/lib/canonicalTimezones";
-
-function detectedTimezone(): string | null {
-  try {
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!timezone) return null;
-    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format(new Date());
-    return timezone;
-  } catch {
-    return null;
-  }
-}
 
 export function CanonicalTimezonePrompt() {
   const { user, loading, refreshUser } = useAuth();
-  const deviceTimezone = useMemo(detectedTimezone, []);
+  const { t } = useTranslation();
+  const deviceTimezone = useMemo(() => {
+    const detected = detectedTimezone();
+    return detected ? normalizeTimezoneIdentifier(detected) : null;
+  }, []);
+  const localizedLabel = (timezone: string) => {
+    const label = timezoneLabel(timezone);
+    return t(`timezoneLabels.${label}`, { defaultValue: label });
+  };
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [choosingAnother, setChoosingAnother] = useState(false);
@@ -30,7 +30,9 @@ export function CanonicalTimezonePrompt() {
     SUPPORTED_TIMEZONES[0].timezone,
   );
 
-  const canonicalTimezone = user?.timezone || null;
+  const canonicalTimezone = user?.timezone
+    ? normalizeTimezoneIdentifier(user.timezone)
+    : null;
   const mismatchKey =
     user && canonicalTimezone && deviceTimezone
       ? `timezone-mismatch-dismissed:${user.id}:${canonicalTimezone}:${deviceTimezone}`
@@ -105,11 +107,11 @@ export function CanonicalTimezonePrompt() {
       onOpenChange={(nextOpen) => {
         if (!nextOpen && !saving) keepCurrent();
       }}
-      title={choosingAnother ? "Choose your timezone" : "Use your device’s timezone?"}
+      title={choosingAnother ? t("timezonePrompt.chooseTitle") : t("timezonePrompt.deviceTitle")}
       description={
         choosingAnother
-          ? "Select the timezone MPM should use for Today and daily features."
-          : "Your device timezone differs from the timezone My Perfect Meals currently uses for Today."
+          ? t("timezonePrompt.chooseDescription")
+          : t("timezonePrompt.deviceDescription")
       }
       footer={
         choosingAnother ? (
@@ -129,7 +131,7 @@ export function CanonicalTimezonePrompt() {
               onClick={() => void saveTimezone(selectedTimezone)}
               disabled={saving}
             >
-              {saving ? "Updating…" : `Use ${timezoneLabel(selectedTimezone)}`}
+              {saving ? t("timezonePrompt.updating") : t("timezonePrompt.use", { zone: localizedLabel(selectedTimezone) })}
             </Button>
           </>
         ) : (
@@ -141,7 +143,7 @@ export function CanonicalTimezonePrompt() {
               onClick={keepCurrent}
               disabled={saving}
             >
-              Keep {timezoneLabel(canonicalTimezone)}
+              {t("timezonePrompt.keep", { zone: localizedLabel(canonicalTimezone) })}
             </Button>
             <Button
               type="button"
@@ -149,7 +151,7 @@ export function CanonicalTimezonePrompt() {
               onClick={() => void useDeviceTimezone()}
               disabled={saving}
             >
-              {saving ? "Updating…" : `Use ${timezoneLabel(deviceTimezone)}`}
+              {saving ? t("timezonePrompt.updating") : t("timezonePrompt.use", { zone: localizedLabel(deviceTimezone) })}
             </Button>
           </>
         )
@@ -158,7 +160,7 @@ export function CanonicalTimezonePrompt() {
       {choosingAnother ? (
         <div className="space-y-2">
           <label htmlFor="timezone-choice" className="text-sm font-medium">
-            Timezone
+            {t("timezonePrompt.label")}
           </label>
           <select
             id="timezone-choice"
@@ -167,16 +169,15 @@ export function CanonicalTimezonePrompt() {
             className="w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
             disabled={saving}
           >
-            {SUPPORTED_TIMEZONES.map(({ timezone, label }) => (
-              <option key={timezone} value={timezone}>{label}</option>
+            {SUPPORTED_TIMEZONES.map(({ timezone }) => (
+              <option key={timezone} value={timezone}>{localizedLabel(timezone)}</option>
             ))}
           </select>
         </div>
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            Choose the new timezone only if you want all daily MPM features to follow it.
-            Temporary travel will not change your saved timezone unless you confirm here.
+            {t("timezonePrompt.travelNotice")}
           </p>
           <Button
             type="button"
@@ -185,7 +186,7 @@ export function CanonicalTimezonePrompt() {
             onClick={chooseAnother}
             disabled={saving}
           >
-            Choose another timezone
+            {t("timezonePrompt.chooseAnother")}
           </Button>
         </>
       )}

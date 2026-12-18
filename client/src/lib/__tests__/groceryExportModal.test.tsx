@@ -9,6 +9,7 @@ import path from "node:path";
 import postcss from "postcss";
 import GroceryExportModal from "@/components/shopping/GroceryExportModal";
 import { GROCERY_RETAILERS } from "@/lib/groceryRetailers";
+import { consumerEnglish, consumerSpanish } from "@/i18n/consumerJourney";
 import * as actionsGate from "@/lib/shoppingProductActionsGate";
 import type { ShoppingListItem } from "@/stores/shoppingListStore";
 
@@ -25,7 +26,16 @@ const i18n = createInstance();
 beforeAll(async () => {
   await i18n.init({
     lng: "en", fallbackLng: "en", interpolation: { escapeValue: false },
-    resources: { en: { shoppingTransfer: require("../../i18n/locales/en.json").shoppingTransfer } },
+    resources: {
+      en: {
+        shoppingTransfer: require("../../i18n/locales/en.json").shoppingTransfer,
+        consumerJourney: consumerEnglish,
+      },
+      es: {
+        shoppingTransfer: require("../../i18n/locales/es.json").shoppingTransfer,
+        consumerJourney: consumerSpanish,
+      },
+    },
   });
 });
 const render = (element: React.ReactElement) =>
@@ -148,4 +158,52 @@ test("mobile overrides stay modal-scoped and explicitly preserve both scroll dir
   expect(declarations("[data-shop-online-modal] .shop-online-items.flex")["overflow-y"]).toBe("auto");
   expect(declarations("[data-shop-online-modal] .shop-online-item")["flex-shrink"]).toBe("0");
   expect(declarations("[data-shop-online-modal] .shop-online-panel").height).toContain("100dvh");
+});
+
+
+test("Indian shopping interface uses BigBasket without US retailers", () => {
+  render(<GroceryExportModal
+    countryCode="IN"
+    items={[{ ...items[0], name: "basmati rice", quantity: 500, unit: "g" }]}
+    onClose={jest.fn()}
+  />);
+
+  expect(screen.getByRole("button", { name: "BigBasket" })).toBeInTheDocument();
+
+  for (const retailer of GROCERY_RETAILERS) {
+    expect(screen.queryByRole("button", { name: retailer.name }))
+      .not.toBeInTheDocument();
+  }
+
+  expect(screen.getByRole("link")).toHaveAttribute(
+    "href", "https://www.bigbasket.com/ps/?q=basmati%20rice"
+  );
+});
+
+test("unconfigured markets never expose American shopping links", () => {
+  render(<GroceryExportModal
+    countryCode="CA"
+    items={items}
+    onClose={jest.fn()}
+  />);
+  expect(screen.queryAllByRole("link")).toHaveLength(0);
+});
+
+test("Spanish language preserves the Indian shopping market", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    render(<GroceryExportModal
+      countryCode="IN"
+      items={[{ ...items[0], name: "basmati rice" }]}
+      onClose={jest.fn()}
+    />);
+
+    expect(screen.getByText("Comprar en línea")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "BigBasket" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Walmart" }))
+      .not.toBeInTheDocument();
+  } finally {
+    cleanup();
+    await i18n.changeLanguage("en");
+  }
 });
