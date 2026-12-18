@@ -126,5 +126,3 @@ reviewed by the founder on December 17, 2026:
   Current EN/ES disclaimers and clinical safeguards are preserved unchanged.
   This records founder authorization of source dispositions only and does not
   claim independent legal or clinical certification.
-
-

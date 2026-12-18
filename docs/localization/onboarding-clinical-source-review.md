@@ -57,4 +57,3 @@ rich-text bindings (`onboarding:thyroidGuidanceRich`, `onboarding:hormoneGuidanc
 `onboarding:oncologyGuidanceRich`) and all six EN/ES resource SHA-256 fingerprints
 remain unchanged. Only `sourceSha256` is renewed; no new clinical wording approval
 is granted.
-
