@@ -2,7 +2,11 @@ import { mealVerificationFailure } from "../services/mealVerificationFailure";
 import { readFileSync } from "node:fs";
 
 describe("Builder verification failure transport", () => {
-  it.each(["INGREDIENT_SANITY_RETRY_EXHAUSTED", "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED"])(
+  it.each([
+    "INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED",
+    "INGREDIENT_SANITY_RETRY_EXHAUSTED",
+    "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED",
+  ])(
     "preserves %s and application status without sensitive exception text",
     code => {
       const result = mealVerificationFailure(Object.assign(new Error("secret profile and prompt"), {
@@ -34,4 +38,23 @@ describe("Builder verification failure transport", () => {
     expect(mealVerificationFailure(error, "es-MX").error).toContain("No se agregó ninguna comida");
     expect(mealVerificationFailure({ code: "INGREDIENT_SANITY_RETRY_EXHAUSTED" }, "es").error).toContain("cantidades");
   });
+});
+
+describe("Measurement exhaustion localization", () => {
+  it.each(["en", "es", "es-MX"])(
+    "preserves the measurement failure classification in %s",
+    (language) => {
+      const result = mealVerificationFailure(
+        { code: "INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED" },
+        language,
+      );
+      expect(result.success).toBe(false);
+      expect(result.code).toBe("INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED");
+      expect(result.status).toBe(422);
+      expect(result.failureReason).toBe("ingredient_measurement");
+      expect(result.error).toContain(
+        language.startsWith("es") ? "cantidades" : "ingredient quantities",
+      );
+    },
+  );
 });

@@ -23,6 +23,15 @@ import {
 } from "./calorieEstimator";
 import type { IngredientSpecificationFinding, IngredientSpecFindingCode } from "../../shared/ingredientSpecificationStandard";
 
+import { lookupCachedUsdaIngredient } from "./productDiscovery/usdaIngredientAdapter";
+import { resolveRecipeIngredientGrams } from "./recipeIngredientMeasurement";
+import { classifyCarbohydrateSource } from "../../shared/carbSourcePolicy";
+import {
+  calculateIngredientNutrition,
+  sumRecipeNutrition,
+  calculatePerServingNutrition,
+} from "./recipeNutritionMath";
+
 export type MealCompletionCorrectionType =
   | "measurement_normalized"
   | "nutrition_recalculated"
@@ -151,14 +160,14 @@ export function normalizeAndCheckMealIngredients<T extends SanityIngredient>(
  * - Never invents missing/null carbs as zero.
  * - Only recalculates when every ingredient resolves to a defensible positive
  *   reference calorie estimate (`estimatedPerServing > 0`).
- * - Scales reported macros proportionally to the ingredient-implied energy so
- *   macro composition remains faithful to the recipe.
+ * - Never scales reported macros from calorie ratios alone.
  */
 export function recalculateNutritionIfImplausible(
   ingredients: SanityIngredient[],
   nutrition: MutableMealNutrition,
   servings: number = 1,
   context?: PlausibilityContext,
+  forceRecalculation: boolean = false,
 ): NutritionRecalculationOutcome {
   const initial = evaluateNutritionPlausibility(
     ingredients,
@@ -167,42 +176,95 @@ export function recalculateNutritionIfImplausible(
     context,
   );
 
-  if (initial.plausible) {
+  if (initial.plausible && !forceRecalculation) {
     return { recalculated: false, plausibility: initial, nutrition };
   }
 
-  const targetCalories = Math.round(
-    initial.hasCookingMediumOil && initial.baseFoodPerServing > 0
-      ? initial.baseFoodPerServing
-      : initial.estimatedPerServing,
+  // Cooking-medium absorption cannot be inferred from bath oil weight.
+  if (initial.hasCookingMediumOil || !Number.isInteger(servings) || servings < 1) {
+    return { recalculated: false, plausibility: initial, nutrition };
+  }
+
+  const entries = [];
+
+  for (const row of ingredients) {
+    const name = String(row.name ?? "");
+    const source = lookupCachedUsdaIngredient(name);
+
+    if (!source) {
+      return { recalculated: false, plausibility: initial, nutrition };
+    }
+
+    const conversion = resolveRecipeIngredientGrams({
+      name,
+      amount: String(row.quantity ?? row.amount ?? ""),
+      unit: String(row.unit ?? ""),
+    }, source);
+
+    if (!conversion) {
+      return { recalculated: false, plausibility: initial, nutrition };
+    }
+
+    const composition = {
+      ...source.nutrientsPer100g,
+      ...source.macrosPer100g,
+    };
+
+    const classification = classifyCarbohydrateSource(name);
+    const carbs = composition.carbs;
+
+    if (typeof carbs === "number" && Number.isFinite(carbs) && carbs >= 0) {
+      if (carbs === 0) {
+        composition.starchyCarbs = 0;
+        composition.fibrousCarbs = 0;
+      } else if (!classification.requiresExplicitEvidence) {
+        if (classification.category === "starchy_concentrated") {
+          composition.starchyCarbs = carbs;
+          composition.fibrousCarbs = 0;
+        } else if (classification.category === "non_starchy_fibrous") {
+          composition.starchyCarbs = 0;
+          composition.fibrousCarbs = carbs;
+        } else if (
+          classification.category === "dairy_source" ||
+          classification.category === "whole_plant_fat"
+        ) {
+          composition.starchyCarbs = 0;
+          composition.fibrousCarbs = 0;
+        }
+      }
+    }
+
+    entries.push(calculateIngredientNutrition(
+      composition, conversion.grams,
+    ));
+  }
+
+  const totals = calculatePerServingNutrition(
+    sumRecipeNutrition(entries),
+    servings,
   );
 
-  if (!Number.isFinite(targetCalories) || targetCalories <= 0) {
+  const { calories, protein, carbs, fat, starchyCarbs, fibrousCarbs } = totals;
+
+  if (
+    calories === null || protein === null || carbs === null ||
+    fat === null || starchyCarbs === null || fibrousCarbs === null ||
+    calories <= 0 || starchyCarbs + fibrousCarbs > carbs + 0.01
+  ) {
     return { recalculated: false, plausibility: initial, nutrition };
   }
 
-  const scale =
-    Number.isFinite(nutrition.calories) && nutrition.calories > 0
-      ? targetCalories / nutrition.calories
-      : 1;
-
-  const scaleMacro = (value: number): number =>
-    Number.isFinite(value) && value >= 0 ? Math.max(0, Math.round(value * scale)) : value;
-
   const updated: MutableMealNutrition = {
-    calories: targetCalories,
-    protein: scaleMacro(nutrition.protein),
-    carbs: nutrition.carbs === null ? null : scaleMacro(nutrition.carbs),
-    starchyCarbs: scaleMacro(nutrition.starchyCarbs),
-    fibrousCarbs: scaleMacro(nutrition.fibrousCarbs),
-    fat: scaleMacro(nutrition.fat),
+    calories,
+    protein,
+    carbs: nutrition.carbs === null ? null : carbs,
+    fat,
+    starchyCarbs,
+    fibrousCarbs,
   };
 
   const rechecked = evaluateNutritionPlausibility(
-    ingredients,
-    updated.calories,
-    servings,
-    context,
+    ingredients, updated.calories, servings, context,
   );
 
   if (!rechecked.plausible) {
@@ -215,8 +277,8 @@ export function recalculateNutritionIfImplausible(
     nutrition: updated,
     correction: {
       type: "nutrition_recalculated",
-      summaryEn: `Recalculated estimated nutrition (~${targetCalories} kcal/serving) from recipe ingredient weights.`,
-      summaryEs: `Se recalculó la nutrición estimada (~${targetCalories} kcal/porción) según el peso de los ingredientes.`,
+      summaryEn: "Recalculated estimated nutrition using available ingredient composition and recipe quantities.",
+      summaryEs: "Se recalculó la nutrición estimada utilizando la composición disponible y las cantidades de los ingredientes.",
     },
   };
 }

@@ -4923,7 +4923,12 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
                 `Either reduce quantities to match ~${repPerServing} kcal/serving, or correct the reported calories to reflect the actual ingredients.`
               : `Reported calories exceed what the ingredient quantities could plausibly contain. ` +
                 `Ensure ingredient amounts match the stated calorie level.`) +
-            ` For ${requestedServings} serving(s), total recipe calories should be ~${repPerServing * requestedServings} kcal.` +
+            ` Preserve the requested dish, cuisine and ${requestedServings} serving(s). ` +
+            `Reconcile ingredient quantities, preparation instructions and all per-serving nutrition estimates together. ` +
+            `Recalculate calories, protein, total carbohydrates, starchy carbohydrates, fibrous carbohydrates and fat from the final ingredients. ` +
+            `Do not proportionally scale unrelated macros or invent carbohydrate allocations. ` +
+            `Distinguish cooking-medium oil from oil actually consumed. ` +
+            `Preserve all active allergy, dietary, cultural, physician and clinical restrictions. ` +
             earlySpecHint;
           console.warn(`[NUTRITION PLAUSIBILITY] ${dir} — ratio=${ratio.toFixed(2)} — attempt ${attemptCount} — regenerating`);
           continue;
@@ -5025,41 +5030,31 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           // Step A: attempt automatic ingredient substitution (max 1 pass)
           if (!substitutionPassUsed && dietValidation.violations.length > 0) {
             substitutionPassUsed = true;
-            const { ingredients: subIngredients, substitutionsApplied } = applyDietarySubstitutions(
+            const { substitutionsApplied } = applyDietarySubstitutions(
               tempMeal.ingredients,
               chefPrimaryDiet as any,
             );
             if (substitutionsApplied.length > 0) {
               console.log(`🔄 [DIET GUARD] Substitution pass for ${chefPrimaryDiet}: ${substitutionsApplied.map(s => `${s.original} → ${s.replacement}`).join(', ')}`);
-              tempMeal = { ...tempMeal, ingredients: subIngredients };
-              // Recalculate nutrition if substitutions shifted implied calories out of plausibility
-              const subRecalc = recalculateNutritionIfImplausible(
-                tempMeal.ingredients,
-                {
-                  calories: tempMeal.calories,
-                  protein: tempMeal.protein,
-                  carbs: tempMeal.carbs,
-                  starchyCarbs,
-                  fibrousCarbs,
-                  fat: tempMeal.fat,
-                },
-                requestedServings,
-                { description },
-              );
-              if (subRecalc.recalculated) {
-                tempMeal = { ...tempMeal, ...subRecalc.nutrition };
-                mealData.calories = subRecalc.nutrition.calories;
-                mealData.protein = subRecalc.nutrition.protein;
-                mealData.fat = subRecalc.nutrition.fat;
-                starchyCarbs = subRecalc.nutrition.starchyCarbs;
-                fibrousCarbs = subRecalc.nutrition.fibrousCarbs;
-                totalCarbs = subRecalc.nutrition.carbs;
+              // Name-only substitutions are proposals, not completed recipes.
+              // Reconcile the entire affected recipe before mandatory validation.
+              if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
+                lastFixHint = [
+                  "TARGETED DIETARY ADAPTATION REQUIRED.",
+                  `Respect the user's mandatory ${chefPrimaryDiet} diet.`,
+                  "Preserve the requested dish, cuisine, serving count and compatible ingredients.",
+                  "Suggested substitutions (use only if compatible with all active restrictions): " +
+                    substitutionsApplied.map(s => `${s.original} → ${s.replacement}`).join("; "),
+                  "Resolve every remaining dietary violation: " +
+                    dietValidation.violations.join("; "),
+                  "Adjust only affected ingredient quantities and preparation steps.",
+                  "Recalculate all nutritional estimates from the final recipe and serving count.",
+                  "Remove incompatible ingredients from the name, description and instructions as well.",
+                  "Preserve all allergy, physician, clinical, cultural and macro requirements.",
+                  "Return the complete corrected recipe, not a different dish.",
+                ].join(" ");
+                continue;
               }
-              // Re-validate after substitution
-              dietValidation = validateDietaryRestriction(
-                { name: tempMeal.name, ingredients: tempMeal.ingredients },
-                chefPrimaryDiet as any,
-              );
             }
           }
 
@@ -5498,7 +5493,13 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
     }
     // A canonical request must never turn a verification/provider exception
     // into an unrelated, unverified template. Preserve fail-closed behavior.
-    if (chefFoodContext) {
+    if (
+      chefFoodContext ||
+      error?.code === "INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED" ||
+      error?.code === "INGREDIENT_SANITY_RETRY_EXHAUSTED" ||
+      error?.code === "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" ||
+      error?.code === "glp1_compliance_retry_exhausted"
+    ) {
       return mealVerificationFailure(error, preferredLanguage);
     }
     

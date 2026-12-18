@@ -534,10 +534,12 @@ const ALL_CUISINE_CASES: CuisineCase[] = [
   },
 ];
 
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockOpenAICreate.mockReset();
+});
+
 describe("International Cuisine Recipe Completion Regression", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
 
   test.each(ALL_CUISINE_CASES)(
     "completes full recipe & meal card for $cuisine — $recipe.name",
@@ -639,6 +641,25 @@ describe("International Cuisine Recipe Completion Regression", () => {
     expect(retryPrompt).toContain("NUTRITION MISMATCH");
     expect(retryPrompt).toContain("ALSO FIX INGREDIENT SPECIFICATIONS");
     expect(retryPrompt).toContain("turkey wings");
+    expect(retryPrompt).toContain("Reconcile ingredient quantities, preparation instructions");
+    expect(retryPrompt).toContain("Do not proportionally scale unrelated macros");
+    expect(retryPrompt).toContain("Preserve all active allergy");
+    expect(result.meal!.name).toBe("Smothered Turkey Wings");
+    expect(result.meal!.calories).toBe(580);
+    expect(result.meal!.protein).toBe(46);
+    expect(result.meal!.fat).toBe(32);
+    expect(result.meal!.ingredients).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "raw bone-in skin-on turkey wings",
+          quantity: "8",
+          unit: "oz",
+        }),
+      ]),
+    );
+    expect(JSON.stringify(result.meal!.instructions)).toContain(
+      "Brown raw bone-in skin-on turkey wings",
+    );
   });
 
   test("Bounded 1-pass targeted ingredient specification repair recovers a valid meal on Attempt 2/2 and re-runs full validation", async () => {
@@ -662,13 +683,13 @@ describe("International Cuisine Recipe Completion Regression", () => {
       }),
     );
 
-    // Attempt 2: calorie plausibility passes, ONLY Gate 8 specification still missing on turkey wings
+    // Attempt 2: calorie plausibility passes, Gate 8 contains a blocking contradictory skin specification
     mockOpenAICreate.mockResolvedValueOnce(
       aiJson({
         name: "Smothered Turkey Wings",
         description: "Savory turkey wings in gravy.",
         ingredients: [
-          { name: "turkey wings", quantity: "8", unit: "oz" },
+          { name: "raw bone-in skinless skin-on turkey wings", quantity: "8", unit: "oz" },
           { name: "olive oil", quantity: "1", unit: "tbsp" },
           { name: "onion", quantity: "1", unit: "medium" },
         ],
@@ -712,12 +733,12 @@ describe("International Cuisine Recipe Completion Regression", () => {
       makeEnvelope({ allergies: ["peanut"], cuisinePreference: "Soul Food" }),
     );
 
-    // Attempt 1 & Attempt 2: unspecified turkey wings
+    // Attempt 1 & Attempt 2: contradictory turkey wing specifications
     const unspec = aiJson({
       name: "Smothered Turkey Wings",
       description: "Savory turkey wings.",
       ingredients: [
-        { name: "turkey wings", quantity: "8", unit: "oz" },
+        { name: "raw bone-in skinless skin-on turkey wings", quantity: "8", unit: "oz" },
         { name: "olive oil", quantity: "1", unit: "tbsp" },
       ],
       instructions: ["Brown turkey wings in olive oil."],
@@ -759,14 +780,14 @@ describe("International Cuisine Recipe Completion Regression", () => {
       name: "Smothered Turkey Wings",
       description: "Savory turkey wings.",
       ingredients: [
-        { name: "turkey wings", quantity: "8", unit: "oz" },
+        { name: "raw bone-in skinless skin-on turkey wings", quantity: "8", unit: "oz" },
         { name: "olive oil", quantity: "1", unit: "tbsp" },
       ],
       instructions: ["Brown turkey wings in olive oil."],
       calories: 480, protein: 42, starchyCarbs: 2, fibrousCarbs: 0, fat: 30,
       cookingTime: "50 minutes", difficulty: "Medium",
     });
-    // Attempt 1, Attempt 2, and 1 bounded targeted repair all remain unspecified -> fail closed
+    // All three candidates retain contradictory specifications -> fail closed
     mockOpenAICreate.mockResolvedValueOnce(unspec);
     mockOpenAICreate.mockResolvedValueOnce(unspec);
     mockOpenAICreate.mockResolvedValueOnce(unspec);
@@ -804,10 +825,6 @@ describe("International Cuisine Recipe Completion Regression", () => {
       "lunch",
       "11111111-1111-4111-8111-111111111111",
       undefined, undefined, undefined, false, true,
-      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
-      "en", undefined, undefined, undefined,
-      undefined, undefined, undefined, undefined, undefined, undefined,
-      { subjectUserId: "11111111-1111-4111-8111-111111111111" } as any,
     );
 
     expect(result.success).toBe(false);
@@ -841,7 +858,7 @@ describe("International Cuisine Recipe Completion Regression", () => {
         name: "Smothered Turkey Wings",
         description: "Savory turkey wings.",
         ingredients: [
-          { name: "turkey wings", quantity: "8", unit: "oz" },
+          { name: "raw bone-in skinless skin-on turkey wings", quantity: "8", unit: "oz" },
           { name: "olive oil", quantity: "1", unit: "tbsp" },
         ],
         instructions: ["Brown turkey wings in olive oil."],

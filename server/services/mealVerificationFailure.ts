@@ -1,4 +1,5 @@
 const VERIFICATION_FAILURE_CODES = new Set([
+  "INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED",
   "INGREDIENT_SANITY_RETRY_EXHAUSTED",
   "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED",
   "glp1_compliance_retry_exhausted",
@@ -16,7 +17,10 @@ export function mealVerificationFailure(error: unknown, language = "en"): {
   const code = typeof error === "object" && error !== null && "code" in error &&
     typeof error.code === "string" && VERIFICATION_FAILURE_CODES.has(error.code)
     ? error.code : "RECIPE_VERIFICATION_FAILED";
-  const failureReason = code === "INGREDIENT_SANITY_RETRY_EXHAUSTED" ? "ingredient_measurement"
+  const failureReason = (
+    code === "INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED" ||
+    code === "INGREDIENT_SANITY_RETRY_EXHAUSTED"
+  ) ? "ingredient_measurement"
     : code === "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" ? "nutrition_plausibility"
     : code === "glp1_compliance_retry_exhausted" ? "glp1_requirements" : "verification";
   const spanish = /^es(?:-|$)/i.test(language);
