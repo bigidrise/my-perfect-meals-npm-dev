@@ -351,6 +351,36 @@ const GENERATED_MEASURED_UNITS = new Set([
   "cup", "tbsp", "tsp", "fl oz",
 ]);
 
+/**
+ * Deterministic pre-validation normalizer for newly generated ingredient rows.
+ * Resolves ordinary correctable formatting gaps without regenerating the meal:
+ * - Unsized fresh egg counts (e.g. "2 each eggs" → "2 each large eggs", USDA 50g large reference)
+ * - Preserves explicit sizes, quantities, and non-egg rows unchanged; never invents missing quantities.
+ */
+export function normalizeGeneratedIngredientRows<T>(input: T): T {
+  if (!Array.isArray(input)) return input;
+  return input.map(row => {
+    if (!row || typeof row !== "object") return row;
+    const rawName = (row as Record<string, unknown>).name;
+    const rawUnit = (row as Record<string, unknown>).unit;
+    if (typeof rawName !== "string" || !rawName.trim() || typeof rawUnit !== "string" || !rawUnit.trim()) {
+      return row;
+    }
+    const unit = ingredientMeasurementUnit(rawUnit);
+    if (freshEggPart(rawName) !== null && EGG_COUNT_UNITS.has(unit) && !hasEggSize(rawName, unit)) {
+      const trimmed = rawName.trim();
+      const isSpanish = /\b(huevos?|claras? de huevo|yemas? de huevo)\b/i.test(
+        trimmed.normalize("NFD").replace(/[\u0300-\u036f]/g, ""),
+      );
+      const normalizedName = isSpanish
+        ? `${trimmed} grandes`
+        : `large ${trimmed}`;
+      return { ...row, name: normalizedName };
+    }
+    return row;
+  }) as unknown as T;
+}
+
 /** Strict measurement boundary for newly generated recipes. */
 export function validateGeneratedIngredientMeasurements(input: unknown): boolean {
   if (!Array.isArray(input) || input.length === 0) return false;

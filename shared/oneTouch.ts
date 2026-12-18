@@ -50,6 +50,7 @@ export type OneTouchRequest = z.infer<typeof oneTouchRequestSchema>;
 export const oneTouchDirectionSchema = z.object({
   title: z.string().trim().min(3).max(80),
   description: z.string().trim().min(3).max(180),
+  validationDescription: z.string().trim().min(3).max(4000).optional(),
   primaryIngredients: z.array(z.string().trim().min(1).max(80)).min(2).max(10),
   primaryProtein: z.string().trim().max(80).nullable(),
   produceItems: z.array(z.string().trim().min(1).max(80)).max(8),

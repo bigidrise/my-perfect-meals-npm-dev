@@ -88,7 +88,7 @@ export function approximateWholeIngredientGrams(
 
   const size = sizes[0] ?? "medium";
   const identity = text
-    .replace(/\b(small|medium|large|whole|entero|entera|enteros|enteras|fresh|fresco|fresca)\b/g, "")
+    .replace(/\b(small|medium|large|whole|entero|entera|enteros|enteras|fresh|fresco|fresca|raw|crudo|cruda|crudos|crudas|ripe|maduro|madura|organic|organico|organica)\b/g, "")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -97,23 +97,23 @@ export function approximateWholeIngredientGrams(
     grams: readonly [number, number, number];
   }> = [
     { pattern: /^(eggplants?|aubergines?|berenjenas?)$/, grams: [200, 350, 550] },
-    { pattern: /^(?:(?:red|yellow|white) )?onions?$|^cebollas?(?: (?:rojas?|blancas?|amarillas?))?$/, grams: [70, 110, 150] },
-    { pattern: /^(tomatoes?|tomato|tomates?)$/, grams: [90, 125, 180] },
-    { pattern: /^(bell peppers?|pimientos?)$/, grams: [75, 120, 165] },
-    { pattern: /^(potatoes?|potato|papas?|patatas?)$/, grams: [130, 175, 300] },
-    { pattern: /^(zucchinis?|calabacines?|calabacin)$/, grams: [120, 195, 320] },
-    { pattern: /^(carrots?|zanahorias?)$/, grams: [50, 60, 75] },
-    { pattern: /^(avocados?|aguacates?)$/, grams: [100, 150, 200] },
+    { pattern: /^(?:(?:red|yellow|white|sweet|purple|vidalia|spanish) )?onions?$|^cebollas?(?: (?:rojas?|blancas?|amarillas?|moradas?|dulces?))?$/, grams: [70, 110, 150] },
+    { pattern: /^(?:(?:roma|plum|vine|heirloom|beefsteak|red|green) )?(?:tomatoes?|tomato)$|^tomates?(?: (?:roma|rojos?|verdes?))?$/, grams: [90, 125, 180] },
+    { pattern: /^(?:(?:red|green|yellow|orange|sweet) )?bell peppers?$|^pimientos?(?: (?:rojos?|verdes?|amarillos?|naranjas?|dulces?))?$/, grams: [75, 120, 165] },
+    { pattern: /^(?:(?:russet|red|white|yellow|yukon gold|idaho|gold|baking) )?(?:potatoes?|potato)$|^(?:papas?|patatas?)(?: (?:rojas?|blancas?|amarillas?))?$/, grams: [130, 175, 300] },
+    { pattern: /^(?:(?:green|yellow) )?(?:zucchinis?|calabacines?|calabacin)$/, grams: [120, 195, 320] },
+    { pattern: /^(?:(?:orange|rainbow) )?carrots?$|^zanahorias?$/, grams: [50, 60, 75] },
+    { pattern: /^(?:hass )?avocados?$|^aguacates?(?: hass)?$/, grams: [100, 150, 200] },
     { pattern: /^(lemons?|limones?|limon)$/, grams: [45, 60, 85] },
     { pattern: /^(limes?|limas?)$/, grams: [35, 45, 65] },
-    { pattern: /^(apples?|manzanas?)$/, grams: [150, 180, 220] },
+    { pattern: /^(?:(?:red|green|gala|fuji|honeycrisp|granny smith|pink lady) )?apples?$|^manzanas?(?: (?:rojas?|verdes?))?$/, grams: [150, 180, 220] },
     { pattern: /^(bananas?|platanos?)$/, grams: [100, 118, 140] },
     { pattern: /^(?:(?:green|red|thai|serrano|bird's eye) )?(?:chil(?:i|e|ies|es)|chili peppers?|chile peppers?|jalapenos?|serranos?)$|^chiles?(?: (?:verdes?|rojos?|serranos?|jalapenos?))?$/, grams: [10, 15, 25] },
     { pattern: /^(shallots?|chalotas?|escalonias?)$/, grams: [20, 35, 50] },
     { pattern: /^(scallions?|green onions?|spring onions?|cebollin(?:es)?|cebollas? de verdeo)$/, grams: [10, 15, 25] },
-    { pattern: /^(cucumbers?|pepinos?)$/, grams: [150, 220, 300] },
-    { pattern: /^(radishes?|rabanos?)$/, grams: [10, 15, 25] },
-    { pattern: /^(sweet potatoes?|sweet potato|camotes?|batatas?)$/, grams: [115, 160, 250] },
+    { pattern: /^(?:(?:english|persian|hothouse|seedless|green) )?cucumbers?$|^pepinos?(?: (?:ingleses?|persas?))?$/, grams: [150, 220, 300] },
+    { pattern: /^(?:(?:red|daikon) )?radishes?$|^rabanos?$/, grams: [10, 15, 25] },
+    { pattern: /^(?:(?:orange|garnet|jewel|white|japanese) )?(?:sweet potatoes?|sweet potato)$|^(?:camotes?|batatas?)$/, grams: [115, 160, 250] },
   ];
 
   if (["whole", "small", "medium", "large", "each", "count", "piece", "pieces"].includes(unit)) {
@@ -146,8 +146,70 @@ export function approximateWholeIngredientGrams(
   const match = spices.find(entry =>
     entry.units.includes(unit) && entry.pattern.test(identity)
   );
-  if (!match) return null;
+  if (match) {
+    const grams = amount * match.grams;
+    return Number.isFinite(grams) ? grams : null;
+  }
 
-  const grams = amount * match.grams;
+  // Standard USDA/FoodData Central reference weights for unambiguous culinary
+  // sliced/counted items. Explicitly excludes vague "piece" on cheeses/meats.
+  const countedPortions: ReadonlyArray<{
+    units: readonly string[];
+    pattern: RegExp;
+    grams: number | readonly [number, number, number];
+  }> = [
+    // Turkey bacon & pork bacon strips/slices (USDA standard cooked/lean slice ~15g)
+    {
+      units: ["slice"],
+      pattern: /^(?:(?:uncured|low[- ]sodium|lean|smoked|crispy|cooked|raw)\s+)*(?:turkey\s+bacon|pork\s+bacon|bacon|tocino(?:\s+de\s+pavo)?)$/,
+      grams: 15,
+    },
+    // Bread & toast slices (USDA standard slice ~30g; note "whole" is stripped above)
+    {
+      units: ["slice"],
+      pattern: /^(?:(?:wheat|grain|sourdough|rye|multigrain|ezekiel|sprouted|gluten[- ]free|keto|low[- ]carb|white|brioche|oat|seeded)\s+)*(?:bread|toast|pan(?:\s+integral|\s+de\s+molde|\s+tostado)?)$/,
+      grams: 30,
+    },
+    // Deli meat slices (1 oz / 28g standard slice — slice unit ONLY)
+    {
+      units: ["slice"],
+      pattern: /^(?:(?:lean|low[- ]sodium|oven[- ]roasted|smoked|sliced|deli|uncured)\s+)*(?:turkey(?:\s+breast)?|chicken(?:\s+breast)?|ham|roast\s+beef|pastrami|salami|prosciutto|jamon(?:\s+de\s+pavo)?|pechuga\s+de\s+pavo)$/,
+      grams: 28,
+    },
+    // Cheese slices (1 oz / 28g standard slice — slice unit ONLY, never "piece")
+    {
+      units: ["slice"],
+      pattern: /^(?:(?:low[- ]fat|reduced[- ]fat|part[- ]skim|sharp|mild|aged|sliced|vegan|dairy[- ]free)\s+)*(?:cheddar|mozzarella|swiss|provolone|american|pepper\s+jack|monterey\s+jack|gouda|muenster|colby|havarti|cheese|queso)(?:\s+cheese)?$/,
+      grams: 28,
+    },
+    // Sausage links & patties (USDA standard ~45g per link/patty)
+    {
+      units: ["link", "patty"],
+      pattern: /^(?:(?:lean|cooked|raw|breakfast|italian|smoked|plant[- ]based|vegan)\s+)*(?:turkey|chicken|pork|beef|veggie|plant[- ]based)?\s*(?:sausage|salchicha)s?$/,
+      grams: 45,
+    },
+    // Pitas, English muffins & bagels (USDA small/medium/large)
+    {
+      units: ["whole", "small", "medium", "large", "each"],
+      pattern: /^(?:(?:wheat|grain|gluten[- ]free|sourdough|multigrain|plain)\s+)*(?:pita(?:\s+bread)?|english\s+muffin|bagel|pan\s+pita)s?$/,
+      grams: [45, 60, 90],
+    },
+    // Pancakes & waffles
+    {
+      units: ["whole", "small", "medium", "large", "each"],
+      pattern: /^(?:(?:wheat|oat|protein|buttermilk|gluten[- ]free|banana|blueberry)\s+)*(?:pancake|waffle|hotcake)s?$/,
+      grams: [35, 55, 75],
+    },
+  ];
+
+  const portionMatch = countedPortions.find(entry =>
+    entry.units.includes(unit) && entry.pattern.test(identity)
+  );
+  if (!portionMatch) return null;
+
+  const perUnit = Array.isArray(portionMatch.grams)
+    ? portionMatch.grams[size === "small" ? 0 : size === "large" ? 2 : 1]
+    : (portionMatch.grams as number);
+  const grams = amount * perUnit;
   return Number.isFinite(grams) ? grams : null;
 }

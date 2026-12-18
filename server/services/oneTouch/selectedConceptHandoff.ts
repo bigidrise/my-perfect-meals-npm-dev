@@ -60,11 +60,14 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
   // The Menu can offer ideas with non-blocking preference gaps. Selection must
   // accept the same authority state; clinical/protocol and final recipe gates
   // still run against the freshly resolved context.
+  const conceptForSafety = concept.validationDescription
+    ? { ...concept, description: concept.validationDescription }
+    : concept;
   if (!["resolved", "resolved_with_gaps"].includes(context.status) ||
       context.subjectUserId !== input.actorUserId ||
       concept.occasion !== (input.creator === "craving_creator" ? "snack" : "lunch") ||
       (input.creator === "create_a_dish" && validateDishConcept(concept).length > 0) ||
-      validateOneTouchDirectionSafety(concept, context, envelope, input.cuisine).length) {
+      validateOneTouchDirectionSafety(conceptForSafety, context, envelope, input.cuisine).length) {
     return { ok: false, code: "concept_rejected" };
   }
   if ((envelope.hasDiabetes && !diabetesAttempt) ||

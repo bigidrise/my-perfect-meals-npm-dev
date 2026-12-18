@@ -172,10 +172,13 @@ export default function createOneTouchRouter() {
         // full current-context completion checks in /choose.
         const requiredCuisine = parsed.data.cuisine.mode === "surprise" ? null :
           authority.context.flavor.cuisine.available ? authority.context.flavor.cuisine.value : null;
-        const safe = parsed.data.creator === "create_a_dish" && stored.concepts.every(concept =>
-          validateDishConcept(concept).length === 0 &&
-          validateOneTouchDirectionSafety(concept, authority.context, authority.envelope, requiredCuisine).length === 0,
-        );
+        const safe = parsed.data.creator === "create_a_dish" && stored.concepts.every(concept => {
+          const conceptForSafety = concept.validationDescription
+            ? { ...concept, description: concept.validationDescription }
+            : concept;
+          return validateDishConcept(concept).length === 0 &&
+            validateOneTouchDirectionSafety(conceptForSafety, authority.context, authority.envelope, requiredCuisine).length === 0;
+        });
         if (!safe) {
           return res.json({
             concepts: [], code: "ONE_TOUCH_REVALIDATION_REQUIRED",

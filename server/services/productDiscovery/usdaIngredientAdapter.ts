@@ -146,6 +146,23 @@ export function parseUsdaIngredient(food: any, carbSource: IngredientComposition
     }),
   };
 }
+/**
+ * Reuse available ingredient evidence without external requests.
+ * Missing or expired evidence remains unavailable.
+ */
+export function lookupCachedUsdaIngredient(name: string): IngredientComposition | null {
+  const key = norm(name);
+  const rule = RULES.find(rule => rule.names.some(alias => norm(alias) === key));
+  const cacheKey = norm(rule?.description ?? name);
+  const previous = cache.get(cacheKey);
+
+  if (!previous || previous.expires <= Date.now() || !previous.value) {
+    return null;
+  }
+
+  return { ...previous.value, portionForm: rule?.portionForm };
+}
+
 export async function lookupUsdaIngredient(name: string, fetcher: typeof fetch = fetch): Promise<IngredientComposition | null> {
   const key = norm(name);
   const rule = RULES.find(rule => rule.names.some(alias => norm(alias) === key));
