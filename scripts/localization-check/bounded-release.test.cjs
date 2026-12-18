@@ -129,31 +129,94 @@ test("localized ownership requires exact English, Spanish and a recognized bound
   assert.throws(() => validateSourceDispositions(f.registry, f.document,
     file => file === owner ? broken : "Reviewed source move", resources), /recognized bound translation/);
 });
-test("all approved current source dispositions validate without clearing thirteen clinical holds", () => {
+test("all approved current source dispositions validate with zero unresolved clinical source mismatches", () => {
   const registry = JSON.parse(read("docs/localization/clinical-registry.json"));
   const document = JSON.parse(read("docs/localization/release-source-dispositions.json"));
   const accepted = validateSourceDispositions(registry, document, read, resources);
-  assert.equal(accepted.size, 15);
-  assert.equal([...accepted.values()].filter(x => x === "retired").length, 6);
-  assert.equal([...accepted.values()].filter(x => x === "localized-display-owner").length, 1);
+  assert.equal(accepted.size, 38);
+  assert.equal([...accepted.values()].filter(x => x === "retired").length, 17);
+  assert.equal([...accepted.values()].filter(x => x === "localized-display-owner").length, 13);
   assert.equal([...accepted.values()].filter(x => x === "localized-rich-text-owner").length, 8);
   const missing = registry.allStrings.filter(entry =>
     !read(entry.file).includes(entry.text) && !hasSourceDisposition(accepted, entry));
-  assert.deepEqual(missing.map(entry => entry.proposedKey).sort(), [
-    "safetyguardtoggle.allergy_protection_disabled_for",
-    "safetyguardtoggle.allergy_protection",
-    "safetypinmodal.temporarily_disable_allergy_protection",
-    "safetypinmodal.allergy_protection_turns_back",
-    "safetypinmodal.medical_and_clinical_rules",
-    "safetypinmodal.allergy_protection_remains_enabled",
-    "learn.realtime_diabetic_meal_adjustment",
-    "learn.glucoseguard_is_for_diabetics",
-    "learn.starch_guard_is_about",
-    "chefskitchenpage.medical_safety",
-    "editprofilepage.protocol_controlled_by_your_2",
-    "editprofilepage.metabolic_medication_support_nutritional",
-    "editprofilepage.not_a_substitute_for_4",
-  ].sort());
+  assert.deepEqual(missing.map(entry => entry.proposedKey).sort(), []);
+});
+
+test("delegated localization ownership verifies import, render, hash, and bound call and rejects invalid owners", () => {
+  const wrapperFile = "client/src/pages/ExamplePartnerHub.tsx";
+  const ownerFile = "client/src/components/partnerships/ExamplePartnershipsView.tsx";
+  const wrapperSource = `import { ExamplePartnershipsView } from "@/components/partnerships/ExamplePartnershipsView";
+    export default function ExamplePartnerHub() { return <ExamplePartnershipsView mode="public" />; }`;
+  const ownerSource = `import { useTranslation } from "react-i18next";
+    export function ExamplePartnershipsView() { const { t } = useTranslation(); return <h2>{t("partnershipsLanding.additional.healthcare")}</h2>; }`;
+  const makeFixture = (overrides = {}) => {
+    const entry = {
+      file: wrapperFile,
+      proposedKey: "examplepartnerhub.healthcare_clinical_partnerships",
+      text: "Healthcare & Clinical Partnerships",
+      disposition: "localized-display-owner",
+      sourceSha256: digest(wrapperSource),
+      reason: "Delegated test fixture",
+      evidence: "docs/localization/release-recovery-clinical-source-review.md",
+      delegatedOwner: {
+        file: ownerFile,
+        component: "ExamplePartnershipsView",
+        sourceSha256: digest(ownerSource),
+      },
+      resource: {
+        namespace: "translation",
+        key: "partnershipsLanding.additional.healthcare",
+      },
+      ...overrides,
+    };
+    return {
+      registry: { allStrings: [{ file: entry.file, line: 10, proposedKey: entry.proposedKey, text: entry.text }] },
+      document: { version: 1, entries: [entry] },
+    };
+  };
+  const makeReader = (w = wrapperSource, o = ownerSource) => (p) =>
+    p === wrapperFile ? w : p === ownerFile ? o : "Evidence";
+
+  // Positive: exact import + render + matching hashes + bound translation call passes
+  const valid = makeFixture();
+  assert.equal(validateSourceDispositions(valid.registry, valid.document, makeReader(), resources).size, 1);
+
+  // Negative 1: stale delegated owner SHA fails
+  const staleOwner = makeFixture({
+    delegatedOwner: { file: ownerFile, component: "ExamplePartnershipsView", sourceSha256: "0".repeat(64) },
+  });
+  assert.throws(
+    () => validateSourceDispositions(staleOwner.registry, staleOwner.document, makeReader(), resources),
+    /Delegated owner needs renewed review/,
+  );
+
+  // Negative 2: unimported / unrendered delegated component fails
+  const unrenderedWrapper = `import { ExamplePartnershipsView } from "@/components/partnerships/ExamplePartnershipsView";
+    export default function ExamplePartnerHub() { return <div />; }`;
+  const unrendered = makeFixture({ sourceSha256: digest(unrenderedWrapper) });
+  assert.throws(
+    () => validateSourceDispositions(unrendered.registry, unrendered.document, makeReader(unrenderedWrapper), resources),
+    /not imported and rendered/,
+  );
+
+  // Negative 3: unrelated delegated component without bound translation call fails
+  const unboundOwner = `export function ExamplePartnershipsView() { return <h2>Other</h2>; }`;
+  const unbound = makeFixture({
+    delegatedOwner: { file: ownerFile, component: "ExamplePartnershipsView", sourceSha256: digest(unboundOwner) },
+  });
+  assert.throws(
+    () => validateSourceDispositions(unbound.registry, unbound.document, makeReader(wrapperSource, unboundOwner), resources),
+    /no recognized bound translation call/,
+  );
+
+  // Negative 4: path traversal / invalid delegated owner path fails
+  const badPath = makeFixture({
+    delegatedOwner: { file: "../outside.tsx", component: "ExamplePartnershipsView", sourceSha256: digest(ownerSource) },
+  });
+  assert.throws(
+    () => validateSourceDispositions(badPath.registry, badPath.document, makeReader(), resources),
+    /Invalid delegated owner specification/,
+  );
 });
 
 test("bound Trans components retain protected clinical review", () => {

@@ -785,13 +785,13 @@ export default function InspirationCaptureModal({
         >
 
           {!isSmartScan && profileType === "human" && (
-            <div className="flex justify-end mb-4" data-testid="recipe-maker-top-help">
+            <div className="flex justify-end mb-4 [@media(max-height:450px)]:mb-1" data-testid="recipe-maker-top-help">
               <HowThisWorksLink featureKey="recipeMaker" labelKey="tutorialControl.howItWorks" />
             </div>
           )}
 
           {/* ── Header — title/delete row, followed by the description ── */}
-          <DialogHeader className="mb-5 shrink-0">
+          <DialogHeader className="mb-5 [@media(max-height:450px)]:mb-2 shrink-0">
             <div className="flex items-center justify-center relative">
               {/* Back arrow — options phase only; takes you back to capture */}
               {phase === "options" && (
@@ -835,7 +835,7 @@ export default function InspirationCaptureModal({
 
           {/* ── CAPTURE ── */}
           {(phase === "capture" || phase === "error") && (
-            <div className="space-y-5">
+            <div className="space-y-5 [@media(max-height:450px)]:space-y-2">
               <div className={!isSmartScan && profileType === "human"
                 ? "grid grid-cols-3 gap-2 [&_button]:w-full [&_button]:h-8 [&_button]:px-1 [&_button]:whitespace-normal [&_button]:leading-tight [&_button]:text-[9px]"
                 : "flex gap-2 justify-center flex-wrap"}>
@@ -900,7 +900,7 @@ export default function InspirationCaptureModal({
               </div>
 
               {mode === "upload" && (
-                <div className="space-y-3">
+                <div className="space-y-3 [@media(max-height:450px)]:space-y-1.5">
                   <p className="text-white/60 text-sm text-center">
                     {t("inspiration.uploadHint")}
                   </p>
@@ -908,7 +908,7 @@ export default function InspirationCaptureModal({
                     className="relative overflow-hidden w-full rounded-xl"
                     data-testid="inspiration-upload-cta"
                   >
-                    <div className="w-full py-5 rounded-xl border-2 border-dashed border-orange-500/40 bg-orange-500/5 flex flex-col items-center gap-2">
+                    <div className="w-full py-5 [@media(max-height:450px)]:py-2 rounded-xl border-2 border-dashed border-orange-500/40 bg-orange-500/5 flex flex-col items-center gap-2 [@media(max-height:450px)]:gap-1">
                       <ImagePlus className="h-8 w-8 text-orange-400" />
                       <span className="text-sm font-medium text-orange-300">
                         {t("inspiration.chooseFromGallery")}

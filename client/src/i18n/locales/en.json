@@ -4976,7 +4976,8 @@
   "imageStates": {
     "unavailable": "Image unavailable",
     "generating": "Generating image",
-    "restoring": "Restoring image…"
+    "restoring": "Restoring image…",
+    "loading": "Loading image…"
   },
   "referralTools": {
     "loadFailed": "Could not load your affiliate profile. Please refresh and try again.",

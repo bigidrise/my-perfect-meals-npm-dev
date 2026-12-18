@@ -88,6 +88,9 @@ async function getSheetDialog(page: Page, label: string) {
   await expect(dialog, `${label}: sheet/drawer dialog must be present`).toBeVisible({
     timeout: 8_000,
   });
+  await dialog.evaluate((el) =>
+    Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})))
+  );
   return dialog;
 }
 
@@ -393,6 +396,9 @@ test.describe("Bottom Sheet / Drawer — bottom-edge reference check on small-ip
         await expect(dialog, "sheet must be visible on 375×667").toBeVisible({
           timeout: 8_000,
         });
+        await dialog.evaluate((el) =>
+          Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})))
+        );
 
         const box = await dialog.boundingBox();
         expect(box, "sheet must have a measurable bounding box").not.toBeNull();

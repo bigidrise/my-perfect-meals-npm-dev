@@ -5252,7 +5252,8 @@
   "imageStates": {
     "unavailable": "Imagen no disponible",
     "generating": "Generando imagen",
-    "restoring": "Restaurando imagen…"
+    "restoring": "Restaurando imagen…",
+    "loading": "Cargando imagen…"
   },
   "referralTools": {
     "loadFailed": "No se pudo cargar tu perfil de afiliado. Actualiza la página e inténtalo de nuevo.",

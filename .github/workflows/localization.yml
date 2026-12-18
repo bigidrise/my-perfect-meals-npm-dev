@@ -81,8 +81,8 @@ jobs:
           I18N_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: ./node_modules/.bin/tsx scripts/i18n-phase0-validate.ts --ci
 
-      - name: Generate clinical registry (verify it builds)
-        run: ./node_modules/.bin/tsx scripts/i18n-clinical-registry.ts
+      - name: Verify clinical registry generator (non-destructive)
+        run: ./node_modules/.bin/tsx scripts/i18n-clinical-registry.ts --check
 
       - name: Fallback detection report
         run: ./node_modules/.bin/tsx scripts/i18n-fallback-detect.ts

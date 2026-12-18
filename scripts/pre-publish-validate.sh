@@ -167,7 +167,13 @@ SHARED_PRIMITIVES_CHANGED=0
 PRIM_UNIVERSAL_MODAL="client/src/components/ui/universal-modal.tsx"
 PRIM_DIALOG="client/src/components/ui/dialog.tsx"
 
-# Detect whether the shared primitives have changed (uncommitted or last commit)
+# Detect whether the shared primitives have changed since the last verified
+# screenshot review. Checking only `git diff HEAD~1 HEAD` misses edits from
+# earlier commits, so we ALSO compare live on-disk SHA-256 hashes against the
+# stored Gate 2 manifest (reusing the same checksum architecture as Gate 1).
+CURRENT_HASH_MODAL=$(sha256sum "$PRIM_UNIVERSAL_MODAL" 2>/dev/null | awk '{print $1}' || echo "missing")
+CURRENT_HASH_DIALOG=$(sha256sum "$PRIM_DIALOG" 2>/dev/null | awk '{print $1}' || echo "missing")
+
 for prim in "$PRIM_UNIVERSAL_MODAL" "$PRIM_DIALOG"; do
   if git diff HEAD -- "$prim" 2>/dev/null | grep -q "^[+-]"; then
     SHARED_PRIMITIVES_CHANGED=1
@@ -178,6 +184,18 @@ for prim in "$PRIM_UNIVERSAL_MODAL" "$PRIM_DIALOG"; do
     warn "Shared primitive modified (last commit): $prim"
   fi
 done
+
+if [ ! -f "$MANIFEST" ] || [ ! -f "$REVIEW_FLAG" ]; then
+  SHARED_PRIMITIVES_CHANGED=1
+  warn "Gate 2 screenshot review manifest or review flag missing — review required"
+else
+  STORED_HASH_MODAL=$(grep "^primitive_hash_universal_modal=" "$MANIFEST" 2>/dev/null | cut -d= -f2 || echo "")
+  STORED_HASH_DIALOG=$(grep "^primitive_hash_dialog=" "$MANIFEST" 2>/dev/null | cut -d= -f2 || echo "")
+  if [ "$CURRENT_HASH_MODAL" != "$STORED_HASH_MODAL" ] || [ "$CURRENT_HASH_DIALOG" != "$STORED_HASH_DIALOG" ]; then
+    SHARED_PRIMITIVES_CHANGED=1
+    warn "Shared primitive SHA-256 differs from stored Gate 2 manifest — screenshot diff review required"
+  fi
+fi
 
 if [ "$SHARED_PRIMITIVES_CHANGED" -eq 1 ]; then
   GATE2_OK=1

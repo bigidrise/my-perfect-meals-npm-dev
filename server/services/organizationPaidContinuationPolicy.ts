@@ -2,7 +2,8 @@ import { assertOrganizationChargeAllowed, BusinessPilotActivationError } from ".
 
 /** Purchase authority only. Never gates delivery/reconciliation of an already paid subscription. */
 export function organizationPaidContinuationEnabled(): boolean {
-  return process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED === "true";
+  // Released by default in every runtime; explicit false is an emergency stop.
+  return process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED !== "false";
 }
 
 export function assertOrganizationPaidContinuationPurchaseAllowed(business: {

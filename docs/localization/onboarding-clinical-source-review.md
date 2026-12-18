@@ -42,3 +42,18 @@ This renewal concerns source ownership only, not clinical certification
 or approval of new medical guidance. All resource fingerprints,
 registry identities, dispositions and thirteen existing holds remain
 unchanged.
+
+
+## December 17, 2026 — PR #504 renewed onboarding source fingerprint
+
+Reviewed commits `a8f7511fb`, `c8c9016f4`, `d54a9b0e0`, and `c218644e5` on
+`client/src/pages/OnboardingV3.tsx` (`7065871c...` → `ea0102b6...`).
+Changes concern `SHOW_ONCOLOGY_ONBOARDING_STEP = false` (already present in
+`origin/production` per founder pause request), cuisine normalization (`Soul Food`
+and custom cuisines), and post-onboarding `returnTo` routing.
+
+The retired pregnancy wording (`@823`) remains absent. All three `<Trans>`
+rich-text bindings (`onboarding:thyroidGuidanceRich`, `onboarding:hormoneGuidanceRich`,
+`onboarding:oncologyGuidanceRich`) and all six EN/ES resource SHA-256 fingerprints
+remain unchanged. Only `sourceSha256` is renewed; no new clinical wording approval
+is granted.
