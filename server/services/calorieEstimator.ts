@@ -14,6 +14,7 @@ import {
   approximateEggGrams, approximateWholeIngredientGrams, EGG_COUNT_UNITS, freshEggPart,
   ingredientMeasurementName, ingredientMeasurementUnit, hasEggSize, isProteinPowder,
 } from "../../shared/ingredientMeasurements";
+import { formatGroundMeatLeanRatio } from "../../shared/ingredientSpecificationStandard";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // estimateCaloriesFromIngredients
@@ -367,17 +368,17 @@ export function normalizeGeneratedIngredientRows<T>(input: T): T {
       return row;
     }
     const unit = ingredientMeasurementUnit(rawUnit);
-    if (freshEggPart(rawName) !== null && EGG_COUNT_UNITS.has(unit) && !hasEggSize(rawName, unit)) {
-      const trimmed = rawName.trim();
+    let nextName = formatGroundMeatLeanRatio(rawName);
+    if (freshEggPart(nextName) !== null && EGG_COUNT_UNITS.has(unit) && !hasEggSize(nextName, unit)) {
+      const trimmed = nextName.trim();
       const isSpanish = /\b(huevos?|claras? de huevo|yemas? de huevo)\b/i.test(
         trimmed.normalize("NFD").replace(/[\u0300-\u036f]/g, ""),
       );
-      const normalizedName = isSpanish
+      nextName = isSpanish
         ? `${trimmed} grandes`
         : `large ${trimmed}`;
-      return { ...row, name: normalizedName };
     }
-    return row;
+    return nextName !== rawName ? { ...row, name: nextName } : row;
   }) as unknown as T;
 }
 

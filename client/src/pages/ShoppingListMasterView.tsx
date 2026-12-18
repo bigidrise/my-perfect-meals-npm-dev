@@ -22,6 +22,7 @@ import {
 import { shoppingProductOptionsEnabled } from "@/lib/shoppingProductOptionsGate";
 import { shoppingMetadataEnabled } from "@/lib/shoppingMetadataGate";
 import { buildConsolidatedItems, ConsolidatedItem } from "@/lib/shoppingConsolidation";
+import { formatGroundMeatLeanRatio } from "@shared/ingredientSpecificationStandard";
 import { Button } from "@/components/ui/button";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { Input } from "@/components/ui/input";
@@ -1152,7 +1153,7 @@ export default function ShoppingListMasterView() {
                           <div className="shopping-item-content min-w-0 flex-1">
                             <div className={`shopping-item-name text-white ${item.isChecked ? "line-through" : ""}`}>
                               {shoppingProductActionsDevelopmentEnabled && item.ingredientMetadata?.selectedProduct
-                                ? groceryProductLabel({ productName: item.ingredientMetadata.selectedProduct.name, brand: item.ingredientMetadata.selectedProduct.brand }) : item.name}
+                                ? groceryProductLabel({ productName: item.ingredientMetadata.selectedProduct.name, brand: item.ingredientMetadata.selectedProduct.brand }) : formatGroundMeatLeanRatio(item.name)}
                             </div>
                             <SmartShoppingProductChoice
                               item={item}
@@ -1243,7 +1244,7 @@ export default function ShoppingListMasterView() {
                               <div className="shopping-item-content min-w-0 flex-1">
                                 <div className="shopping-item-name text-white line-through">
                                   {shoppingProductActionsDevelopmentEnabled && item.ingredientMetadata?.selectedProduct
-                                    ? groceryProductLabel({ productName: item.ingredientMetadata.selectedProduct.name, brand: item.ingredientMetadata.selectedProduct.brand }) : item.name}
+                                    ? groceryProductLabel({ productName: item.ingredientMetadata.selectedProduct.name, brand: item.ingredientMetadata.selectedProduct.brand }) : formatGroundMeatLeanRatio(item.name)}
                                 </div>
                                 <SmartShoppingProductChoice
                                   item={item}

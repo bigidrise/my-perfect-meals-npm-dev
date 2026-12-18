@@ -1,6 +1,7 @@
 
 import { INGREDIENT_MACROS } from "@/data/ingredients.nutrition";
 import { convertServingDisplay, type MeasurementSystem } from "@shared/units";
+import { formatGroundMeatLeanRatio } from "@shared/ingredientSpecificationStandard";
 
 // Convert oz to grams (weight)
 const ozToGrams = (oz: number) => Math.round(oz * 28.35);
@@ -150,9 +151,10 @@ export function formatIngredientWithGrams(
   item: string,
   system: MeasurementSystem = "imperial",
 ): string {
+  const displayItem = formatGroundMeatLeanRatio(item);
   if (!amount || !unit) {
-    return `${amount || ''} ${unit || ''} ${item}`.trim();
+    return `${amount || ''} ${unit || ''} ${displayItem}`.trim();
   }
 
-  return `${convertServingDisplay(amount, unit, system)} ${item}`;
+  return `${convertServingDisplay(amount, unit, system)} ${displayItem}`;
 }

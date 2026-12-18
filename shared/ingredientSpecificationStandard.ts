@@ -74,8 +74,8 @@ export function buildIngredientSpecificationPromptBlock(
     "ESTÁNDAR DE ESPECIFICACIÓN DE INGREDIENTES:",
     "Identifica los ingredientes con precisión sin cambiar los alimentos solicitados.",
     "Incluye estas especificaciones directamente en el campo \"name\" (o \"notes\") de cada ingrediente, no solo en las instrucciones.",
-    "Carnes molidas: especifica la especie, la proporción de carne magra y grasa (ambos porcentajes deben sumar 100) y si el peso es crudo o cocido (por ejemplo: \"carne molida de res cruda 93/7\").",
-    "Aves molidas: identifica si proceden de pechuga, muslo o mezcla de carne, además de la proporción de grasa y si el peso es crudo o cocido (por ejemplo: \"pechuga de pavo molida cruda 93/7\").",
+    "Carnes molidas: especifica la especie, la proporción de carne magra y grasa (ambos porcentajes deben sumar 100) y si el peso es crudo o cocido (por ejemplo: \"carne molida de res cruda 93% magra / 7% grasa\").",
+    "Aves molidas: identifica si proceden de pechuga, muslo o mezcla de carne, además de la proporción de grasa y si el peso es crudo o cocido (por ejemplo: \"pechuga de pavo molida cruda 93% magra / 7% grasa\").",
     "Cortes enteros: identifica el corte específico, el estado de la grasa externa y si el peso corresponde al alimento crudo o cocido.",
     "Aves enteras o en cortes: identifica el corte, con piel o sin piel, con hueso o sin hueso, y si el peso es crudo o cocido.",
     "Si el peso excluye la grasa externa o los huesos, indica cómo retirarlos antes de pesar.",
@@ -90,8 +90,8 @@ export function buildIngredientSpecificationPromptBlock(
     "INGREDIENT SPECIFICATION STANDARD:",
     "Identify ingredients precisely without changing the requested foods.",
     "Include these specifications directly in each ingredient's \"name\" (or \"notes\") field, not only in cooking instructions.",
-    "Ground meats: specify the species, lean-to-fat ratio (both percentages must total 100), and whether the listed weight is raw or cooked (for example: \"raw 93/7 ground beef\").",
-    "Ground poultry: identify breast, thigh, or mixed meat, the lean-to-fat ratio, and whether the listed weight is raw or cooked (for example: \"raw 93/7 ground turkey breast\").",
+    "Ground meats: specify the species, lean-to-fat ratio (both percentages must total 100), and whether the listed weight is raw or cooked (for example: \"raw 93% lean / 7% fat ground beef\").",
+    "Ground poultry: identify breast, thigh, or mixed meat, the lean-to-fat ratio, and whether the listed weight is raw or cooked (for example: \"raw 93% lean / 7% fat ground turkey breast\").",
     "Whole meat cuts: identify the specific cut, external fat trim state, and whether the listed weight is raw or cooked.",
     "Whole poultry and poultry cuts: identify the cut, skin-on or skinless, bone-in or boneless, and whether the listed weight is raw or cooked.",
     "When the listed weight excludes external fat or bones, explain how to remove them before weighing.",
@@ -142,6 +142,39 @@ const GROUND_MEAT = /\b(?:ground|minced|molid[oa]s?|picad[oa]s?)\b/;
 const POULTRY = /\b(?:chicken|turkey|duck|goose|quail|pollo|pavo|pato|ganso|codorniz)\b/;
 const MEAT = /\b(?:beef|pork|lamb|veal|bison|venison|res|cerdo|cordero|ternera|bisonte|venado)\b/;
 const POULTRY_SOURCE = /\b(?:breast|thigh|mixed meat|mixed cuts|pechuga|muslo|mezcla de carne|mezcla de cortes)\b/;
+
+/**
+ * Formats bare ground-meat ratios like "93/7" or "85/15" into package-style
+ * labels ("93% lean / 7% fat", or Spanish "93% magra / 7% grasa") while
+ * remaining strictly idempotent and leaving non-ground-meat fractions untouched.
+ */
+export function formatGroundMeatLeanRatio(
+  name: string,
+  language?: "en" | "es",
+): string {
+  if (!name) return name;
+  const norm = normalizeSpecText(name);
+  if (!GROUND_MEAT.test(norm) || (!MEAT.test(norm) && !POULTRY.test(norm))) {
+    return name;
+  }
+  const isSpanish = language
+    ? language === "es"
+    : /\b(?:molid[oa]s?|picad[oa]s?|res|cerdo|cordero|ternera|pollo|pavo|pechuga|muslo)\b/.test(norm);
+
+  return name.replace(
+    /\b(\d{2})\s*%?\s*\/\s*(\d{1,2})%?\b(?!\s*(?:lean|fat|magr[oa]|grasa))/gi,
+    (full, leanStr: string, fatStr: string) => {
+      const lean = Number(leanStr);
+      const fat = Number(fatStr);
+      if (!Number.isFinite(lean) || !Number.isFinite(fat) || lean < 50 || fat <= 0 || lean + fat !== 100) {
+        return full;
+      }
+      return isSpanish
+        ? `${lean}% magra / ${fat}% grasa`
+        : `${lean}% lean / ${fat}% fat`;
+    },
+  );
+}
 
 function groundMeatRatio(
   text: string,

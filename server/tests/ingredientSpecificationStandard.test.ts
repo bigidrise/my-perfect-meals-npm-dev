@@ -1,6 +1,7 @@
 import {
   appliesIngredientSpecification,
   buildIngredientSpecificationPromptBlock,
+  formatGroundMeatLeanRatio,
   validateIngredientSpecifications,
   type IngredientSpecInput,
   type IngredientSpecContext,
@@ -18,6 +19,21 @@ function codes(ingredient: IngredientSpecInput) {
 }
 
 describe("Universal ingredient specification standard", () => {
+  test("formats bare ground-meat ratios into package-style lean/fat labels idempotently (EN & ES)", () => {
+    expect(formatGroundMeatLeanRatio("raw 93/7 ground turkey breast"))
+      .toBe("raw 93% lean / 7% fat ground turkey breast");
+    expect(formatGroundMeatLeanRatio("raw 85/15 ground beef (seasoned with salt and pepper)"))
+      .toBe("raw 85% lean / 15% fat ground beef (seasoned with salt and pepper)");
+    expect(formatGroundMeatLeanRatio("Ground Beef (93/7)"))
+      .toBe("Ground Beef (93% lean / 7% fat)");
+    expect(formatGroundMeatLeanRatio("carne molida de res cruda 93/7"))
+      .toBe("carne molida de res cruda 93% magra / 7% grasa");
+    const formatted = formatGroundMeatLeanRatio("raw 93% lean / 7% fat ground turkey breast");
+    expect(formatted).toBe("raw 93% lean / 7% fat ground turkey breast");
+    expect(codes({ name: formatted })).toEqual([]);
+    expect(formatGroundMeatLeanRatio("1/2 cup bell peppers")).toBe("1/2 cup bell peppers");
+  });
+
   test.each([
     "raw 93/7 ground beef",
     "raw 80/20 ground beef",
