@@ -1004,6 +1004,62 @@ describe("Cooking-medium oil vs consumed oil nutrition plausibility", () => {
     expect(res.direction).toBe("under-reported");
   });
 
+  test("unsupported tortilla count is corrected without losing the requested dish", async () => {
+    mockedLoadEnvelope.mockResolvedValue(makeEnvelope({
+      cuisinePreference: "Mexican",
+    }));
+
+    const recipe = {
+      name: "Black Bean Tacos",
+      description: "Black bean tacos with avocado and fresh salsa.",
+      ingredients: [
+        { name: "corn tortillas", quantity: "2", unit: "each" },
+        { name: "canned black beans, drained and rinsed", quantity: "0.5", unit: "cup" },
+        { name: "avocado", quantity: "50", unit: "g" },
+        { name: "fresh tomato salsa", quantity: "2", unit: "tbsp" },
+      ],
+      instructions: [
+        "Warm the tortillas.",
+        "Fill with black beans, avocado and salsa.",
+      ],
+      calories: 350,
+      protein: 12,
+      starchyCarbs: 38,
+      fibrousCarbs: 10,
+      fat: 12,
+      cookingTime: "15 minutes",
+      difficulty: "Easy",
+    };
+
+    mockOpenAICreate.mockResolvedValueOnce(aiJson(recipe));
+
+    mockOpenAICreate.mockResolvedValueOnce(aiJson({
+      ...recipe,
+      ingredients: [
+        { name: "corn tortillas", quantity: "50", unit: "g" },
+        ...recipe.ingredients.slice(1),
+      ],
+    }));
+
+    const res = await generateFromDescriptionUnified(
+      "Black Bean Tacos",
+      "lunch",
+      "11111111-1111-4111-8111-111111111111",
+      undefined, undefined, undefined, false, true,
+    );
+
+    expect(res.success).toBe(true);
+    expect(mockOpenAICreate).toHaveBeenCalledTimes(2);
+
+    const retryText = (
+      mockOpenAICreate.mock.calls[1][0].messages as Array<{ content: string }>
+    ).map(m => m.content).join("\\n");
+
+    expect(retryText).toContain("2 each corn tortillas");
+    expect(retryText).toContain("realistic equivalent measured quantities");
+    expect(retryText).toContain("Do not repeat a rejected count or unit");
+  });
+
   test("adjustable culinary expressions ('as needed', 'to taste', 'approximately') are never auto-invented and trigger universal starting-quantity retry guidance", async () => {
     mockedLoadEnvelope.mockResolvedValue(makeEnvelope({ cuisinePreference: "Indian" }));
     mockOpenAICreate.mockResolvedValueOnce(
@@ -1049,6 +1105,6 @@ describe("Cooking-medium oil vs consumed oil nutrition plausibility", () => {
       .map(m => m.content)
       .join("\n");
     expect(retryText).toContain("explicit positive numeric starting quantity");
-    expect(retryText).toContain("place adjustment guidance in instructions");
+    expect(retryText).toContain("put adjustment guidance in the preparation instructions");
   });
 });
