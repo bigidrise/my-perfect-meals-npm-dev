@@ -183,7 +183,7 @@ export default function DevTestSandboxPanel({
     try {
       await fn();
     } catch (err: any) {
-      setFeedback({ kind: "error", text: err?.message || `${label} failed` });
+      setFeedback({ kind: "error", text: err?.serverMessage || err?.message || `${label} failed` });
     } finally {
       setBusy(null);
     }
