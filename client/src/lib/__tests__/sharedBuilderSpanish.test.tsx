@@ -143,6 +143,9 @@ describe.each(["en", "es"])("%s shared builder display", language => {
     const view = render(<GlobalMealActionBar slot="lunch" onCreateWithAI={jest.fn()} onCreateWithChef={chef}
       onFavorites={favorites} onSave={jest.fn()} />);
     expect(screen.getByText(copy(language, "Describe It"))).toBeVisible();
+    expect(screen.getByText(copy(language, "Menu"))).toBeVisible();
+    fireEvent.click(screen.getByTitle(copy(language, "Open My Perfect Menu")));
+    expect(mockNavigate).toHaveBeenLastCalledWith("/foods-i-enjoy");
     fireEvent.click(screen.getByTitle(copy(language, "Pick from My Favorites")));
     expect(favorites).toHaveBeenCalledTimes(1);
     expect(chef).not.toHaveBeenCalled();

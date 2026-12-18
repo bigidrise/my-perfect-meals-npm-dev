@@ -1235,6 +1235,8 @@ export const consumerFeatureSpanish: Record<string, string> = {
   " · Totals incomplete (≥ known amounts).": " · Totales incompletos (≥ cantidades conocidas).",
   "Favorites": "Favoritos",
   "Pick from My Favorites": "Elegir de Mis favoritos",
+  "Menu": "Menú",
+  "Open My Perfect Menu": "Abrir Mi Menú Perfecto",
   "Describe It": "Descríbelo",
   "Create with AI": "Crear con IA",
   "📸 Log Snack": "📸 Registrar refrigerio",
