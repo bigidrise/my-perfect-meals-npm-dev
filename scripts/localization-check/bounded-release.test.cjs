@@ -129,24 +129,17 @@ test("localized ownership requires exact English, Spanish and a recognized bound
   assert.throws(() => validateSourceDispositions(f.registry, f.document,
     file => file === owner ? broken : "Reviewed source move", resources), /recognized bound translation/);
 });
-test("all approved current source dispositions validate without clearing remaining clinical holds", () => {
+test("all approved current source dispositions validate with zero unresolved clinical source mismatches", () => {
   const registry = JSON.parse(read("docs/localization/clinical-registry.json"));
   const document = JSON.parse(read("docs/localization/release-source-dispositions.json"));
   const accepted = validateSourceDispositions(registry, document, read, resources);
-  assert.equal(accepted.size, 35);
-  assert.equal([...accepted.values()].filter(x => x === "retired").length, 14);
+  assert.equal(accepted.size, 38);
+  assert.equal([...accepted.values()].filter(x => x === "retired").length, 17);
   assert.equal([...accepted.values()].filter(x => x === "localized-display-owner").length, 13);
   assert.equal([...accepted.values()].filter(x => x === "localized-rich-text-owner").length, 8);
   const missing = registry.allStrings.filter(entry =>
     !read(entry.file).includes(entry.text) && !hasSourceDisposition(accepted, entry));
-  assert.deepEqual(
-    missing.map(entry => entry.proposedKey).sort(),
-    [
-      "glucoseguardexplainermodal.most_recent_blood_glucose",
-      "consumerwelcome.if_you_have_any",
-      "consumerwelcome.this_app_does_not",
-    ].sort(),
-  );
+  assert.deepEqual(missing.map(entry => entry.proposedKey).sort(), []);
 });
 
 test("delegated localization ownership verifies import, render, hash, and bound call and rejects invalid owners", () => {

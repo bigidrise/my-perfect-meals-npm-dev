@@ -444,6 +444,33 @@
       "sourceSha256": "23dcb2590dc4c4d0814e374e074f44458672605d80ef580b4689db22f2c6b935",
       "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard in-range wording removes prescriptive carb-gram claims while preserving clinical safeguards.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/GlucoseGuardExplainerModal.tsx",
+      "proposedKey": "glucoseguardexplainermodal.most_recent_blood_glucose",
+      "text": "most recent blood glucose reading",
+      "disposition": "retired",
+      "sourceSha256": "23dcb2590dc4c4d0814e374e074f44458672605d80ef580b4689db22f2c6b935",
+      "reason": "Founder-authorized controlled retirement of superseded historical phrase after review of exact replacement EN/ES explanation and narration in GlucoseGuardExplainerModal.tsx and glucoseGuardScripts.ts. Does not claim independent clinical or legal certification.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/ConsumerWelcome.tsx",
+      "proposedKey": "consumerwelcome.if_you_have_any",
+      "text": "If you have any medical conditions or take medications",
+      "disposition": "retired",
+      "sourceSha256": "3e1530637e352be9c3be90fc684366d2c5090f2e8648b309d72383beb911bdf0",
+      "reason": "Founder-authorized controlled retirement of superseded historical disclaimer fragment, citing existing founder-approved 12-section EN/ES record in client/src/i18n/approvedConsumerOnboarding.ts (commit e42521094). Preserves current disclaimers; does not claim independent legal or clinical certification.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/ConsumerWelcome.tsx",
+      "proposedKey": "consumerwelcome.this_app_does_not",
+      "text": "This app does not provide medical advice or treatment",
+      "disposition": "retired",
+      "sourceSha256": "3e1530637e352be9c3be90fc684366d2c5090f2e8648b309d72383beb911bdf0",
+      "reason": "Founder-authorized controlled retirement of superseded historical disclaimer fragment, citing existing founder-approved 12-section EN/ES record in client/src/i18n/approvedConsumerOnboarding.ts (commit e42521094). Preserves current disclaimers; does not claim independent legal or clinical certification.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     }
   ]
 }

@@ -110,6 +110,21 @@ Founder-authorized release recovery review covering:
    - `client/src/components/business/OrganizationPaidContinuation.tsx` (`Covers this Organization's business tools...`) → controlled retirement of obsolete historical billing copy superseded by approved Organization subscription coverage wording.
 
 All 13 original clinical holds and 5 additional unresolved clinical obligations
-(see `docs/localization/clinical-review-packet-pr504.md`) remain unresolved and
-unapproved.
+(see `docs/localization/clinical-review-packet-pr504.md`) were subsequently
+reviewed by the founder on December 17, 2026:
+- **Group A (#1–8):** Authorized as hash-bound `localized-display-owner`
+  transfers (`SafetyGuardToggle.tsx` ×2, `SafetyPinModal.tsx` ×4,
+  `ChefsKitchenPage.tsx` ×1, `MyPerfectPregnancyPage.tsx` ×1).
+- **Group B (#9–16):** Authorized controlled `retired` dispositions for
+  superseded historical wording (`Learn.tsx` ×3, `EditProfilePage.tsx` ×3,
+  `GlucoseGuardExplainerModal.tsx` ×2) after reviewing exact Production EN/ES
+  wording and bilingual narration.
+- **Items #17–18 (`ConsumerWelcome.tsx`):** Authorized controlled `retired`
+  dispositions for the two superseded historical disclaimer fragments, citing
+  the existing founder-approved 12-section EN/ES record in
+  `client/src/i18n/approvedConsumerOnboarding.ts` (commit `e42521094`).
+  Current EN/ES disclaimers and clinical safeguards are preserved unchanged.
+  This records founder authorization of source dispositions only and does not
+  claim independent legal or clinical certification.
+
 
