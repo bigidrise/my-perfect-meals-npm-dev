@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { Sparkles, Star } from "lucide-react";
+import { Sparkles, Star, UtensilsCrossed } from "lucide-react";
+import { useLocation } from "wouter";
 import { CreateWithChefButton } from "@/components/CreateWithChefButton";
 import { SnackCreatorButton } from "@/components/SnackCreatorButton";
 import { PillButton } from "@/components/ui/pill-button";
@@ -39,11 +40,12 @@ export function GlobalMealActionBar({
   showLogSnack = false,
 }: GlobalMealActionBarProps) {
   const { t } = useConsumerCopy();
+  const [, setLocation] = useLocation();
   const isSnackSlot = slot === "snacks";
   const isMealSlot = slot === "breakfast" || slot === "lunch" || slot === "dinner" || slot === "meal4" || slot === "meal5" || slot === "meal6";
 
   return (
-    <div className="flex gap-2 flex-shrink-0">
+    <div className="flex gap-1.5 sm:gap-2 flex-shrink-0">
       {FEATURES.showCreateWithAI && isMealSlot && (
         <Button
           size="sm"
@@ -95,6 +97,22 @@ export function GlobalMealActionBar({
         variant="icon"
         disabled={disabled}
       />
+
+      <div className="inline-flex flex-col items-center gap-1">
+        <PillButton
+          onClick={() => setLocation("/foods-i-enjoy")}
+          disabled={disabled}
+          title={t("Open My Perfect Menu")}
+          aria-label={t("Open My Perfect Menu")}
+          active={true}
+          variant="emerald"
+          className="px-3"
+          data-testid={`button-menu-${slot}`}
+        >
+          <UtensilsCrossed className="h-3 w-3" />
+        </PillButton>
+        <span className="text-xs font-semibold text-white/70 tracking-wide whitespace-nowrap">{t("Menu")}</span>
+      </div>
 
       {showLogSnack && isSnackSlot && onLogSnack && (
         <Button
