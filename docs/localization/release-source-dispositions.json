@@ -269,6 +269,181 @@
       "sourceSha256": "98a75169e4327c9b5f3432f57c83dad7c08eda8410274e9377e054c34ff4c1d5",
       "reason": "Founder-authorized controlled retirement of obsolete historical billing copy superseded by approved Organization subscription coverage copy (including eligible owner Clinical/Studio access without duplicate personal subscription). Commercial policy, pricing, and entitlements unchanged.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/SafetyGuardToggle.tsx",
+      "proposedKey": "safetyguardtoggle.allergy_protection_disabled_for",
+      "text": "Allergy protection disabled for this meal only.",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "b7823bbbec440b1eeb292d07fc0ca79783e2a1341a1c60bd8784b4b958c4bd76",
+      "reason": "Founder-authorized Group A localization ownership transfer: unchanged English text owned by translation:safetyGuard.overrideDescription with verified Spanish translation and bound t() call.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "safetyGuard.overrideDescription"
+      }
+    },
+    {
+      "file": "client/src/components/SafetyGuardToggle.tsx",
+      "proposedKey": "safetyguardtoggle.allergy_protection",
+      "text": "Allergy Protection",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "b7823bbbec440b1eeb292d07fc0ca79783e2a1341a1c60bd8784b4b958c4bd76",
+      "reason": "Founder-authorized Group A localization ownership transfer: unchanged English text owned by translation:safetyGuard.allergyProtection with verified Spanish translation and bound t() call.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "safetyGuard.allergyProtection"
+      }
+    },
+    {
+      "file": "client/src/components/SafetyPinModal.tsx",
+      "proposedKey": "safetypinmodal.temporarily_disable_allergy_protection",
+      "text": "Temporarily disable allergy protection for this meal",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "67751e0bf0937bd4c3f0b5ab6a55233bd0438b9b126175de0821c6349e28a7a3",
+      "reason": "Founder-authorized Group A localization ownership transfer: unchanged English text owned by translation:safetyGuard.overrideModalDescription with verified Spanish translation and bound t() call.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "safetyGuard.overrideModalDescription"
+      }
+    },
+    {
+      "file": "client/src/components/SafetyPinModal.tsx",
+      "proposedKey": "safetypinmodal.allergy_protection_turns_back",
+      "text": "• Allergy protection turns back",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "67751e0bf0937bd4c3f0b5ab6a55233bd0438b9b126175de0821c6349e28a7a3",
+      "reason": "Founder-authorized Group A localization ownership transfer: bullet moved to JSX while exact English/Spanish wording is hash-bound to translation:safetyGuard.automaticReactivation.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "safetyGuard.automaticReactivation",
+        "enSha256": "edd21c5c2339e94c9197e264dbc1b3cf5fd64706b06dc8222c0a1f9dc3c9815b",
+        "esSha256": "9d11179436acc39c845a21e75c153cd39dd24310b4723d29f48066c9471bbc9e"
+      }
+    },
+    {
+      "file": "client/src/components/SafetyPinModal.tsx",
+      "proposedKey": "safetypinmodal.medical_and_clinical_rules",
+      "text": "• Medical and clinical rules stay active",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "67751e0bf0937bd4c3f0b5ab6a55233bd0438b9b126175de0821c6349e28a7a3",
+      "reason": "Founder-authorized Group A localization ownership transfer: bullet moved to JSX while exact English/Spanish wording is hash-bound to translation:safetyGuard.clinicalRulesActive.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "safetyGuard.clinicalRulesActive",
+        "enSha256": "340a858bf77d59db278f2f943997f10f9b1a08f473eb9a233dec96fd7fa38aa1",
+        "esSha256": "35cf600d35fe0b937de2b27a0a987aac2f58217ed63f5ad6f3919e9d6af1d542"
+      }
+    },
+    {
+      "file": "client/src/components/SafetyPinModal.tsx",
+      "proposedKey": "safetypinmodal.allergy_protection_remains_enabled",
+      "text": "- Allergy protection remains enabled.",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "67751e0bf0937bd4c3f0b5ab6a55233bd0438b9b126175de0821c6349e28a7a3",
+      "reason": "Founder-authorized Group A localization ownership transfer: leading dash removed while exact English/Spanish sentence is hash-bound to translation:safetyGuard.protectionRemainsEnabled.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "safetyGuard.protectionRemainsEnabled",
+        "enSha256": "9e69e431185a72b496988938cbef6ea3da550f357fb962a9b02a050a4a9b066f",
+        "esSha256": "0ffc1f65ea870c59a995d6e9a1604258b7eea25dc849bdca110ffd9260145c25"
+      }
+    },
+    {
+      "file": "client/src/pages/lifestyle/ChefsKitchenPage.tsx",
+      "proposedKey": "chefskitchenpage.medical_safety",
+      "text": "Medical Safety",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "47c07a3c58e35f3593bd8b2b1ae3aeadc7af1169c774d59337b4c4dcdd959010",
+      "reason": "Founder-authorized Group A localization ownership transfer: unchanged English heading owned by translation:mealCard.medicalSafety with verified Spanish translation and bound t() call.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "mealCard.medicalSafety"
+      }
+    },
+    {
+      "file": "client/src/pages/MyPerfectPregnancyPage.tsx",
+      "proposedKey": "myperfectpregnancypage.symptom_support_nausea_heartburn",
+      "text": "✓ Symptom support: nausea, heartburn, fatigue",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "c88524c8560cc533a1513a60040ebefe875854c99f85f686ef5920a89583ea81",
+      "reason": "Founder-authorized Group A localization ownership transfer: checkmark moved to UI icon while exact English/Spanish wording is hash-bound to translation:pregnancyPage.paywallSymptoms.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md",
+      "resource": {
+        "namespace": "translation",
+        "key": "pregnancyPage.paywallSymptoms",
+        "enSha256": "e291edfb62382c0ea352520d2b449cc06d6c36972232a35570d77b4db8d121ba",
+        "esSha256": "fd6436b0de8f2ff482a67545cc66d5bf268371ceae12659e6f52bd397ddbc4a0"
+      }
+    },
+    {
+      "file": "client/src/pages/Learn.tsx",
+      "proposedKey": "learn.realtime_diabetic_meal_adjustment",
+      "text": "Real-time diabetic meal adjustment",
+      "disposition": "retired",
+      "sourceSha256": "2f88ea94e9713a3bc110ab7d32044c90e690de8897cb92f3cc7ca693fca72f22",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard wording accurately reflects existing approved glucose-context functionality.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/Learn.tsx",
+      "proposedKey": "learn.glucoseguard_is_for_diabetics",
+      "text": "GlucoseGuard is for diabetics only. It reads your actual blood glucose level (mg/dL) from the Diabetic Hub and adjusts meal generation based on your current glucose state.",
+      "disposition": "retired",
+      "sourceSha256": "2f88ea94e9713a3bc110ab7d32044c90e690de8897cb92f3cc7ca693fca72f22",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard documentation accurately reflects logged glucose context across supported builders/creators.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/Learn.tsx",
+      "proposedKey": "learn.starch_guard_is_about",
+      "text": "Starch Guard is about weight management and limiting high-glycemic carbs. GlucoseGuard is about real-time glucose monitoring for diabetics. Most users don",
+      "disposition": "retired",
+      "sourceSha256": "2f88ea94e9713a3bc110ab7d32044c90e690de8897cb92f3cc7ca693fca72f22",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production Starch Guard / GlucoseGuard comparison accurately reflects existing approved functionality.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/profile/EditProfilePage.tsx",
+      "proposedKey": "editprofilepage.protocol_controlled_by_your_2",
+      "text": "Protocol Controlled by Your Physician",
+      "disposition": "retired",
+      "sourceSha256": "1b2649a36e617f1dfee97b458c43c90b08f4cb7473e37486bb37545e059823b0",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical heading; current Production Clinical Protocol Review Required banner preserves physician authority and lock enforcement.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/profile/EditProfilePage.tsx",
+      "proposedKey": "editprofilepage.metabolic_medication_support_nutritional",
+      "text": "Metabolic Medication Support — Nutritional Guidance Only",
+      "disposition": "retired",
+      "sourceSha256": "1b2649a36e617f1dfee97b458c43c90b08f4cb7473e37486bb37545e059823b0",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical heading; current Production Existing GLP-1 meal-generation guidance wording accurately reflects approved health-protocol cutover.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/profile/EditProfilePage.tsx",
+      "proposedKey": "editprofilepage.not_a_substitute_for_4",
+      "text": "not a substitute for your prescribing doctor's guidance",
+      "disposition": "retired",
+      "sourceSha256": "1b2649a36e617f1dfee97b458c43c90b08f4cb7473e37486bb37545e059823b0",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical phrase; current Production legacy GLP-1 explanation instructs users to follow their clinician's guidance and preserves physician restrictions.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/GlucoseGuardExplainerModal.tsx",
+      "proposedKey": "glucoseguardexplainermodal.balanced_diabeticfriendly_meal_moderate",
+      "text": "Balanced diabetic-friendly meal. Moderate, quality complex carbohydrates to maintain good control.",
+      "disposition": "retired",
+      "sourceSha256": "23dcb2590dc4c4d0814e374e074f44458672605d80ef580b4689db22f2c6b935",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard in-range wording removes prescriptive carb-gram claims while preserving clinical safeguards.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     }
   ]
 }

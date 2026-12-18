@@ -58,6 +58,7 @@ function validateSourceDispositions(registry, document, read, resources) {
       const { namespace, key, enSha256, esSha256 } = entry.resource || {};
       const en = namespace && key ? lookup(resources, "en", namespace, key) : undefined;
       const es = namespace && key ? lookup(resources, "es", namespace, key) : undefined;
+      const normalizedExpected = entry.text.replace(/^[•✓\-–—]\s+/, "");
       const hasHashBoundSubstring =
         typeof enSha256 === "string" &&
         typeof esSha256 === "string" &&
@@ -65,7 +66,7 @@ function validateSourceDispositions(registry, document, read, resources) {
         typeof es === "string" &&
         digest(en) === enSha256 &&
         digest(es) === esSha256 &&
-        en.includes(entry.text);
+        (en.includes(entry.text) || en.includes(normalizedExpected));
       if (!namespace || !key ||
           typeof es !== "string" || !es.trim() ||
           (en !== entry.text && !hasHashBoundSubstring))
@@ -86,7 +87,7 @@ function validateSourceDispositions(registry, document, read, resources) {
         targetFile = owner.file;
       }
 
-      const findings = analyze(targetFile, targetSource, resources, new Set([entry.text]));
+      const findings = analyze(targetFile, targetSource, resources, new Set([entry.text, normalizedExpected]));
       if (!findings.some(item => item.kind === "connection" &&
           item.text === `${namespace}:${key}` && item.classification === "protected-review"))
         throw Error(`Clinical display has no recognized bound translation call: ${identity}`);

@@ -129,41 +129,23 @@ test("localized ownership requires exact English, Spanish and a recognized bound
   assert.throws(() => validateSourceDispositions(f.registry, f.document,
     file => file === owner ? broken : "Reviewed source move", resources), /recognized bound translation/);
 });
-test("all approved current source dispositions validate without clearing unresolved clinical holds", () => {
+test("all approved current source dispositions validate without clearing remaining clinical holds", () => {
   const registry = JSON.parse(read("docs/localization/clinical-registry.json"));
   const document = JSON.parse(read("docs/localization/release-source-dispositions.json"));
   const accepted = validateSourceDispositions(registry, document, read, resources);
-  assert.equal(accepted.size, 20);
-  assert.equal([...accepted.values()].filter(x => x === "retired").length, 7);
-  assert.equal([...accepted.values()].filter(x => x === "localized-display-owner").length, 5);
+  assert.equal(accepted.size, 35);
+  assert.equal([...accepted.values()].filter(x => x === "retired").length, 14);
+  assert.equal([...accepted.values()].filter(x => x === "localized-display-owner").length, 13);
   assert.equal([...accepted.values()].filter(x => x === "localized-rich-text-owner").length, 8);
   const missing = registry.allStrings.filter(entry =>
     !read(entry.file).includes(entry.text) && !hasSourceDisposition(accepted, entry));
-  const originalThirteenHolds = [
-    "safetyguardtoggle.allergy_protection_disabled_for",
-    "safetyguardtoggle.allergy_protection",
-    "safetypinmodal.temporarily_disable_allergy_protection",
-    "safetypinmodal.allergy_protection_turns_back",
-    "safetypinmodal.medical_and_clinical_rules",
-    "safetypinmodal.allergy_protection_remains_enabled",
-    "learn.realtime_diabetic_meal_adjustment",
-    "learn.glucoseguard_is_for_diabetics",
-    "learn.starch_guard_is_about",
-    "chefskitchenpage.medical_safety",
-    "editprofilepage.protocol_controlled_by_your_2",
-    "editprofilepage.metabolic_medication_support_nutritional",
-    "editprofilepage.not_a_substitute_for_4",
-  ];
-  const additionalUnresolvedClinicalObligations = [
-    "glucoseguardexplainermodal.balanced_diabeticfriendly_meal_moderate",
-    "glucoseguardexplainermodal.most_recent_blood_glucose",
-    "consumerwelcome.if_you_have_any",
-    "consumerwelcome.this_app_does_not",
-    "myperfectpregnancypage.symptom_support_nausea_heartburn",
-  ];
   assert.deepEqual(
     missing.map(entry => entry.proposedKey).sort(),
-    [...originalThirteenHolds, ...additionalUnresolvedClinicalObligations].sort(),
+    [
+      "glucoseguardexplainermodal.most_recent_blood_glucose",
+      "consumerwelcome.if_you_have_any",
+      "consumerwelcome.this_app_does_not",
+    ].sort(),
   );
 });
 
