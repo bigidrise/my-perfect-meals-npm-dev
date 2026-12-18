@@ -107,7 +107,7 @@ import { scoreOncologySnackQuality } from './guardrails/validators/oncologySnack
 import { applyOncologySymptomPriority, oncologySymptomPriorityEnabled } from './guardrails/prompt/oncologySymptomPriority';
 import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
-import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements } from './calorieEstimator';
+import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements, normalizeGeneratedIngredientRows } from './calorieEstimator';
 import { mealVerificationFailure } from "./mealVerificationFailure";
 import { isClinicalAdaptationActive } from './clinicalMacroGate';
 import { resolveVarietyClassificationInput } from './createDish/varietyClassificationInput';
@@ -1267,6 +1267,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
         throw new Error("CRAVING_INVALID_INGREDIENT_SPECIFICATIONS");
       }
 
+      aiMeal.ingredients = normalizeGeneratedIngredientRows(aiMeal.ingredients);
       if (!validateGeneratedIngredientMeasurements(aiMeal.ingredients)) {
         throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
       }
@@ -1385,6 +1386,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
                   throw new Error("CRAVING_INVALID_INGREDIENT_SPECIFICATIONS");
                 }
 
+                regenMeal.ingredients = normalizeGeneratedIngredientRows(regenMeal.ingredients);
                 if (!validateGeneratedIngredientMeasurements(regenMeal.ingredients)) {
                   throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
                 }
@@ -2734,6 +2736,9 @@ export async function generateCravingMealOptions(
     preparationIssues = [];
     const rejections: Record<string, number> = {};
     const prepared = parsed.filter(candidate => {
+      if (candidate && Array.isArray(candidate.ingredients)) {
+        candidate.ingredients = normalizeGeneratedIngredientRows(candidate.ingredients);
+      }
       const measured = validateGeneratedIngredientMeasurements(candidate?.ingredients);
       const plausible = measured && checkIngredientSanity([candidate], 1, cravingInput);
       if (!measured || !plausible) {
@@ -3265,6 +3270,7 @@ export async function generateSingleCompliantFallback(
     if (!jsonMatch) return null;
     const opt = JSON.parse(jsonMatch[0]);
     console.log(`🛟 [FALLBACK] Generated compliant fallback: "${opt.name}"`);
+    opt.ingredients = normalizeGeneratedIngredientRows(opt.ingredients);
     if (!validateGeneratedIngredientMeasurements(opt.ingredients)) return null;
     const meal = mapToUnifiedMeal(opt, 0, cravingInput, validMealType);
     if (!isPreparedRecipe(meal)) return null;
@@ -4765,7 +4771,11 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           };
         }
       }
-      // Validate original measurements before normalization can conceal defects.
+      // Normalize ordinary culinary formatting (e.g., unsized fresh egg counts)
+      // before validating measurements and physical quantity sanity.
+      if (mealData && Array.isArray(mealData.ingredients)) {
+        mealData.ingredients = normalizeGeneratedIngredientRows(mealData.ingredients);
+      }
       const measurementsValid = validateGeneratedIngredientMeasurements(mealData?.ingredients);
       const sanityValid = measurementsValid
         ? checkIngredientSanity([{ ingredients: mealData.ingredients }], requestedServings, description)
@@ -4784,18 +4794,29 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         );
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
           const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
-          lastFixHint =
-            "INGREDIENT MEASUREMENT ERROR: Every ingredient MUST have a name, an explicit positive numeric quantity, " +
-            "and a supported unit from: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz " +
-            "(plus supported culinary counts: cloves for garlic/whole cloves, sprigs for listed fresh herbs, leaves/each for culinary aromatic leaves, pods for cardamom, sticks for cinnamon, stars for star anise, pinch/threads/strands for saffron, stalks for lemongrass, scoop for protein powder, whole/small/medium/large/each for recognized whole produce, or sized large/medium/small eggs). " +
-            "NEVER put adjustable or vague phrases (to taste, as needed, approximately, about, for frying, for dusting, dash, handful, serving, unit, knob, inch, slice, al gusto, según sea necesario) in quantity or unit, and never use count units for meats, cheeses, oils/fats, grains, nuts, sauces, or sweeteners. " +
-            "For any adjustable liquid, seasoning, or frying medium, give an explicit positive numeric starting quantity and supported unit in the ingredient row and place adjustment guidance in instructions. " +
-            (offendingRows.length > 0
-              ? `Fix these exact ingredients: ${offendingRows.join("; ")}. `
-              : "") +
-            earlySpecHint +
-            " Preserve the requested dish and all active dietary and clinical protections.";
+          lastFixHint = !measurementsValid
+            ? "INGREDIENT MEASUREMENT ERROR: Every ingredient MUST have a name, an explicit positive numeric quantity, " +
+              "and a supported unit from: oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz " +
+              "(plus supported culinary counts: cloves for garlic/whole cloves, sprigs for listed fresh herbs, leaves/each for culinary aromatic leaves, pods for cardamom, sticks for cinnamon, stars for star anise, pinch/threads/strands for saffron, stalks for lemongrass, scoop for protein powder, slices for bacon/turkey bacon/bread/cheese/deli meat, links/patties for sausage, whole/small/medium/large/each for recognized whole produce/tortillas/pitas, or sized large/medium/small eggs). " +
+              "NEVER put adjustable or vague phrases (to taste, as needed, approximately, about, for frying, for dusting, dash, handful, serving, unit, knob, inch, al gusto, según sea necesario) in quantity or unit. " +
+              "For any adjustable liquid, seasoning, or frying medium, give an explicit positive numeric starting quantity and supported unit in the ingredient row and place adjustment guidance in instructions. " +
+              (offendingRows.length > 0
+                ? `Fix these exact ingredients: ${offendingRows.join("; ")}. `
+                : "") +
+              earlySpecHint +
+              " Preserve the requested dish and all active dietary and clinical protections."
+            : `INGREDIENT QUANTITY ERROR: The recipe has unrealistic quantities for ${requestedServings} serving(s). ` +
+              `For baked goods, oil/fat must not exceed ½ cup total, sugar ½ cup total, ` +
+              `and flour ~1.5 cups per serving. Scale all ingredients to realistic culinary ratios ` +
+              `for exactly ${requestedServings} serving(s).` +
+              earlySpecHint;
           continue;
+        }
+        if (!measurementsValid) {
+          throw Object.assign(
+            new Error("Ingredient measurements remained unsupported after bounded regeneration."),
+            { status: 422, code: "INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED" },
+          );
         }
         throw Object.assign(
           new Error("Ingredient quantities remained unsafe after bounded regeneration."),
@@ -4827,27 +4848,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       };
       previousRejectedCandidate = tempMeal;
 
-      // ── Ingredient quantity sanity (dish-class-aware) ─────────────────────
-      // Catches catastrophic quantities (2 cups oil for a 2-serving cake) before
-      // dietary validation. One retry with an explicit correction hint.
-      if (!checkIngredientSanity([mealData], requestedServings, description)) {
-        if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
-          lastFixHint =
-            `INGREDIENT QUANTITY ERROR: The recipe has unrealistic quantities for ${requestedServings} serving(s). ` +
-            `For baked goods, oil/fat must not exceed ½ cup total, sugar ½ cup total, ` +
-            `and flour ~1.5 cups per serving. Scale all ingredients to realistic culinary ratios ` +
-            `for exactly ${requestedServings} serving(s).` +
-            earlySpecHint;
-          console.warn(`[CHEF SANITY] Ingredient sanity failed — attempt ${attemptCount} — regenerating`);
-          continue;
-        }
-        console.error(`[CHEF SANITY] Sanity unresolvable after ${attemptCount} attempts — failing closed`);
-        throw Object.assign(
-          new Error("Ingredient quantities remained unsafe after bounded regeneration."),
-          { status: 422, code: "INGREDIENT_SANITY_RETRY_EXHAUSTED" },
-        );
-      }
+      // Physical quantity sanity already verified above on the normalized mealData.ingredients.
 
       // ── Nutrition plausibility gate ───────────────────────────────────────
       // Compares LLM-reported calories against an ingredient-derived estimate.
@@ -5803,11 +5804,15 @@ Create the personalized snack for: "${cravingDescription}"`;
       }
       
       const snackData = JSON.parse(content);
-      // Validate original measurements before normalization can conceal defects.
-      if (
-        !validateGeneratedIngredientMeasurements(snackData?.ingredients) ||
-        !checkIngredientSanity([{ ingredients: snackData.ingredients }], 1)
-      ) {
+      // Normalize ordinary culinary formatting before validating measurements and sanity.
+      if (snackData && Array.isArray(snackData.ingredients)) {
+        snackData.ingredients = normalizeGeneratedIngredientRows(snackData.ingredients);
+      }
+      const snackMeasurementsValid = validateGeneratedIngredientMeasurements(snackData?.ingredients);
+      const snackSanityValid = snackMeasurementsValid
+        ? checkIngredientSanity([{ ingredients: snackData.ingredients }], 1)
+        : false;
+      if (!snackMeasurementsValid || !snackSanityValid) {
         if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
           snackLastFixHint =
             "INGREDIENT MEASUREMENT ERROR: Provide every ingredient with a name, " +
@@ -5815,6 +5820,12 @@ Create the personalized snack for: "${cravingDescription}"`;
             "Do not use vague portions or invent conversions. Preserve the requested dish " +
             "and all active dietary and clinical protections.";
           continue;
+        }
+        if (!snackMeasurementsValid) {
+          throw Object.assign(
+            new Error("Ingredient measurements remained unsupported after bounded regeneration."),
+            { status: 422, code: "INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED" },
+          );
         }
         throw Object.assign(
           new Error("Ingredient quantities remained unsafe after bounded regeneration."),
