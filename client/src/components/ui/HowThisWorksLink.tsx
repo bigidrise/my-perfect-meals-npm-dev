@@ -10,6 +10,7 @@ interface HowThisWorksLinkProps {
   videoUrl?: string;
   label?: string;
   labelKey?: "tutorialControl.howItWorks";
+  inline?: boolean;
   className?: string;
 }
 
@@ -18,6 +19,7 @@ export function HowThisWorksLink({
   videoUrl,
   label,
   labelKey,
+  inline = false,
   className = "",
 }: HowThisWorksLinkProps) {
   const { t } = useTranslation();
@@ -37,6 +39,23 @@ export function HowThisWorksLink({
   const handleClick = () => {
     window.open(resolvedVideoUrl, "_blank", "noopener,noreferrer");
   };
+
+  if (inline) {
+    return (
+      <PillButton
+        active
+        variant="emerald"
+        onClick={handleClick}
+        aria-label={accessibleLabel}
+        title={accessibleLabel}
+        type="button"
+        className={`!h-8 !min-h-0 shrink-0 gap-1.5 px-2.5 text-xs ${className}`}
+      >
+        <Play className="h-3 w-3 fill-white shrink-0" />
+        <span className="hidden sm:inline">{caption}</span>
+      </PillButton>
+    );
+  }
 
   return (
     <div className={`inline-flex shrink-0 flex-col items-center gap-1 ${className}`}>
