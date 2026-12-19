@@ -2018,7 +2018,7 @@ function AccountMyBiometrics() {
                 <span className="flex min-w-0 flex-col items-center gap-0.5 text-center">
                   <span className="text-md font-semibold">📸 MacroScan</span>
                   <span
-                    className="text-xs font-normal leading-snug text-white/85 whitespace-normal"
+                    className="text-sm font-medium leading-snug text-white whitespace-normal"
                     data-testid="text-macro-scan-subtitle"
                   >
                     {t("Scan the nutrition label on the package.")}
@@ -2034,7 +2034,7 @@ function AccountMyBiometrics() {
               <span className="flex min-w-0 flex-col items-center gap-0.5 text-center">
                 <span className="text-md font-semibold">✏️ {t("Just Describe It")}</span>
                 <span
-                  className="text-xs font-normal leading-snug text-white/85 whitespace-normal"
+                  className="text-sm font-medium leading-snug text-white whitespace-normal"
                   data-testid="text-just-describe-subtitle"
                 >
                   {t("No label or macros? Just describe what you ate.")}
@@ -2336,7 +2336,7 @@ function AccountMyBiometrics() {
 
                 {/* Log Today's Weight — measurement only, does NOT change macros */}
                 <div className="mt-4 pt-4 border-t border-white/10">
-                  <div className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-2">
+                  <div className="text-sm font-semibold text-white uppercase tracking-wide mb-2">
                     {t("Log Today's Weight")}
                   </div>
                   <div className="flex gap-2 items-center">
@@ -2350,7 +2350,7 @@ function AccountMyBiometrics() {
                       onKeyDown={(e) => e.key === "Enter" && logTodayWeight()}
                       data-testid="input-log-weight"
                     />
-                    <span className="text-white/70 text-xs">{logWeightUnit}</span>
+                    <span className="text-white text-sm font-medium">{logWeightUnit}</span>
                     <PillButton
                       id="save-weight-button"
                       data-testid="biometrics-save-weight-button"
