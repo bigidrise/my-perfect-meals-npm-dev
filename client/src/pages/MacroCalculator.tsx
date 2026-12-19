@@ -1,3 +1,4 @@
+import { MeasurementInput } from "@/components/macro-targeting/MeasurementInput";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // client/src/pages/MacroCounter.tsx
 import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
@@ -134,6 +135,7 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { buildBiometricsUrl } from "@/lib/biometricsNavigation";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { restoreBodyMeasurementDraft } from "@/lib/units";
+import { convertServingDisplay } from "@shared/units";
 
 type Goal = "loss" | "maint" | "gain" | "contest_prep";
 type Sex = "male" | "female";
@@ -923,12 +925,14 @@ function AccountMacroCounter() {
     try { sessionStorage.setItem(calculatorStorageKeys.step, step); } catch {}
   };
   useEffect(() => {
-    // A persisted "done" is restored only after the saved-target read confirms it.
-    // Do not interrupt a visitor who has already begun entering new answers.
+    // Restore the saved calculator view once the server confirms saved targets,
+    // unless the user explicitly approved a recalculation or moved into new steps.
     if (setupGuideEnabled && savedMacroSetup.complete === true && guidedStep === "entry"
+      && !recalculationApprovedRef.current
       && readMacroCalculatorResumeStep(sessionStorage, calculatorDraftAccountId,
         savedSettings !== null, true) === "done") {
       setGuidedStepRaw("done");
+      setShowResults(true);
     }
   }, [setupGuideEnabled, savedMacroSetup.complete, calculatorDraftAccountId, savedSettings, guidedStep]);
   const [showResults, setShowResults] = useState(hasExistingSettings || resolveInitialStep() !== "entry");
@@ -2167,7 +2171,7 @@ function AccountMacroCounter() {
                       <ChefHat className="h-5 w-5 text-orange-500" />
                       <h3 className="text-lg font-semibold text-white">{t("Step 7 of 10")}</h3>
                     </div>
-                    <p className="text-white text-base">{t("What's your height?")}</p>
+                    <p className="text-white text-base">{t("What's your height?")}{units === "metric" ? " (cm)" : ""}</p>
                     {units === "imperial" ? (
                       <div className="grid grid-cols-2 gap-3">
                         <div>
@@ -2188,11 +2192,11 @@ function AccountMacroCounter() {
                         </div>
                         <div>
                           <label className="text-sm text-white/70 mb-1 block">{t("Inches")}</label>
-                          <Input
+                          <MeasurementInput
                             type="number"
                             placeholder={t("in")}
                             className="w-full bg-black/60 border-white/30 text-white h-12 text-lg"
-                            value={heightIn || ""}
+                            value={heightIn}
                             onChange={(e) =>
                               setHeightIn(
                                 e.target.value === ""
@@ -2204,11 +2208,11 @@ function AccountMacroCounter() {
                         </div>
                       </div>
                     ) : (
-                      <Input
+                      <MeasurementInput
                         type="number"
                         placeholder={t("Enter height in cm...")}
                         className="w-full bg-black/60 border-white/30 text-white h-12 text-lg"
-                        value={heightCm || ""}
+                        value={heightCm}
                         onChange={(e) =>
                           setHeightCm(
                             e.target.value === "" ? 0 : toNum(e.target.value),
@@ -2252,8 +2256,8 @@ function AccountMacroCounter() {
                       <ChefHat className="h-5 w-5 text-orange-500" />
                       <h3 className="text-lg font-semibold text-white">{t("Step 8 of 10")}</h3>
                     </div>
-                    <p className="text-white text-base">{t("What's your current weight?")}</p>
-                    <Input
+                    <p className="text-white text-base">{t("What's your current weight?")} ({units === "imperial" ? "lbs" : "kg"})</p>
+                    <MeasurementInput
                       type="number"
                       placeholder={
                         units === "imperial"
@@ -2262,7 +2266,7 @@ function AccountMacroCounter() {
                       }
                       className="w-full bg-black/60 border-white/30 text-white h-12 text-lg"
                       value={
-                        units === "imperial" ? weightLbs || "" : weightKg || ""
+                        units === "imperial" ? weightLbs : weightKg
                       }
                       onChange={(e) => {
                         const val =
@@ -2305,9 +2309,9 @@ function AccountMacroCounter() {
                       <ChefHat className="h-5 w-5 text-orange-500" />
                       <h3 className="text-lg font-semibold text-white">{t("Step 9 of 10")}</h3>
                     </div>
-                    <p className="text-white text-base">{t("What's your waist circumference?")}</p>
+                    <p className="text-white text-base">{t("What's your waist circumference?")} ({units === "imperial" ? "in" : "cm"})</p>
                     <p className="text-xs text-white/45 -mt-2">{t("Your waist measurement helps us understand body composition and where you tend to carry weight — information the scale alone cannot provide.")}</p>
-                    <Input
+                    <MeasurementInput
                       type="number"
                       placeholder={
                         units === "imperial"
@@ -2316,7 +2320,7 @@ function AccountMacroCounter() {
                       }
                       className="w-full bg-black/60 border-white/30 text-white h-12 text-lg"
                       value={
-                        units === "imperial" ? waistIn || "" : waistCm || ""
+                        units === "imperial" ? waistIn : waistCm
                       }
                       onChange={(e) => {
                         const val =
@@ -2574,9 +2578,17 @@ function AccountMacroCounter() {
                           <>
                             <MacroRow label={t("Carbs - Starchy")} grams={starchy} isKey />
                             <MacroRow label={t("Carbs - Fibrous (Vegetables)")} grams={fibrous} />
-                            <div className="flex items-center justify-between text-xs text-green-400/80 px-1 -mt-1">
-                              <span>🥦 {cupsPerMeal}{" "}{t("cups/meal ·")}{" "}{cupsPerDay}{" "}{t("cups/day")}</span>
-                              <span>{t("1 cup ≈ 5g")}</span>
+                            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-between gap-1 text-sm text-green-400 px-1 -mt-1">
+                              <span>🥦 {units === "metric"
+                                  ? t("{{meal}} per meal · {{day}} per day", {
+                                      meal: convertServingDisplay(cupsPerMeal, "cup", "metric"),
+                                      day: convertServingDisplay(cupsPerDay, "cup", "metric"),
+                                    })
+                                  : <>{cupsPerMeal}{" "}{t("cups/meal ·")}{" "}{cupsPerDay}{" "}{t("cups/day")}</>}
+                              </span>
+                              <span>{units === "metric"
+                                  ? t("240 ml ≈ 5g fibrous carbs")
+                                  : t("1 cup ≈ 5g fibrous carbs")}</span>
                             </div>
                           </>
                         );
@@ -3663,11 +3675,11 @@ function AccountMacroCounter() {
                             </div>
                             <div>
                               <div className="text-xs text-white font-semibold">{t("Height (in)")}</div>
-                              <Input
+                              <MeasurementInput
                                 data-testid="macro-height"
                                 type="number"
                                 className="bg-black/60 border-white/50 text-white placeholder-white"
-                                value={heightIn || ""}
+                                value={heightIn}
                                 onChange={(e) =>
                                   setHeightIn(
                                     e.target.value === ""
@@ -3679,11 +3691,11 @@ function AccountMacroCounter() {
                             </div>
                             <div>
                               <div className="text-xs text-white font-semibold">{t("Weight (lbs)")}</div>
-                              <Input
+                              <MeasurementInput
                                 data-testid="macro-weight"
                                 type="number"
                                 className="bg-black/60 border-white/50 text-white placeholder-white"
-                                value={weightLbs || ""}
+                                value={weightLbs}
                                 onChange={(e) =>
                                   setWeightLbs(
                                     e.target.value === ""
@@ -3698,10 +3710,10 @@ function AccountMacroCounter() {
                           <>
                             <div className="col-span-2">
                               <div className="text-xs text-white font-semibold">{t("Height (cm)")}</div>
-                              <Input
+                              <MeasurementInput
                                 type="number"
                                 className="bg-black/60 border-white/50 text-white placeholder-white"
-                                value={heightCm || ""}
+                                value={heightCm}
                                 onChange={(e) =>
                                   setHeightCm(
                                     e.target.value === ""
@@ -3713,10 +3725,10 @@ function AccountMacroCounter() {
                             </div>
                             <div>
                               <div className="text-xs text-white font-semibold">{t("Weight (kg)")}</div>
-                              <Input
+                              <MeasurementInput
                                 type="number"
                                 className="bg-black/60 border-white/50 text-white placeholder-white"
-                                value={weightKg || ""}
+                                value={weightKg}
                                 onChange={(e) =>
                                   setWeightKg(
                                     e.target.value === ""
@@ -3732,15 +3744,15 @@ function AccountMacroCounter() {
                         <div className="col-span-3">
                           <div className="text-xs text-white font-semibold">{t("Waist (")}{units === "imperial" ? t("in") : t("cm")})
                           </div>
-                          <Input
+                          <MeasurementInput
                             data-testid="macro-waist"
                             type="number"
                             placeholder={units === "imperial" ? t("e.g. 32") : t("e.g. 81")}
                             className="bg-black/60 border-white/50 text-white placeholder-white/50"
                             value={
                               units === "imperial"
-                                ? waistIn || ""
-                                : waistCm || ""
+                                ? waistIn
+                                : waistCm
                             }
                             onChange={(e) => {
                               const v =
@@ -4008,9 +4020,17 @@ function AccountMacroCounter() {
                             <>
                               <MacroRow label={t("Carbs - Starchy")} grams={starchy} isKey />
                               <MacroRow label={t("Carbs - Fibrous (Vegetables)")} grams={fibrous} />
-                              <div className="flex items-center justify-between text-xs text-green-400/80 px-1 -mt-1">
-                                <span>🥦 {cupsPerMeal}{" "}{t("cups/meal ·")}{" "}{cupsPerDay}{" "}{t("cups/day")}</span>
-                                <span>{t("1 cup ≈ 5g")}</span>
+                              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-between gap-1 text-sm text-green-400 px-1 -mt-1">
+                                <span>🥦 {units === "metric"
+                                  ? t("{{meal}} per meal · {{day}} per day", {
+                                      meal: convertServingDisplay(cupsPerMeal, "cup", "metric"),
+                                      day: convertServingDisplay(cupsPerDay, "cup", "metric"),
+                                    })
+                                  : <>{cupsPerMeal}{" "}{t("cups/meal ·")}{" "}{cupsPerDay}{" "}{t("cups/day")}</>}
+                              </span>
+                                <span>{units === "metric"
+                                  ? t("240 ml ≈ 5g fibrous carbs")
+                                  : t("1 cup ≈ 5g fibrous carbs")}</span>
                               </div>
                             </>
                           );

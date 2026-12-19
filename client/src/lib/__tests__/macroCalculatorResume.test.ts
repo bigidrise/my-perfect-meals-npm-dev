@@ -57,3 +57,14 @@ test("disposable Test Harness personas and existing users cannot leak Macro Calc
   expect(readMacroCalculatorResumeStep(storage, "devtest-persona-b", false, false)).toBe("entry");
   expect(readMacroCalculatorResumeStep(storage, "existing-user-1", false, false)).toBe("entry");
 });
+
+test("accounts with server-confirmed saved targets reopen directly to the saved calculator view", () => {
+  const key = macroCalculatorStorageKeys("devtest-saved-user").step;
+  // After saving, sessionStorage step is cleared — returning must open "done", not "entry".
+  expect(readMacroCalculatorResumeStep(store({}), "devtest-saved-user", true, true)).toBe("done");
+  expect(readMacroCalculatorResumeStep(store({}), "devtest-saved-user", false, true)).toBe("done");
+  // An abandoned "entry" step on a saved account also returns to the saved calculator view.
+  expect(readMacroCalculatorResumeStep(store({ [key]: "entry" }), "devtest-saved-user", true, true)).toBe("done");
+  // Mid-recalculation steps still resume where the user left off.
+  expect(readMacroCalculatorResumeStep(store({ [key]: "starch" }), "devtest-saved-user", true, true)).toBe("starch");
+});
