@@ -111,7 +111,13 @@ test.each(REVIEW_FIXTURES)("Phase 1 harness delivers the strategy and selected h
     const assembled = getChefConversationInstructions("development");
     expect(request.messages[0].content.split(assembled)).toHaveLength(2);
     expect(request.messages[0].content).toContain(CHEF_FOOD_COMPATIBILITY_INSTRUCTIONS);
-    expect(request).toMatchObject({ model: "gpt-4o", temperature: 0.4, max_tokens: 2000 });
+    expect(request).toMatchObject({
+      model: "gpt-6.2-sol",
+      reasoning_effort: "low",
+      max_completion_tokens: 2000,
+    });
+    expect(request).not.toHaveProperty("temperature");
+    expect(request).not.toHaveProperty("max_tokens");
     expect(request.messages).toHaveLength(2);
     expect(wire).toMatchObject({
       latestMemberMessage: input, history: displayedHistory,

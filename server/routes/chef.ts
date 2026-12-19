@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../lib/aiModelPolicy";
 import express from "express";
 import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
 import { OpenAI } from "openai";
@@ -66,8 +67,7 @@ router.post("/chef/ask", requireAuth, requireActiveAccess, async (req, res) => {
     const user = question.trim();
 
     const resp = await getOpenAI().chat.completions.create({
-      model: "gpt-4o-mini",
-      temperature: 0.4,
+      ...getAIChatParameters("coaching"),
       messages: [
         { role: "system", content: system },
         { role: "user", content: user }
@@ -80,8 +80,7 @@ router.post("/chef/ask", requireAuth, requireActiveAccess, async (req, res) => {
     });
     if (decision.shouldSubstitute) {
       const retry = await getOpenAI().chat.completions.create({
-        model: "gpt-4o-mini",
-        temperature: 0.2,
+        ...getAIChatParameters("coaching"),
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

@@ -33,6 +33,7 @@ export async function interpretCatalogProduct(
       fact.statement.trim()).slice(0, 12);
     if (!facts.length || !profileContext.length) return null;
     const answer = await chatJson({
+      workload: "vision",
       system: `You explain sourced packaged-food facts for MyPerfectMeals.
 Return JSON {"explanation": "one or two plain sentences", "factIds": ["cited ID"]}.
 Use ONLY supplied facts; do not invent amounts, ingredients, labels, clinical thresholds, other products, or current-package status.
@@ -49,7 +50,6 @@ This is an educational explanation, not an eligibility verdict.`,
           ...(fact.nutritionMeasurement ? { nutritionMeasurement: fact.nutritionMeasurement } : {}),
         })),
       }),
-      model: "gpt-4o",
       temperature: 0.1,
     }) as { explanation?: unknown; factIds?: unknown };
     const explanation = typeof answer.explanation === "string"

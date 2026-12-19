@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../lib/aiModelPolicy";
 import { classify, parseAddToList, parseNavigation } from "./intent";
 import { retrieve } from "./rag";
 import { Tools, validateToolCall } from "./tools";
@@ -5,7 +6,6 @@ import { getInternalApiBase } from "../utils/internalApiBase";
 // Node.js has fetch built-in from v18+
 
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
-const MODEL = "gpt-4o-mini"; // Fast and capable
 
 interface AssistantRequest {
   userId: string;
@@ -151,10 +151,8 @@ export async function processAssistantRequest(req: AssistantRequest): Promise<As
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: MODEL,
-        messages,
-        temperature: a11y.plainLanguage ? 0.2 : 0.5,
-        max_tokens: 300
+        ...getAIChatParameters("coaching", { maxCompletionTokens: 300 }),
+        messages
       })
     });
 

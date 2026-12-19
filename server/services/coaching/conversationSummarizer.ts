@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../../lib/aiModelPolicy";
 /**
  * Conversation Summarizer — Phase 5
  *
@@ -114,13 +115,11 @@ async function generateSummary(
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      ...getAIChatParameters("background", { temperature: 0.1, maxCompletionTokens: 300 }),
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: `Summarize this conversation:\n\n${transcript}` },
       ],
-      temperature: 0.1,
-      max_tokens: 300,
     });
     return completion.choices[0]?.message?.content?.trim() ?? "";
   } catch (err: any) {

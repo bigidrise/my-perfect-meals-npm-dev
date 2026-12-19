@@ -237,7 +237,7 @@ export async function generateCulinaryConcepts(input: CulinaryConceptRequest): P
     let raw: unknown;
     try {
       const request = { attempt, requestedCount, temperature: attempt === 0 ? 0.55 : 0.7, system, user };
-      raw = input.generate ? await input.generate(request) : await chatJson(request);
+      raw = input.generate ? await input.generate(request) : await chatJson({ ...request, workload: "mealGeneration" });
     } catch {
       providerFailureCount++;
       continue;

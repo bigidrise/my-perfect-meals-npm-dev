@@ -922,9 +922,9 @@ Respond ONLY with valid JSON in this exact format:
 }`;
 
     const result = await chatJson({
+      workload: "mealGeneration",
       system: systemPrompt,
       user: `Estimate the macros for: "${description.trim()}"`,
-      model: 'gpt-4o-mini',
       temperature: 0.3,
     });
 

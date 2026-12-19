@@ -1033,6 +1033,7 @@ Analyze how this product aligns with this specific user's health profile.`;
 
   try {
     const alignment = await chatJson({
+      workload: "vision",
       system: isCompanionScan
         ? COMPANION_ALIGNMENT_SYSTEM_PROMPT
         : appendWholeFoodStandardPrompt(ALIGNMENT_SYSTEM_PROMPT, { recommendationSurface: "ingredient_label_scan" }) + PRODUCT_SCAN_RESEARCH_PROMPT,
@@ -1234,9 +1235,9 @@ MANDATORY EVIDENCE AND PERSONALIZATION RULES:
       const attemptStarted = Date.now();
       try {
         const candidate = await chatJson({
+          workload: "vision",
           system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "ingredient_name_scan" }) + (options.productScan ? PRODUCT_SCAN_RESEARCH_PROMPT : ""),
           user: userMessage + catalogContext + groceryMemoryPrompt(remembered, options.findNewOptions) + correction,
-          model: 'gpt-4o',
           temperature: correction ? 0.1 : 0.3,
           timeoutMs: Math.min(20_000, remainingMs),
           maxRetries: 0,
@@ -1411,9 +1412,9 @@ Use the supplied label as evidence, not your training knowledge of a product's m
 
   try {
     const alignment = await chatJson({
+      workload: "vision",
       system: appendWholeFoodStandardPrompt(BY_NAME_SYSTEM_PROMPT(true), { recommendationSurface: "full_product_scan" }) + PRODUCT_SCAN_RESEARCH_PROMPT,
       user: userMessage,
-      model: 'gpt-4o',
       temperature: 0.3,
     });
 

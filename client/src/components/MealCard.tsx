@@ -570,8 +570,8 @@ export function MealCard({
           );
         })()}
 
-        {/* Protocol Visibility */}
-        <div className="mt-3">
+        {/* Protocol information retained but hidden from consumer meal cards. */}
+        <div className="hidden" hidden>
           <ProtocolVisibilityPanel
             user={user}
             reasoning={(meal as any).reasoning}

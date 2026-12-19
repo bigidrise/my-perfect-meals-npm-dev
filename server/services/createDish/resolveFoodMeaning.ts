@@ -42,6 +42,7 @@ export async function resolveCreateDishFoodMeaning(
   interpret: (text: string) => Promise<CreateDishSemanticIntent> = text =>
     resolveOpenWorldFoodIntent(text, {
       resolve: ({ userText }) => chatJson({
+        workload: "mealGeneration",
         system: CREATE_DISH_SEMANTIC_RESOLVER_SYSTEM_PROMPT,
         user: JSON.stringify({ userText }),
         temperature: 0.1,

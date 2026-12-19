@@ -14,7 +14,7 @@ test("a product lookup actually aborts its provider request without automatic re
     options.signal.addEventListener("abort", () => reject(new Error("synthetic abort")), { once: true });
   }));
   try {
-    const request = chatJson({ system: "synthetic", user: "synthetic", timeoutMs: 15, maxRetries: 0 })
+    const request = chatJson({ workload: "vision", system: "synthetic", user: "synthetic", timeoutMs: 15, maxRetries: 0 })
       .then(() => "unexpected success", error => error.message);
     await jest.advanceTimersByTimeAsync(20);
     expect(await request).toBe("synthetic abort");

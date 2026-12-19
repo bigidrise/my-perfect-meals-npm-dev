@@ -171,7 +171,7 @@ router.post("/", async (req, res) => {
     let aiResult: any;
     try {
       aiResult = await chatJson({
-        model: "gpt-4o",
+        workload: "mealGeneration",
         system: "You are a premium drink pairing AI. Return only valid JSON.",
         user: prompt,
         temperature: 0.7,
