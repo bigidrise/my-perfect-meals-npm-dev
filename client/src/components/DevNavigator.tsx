@@ -167,7 +167,12 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Academy — Platform Mastery (Studio Gate)",
     routes: [
       { path: "/academy", label: "Academy Home" },
-      { path: "/academy/platform-mastery", label: "Platform Mastery Dashboard" },
+      { path: "/academy/platform-mastery", label: "Phase 1 — Platform Mastery Dashboard" },
+      { path: "/academy/platform-mastery/lesson/lesson-09", label: "Phase 1 — Lesson 9 (End of Phase 1)" },
+      { path: "/business-center/affiliate/marketing/certification", label: "Phase 2 — Marketing & Coaching" },
+      { path: "/business-center/affiliate/marketing/certification/complete", label: "Phase 2 Complete (Rewardful Modal)" },
+      { path: "/business-dashboard", label: "Organization Dashboard (Active Org + Rewardful)" },
+      { path: "/business-center/affiliate/dashboard", label: "Personal Affiliate Dashboard (Rewardful)" },
       { path: "/business-center/academy", label: "Academy Landing Page" },
       { path: "/learning", label: "Learning Hub" },
     ],
