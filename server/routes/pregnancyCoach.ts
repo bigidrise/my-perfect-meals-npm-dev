@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../lib/aiModelPolicy";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
 /**
  * Pregnancy Coach — AI Companion for My Perfect Pregnancy
@@ -537,10 +538,8 @@ You MUST respond with a JSON object:
     ];
 
     const completion = await getOpenAI().chat.completions.create({
-      model: "gpt-4o",
+      ...getAIChatParameters("coaching", { maxCompletionTokens: 900 }),
       messages,
-      temperature: 0.7,
-      max_tokens: 900,
       response_format: { type: "json_object" },
     });
 

@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../../lib/aiModelPolicy";
 /**
  * Memory Extractor — Phase 5
  *
@@ -195,14 +196,12 @@ async function proposeMemoryCandidates(params: {
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini", // cheaper for extraction pass
+      ...getAIChatParameters("background", { temperature: 0.1, maxCompletionTokens: 600 }),
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      temperature: 0.1,
-      max_tokens: 600,
     });
 
     const raw = completion.choices[0]?.message?.content ?? "{}";

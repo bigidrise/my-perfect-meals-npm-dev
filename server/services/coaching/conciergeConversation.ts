@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../../lib/aiModelPolicy";
 import { getLibraryEducation } from "./libraryEducation";
 import type OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
@@ -276,8 +277,8 @@ export async function runConciergeConversation(params: {
   };
   try {
     const completion = await params.client.chat.completions.create({
-      model: "gpt-4o", response_format: responseFormat,
-      temperature: 0.4, max_tokens: 2000,
+      ...getAIChatParameters("coaching", { maxCompletionTokens: 2000 }),
+      response_format: responseFormat,
       messages: [
         { role: "system", content: [
           instructions,

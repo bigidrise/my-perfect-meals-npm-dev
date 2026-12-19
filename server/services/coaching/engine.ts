@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../../lib/aiModelPolicy";
 /**
  * MPM Universal Coaching Engine — Phase 2
  *
@@ -676,14 +677,12 @@ export async function runReasoningPass(params: {
   ].join("\n");
 
   const completion = await openai.chat.completions.create({
-    model: "gpt-4o",
+    ...getAIChatParameters("coaching", { maxCompletionTokens: 1000 }),
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    temperature: 0.2,
-    max_tokens: 1000,
   });
 
   const raw = completion.choices[0]?.message?.content ?? "{}";
@@ -1020,14 +1019,12 @@ export async function runRenderingPass(params: {
   while (retries <= MAX_RETRIES) {
     try {
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
+        ...getAIChatParameters("coaching", { maxCompletionTokens: 1500 }),
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-        temperature: 0.4,
-        max_tokens: 1500,
       });
 
       const raw = completion.choices[0]?.message?.content ?? "{}";
@@ -1166,7 +1163,7 @@ async function buildFallbackResponse(
   try {
     const openai = getOpenAI();
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      ...getAIChatParameters("coaching", { maxCompletionTokens: 600 }),
       response_format: { type: "json_object" },
       messages: [
         {
@@ -1205,8 +1202,6 @@ async function buildFallbackResponse(
         { role: "user", content: conciergeFallback && conversationContext
           ? `${conversationContext}\n\nLATEST MEMBER MESSAGE: ${userMessage}` : userMessage },
       ],
-      temperature: 0.4,
-      max_tokens: 600,
     });
 
     const raw = completion.choices[0]?.message?.content ?? "{}";
