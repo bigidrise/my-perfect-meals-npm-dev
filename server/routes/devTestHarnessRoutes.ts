@@ -375,6 +375,9 @@ devTestHarnessRouter.post("/region", async (req, res) => {
       timezoneUpdatedAt: new Date(),
     }).where(eq(users.id, current.id));
 
+    const { invalidatePrefix } = await import("../services/queryCache");
+    invalidatePrefix(`profile:${current.id}`);
+
     return res.json({
       ok: true,
       countryCode,

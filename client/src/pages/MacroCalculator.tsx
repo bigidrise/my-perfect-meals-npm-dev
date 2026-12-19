@@ -137,7 +137,8 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { buildBiometricsUrl } from "@/lib/biometricsNavigation";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { restoreBodyMeasurementDraft } from "@/lib/units";
-import { convertServingDisplay } from "@shared/units";
+import { convertServingDisplay, measurementPreference, resolveMeasurementSystem, type MeasurementPreference } from "@shared/units";
+import { saveMeasurementPreferences } from "@/lib/measurementPreferences";
 
 type Goal = "loss" | "maint" | "gain" | "contest_prep";
 type Sex = "male" | "female";
@@ -804,6 +805,67 @@ function AccountMacroCounter() {
   // The account preference, not local draft edits, triggers this synchronization.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountMeasurementSystem]);
+  const [savingMeasurementPreference, setSavingMeasurementPreference] = useState(false);
+  const measurementSaveInFlight = useRef(false);
+  const canSaveMeasurementPreference = !!user
+    && !user.id.startsWith("guest-")
+    && !isGuestMode()
+    && !isProSession
+    && (!guidedHouseholdProfileId || guidedHouseholdProfileId === user.id);
+
+  const selectedMeasurementPreference = canSaveMeasurementPreference
+    ? measurementPreference(user?.measurementSystem)
+    : units;
+
+  const selectMeasurementPreference = async (next: MeasurementPreference): Promise<boolean> => {
+    if (measurementSaveInFlight.current) return false;
+
+    if (!canSaveMeasurementPreference || !user) {
+      changeInputUnits(resolveMeasurementSystem(next, user?.countryCode));
+      return true;
+    }
+
+    const accountId = user.id;
+    measurementSaveInFlight.current = true;
+    setSavingMeasurementPreference(true);
+
+    try {
+      const account = await saveMeasurementPreferences({
+        accountId,
+        measurementSystem: next,
+      }, {
+        request: payload => fetch(apiUrl("/api/user/preferences"), {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          body: JSON.stringify(payload),
+        }),
+        refresh: () => refreshUser({ fresh: true }),
+        isCurrentAccount: () => getCurrentUser()?.id === accountId,
+        message: key => t(`measurementPreferences:${key}`),
+      });
+
+      changeInputUnits(resolveMeasurementSystem(account.measurementSystem, account.countryCode));
+      return true;
+    } catch (error) {
+      if (getCurrentUser()?.id === accountId) {
+        toast({
+          title: t("measurementPreferences:saveFailed"),
+          description: error instanceof Error ? error.message : t("measurementPreferences:saveFailed"),
+          variant: "destructive",
+        });
+      }
+      return false;
+    } finally {
+      measurementSaveInFlight.current = false;
+      setSavingMeasurementPreference(false);
+    }
+  };
+
+  const measurementOptions: MeasurementPreference[] = canSaveMeasurementPreference
+    ? ["auto", "imperial", "metric"]
+    : ["imperial", "metric"];
+
   const [activity, setActivity] = useState<ActivityLevel | "">(
     savedSettings?.activity ?? "sedentary",
   );
@@ -2055,21 +2117,21 @@ function AccountMacroCounter() {
                       <h3 className="text-lg font-semibold text-white">{t("Step 4")}</h3>
                     </div>
                     <p className="text-white text-base">{t("What units are you measuring in?")}</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div
-                        onClick={() => {
-                          changeInputUnits("imperial");
-                          advanceGuided("sex");
-                        }}
-                        className={`px-3 py-2 border rounded-lg cursor-pointer text-center ${units === "imperial" ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
-                      >{t("US / Imperial")}</div>
-                      <div
-                        onClick={() => {
-                          changeInputUnits("metric");
-                          advanceGuided("sex");
-                        }}
-                        className={`px-3 py-2 border rounded-lg cursor-pointer text-center ${units === "metric" ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
-                      >{t("Metric")}</div>
+                    <div className="flex flex-wrap gap-3">
+                      {measurementOptions.map(mode => (
+                        <button
+                          key={mode}
+                          type="button"
+                          disabled={savingMeasurementPreference}
+                          aria-pressed={selectedMeasurementPreference === mode}
+                          onClick={async () => {
+                            if (await selectMeasurementPreference(mode)) advanceGuided("sex");
+                          }}
+                          className={`flex-1 px-3 py-2 border rounded-lg text-center text-white disabled:opacity-50 ${selectedMeasurementPreference === mode ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
+                        >
+                          {t(`measurementPreferences:${mode}`)}
+                        </button>
+                      ))}
                     </div>
                   </CardContent>
                 </Card>
@@ -3588,16 +3650,17 @@ function AccountMacroCounter() {
                       <div className="text-xs text-white font-semibold">{t("Units")}</div>
                       <RadioGroup
                         data-wt="mc-units-toggle"
-                        value={units}
-                        onValueChange={(v: Units) => changeInputUnits(v)}
-                        className="grid grid-cols-2 gap-2"
+                        value={selectedMeasurementPreference}
+                        onValueChange={(v: MeasurementPreference) => void selectMeasurementPreference(v)}
+                        disabled={savingMeasurementPreference}
+                        className="flex flex-wrap gap-2"
                       >
-                        {(["imperial", "metric"] as const).map((u) => (
+                        {measurementOptions.map((u) => (
                           <Label
                             key={u}
                             htmlFor={`u-${u}`}
                             className={`relative px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
-                              units === u
+                              selectedMeasurementPreference === u
                                 ? "border-white bg-white/15"
                                 : "border-white/40 hover:border-white/70"
                             }`}
@@ -3607,7 +3670,7 @@ function AccountMacroCounter() {
                               value={u}
                               className="sr-only"
                             />
-                            {u === "imperial" ? t("measurementPreferences:imperial") : t("measurementPreferences:metric")}
+                            {t(`measurementPreferences:${u}`)}
                           </Label>
                         ))}
                       </RadioGroup>

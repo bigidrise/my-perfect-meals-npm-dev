@@ -1512,7 +1512,7 @@ function AccountMyBiometrics() {
   const buildMetricSeries = (
     history: { date: string; value: number }[],
     dayCount: number,
-  ) => buildBiometricSeries(history, today, dayCount, 1);
+  ) => buildBiometricSeries(history, today, dayCount, null);
 
   const waist7days = useMemo(() => buildMetricSeries(waistHistory, 7),   [waistHistory, today]);
   const waist1mo   = useMemo(() => buildMetricSeries(waistHistory, 30),  [waistHistory, today]);
@@ -1540,7 +1540,7 @@ function AccountMyBiometrics() {
   const waistPeriodChange = useMemo(() => {
     const filled = activeWaistData.flatMap(r => r.metricAvg !== null && r.metricAvg > 0 ? [r.metricAvg] : []);
     if (filled.length < 2) return null;
-    return parseFloat((filled[filled.length - 1] - filled[0]).toFixed(1));
+    return filled[filled.length - 1] - filled[0];
   }, [activeWaistData]);
 
   // ── Body fat time-series (from body composition entries) ──────────────────
@@ -1569,7 +1569,7 @@ function AccountMyBiometrics() {
   const bodyFatPeriodChange = useMemo(() => {
     const filled = activeBodyFatData.flatMap(r => r.metricAvg !== null && r.metricAvg > 0 ? [r.metricAvg] : []);
     if (filled.length < 2) return null;
-    return parseFloat((filled[filled.length - 1] - filled[0]).toFixed(1));
+    return filled[filled.length - 1] - filled[0];
   }, [activeBodyFatData]);
 
   // ------- export CSV -------
@@ -2475,7 +2475,7 @@ function AccountMyBiometrics() {
                   </span>
                   {bodyFatPeriodChange !== null && (
                     <span className={`text-base ${bodyFatPeriodChange < 0 ? "text-emerald-400" : bodyFatPeriodChange > 0 ? "text-orange-400" : "text-white"}`}>
-                      {bodyFatPeriodChange > 0 ? "+" : ""}{bodyFatPeriodChange}{t("% this period")}
+                      {bodyFatPeriodChange > 0 ? "+" : ""}{Number(bodyFatPeriodChange.toFixed(1))}{t("% this period")}
                     </span>
                   )}
                 </div>
@@ -2499,7 +2499,7 @@ function AccountMyBiometrics() {
                         <Tooltip
                           contentStyle={{ background: "rgba(0,0,0,0.9)", border: "1px solid #333", color: "#fff", borderRadius: 8 }}
                           labelFormatter={(l) => displayCalendarDate(l)}
-                          formatter={(v: any) => [`${v}%`, t("Body Fat")]}
+                          formatter={(v: any) => [`${Number(Number(v).toFixed(1))}%`, t("Body Fat")]}
                         />
                         <Line type="monotone" dataKey="metricAvg" stroke="#a78bfa" dot={true} name={t("Body Fat (%)")} connectNulls={false} />
                       </LineChart>

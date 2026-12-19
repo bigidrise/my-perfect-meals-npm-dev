@@ -4719,6 +4719,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await db.update(users).set(updates).where(eq(users.id, userId));
+      const { invalidatePrefix } = await import("./services/queryCache");
+      invalidatePrefix(`profile:${userId}`);
       console.log(`[Preferences] User ${userId} updated: ${JSON.stringify(updates)}`);
       res.json({ success: true, ...updates });
     } catch (error: any) {

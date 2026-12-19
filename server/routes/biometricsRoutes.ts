@@ -478,10 +478,10 @@ router.get('/history', requireAuth, async (req, res) => {
         let displayValue = s.value;
         let displayUnit  = s.unit;
         if (s.type === 'weight') {
-          displayValue = s.unit === 'kg' ? parseFloat((s.value * 2.20462).toFixed(1)) : s.value;
+          displayValue = s.unit === 'kg' ? (s.value / 0.45359237) : s.value;
           displayUnit  = 'lb';
         } else if (s.type === 'waist_circumference') {
-          displayValue = s.unit === 'cm' ? parseFloat((s.value / 2.54).toFixed(1)) : s.value;
+          displayValue = s.unit === 'cm' ? (s.value / 2.54) : s.value;
           displayUnit  = 'in';
         }
         return { id: s.id, date, value: displayValue, unit: displayUnit, measuredAt: s.startTime.toISOString() };

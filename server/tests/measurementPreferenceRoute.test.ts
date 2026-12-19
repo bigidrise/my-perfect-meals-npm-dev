@@ -72,3 +72,20 @@ test("a storage failure returns HTTP 500 instead of claiming success", async () 
   expect(f.res.status).toHaveBeenCalledWith(500);
   expect(f.res.json).not.toHaveBeenCalledWith(expect.objectContaining({ success: true }));
 });
+
+test.each(["auto", "imperial", "metric"])(
+  "measurement-only update %s preserves all other account fields",
+  async measurementSystem => {
+    const f = setup();
+    await f.handler({
+      authUser: { id: "fixture-owner" },
+      body: { measurementSystem },
+    }, f.res);
+    expect(f.res.status).not.toHaveBeenCalled();
+    expect(f.writes).toEqual([{ measurementSystem }]);
+    expect(f.where).toHaveBeenCalledWith({
+      column: "id-column",
+      id: "fixture-owner",
+    });
+  }
+);
