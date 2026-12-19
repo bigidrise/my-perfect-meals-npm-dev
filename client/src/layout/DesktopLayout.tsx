@@ -346,9 +346,9 @@ export default function DesktopLayout({ children }: Props) {
           )}
         </aside>
 
-        <div className="flex-1 min-w-0 flex flex-col overflow-clip">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-clip">
           <DesktopHeader />
-          <div className="relative flex-1 overflow-clip">
+          <div className="relative flex-1 min-h-0 overflow-clip">
             <main className="h-full overflow-y-auto px-6 py-6 desktop-content">
               <div className="desktop-page-reset">{children}</div>
             </main>
