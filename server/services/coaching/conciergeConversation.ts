@@ -249,6 +249,25 @@ export async function runConciergeConversation(params: {
     }
     if (foodCompatibilityRequired) {
       const check = inspectChefFoodDeclarations(foodDeclarations, selectedField, params.context);
+      if (developmentDiagnostics) {
+        const allowedReasons = new Set([
+          "food_declaration_invalid",
+          "food_declaration_inconsistent",
+          "member_evidence_subject_unavailable",
+          "member_evidence_unavailable",
+        ]);
+
+        console.info(
+          `[ChefConcierge] food_compatibility${correlation} ` +
+          JSON.stringify({
+            status: check.status,
+            selectedField,
+            unavailableReasons: check.status === "unavailable"
+              ? check.reasons.filter(reason => allowedReasons.has(reason))
+              : [],
+          })
+        );
+      }
       if (check.status === "blocked" || check.status === "unavailable") {
         // Replace the whole selected reply. Do not expose a rejected proposal
         // in another display field or retain its action/creator handoff.
