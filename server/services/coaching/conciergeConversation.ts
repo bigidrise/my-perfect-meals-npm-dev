@@ -295,6 +295,7 @@ export async function runConciergeConversation(params: {
     return selection.text;
   };
   try {
+    const providerStartedAt = Date.now();
     const completion = await params.client.chat.completions.create({
       ...getAIChatParameters("coaching", { maxCompletionTokens: 2000 }),
       response_format: responseFormat,
@@ -327,7 +328,22 @@ export async function runConciergeConversation(params: {
       ],
     });
     stage = "parsing";
-    const rawTurn = JSON.parse(completion.choices[0]?.message?.content ?? "{}");
+    const rawContent = completion.choices[0]?.message?.content;
+    if (developmentDiagnostics) {
+      console.info(
+        `[ChefConcierge] provider_completion${correlation} ` +
+        JSON.stringify({
+          model: completion.model,
+          finishReason: completion.choices[0]?.finish_reason,
+          elapsedMs: Date.now() - providerStartedAt,
+          outputCharacters: rawContent?.length ?? 0,
+          inputTokens: completion.usage?.prompt_tokens,
+          completionTokens: completion.usage?.completion_tokens,
+          reasoningTokens: completion.usage?.completion_tokens_details?.reasoning_tokens,
+        })
+      );
+    }
+    const rawTurn = JSON.parse(rawContent ?? "{}");
     foodDeclarations = rawTurn.foodDeclarations;
     if (developmentPurpose) {
       metrics = responseFieldMetrics(rawTurn);
