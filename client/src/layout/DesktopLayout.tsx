@@ -134,7 +134,7 @@ export default function DesktopLayout({ children }: Props) {
   return (
     <DesktopLayoutProvider value={true}>
       {showWorkspaceChooser && <WorkspaceChooser onSelected={() => setShowWorkspaceChooser(false)} />}
-      <div className="flex h-screen bg-neutral-950 text-white overflow-hidden">
+      <div className="flex h-screen bg-neutral-950 text-white overflow-clip">
         <aside
           className={`w-60 shrink-0 border-r border-white/10 flex flex-col overflow-y-auto transition-colors duration-300 pb-20 ${
             isStudioActive ? "bg-[rgba(30,90,180,0.06)]" : "bg-black"
@@ -346,9 +346,9 @@ export default function DesktopLayout({ children }: Props) {
           )}
         </aside>
 
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 min-w-0 flex flex-col overflow-clip">
           <DesktopHeader />
-          <div className="relative flex-1 overflow-hidden">
+          <div className="relative flex-1 overflow-clip">
             <main className="h-full overflow-y-auto px-6 py-6 desktop-content">
               <div className="desktop-page-reset">{children}</div>
             </main>

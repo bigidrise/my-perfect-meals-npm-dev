@@ -1863,7 +1863,7 @@ function AccountMacroCounter() {
                               advanceGuided("commitmentLevel");
                             }
                           }}
-                          className={`px-3 py-2 border rounded-lg cursor-pointer text-center ${goal === g.v ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
+                          className={`relative px-3 py-2 border rounded-lg cursor-pointer text-center ${goal === g.v ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
                         >
                           <div>{t(g.label)}</div>
                           {g.sub && (
@@ -3489,7 +3489,7 @@ function AccountMacroCounter() {
                               }
                             }, 200);
                           }}
-                          className={`px-3 py-2 border rounded-lg cursor-pointer text-center ${goal === g.v ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
+                          className={`relative px-3 py-2 border rounded-lg cursor-pointer text-center ${goal === g.v ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
                         >
                           <RadioGroupItem
                             id={g.v}
@@ -3594,7 +3594,7 @@ function AccountMacroCounter() {
                           <Label
                             key={u}
                             htmlFor={`u-${u}`}
-                            className={`px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
+                            className={`relative px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
                               units === u
                                 ? "border-white bg-white/15"
                                 : "border-white/40 hover:border-white/70"
@@ -3621,7 +3621,7 @@ function AccountMacroCounter() {
                           <Label
                             key={s}
                             htmlFor={`sex-${s}`}
-                            className={`px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
+                            className={`relative px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
                               sex === s
                                 ? "border-white bg-white/15"
                                 : "border-white/40 hover:border-white/70"
@@ -3831,7 +3831,7 @@ function AccountMacroCounter() {
                                 }
                               }, 300);
                             }}
-                            className={`px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
+                            className={`relative px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
                               activity === k
                                 ? "border-white bg-white/15"
                                 : "border-white/40 hover:border-white/70"
