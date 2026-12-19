@@ -190,8 +190,8 @@ export default function DesktopHeader() {
 
   return (
     <header className="relative z-30 h-14 shrink-0 bg-black/40 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-lg font-semibold text-white">{title}</h1>
+      <div className="flex min-w-0 items-center gap-3">
+        <h1 className="truncate text-lg font-semibold text-white">{title}</h1>
       </div>
 
       <div className="flex items-center gap-3">
