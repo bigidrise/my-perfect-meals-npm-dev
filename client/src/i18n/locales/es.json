@@ -1,4 +1,49 @@
 {
+  "builderCalendar": {
+    "loading": "Cargando tu calendario de comidas…",
+    "loadFailed": "No se pudo cargar el calendario de comidas. Inténtalo de nuevo.",
+    "retry": "Intentar de nuevo"
+  },
+  "timezonePrompt": {
+    "chooseTitle": "Elige tu zona horaria",
+    "deviceTitle": "¿Usar la zona horaria de tu dispositivo?",
+    "chooseDescription": "Elige la zona horaria para tus funciones diarias de nutrición.",
+    "deviceDescription": "La zona horaria de tu dispositivo es diferente de la guardada.",
+    "updating": "Actualizando…",
+    "use": "Usar {{zone}}",
+    "keep": "Mantener {{zone}}",
+    "label": "Zona horaria",
+    "travelNotice": "¿Estás de viaje? Mantén tu zona horaria guardada si no deseas cambiar tu horario diario de nutrición.",
+    "chooseAnother": "Elegir otra zona horaria"
+  },
+  "timezoneLabels": {
+    "Eastern Time": "Hora del Este",
+    "Central Time": "Hora Central",
+    "Mountain Time": "Hora de la Montaña",
+    "Pacific Time": "Hora del Pacífico",
+    "Alaska Time": "Hora de Alaska",
+    "Hawaii-Aleutian Time": "Hora de Hawái y las Aleutianas",
+    "Arizona": "Arizona",
+    "Toronto": "Toronto",
+    "Vancouver": "Vancouver",
+    "Edmonton": "Edmonton",
+    "Winnipeg": "Winnipeg",
+    "Halifax": "Halifax",
+    "Newfoundland": "Terranova",
+    "Saskatchewan": "Saskatchewan",
+    "United Kingdom": "Reino Unido",
+    "Sydney": "Sídney",
+    "Melbourne": "Melbourne",
+    "Brisbane": "Brisbane",
+    "Adelaide": "Adelaida",
+    "Darwin": "Darwin",
+    "Perth": "Perth",
+    "Hobart": "Hobart",
+    "New Zealand": "Nueva Zelanda",
+    "Chatham Islands": "Islas Chatham",
+    "India Standard Time": "Hora estándar de la India",
+    "UTC": "UTC"
+  },
   "productScanSearch": {
     "reasons": {
       "culinary_purpose_or_form_mismatch": "La categoría, el uso culinario o la forma de preparación son diferentes.",
@@ -179,6 +224,7 @@
     "country_AU": "Australia",
     "country_UK": "Reino Unido",
     "country_NZ": "Nueva Zelanda",
+    "country_IN": "India",
     "resolved": "Automático: {{system}} · {{country}}",
     "hint": "Automático sigue el país guardado, no el idioma ni el dispositivo. Si no hay un país guardado, se usa Estados Unidos. Las opciones manuales no cambian al cambiar de país.",
     "saveFailed": "No se pudieron guardar las preferencias de medidas. Tus opciones se conservan aquí; vuelve a intentarlo.",

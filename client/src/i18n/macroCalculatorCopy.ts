@@ -152,6 +152,10 @@ export const macroCalculatorSpanish: Record<string, string> = {
   "cups/meal ·": "tazas/comida ·",
   "cups/day": "tazas/día",
   "1 cup ≈ 5g": "1 taza ≈ 5g",
+  "{{meal}} per meal · {{day}} per day": "{{meal}} por comida · {{day}} al día",
+  "240 ml ≈ 5g fibrous carbs": "240 ml ≈ 5g de carbohidratos fibrosos",
+  "1 cup ≈ 5g fibrous carbs": "1 taza ≈ 5g de carbohidratos fibrosos",
+
   "Fats": "Grasas",
   "Nutrition Strategy": "Estrategia nutricional",
   "Meals Per Day": "Comidas al día",

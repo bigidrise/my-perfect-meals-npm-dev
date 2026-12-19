@@ -1,4 +1,6 @@
 /** @jest-environment jsdom */
+import { getTodayISOSafe } from "@/utils/midnight";
+import { resolveRegionalLocale } from "@shared/regionalConfig";
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
@@ -11,6 +13,10 @@ import { NutritionPersonalizationSummaryCard } from "@/components/protocol/Nutri
 import type { NutritionPersonalizationSummary } from "@/types/nutritionSummary";
 
 const mockToast = jest.fn(), mockNavigate = jest.fn(), mockSummary = jest.fn();
+const mockAccount = { id: "regional-test", timezone: "Asia/Kolkata", countryCode: "IN" };
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: mockAccount, loading: false }),
+}));
 jest.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mockToast }) }));
 jest.mock("@/hooks/useNutritionSummary", () => ({ useNutritionSummary: (...args: unknown[]) => mockSummary(...args) }));
 jest.mock("wouter", () => ({ useLocation: () => ["/dashboard", mockNavigate] }));
@@ -33,10 +39,12 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   cleanup(); localStorage.clear(); jest.clearAllMocks();
+  mockAccount.timezone = "Asia/Kolkata";
+  mockAccount.countryCode = "IN";
   mockSummary.mockReturnValue({});
   await language.changeLanguage("es");
   localStorage.setItem("dailyQuote", "Small wins stack up. Celebrate each one.");
-  localStorage.setItem("quoteDate", new Date().toDateString());
+  localStorage.setItem("quoteDate", getTodayISOSafe(mockAccount.timezone));
 });
 afterEach(cleanup);
 const mount = (ui: React.ReactElement) => render(<I18nextProvider i18n={language}>{ui}</I18nextProvider>);
@@ -143,13 +151,13 @@ it("translates journal labels, cached built-in quotes and dates, never saved jou
   expect(screen.getByRole("button", { name: /Guardar entrada/ })).toBeVisible();
   expect(screen.getByRole("button", { name: /Exportar el diario como archivo de texto/ })).toBeVisible();
   expect(screen.getByText("Save Entry")).toBeVisible();
-  const dateOptions: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" };
-  expect(screen.getByText(new Date(entry.timestamp).toLocaleDateString("es", dateOptions))).toBeVisible();
+  const dateOptions: Intl.DateTimeFormatOptions = { timeZone: mockAccount.timezone, month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" };
+  expect(screen.getByText(new Date(entry.timestamp).toLocaleString("es", dateOptions))).toBeVisible();
   fireEvent.change(screen.getByTestId("inspire-journal-input"), { target: { value: "ORIGINAL_UNSAVED_DRAFT" } });
   await switchLanguage("en");
   expect(screen.getByTestId("inspire-journal-input")).toHaveValue("ORIGINAL_UNSAVED_DRAFT");
   expect(screen.getByText("Past Entries")).toBeVisible();
-  expect(screen.getByText(new Date(entry.timestamp).toLocaleDateString("en", dateOptions))).toBeVisible();
+  expect(screen.getByText(new Date(entry.timestamp).toLocaleString("en-IN", dateOptions))).toBeVisible();
   expect(localStorage.getItem("dailyJournalEntries")).toBe(serialized);
   expect(localStorage.getItem("dailyQuote")).toBe("Small wins stack up. Celebrate each one.");
 });
@@ -203,4 +211,50 @@ it("exports original records with the translated export action", async () => {
   } finally {
     URL.createObjectURL = previousCreate; URL.revokeObjectURL = previousRevoke; click.mockRestore();
   }
+});
+
+
+it("uses the selected account timezone across international date boundaries", async () => {
+  await language.changeLanguage("en");
+  const entry = {
+    ...originalEntry(),
+    timestamp: Date.parse("2026-12-19T01:27:00Z"),
+  };
+  const serialized = JSON.stringify([entry]);
+  localStorage.setItem("dailyJournalEntries", serialized);
+  const options: Intl.DateTimeFormatOptions = {
+    month: "short", day: "numeric", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  };
+  const india = new Date(entry.timestamp).toLocaleString("en-IN", {
+    ...options, timeZone: "Asia/Kolkata",
+  });
+  const texas = new Date(entry.timestamp).toLocaleString("en-US", {
+    ...options, timeZone: "America/Chicago",
+  });
+  expect(india).not.toBe(texas);
+  mount(<GetInspiration />);
+  expect(await screen.findByText(india)).toBeVisible();
+  expect(screen.queryByText(texas)).not.toBeInTheDocument();
+  expect(localStorage.getItem("dailyJournalEntries")).toBe(serialized);
+  cleanup();
+  mockAccount.timezone = "America/Chicago";
+  mockAccount.countryCode = "US";
+  mount(<GetInspiration />);
+  expect(await screen.findByText(texas)).toBeVisible();
+  expect(localStorage.getItem("dailyJournalEntries")).toBe(serialized);
+});
+
+it.each([
+  ["en", "IN", "en-IN"],
+  ["en", "US", "en-US"],
+  ["en", "UK", "en-GB"],
+  ["en", "CA", "en-CA"],
+  ["en", "AU", "en-AU"],
+  ["en", "NZ", "en-NZ"],
+  ["es", "IN", "es"],
+  ["es", "US", "es"],
+  ["en", undefined, "en"],
+])("resolves language %s independently of country %s", (lang, country, expected) => {
+  expect(resolveRegionalLocale(lang, country)).toBe(expected);
 });

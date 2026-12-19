@@ -44,6 +44,18 @@ export function sanitizeTz(tz: unknown): string {
  * ALWAYS pass the data OWNER's userId, not the session user's ID.
  * A coach or physician reading client data should pass the client's userId here.
  */
+/** Calendar initialization must distinguish lookup failure from missing timezone. */
+export async function getUserTimezoneStrict(userId: string): Promise<string> {
+  const [row] = await db
+    .select({ timezone: users.timezone })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!row) throw new Error("Nutrition owner not found");
+  return sanitizeTz(row.timezone);
+}
+
 export async function getUserTimezone(userId: string): Promise<string> {
   try {
     const [row] = await db
@@ -71,12 +83,18 @@ export async function setUserTimezone(userId: string, timezone: string): Promise
  * Use this wherever the server needs "today" relative to the data owner.
  */
 export function todayInTimezone(timezone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: sanitizeTz(timezone),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).formatToParts(new Date());
+
+  const year = parts.find(part => part.type === "year")!.value;
+  const month = parts.find(part => part.type === "month")!.value;
+  const day = parts.find(part => part.type === "day")!.value;
+
+  return `${year}-${month}-${day}`;
 }
 
 /**

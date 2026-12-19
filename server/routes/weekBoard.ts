@@ -5,6 +5,7 @@ import { BUILDER_NS } from "@shared/builderNamespaces";
 import { normalizeMealPlanNutrition } from "@shared/mealPlanNutritionTransfer";
 import type { Express, Request, Response } from "express";
 import { getWeekStartISO, isValidISODate } from '../utils/week';
+import { getUserTimezoneStrict } from "../services/nutritionDayService";
 import { buildShoppingList } from '../services/shopping-list/list-builder';
 import { resolveUserId, getWeekBoard, upsertWeekBoard, AuthenticationRequiredError } from '../data/weekBoardsRepo';
 import { processMealImageForSave } from '../services/imageLifecycle';
@@ -254,7 +255,7 @@ function normalizeMeal(meal: any, idx: number = 0) {
 }
 
 // Enhanced normalizeBoard function with unlimited snacks support
-function normalizeBoard(raw: any): any {
+function normalizeBoard(raw: any, requestedWeekISO?: string): any {
   const base = raw ?? {};
   const lists = base.lists ?? {};
 
@@ -374,7 +375,7 @@ function normalizeBoard(raw: any): any {
     weekStartISO = boardId.replace('week-', '');
   } else {
     // Fallback to current week
-    weekStartISO = getWeekStartISO();
+    weekStartISO = requestedWeekISO ?? getWeekStartISO();
   }
   
   // Generate all 7 dates for this week (Mon-Sun)
@@ -763,17 +764,17 @@ export default function weekBoardRoutes(app: Express) {
 
   // NEW WEEK-AWARE ENDPOINTS
 
-  // GET current week board (America/Chicago Monday)
+  // GET current week board using the nutrition owner timezone
   app.get("/api/week-boards/current-week", async (req: Request, res: Response) => {
     try {
       const userId = await resolveUserId(req);
-      const weekStartISO = getWeekStartISO();
+      const weekStartISO = getWeekStartISO(undefined, await getUserTimezoneStrict(userId));
       let board = await getWeekBoard(userId, weekStartISO);
       if (!board) {
         board = getOrCreateWeek(weekStartISO);
         await upsertWeekBoard(userId, weekStartISO, board);
       }
-      return res.json({ weekStartISO, week: normalizeBoard(board) });
+      return res.json({ weekStartISO, week: normalizeBoard(board, weekStartISO) });
     } catch (error) {
       if (error instanceof AuthenticationRequiredError) {
         return res.status(401).json({ error: 'Authentication required' });
@@ -795,7 +796,7 @@ export default function weekBoardRoutes(app: Express) {
         board = getOrCreateWeek(weekStartISO);
         await upsertWeekBoard(userId, weekStartISO, board);
       }
-      return res.json({ weekStartISO, week: normalizeBoard(board) });
+      return res.json({ weekStartISO, week: normalizeBoard(board, weekStartISO) });
     } catch (error) {
       if (error instanceof AuthenticationRequiredError) {
         return res.status(401).json({ error: 'Authentication required' });
@@ -818,7 +819,7 @@ export default function weekBoardRoutes(app: Express) {
         return res.status(422).json({ error: "GENERATED_MEAL_VALIDATION_REQUIRED" });
       }
       // Accept the same shape your current /api/week-board expects
-      const incoming = normalizeBoard(req.body?.week ?? req.body);
+      const incoming = normalizeBoard(req.body?.week ?? req.body, weekStartISO);
       
       // Canva-style image gate: Process all meal images before save
       const { board: processedBoard, imagesProcessed, imagesPending } = await processAllMealImagesForSave(incoming);
@@ -840,7 +841,7 @@ export default function weekBoardRoutes(app: Express) {
         },
       };
       await upsertWeekBoard(userId, weekStartISO, saved);
-      return res.json({ weekStartISO, week: normalizeBoard(saved), imagesProcessed, imagesPending });
+      return res.json({ weekStartISO, week: normalizeBoard(saved, weekStartISO), imagesProcessed, imagesPending });
     } catch (error) {
       if (error instanceof AuthenticationRequiredError) {
         return res.status(401).json({ error: 'Authentication required' });
@@ -855,10 +856,11 @@ export default function weekBoardRoutes(app: Express) {
   // Supports ?bt= for builder type isolation (medical/pro builders); ?ns= accepted as fallback
   app.get("/api/weekly-board", async (req: Request, res: Response) => {
     const weekParam = req.query.week as string | undefined;
-    const weekStartISO = weekParam && isValidISODate(weekParam) ? weekParam : getWeekStartISO();
-    
     try {
       const userId = await resolveUserId(req);
+      const weekStartISO = weekParam && isValidISODate(weekParam)
+        ? weekParam
+        : getWeekStartISO(undefined, await getUserTimezoneStrict(userId));
       const requested = requestedScopeValues(req);
       const scope = await resolveBoardScope(req, userId, requested.householdProfileId, requested.builderNamespace);
       const builderType = scope.builderType;
@@ -873,7 +875,7 @@ export default function weekBoardRoutes(app: Express) {
       
       return res.json({ 
         weekStartISO, 
-        week: normalizeBoard(board),
+        week: normalizeBoard(board, weekStartISO),
         source,
         boardNamespace: scope.boardNamespace,
         subjectId: scope.subjectId,
@@ -898,10 +900,11 @@ export default function weekBoardRoutes(app: Express) {
   // Supports ?bt= for builder type isolation; ?ns= accepted as fallback
   app.put("/api/weekly-board", requireAuth, async (req: Request, res: Response) => {
     const weekParam = req.query.week as string | undefined;
-    const weekStartISO = weekParam && isValidISODate(weekParam) ? weekParam : getWeekStartISO();
-    
     try {
       const userId = getAuthUserId(req);
+      const weekStartISO = weekParam && isValidISODate(weekParam)
+        ? weekParam
+        : getWeekStartISO(undefined, await getUserTimezoneStrict(userId));
       const requested = requestedScopeValues(req);
       const scope = await resolveBoardScope(req, userId, requested.householdProfileId, requested.builderNamespace);
       const builderType = scope.builderType;
@@ -909,7 +912,7 @@ export default function weekBoardRoutes(app: Express) {
         return res.status(422).json({ error: "GENERATED_MEAL_VALIDATION_REQUIRED" });
       }
 
-       const incoming = normalizeBoard(req.body?.week ?? req.body);
+       const incoming = normalizeBoard(req.body?.week ?? req.body, weekStartISO);
        // Only generated meals carry this marker. A client cannot use PUT to
        // downgrade a known-invalid generated candidate; ordinary manual board
        // editing remains deliberately unaffected.
@@ -953,7 +956,7 @@ export default function weekBoardRoutes(app: Express) {
       
       return res.json({ 
         weekStartISO, 
-        week: normalizeBoard(saved),
+        week: normalizeBoard(saved, weekStartISO),
         source: "db",
         boardNamespace: scope.boardNamespace,
         subjectId: scope.subjectId,
@@ -993,7 +996,7 @@ export default function weekBoardRoutes(app: Express) {
     try {
       const dateISO = String(req.body?.dateISO ?? "");
       if (!isValidISODate(dateISO)) return res.status(400).json({ error: "Invalid dateISO" });
-      const weekStartISO = String(req.body?.week ?? req.query.week ?? getWeekStartISO());
+      const weekStartISO = String(req.body?.week ?? req.query.week ?? toMondayISO(dateISO));
       if (toMondayISO(dateISO) !== weekStartISO) return res.status(400).json({ error: "DATE_OUTSIDE_WEEK" });
       const namespace = String(req.body?.bt ?? req.query.bt ?? req.body?.ns ?? req.query.ns ?? "");
       const userId = getAuthUserId(req);
@@ -1028,7 +1031,7 @@ export default function weekBoardRoutes(app: Express) {
       if (!isValidISODate(dateISO) || !slot || !Number.isInteger(index) || index < 0) {
         return res.status(400).json({ error: "dateISO, slot, and nonnegative index are required" });
       }
-      const weekStartISO = String(req.body?.week ?? req.query.week ?? getWeekStartISO());
+      const weekStartISO = String(req.body?.week ?? req.query.week ?? toMondayISO(dateISO));
       if (toMondayISO(dateISO) !== weekStartISO) return res.status(400).json({ error: "DATE_OUTSIDE_WEEK" });
       const namespace = String(req.body?.bt ?? req.query.bt ?? req.body?.ns ?? req.query.ns ?? "");
       const userId = getAuthUserId(req);
@@ -1097,7 +1100,7 @@ export default function weekBoardRoutes(app: Express) {
         await upsertWeekBoard(userId, mondayISO, board);
       }
 
-      const week = normalizeBoard(board);
+      const week = normalizeBoard(board, mondayISO);
       const excludedItems = (board.meta as any)?.excludedItems || [];
       const list = buildShoppingList(week, excludedItems);
 
@@ -1200,7 +1203,7 @@ export default function weekBoardRoutes(app: Express) {
       const originalMeta = board.meta ? { ...board.meta } : null;
 
       // Normalize the board to ensure days structure exists
-      board = normalizeBoard(board);
+      board = normalizeBoard(board, mondayISO);
 
       // Restore preserved meta fields
       if (originalMeta) {

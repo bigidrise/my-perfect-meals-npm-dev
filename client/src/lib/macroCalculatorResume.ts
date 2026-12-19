@@ -23,7 +23,10 @@ export function readMacroCalculatorResumeStep(
 ): MacroCalculatorStep {
   try {
     const value = storage.getItem(macroCalculatorStorageKeys(accountId).step);
-    if (!MACRO_CALCULATOR_STEPS.includes(value as MacroCalculatorStep)) return "entry";
+    if (!MACRO_CALCULATOR_STEPS.includes(value as MacroCalculatorStep)) {
+      return accountId && savedComplete === true ? "done" : "entry";
+    }
+    if (value === "entry" && accountId && savedComplete === true) return "done";
     if (accountId && (!hasDraft || (value === "done" && savedComplete !== true))) return "entry";
     return value as MacroCalculatorStep;
   } catch { return "entry"; }

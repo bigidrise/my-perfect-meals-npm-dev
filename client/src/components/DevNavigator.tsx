@@ -590,8 +590,17 @@ export default function DevNavigator() {
           DEV TEST ({devTestStatus?.inboxCount ?? 0})
         </button>
       ) : (
-        <div className="absolute top-full right-0 mt-4 z-[9998] w-max flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/90 px-3 py-1.5 text-xs text-white shadow-2xl backdrop-blur">
-          <span className="max-w-[200px] truncate font-semibold text-orange-300" title={devTestStatus?.currentUser?.email ?? ""}>
+        <div
+          className={
+            headerSlot
+              ? "relative shrink-0 flex items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/90 px-2.5 py-1 text-xs text-white shadow-lg backdrop-blur"
+              : "absolute top-full right-0 mt-4 z-[9998] w-max flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/90 px-3 py-1.5 text-xs text-white shadow-2xl backdrop-blur"
+          }
+        >
+          <span
+            className={`${headerSlot ? "max-w-[150px]" : "max-w-[200px]"} truncate font-semibold text-orange-300`}
+            title={devTestStatus?.currentUser?.email ?? ""}
+          >
             DEV TEST:{" "}
             {devTestStatus?.currentUser?.isDisposableTestUser
               ? devTestStatus.currentUser.email
@@ -603,7 +612,7 @@ export default function DevNavigator() {
               setDevTestInitialTab("inbox");
               setOpen(true);
             }}
-            className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
+            className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
           >
             Inbox ({devTestStatus?.inboxCount ?? 0})
           </button>
@@ -613,7 +622,7 @@ export default function DevNavigator() {
               setDevTestInitialTab("controls");
               setOpen(true);
             }}
-            className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
+            className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white"
           >
             Controls
           </button>
@@ -621,7 +630,7 @@ export default function DevNavigator() {
             type="button"
             onClick={handleQuickReturnToFounder}
             disabled={returningToFounder}
-            className="rounded-full bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+            className="whitespace-nowrap rounded-full bg-orange-600 px-2.5 py-1 text-[11px] font-semibold text-white"
           >
             {returningToFounder ? "Returning..." : "Return to My Account"}
           </button>
@@ -673,16 +682,19 @@ export default function DevNavigator() {
           onStatusChange={setDevTestStatus}
         />
 
-        <section className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 mb-4">
-          <h2 className="font-semibold text-amber-100">Demo Studio</h2>
-          <p className="text-xs text-white/60 mt-1 mb-3">
-            Connected Onboarding, Macro Calculator, and Dashboard. Synthetic data only; separate from developer diagnostics.
-          </p>
-          <button onClick={() => { setOpen(false); setShowDemoStudio(true); }}
-            className="rounded-lg px-4 py-2 bg-amber-600 text-white text-sm font-semibold">
-            Open Demo Studio
-          </button>
-        </section>
+        {/* Demo Studio paused — hidden from Dev Navigator while preserving isolated runtime code */}
+        {false && (
+          <section className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 mb-4">
+            <h2 className="font-semibold text-amber-100">Demo Studio</h2>
+            <p className="text-xs text-white/60 mt-1 mb-3">
+              Connected Onboarding, Macro Calculator, and Dashboard. Synthetic data only; separate from developer diagnostics.
+            </p>
+            <button onClick={() => { setOpen(false); setShowDemoStudio(true); }}
+              className="rounded-lg px-4 py-2 bg-amber-600 text-white text-sm font-semibold">
+              Open Demo Studio
+            </button>
+          </section>
+        )}
 
         {/* ── PRO DASHBOARD PREVIEW — always at the top ── */}
         <div className="rounded-xl bg-white/5 border border-amber-500/20 overflow-hidden">

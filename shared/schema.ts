@@ -1,3 +1,4 @@
+import type { SupportedCountryCode } from "./regionalConfig";
 // shared/schema/index.ts
 export * from "../server/db/schema/demoProfessional";
 /*
@@ -449,7 +450,7 @@ export const users = pgTable("users", {
   // International / Metric Support
   // Keep the database default unchanged; new signup supplies Auto explicitly.
   measurementSystem: text("measurement_system").$type<"auto"|"imperial"|"metric">().default("imperial"),
-  countryCode: text("country_code").$type<"US"|"CA"|"AU"|"UK"|"NZ">().default("US"),
+  countryCode: text("country_code").$type<SupportedCountryCode>().default("US"),
   // Language Preference — "auto" = use device language (navigator.language), explicit BCP-47 = user override
   preferredLanguage: text("preferred_language").default("auto"),
   // ProCare Professional Onboarding - Phase 1

@@ -49,6 +49,7 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiRequest } from "@/lib/apiRequest";
 import { useAuth } from "@/contexts/AuthContext";
+import { BuilderCalendarBoundary, useBuilderTimezone } from "@/components/BuilderCalendarBoundary";
 import WeeklyOverviewModal from "@/components/WeeklyOverviewModal";
 import BuilderShoppingBar from "@/components/BuilderShoppingBar";
 import BottomNav from "@/components/BottomNav";
@@ -129,6 +130,17 @@ import { getBuilderProtocolBadges } from "@/lib/nutritionPersonalization";
 // Using noon UTC anchor pattern to prevent day-shift bugs
 
 export default function GLP1MealBuilder() {
+  const [, calendarParams0] = useRoute("/pro/clients/:id/glp1-builder");
+  const calendarClientId = calendarParams0?.id;
+  return (
+    <BuilderCalendarBoundary clientId={calendarClientId}>
+      <GLP1MealBuilderContent />
+    </BuilderCalendarBoundary>
+  );
+}
+
+function GLP1MealBuilderContent() {
+  const nutritionTimezone = useBuilderTimezone();
   const { t, i18n } = useTranslation();
   usePageTitle(t("metabolicBuilder.pageTitle"));
 
@@ -177,7 +189,7 @@ export default function GLP1MealBuilder() {
   // 🎯 BULLETPROOF BOARD LOADING: Cache-first, guaranteed to render
   // CHICAGO CALENDAR FIX v1.0: Using noon UTC anchor pattern
   const [weekStartISO, setWeekStartISO] =
-    React.useState<string>(() => getInitialBuilderWeekStart("America/Chicago"));
+    React.useState<string>(() => getInitialBuilderWeekStart(nutritionTimezone));
   const {
     board: hookBoard,
     loading: hookLoading,
@@ -372,11 +384,11 @@ export default function GLP1MealBuilder() {
   
   // Handle "Go to Today" from locked day dialog
   const handleGoToToday = useCallback(() => {
-    const today = todayISOInTZ("America/Chicago");
+    const today = todayISOInTZ(nutritionTimezone);
     setActiveDayISO(today);
     setLockedDayDialogOpen(false);
     setPendingLockedDayISO('');
-  }, []);
+  }, [nutritionTimezone]);
 
   // Handler for snack selection
   const handleSnackSelect = useCallback(async (snack: any) => {
@@ -544,18 +556,18 @@ export default function GLP1MealBuilder() {
   // Generate week dates for day planning
   // CHICAGO CALENDAR FIX v1.0: Using safe weekDatesInTZ with noon UTC anchor
   const weekDatesList = useMemo(() => {
-    return weekStartISO ? weekDatesInTZ(weekStartISO, "America/Chicago") : [];
+    return weekStartISO ? weekDatesInTZ(weekStartISO, nutritionTimezone) : [];
   }, [weekStartISO]);
 
   // Set initial active day when week loads
   // CHICAGO CALENDAR FIX v1.0: Default to today if in current week, otherwise Monday
   useEffect(() => {
     if (weekDatesList.length > 0 && !activeDayISO) {
-      const todayISO = getTodayISOSafe("America/Chicago");
+      const todayISO = getTodayISOSafe(nutritionTimezone);
       const todayInWeek = weekDatesList.find((d) => d === todayISO);
       setActiveDayISO(todayInWeek ?? weekDatesList[0]);
     }
-  }, [weekDatesList, activeDayISO]);
+  }, [weekDatesList, activeDayISO, nutritionTimezone]);
 
   // 🔋 Load AI meals from localStorage on mount or day change (Fridge Rescue pattern)
   useEffect(() => {
@@ -789,7 +801,7 @@ export default function GLP1MealBuilder() {
   };
 
   // 🔧 FIX #2: Auto-reset macros at midnight in user's timezone
-  const userTimezone = user?.timezone || "UTC";
+  const userTimezone = nutritionTimezone;
 
   useMidnightReset(userTimezone, () => {
     console.log("🌅 Midnight macro reset triggered");
@@ -888,13 +900,13 @@ export default function GLP1MealBuilder() {
 
   const onPrevWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(prevWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(prevWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   const onNextWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(nextWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(nextWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   function onItemUpdated(
     list: "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6",

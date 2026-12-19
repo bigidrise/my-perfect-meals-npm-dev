@@ -27,6 +27,7 @@ import { runConciergeConversation } from "./conciergeConversation";
 import { loadChefKnowledgeAccess } from "./platformKnowledgeAccess";
 import { isMfaVerifiedForUser } from "../../lib/sessionSecurity";
 import { runSafetyGate, buildSafetyResponse } from "./safety";
+import { protectRegionalCoachResponse } from "./regionalContactSafety";
 import { scoreConfidence, getConfidenceInstructions } from "./confidence";
 import { matchPatterns } from "./patternMatcher";
 import { resolveStyle } from "./styleResolver";
@@ -543,6 +544,7 @@ export async function runReasoningPass(params: {
     "   science for this topic. Insufficient data ≠ no coaching value.",
     "5. You are the REASONING layer — not the coach. Do not write user-facing language.",
     "6. Set redFlag=true ONLY for acute medical emergencies not already caught by the safety gate.",
+    "For emergency guidance, direct the member to local emergency services immediately. Do not invent or assume telephone numbers, crisis contacts or regional referral URLs. Never delay emergency care to establish location.",
     "7. Respond ONLY in valid JSON. No markdown, no explanations outside the JSON.",
     "",
     ...(conciergeEnabled ? [
@@ -1468,7 +1470,7 @@ export class StructuredCoachingEngine {
         : `[Engine] Red flag from reasoning pass: ${validatedReasoning.redFlagReason}`);
       const safeResponse = buildSafetyResponse({
         triggered: true,
-        class: "escalate",
+        class: "emergency",
         reason: validatedReasoning.redFlagReason ?? "reasoning_red_flag",
         suggestedResponse: validatedReasoning.redFlagReason,
       }, (req as any).authUser?.preferredLanguage);
@@ -1481,7 +1483,7 @@ export class StructuredCoachingEngine {
     }
 
     // 15. Rendering pass (LLM call 2 — user-facing CoachResponse)
-    const response = await runRenderingPass({
+    const generatedResponse = await runRenderingPass({
       userMessage,
       reasoning: validatedReasoning,
       styleResolution,
@@ -1494,6 +1496,8 @@ export class StructuredCoachingEngine {
       history,
       rollingContext: rollingContext ?? undefined,
     });
+
+    const response = protectRegionalCoachResponse(generatedResponse);
 
     // 16. Persist conversation, investigation, plan, items, follow-up record
     const { assistantMessageId } = await persistTurn(
@@ -1559,6 +1563,10 @@ export class CoachingEngine {
         requestId: (req as any).id,
       });
     }
+    if (!safety.triggered && !response.meta.redFlag) {
+      response = protectRegionalCoachResponse(response);
+    }
+
     const { assistantMessageId } = await persistTurn(
       conversationId, subject, request.userMessage, response, [], [], confidence,
       response.meta.redFlag ? "safety_escalation" : "conversation", {}, [],

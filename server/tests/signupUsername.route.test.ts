@@ -327,3 +327,76 @@ describe("signup language preference persistence", () => {
     expect((await agent.get("/fixture/session")).body.userId).toBe(second.body.id);
   });
 });
+
+
+describe("signup timezone persistence", () => {
+  test.each([
+    "Asia/Kolkata",
+    "Asia/Calcutta",
+    "America/Chicago",
+    "America/Toronto",
+    "Europe/London",
+    "Australia/Sydney",
+    "Pacific/Auckland",
+    "UTC",
+  ])("persists validated timezone %s", async timezone => {
+    const response = await request(app)
+      .post("/api/auth/signup")
+      .send({
+        email: "timezone@fixture.test",
+        password: "FixturePassphrase!2026",
+        preferredLanguage: "es",
+        timezone,
+      });
+
+    expect(response.status).toBe(200);
+    expect(insertedValues).toHaveLength(1);
+    expect(insertedValues[0].timezone).toBe(timezone);
+    expect(insertedValues[0].timezoneUpdatedAt).toBeInstanceOf(Date);
+    expect(rows[0].timezone).toBe(timezone);
+    expect(response.body.timezone).toBe(timezone);
+    expect(response.body.timezoneUpdatedAt).toBe(
+      insertedValues[0].timezoneUpdatedAt.toISOString()
+    );
+    expect(response.body.preferredLanguage).toBe("es");
+  });
+
+  test.each([
+    undefined, null, "", "Invalid/Timezone", 123,
+    { timezone: "Asia/Kolkata" }, "x".repeat(101),
+  ])("uses UTC for unavailable or invalid timezone %p", async timezone => {
+    const response = await request(app)
+      .post("/api/auth/signup")
+      .send({
+        email: "timezone@fixture.test",
+        password: "FixturePassphrase!2026",
+        timezone,
+      });
+
+    expect(response.status).toBe(200);
+    expect(rows[0].timezone).toBe("UTC");
+    expect(response.body.timezone).toBe("UTC");
+    expect(response.body.timezoneUpdatedAt).toBeNull();
+  });
+
+  it("preserves an existing account when another customer registers", async () => {
+    const existing = {
+      ...fixtureRow("existing@fixture.test", "existing"),
+      timezone: "America/Chicago",
+    };
+    rows.push(existing);
+    const snapshot = JSON.parse(JSON.stringify(existing));
+
+    const response = await request(app)
+      .post("/api/auth/signup")
+      .send({
+        email: "india@fixture.test",
+        password: "FixturePassphrase!2026",
+        timezone: "Asia/Kolkata",
+      });
+
+    expect(response.status).toBe(200);
+    expect(rows[0]).toEqual(snapshot);
+    expect(response.body.timezone).toBe("Asia/Kolkata");
+  });
+});

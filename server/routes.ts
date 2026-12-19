@@ -1,3 +1,4 @@
+import { isSupportedCountry, SUPPORTED_COUNTRIES } from "@shared/regionalConfig";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE, retainPregnancySupport } from "@shared/pregnancyAvailability";
 import fs from "fs";
 import { requireLegacyNarration } from "./middleware/legacyNarration";
@@ -4689,7 +4690,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const authReq = req as AuthenticatedRequest;
       const userId = authReq.authUser.id;
       const ALLOWED_SYSTEMS = ["auto", "imperial", "metric"];
-      const ALLOWED_COUNTRIES = ["US", "CA", "AU", "UK", "NZ"];
 
       const { measurementSystem, countryCode, preferredLanguage } = req.body;
 
@@ -4701,8 +4701,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updates.measurementSystem = measurementSystem;
       }
       if (countryCode !== undefined) {
-        if (!ALLOWED_COUNTRIES.includes(countryCode)) {
-          return res.status(400).json({ error: "Invalid countryCode. Must be US, CA, AU, UK, or NZ." });
+        if (!isSupportedCountry(countryCode)) {
+          return res.status(400).json({ error: `Invalid countryCode. Supported countries: ${SUPPORTED_COUNTRIES.join(", ")}.` });
         }
         updates.countryCode = countryCode;
       }
@@ -4719,6 +4719,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await db.update(users).set(updates).where(eq(users.id, userId));
+      const { invalidatePrefix } = await import("./services/queryCache");
+      invalidatePrefix(`profile:${userId}`);
       console.log(`[Preferences] User ${userId} updated: ${JSON.stringify(updates)}`);
       res.json({ success: true, ...updates });
     } catch (error: any) {

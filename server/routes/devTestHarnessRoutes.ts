@@ -2,6 +2,7 @@ import express, { type Request, type Response, type NextFunction } from "express
 import { eq } from "drizzle-orm";
 import { db } from "../db";
 import { users } from "@shared/schema";
+import { isSupportedCountry } from "@shared/regionalConfig";
 import type { PlanLookupKey } from "@shared/planFeatures";
 import { rotateAuthToken, findUserByValidAuthToken } from "../services/authTokenService";
 import { clearSessionCookie, destroySession, regenerateSession } from "../lib/sessionSecurity";
@@ -188,6 +189,9 @@ devTestHarnessRouter.get("/status", async (req, res) => {
           isProCare: current.isProCare,
           onboardingCompletedAt: current.onboardingCompletedAt,
           preferredLanguage: current.preferredLanguage || "en",
+          countryCode: current.countryCode,
+          measurementSystem: current.measurementSystem,
+          timezone: current.timezone,
         }
       : null,
     isActingAsDisposableUser: Boolean(current && isDisposableDevTestEmail(current.email)),
@@ -311,6 +315,80 @@ devTestHarnessRouter.post("/language", async (req, res) => {
     if (journey) journey.language = language;
   }
   return res.json({ ok: true, language });
+});
+
+// POST /api/dev-test/region
+// Regional testing uses actual disposable profile preferences.
+devTestHarnessRouter.post("/region", async (req, res) => {
+  const devReq = req as DevTestRequest;
+  const current = devReq.devCurrentUser;
+  const journey = getJourneyById(devReq.devActiveJourneyId);
+
+  if (
+    !current ||
+    !isDisposableDevTestEmail(current.email) ||
+    !journey ||
+    journey.founderUserId !== devReq.devFounderUser.id ||
+    !journey.personas.some(persona => persona.userId === current.id)
+  ) {
+    return res.status(403).json({
+      error: "Regional simulation requires a disposable account in your active test journey.",
+    });
+  }
+
+  const { countryCode, measurementSystem, timezone } = req.body ?? {};
+
+  if (!isSupportedCountry(countryCode)) {
+    return res.status(400).json({ error: "Unsupported country." });
+  }
+
+  if (
+    measurementSystem !== "auto" &&
+    measurementSystem !== "imperial" &&
+    measurementSystem !== "metric"
+  ) {
+    return res.status(400).json({ error: "Invalid measurement preference." });
+  }
+
+  if (typeof timezone !== "string" || !timezone.trim() || timezone.length > 100) {
+    return res.status(400).json({ error: "Invalid timezone." });
+  }
+
+  let canonicalTimezone: string;
+  try {
+    canonicalTimezone = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+    }).resolvedOptions().timeZone;
+  } catch {
+    return res.status(400).json({ error: "Invalid timezone." });
+  }
+
+  if (canonicalTimezone === "Asia/Calcutta") {
+    canonicalTimezone = "Asia/Kolkata";
+  }
+
+  try {
+    await db.update(users).set({
+      countryCode,
+      measurementSystem,
+      timezone: canonicalTimezone,
+      timezoneUpdatedAt: new Date(),
+    }).where(eq(users.id, current.id));
+
+    const { invalidatePrefix } = await import("../services/queryCache");
+    invalidatePrefix(`profile:${current.id}`);
+
+    return res.json({
+      ok: true,
+      countryCode,
+      measurementSystem,
+      timezone: canonicalTimezone,
+    });
+  } catch {
+    return res.status(500).json({
+      error: "Failed to update disposable regional preferences.",
+    });
+  }
 });
 
 // POST /api/dev-test/access-mode

@@ -4,6 +4,7 @@ import { normalizeProductEvidence, type ProductEvidenceAdapter } from "./product
 import { createUsdaBrandedAdapter } from "./usdaBrandedAdapter";
 import { createOpenFoodFactsSearchAdapter } from "./openFoodFactsSearchAdapter";
 import { catalogProviderFetch } from "./catalogProviderFetch";
+import { resolveProductMarketCountry } from "../../../shared/regionalConfig";
 
 const normalize = (value: string) => value.toLowerCase().normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -27,12 +28,18 @@ export function originalProductFingerprint(candidate: ProductCandidate): string 
  * merely because that product is unsuitable, or become a selectable alternative. */
 export async function findOriginalProductEvidence(
   name: string, adapters?: readonly ProductEvidenceAdapter[],
+  country: unknown = "US",
 ): Promise<ProductCandidate | undefined> {
   if (!name.trim() || name.length > 80) return;
   const query = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim();
+  const marketCountry = resolveProductMarketCountry(country);
   const providers = adapters ?? [
-    createUsdaBrandedAdapter(catalogProviderFetch, { broadenRetrieval: true }),
-    createOpenFoodFactsSearchAdapter(catalogProviderFetch, 1),
+    ...(marketCountry === "US" ? [
+      createUsdaBrandedAdapter(catalogProviderFetch, { broadenRetrieval: true }),
+    ] : []),
+    ...(marketCountry ? [
+      createOpenFoodFactsSearchAdapter(catalogProviderFetch, 1, 25, marketCountry),
+    ] : []),
   ];
   const deadline = Date.now() + 12_000;
   let inspected = 0;

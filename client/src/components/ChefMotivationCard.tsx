@@ -1,3 +1,6 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { resolveNutritionTimezone } from "@/components/BuilderCalendarBoundary";
+import { getTodayISOSafe } from "@/utils/midnight";
 import React, { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Sparkles, ChefHat, Star } from "lucide-react";
@@ -52,10 +55,12 @@ const MOTIVATION_QUOTES = [
 
 
 const ChefMotivationCard: React.FC = () => {
+  const { user } = useAuth();
+  const timezone = resolveNutritionTimezone(user?.timezone);
   const [quote, setQuote] = useState("");
 
   useEffect(() => {
-    const today = new Date().toDateString();
+    const today = getTodayISOSafe(timezone);
     const storedQuote = localStorage.getItem("dailyQuote");
     const storedDate = localStorage.getItem("quoteDate");
 
@@ -71,7 +76,7 @@ const ChefMotivationCard: React.FC = () => {
     }
 
     setQuote(finalQuote);
-  }, []);
+  }, [timezone]);
 
   return (
     <div className="bg-gradient-to-r from-black via-cyan-800 to-black rounded-xl shadow-2xl shadow-black/80 p-6 text-white relative overflow-hidden hover:shadow-2xl hover:shadow-black/90 transform transition-all duration-200">
@@ -127,7 +132,7 @@ const ChefMotivationCard: React.FC = () => {
             ];
           setQuote(newQuote);
           localStorage.setItem("dailyQuote", newQuote);
-          localStorage.setItem("quoteDate", new Date().toDateString());
+          localStorage.setItem("quoteDate", getTodayISOSafe(timezone));
         }}
         className="bg-gradient-to-br from-black/90 via-orange-800 to-black/90 text-white p-4 rounded-xl shadow-2xl shadow-black/80 hover:shadow-2xl hover:shadow-black/90 transform transition-all duration-200 text-center w-full relative border-2 border-orange-300/0 hover:border-orange-300/90"
       >

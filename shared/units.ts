@@ -9,11 +9,12 @@
  */
 
 import { ingredientMeasurementUnit } from "./ingredientMeasurementUnits";
+import { SUPPORTED_COUNTRIES, getRegionalConfig } from "./regionalConfig";
 
 export type MeasurementSystem = "imperial" | "metric";
 /** Saved intent is distinct from the two-value contract consumed by converters. */
 export type MeasurementPreference = "auto" | MeasurementSystem;
-export const MEASUREMENT_COUNTRIES = ["US", "CA", "AU", "UK", "NZ"] as const;
+export const MEASUREMENT_COUNTRIES = SUPPORTED_COUNTRIES;
 export const DEFAULT_MEASUREMENT_COUNTRY = "US";
 
 export function measurementPreference(value: unknown): MeasurementPreference {
@@ -23,8 +24,7 @@ export function measurementPreference(value: unknown): MeasurementPreference {
 /** Missing/unsupported country retains the existing US fallback, never device locale. */
 export function resolveMeasurementSystem(preference: unknown, country?: unknown): MeasurementSystem {
   if (preference === "imperial" || preference === "metric") return preference;
-  return country === "CA" || country === "AU" || country === "UK" || country === "NZ"
-    ? "metric" : "imperial";
+  return getRegionalConfig(country)?.defaultMeasurementSystem ?? "imperial";
 }
 
 /**

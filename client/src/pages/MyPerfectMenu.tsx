@@ -16,6 +16,7 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { handleDefinitiveAuthFailure, SESSION_EXPIRED_MESSAGE } from "@/lib/authRequired";
 import { useAuth } from "@/contexts/AuthContext";
+import { resolveNutritionTimezone } from "@/components/BuilderCalendarBoundary";
 import { publishPlanAddReturnNotice } from "@/lib/planAddReturnNotice";
 import { resolveBuilderRouteForNamespace } from "@/lib/activeBuilderNs";
 import { useHousehold } from "@/contexts/HouseholdContext";
@@ -151,6 +152,7 @@ export default function MyPerfectMenu() {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { user } = useAuth();
+  const nutritionTimezone = resolveNutritionTimezone(user?.timezone);
   const {
     activeProfile,
     activeProfileId,
@@ -209,7 +211,22 @@ export default function MyPerfectMenu() {
   const [glp1ReturnNotice, setGlp1ReturnNotice] = useState<string | null>(null);
   const [tryMoreOpen, setTryMoreOpen] = useState(false);
   const [performanceDestination, setPerformanceDestination] = useState<MealPlanDestination | null>(null);
-  const [performanceDate, setPerformanceDate] = useState(() => getTodayISOSafe("America/Chicago"));
+  const [performanceDate, setPerformanceDate] = useState(() => getTodayISOSafe(nutritionTimezone));
+  const previousNutritionTimezoneRef = useRef(nutritionTimezone);
+
+  useEffect(() => {
+    const previousTimezone = previousNutritionTimezoneRef.current;
+    previousNutritionTimezoneRef.current = nutritionTimezone;
+
+    if (previousTimezone === nutritionTimezone || returnedDestination) return;
+
+    setPerformanceDate(current =>
+      current === getTodayISOSafe(previousTimezone)
+        ? getTodayISOSafe(nutritionTimezone)
+        : current
+    );
+  }, [nutritionTimezone, returnedDestination]);
+
   const [performanceSlot, setPerformanceSlot] = useState<MealPlanDestination["slot"] | null>(null);
   const [performanceSetupOpen, setPerformanceSetupOpen] = useState(false);
   const [builderRefreshEpoch, setBuilderRefreshEpoch] = useState(0);
@@ -268,7 +285,7 @@ export default function MyPerfectMenu() {
     setBuilderContext(null);
     setSelectedConcept(null);
     setPerformanceDestination(returnedDestination);
-    setPerformanceDate(returnedDestination?.dateISO ?? getTodayISOSafe("America/Chicago"));
+    setPerformanceDate(returnedDestination?.dateISO ?? getTodayISOSafe(nutritionTimezone));
     setPerformanceSlot(returnedDestination?.slot ?? null);
     setPerformanceSetupOpen(false);
     setPickerOpen(false);

@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/apiRequest";
+import type { SupportedCountryCode } from "@shared/regionalConfig";
 import { clearAuthToken, setAuthToken } from "@/lib/auth";
 import { queryClient } from "@/lib/queryClient";
 import i18n from "@/i18n";
@@ -89,6 +90,9 @@ export interface DevTestStatusResponse {
     isProCare: boolean;
     onboardingCompletedAt: string | null;
     preferredLanguage: string;
+    countryCode: SupportedCountryCode | null;
+    measurementSystem: "auto" | "imperial" | "metric" | null;
+    timezone: string | null;
   } | null;
   isActingAsDisposableUser: boolean;
   activeJourney: DevTestJourney | null;
@@ -133,6 +137,17 @@ export async function simulateSubscriptionApi(payload: {
   billingState: DevBillingState;
 }) {
   return apiRequest("/api/dev-test/subscription/simulate", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function setDevTestRegionApi(payload: {
+  countryCode: SupportedCountryCode;
+  measurementSystem: "auto" | "imperial" | "metric";
+  timezone: string;
+}) {
+  return apiRequest("/api/dev-test/region", {
     method: "POST",
     body: JSON.stringify(payload),
   });

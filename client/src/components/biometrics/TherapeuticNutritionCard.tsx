@@ -526,7 +526,7 @@ export default function TherapeuticNutritionCard() {
             )}
           </CardTitle>
           {lastSaved && (
-            <span className="text-[10px] text-white/30 shrink-0">{t("therapeuticCard.last", { date: lastSaved })}</span>
+            <span className="text-sm text-white shrink-0">{t("therapeuticCard.last", { date: lastSaved })}</span>
           )}
         </CardHeader>
 
@@ -537,7 +537,7 @@ export default function TherapeuticNutritionCard() {
             </div>
           ) : (
             <>
-              <p className="text-[11px] text-white/35 leading-relaxed pb-1">
+              <p className="text-sm text-white leading-relaxed pb-1">
                 {t("therapeuticCard.intro")}
               </p>
 
@@ -740,7 +740,7 @@ export default function TherapeuticNutritionCard() {
                 )}
               </div>
 
-              <p className="text-[10px] text-white/25 leading-relaxed text-center pt-1">
+              <p className="text-sm text-white leading-relaxed text-center pt-1">
                 {t("therapeuticCard.footerNote")}
               </p>
             </>

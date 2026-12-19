@@ -12,6 +12,7 @@ import { GLP1_CHEESE_PRODUCT_GUIDANCE } from "../../shared/glp1CheesePolicy";
 import { activeProductProtocols, PRODUCT_PROTOCOL_LABELS, selectedProductPriorityLabels, productConditionGuidance } from "./productDiscovery/productAnalysisContext";
 import { assertAuthorizedProductContext, conciseGradeReason } from "./productDiscovery/productScanAssessment";
 import { approvedProductDiscoveryEnabled } from "../../shared/productDiscoveryCapability";
+import { getRegionalProductMarket } from "../../shared/regionalConfig";
 import { parseProductScanResearch, parseProductScanGradeEvidence, PRODUCT_SCAN_RESEARCH_PROMPT, type ProductScanResearch, type ProductScanGradeEvidence, type ProductScanSearchReport } from "../../shared/productScanResearch";
 import { scannedNutritionReference, nutritionPanelFromText } from "./productDiscovery/productScanResearch";
 import { findOriginalProductEvidence, matchesOriginalProduct, originalProductFingerprint } from "./productDiscovery/originalProductScanEvidence";
@@ -202,7 +203,14 @@ export async function analyzeProductByName(...args: Parameters<typeof analyzePro
     const previousProductKeys = args[2]?.findNewOptions
       ? args[2].previousProductKeys : undefined;
     const originalEvidence = args[2]?.productScan && !args[2]?.shoppingIngredient
-      ? (args[2]?.originalEvidenceLookup ?? findOriginalProductEvidence)(args[0]).catch(() => undefined)
+      ? (async () => {
+          if (args[2]?.originalEvidenceLookup) {
+            return args[2].originalEvidenceLookup(args[0]);
+          }
+          const envelope = await loadUserProtocolEnvelope(args[1]);
+          if (!envelope || envelope.userId !== args[1]) return undefined;
+          return findOriginalProductEvidence(args[0], undefined, envelope.countryCode ?? "US");
+        })().catch(() => undefined)
       : Promise.resolve(undefined);
     try {
       catalog = args[2]?.shoppingIngredient
@@ -816,7 +824,7 @@ ${knowledgeOnly ? `1. DISTINGUISH KNOWLEDGE FROM VERIFIED FACTS.
    Don't just say a product "may not align" with a user's goals. Say WHY in concrete terms: "At ~480mg sodium per serving, a single pasta meal using this sauce can put a cardiac patient at 40–50% of their daily sodium budget before adding any other ingredients."
 
 4. RECOMMEND SPECIFIC COMPETING PRODUCTS.
-   ${knowledgeOnly ? "Offer approximately three relevant real brand-and-product options when supported, including for category searches. Return fewer or none rather than inventing options. Explain each option's possible fit and what needs checking; numerical comparisons require supported values. Do not guarantee store availability." : `If the verdict is caution or skip, name 3–4 real products available at major US grocery stores. Not generic categories. Actual brand names: "Rao's Homemade Marinara (80mg sodium per serving)", "Victoria Fine Foods Marinara", "Organicville Tomato Basil Sauce." Include a specific numerical advantage where possible.`}
+   ${knowledgeOnly ? "Offer approximately three relevant real brand-and-product options when supported, including for category searches. Return fewer or none rather than inventing options. Explain each option's possible fit and what needs checking; numerical comparisons require supported values. Do not guarantee store availability." : `If the verdict is caution or skip, name 3–4 real products relevant to the supplied shopping market, without claiming unverified availability. Not generic categories. Actual brand names: "Rao's Homemade Marinara (80mg sodium per serving)", "Victoria Fine Foods Marinara", "Organicville Tomato Basil Sauce." Include a specific numerical advantage where possible.`}
 
 5. PERSONALIZE EVERY SENTENCE.
    Every observation must connect directly to this user's specific health profile, goals, and conditions. A diabetic gets a different analysis than a cardiac patient gets a different analysis than someone trying to lose weight. If the user has no specific conditions, compare against general clean-eating / whole-food goals.
@@ -856,7 +864,7 @@ The disclaimer about product formulas possibly changing belongs ONLY in the educ
         "Specific numerical advantage vs. this product tied to user protocol — e.g. 'Only 80mg sodium per serving vs. ~480mg in Ragú — an 83% reduction'",
         "Second specific advantage — ingredient quality, lower sugar, higher fiber, simpler label, etc."
       ],
-      "targetCriteria": "Where to find it — Whole Foods, Target, Walmart, Costco, Kroger, etc."
+      "targetCriteria": "Relevant local shopping guidance, without unverified retailer availability claims."
     }
   ],
   "householdNotes": [],
@@ -880,7 +888,7 @@ ${knowledgeOnly ? `- Name approximately three relevant real brand-and-product op
   - For "buy": frame as "Other strong options worth knowing — comparable or better."
 - Never return an empty betterAlternatives array.
 - Every whyBetter[0] must include a specific number: sodium comparison, sugar reduction, protein increase, etc.
-- Products must be findable at major US retailers (not specialty/obscure).`}
+- Prefer products relevant to the supplied shopping market. Do not assume US retailers or guarantee local availability.`}
 
 ingredientConsiderations:
 ${knowledgeOnly ? "- Give useful supported considerations and clearly state unknowns. Tell the customer which current-label ingredients, allergen statements, nutrition values, and serving size to check." : `- 2–4 items. First item must cite a specific value you know about this product.
@@ -1198,6 +1206,9 @@ Use only these source values and their stated basis for nutritional comparisons.
 ${protocolContext}
 
 PRODUCT TO ANALYZE: ${productName}
+
+SHOPPING MARKET: ${getRegionalProductMarket(envelope.countryCode ?? "US")?.name ?? "Unconfirmed"}
+Prefer products relevant to this market. Do not assume that formulations, brands or retailer availability are identical across countries.
 
 Assess this product or shopping-category request against this user's health profile.
 - Offer approximately three relevant real product options when supported; never invent options to reach a count.

@@ -9,6 +9,7 @@ import path from "node:path";
 import postcss from "postcss";
 import GroceryExportModal from "@/components/shopping/GroceryExportModal";
 import { GROCERY_RETAILERS } from "@/lib/groceryRetailers";
+import { consumerEnglish, consumerSpanish } from "@/i18n/consumerJourney";
 import * as actionsGate from "@/lib/shoppingProductActionsGate";
 import type { ShoppingListItem } from "@/stores/shoppingListStore";
 
@@ -25,7 +26,16 @@ const i18n = createInstance();
 beforeAll(async () => {
   await i18n.init({
     lng: "en", fallbackLng: "en", interpolation: { escapeValue: false },
-    resources: { en: { shoppingTransfer: require("../../i18n/locales/en.json").shoppingTransfer } },
+    resources: {
+      en: {
+        shoppingTransfer: require("../../i18n/locales/en.json").shoppingTransfer,
+        consumerJourney: consumerEnglish,
+      },
+      es: {
+        shoppingTransfer: require("../../i18n/locales/es.json").shoppingTransfer,
+        consumerJourney: consumerSpanish,
+      },
+    },
   });
 });
 const render = (element: React.ReactElement) =>
@@ -89,8 +99,25 @@ test("Production preserves the original retailer query behavior", () => {
     render(<GroceryExportModal items={[chosen]} onClose={jest.fn()} />);
     expect(screen.getByRole("link")).toHaveAttribute("href", GROCERY_RETAILERS[0].buildItemUrl(chosen.name));
     expect(screen.queryByText("Synthetic Do not activate")).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Needed:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Needed:/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Buy:/)).not.toBeInTheDocument();
   } finally { (actionsGate as any).shoppingProductActionsDevelopmentEnabled = true; }
+});
+
+test("hides Buy quantities across US and international retailers while preserving aggregated Needed amounts", () => {
+  const saltItems: ShoppingListItem[] = [
+    { ...items[0], id: "salt-1", normalizedName: "salt", name: "salt", quantity: 0.25, unit: "tsp", category: "Pantry" },
+    { ...items[0], id: "salt-2", normalizedName: "salt", name: "salt", quantity: 0.25, unit: "tsp", category: "Pantry" },
+  ];
+  render(<GroceryExportModal countryCode="US" items={saltItems} onClose={jest.fn()} />);
+  expect(screen.getByText("Needed: ½ tsp")).toBeInTheDocument();
+  expect(screen.queryByText(/^Buy:/)).not.toBeInTheDocument();
+
+  cleanup();
+  render(<GroceryExportModal countryCode="IN" items={saltItems} onClose={jest.fn()} />);
+  expect(screen.getByRole("button", { name: "BigBasket" })).toBeInTheDocument();
+  expect(screen.getByText("Needed: ½ tsp")).toBeInTheDocument();
+  expect(screen.queryByText(/^Buy:/)).not.toBeInTheDocument();
 });
 
 test("all grocery rows remain present with unchanged names, quantities and retailer links", () => {
@@ -148,4 +175,86 @@ test("mobile overrides stay modal-scoped and explicitly preserve both scroll dir
   expect(declarations("[data-shop-online-modal] .shop-online-items.flex")["overflow-y"]).toBe("auto");
   expect(declarations("[data-shop-online-modal] .shop-online-item")["flex-shrink"]).toBe("0");
   expect(declarations("[data-shop-online-modal] .shop-online-panel").height).toContain("100dvh");
+});
+
+
+test("Indian shopping interface uses BigBasket without US retailers", () => {
+  render(<GroceryExportModal
+    countryCode="IN"
+    items={[{ ...items[0], name: "basmati rice", quantity: 500, unit: "g" }]}
+    onClose={jest.fn()}
+  />);
+
+  expect(screen.getByRole("button", { name: "BigBasket" })).toBeInTheDocument();
+
+  for (const retailer of GROCERY_RETAILERS) {
+    expect(screen.queryByRole("button", { name: retailer.name }))
+      .not.toBeInTheDocument();
+  }
+
+  expect(screen.getByRole("link")).toHaveAttribute(
+    "href", "https://www.bigbasket.com/ps/?q=basmati%20rice"
+  );
+});
+
+test("unconfigured markets never expose American shopping links", () => {
+  render(<GroceryExportModal
+    countryCode="CA"
+    items={items}
+    onClose={jest.fn()}
+  />);
+  expect(screen.queryAllByRole("link")).toHaveLength(0);
+});
+
+test("Spanish language preserves the Indian shopping market", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    render(<GroceryExportModal
+      countryCode="IN"
+      items={[{ ...items[0], name: "basmati rice" }]}
+      onClose={jest.fn()}
+    />);
+
+    expect(screen.getByText("Comprar en línea")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "BigBasket" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Walmart" }))
+      .not.toBeInTheDocument();
+  } finally {
+    cleanup();
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("all four Indian retailers preserve required quantities and ingredient links", () => {
+  const rice = {
+    ...items[0],
+    name: "basmati rice",
+    normalizedName: "basmati rice",
+    quantity: 500,
+    unit: "g",
+  };
+  const before = JSON.stringify(rice);
+
+  render(<GroceryExportModal
+    countryCode="IN"
+    items={[rice]}
+    onClose={jest.fn()}
+  />);
+
+  const retailers = [
+    ["BigBasket", "https://www.bigbasket.com/ps/?q=basmati%20rice"],
+    ["JioMart", "https://www.jiomart.com/search?q=basmati%20rice"],
+    ["Amazon India", "https://www.amazon.in/s?k=basmati%20rice"],
+    ["Blinkit", "https://blinkit.com/s/?q=basmati%20rice"],
+  ];
+
+  for (const [name, url] of retailers) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("link")).toHaveAttribute("href", url);
+    expect(screen.getByRole("link")).toHaveAttribute("target", "_blank");
+    expect(screen.getByText(/^Needed:/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Buy:/)).not.toBeInTheDocument();
+  }
+
+  expect(JSON.stringify(rice)).toBe(before);
 });

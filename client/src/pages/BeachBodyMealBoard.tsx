@@ -53,6 +53,7 @@ import { prescriptionToTargetsOverride } from "@/lib/prescriptionAdapter";
 import { classifyMeal } from "@/utils/starchMealClassifier";
 import type { StarchContext } from "@/hooks/useCreateWithChefRequest";
 import { useAuth } from "@/contexts/AuthContext";
+import { BuilderCalendarBoundary, useBuilderTimezone } from "@/components/BuilderCalendarBoundary";
 import { useBodyFatStarchAdjustment } from "@/hooks/useBodyFatStarchAdjustment";
 import WeeklyOverviewModal from "@/components/WeeklyOverviewModal";
 import BuilderShoppingBar from "@/components/BuilderShoppingBar";
@@ -202,6 +203,17 @@ const lists: Array<["breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal
 ];
 
 export default function BeachBodyMealBoard() {
+  const [, calendarParams0] = useRoute("/pro/clients/:id/beach-body-builder");
+  const calendarClientId = calendarParams0?.id;
+  return (
+    <BuilderCalendarBoundary clientId={calendarClientId}>
+      <BeachBodyMealBoardContent />
+    </BuilderCalendarBoundary>
+  );
+}
+
+function BeachBodyMealBoardContent() {
+  const nutritionTimezone = useBuilderTimezone();
   const navigationLabel = useBackNavigationLabel();
   const { t: translatePageTitle } = usePageTitleCopy();
   usePageTitle(translatePageTitle("Performance Nutrition Builder", { defaultValue: "Performance Nutrition Builder" }));
@@ -242,7 +254,7 @@ export default function BeachBodyMealBoard() {
   // Board loading
   // CHICAGO CALENDAR FIX v1.0: Using noon UTC anchor pattern
   const [weekStartISO, setWeekStartISO] =
-    React.useState<string>(() => getInitialBuilderWeekStart("America/Chicago"));
+    React.useState<string>(() => getInitialBuilderWeekStart(nutritionTimezone));
   const {
     board: hookBoard,
     loading: hookLoading,
@@ -350,12 +362,12 @@ export default function BeachBodyMealBoard() {
 
   // Handle "Go to Today" from locked day dialog — use device local timezone
   const handleGoToToday = useCallback(() => {
-    const localTZ = user?.timezone || "UTC";
+    const localTZ = nutritionTimezone;
     const today = todayISOInTZ(localTZ);
     setActiveDayISO(today);
     setLockedDayDialogOpen(false);
     setPendingLockedDayISO("");
-  }, []);
+  }, [nutritionTimezone]);
 
   // AI Premade Picker state (competition meals)
   const [premadePickerOpen, setPremadePickerOpen] = useState(false);
@@ -677,7 +689,7 @@ export default function BeachBodyMealBoard() {
 
   // CHICAGO CALENDAR FIX v1.0: Using safe weekDatesInTZ with noon UTC anchor
   const weekDatesList = useMemo(() => {
-    return weekStartISO ? weekDatesInTZ(weekStartISO, "America/Chicago") : [];
+    return weekStartISO ? weekDatesInTZ(weekStartISO, nutritionTimezone) : [];
   }, [weekStartISO]);
 
   // Default to today in the user's LOCAL timezone, not Chicago.
@@ -686,12 +698,12 @@ export default function BeachBodyMealBoard() {
   // Using Chicago here caused users in ET to see yesterday's meals as "today."
   useEffect(() => {
     if (weekDatesList.length > 0 && !activeDayISO) {
-      const localTZ = user?.timezone || "UTC";
+      const localTZ = nutritionTimezone;
       const todayISO = getTodayISOSafe(localTZ);
       const todayInWeek = weekDatesList.find((d) => d === todayISO);
       setActiveDayISO(todayInWeek ?? weekDatesList[0]);
     }
-  }, [weekDatesList, activeDayISO]);
+  }, [weekDatesList, activeDayISO, nutritionTimezone]);
 
   // Daily Target Authority — sync the resolver to whichever day the board is viewing.
   // Without this, getResolvedTargets() reads a stale date from localStorage and
@@ -953,13 +965,13 @@ export default function BeachBodyMealBoard() {
 
   const onPrevWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(prevWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(prevWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   const onNextWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(nextWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(nextWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   async function quickAdd(
     list: "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6",

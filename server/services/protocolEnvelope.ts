@@ -475,6 +475,7 @@ export function deriveProcedureRules(dietaryIdentity: string[]): ProtocolProcedu
  */
 export interface UserProtocolEnvelope {
   userId: string;
+  countryCode?: string | null;
   /** Read-only resolved-input projection for product analysis, not activation. */
   resolvedProtocolIds?: readonly string[];
   selectedNutritionPriorityIds?: readonly FoodInclusionPriorityId[];
@@ -1701,6 +1702,7 @@ export async function loadUserProtocolEnvelope(
       thyroidMedication,
       thyroidType,
       hormoneOptimization,
+      countryCode: user.countryCode ?? null,
       measurementSystem: resolveMeasurementSystem(user.measurementSystem, user.countryCode),
       fitnessGoal: (user.fitnessGoal as string | null) ?? null,
       goalType: ((user as any).goalType as "lose" | "maintain" | "gain" | null) ?? null,

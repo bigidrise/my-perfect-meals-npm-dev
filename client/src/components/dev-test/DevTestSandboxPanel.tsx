@@ -18,6 +18,12 @@ import {
   Stethoscope,
 } from "lucide-react";
 import i18n from "@/i18n";
+import {
+  SUPPORTED_COUNTRIES,
+  REGIONAL_PRODUCT_MARKETS,
+  type SupportedCountryCode,
+} from "@shared/regionalConfig";
+import { queryClient } from "@/lib/queryClient";
 import { storeLanguagePreference } from "@/i18n/languagePreference";
 import {
   type DevAcademyStage,
@@ -37,6 +43,7 @@ import {
   returnToFounderAccountApi,
   setDevEmailCaptureModeApi,
   setDevTestLanguageApi,
+  setDevTestRegionApi,
   setDisposableClinicalAccessApi,
   simulatePhysicianCredentialsApi,
   simulateSubscriptionApi,
@@ -94,6 +101,12 @@ export default function DevTestSandboxPanel({
   const [language, setLanguage] = useState<"en" | "es">("en");
   const [startingPoint, setStartingPoint] = useState<DevStartingPoint>("start_from_registration");
 
+  // Regional simulator selections
+  const [regionalCountry, setRegionalCountry] = useState<SupportedCountryCode>("US");
+  const [regionalMeasurement, setRegionalMeasurement] =
+    useState<"auto" | "imperial" | "metric">("auto");
+  const [regionalTimezone, setRegionalTimezone] = useState("America/Chicago");
+
   // Subscription simulator selections
   const [selectedLookupKey, setSelectedLookupKey] = useState<string>("mpm_ultimate");
   const [selectedBillingState, setSelectedBillingState] = useState<DevBillingState>("active");
@@ -108,6 +121,11 @@ export default function DevTestSandboxPanel({
     try {
       const data = await fetchDevTestStatus();
       setStatus(data);
+      if (data.currentUser) {
+        setRegionalCountry(data.currentUser.countryCode ?? "US");
+        setRegionalMeasurement(data.currentUser.measurementSystem ?? "auto");
+        setRegionalTimezone(data.currentUser.timezone ?? "UTC");
+      }
       onStatusChange?.(data);
       if (data.currentUser?.planLookupKey) {
         setSelectedLookupKey(data.currentUser.planLookupKey);
@@ -165,7 +183,7 @@ export default function DevTestSandboxPanel({
     try {
       await fn();
     } catch (err: any) {
-      setFeedback({ kind: "error", text: err?.message || `${label} failed` });
+      setFeedback({ kind: "error", text: err?.serverMessage || err?.message || `${label} failed` });
     } finally {
       setBusy(null);
     }
@@ -224,6 +242,21 @@ export default function DevTestSandboxPanel({
       await i18n.changeLanguage(nextLang);
       setFeedback({ kind: "ok", text: `Language switched to ${nextLang === "es" ? "Español" : "English"}.` });
       await loadStatus();
+    });
+
+  const handleApplyRegion = () =>
+    runAction("Applying regional preferences", async () => {
+      await setDevTestRegionApi({
+        countryCode: regionalCountry,
+        measurementSystem: regionalMeasurement,
+        timezone: regionalTimezone,
+      });
+      try {
+        localStorage.removeItem("mpm_current_user");
+        localStorage.removeItem("mpm_user_cache");
+      } catch {}
+      queryClient.clear();
+      window.location.reload();
     });
 
   const handleSimulateSubscription = () =>
@@ -629,6 +662,82 @@ export default function DevTestSandboxPanel({
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Unlock Clinical Plan
                 </button>
+              </div>
+
+              {/* Regional Simulator */}
+              <div className="rounded-lg bg-white/5 border border-orange-500/30 p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-white">
+                  Regional Simulator
+                </h3>
+                <p className="text-sm text-white/80">
+                  Test actual regional customer preferences using this disposable account.
+                  Language remains independent.
+                </p>
+
+                <label className="block space-y-1 text-sm text-white">
+                  <span>Country / Market</span>
+                  <select
+                    value={regionalCountry}
+                    disabled={Boolean(busy)}
+                    onChange={(e) => setRegionalCountry(e.target.value as SupportedCountryCode)}
+                    className="w-full rounded-lg bg-black border border-white/20 px-3 py-2 text-sm text-white"
+                  >
+                    {SUPPORTED_COUNTRIES.map(country => (
+                      <option key={country} value={country}>
+                        {REGIONAL_PRODUCT_MARKETS[country].name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block space-y-1 text-sm text-white">
+                  <span>Measurement System</span>
+                  <select
+                    value={regionalMeasurement}
+                    disabled={Boolean(busy)}
+                    onChange={(e) => setRegionalMeasurement(e.target.value as "auto" | "imperial" | "metric")}
+                    className="w-full rounded-lg bg-black border border-white/20 px-3 py-2 text-sm text-white"
+                  >
+                    <option value="auto">Automatic — Country Default</option>
+                    <option value="imperial">US Customary</option>
+                    <option value="metric">Metric</option>
+                  </select>
+                </label>
+
+                <label className="block space-y-1 text-sm text-white">
+                  <span>Timezone (IANA)</span>
+                  <input
+                    value={regionalTimezone}
+                    disabled={Boolean(busy)}
+                    onChange={(e) => setRegionalTimezone(e.target.value)}
+                    placeholder="Asia/Kolkata"
+                    className="w-full rounded-lg bg-black border border-white/20 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+
+                <button
+                  onClick={() => {
+                    setRegionalCountry("IN");
+                    setRegionalMeasurement("auto");
+                    setRegionalTimezone("Asia/Kolkata");
+                  }}
+                  disabled={Boolean(busy)}
+                  className="rounded-lg px-3 py-2 bg-white/10 text-white text-sm"
+                >
+                  India Preset
+                </button>
+
+                <button
+                  onClick={handleApplyRegion}
+                  disabled={Boolean(busy)}
+                  className="w-full rounded-lg px-4 py-2 bg-orange-600 text-white text-sm font-semibold"
+                >
+                  Apply Regional Preferences
+                </button>
+
+                <p className="text-xs text-white/80">
+                  Physical location and billing currency are not changed by these controls.
+                </p>
               </div>
 
               {/* Canonical Subscription & Billing Simulator */}

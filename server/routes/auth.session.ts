@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { isValidIanaTimezone } from "../services/nutritionDayService";
 import { registerSessionProbeRoutes } from "./authSessionProbe";
 import { db } from "../db";
 import { businessInvitations } from "../db/schema/business";
@@ -104,6 +105,10 @@ function isAdminEmail(email: string): boolean {
 router.post("/api/auth/signup", async (req, res) => {
   try {
     const { password, procare } = req.body;
+    const requestedTimezone = req.body.timezone;
+    const timezone = isValidIanaTimezone(requestedTimezone)
+      ? requestedTimezone
+      : "UTC";
     const requestedLanguage = req.body.preferredLanguage;
     const preferredLanguage =
       requestedLanguage === "en" ||
@@ -272,7 +277,14 @@ router.post("/api/auth/signup", async (req, res) => {
     // record was claimed by another request, the user insert rolls back rather
     // than issuing an untracked 30-day entitlement.
     const newUser = await createWithUniqueSignupUsername(userValues.username, username => db.transaction(async (tx) => {
-      const [createdUser] = await tx.insert(users).values({ ...userValues, username, measurementSystem: "auto", preferredLanguage }).returning();
+      const [createdUser] = await tx.insert(users).values({
+        ...userValues,
+        username,
+        measurementSystem: "auto",
+        preferredLanguage,
+        timezone,
+        timezoneUpdatedAt: isValidIanaTimezone(requestedTimezone) ? new Date() : null,
+      }).returning();
       if (clinicPilotToken) {
         await enrollClinicPatientInTransaction(tx, clinicPilotToken, createdUser.id);
       }
@@ -361,6 +373,8 @@ router.post("/api/auth/signup", async (req, res) => {
       email: newUser.email,
       username: newUser.username,
       preferredLanguage: newUser.preferredLanguage ?? "auto",
+      timezone: newUser.timezone ?? null,
+      timezoneUpdatedAt: newUser.timezoneUpdatedAt?.toISOString() ?? null,
       authToken: issuedCredential?.authToken ?? null,
       mfaEnrollmentRequired: privilegedSignup,
       isProCare: newUser.isProCare || !!inviteResult.membership,

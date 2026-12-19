@@ -1,4 +1,49 @@
 {
+  "builderCalendar": {
+    "loading": "Loading your meal calendar…",
+    "loadFailed": "Unable to load the meal calendar. Please try again.",
+    "retry": "Try again"
+  },
+  "timezonePrompt": {
+    "chooseTitle": "Choose your timezone",
+    "deviceTitle": "Use your device’s timezone?",
+    "chooseDescription": "Choose the timezone for your daily nutrition features.",
+    "deviceDescription": "Your device and saved timezone are different.",
+    "updating": "Updating…",
+    "use": "Use {{zone}}",
+    "keep": "Keep {{zone}}",
+    "label": "Timezone",
+    "travelNotice": "Traveling? Keep your saved timezone unless you want to change your daily nutrition schedule.",
+    "chooseAnother": "Choose another timezone"
+  },
+  "timezoneLabels": {
+    "Eastern Time": "Eastern Time",
+    "Central Time": "Central Time",
+    "Mountain Time": "Mountain Time",
+    "Pacific Time": "Pacific Time",
+    "Alaska Time": "Alaska Time",
+    "Hawaii-Aleutian Time": "Hawaii-Aleutian Time",
+    "Arizona": "Arizona",
+    "Toronto": "Toronto",
+    "Vancouver": "Vancouver",
+    "Edmonton": "Edmonton",
+    "Winnipeg": "Winnipeg",
+    "Halifax": "Halifax",
+    "Newfoundland": "Newfoundland",
+    "Saskatchewan": "Saskatchewan",
+    "United Kingdom": "United Kingdom",
+    "Sydney": "Sydney",
+    "Melbourne": "Melbourne",
+    "Brisbane": "Brisbane",
+    "Adelaide": "Adelaide",
+    "Darwin": "Darwin",
+    "Perth": "Perth",
+    "Hobart": "Hobart",
+    "New Zealand": "New Zealand",
+    "Chatham Islands": "Chatham Islands",
+    "India Standard Time": "India Standard Time",
+    "UTC": "UTC"
+  },
   "productScanSearch": {
     "reasons": {
       "culinary_purpose_or_form_mismatch": "Different food category, culinary purpose or preparation form.",
@@ -179,6 +224,7 @@
     "country_AU": "Australia",
     "country_UK": "United Kingdom",
     "country_NZ": "New Zealand",
+    "country_IN": "India",
     "resolved": "Automatic: {{system}} · {{country}}",
     "hint": "Automatic follows your saved country, not your language or device. If no country is saved, United States is used. Manual choices stay unchanged when country changes.",
     "saveFailed": "Could not save measurement preferences. Your choices are kept here; please retry.",
