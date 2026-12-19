@@ -1759,7 +1759,7 @@ function AccountMacroCounter() {
           className="fixed top-0 left-0 right-0 z-50 bg-black/30 backdrop-blur-lg border-b border-white/10"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
-          <div className="px-8 pb-3 flex items-center gap-3">
+          <div className="px-8 h-14 flex items-center gap-3">
             {isProSession && (
               <button
                 onClick={() => {
@@ -3417,7 +3417,7 @@ function AccountMacroCounter() {
               {/* Quick Edit fixed summary bar — always visible, never scrolls */}
               {results && (
                 <div
-                  className="fixed left-0 md:left-60 right-0 z-40 bg-black/85 backdrop-blur-md border-b border-white/10 px-4 py-3"
+                  className="!mt-0 fixed left-0 md:left-60 right-0 z-40 bg-black/85 backdrop-blur-md border-b border-white/10 px-4 py-3"
                   style={{ top: "calc(env(safe-area-inset-top, 0px) + 56px)" }}
                 >
                   <div className="flex items-center justify-between mb-2">
