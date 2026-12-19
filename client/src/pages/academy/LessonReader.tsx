@@ -26,7 +26,6 @@ import {
   type PlatformMasteryLesson,
 } from "@/data/platformMasteryLessons";
 import { NarrationBar } from "@/components/NarrationBar";
-import { useInDesktopLayout } from "@/contexts/DesktopLayoutContext";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
 
 // ── Lesson → Narration converter ─────────────────────────────────────────────
@@ -515,7 +514,6 @@ export default function LessonReader() {
   const params = useParams<{ lessonId: string }>();
   const lessonId = params.lessonId ?? "";
   const { user } = useAuth();
-  const inDesktopLayout = useInDesktopLayout();
 
   const lesson = getLessonById(lessonId);
 
@@ -641,18 +639,10 @@ export default function LessonReader() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
-      {/* Lesson header — fixed under DesktopHeader when inside DesktopLayout, full-width sticky at top otherwise */}
+      {/* Lesson header — sticky flush at top of viewport (mobile) or DesktopLayout main (desktop) */}
       <div
-        className={
-          inDesktopLayout
-            ? "fixed left-0 md:left-60 right-0 z-40 bg-black/55 backdrop-blur-md border-b border-white/10"
-            : "sticky top-0 z-20 bg-black/55 backdrop-blur-md border-b border-white/10"
-        }
-        style={
-          inDesktopLayout
-            ? { top: "calc(env(safe-area-inset-top, 0px) + 56px)" }
-            : { paddingTop: "env(safe-area-inset-top, 0px)" }
-        }
+        className="sticky top-0 z-20 bg-black/55 backdrop-blur-md border-b border-white/10"
+        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
         <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
           <AcademyBackButton onClick={() => setLocation("/academy")} label="Academy" />
@@ -692,9 +682,6 @@ export default function LessonReader() {
           )}
         </div>
       </div>
-
-      {/* Desktop spacer — pushes content below the fixed banner when inside DesktopLayout */}
-      {inDesktopLayout && <div className="h-12" />}
 
       <div className="px-4 max-w-2xl mx-auto space-y-5 pt-5">
         {/* Lesson header card */}
