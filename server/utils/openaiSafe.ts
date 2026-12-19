@@ -1,5 +1,6 @@
 // server/utils/openaiSafe.ts
 import OpenAI from "openai";
+import { AI_MODELS, getAITextPolicy, type AITextWorkload } from "../lib/aiModelPolicy";
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 25000);
 const MAX_RETRIES = Number(process.env.LLM_MAX_RETRIES ?? 2);
@@ -23,10 +24,10 @@ export const openai = {
 function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)); }
 
 export async function chatJson(opts: {
-  system: string; user: string; model?: string; temperature?: number;
+  system: string; user: string; workload: AITextWorkload; temperature?: number;
   timeoutMs?: number; maxRetries?: number;
 }): Promise<any> {
-  const model = opts.model ?? process.env.OPENAI_TEXT_MODEL ?? "gpt-4o-mini";
+  const policy = getAITextPolicy(opts.workload);
   let lastErr: any;
   const retries = opts.maxRetries ?? MAX_RETRIES;
 
@@ -35,8 +36,11 @@ export async function chatJson(opts: {
     const t = setTimeout(() => ac.abort("timeout"), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     try {
       const res = await openai.chat.completions.create({
-        model,
-        temperature: opts.temperature ?? 0.2,
+        model: policy.model,
+        reasoning_effort: policy.reasoningEffort as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming["reasoning_effort"],
+        ...(policy.reasoningEffort === "none"
+          ? { temperature: opts.temperature ?? 0.2 }
+          : {}),
         messages: [
           { role: "system", content: opts.system },
           { role: "user", content: opts.user },
@@ -68,7 +72,7 @@ export async function genImage(prompt: string, size: "1024x1024" | "1024x1536" |
   const t = setTimeout(() => ac.abort("image-timeout"), IMAGE_TIMEOUT_MS);
   try {
     const res = await (openai.images.generate as any)(
-      { model: "gpt-image-2.5-flare-2026-09-08", prompt, size, n: 1 },
+      { model: AI_MODELS.imageGeneration, prompt, size, n: 1 },
       { signal: ac.signal }
     );
     clearTimeout(t);
@@ -87,7 +91,7 @@ export async function genImage(prompt: string, size: "1024x1024" | "1024x1536" |
   }
 }
 
-// Fast image generation for card previews — gpt-image-1 at 1024×1024.
+// Fast image generation for card previews at 1024×1024.
 // Does NOT touch the permanent storage path.
 export async function genImageFast(prompt: string): Promise<string | undefined> {
   if (process.env.DISABLE_IMAGE_GEN === "true") return undefined;
@@ -95,7 +99,7 @@ export async function genImageFast(prompt: string): Promise<string | undefined> 
   const t = setTimeout(() => ac.abort("image-timeout"), IMAGE_TIMEOUT_MS);
   try {
     const res = await (openai.images.generate as any)(
-      { model: "gpt-image-2.5-flare-2026-09-08", prompt, size: "1024x1024", n: 1 },
+      { model: AI_MODELS.imageGeneration, prompt, size: "1024x1024", n: 1 },
       { signal: ac.signal }
     );
     clearTimeout(t);

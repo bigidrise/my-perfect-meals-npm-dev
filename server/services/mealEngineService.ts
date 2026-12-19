@@ -368,7 +368,7 @@ async function llmGenerateMeal(
   const sys = buildMealPrompt(profile, request, unitPrefs);
 
   try {
-    const parsed = await chatJson({ system: sys.system, user: sys.user });
+    const parsed = await chatJson({ workload: "mealGeneration", system: sys.system, user: sys.user });
     const meal: Meal = {
       id: cryptoRandomId(),
       name: parsed.name,

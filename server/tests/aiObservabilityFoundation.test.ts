@@ -278,17 +278,15 @@ describe("AI observability scope preservation", () => {
     expect(prodSource).not.toContain("0011_ai_observability_foundation");
   });
 
-  it("keeps the existing model identifiers unchanged", () => {
+  it("uses the centralized model policy", () => {
     const openaiSafeSource = fs.readFileSync(
       path.resolve(process.cwd(), "server/utils/openaiSafe.ts"),
       "utf8",
     );
-    expect(openaiSafeSource).toContain('process.env.OPENAI_TEXT_MODEL ?? "gpt-4o-mini"');
-    expect(openaiSafeSource).toContain('model: "gpt-image-1"');
-    expect(openaiSafeSource).not.toContain("gpt-5");
-    expect(openaiSafeSource).not.toContain("sol-");
-    expect(openaiSafeSource).not.toContain("terra-");
-    expect(openaiSafeSource).not.toContain("luna-");
+    expect(openaiSafeSource).toContain("getAITextPolicy(opts.workload)");
+    expect(openaiSafeSource).toContain("model: AI_MODELS.imageGeneration");
+    expect(openaiSafeSource).not.toContain("OPENAI_TEXT_MODEL");
+    expect(openaiSafeSource).not.toContain("gpt-4o-mini");
   });
 
   it("keeps the additive schema out of drizzle auto-discovery until migration approval", () => {
