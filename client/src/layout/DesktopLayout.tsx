@@ -349,7 +349,15 @@ export default function DesktopLayout({ children }: Props) {
         <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-clip">
           <DesktopHeader />
           <div className="relative flex-1 min-h-0 overflow-clip">
-            <main className="h-full overflow-y-auto px-6 py-6 desktop-content">
+            <main
+              className={`h-full overflow-y-auto desktop-content ${
+                location === "/academy" ||
+                location.startsWith("/academy/") ||
+                location.startsWith("/certifications/")
+                  ? "p-0"
+                  : "px-6 py-6"
+              }`}
+            >
               <div className="desktop-page-reset">{children}</div>
             </main>
             {isStudioActive && isOnPersonalRoute && (
