@@ -50,6 +50,7 @@ export default function CertificationComplete() {
   const [activating, setActivating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [rewardfulModalDismissed, setRewardfulModalDismissed] = useState(false);
 
   const [nameInput, setNameInput] = useState("");
   const [nameSaving, setNameSaving] = useState(false);
@@ -185,6 +186,13 @@ export default function CertificationComplete() {
 
   const isSocialTrack = pathId === "social";
   const isBusinessTrack = pathId === "coaching";
+  const isMarketingTrack = pathId === "marketing";
+  const showRewardfulModal =
+    isMarketingTrack &&
+    !loading &&
+    !affiliateChecking &&
+    !affiliate?.isActive &&
+    !rewardfulModalDismissed;
   const certPathLabel =
     pathId === "marketing"
       ? "Certified My Perfect Meals Specialist"
@@ -333,6 +341,32 @@ export default function CertificationComplete() {
           >
             <ExternalLink className="h-4 w-4" />
             View My Affiliate Dashboard
+          </button>
+
+          {affiliate?.rewardfulReferralUrl && (
+            <button
+              onClick={handleCopyLink}
+              className="w-full p-4 rounded-2xl bg-white/10 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+            >
+              <Copy className="h-4 w-4" />
+              {copied ? "Link Copied!" : "Copy Referral Link"}
+            </button>
+          )}
+        </>
+      );
+    }
+
+    if (isMarketingTrack) {
+      return (
+        <>
+          <button
+            onClick={() => setLocation("/business-center/affiliate/dashboard")}
+            className="w-full p-4 rounded-2xl bg-orange-600 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+          >
+            <ExternalLink className="h-4 w-4" />
+            {affiliate?.isActive
+              ? "Open Affiliate Dashboard"
+              : "Start Your Rewardful Account"}
           </button>
 
           {affiliate?.rewardfulReferralUrl && (
@@ -563,6 +597,56 @@ export default function CertificationComplete() {
           </>
         )}
       </div>
+
+      {showRewardfulModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rewardful-handoff-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-zinc-950 border border-orange-500/35 p-6 space-y-4 text-left shadow-2xl">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-xl bg-orange-500/20 flex items-center justify-center shrink-0">
+                <Award className="h-6 w-6 text-orange-400" />
+              </div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
+                  Academy Complete
+                </p>
+                <h2
+                  id="rewardful-handoff-title"
+                  className="text-lg font-bold text-white leading-tight"
+                >
+                  Start Your Rewardful Account
+                </h2>
+              </div>
+            </div>
+
+            <p className="text-sm text-gray-200 leading-relaxed">
+              You have completed both required Academy phases (Platform Mastery and Marketing &amp; Coaching). ProCare Studio training is optional unless you sign up for ProCare. You are ready to set up your Rewardful affiliate account and get your referral link.
+            </p>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setLocation("/business-center/affiliate/dashboard")}
+                className="w-full py-3.5 px-4 rounded-xl bg-orange-600 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Start Your Rewardful Account
+              </button>
+              <button
+                type="button"
+                onClick={() => setRewardfulModalDismissed(true)}
+                className="w-full py-3 px-4 rounded-xl bg-white/10 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
+              >
+                View My Certificate First
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }

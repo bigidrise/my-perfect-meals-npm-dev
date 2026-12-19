@@ -958,13 +958,23 @@ export default function LessonReader() {
             if (!next) {
               // Last lesson — go to Platform Mastery dashboard to claim cert
               return (
-                <button
-                  onClick={() => setLocation("/academy/platform-mastery")}
-                  className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-orange-600 text-white font-bold text-sm active:scale-[0.98] transition-transform"
-                >
-                  <BackNavigationLabel label="Back to Dashboard" />
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+                <div className="space-y-2.5">
+                  <button
+                    onClick={() =>
+                      setLocation("/business-center/affiliate/marketing/certification")
+                    }
+                    className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-orange-600 text-white font-bold text-sm active:scale-[0.98] transition-transform"
+                  >
+                    <span>Continue to Phase 2: Marketing &amp; Coaching</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setLocation("/academy/platform-mastery")}
+                    className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-white/10 text-white font-semibold text-xs active:scale-[0.98] transition-transform"
+                  >
+                    <span>View Platform Mastery Progress</span>
+                  </button>
+                </div>
               );
             }
 
