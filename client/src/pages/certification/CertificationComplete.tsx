@@ -638,7 +638,7 @@ export default function CertificationComplete() {
             <div className="rounded-xl bg-white/5 border border-white/10 p-3.5 space-y-2 text-xs text-gray-200 leading-relaxed">
               <p>
                 <span className="font-semibold text-white">With a Business / Organization:</span>{" "}
-                Open your <span className="font-semibold text-orange-300">Business Dashboard</span>, create or select your <span className="font-semibold text-white">Active Organization</span>, and open <span className="font-semibold text-white">Partner &amp; Revenue Center</span> to set up and manage Rewardful payouts and promo codes.
+                Open your <span className="font-semibold text-orange-300">Organization Dashboard</span>, create or select your <span className="font-semibold text-white">Active Organization</span>, open <span className="font-semibold text-white">Partner &amp; Revenue Center</span> for promo codes and commissions, and tap <span className="font-semibold text-white">Set Up / Manage Payouts in Rewardful</span> under <span className="font-semibold text-white">Get Paid</span>.
               </p>
               <p>
                 <span className="font-semibold text-white">Individual Affiliate (no organization):</span>{" "}
