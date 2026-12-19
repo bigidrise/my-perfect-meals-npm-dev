@@ -88,7 +88,7 @@ export default function GroceryExportModal({
               <div className="text-white font-bold text-base leading-tight">
                 {t("Shop Online")}
               </div>
-              <div className="text-white/50 text-xs mt-0.5">
+              <div className="text-white/80 text-xs mt-0.5">
                 {t(consolidated.length === 1 ? "{{count}} item ready" : "{{count}} items ready", { count: consolidated.length })}
                 {openedCount > 0 && (
                   <span className="text-orange-400 ml-1">
@@ -101,7 +101,7 @@ export default function GroceryExportModal({
           <button
             onClick={onClose}
             aria-label={t("Close Shop Online")}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/60 active:text-white transition-colors"
+            className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -179,14 +179,14 @@ export default function GroceryExportModal({
                 >
                   {/* Status icon */}
                   <div
-                    className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center ${
-                      wasOpened ? "bg-orange-600/40" : "bg-white/10"
+                    className={`w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center ${
+                      wasOpened ? "bg-orange-600/40" : "bg-white/15 border border-white/20"
                     }`}
                   >
                     {wasOpened ? (
-                      <Check className="h-3.5 w-3.5 text-orange-400" />
+                      <Check className="h-3.5 w-3.5 text-orange-300" />
                     ) : (
-                      <ExternalLink className="h-3 w-3 text-white/40" />
+                      <ExternalLink className="h-3.5 w-3.5 text-white" />
                     )}
                   </div>
 
@@ -194,13 +194,13 @@ export default function GroceryExportModal({
                   <div className="flex-1 min-w-0">
                     <div
                       className={`text-sm font-medium leading-tight truncate ${
-                        wasOpened ? "text-white/50" : "text-white"
+                        wasOpened ? "text-white/75" : "text-white"
                       }`}
                     >
                       {displayName}
                     </div>
                     {!shoppingProductActionsDevelopmentEnabled && !selected && searchName !== item.name.toLowerCase().trim() && (
-                      <div className="text-white/35 text-[10px] mt-0.5 truncate">
+                      <div className="text-white/75 text-xs mt-0.5 truncate">
                         searching: &ldquo;{searchName}&rdquo;
                       </div>
                     )}
@@ -219,7 +219,7 @@ export default function GroceryExportModal({
 
                   {/* Category badge */}
                   {item.category && item.category !== "Other" && (
-                    <div className="text-white/30 text-[10px] bg-white/5 px-2 py-0.5 rounded-full flex-shrink-0">
+                    <div className="text-white text-xs font-medium bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-full flex-shrink-0">
                       {item.category}
                     </div>
                   )}
