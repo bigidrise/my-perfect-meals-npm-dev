@@ -71,10 +71,9 @@ export const PLATFORM_MASTERY_LESSONS: PlatformMasteryLesson[] = [
     ],
     exercise: {
       steps: [
-        "Tap **Hub** in the top-right corner of your Dashboard and open **My Profile**.",
-        "Review your profile. Find **Cuisine Preferences** and change at least one preference you haven't set before — or update one that no longer fits. Save your changes.",
-        "Return to the Dashboard and open your assigned Meal Builder.",
-        "Generate one meal. Look at what came back — the ingredients, the cuisine style, the flavors. Notice how your preferences are already showing up in the output.",
+        "Open **My Profile** from your Dashboard and review your dietary, cuisine, and lifestyle preferences. Update any preference that no longer fits and save your changes.",
+        "Open your assigned **Meal Builder** and tap the instructional video at the top of the page to see how it works.",
+        "Generate a personalized meal and review how your saved profile preferences shaped the ingredients, cuisine style, and flavors.",
       ],
     },
     remember:
@@ -243,12 +242,9 @@ export const PLATFORM_MASTERY_LESSONS: PlatformMasteryLesson[] = [
     ],
     exercise: {
       steps: [
-        "Open the **Lifestyle** page. Identify every creator tool available to you.",
-        "Open **Create a Dish**. Describe something you actually want to eat — be specific. Generate the meal. Read the full Meal Card.",
-        "Open **Craving Creator**. Enter a real craving. Generate and read the result.",
-        "Open **Recipe Maker**. Find a recipe online — paste the URL or enter the ingredients. Review the adapted output.",
-        "Open **Snack Creator**. Generate a snack and note how it compares in macro balance to the meals from your builder.",
-        "Return to your builder and open the **Meal Planner**. Note the difference in how you use it versus the lifestyle creators.",
+        "Open your available **Meal Builder** and tap the instructional video at the top of the page to see how structured meal building works.",
+        "Open the **Lifestyle** section and visit the creator tools available to you — such as **Create a Dish**, **Craving Creator**, and **Recipe Maker** — watching the instructional video at the top of each page.",
+        "Practice generating a meal in at least two different tools and compare when to use a structured Meal Builder versus a Lifestyle Creator.",
       ],
     },
     remember:
@@ -417,15 +413,9 @@ export const PLATFORM_MASTERY_LESSONS: PlatformMasteryLesson[] = [
     ],
     exercise: {
       steps: [
-        "Open your builder and tap the **Monday** tab.",
-        "Tap an empty **Breakfast** slot. Type something you'd actually want to eat. Tap **Generate**.",
-        "When the Meal Card appears, read it fully — check the Medical Safety Badges, the Active Programs section, and the **Why This Works For You** section.",
-        "Tap **Add to Plan** to place the meal in Monday's Breakfast slot.",
-        "Fill two more meal slots on Monday using the same process.",
-        "Observe the **Remaining Macros** bar update as you add each meal.",
-        "Tap **Duplicate** and copy Monday's meals to Wednesday.",
-        "On Wednesday, tap one of the filled slots and use **Replace** to generate a different meal for that slot.",
-        "Tap **Save Plan** to save your current week.",
+        "Open your assigned **Meal Builder** and tap the instructional video at the top of the page.",
+        "Following the video, create meals for multiple slots on your weekly board and organize them across your week.",
+        "Review how your daily macro totals update as you build, then save your meal plan.",
       ],
     },
     remember:
@@ -596,12 +586,9 @@ export const PLATFORM_MASTERY_LESSONS: PlatformMasteryLesson[] = [
     ],
     exercise: {
       steps: [
-        "Save a weekly plan in your builder — tap **Save Plan**.",
-        "Open your **Smart Grocery List**. Review what populated.",
-        "Open **Grocery Coach**. Review the organized sections and note any flagged items.",
-        "Open **Product Scan** and photograph the front label of a packaged product. Confirm that the correct product and brand were identified, then review its profile-based evaluation and the three recommended alternatives.",
-        "Find a recipe online. Open **Recipe Maker**, paste the URL or enter the ingredients, and generate the adapted version. Read the full Meal Card.",
-        "Open **Fridge Rescue**. Enter three ingredients you currently have. Generate and read the Meal Card.",
+        "Open your **Smart Grocery List** and tap the instructional video at the top of the page, then build and review a shopping list from your planned meals.",
+        "Open **Grocery Coach** and **Product Scan**, watch the instructional video at the top of each page, and practice evaluating a packaged product against your profile.",
+        "Open **Recipe Maker** and **Fridge Rescue**, watch their instructional videos at the top of each page, and practice adapting a recipe or generating a meal from ingredients you already have.",
       ],
     },
     remember:
@@ -768,11 +755,9 @@ export const PLATFORM_MASTERY_LESSONS: PlatformMasteryLesson[] = [
     ],
     exercise: {
       steps: [
-        "Open **Lifestyle** and tap **Meals Away From Home**.",
-        "Open **Restaurant Assistant** and choose a specific restaurant. Review what to order, portion guidance, modifications, and the disclosure information.",
-        "Open **Find Meals Near Me**. Enter a food type or cuisine and your ZIP code, then review the nearby restaurant results.",
-        "Open **My Perfect Buffet**. Enter all the foods available at a buffet, including proteins, sides, vegetables, starches, sauces, and desserts.",
-        "Review the three personalized plate options and compare their recommended portion sizes.",
+        "Open **Meals Away From Home** from the **Lifestyle** section.",
+        "Open **Restaurant Guide**, **Find Meals Near Me**, and **My Perfect Buffet**, and tap the instructional video at the top of each page.",
+        "Practice running a real search or buffet selection in each available tool and review how the guidance adapts to your profile.",
       ],
     },
     remember:
@@ -945,11 +930,9 @@ export const PLATFORM_MASTERY_LESSONS: PlatformMasteryLesson[] = [
     ],
     exercise: {
       steps: [
-        "Open **My Biometrics** from your Dashboard.",
-        "Log your current weight. Note the date and time.",
-        "Log a Daily Wellbeing check-in. Answer all four questions honestly.",
-        "Navigate to the weight trend chart. If you have previous entries, identify the direction of your trend.",
-        "Open the macro tracker on your Dashboard. Note your current Protein, Carbohydrate, and Fat targets. Log one meal you've eaten today using **Add to Macros**.",
+        "Open **My Biometrics** from your Dashboard and tap the instructional video at the top of the page.",
+        "Practice recording a biometric entry and reviewing your progress trends.",
+        "Open the **Macro Calculator** and your **Dashboard**, watch the instructional video at the top of each page, and review your daily macro targets and tracking.",
       ],
     },
     remember:
@@ -1124,10 +1107,9 @@ export const PLATFORM_MASTERY_LESSONS: PlatformMasteryLesson[] = [
     ],
     exercise: {
       steps: [
-        "Open your Dashboard and tap the **Nutrition Personalization Summary**. Read which programs are currently active in your profile.",
-        "Identify the priority tier of each active program (Medical, Dietary Identity, Cultural, Behavioral).",
-        "Tap the program you understand least. Read the explanation.",
-        "Navigate to your assigned builder and generate one meal. Open the Meal Card and read the **Active Programs** section — note which programs shaped this specific meal.",
+        "Open an applicable specialized hub or builder available on your account — such as **Diabetic**, **Metabolic (GLP-1)**, **Anti-Inflammatory**, or **Performance & Competition**.",
+        "Tap the instructional video at the top of the page to see how that specialized program works.",
+        "Review how its purpose, guardrails, and meal guidance differ from General Nutrition.",
       ],
     },
     remember:
@@ -1300,10 +1282,9 @@ export const PLATFORM_MASTERY_LESSONS: PlatformMasteryLesson[] = [
     ],
     exercise: {
       steps: [
-        "Open My Perfect Meals and navigate to your Nutrition Personalization Summary on the Dashboard. Read which programs are currently active in your profile.",
-        "Go to your profile's Allergy & Safety section. Review your current allergy list. Note whether a Safety PIN is set.",
-        "Generate one meal using your assigned Builder. After it appears, read the macro breakdown carefully. Note any values that are null versus zero.",
-        "If you have a client in ProCare Studio: open their profile and review which Level 1 medical constraints are active. Consider whether those constraints are accurately reflected in their current Builder access.",
+        "Open your **Dashboard** and tap the instructional video at the top of the page to review how your active personalization connects across the platform.",
+        "Review your **My Profile** dietary, medical, and **Allergy & Safety** settings — do not change or remove real medical or allergy restrictions for training purposes.",
+        "Open your assigned **Meal Builder**, watch its instructional video at the top of the page if needed, and generate a meal to observe how your active safety and personalization boundaries are respected.",
       ],
     },
     remember:
