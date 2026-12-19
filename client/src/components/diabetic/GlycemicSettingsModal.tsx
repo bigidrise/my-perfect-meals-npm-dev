@@ -92,24 +92,24 @@ export function GlycemicSettingsModal({ open, onClose }: GlycemicSettingsModalPr
           {/* How It Works Explainer */}
           <div className="rounded-xl border border-orange-500/30 bg-orange-950/20 p-4 space-y-3">
             <p className="text-orange-300 text-sm font-bold">{t("How Glucose-Based Food Choices Work")}</p>
-            <p className="text-white/80 text-sm leading-relaxed">
-              Your body needs different types of carbs depending on your blood sugar level. My Perfect Meals uses your glucose reading and your selected foods to adjust how meals are built for you.
+            <p className="text-white text-sm leading-relaxed">
+              {t("diabeticHub.glycemicExplanation")}
             </p>
             <div className="space-y-2">
               <div className="flex items-start gap-2">
                 <span className="text-blue-400 text-xs mt-0.5 shrink-0">🔵</span>
-                <p className="text-white/70 text-xs">When your glucose is <span className="text-blue-300 font-semibold">low</span>, the system allows faster-acting carbs — like fruit and simple carbs — to help bring your levels back up quickly.</p>
+                <p className="text-white text-sm">{t("diabeticHub.glycemicLowExplanation")}</p>
               </div>
               <div className="flex items-start gap-2">
                 <span className="text-green-400 text-xs mt-0.5 shrink-0">🟢</span>
-                <p className="text-white/70 text-xs">When your glucose is <span className="text-green-300 font-semibold">in range</span>, meals stay balanced with steady, low-glycemic carbs to keep you there.</p>
+                <p className="text-white text-sm">{t("diabeticHub.glycemicMidExplanation")}</p>
               </div>
               <div className="flex items-start gap-2">
                 <span className="text-orange-400 text-xs mt-0.5 shrink-0">🟠</span>
-                <p className="text-white/70 text-xs">When your glucose is <span className="text-orange-300 font-semibold">elevated</span>, meals shift toward lower-impact carbs, more protein, and lighter options.</p>
+                <p className="text-white text-sm">{t("diabeticHub.glycemicHighExplanation")}</p>
               </div>
             </div>
-            <p className="text-white/50 text-xs pt-1 border-t border-white/10">
+            <p className="text-white text-sm pt-1 border-t border-white/10">
               {t("You choose the foods you prefer for each range below. The system uses those choices to guide your meals automatically when you generate food.")}
             </p>
           </div>
@@ -121,7 +121,7 @@ export function GlycemicSettingsModal({ open, onClose }: GlycemicSettingsModalPr
                 <p className="text-blue-300 text-sm font-semibold flex items-center gap-2">
                   <span className="text-lg">🔵</span> {t("Low Glucose Range")}
                 </p>
-                <p className="text-blue-200/50 text-xs mt-0.5">When your blood sugar is low — what helps you recover</p>
+                <p className="text-blue-200 text-sm mt-0.5">{t("diabeticHub.glycemicLowSubtitle")}</p>
               </div>
               <PillButton
                 active={LOW_RANGE_OPTIONS.every(f => lowRangeCarbs.includes(f))}
@@ -150,7 +150,7 @@ export function GlycemicSettingsModal({ open, onClose }: GlycemicSettingsModalPr
                 <p className="text-green-300 text-sm font-semibold flex items-center gap-2">
                   <span className="text-lg">🟢</span> {t("In-Range Glucose")}
                 </p>
-                <p className="text-green-200/50 text-xs mt-0.5">When your blood sugar is stable — balanced carbs for steady energy</p>
+                <p className="text-green-200 text-sm mt-0.5">{t("diabeticHub.glycemicMidSubtitle")}</p>
               </div>
               <PillButton
                 active={MID_RANGE_OPTIONS.every(f => midRangeCarbs.includes(f))}
@@ -179,7 +179,7 @@ export function GlycemicSettingsModal({ open, onClose }: GlycemicSettingsModalPr
                 <p className="text-red-300 text-sm font-semibold flex items-center gap-2">
                   <span className="text-lg">🔴</span> {t("High Glucose Range")}
                 </p>
-                <p className="text-red-200/50 text-xs mt-0.5">When your blood sugar is elevated — low-glycemic options to bring it down</p>
+                <p className="text-red-200 text-sm mt-0.5">{t("diabeticHub.glycemicHighSubtitle")}</p>
               </div>
               <PillButton
                 active={HIGH_RANGE_OPTIONS.every(f => highRangeCarbs.includes(f))}

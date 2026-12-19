@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useState, useEffect, useMemo } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useGlucoseContextLabels } from "@/i18n/useConsumerChoiceLabels";
@@ -101,6 +102,7 @@ export default function DiabeticHub() {
   const [giCap, setGiCap] = useState("55");
   const [mealFrequency, setMealFrequency] = useState("4");
   const [selectedPreset, setSelectedPreset] = useState<string>("");
+  const selectedPresetDetails = DIABETIC_PRESETS.find((p) => p.id === selectedPreset);
   const [showGlucoseExplainer, setShowGlucoseExplainer] = useState(false);
   const [showGlycemicModal, setShowGlycemicModal] = useState(false);
   const [showGlp1Companion, setShowGlp1Companion] = useState(false);
@@ -265,8 +267,8 @@ export default function DiabeticHub() {
     setSelectedPreset(presetId);
 
     toast({
-      title: t("diabeticHub.appliedPreset", { name: preset.name }),
-      description: preset.description,
+      title: t("diabeticHub.appliedPreset", { name: t(preset.nameKey) }),
+      description: t(preset.descriptionKey),
     });
   };
 
@@ -310,8 +312,12 @@ export default function DiabeticHub() {
           <div className="flex justify-center">
             <HowThisWorksLink featureKey="diabeticHub" label={t("Hub Tutorial")} />
           </div>
+          <div className="flex justify-end">
+            <WalkthroughPageButton />
+          </div>
           {/* ── Quick Launch ── */}
           <button
+            data-walkthrough-target="diabetic-hub-launch"
             onClick={() => setLocation("/diabetic-menu-builder")}
             className="w-full flex items-center justify-between px-4 py-4 rounded-2xl bg-lime-600/20 border border-lime-500/30 text-white"
           >
@@ -322,6 +328,7 @@ export default function DiabeticHub() {
             <ChevronRight className="w-5 h-5 text-lime-400 flex-shrink-0" />
           </button>
           <button
+            data-walkthrough-target="diabetic-hub-menu"
             onClick={() => setLocation("/foods-i-enjoy?builder=diabetic")}
             className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white"
           >
@@ -338,6 +345,7 @@ export default function DiabeticHub() {
           {/* ── Training Nutrition Schedule ── */}
           <button
             hidden={!canAccessTrainingNutrition}
+            data-walkthrough-target="diabetic-hub-training"
             onClick={() => setLocation("/diabetic/training")}
             className="w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-white/5 border border-white/10 hover:bg-orange-600/10 hover:border-orange-500/30 transition-colors text-left group"
           >
@@ -389,6 +397,7 @@ export default function DiabeticHub() {
                 </p>
                 <div className="shrink-0">
                   <PillButton
+                    data-walkthrough-target="diabetic-hub-companion"
                     onClick={() => setShowGlp1Companion(true)}
                     variant="emerald"
                   >
@@ -430,6 +439,7 @@ export default function DiabeticHub() {
               <p className="text-sm text-white/80">{t("Using GLP-1 medication support? Keep today’s symptoms up to date.")}</p>
               <Button type="button" className="h-auto whitespace-normal bg-orange-600 text-white hover:bg-orange-500" aria-expanded={showDailySymptoms}
                 aria-controls="diabetic-glp1-daily-symptoms"
+                data-walkthrough-target="diabetic-hub-symptoms"
                 onClick={() => setShowDailySymptoms((open) => !open)}>
                 {showDailySymptoms ? t("Hide daily symptom panel") : t("Update daily GLP-1 symptoms")}
               </Button>
@@ -442,7 +452,7 @@ export default function DiabeticHub() {
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-white/3 pointer-events-none" />
             <div className="flex items-center gap-4 mb-6 relative z-10">
               <div>
-                <h2 className="text-lg font-bold text-white">
+                <h2 data-walkthrough-target="diabetic-hub-trend" data-walkthrough-target="diabetic-hub-guardrails" className="text-lg font-bold text-white">
                   {t("diabeticHub.guardrailsTitle")}
                 </h2>
                 <p className="text-white/80 text-md">
@@ -495,10 +505,10 @@ export default function DiabeticHub() {
                   max="15"
                   value={a1cValue}
                   onChange={(e) => setA1cValue(e.target.value)}
-                  placeholder="e.g. 6.5"
+                  placeholder={t("diabeticHub.a1cExample")}
                   className="w-full px-3 py-2 rounded-xl bg-white/20 border border-white/40 text-white placeholder-white/40 focus:outline-none focus:border-teal-400/60"
                 />
-                <p className="text-[11px] text-white/35 mt-1">
+                <p className="text-sm text-white mt-1">
                   {t("diabeticHub.a1cHint")}
                 </p>
               </div>
@@ -534,22 +544,21 @@ export default function DiabeticHub() {
                 {t("diabeticHub.applyClinicalPreset")}
               </label>
               <Select value={selectedPreset} onValueChange={handleApplyPreset}>
-                <SelectTrigger className="w-full bg-white/20 border-white/40 text-white [&>span]:text-white">
+                <SelectTrigger data-walkthrough-target="diabetic-hub-preset" className="w-full bg-white/20 border-white/40 text-white [&>span]:text-white">
                   <SelectValue placeholder={t("diabeticHub.presetPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
                   {DIABETIC_PRESETS.map((preset) => (
                     <SelectItem key={preset.id} value={preset.id}>
-                      {preset.name}
+                      {t(preset.nameKey)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              {selectedPreset && (
+              {selectedPresetDetails && (
                 <p className="text-white/70 text-xs mt-2">
                   {
-                    DIABETIC_PRESETS.find((p) => p.id === selectedPreset)
-                      ?.description
+                    t(selectedPresetDetails.descriptionKey)
                   }
                 </p>
               )}
@@ -640,6 +649,7 @@ export default function DiabeticHub() {
             </div>
 
             <button
+              data-walkthrough-target="diabetic-hub-save"
               onClick={handleSaveGuardrails}
               disabled={saveMutation.isPending}
               className="w-full px-6 py-3 rounded-xl bg-lime-900 backdrop-blur-sm hover:bg-lime-500 text-white font-medium transition-all shadow-xl relative overflow-hidden disabled:opacity-50"
@@ -651,6 +661,7 @@ export default function DiabeticHub() {
             </button>
 
             <button
+              data-walkthrough-target="diabetic-hub-glycemic"
               onClick={() => setShowGlycemicModal(true)}
               className="w-full mt-3 px-6 py-3 rounded-xl bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white font-medium transition-all border border-white/20 relative overflow-hidden"
             >
@@ -711,6 +722,7 @@ export default function DiabeticHub() {
                 </div>
 
                 <button
+                  data-walkthrough-target="diabetic-hub-log"
                   onClick={handleLogGlucose}
                   disabled={logMutation.isPending}
                   className="w-full px-6 py-4 rounded-xl bg-lime-900 backdrop-blur-sm hover:bg-lime-500 text-md text-white font-semi-bold transition-all shadow-xl relative overflow-hidden disabled:opacity-50"
@@ -943,8 +955,7 @@ export default function DiabeticHub() {
             <div className="flex items-start gap-3">
               <div className="mt-0.5 w-2 h-2 rounded-full bg-lime-400 shrink-0 mt-1.5" />
               <p className="text-white/70 text-sm leading-relaxed">
-                Meals generated by the Diabetic Builder remember the glucose context that was used to create them.
-                Save meals you enjoy and My Perfect Meals will help you quickly find options that match similar glucose situations in the future.
+                {t("diabeticHub.mealMemoryInfo")}
               </p>
             </div>
           </section>
@@ -957,7 +968,7 @@ export default function DiabeticHub() {
                 {t("AI Diabetic Meal Generator")}
               </h2>
               <p className="text-white/80 text-md">
-                Low-GI meals based on your guardrails
+                {t("diabeticHub.lowGiMealsSubtitle")}
               </p>
             </div>
 
@@ -967,7 +978,7 @@ export default function DiabeticHub() {
             >
               <div className="text-left">
                 <p className="font-bold text-sm">{t("Launch Diabetic Builder")}</p>
-                <p className="text-white/80 text-xs mt-0.5">Low-GI meals built for your glucose guardrails</p>
+                <p className="text-white/80 text-xs mt-0.5">{t("diabeticHub.lowGiBuilderSubtitle")}</p>
               </div>
               <ChevronRight className="w-5 h-5 text-lime-400 flex-shrink-0" />
             </button>

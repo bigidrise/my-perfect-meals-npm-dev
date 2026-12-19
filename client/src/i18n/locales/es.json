@@ -1826,7 +1826,7 @@
     "coachingLine": "Diseñado para tu fase de medicación metabólica — porción pequeña, proteína primero, fácil de digerir.",
     "aiMealCreated": "¡Comida IA Creada!",
     "aiMealCreatedDesc": "{{name}} guardado en tu {{slot}}",
-    "allMealsLoggedTitle": "All Meals Logged!",
+    "allMealsLoggedTitle": "¡Todas las comidas registradas!",
     "allMealsLoggedDesc": "Se registraron {{count}} comida(s) exitosamente en tus macros.",
     "errorLogMeals": "Error al registrar comidas. Inténtalo de nuevo.",
     "syncPendingDesc": "Los cambios se sincronizarán automáticamente.",
@@ -3155,6 +3155,26 @@
     "protocol_bullet_race_prep_1": "Optimización de combustible de resistencia"
   },
   "glp1Hub": {
+    "statusBoth": "Rendimiento + apoyo GLP-1",
+    "statusGlp1": "Apoyo GLP-1 activo",
+    "statusPerformance": "Rendimiento activo",
+    "activation_selectedMealBuilder": "Creador de comidas seleccionado",
+    "activation_medicalConditions": "Condiciones médicas",
+    "activation_specialtyConditions": "Condiciones especializadas",
+    "activation_personalNutritionSupport": "Apoyo nutricional personal",
+    "activation_memberReportedMedication": "Medicación declarada por el usuario",
+    "activation_verifiedProvider": "Profesional verificado",
+    "activation_verifiedMedication": "Medicación verificada",
+    "activationDetails": "Activación: {{sources}}",
+    "saveErrorTitle": "No se pudo guardar la configuración de GLP-1",
+    "saveErrorDescription": "El servidor no confirmó tu configuración. Inténtalo de nuevo.",
+    "exampleValue": "p. ej., {{value}}",
+    "presetIntroName": "Inicio / Aumento gradual de dosis",
+    "presetIntroDescription": "Comidas más pequeñas y menos grasa durante la etapa inicial de dosificación.",
+    "presetMaintenanceName": "Mantenimiento",
+    "presetMaintenanceDescription": "Dosis estable, macronutrientes equilibrados e hidratación constante.",
+    "presetStrengthName": "Realimentación / Enfoque en fuerza",
+    "presetStrengthDescription": "Mayor aporte de proteína para preservar la masa magra.",
     "autoSettings": "Tus creadores de comidas utilizan automáticamente esta configuración.",
     "careBody": "My Perfect Meals está diseñado para trabajar junto a tu médico, dietista o proveedor de atención médica, nunca para reemplazarlos. Utiliza la información y las herramientas aquí para mantener la consistencia entre visitas, comprender tu cuerpo y tomar decisiones pequeñas y seguras que honren la guía profesional recibida. Cada rastreador, cada comida y cada sugerencia en esta aplicación tiene el fin de apoyar tu plan de cuidado, no reemplazarlo.",
     "careTitle": "Cómo apoya esta aplicación tu cuidado",
@@ -3204,6 +3224,72 @@
     "trainingTitle": "Programa de nutrición para entrenamiento"
   },
   "diabeticHub": {
+    "glucoseBannerLow": "Tu glucosa en sangre está baja ({{bgl}} mg/dL). Esta comida incluirá carbohidratos adecuados para ayudar a estabilizar tus niveles.",
+    "glucoseBannerLowNormal": "Tu glucosa en sangre está en el límite inferior del rango normal ({{bgl}} mg/dL). Esta comida incluirá carbohidratos equilibrados para favorecer niveles estables.",
+    "glucoseBannerInRange": "Tu glucosa en sangre se encuentra en el rango óptimo ({{bgl}} mg/dL). Esta comida está diseñada para favorecer el control de tus niveles.",
+    "glucoseBannerElevated": "Tu glucosa en sangre está elevada ({{bgl}} mg/dL). Esta comida tendrá menos carbohidratos para ayudar a reducir tus niveles.",
+    "glucoseBannerHigh": "Tu glucosa en sangre está alta ({{bgl}} mg/dL). Esta comida tendrá muy pocos carbohidratos, con énfasis en proteínas y fibra.",
+    "glucoseBannerStale": "Han pasado más de 4 horas desde tu última lectura de glucosa. Considera registrar una nueva lectura para mejorar la orientación sobre tus comidas.",
+    "glucoseBannerNone": "No hay una lectura reciente de glucosa. Registra tu glucosa en el centro de diabetes para recibir orientación personalizada sobre tus comidas.",
+    "glucoseTitleLow": "Glucosa baja detectada",
+    "glucoseTitleHigh": "Glucosa elevada",
+    "glucoseTitleInRange": "Glucosa dentro del rango",
+    "glucoseTitleStale": "Lectura de glucosa desactualizada",
+    "glucoseTitleDefault": "Protección de glucosa",
+    "glucoseDismiss": "Cerrar aviso de glucosa",
+    "historyHypoglycemia": "Protocolo de apoyo para hipoglucemia",
+    "historyBalance": "Protocolo de equilibrio de glucosa",
+    "historyElevated": "Apoyo para glucosa elevada",
+    "historyHigh": "Protocolo de manejo de glucosa alta",
+    "historyUnavailable": "Protocolo de diabetes — Glucosa actual no disponible",
+    "historyBelow70": "Por debajo de 70 mg/dL",
+    "historyAbove120": "Por encima de 120 mg/dL",
+    "historyAbove140": "Por encima de 140 mg/dL",
+    "historyAbove200": "Por encima de 200 mg/dL",
+    "historyNoReading": "No se utilizó una lectura actual",
+    "historyNoCurrentGlucose": "No se utilizó una lectura actual de glucosa",
+    "historyNoGlucoseAvailable": "No había una lectura de glucosa disponible",
+    "companionTitle": "Apoyo para medicación metabólica",
+    "companionActive": "Activo junto con tu protocolo de diabetes",
+    "companionFullHub": "Centro completo",
+    "companionClose": "Cerrar",
+    "companionGuardrails": "Parámetros de seguridad para medicación metabólica",
+    "companionSlowDigest": "Solo alimentos de digestión lenta",
+    "companionNoCarbonation": "Sin bebidas carbonatadas",
+    "companionLimitAlcohol": "Limitar el alcohol",
+    "companionEditGuardrails": "Editar parámetros en el centro de medicación metabólica",
+    "companionShotTracker": "Registro de inyecciones",
+    "companionLoading": "Cargando tu perfil...",
+    "companionHide": "Ocultar",
+    "companionViewLimits": "Ver límites activos",
+    "companionStackNotice": "Tus comidas se generan con ambos protocolos activos. Se aplican simultáneamente los límites de carbohidratos para diabetes y los parámetros de porciones y proteínas para medicación metabólica. En cada restricción se aplica el límite más estricto.",
+    "companionMaxMealVolume": "Volumen máximo por comida",
+    "companionProteinMin": "Proteína mínima",
+    "companionFatMax": "Grasa máxima",
+    "companionFiberMin": "Fibra mínima",
+    "companionHydrationGoal": "Objetivo de hidratación",
+    "companionMealsPerDay": "Comidas por día",
+    "companionGramsPerMeal": "{{value}} g / comida",
+    "companionGramsPerDay": "{{value}} g / día",
+    "glycemicExplanation": "Tu cuerpo necesita diferentes tipos de carbohidratos según tu nivel de glucosa en sangre. My Perfect Meals utiliza tu lectura de glucosa y los alimentos que seleccionas para adaptar tus comidas.",
+    "glycemicLowExplanation": "Cuando tu glucosa está baja, el sistema permite carbohidratos de acción más rápida, como frutas y carbohidratos simples, para ayudar a elevar tus niveles rápidamente.",
+    "glycemicMidExplanation": "Cuando tu glucosa está dentro del rango, las comidas se mantienen equilibradas con carbohidratos de bajo índice glucémico para favorecer la estabilidad.",
+    "glycemicHighExplanation": "Cuando tu glucosa está elevada, las comidas se orientan hacia carbohidratos de menor impacto, más proteínas y opciones más ligeras.",
+    "glycemicLowSubtitle": "Cuando tu glucosa está baja: opciones que te ayudan a recuperarte",
+    "glycemicMidSubtitle": "Cuando tu glucosa está estable: carbohidratos equilibrados para mantener la energía",
+    "glycemicHighSubtitle": "Cuando tu glucosa está elevada: opciones de bajo índice glucémico para ayudar a reducirla",
+    "a1cExample": "p. ej., 6.5",
+    "mealMemoryInfo": "Las comidas generadas por el Creador para Diabetes recuerdan el contexto de glucosa utilizado para crearlas. Guarda las comidas que disfrutas y My Perfect Meals te ayudará a encontrar opciones adecuadas para situaciones de glucosa similares en el futuro.",
+    "lowGiMealsSubtitle": "Comidas de bajo índice glucémico según tus parámetros de seguridad",
+    "lowGiBuilderSubtitle": "Comidas de bajo índice glucémico adaptadas a tus parámetros de glucosa",
+    "presetStandardName": "🩺 Diabetes estándar",
+    "presetStandardDescription": "Objetivos recomendados por la ADA para el manejo de la diabetes tipo 2",
+    "presetStrictName": "🎯 Control estricto",
+    "presetStrictDescription": "Objetivos más estrictos para el manejo intensivo o la reversión de la prediabetes",
+    "presetCardiacName": "❤️ Diabetes y salud cardíaca",
+    "presetCardiacDescription": "Manejo combinado de la salud cardíaca y la diabetes (menos sodio, más fibra)",
+    "presetLiberalName": "🌟 Flexible / Adultos mayores",
+    "presetLiberalDescription": "Objetivos más flexibles para adultos mayores o pacientes propensos a la hipoglucemia",
     "a1cHint": "Si conoces tu A1C, puedes ingresarlo aquí. Esto ayuda a personalizar tu plan.",
     "a1cLabel": "A1C (opcional)",
     "appliedPreset": "Se aplicó {{name}}",
@@ -6377,6 +6463,90 @@
     "selectionFailed": "No se pudo abrir esta ubicación de la organización. Revisa tu acceso al espacio de trabajo antes de intentarlo de nuevo."
   },
   "walkthrough": {
+    "diabeticHub": {
+      "diabetic-hub-launch": {
+        "title": "Abrir el Creador para Diabetes",
+        "description": "Abre tu planificador de comidas con tu perfil nutricional y los parámetros de seguridad aplicables."
+      },
+      "diabetic-hub-menu": {
+        "title": "Mi Menú Perfecto",
+        "description": "Explora ideas de comidas personalizadas antes de agregarlas a tu planificador."
+      },
+      "diabetic-hub-training": {
+        "title": "Calendario de nutrición para entrenamiento",
+        "description": "Consulta los objetivos nutricionales adaptados a tu entrenamiento cuando esta función esté disponible."
+      },
+      "diabetic-hub-companion": {
+        "title": "Apoyo para medicación metabólica",
+        "description": "Consulta los parámetros nutricionales adicionales de tus protocolos activos."
+      },
+      "diabetic-hub-symptoms": {
+        "title": "Registro diario de síntomas",
+        "description": "Abre el panel de síntomas para registrar cómo te encuentras."
+      },
+      "diabetic-hub-guardrails": {
+        "title": "Parámetros del médico o entrenador",
+        "description": "Consulta tu perfil de diabetes y tu configuración nutricional. Respeta los objetivos indicados por tu equipo de salud."
+      },
+      "diabetic-hub-preset": {
+        "title": "Configuraciones clínicas predeterminadas",
+        "description": "Consulta las configuraciones disponibles antes de aplicar o personalizar los parámetros autorizados."
+      },
+      "diabetic-hub-save": {
+        "title": "Guardar parámetros",
+        "description": "Guarda tus parámetros nutricionales autorizados para que los utilicen los creadores de comidas correspondientes."
+      },
+      "diabetic-hub-glycemic": {
+        "title": "Preferencias glucémicas",
+        "description": "Consulta tus alimentos preferidos con carbohidratos para los distintos rangos de glucosa."
+      },
+      "diabetic-hub-log": {
+        "title": "Registro de glucosa",
+        "description": "Introduce tu lectura de glucosa medida y su contexto. Después, regístrala."
+      },
+      "diabetic-hub-trend": {
+        "title": "Tendencias de glucosa",
+        "description": "Consulta tu historial de glucosa registrado y el resumen mostrado."
+      }
+    },
+    "glp1Hub": {
+      "glp1-hub-symptoms": {
+        "title": "Registro diario de síntomas",
+        "description": "Registra tus síntomas y consulta la orientación que muestra el panel."
+      },
+      "glp1-hub-launch": {
+        "title": "Abrir el creador de comidas",
+        "description": "Abre tu planificador con los parámetros de nutrición metabólica aplicables."
+      },
+      "glp1-hub-menu": {
+        "title": "Mi Menú Perfecto",
+        "description": "Explora ideas de comidas personalizadas para tu perfil de nutrición metabólica."
+      },
+      "glp1-hub-training": {
+        "title": "Calendario de nutrición para entrenamiento",
+        "description": "Consulta los objetivos nutricionales relacionados con tu entrenamiento cuando esta función esté disponible."
+      },
+      "glp1-hub-medical-note": {
+        "title": "Nota médica importante",
+        "description": "Abre y lee la información médica importante de esta función."
+      },
+      "glp1-hub-shot-tracker": {
+        "title": "Registro de inyecciones",
+        "description": "Abre el registro de inyecciones para consultar o registrar tu historial de medicación."
+      },
+      "glp1-hub-guardrails": {
+        "title": "Parámetros del médico o entrenador",
+        "description": "Consulta los parámetros nutricionales que se aplican a tu planificación de comidas."
+      },
+      "glp1-hub-preset": {
+        "title": "Configuraciones clínicas predeterminadas",
+        "description": "Consulta las configuraciones disponibles y tus parámetros autorizados."
+      },
+      "glp1-hub-save": {
+        "title": "Guardar parámetros",
+        "description": "Guarda tus parámetros nutricionales autorizados para utilizarlos en los creadores de comidas correspondientes."
+      }
+    },
     "builderBoard": {
       "builder-week-navigation": {
         "title": "Calendario semanal",

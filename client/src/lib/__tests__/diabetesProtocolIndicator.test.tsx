@@ -1,20 +1,15 @@
 /** @jest-environment jsdom */
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import i18n from "@/i18n";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import DiabetesProtocolIndicator from "@/components/DiabetesProtocolIndicator";
 import SavedMealRow from "@/components/SavedMealRow";
 import { getPersistedDiabeticMemory, type DiabeticGenerationSnapshot } from "../diabeticMemory";
 import { toMealCardMeal, fromMealCardMeal } from "../pickerMealCardAdapter";
 import { savedMealToMeal } from "@/utils/savedMealToMeal";
 
-jest.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string) => ({
-      diabetesProtocol: "Diabetes Protocol",
-      generatedForBGL: "Generated for BGL:",
-      relevantRange: "Relevant range:",
-    }[key] ?? key),
-  }),
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: null }),
 }));
 jest.mock("@/hooks/useTranslatedMeal", () => ({
   useTranslatedMeal: () => ({ translation: null, isTranslating: false }),
@@ -48,6 +43,47 @@ function snapshot(bgl: number | null = 100, state: "IN_RANGE" | "NONE" | "STALE"
 }
 
 describe("one meal-owned Diabetes Protocol display contract", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage("en");
+  });
+
+  it("localizes historical glucose evidence in Spanish without changing persisted data", async () => {
+    await i18n.changeLanguage("es");
+
+    const original = Object.freeze({
+      ...snapshot(100),
+      recommendedBglRange: "Above 120 mg/dL",
+    });
+
+    render(<DiabetesProtocolIndicator memory={original} />);
+
+    expect(screen.getByText("Protocolo de equilibrio de glucosa")).toBeTruthy();
+    expect(screen.getByText("100 mg/dL")).toBeTruthy();
+    expect(screen.getByText(/Por encima de 120 mg\/dL/)).toBeTruthy();
+
+    expect(original.protocolTypeLabel).toBe("Glucose Balance Protocol");
+    expect(original.recommendedBglRange).toBe("Above 120 mg/dL");
+    expect(original.generatedBglMgdl).toBe(100);
+  });
+
+  it.each([
+    ["NONE", "No había una lectura de glucosa disponible"],
+    ["STALE", "No se utilizó una lectura actual de glucosa"],
+  ] as const)("localizes missing glucose evidence (%s) in Spanish", async (state, expected) => {
+    await i18n.changeLanguage("es");
+
+    const original = snapshot(null, state);
+    render(<DiabetesProtocolIndicator memory={original} />);
+
+    expect(screen.getByText(expected)).toBeTruthy();
+    expect(original.generatedBglMgdl).toBeNull();
+  });
+
   it("keeps consecutive breakfast/lunch at 100 while later dinner/snack use 115 independently", () => {
     const breakfast = snapshot(100);
     const lunch = snapshot(100);

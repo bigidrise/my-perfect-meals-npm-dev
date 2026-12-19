@@ -3006,6 +3006,26 @@
     "shoppingListNext": "Next: Check out the Shopping List to learn how to use it effectively!"
   },
   "glp1Hub": {
+    "statusBoth": "Performance + GLP-1 Support",
+    "statusGlp1": "GLP-1 Support Active",
+    "statusPerformance": "Performance Active",
+    "activation_selectedMealBuilder": "Selected meal builder",
+    "activation_medicalConditions": "Medical conditions",
+    "activation_specialtyConditions": "Specialty conditions",
+    "activation_personalNutritionSupport": "Personal nutrition support",
+    "activation_memberReportedMedication": "Member-reported medication",
+    "activation_verifiedProvider": "Verified provider",
+    "activation_verifiedMedication": "Verified medication",
+    "activationDetails": "Activation: {{sources}}",
+    "saveErrorTitle": "Could not save GLP-1 settings",
+    "saveErrorDescription": "Your settings were not confirmed by the server. Please try again.",
+    "exampleValue": "e.g., {{value}}",
+    "presetIntroName": "Intro / Up-Titration",
+    "presetIntroDescription": "Smallest meals, lowest fat — early dose stage.",
+    "presetMaintenanceName": "Maintenance",
+    "presetMaintenanceDescription": "Stable dose, balanced macros, steady hydration.",
+    "presetStrengthName": "Refeed / Strength Focus",
+    "presetStrengthDescription": "Higher protein for lean-mass preservation.",
     "pageTitle": "Metabolic Medication Hub",
     "tourTitle": "How to Use Metabolic Medication Hub",
     "tour1Title": "Choose Your Preset",
@@ -3055,6 +3075,72 @@
     "ctaDesc": "Small portions • Calorie-dense • Mixed cuisines."
   },
   "diabeticHub": {
+    "glucoseBannerLow": "Your blood sugar is low ({{bgl}} mg/dL). This meal will include adequate carbs to help stabilize your levels.",
+    "glucoseBannerLowNormal": "Your blood sugar is in the lower-normal range ({{bgl}} mg/dL). This meal will include balanced carbs to maintain stable levels.",
+    "glucoseBannerInRange": "Your blood sugar is in optimal range ({{bgl}} mg/dL). This meal is designed to maintain your good control.",
+    "glucoseBannerElevated": "Your blood sugar is elevated ({{bgl}} mg/dL). This meal will be lower in carbs to help bring levels down.",
+    "glucoseBannerHigh": "Your blood sugar is high ({{bgl}} mg/dL). This meal will be very low in carbs with emphasis on protein and fiber.",
+    "glucoseBannerStale": "Your last glucose reading is over 4 hours old. Consider logging a fresh reading for better meal guidance.",
+    "glucoseBannerNone": "No recent glucose reading. Log your blood sugar in the Diabetic Hub for personalized meal guidance.",
+    "glucoseTitleLow": "Low Blood Sugar Detected",
+    "glucoseTitleHigh": "Elevated Blood Sugar",
+    "glucoseTitleInRange": "Blood Sugar In Range",
+    "glucoseTitleStale": "Glucose Reading Stale",
+    "glucoseTitleDefault": "Glucose Guard",
+    "glucoseDismiss": "Dismiss glucose notice",
+    "historyHypoglycemia": "Hypoglycemia Support Protocol",
+    "historyBalance": "Glucose Balance Protocol",
+    "historyElevated": "Elevated Glucose Support",
+    "historyHigh": "High BGL Management Protocol",
+    "historyUnavailable": "Diabetic Protocol — Current Glucose Unavailable",
+    "historyBelow70": "Below 70 mg/dL",
+    "historyAbove120": "Above 120 mg/dL",
+    "historyAbove140": "Above 140 mg/dL",
+    "historyAbove200": "Above 200 mg/dL",
+    "historyNoReading": "No current reading used",
+    "historyNoCurrentGlucose": "No current glucose reading was used",
+    "historyNoGlucoseAvailable": "No glucose reading was available",
+    "companionTitle": "Metabolic Med Companion",
+    "companionActive": "Active alongside your diabetic protocol",
+    "companionFullHub": "Full Hub",
+    "companionClose": "Close",
+    "companionGuardrails": "Metabolic Medication Guardrails",
+    "companionSlowDigest": "Slow-digest only",
+    "companionNoCarbonation": "No carbonation",
+    "companionLimitAlcohol": "Limit alcohol",
+    "companionEditGuardrails": "Edit Guardrails in Metabolic Medication Hub",
+    "companionShotTracker": "Shot Tracker",
+    "companionLoading": "Loading your profile...",
+    "companionHide": "Hide",
+    "companionViewLimits": "View active limits",
+    "companionStackNotice": "Your meals are being generated with both protocols active — diabetic carb limits and metabolic medication portion / protein guardrails apply simultaneously. The stricter limit wins on each constraint.",
+    "companionMaxMealVolume": "Max Meal Volume",
+    "companionProteinMin": "Protein Min",
+    "companionFatMax": "Fat Max",
+    "companionFiberMin": "Fiber Min",
+    "companionHydrationGoal": "Hydration Goal",
+    "companionMealsPerDay": "Meals / Day",
+    "companionGramsPerMeal": "{{value}}g / meal",
+    "companionGramsPerDay": "{{value}}g / day",
+    "glycemicExplanation": "Your body needs different types of carbs depending on your blood sugar level. My Perfect Meals uses your glucose reading and your selected foods to adjust how meals are built for you.",
+    "glycemicLowExplanation": "When your glucose is low, the system allows faster-acting carbs — like fruit and simple carbs — to help bring your levels back up quickly.",
+    "glycemicMidExplanation": "When your glucose is in range, meals stay balanced with steady, low-glycemic carbs to keep you there.",
+    "glycemicHighExplanation": "When your glucose is elevated, meals shift toward lower-impact carbs, more protein, and lighter options.",
+    "glycemicLowSubtitle": "When your blood sugar is low — what helps you recover",
+    "glycemicMidSubtitle": "When your blood sugar is stable — balanced carbs for steady energy",
+    "glycemicHighSubtitle": "When your blood sugar is elevated — low-glycemic options to bring it down",
+    "a1cExample": "e.g. 6.5",
+    "mealMemoryInfo": "Meals generated by the Diabetic Builder remember the glucose context that was used to create them. Save meals you enjoy and My Perfect Meals will help you quickly find options that match similar glucose situations in the future.",
+    "lowGiMealsSubtitle": "Low-GI meals based on your guardrails",
+    "lowGiBuilderSubtitle": "Low-GI meals built for your glucose guardrails",
+    "presetStandardName": "🩺 Standard Diabetic",
+    "presetStandardDescription": "ADA-recommended targets for Type 2 diabetes management",
+    "presetStrictName": "🎯 Strict Control",
+    "presetStrictDescription": "Tighter targets for intensive management or pre-diabetes reversal",
+    "presetCardiacName": "❤️ Cardiac-Diabetic",
+    "presetCardiacDescription": "Combined heart health + diabetes management (lower sodium, higher fiber)",
+    "presetLiberalName": "🌟 Liberal/Elderly",
+    "presetLiberalDescription": "More flexible targets for older adults or hypo-prone patients",
     "pageTitle": "Diabetic Hub",
     "tourTitle": "How to Use Diabetic Hub",
     "tour1Title": "Set Your Guardrails",
@@ -6101,6 +6187,90 @@
     "selectionFailed": "Could not open this Organization Location. Review your workspace access before trying again."
   },
   "walkthrough": {
+    "diabeticHub": {
+      "diabetic-hub-launch": {
+        "title": "Launch Diabetic Builder",
+        "description": "Open your meal-building board using your applicable nutrition profile and guardrails."
+      },
+      "diabetic-hub-menu": {
+        "title": "My Perfect Menu",
+        "description": "Explore personalized meal ideas before adding them to your meal board."
+      },
+      "diabetic-hub-training": {
+        "title": "Training Nutrition Schedule",
+        "description": "View nutrition targets adapted to your training schedule when this feature is available to you."
+      },
+      "diabetic-hub-companion": {
+        "title": "Metabolic Medication Companion",
+        "description": "Review the additional nutrition parameters shown for your active support protocols."
+      },
+      "diabetic-hub-symptoms": {
+        "title": "Daily Symptom Check-In",
+        "description": "Open the symptom panel to record your current experience."
+      },
+      "diabetic-hub-guardrails": {
+        "title": "Doctor / Coach Guardrails",
+        "description": "Review your diabetes profile and nutrition settings. Follow your healthcare team's prescribed targets."
+      },
+      "diabetic-hub-preset": {
+        "title": "Clinical Presets",
+        "description": "Review the available preset configurations before applying or customizing authorized settings."
+      },
+      "diabetic-hub-save": {
+        "title": "Save Guardrails",
+        "description": "Save your authorized nutrition settings so applicable meal builders can use them."
+      },
+      "diabetic-hub-glycemic": {
+        "title": "Glycemic Preferences",
+        "description": "Review your preferred carbohydrate choices for the different glucose ranges."
+      },
+      "diabetic-hub-log": {
+        "title": "Blood Sugar Tracker",
+        "description": "Enter your measured glucose reading and its context, then log it."
+      },
+      "diabetic-hub-trend": {
+        "title": "Glucose Trends",
+        "description": "Review your recorded glucose history and the displayed summary."
+      }
+    },
+    "glp1Hub": {
+      "glp1-hub-symptoms": {
+        "title": "Daily Symptom Check-In",
+        "description": "Record your symptoms and review the guidance provided by the symptom panel."
+      },
+      "glp1-hub-launch": {
+        "title": "Launch Meal Builder",
+        "description": "Open your meal board with your applicable metabolic nutrition settings."
+      },
+      "glp1-hub-menu": {
+        "title": "My Perfect Menu",
+        "description": "Explore personalized meal ideas for your metabolic nutrition profile."
+      },
+      "glp1-hub-training": {
+        "title": "Training Nutrition Schedule",
+        "description": "Review training-related nutrition targets when this feature is available to you."
+      },
+      "glp1-hub-medical-note": {
+        "title": "Important Medical Note",
+        "description": "Open and read the important medical information for this feature."
+      },
+      "glp1-hub-shot-tracker": {
+        "title": "Shot Tracker",
+        "description": "Open the injection tracker to review or record your medication history."
+      },
+      "glp1-hub-guardrails": {
+        "title": "Doctor / Coach Guardrails",
+        "description": "Review the nutrition settings that apply to your meal-building experience."
+      },
+      "glp1-hub-preset": {
+        "title": "Clinical Presets",
+        "description": "Review available preset configurations and your authorized settings."
+      },
+      "glp1-hub-save": {
+        "title": "Save Guardrails",
+        "description": "Save your authorized nutrition settings for use in applicable meal builders."
+      }
+    },
     "builderBoard": {
       "builder-week-navigation": {
         "title": "Weekly Calendar",

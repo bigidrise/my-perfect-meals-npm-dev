@@ -15,11 +15,17 @@ import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Dumbbell, CalendarDays, Utensils } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePageTitle } from "@/contexts/PageTitleContext";
+import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { apiRequest } from "@/lib/apiRequest";
 import { isClinicalOrAbove } from "@/lib/subscriptionCheck";
 
 export default function GeneralNutritionBuilderEntry() {
   const { t } = useTranslation("pro");
+  const { t: tRoute } = useConsumerCopy("routeTitles");
+  const headerTitle = tRoute("generalNutritionBuilder");
+  usePageTitle(headerTitle);
   const [, setLocation] = useLocation();
   const { user, refreshUser } = useAuth();
   const canAccessTrainingNutrition = isClinicalOrAbove(user);
@@ -68,6 +74,18 @@ export default function GeneralNutritionBuilderEntry() {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
     >
+      <MobileHeaderGuard>
+        <div
+          className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-lg border-b border-white/10"
+          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+        >
+          <div className="px-4 py-3 flex items-center gap-3">
+            <Utensils className="h-5 w-5 text-orange-400 flex-shrink-0" />
+            <span className="text-lg font-bold text-white truncate">{headerTitle}</span>
+          </div>
+        </div>
+      </MobileHeaderGuard>
+
       <div
         className="max-w-lg mx-auto px-5 pb-12"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 5rem)" }}

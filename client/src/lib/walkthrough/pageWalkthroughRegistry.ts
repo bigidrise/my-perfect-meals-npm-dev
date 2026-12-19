@@ -97,6 +97,30 @@ function builderBoardWalkthrough(id: string): PageWalkthrough {
 }
 
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
+  "/diabetic-hub": makeWalkthrough("diabetic-hub", "diabeticHub", [
+    "diabetic-hub-launch",
+    "diabetic-hub-menu",
+    "diabetic-hub-training",
+    "diabetic-hub-companion",
+    "diabetic-hub-symptoms",
+    "diabetic-hub-guardrails",
+    "diabetic-hub-preset",
+    "diabetic-hub-save",
+    "diabetic-hub-glycemic",
+    "diabetic-hub-log",
+    "diabetic-hub-trend",
+  ]),
+  "/glp1-hub": makeWalkthrough("glp1-hub", "glp1Hub", [
+    "glp1-hub-symptoms",
+    "glp1-hub-launch",
+    "glp1-hub-menu",
+    "glp1-hub-training",
+    "glp1-hub-medical-note",
+    "glp1-hub-shot-tracker",
+    "glp1-hub-guardrails",
+    "glp1-hub-preset",
+    "glp1-hub-save",
+  ]),
   "/diabetic-menu-builder": builderBoardWalkthrough("diabetic-board"),
   "/glp1-meal-builder": builderBoardWalkthrough("metabolic-board"),
   "/anti-inflammatory-menu-builder": builderBoardWalkthrough("anti-inflammatory-board"),
