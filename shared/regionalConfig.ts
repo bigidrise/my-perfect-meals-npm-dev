@@ -62,3 +62,16 @@ export function getRegionalProductMarket(country: unknown) {
   const code = resolveProductMarketCountry(country);
   return code ? REGIONAL_PRODUCT_MARKETS[code] : undefined;
 }
+
+/**
+ * Presentation locale only. Language remains independent of country.
+ */
+export function resolveRegionalLocale(
+  language: string,
+  country: unknown,
+): string {
+  const base = language.toLowerCase().split("-")[0];
+  if (base === "es") return "es";
+  const region = getRegionalConfig(country);
+  return region ? `en-${region.isoCode}` : "en";
+}

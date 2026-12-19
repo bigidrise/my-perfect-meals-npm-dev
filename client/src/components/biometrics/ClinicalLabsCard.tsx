@@ -748,7 +748,7 @@ export default function ClinicalLabsCard({ userId }: ClinicalLabsCardProps) {
             {t("clinicalLabs.title")}
           </CardTitle>
           {lastSaved && (
-            <span className="text-[10px] text-white/30">{t("clinicalLabs.last", { date: lastSaved })}</span>
+            <span className="text-sm text-white">{t("clinicalLabs.last", { date: lastSaved })}</span>
           )}
         </CardHeader>
         <CardContent className="space-y-2">
@@ -760,13 +760,13 @@ export default function ClinicalLabsCard({ userId }: ClinicalLabsCardProps) {
             <>
               {/* Lab Date — always visible */}
               <div className="flex items-center gap-2 pb-2 mb-1 border-b border-white/10">
-                <span className="text-xs text-white/50 w-36 shrink-0">{t("clinicalLabs.labDate")}</span>
+                <span className="text-sm font-medium text-white w-36 shrink-0">{t("clinicalLabs.labDate")}</span>
                 <Input
                   type="date"
                   value={form.lab_date}
                   max={todayIso()}
                   onChange={(e) => handleChange("lab_date", e.target.value)}
-                  className="bg-black/40 border-white/20 text-white text-sm h-8 focus:bg-black/40 focus:text-white caret-white flex-1"
+                  className="bg-black/40 border-white/20 text-white text-base h-9 focus:bg-black/40 focus:text-white caret-white flex-1"
                 />
               </div>
 
@@ -905,13 +905,13 @@ export default function ClinicalLabsCard({ userId }: ClinicalLabsCardProps) {
 
               {/* Notes — always visible */}
               <div className="flex items-start gap-2 pt-2">
-                <span className="text-xs text-white/50 w-36 shrink-0 pt-2">{t("clinicalLabs.notes")}</span>
+                <span className="text-sm font-medium text-white w-36 shrink-0 pt-2">{t("clinicalLabs.notes")}</span>
                 <textarea
                   value={form.notes}
                   onChange={(e) => handleChange("notes", e.target.value)}
                   placeholder={t("clinicalLabs.notesPlaceholder")}
                   rows={2}
-                  className="flex-1 bg-black/40 border border-white/20 rounded-md px-3 py-2 text-sm text-white placeholder:text-white/25 resize-none focus:outline-none focus:border-white/40"
+                  className="flex-1 bg-black/40 border border-white/20 rounded-md px-3 py-2 text-base text-white placeholder:text-white/75 resize-none focus:outline-none focus:border-white/40"
                 />
               </div>
 

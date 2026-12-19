@@ -31,7 +31,7 @@ describe("International weight pathway contracts", () => {
 
   test("guided weight synchronization uses authenticated local-date submission", () => {
     expect(calculator).toMatch(
-      /const today = new Date\(\)\.toLocaleDateString\("en-CA"\);\s*const res = await fetch\(apiUrl\("\/api\/biometrics\/weight"\), \{\s*method: "POST",\s*credentials: "include",/
+      /const today = getTodayISOSafe\(nutritionTimezone\);\s*const res = await fetch\(apiUrl\("\/api\/biometrics\/weight"\), \{\s*method: "POST",\s*credentials: "include",/
     );
   });
 

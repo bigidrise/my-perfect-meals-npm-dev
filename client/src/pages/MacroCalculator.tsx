@@ -1,3 +1,5 @@
+import { resolveNutritionTimezone } from "@/components/BuilderCalendarBoundary";
+import { getTodayISOSafe } from "@/utils/midnight";
 import { MeasurementInput } from "@/components/macro-targeting/MeasurementInput";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // client/src/pages/MacroCounter.tsx
@@ -701,6 +703,7 @@ function AccountMacroCounter() {
   const { toast } = useToast();
   const { t } = useTranslation("macroCalc");
   const { user, refreshUser } = useAuth();
+  const nutritionTimezone = resolveNutritionTimezone(user?.timezone);
   const accountMeasurementSystem = useMeasurementSystem();
   const { activeProfileId: guidedHouseholdProfileId } = useHousehold();
   const [isSaving, setIsSaving] = useState(false);
@@ -1388,9 +1391,8 @@ function AccountMacroCounter() {
     // stays in sync with every Macro Calculator save. The endpoint deduplicates
     // by user + local date (not UTC) to handle midnight-timezone edge cases.
     if (weightVal > 0) {
-      // en-CA locale produces YYYY-MM-DD in the user's local timezone — avoids
-      // UTC date boundary mismatches near midnight for non-UTC users.
-      const localDate = new Date().toLocaleDateString("en-CA");
+      // Use the saved account timezone, independently of device location.
+      const localDate = getTodayISOSafe(nutritionTimezone);
       const weightRes = await fetch(apiUrl("/api/biometrics/weight"), {
         method: "POST",
         headers: { "Content-Type": "application/json", ...getAuthHeaders() },
@@ -2434,7 +2436,7 @@ function AccountMacroCounter() {
                         }
                         setSyncingWeight(true);
                         try {
-                          const today = new Date().toLocaleDateString("en-CA");
+                          const today = getTodayISOSafe(nutritionTimezone);
                           const res = await fetch(apiUrl("/api/biometrics/weight"), {
                             method: "POST",
                             credentials: "include",
@@ -3867,7 +3869,7 @@ function AccountMacroCounter() {
                             }
                             setSyncingWeight(true);
                             try {
-                              const localDate = new Date().toLocaleDateString("en-CA");
+                              const localDate = getTodayISOSafe(nutritionTimezone);
                               const res = await fetch(apiUrl("/api/biometrics/weight"), {
                                 method: "POST",
                                 credentials: "include",
