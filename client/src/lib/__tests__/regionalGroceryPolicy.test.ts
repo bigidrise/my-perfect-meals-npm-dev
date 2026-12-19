@@ -97,3 +97,44 @@ describe("BigBasket India integration", () => {
     }
   });
 });
+
+describe("Four-retailer India integration", () => {
+  test("preserves the approved retailer order in both markets", () => {
+    expect(getGroceryRetailers("IN").map(r => r.id)).toEqual([
+      "bigbasket", "jiomart", "amazon-india", "blinkit",
+    ]);
+    expect(getGroceryRetailers("US").map(r => r.id)).toEqual([
+      "walmart", "instacart", "amazon-fresh", "kroger",
+    ]);
+  });
+
+  test.each([
+    ["bigbasket", "https://www.bigbasket.com/ps/?q="],
+    ["jiomart", "https://www.jiomart.com/search?q="],
+    ["amazon-india", "https://www.amazon.in/s?k="],
+    ["blinkit", "https://blinkit.com/s/?q="],
+  ])("%s preserves ingredient and selected brand searches", (id, base) => {
+    const retailer = getGroceryRetailers("IN").find(r => r.id === id)!;
+
+    expect(retailer.buildItemUrl("basmati rice"))
+      .toBe(base + "basmati%20rice");
+
+    expect(retailer.buildItemUrl("Amul Paneer", {
+      preserveProductIdentity: true,
+    })).toBe(base + "Amul%20Paneer");
+
+    expect(retailer.buildItemUrl("Rice & Lentils", {
+      preserveProductIdentity: true,
+    })).toBe(base + "Rice%20%26%20Lentils");
+  });
+
+  test.each(["US", "CA", "UK", "AU", "NZ", "XX"])(
+    "never exposes Indian retailers in %s",
+    country => {
+      const indiaIds = getGroceryRetailers("IN").map(r => r.id);
+      expect(getGroceryRetailers(country).some(
+        r => indiaIds.includes(r.id)
+      )).toBe(false);
+    }
+  );
+});

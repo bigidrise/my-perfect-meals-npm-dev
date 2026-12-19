@@ -1,6 +1,6 @@
 import { resolveProductMarketCountry, type SupportedCountryCode } from "@shared/regionalConfig";
 
-export type GroceryRetailerId = 'walmart' | 'instacart' | 'amazon-fresh' | 'kroger' | 'bigbasket';
+export type GroceryRetailerId = 'walmart' | 'instacart' | 'amazon-fresh' | 'kroger' | 'bigbasket' | 'jiomart' | 'amazon-india' | 'blinkit';
 
 export interface GroceryRetailer {
   id: GroceryRetailerId;
@@ -105,6 +105,39 @@ const REGIONAL_GROCERY_RETAILERS: Partial<
         return q
           ? `https://www.bigbasket.com/ps/?q=${encodeURIComponent(q)}`
           : "https://www.bigbasket.com/";
+      },
+    },
+    {
+      id: "jiomart",
+      name: "JioMart",
+      color: "bg-blue-800/50 border-blue-500/30",
+      buildItemUrl: (name, options) => {
+        const q = retailerSearchName(name, options);
+        return q
+          ? `https://www.jiomart.com/search?q=${encodeURIComponent(q)}`
+          : "https://www.jiomart.com/";
+      },
+    },
+    {
+      id: "amazon-india",
+      name: "Amazon India",
+      color: "bg-orange-800/50 border-orange-500/30",
+      buildItemUrl: (name, options) => {
+        const q = retailerSearchName(name, options);
+        return q
+          ? `https://www.amazon.in/s?k=${encodeURIComponent(q)}`
+          : "https://www.amazon.in/";
+      },
+    },
+    {
+      id: "blinkit",
+      name: "Blinkit",
+      color: "bg-yellow-800/50 border-yellow-500/30",
+      buildItemUrl: (name, options) => {
+        const q = retailerSearchName(name, options);
+        return q
+          ? `https://blinkit.com/s/?q=${encodeURIComponent(q)}`
+          : "https://blinkit.com/";
       },
     },
   ],

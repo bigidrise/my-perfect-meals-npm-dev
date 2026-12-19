@@ -224,3 +224,37 @@ test("Spanish language preserves the Indian shopping market", async () => {
     await i18n.changeLanguage("en");
   }
 });
+
+test("all four Indian retailers preserve required quantities and ingredient links", () => {
+  const rice = {
+    ...items[0],
+    name: "basmati rice",
+    normalizedName: "basmati rice",
+    quantity: 500,
+    unit: "g",
+  };
+  const before = JSON.stringify(rice);
+
+  render(<GroceryExportModal
+    countryCode="IN"
+    items={[rice]}
+    onClose={jest.fn()}
+  />);
+
+  const retailers = [
+    ["BigBasket", "https://www.bigbasket.com/ps/?q=basmati%20rice"],
+    ["JioMart", "https://www.jiomart.com/search?q=basmati%20rice"],
+    ["Amazon India", "https://www.amazon.in/s?k=basmati%20rice"],
+    ["Blinkit", "https://blinkit.com/s/?q=basmati%20rice"],
+  ];
+
+  for (const [name, url] of retailers) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("link")).toHaveAttribute("href", url);
+    expect(screen.getByRole("link")).toHaveAttribute("target", "_blank");
+    expect(screen.getByText(/^Needed:/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Buy:/)).not.toBeInTheDocument();
+  }
+
+  expect(JSON.stringify(rice)).toBe(before);
+});

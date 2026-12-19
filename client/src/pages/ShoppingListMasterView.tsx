@@ -950,7 +950,7 @@ export default function ShoppingListMasterView() {
           prefillName={addOtherPrefill}
           onPrefillConsumed={() => setAddOtherPrefill(undefined)}
         />
-        {uncheckedItems.length > 0 && (regionalRetailers.length === 0 || shoppingCountry !== "US") && (
+        {uncheckedItems.length > 0 && regionalRetailers.length === 0 && (
           <div className="rounded-2xl border border-orange-400/20 bg-black/40 p-4 space-y-3">
             <div className="text-white font-semibold text-base">
               {t("Shop Locally")}
