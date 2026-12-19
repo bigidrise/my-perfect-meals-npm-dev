@@ -360,13 +360,21 @@ export default function CertificationComplete() {
       return (
         <>
           <button
-            onClick={() => setLocation("/business-center/affiliate/dashboard")}
+            onClick={() => setLocation("/business-dashboard")}
             className="w-full p-4 rounded-2xl bg-orange-600 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
           >
             <ExternalLink className="h-4 w-4" />
+            Open Business Dashboard (Organization &amp; Rewardful)
+          </button>
+
+          <button
+            onClick={() => setLocation("/business-center/affiliate/dashboard")}
+            className="w-full p-4 rounded-2xl bg-white/10 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+          >
+            <ExternalLink className="h-4 w-4" />
             {affiliate?.isActive
-              ? "Open Affiliate Dashboard"
-              : "Start Your Rewardful Account"}
+              ? "Open Personal Affiliate Dashboard"
+              : "Start Personal Rewardful Account (No Organization)"}
           </button>
 
           {affiliate?.rewardfulReferralUrl && (
@@ -624,22 +632,41 @@ export default function CertificationComplete() {
             </div>
 
             <p className="text-sm text-gray-200 leading-relaxed">
-              You have completed both required Academy phases (Platform Mastery and Marketing &amp; Coaching). ProCare Studio training is optional unless you sign up for ProCare. You are ready to set up your Rewardful affiliate account and get your referral link.
+              You have completed both required Academy phases (Platform Mastery and Marketing &amp; Coaching). ProCare Studio training is optional unless you sign up for ProCare. Here is where to set up your Rewardful account, referral links, promo codes, and payouts:
             </p>
+
+            <div className="rounded-xl bg-white/5 border border-white/10 p-3.5 space-y-2 text-xs text-gray-200 leading-relaxed">
+              <p>
+                <span className="font-semibold text-white">With a Business / Organization:</span>{" "}
+                Open your <span className="font-semibold text-orange-300">Business Dashboard</span>, create or select your <span className="font-semibold text-white">Active Organization</span>, and open <span className="font-semibold text-white">Partner &amp; Revenue Center</span> to set up and manage Rewardful payouts and promo codes.
+              </p>
+              <p>
+                <span className="font-semibold text-white">Individual Affiliate (no organization):</span>{" "}
+                Go straight to your <span className="font-semibold text-orange-300">Affiliate Dashboard</span> to create or connect your personal Rewardful account.
+              </p>
+            </div>
 
             <div className="space-y-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setLocation("/business-center/affiliate/dashboard")}
+                onClick={() => setLocation("/business-dashboard")}
                 className="w-full py-3.5 px-4 rounded-xl bg-orange-600 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
               >
                 <ExternalLink className="h-4 w-4" />
-                Start Your Rewardful Account
+                Go to Business Dashboard (Active Organization)
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocation("/business-center/affiliate/dashboard")}
+                className="w-full py-3 px-4 rounded-xl bg-white/10 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Start Personal Rewardful Account
               </button>
               <button
                 type="button"
                 onClick={() => setRewardfulModalDismissed(true)}
-                className="w-full py-3 px-4 rounded-xl bg-white/10 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
+                className="w-full py-2.5 px-4 rounded-xl bg-white/5 text-gray-300 font-medium text-xs active:scale-[0.98] transition-transform"
               >
                 View My Certificate First
               </button>
