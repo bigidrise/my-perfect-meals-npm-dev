@@ -452,7 +452,7 @@ export default function DiabeticHub() {
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-white/3 pointer-events-none" />
             <div className="flex items-center gap-4 mb-6 relative z-10">
               <div>
-                <h2 data-walkthrough-target="diabetic-hub-trend" data-walkthrough-target="diabetic-hub-guardrails" className="text-lg font-bold text-white">
+                <h2 data-walkthrough-target="diabetic-hub-guardrails" className="text-lg font-bold text-white">
                   {t("diabeticHub.guardrailsTitle")}
                 </h2>
                 <p className="text-white/80 text-md">
@@ -793,7 +793,7 @@ export default function DiabeticHub() {
               <div className="w-12 h-12 bg-yellow-500 rounded-full flex items-center justify-center text-white shadow-lg">
                 <TrendingUp className="h-6 w-6" />
               </div>
-              <h2 className="text-lg font-bold text-white">
+              <h2 data-walkthrough-target="diabetic-hub-trend" className="text-lg font-bold text-white">
                 {t("diabeticHub.sevenDayTrend")}
               </h2>
             </div>

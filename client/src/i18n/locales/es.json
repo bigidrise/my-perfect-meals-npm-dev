@@ -726,6 +726,9 @@
     "generationFailed": "Generación Fallida"
   },
   "savedMeals": {
+    "removedDescription": "«{{title}}» se eliminó de favoritos.",
+    "loadingMore": "Cargando…",
+    "loadMore": "Cargar más ({{count}} restantes)",
     "recipeCount_one": "{{count}} receta",
     "recipeCount_other": "{{count}} recetas",
     "preparationGuide": "Guía de preparación",
@@ -3710,6 +3713,8 @@
     }
   },
   "performanceSetup": {
+    "headerTitle": "Perfil de rendimiento",
+    "headerSubtitle": "Configuración nutricional para tu deporte",
     "toast": {
       "compSaved": "Protocolo de preparación para competencia guardado.",
       "athleticSaved": "Protocolo de rendimiento atlético guardado.",
@@ -3725,7 +3730,7 @@
     "optional": "(opcional)",
     "track": {
       "title": "¿Qué describe tu objetivo?",
-      "subtitle": "Cada vía usa un motor de protocolo completamente diferente.",
+      "subtitle": "Elige Rendimiento Deportivo o Preparación para Competición y responde unas preguntas sobre tus objetivos y tu calendario de entrenamiento. My Perfect Meals utiliza tus respuestas para personalizar y ajustar tus objetivos diarios de macronutrientes.",
       "athleticTitle": "Rendimiento atlético",
       "athleticDesc": "MMA, boxeo, lucha, fútbol americano, CrossFit, resistencia, táctico. El objetivo es el rendimiento — energía, recuperación, adaptación.",
       "compTitle": "Preparación para competencia",
@@ -6462,7 +6467,174 @@
     },
     "selectionFailed": "No se pudo abrir esta ubicación de la organización. Revisa tu acceso al espacio de trabajo antes de intentarlo de nuevo."
   },
+  "trainingScheduleUi": {
+    "macroRequired": "Tus objetivos de rendimiento y la orientación se personalizan según los resultados de tu calculadora de macros. Complétala primero para acceder a tus objetivos diarios, calendario semanal y orientación.",
+    "scheduleSetup": "Configura tu calendario semanal de entrenamiento para ajustar automáticamente tus objetivos diarios de macros.",
+    "chooseTrack": "Dos protocolos diferentes. Elige el que corresponda a tu objetivo.",
+    "athleticExamples": "Artes marciales mixtas, boxeo, CrossFit, resistencia, entrenamiento táctico y deportes de fuerza",
+    "competitionExamples": "Culturismo, físico, levantamiento de potencia y preparación para combate, según tu calendario",
+    "policyZero": "Sin carbohidratos con almidón hoy",
+    "policyRestricted": "Reducir los carbohidratos con almidón",
+    "policyModerate": "Una fuente de almidón por comida",
+    "policyGenerous": "Incluir los carbohidratos con almidón previstos para el entrenamiento",
+    "policyUnlimited": "No hay un límite de almidón activo",
+    "ledgerHigh": "Registro completo",
+    "ledgerMedium": "Registro parcial: algunas comidas no están clasificadas",
+    "ledgerLow": "Sin registro: registra tus comidas para actualizar el saldo restante",
+    "tracking": "Registro: {{status}}",
+    "starchLimit": "Has alcanzado el límite de carbohidratos con almidón de hoy. Las comidas restantes priorizarán proteínas y verduras fibrosas.",
+    "appWide": "Esta estrategia se aplica en las funciones de comidas, bebidas, postres, restaurantes, rescate de alimentos, viajes, reuniones, planificación y más. Las recomendaciones tienen en cuenta el entrenamiento de hoy.",
+    "confirmedMeals": "Solo las comidas confirmadas reducen tu saldo diario de almidón. Consultar o generar una comida no cuenta."
+  },
+  "myPerfectMenuWalkthroughUi": {
+    "performanceDestination": "Elige primero el día y el espacio de comida para que tu plan de rendimiento oriente las ideas.",
+    "performanceGuidance": "Tu creador de rendimiento puede ajustar las recomendaciones de energía y carbohidratos con almidón según el día y el espacio de comida."
+  },
   "walkthrough": {
+    "favorites": {
+      "favorites-open": {
+        "title": "Tu colección personal de comidas",
+        "description": "Favoritos guarda las comidas que disfrutas para que puedas reutilizarlas sin generarlas de nuevo. Pulsa una comida para abrir su tarjeta. En la parte inferior, utiliza Agregar al plan para colocarla en tu creador de comidas, o añade sus ingredientes a tu lista de compras."
+      },
+      "favorites-actions": {
+        "title": "Reutiliza tus comidas favoritas",
+        "description": "Utiliza Agregar al plan para elegir cuándo quieres esta comida. Puedes añadir los ingredientes a tu lista de compras aquí o más tarde desde tu creador de comidas. Las demás acciones disponibles funcionan como siempre."
+      },
+      "favorites-empty": {
+        "title": "Comienza tu colección",
+        "description": "Pulsa el ícono de corazón en las comidas que disfrutas para guardarlas aquí. Con el tiempo, tendrás una colección de favoritas que podrás reutilizar fácilmente."
+      }
+    },
+    "sharedVideoTutorial": {
+      "title": "Cómo funciona",
+      "description": "Pulsa este botón de reproducción para ver un tutorial sobre cómo utilizar esta función. Puedes volver a verlo cuando necesites repasar las instrucciones."
+    },
+    "biometrics": {
+      "biometrics-today": {
+        "title": "Macros de hoy",
+        "description": "Las comidas registradas con Registrar macros aparecen aquí. Consulta tu nutrición acumulada en relación con tus objetivos diarios. El amarillo indica que te estás acercando a un objetivo."
+      },
+      "biometrics-scan": {
+        "title": "Escáner de macros",
+        "description": "Escanea la etiqueta nutricional de un alimento envasado, como una barra de proteína. Revisa los valores nutricionales y ajústalos a la cantidad que consumiste antes de agregarlos."
+      },
+      "biometrics-describe": {
+        "title": "Solo descríbelo",
+        "description": "¿No tienes una etiqueta nutricional? Describe lo que comiste, como un sándwich y un tazón de sopa. Incluye las porciones aproximadas cuando puedas. My Perfect Meals estima la información nutricional."
+      },
+      "biometrics-manual": {
+        "title": "Revisa o introduce tus macros",
+        "description": "Revisa aquí los valores escaneados o estimados, o introduce la información nutricional que ya conoces."
+      },
+      "biometrics-add": {
+        "title": "Agregar a los macros de hoy",
+        "description": "Después de revisar tus valores nutricionales, pulsa Agregar para registrarlos en tus totales diarios."
+      },
+      "biometrics-consistency": {
+        "title": "Constancia de macronutrientes",
+        "description": "Consulta tu historial nutricional y observa los patrones a lo largo del tiempo. Cambia entre los períodos disponibles."
+      },
+      "biometrics-body-stats": {
+        "title": "Estadísticas corporales",
+        "description": "Registra tu peso, medidas de cintura y grasa corporal a lo largo del tiempo. Registrar tu peso aquí permite seguir tu progreso sin cambiar automáticamente tus objetivos de macros."
+      },
+      "biometrics-composition": {
+        "title": "Composición corporal",
+        "description": "Consulta tu porcentaje de grasa corporal registrado, tu objetivo y el método de medición utilizado."
+      },
+      "biometrics-labs": {
+        "title": "Análisis clínicos",
+        "description": "Registra los resultados de tus análisis de laboratorio y revisa los marcadores señalados y las recomendaciones nutricionales correspondientes. Consulta los resultados y los cambios propuestos con tu equipo de salud."
+      },
+      "biometrics-therapeutic": {
+        "title": "Inteligencia nutricional terapéutica",
+        "description": "Registra tus medicamentos actuales, dosis prescritas, hormonas, terapias y objetivos de recuperación. Esto aporta contexto adicional para personalizar las recomendaciones de comidas, no instrucciones sobre medicamentos o tratamientos."
+      }
+    },
+    "myPerfectMenu": {
+      "menu-purpose": {
+        "title": "Déjanos ayudarte a decidir",
+        "description": "¿No sabes qué comer? Mi Menú Perfecto te ofrece hasta tres ideas personalizadas para que no tengas que pensar en una comida por tu cuenta."
+      },
+      "menu-active-builder": {
+        "title": "Tu creador de comidas conectado",
+        "description": "Esta etiqueta muestra qué creador de comidas está conectado a tu menú. Tus ideas utilizan la configuración nutricional correspondiente."
+      },
+      "menu-food-style": {
+        "title": "Estilos de comida, no horarios",
+        "description": "El desayuno, el almuerzo y la cena representan tipos de comida, no horarios fijos. Disfruta ideas de desayuno en la cena o ideas de almuerzo en el desayuno. Elige ideas de refrigerios para tus refrigerios."
+      },
+      "menu-how-it-works": {
+        "title": "De una idea a tu plan de comidas",
+        "description": "Elige un estilo de comida, explora tus ideas personalizadas y selecciona una que te guste. Si ninguna te apetece, solicita tres ideas más."
+      },
+      "menu-performance-destination": {
+        "title": "Planificación para competición",
+        "description": "Con el creador de competición, elige la fecha y el espacio de comida antes de generar ideas. Así, tus objetivos de rendimiento correspondientes orientan las sugerencias."
+      },
+      "menu-choose-idea": {
+        "title": "Elige lo que te apetezca",
+        "description": "Selecciona la idea que quieras convertir en una comida completa para tu creador de comidas."
+      },
+      "menu-try-more": {
+        "title": "Explora más ideas",
+        "description": "¿No encuentras algo que te apetezca? Solicita otra selección de ideas personalizadas."
+      },
+      "menu-placement": {
+        "title": "Coloca tu comida donde prefieras",
+        "description": "Elige la fecha y la comida del 1 al 6, o el espacio de refrigerio correspondiente. Tu comida completa se añade al creador conectado. La planificación para competición solicita el destino antes de generar ideas."
+      }
+    },
+    "trainingSchedule": {
+      "training-macro-setup": {
+        "title": "Calculadora de macros",
+        "description": "Completa tu perfil nutricional básico antes de configurar objetivos adaptados al entrenamiento."
+      },
+      "training-track": {
+        "title": "Elige tu objetivo de entrenamiento",
+        "description": "Elige rendimiento deportivo o preparación para competición para configurar tu perfil."
+      },
+      "training-update-setup": {
+        "title": "Actualizar configuración",
+        "description": "Actualiza tu perfil de entrenamiento, deporte o detalles de preparación."
+      },
+      "training-weekly-schedule": {
+        "title": "Calendario semanal de entrenamiento",
+        "description": "Selecciona un día para consultar su sesión. Usa Editar calendario para actualizar los días de entrenamiento y descanso."
+      },
+      "training-selected-day": {
+        "title": "Entrenamiento del día",
+        "description": "Consulta la sesión de entrenamiento y la orientación nutricional del día seleccionado."
+      },
+      "training-macro-targets": {
+        "title": "Objetivos del plan nutricional",
+        "description": "Estos objetivos reflejan tu calendario de entrenamiento y las restricciones nutricionales aplicables."
+      },
+      "training-remaining": {
+        "title": "Restante para hoy",
+        "description": "Consulta tus objetivos restantes después de registrar comidas confirmadas."
+      },
+      "training-strategy": {
+        "title": "Estrategia nutricional de hoy",
+        "description": "Consulta cómo el entrenamiento de hoy influye en tu estrategia nutricional."
+      },
+      "training-view-mode": {
+        "title": "Mi vista / Vista profesional",
+        "description": "Cambia entre la orientación diaria y los detalles profesionales cuando tengas autorización."
+      },
+      "training-performance-factors": {
+        "title": "Factores de rendimiento activos",
+        "description": "Consulta los factores de energía, recuperación, adaptación y carga de entrenamiento que orientan tu plan."
+      },
+      "training-meal-influence": {
+        "title": "Cómo influye en tus comidas",
+        "description": "Comprende las prioridades nutricionales reflejadas en tus recomendaciones personalizadas."
+      },
+      "training-launch-builder": {
+        "title": "Abrir el creador de comidas",
+        "description": "Utiliza el creador de comidas con tus objetivos de macros adaptados al entrenamiento."
+      }
+    },
     "diabeticHub": {
       "diabetic-hub-launch": {
         "title": "Abrir el Creador para Diabetes",

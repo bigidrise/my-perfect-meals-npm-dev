@@ -42,7 +42,7 @@ export function HowThisWorksLink({
 
   if (inline) {
     return (
-      <PillButton
+      <PillButton data-walkthrough-target="how-it-works"
         active
         variant="emerald"
         onClick={handleClick}
@@ -59,7 +59,7 @@ export function HowThisWorksLink({
 
   return (
     <div className={`inline-flex shrink-0 flex-col items-center gap-1 ${className}`}>
-      <PillButton
+      <PillButton data-walkthrough-target="how-it-works"
         active
         variant="emerald"
         onClick={handleClick}

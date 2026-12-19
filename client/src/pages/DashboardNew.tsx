@@ -1199,7 +1199,7 @@ export default function DashboardNew() {
       >
         <div className="flex flex-wrap items-center justify-end gap-2">
           <WalkthroughPageButton />
-          <span data-walkthrough-target="how-it-works"><HowThisWorksLink featureKey="dashboard" labelKey="tutorialControl.howItWorks" /></span>
+          <span><HowThisWorksLink featureKey="dashboard" labelKey="tutorialControl.howItWorks" /></span>
         </div>
         <PatternAlertBanner />
         <TipsBanner />

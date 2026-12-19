@@ -11,9 +11,15 @@ export interface PageWalkthrough {
   steps: readonly WalkthroughStep[];
 }
 
+const sharedVideoTutorialStep: WalkthroughStep = {
+  id: "how-it-works",
+  target: '[data-walkthrough-target="how-it-works"]',
+  titleKey: "sharedVideoTutorial.title",
+  descriptionKey: "sharedVideoTutorial.description",
+};
+
 const dashboardTargets = [
   "quick-start",
-  "how-it-works",
   "ask-chef",
   "messages",
   "daily-summary",
@@ -32,12 +38,15 @@ const dashboardTargets = [
 export const dashboardWalkthrough: PageWalkthrough = {
   id: "dashboard",
   version: 1,
-  steps: dashboardTargets.map(id => ({
-    id,
-    target: `[data-walkthrough-target="${id}"]`,
-    titleKey: `dashboard.${id}.title`,
-    descriptionKey: `dashboard.${id}.description`,
-  })),
+  steps: [
+    sharedVideoTutorialStep,
+    ...dashboardTargets.map(id => ({
+      id,
+      target: `[data-walkthrough-target="${id}"]`,
+      titleKey: `dashboard.${id}.title`,
+      descriptionKey: `dashboard.${id}.description`,
+    })),
+  ],
 };
 
 
@@ -49,12 +58,15 @@ function makeWalkthrough(
   return {
     id,
     version: 1,
-    steps: targets.map(target => ({
-      id: target,
-      target: `[data-walkthrough-target="${target}"]`,
-      titleKey: `${section}.${target}.title`,
-      descriptionKey: `${section}.${target}.description`,
-    })),
+    steps: [
+      sharedVideoTutorialStep,
+      ...targets.map(target => ({
+        id: target,
+        target: `[data-walkthrough-target="${target}"]`,
+        titleKey: `${section}.${target}.title`,
+        descriptionKey: `${section}.${target}.description`,
+      })),
+    ],
   };
 }
 
@@ -96,7 +108,56 @@ function builderBoardWalkthrough(id: string): PageWalkthrough {
   ]);
 }
 
+function trainingScheduleWalkthrough(id: string): PageWalkthrough {
+  return makeWalkthrough(id, "trainingSchedule", [
+    "training-macro-setup",
+    "training-track",
+    "training-update-setup",
+    "training-weekly-schedule",
+    "training-selected-day",
+    "training-macro-targets",
+    "training-remaining",
+    "training-strategy",
+    "training-view-mode",
+    "training-performance-factors",
+    "training-meal-influence",
+    "training-launch-builder",
+  ]);
+}
+
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
+  "/saved-meals": makeWalkthrough("favorites", "favorites", [
+    "favorites-open",
+    "favorites-actions",
+    "favorites-empty",
+  ]),
+  "/my-biometrics": makeWalkthrough("biometrics", "biometrics", [
+    "biometrics-today",
+    "biometrics-scan",
+    "biometrics-describe",
+    "biometrics-manual",
+    "biometrics-add",
+    "biometrics-consistency",
+    "biometrics-body-stats",
+    "biometrics-composition",
+    "biometrics-labs",
+    "biometrics-therapeutic",
+  ]),
+  "/foods-i-enjoy": makeWalkthrough("my-perfect-menu", "myPerfectMenu", [
+    "menu-purpose",
+    "menu-active-builder",
+    "menu-food-style",
+    "menu-how-it-works",
+    "menu-performance-destination",
+    "menu-choose-idea",
+    "menu-try-more",
+    "menu-placement",
+  ]),
+  "/performance": trainingScheduleWalkthrough("performance-hub"),
+  "/diabetic/training": trainingScheduleWalkthrough("diabetic-training"),
+  "/glp1/training": trainingScheduleWalkthrough("metabolic-training"),
+  "/anti-inflammatory/training": trainingScheduleWalkthrough("anti-inflammatory-training"),
+  "/general-nutrition/training": trainingScheduleWalkthrough("general-training"),
   "/diabetic-hub": makeWalkthrough("diabetic-hub", "diabeticHub", [
     "diabetic-hub-launch",
     "diabetic-hub-menu",

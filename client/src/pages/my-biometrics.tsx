@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { buildBiometricSeries } from "@/lib/biometricsCalendar";
 import { resolveRegionalLocale } from "@shared/regionalConfig";
 import { DateTime } from "luxon";
@@ -1776,8 +1777,9 @@ function AccountMyBiometrics() {
         className="max-w-6xl mx-auto space-y-6 px-4 md:px-6"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
       >
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <HowThisWorksLink featureKey="biometrics" labelKey="tutorialControl.howItWorks" />
+          <WalkthroughPageButton />
         </div>
         {/* Apple 1.4.1 Compliance: Prominent citation banner - MUST be visible */}
         <div className="bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border border-blue-400/30 rounded-xl p-4">
@@ -1819,7 +1821,7 @@ function AccountMyBiometrics() {
           </CardHeader>
           <CardContent className="space-y-3">
             {/* Macro Targets Progress - always visible */}
-            <div className="rounded-2xl border border-orange-400/30 p-4 mb-3 bg-orange-900/20 backdrop-blur-sm">
+            <div data-walkthrough-target="biometrics-today" className="rounded-2xl border border-orange-400/30 p-4 mb-3 bg-orange-900/20 backdrop-blur-sm">
               <div className="flex items-center justify-between mb-3">
                 <div className="text-sm font-semibold text-white flex items-center gap-2">
                   <Target className="h-4 w-4" />
@@ -2013,6 +2015,7 @@ function AccountMyBiometrics() {
                 data-wt="bio-scan-button"
                 onClick={handlePhotoUpload}
                 className="w-full h-auto bg-lime-600 hover:bg-lime-600 text-white mb-3 py-3"
+                data-walkthrough-target="biometrics-scan"
                 data-testid="button-photo-upload"
               >
                 <span className="flex min-w-0 flex-col items-center gap-0.5 text-center">
@@ -2029,6 +2032,7 @@ function AccountMyBiometrics() {
             <Button
               onClick={() => setOpenDescribe(true)}
               className="w-full h-auto bg-amber-600/80 hover:bg-amber-600 text-white mb-3 py-3"
+              data-walkthrough-target="biometrics-describe"
               data-testid="button-just-describe"
             >
               <span className="flex min-w-0 flex-col items-center gap-0.5 text-center">
@@ -2058,11 +2062,12 @@ function AccountMyBiometrics() {
 
 
             <div
+              data-walkthrough-target="biometrics-manual"
               data-testid="biometrics-macro-inputs"
               className="grid grid-cols-2 sm:grid-cols-4 gap-3"
             >
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Protein (g)")}
                 </label>
                 <Input
@@ -2075,7 +2080,7 @@ function AccountMyBiometrics() {
                 />
               </div>
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Starchy (g)")}
                 </label>
                 <Input
@@ -2088,7 +2093,7 @@ function AccountMyBiometrics() {
                 />
               </div>
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Fibrous (g)")}
                 </label>
                 <Input
@@ -2101,7 +2106,7 @@ function AccountMyBiometrics() {
                 />
               </div>
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Fat (g)")}
                 </label>
                 <Input
@@ -2114,7 +2119,7 @@ function AccountMyBiometrics() {
                 />
               </div>
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Calories")}
                 </label>
                 <Input
@@ -2185,6 +2190,7 @@ function AccountMyBiometrics() {
 
             <div className="flex justify-between items-center gap-2 mt-3">
               <PillButton
+                data-walkthrough-target="biometrics-add"
                 data-testid="biometrics-add-button"
                 onClick={addMacros}
                 disabled={macroSaving}
@@ -2260,7 +2266,7 @@ function AccountMyBiometrics() {
         {/* BODY STATS — tabbed: Weight | Waist */}
         <Card id="biometrics-weight-section" className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-2xl shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-white text-xl flex items-center gap-2">
+            <CardTitle data-walkthrough-target="biometrics-body-stats" className="text-white text-xl flex items-center gap-2">
               <Scale className="h-5 w-5" /> {t("Body Stats")}
             </CardTitle>
             <MonthViewToggle value={weightView} onChange={setWeightView} />
@@ -2551,7 +2557,7 @@ function AccountMyBiometrics() {
         {/* BODY COMPOSITION — Read-Only Dashboard */}
         <Card className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-2xl shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-white text-xl flex items-center gap-2">
+            <CardTitle data-walkthrough-target="biometrics-composition" className="text-white text-xl flex items-center gap-2">
               <Ruler className="h-5 w-5" /> {t("Body Composition")}
             </CardTitle>
           </CardHeader>

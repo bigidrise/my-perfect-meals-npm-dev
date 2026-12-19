@@ -753,6 +753,9 @@
     "generationFailed": "Generation Failed"
   },
   "savedMeals": {
+    "removedDescription": "“{{title}}” removed from favorites.",
+    "loadingMore": "Loading…",
+    "loadMore": "Load more ({{count}} remaining)",
     "recipeCount_one": "{{count}} recipe",
     "recipeCount_other": "{{count}} recipes",
     "preparationGuide": "Preparation guide",
@@ -3464,6 +3467,8 @@
     }
   },
   "performanceSetup": {
+    "headerTitle": "Performance Profile",
+    "headerSubtitle": "Sport-specific nutrition setup",
     "toast": {
       "compSaved": "Competition prep protocol saved.",
       "athleticSaved": "Athletic performance protocol saved.",
@@ -3479,7 +3484,7 @@
     "optional": "(optional)",
     "track": {
       "title": "What describes your goal?",
-      "subtitle": "Each track uses a completely different protocol engine.",
+      "subtitle": "Choose Athletic Performance or Competition Prep, then answer a few questions about your goals and training schedule. My Perfect Meals uses your answers to personalize and adjust your daily macro targets.",
       "athleticTitle": "Athletic Performance",
       "athleticDesc": "MMA, boxing, wrestling, football, CrossFit, endurance, tactical. Goal is performance — fueling, recovery, adaptation.",
       "compTitle": "Competition Prep",
@@ -6186,7 +6191,174 @@
     },
     "selectionFailed": "Could not open this Organization Location. Review your workspace access before trying again."
   },
+  "trainingScheduleUi": {
+    "macroRequired": "Your performance targets and coaching are personalized from your Macro Calculator results. Complete it first to unlock your daily targets, weekly schedule, and AI coaching.",
+    "scheduleSetup": "Set up your weekly training schedule to automatically adjust your daily macro targets.",
+    "chooseTrack": "Two separate protocol engines. Choose the one that matches your goal.",
+    "athleticExamples": "MMA, boxing, CrossFit, endurance, tactical, strength sports",
+    "competitionExamples": "Bodybuilding, physique, powerlifting, fight camp — calendar-driven",
+    "policyZero": "No starchy carbs today",
+    "policyRestricted": "Minimize starchy carbs",
+    "policyModerate": "One starchy source per meal",
+    "policyGenerous": "Include full starchy carbs — training demands it",
+    "policyUnlimited": "No starch limit active",
+    "ledgerHigh": "Fully tracked",
+    "ledgerMedium": "Partially tracked — some meals unclassified",
+    "ledgerLow": "Not yet tracked — log meals to update your remaining balance",
+    "tracking": "Tracking: {{status}}",
+    "starchLimit": "You've reached today's starchy carb limit. Remaining meals will favor protein and fibrous vegetables.",
+    "appWide": "This strategy applies everywhere — Create a Dish, Snack Creator, Beverages, Desserts, Restaurant Guide, Fridge Rescue, Getaway Coach, Gatherings, Meal Planner, and more. Every recommendation starts with today's training day.",
+    "confirmedMeals": "Only confirmed meals reduce your daily starch balance. Viewing or generating a meal does not count."
+  },
+  "myPerfectMenuWalkthroughUi": {
+    "performanceDestination": "Choose the day and intended meal slot first so your Performance prescription guides the ideas.",
+    "performanceGuidance": "Your Performance Builder can change fuel and starch guidance by day and meal slot."
+  },
   "walkthrough": {
+    "favorites": {
+      "favorites-open": {
+        "title": "Your personal meal collection",
+        "description": "Favorites stores meals you enjoy so you can reuse them without generating them again. Tap a meal to open its card. At the bottom, use Add to Plan to place it in your meal builder, or add its ingredients to your shopping list."
+      },
+      "favorites-actions": {
+        "title": "Reuse your favorite meals",
+        "description": "Use Add to Plan to choose when you want this meal. You can add ingredients to your shopping list here or later from your meal builder. Other available meal-card actions work as usual."
+      },
+      "favorites-empty": {
+        "title": "Start your collection",
+        "description": "Tap the heart icon on meals you enjoy to save them here. Over time, you'll build a collection of favorites you can easily reuse."
+      }
+    },
+    "sharedVideoTutorial": {
+      "title": "How It Works",
+      "description": "Tap this play button to watch a video tutorial explaining how to use this feature. You can return to it anytime you need a refresher."
+    },
+    "biometrics": {
+      "biometrics-today": {
+        "title": "Today's Macros",
+        "description": "Meals logged using Log to Macros appear here. See your accumulated nutrition against your daily targets. Yellow indicates that you are approaching a target."
+      },
+      "biometrics-scan": {
+        "title": "MacroScan",
+        "description": "Scan a packaged food's nutrition label, such as a protein bar. Review the populated nutrition values and adjust them for the amount you ate before adding them."
+      },
+      "biometrics-describe": {
+        "title": "Just Describe It",
+        "description": "No nutrition label? Describe what you ate, such as a sandwich and a bowl of soup. Include approximate portions when possible. My Perfect Meals estimates the nutrition information for you."
+      },
+      "biometrics-manual": {
+        "title": "Review or enter your macros",
+        "description": "Review scanned or estimated values here, or enter your own known nutrition information."
+      },
+      "biometrics-add": {
+        "title": "Add to today's macros",
+        "description": "Once you have reviewed your nutrition values, press Add to record them in your daily totals."
+      },
+      "biometrics-consistency": {
+        "title": "Macro Consistency",
+        "description": "Review your nutrition logging history and see patterns over time. Switch between the available date ranges."
+      },
+      "biometrics-body-stats": {
+        "title": "Body Stats",
+        "description": "Track your weight, waist measurements and body fat over time. Logging your weight here tracks progress without automatically changing your macro prescription."
+      },
+      "biometrics-composition": {
+        "title": "Body Composition",
+        "description": "Review your recorded body fat percentage, your goal and the measurement method used."
+      },
+      "biometrics-labs": {
+        "title": "Clinical Labs",
+        "description": "Record your laboratory results and review flagged markers and applicable nutrition recommendations. Discuss results and proposed changes with your healthcare team."
+      },
+      "biometrics-therapeutic": {
+        "title": "Therapeutic Nutrition Intelligence",
+        "description": "Record your current medications, prescribed doses, hormones, therapies and recovery goals. This provides additional context for personalized meal recommendations, not medication or treatment instructions."
+      }
+    },
+    "myPerfectMenu": {
+      "menu-purpose": {
+        "title": "Let us help you decide",
+        "description": "Not sure what to eat? My Perfect Menu offers up to three personalized ideas so you don't have to come up with a meal yourself."
+      },
+      "menu-active-builder": {
+        "title": "Your connected meal builder",
+        "description": "This badge shows which meal builder is connected to your menu. Your ideas use its applicable nutrition settings."
+      },
+      "menu-food-style": {
+        "title": "Food styles, not meal times",
+        "description": "Breakfast, lunch and dinner are types of food, not fixed times of day. Enjoy breakfast-style food for dinner or lunch-style food for breakfast. Choose Snack Ideas for snacks."
+      },
+      "menu-how-it-works": {
+        "title": "From an idea to your meal plan",
+        "description": "Choose a food style, explore your personalized ideas and select one you like. If nothing sounds good, use Try 3 More for another selection."
+      },
+      "menu-performance-destination": {
+        "title": "Planning for competition",
+        "description": "With the Performance Competition Builder, choose your date and meal slot before generating ideas. This allows your applicable performance targets to guide the suggestions."
+      },
+      "menu-choose-idea": {
+        "title": "Choose what sounds good",
+        "description": "Select the idea you want to turn into a completed meal for your meal builder."
+      },
+      "menu-try-more": {
+        "title": "Explore more ideas",
+        "description": "Don't see anything you want? Request another selection of personalized meal ideas."
+      },
+      "menu-placement": {
+        "title": "Put your meal where you want it",
+        "description": "Choose your date and Meal 1 through Meal 6, or the appropriate snack slot. Your completed meal goes into your connected builder. Competition planning asks for the destination before generating ideas."
+      }
+    },
+    "trainingSchedule": {
+      "training-macro-setup": {
+        "title": "Macro Calculator",
+        "description": "Complete your baseline nutrition profile before setting up training-adjusted targets."
+      },
+      "training-track": {
+        "title": "Choose Your Training Goal",
+        "description": "Choose athletic performance or competition preparation to set up your training profile."
+      },
+      "training-update-setup": {
+        "title": "Update Setup",
+        "description": "Update your training profile, sport or preparation details."
+      },
+      "training-weekly-schedule": {
+        "title": "Weekly Coaching Schedule",
+        "description": "Select a day to review its training session. Use Edit Schedule to update training and rest days."
+      },
+      "training-selected-day": {
+        "title": "Today's Training",
+        "description": "See the training session and nutrition guidance for the selected day."
+      },
+      "training-macro-targets": {
+        "title": "Coaching Plan Targets",
+        "description": "These targets reflect your training schedule and applicable nutrition restrictions."
+      },
+      "training-remaining": {
+        "title": "Remaining Today",
+        "description": "Review your remaining targets after confirmed meals are logged."
+      },
+      "training-strategy": {
+        "title": "Today's Nutrition Strategy",
+        "description": "See how the current training day influences your nutrition strategy."
+      },
+      "training-view-mode": {
+        "title": "My View / Pro View",
+        "description": "Switch between everyday guidance and professional detail when authorized."
+      },
+      "training-performance-factors": {
+        "title": "Active Performance Factors",
+        "description": "Review the fuel, recovery, adaptation and training-load factors shaping your plan."
+      },
+      "training-meal-influence": {
+        "title": "How This Influences Your Meals",
+        "description": "Understand the nutrition priorities reflected in your personalized meal recommendations."
+      },
+      "training-launch-builder": {
+        "title": "Launch Meal Builder",
+        "description": "Use the familiar meal builder with your training-adjusted macro targets."
+      }
+    },
     "diabeticHub": {
       "diabetic-hub-launch": {
         "title": "Launch Diabetic Builder",

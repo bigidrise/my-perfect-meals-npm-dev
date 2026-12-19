@@ -1,9 +1,11 @@
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useLocation } from "wouter";
 import { ArrowLeft, Dumbbell } from "lucide-react";
 import PerformanceNutritionSetupForm from "@/components/performance/PerformanceNutritionSetupForm";
 
 export default function PerformanceNutritionSetupPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
 
   // Support ?returnTo so callers (e.g. General Nutrition Training page) can
@@ -29,8 +31,8 @@ export default function PerformanceNutritionSetupPage() {
             <Dumbbell className="w-3.5 h-3.5 text-orange-400" />
           </div>
           <div>
-            <p className="text-white font-bold text-sm leading-none">Performance Profile</p>
-            <p className="text-orange-300/70 text-xs mt-0.5">Sport-specific nutrition setup</p>
+            <p className="text-white font-bold text-sm leading-none">{t("performanceSetup.headerTitle")}</p>
+            <p className="text-orange-300 text-sm mt-0.5">{t("performanceSetup.headerSubtitle")}</p>
           </div>
         </div>
       </div>

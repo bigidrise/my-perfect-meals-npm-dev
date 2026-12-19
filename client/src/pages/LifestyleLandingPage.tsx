@@ -189,19 +189,23 @@ export default function LifestyleLandingPage() {
     >
       {!isDesktop && (
         <div
-          className="sticky top-0 z-40 bg-black/30 backdrop-blur-lg border-b border-white/10"
+          className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-lg border-b border-white/10"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
-          <div className="px-8 py-3 flex items-center gap-3">
-            <Sparkles className="h-6 w-6 text-orange-500" />
+          <div className="px-6 py-3 flex items-center gap-3">
+            <Sparkles className="h-6 w-6 text-orange-500 flex-shrink-0" />
             <h1 className="text-lg font-bold text-white">{t("title")}</h1>
           </div>
         </div>
       )}
 
       <div
-        className="flex-1 px-4 py-8"
-        style={{ paddingTop: isDesktop ? "0" : undefined }}
+        className="flex-1 px-4 pb-8"
+        style={{
+          paddingTop: isDesktop
+            ? "0"
+            : "calc(env(safe-area-inset-top, 0px) + 4.75rem)",
+        }}
       >
         <div className="max-w-2xl mx-auto space-y-4">
     {/* ── Featured Kitchens — hidden from Lifestyle Hub (lives in Business Suite) ── */}
