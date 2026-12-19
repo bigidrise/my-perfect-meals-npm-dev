@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import React, { useCallback } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
@@ -74,9 +75,14 @@ export default function DiabeticBuilderEntry() {
           </p>
         </div>
 
+        <div className="mb-3 flex justify-end">
+          <WalkthroughPageButton />
+        </div>
+
         {/* Option 1: Continue — disables Performance Mode */}
         <button
           onClick={handleContinue}
+          data-walkthrough-target="builder-build-today"
           className="w-full flex items-center gap-4 px-5 py-5 rounded-2xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/15 transition-colors text-left mb-4 group"
         >
           <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center flex-shrink-0">
@@ -106,6 +112,7 @@ export default function DiabeticBuilderEntry() {
         <button
           hidden={!canAccessTrainingNutrition}
           onClick={handlePerformance}
+          data-walkthrough-target="builder-training-schedule"
           className="w-full flex items-start gap-4 px-5 py-5 rounded-2xl border border-white/10 bg-white/5 hover:bg-orange-600/10 hover:border-orange-500/30 transition-colors text-left group"
         >
           <div className="w-10 h-10 rounded-xl bg-orange-600/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">

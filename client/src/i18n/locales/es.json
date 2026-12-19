@@ -6375,5 +6375,175 @@
       "unknown": "El acceso al espacio de trabajo está restringido y requiere revisión. Comunícate con soporte antes de continuar."
     },
     "selectionFailed": "No se pudo abrir esta ubicación de la organización. Revisa tu acceso al espacio de trabajo antes de intentarlo de nuevo."
+  },
+  "walkthrough": {
+    "builderBoard": {
+      "builder-week-navigation": {
+        "title": "Calendario semanal",
+        "description": "Usa las flechas para cambiar de semana y planificar tus comidas."
+      },
+      "builder-days": {
+        "title": "Elige tu día",
+        "description": "Selecciona el día para el que deseas planificar tus comidas."
+      },
+      "builder-starch": {
+        "title": "Comidas con almidón",
+        "description": "Consulta las comidas con almidón disponibles para el día seleccionado."
+      },
+      "builder-clinical-supports": {
+        "title": "Apoyos clínicos activos",
+        "description": "Consulta las consideraciones de nutrición clínica activas en tu planificación."
+      },
+      "builder-hormonal-supports": {
+        "title": "Apoyo hormonal y metabólico",
+        "description": "Revisa las consideraciones hormonales y metabólicas activas de tu perfil nutricional."
+      },
+      "builder-macro-summary": {
+        "title": "Resumen diario de macros",
+        "description": "Compara los totales del día con tus objetivos nutricionales, que pueden reflejar tu calendario de entrenamiento cuando está activo."
+      },
+      "builder-save-plan": {
+        "title": "Guardar plan",
+        "description": "Guarda tu plan de comidas actual."
+      },
+      "builder-duplicate": {
+        "title": "Duplicar",
+        "description": "Copia el plan del día seleccionado a otras fechas con las opciones disponibles."
+      },
+      "builder-with-chef": {
+        "title": "Con Chef",
+        "description": "Pide al Chef que cree una comida personalizada para este espacio."
+      },
+      "builder-favorites": {
+        "title": "Favoritos",
+        "description": "Elige una comida que hayas guardado anteriormente."
+      },
+      "builder-describe": {
+        "title": "Descríbelo",
+        "description": "Describe la comida que deseas registrar o añadir a tu plan."
+      },
+      "builder-menu": {
+        "title": "Menú",
+        "description": "Abre Mi Menú Perfecto para descubrir opciones de comidas personalizadas."
+      },
+      "builder-snacks": {
+        "title": "Meriendas",
+        "description": "Crea una merienda personalizada, elige un favorito o describe una merienda para añadirla a tu plan."
+      },
+      "builder-daily-targets": {
+        "title": "Objetivos diarios",
+        "description": "Revisa tus objetivos diarios de macros y usa la opción de registro rápido cuando sea necesario."
+      },
+      "builder-remaining": {
+        "title": "Restante hoy",
+        "description": "Consulta los macros restantes según la nutrición registrada o planificada del día y tus objetivos activos."
+      }
+    },
+    "offerPageTitle": "Explora esta página",
+    "builderSelection": {
+      "builder-selection-diabetic": {
+        "title": "Centro y planificador de diabetes",
+        "description": "Registra tu glucosa y planifica comidas según las pautas nutricionales para diabetes que correspondan."
+      },
+      "builder-selection-glp1": {
+        "title": "Centro y planificador de medicación metabólica",
+        "description": "Registra la actividad de tu medicación y planifica comidas según tu perfil nutricional."
+      },
+      "builder-selection-anti_inflammatory": {
+        "title": "Planificador de comidas antiinflamatorias",
+        "description": "Planifica comidas personalizadas que incorporen tus preferencias y restricciones nutricionales antiinflamatorias."
+      },
+      "builder-selection-general_nutrition": {
+        "title": "Planificador de nutrición general",
+        "description": "Planifica comidas según tus objetivos nutricionales, macros y las indicaciones de tu entrenador que correspondan."
+      }
+    },
+    "builderEntry": {
+      "builder-build-today": {
+        "title": "Planifica las comidas de hoy",
+        "description": "Usa tu perfil nutricional y tus objetivos habituales de macros para planificar tus comidas."
+      },
+      "builder-training-schedule": {
+        "title": "Calendario de nutrición para entrenamiento",
+        "description": "Adapta tus objetivos diarios de nutrición a tus entrenamientos y días de descanso, respetando tus restricciones nutricionales."
+      }
+    },
+    "pageTour": "Recorrido de la página",
+    "offerTitle": "Explora tu panel principal",
+    "offerBody": "Haz un recorrido rápido para aprender dónde está cada herramienta.",
+    "start": "Iniciar recorrido",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "skip": "Omitir recorrido",
+    "finish": "Finalizar",
+    "disable": "Desactivar recorridos automáticos",
+    "automatic": "Recorridos automáticos",
+    "on": "ACTIVO",
+    "off": "INACTIVO",
+    "automaticDescription": "Mostrar recorridos guiados al visitar nuevas páginas.",
+    "restart": "Reiniciar todos los recorridos",
+    "progress": "{{current}} de {{total}}",
+    "dashboard": {
+      "quick-start": {
+        "title": "Inicio rápido",
+        "description": "Comienza con My Perfect Meals Academy o explora la biblioteca de aplicaciones para conocer la plataforma."
+      },
+      "how-it-works": {
+        "title": "Cómo funciona",
+        "description": "Mira videos tutoriales cortos para aprender a usar My Perfect Meals."
+      },
+      "ask-chef": {
+        "title": "Pregúntale al Chef",
+        "description": "Haz preguntas de nutrición, recibe orientación o encuentra las herramientas de la plataforma."
+      },
+      "messages": {
+        "title": "Mensajes",
+        "description": "Cuando esté disponible, comunícate con tu entrenador o profesional de salud, o gestiona mensajes de clientes."
+      },
+      "daily-summary": {
+        "title": "Resumen diario",
+        "description": "Revisa tu constancia nutricional y observa tu progreso diario."
+      },
+      "my-perfect-menu": {
+        "title": "Mi Menú Perfecto",
+        "description": "Descubre ideas de comidas personalizadas cuando no sabes qué comer."
+      },
+      "hydration": {
+        "title": "Mi Centro de Hidratación Perfecta",
+        "description": "Registra tus líquidos y explora opciones de hidratación diaria, deportiva, durante enfermedades y de nutrición líquida."
+      },
+      "shopping-list": {
+        "title": "Lista de compras inteligente",
+        "description": "Gestiona tus ingredientes, busca productos con el Coach de Supermercado, utiliza el escáner de productos y accede a comercios compatibles."
+      },
+      "recipe-maker": {
+        "title": "Creador de recetas",
+        "description": "Convierte una foto, captura de pantalla o idea de comida en una receta personalizada."
+      },
+      "macro-calculator": {
+        "title": "Calculadora de macros",
+        "description": "Calcula tus objetivos nutricionales y revisa tu configuración cuando cambien tu peso, actividad o metas."
+      },
+      "biometrics": {
+        "title": "Mis datos biométricos",
+        "description": "Registra tus macros, peso y medidas corporales, y revisa tu progreso a lo largo del tiempo."
+      },
+      "card-saved-meals": {
+        "title": "Favoritos",
+        "description": "Encuentra las comidas y recetas que has guardado en My Perfect Meals."
+      },
+      "card-inspiration": {
+        "title": "Diario e inspiración",
+        "description": "Escribe o dicta tus pensamientos, encuentra inspiración diaria y conserva un diario personal en este navegador."
+      },
+      "medical-sources": {
+        "title": "Fuentes e información médica",
+        "description": "Explora la información científica y médica en la que se basan los recursos nutricionales de la plataforma."
+      },
+      "meal-builders": {
+        "title": "Planificadores de comidas",
+        "description": "¿Todo listo para planificar tus comidas? Descubre las herramientas de planificación disponibles para ti."
+      }
+    }
   }
 }

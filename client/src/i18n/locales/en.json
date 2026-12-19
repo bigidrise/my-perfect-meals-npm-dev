@@ -6099,5 +6099,175 @@
       "unknown": "Workspace access is restricted and requires review. Contact support before continuing."
     },
     "selectionFailed": "Could not open this Organization Location. Review your workspace access before trying again."
+  },
+  "walkthrough": {
+    "builderBoard": {
+      "builder-week-navigation": {
+        "title": "Weekly Calendar",
+        "description": "Use the arrows to move between weeks and plan meals ahead."
+      },
+      "builder-days": {
+        "title": "Choose Your Day",
+        "description": "Select the day you want to plan meals for."
+      },
+      "builder-starch": {
+        "title": "Starch Meals",
+        "description": "Review the remaining starch-containing meal opportunities for the selected day."
+      },
+      "builder-clinical-supports": {
+        "title": "Active Clinical Supports",
+        "description": "See which clinical nutrition considerations are currently active in your meal planning."
+      },
+      "builder-hormonal-supports": {
+        "title": "Hormonal & Metabolic",
+        "description": "Review the active hormonal and metabolic considerations that inform your nutrition profile."
+      },
+      "builder-macro-summary": {
+        "title": "Daily Macro Summary",
+        "description": "Compare the selected day's meal totals with your nutrition targets. These may reflect your training schedule when active."
+      },
+      "builder-save-plan": {
+        "title": "Save Plan",
+        "description": "Save your current meal plan."
+      },
+      "builder-duplicate": {
+        "title": "Duplicate",
+        "description": "Copy your selected day's meal plan to other dates using the available duplicate options."
+      },
+      "builder-with-chef": {
+        "title": "With Chef",
+        "description": "Ask Chef to create a personalized meal for this meal slot."
+      },
+      "builder-favorites": {
+        "title": "Favorites",
+        "description": "Choose a meal you've previously saved."
+      },
+      "builder-describe": {
+        "title": "Describe It",
+        "description": "Describe the meal you want to record or add to your plan."
+      },
+      "builder-menu": {
+        "title": "Menu",
+        "description": "Open My Perfect Menu to discover personalized meal options."
+      },
+      "builder-snacks": {
+        "title": "Snacks",
+        "description": "Create a personalized snack, choose a favorite, or describe a snack to add to your plan."
+      },
+      "builder-daily-targets": {
+        "title": "Daily Targets",
+        "description": "Review your daily macro targets and use Quick Add to record additional nutrition when needed."
+      },
+      "builder-remaining": {
+        "title": "Remaining Today",
+        "description": "See your remaining macros based on the current day's recorded or planned nutrition and active targets."
+      }
+    },
+    "offerPageTitle": "Explore this page",
+    "builderSelection": {
+      "builder-selection-diabetic": {
+        "title": "Diabetic Hub and Meal Builder",
+        "description": "Track your blood glucose and plan meals around your applicable diabetes nutrition guardrails."
+      },
+      "builder-selection-glp1": {
+        "title": "Metabolic Medication Hub and Builder",
+        "description": "Log medication activity and plan meals around your metabolic medication nutrition profile."
+      },
+      "builder-selection-anti_inflammatory": {
+        "title": "Anti-Inflammatory Meal Builder",
+        "description": "Plan personalized meals that incorporate your anti-inflammatory nutrition preferences and restrictions."
+      },
+      "builder-selection-general_nutrition": {
+        "title": "General Nutrition Builder",
+        "description": "Plan meals around your personal nutrition goals, macro targets, and applicable coaching guidance."
+      }
+    },
+    "builderEntry": {
+      "builder-build-today": {
+        "title": "Build Today's Meals",
+        "description": "Use your existing nutrition profile and baseline macro targets to plan your meals."
+      },
+      "builder-training-schedule": {
+        "title": "Training Nutrition Schedule",
+        "description": "Adapt your daily nutrition targets around your workouts and rest days while honoring your applicable nutrition restrictions."
+      }
+    },
+    "pageTour": "Page Walkthrough",
+    "offerTitle": "Explore your Dashboard",
+    "offerBody": "Take a quick tour to learn where everything is.",
+    "start": "Start Walkthrough",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip Tour",
+    "finish": "Finish",
+    "disable": "Turn off automatic walkthroughs",
+    "automatic": "Automatic Walkthroughs",
+    "on": "ON",
+    "off": "OFF",
+    "automaticDescription": "Show guided tours when visiting new pages.",
+    "restart": "Restart all walkthroughs",
+    "progress": "{{current}} of {{total}}",
+    "dashboard": {
+      "quick-start": {
+        "title": "Quick Start",
+        "description": "Start with My Perfect Meals Academy or explore the App Library to learn what the platform can do."
+      },
+      "how-it-works": {
+        "title": "How It Works",
+        "description": "Watch short video tutorials that show you how to use My Perfect Meals."
+      },
+      "ask-chef": {
+        "title": "Ask Chef",
+        "description": "Ask nutrition questions, get guidance, or find your way around the platform."
+      },
+      "messages": {
+        "title": "Messages",
+        "description": "When available, communicate with your connected coach or healthcare professional, or manage client messages."
+      },
+      "daily-summary": {
+        "title": "Daily Summary",
+        "description": "Review your nutrition consistency and see how your daily nutrition is progressing."
+      },
+      "my-perfect-menu": {
+        "title": "My Perfect Menu",
+        "description": "Discover personalized meal ideas when you're unsure what to eat."
+      },
+      "hydration": {
+        "title": "My Perfect Hydration Center",
+        "description": "Track your fluids and explore everyday, athletic, sick-day, and liquid nutrition support."
+      },
+      "shopping-list": {
+        "title": "Smart Grocery List",
+        "description": "Manage grocery ingredients, find products with Grocery Store Coach, use Product Scan, and access supported online retailers."
+      },
+      "recipe-maker": {
+        "title": "Recipe Maker",
+        "description": "Turn a food photo, screenshot, or your own meal idea into a recipe personalized for you."
+      },
+      "macro-calculator": {
+        "title": "Macro Calculator",
+        "description": "Calculate your nutrition targets and revisit your settings when your weight, activity, or goals change."
+      },
+      "biometrics": {
+        "title": "My Biometrics",
+        "description": "Log your macros, weight, and body measurements, and review your progress over time."
+      },
+      "card-saved-meals": {
+        "title": "Favorites",
+        "description": "Find the meals and recipes you've saved from across My Perfect Meals."
+      },
+      "card-inspiration": {
+        "title": "Daily Journal & Inspiration",
+        "description": "Write or dictate your thoughts, find daily inspiration, and keep a personal journal stored in this browser."
+      },
+      "medical-sources": {
+        "title": "Sources & Medical Information",
+        "description": "Explore the scientific and medical information behind the platform's nutrition resources."
+      },
+      "meal-builders": {
+        "title": "Meal Builders",
+        "description": "Ready to plan your meals? Open Meal Builders to discover the meal-planning tools available to you."
+      }
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
@@ -926,8 +927,9 @@ function WeeklyMealBoardContent() {
         <div className="px-4 py-4 flex flex-col gap-3">
 
           {/* ROW 1: Week Navigation */}
+          <div className="flex justify-end"><WalkthroughPageButton /></div>
           <div className="flex items-center justify-center">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3" data-walkthrough-target="builder-week-navigation">
               <button
                 type="button"
                 onClick={onPrevWeek}
@@ -989,7 +991,7 @@ function WeeklyMealBoardContent() {
           {/* ROW 4.5: Active Clinical Supports */}
           {(scConditions.length > 0 || personalAntiSupport.available) && (
             <div className="flex justify-center">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs" data-walkthrough-target="builder-clinical-supports">
                 <span className="font-medium text-white/70"><ClinicalSupportLabel label="Active Clinical Supports:" /></span>
                 {[
                   { key: "anti-inflammatory", label: personalAntiSupport.enabled ? "Anti-Inflammatory (optional)" : "Anti-Inflammatory", isActive: personalAntiSupport.enabled || scConditions.includes('anti-inflammatory') || scConditions.includes('anti_inflammatory'), activeColor: "text-green-400", dotColor: "bg-green-400", dotGlow: "shadow-[0_0_4px_rgba(74,222,128,0.8)]" },
@@ -1013,7 +1015,7 @@ function WeeklyMealBoardContent() {
           {/* ROW 4.6: Hormonal & Metabolic */}
           {scConditions.length > 0 && (
             <div className="flex justify-center">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs" data-walkthrough-target="builder-hormonal-supports">
                 <span className="font-medium text-white/70"><ClinicalSupportLabel label="Hormonal & Metabolic:" /></span>
                 {[
                   { key: "hashimotos",         label: "Hashimoto's",        activeColor: "text-teal-300",   dotColor: "bg-teal-300",   dotGlow: "shadow-[0_0_4px_rgba(94,234,212,0.9)]"  },
@@ -1053,7 +1055,7 @@ function WeeklyMealBoardContent() {
                 variant="emerald"
                 className="px-3"
                 glow="emerald"
-                data-wt="wmb-save-week-button"
+                data-wt="wmb-save-week-button" data-walkthrough-target="builder-save-plan"
               >
                 {justSaved ? <Check className="h-3 w-3" /> : <Save className="h-3 w-3" />}
               </PillButton>
@@ -1065,7 +1067,7 @@ function WeeklyMealBoardContent() {
             <div className="inline-flex flex-col items-center gap-1">
               <PillButton
                 onClick={() => setShowDuplicateDayModal(true)}
-                data-testid="duplicate-button"
+                data-testid="duplicate-button" data-walkthrough-target="builder-duplicate"
                 active={true}
                 variant="sky"
                 className="px-3"

@@ -1,3 +1,4 @@
+import { WalkthroughSettings } from "@/components/walkthrough/WalkthroughControls";
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useOrgBranding } from "@/hooks/useOrgBranding";
@@ -503,6 +504,8 @@ export function ProfileSheet({ children }: ProfileSheetProps) {
             );
           })}
         </div>
+
+        <WalkthroughSettings />
 
         {/* Font Size Selector */}
         <div className="mt-4 p-4 bg-black/30 backdrop-blur-sm border border-white/10 rounded-xl">
