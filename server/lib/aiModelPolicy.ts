@@ -1,3 +1,5 @@
+import type OpenAI from "openai";
+
 /**
  * Central My Perfect Meals AI model policy.
  * Model selection is independent of clinical and nutrition safety.
@@ -23,6 +25,33 @@ export type AITextWorkload = keyof typeof AI_TEXT_POLICY;
 
 export function getAITextPolicy(workload: AITextWorkload) {
   return AI_TEXT_POLICY[workload];
+}
+
+/**
+ * Compatible Chat Completions parameters for each AI workload.
+ * Prompts, safety validation and response handling remain caller-owned.
+ */
+export function getAIChatParameters(
+  workload: AITextWorkload,
+  options: {
+    temperature?: number;
+    maxCompletionTokens?: number;
+  } = {},
+) {
+  const policy = getAITextPolicy(workload);
+
+  return {
+    model: policy.model,
+    reasoning_effort: policy.reasoningEffort as
+      OpenAI.Chat.ChatCompletionCreateParamsNonStreaming["reasoning_effort"],
+    ...(policy.reasoningEffort === "none" &&
+    options.temperature !== undefined
+      ? { temperature: options.temperature }
+      : {}),
+    ...(options.maxCompletionTokens !== undefined
+      ? { max_completion_tokens: options.maxCompletionTokens }
+      : {}),
+  };
 }
 
 export function isRetiringTextModel(model: string): boolean {

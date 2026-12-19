@@ -1,6 +1,6 @@
 // server/utils/openaiSafe.ts
 import OpenAI from "openai";
-import { AI_MODELS, getAITextPolicy, type AITextWorkload } from "../lib/aiModelPolicy";
+import { AI_MODELS, getAIChatParameters, type AITextWorkload } from "../lib/aiModelPolicy";
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 25000);
 const MAX_RETRIES = Number(process.env.LLM_MAX_RETRIES ?? 2);
@@ -27,7 +27,6 @@ export async function chatJson(opts: {
   system: string; user: string; workload: AITextWorkload; temperature?: number;
   timeoutMs?: number; maxRetries?: number;
 }): Promise<any> {
-  const policy = getAITextPolicy(opts.workload);
   let lastErr: any;
   const retries = opts.maxRetries ?? MAX_RETRIES;
 
@@ -36,11 +35,9 @@ export async function chatJson(opts: {
     const t = setTimeout(() => ac.abort("timeout"), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     try {
       const res = await openai.chat.completions.create({
-        model: policy.model,
-        reasoning_effort: policy.reasoningEffort as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming["reasoning_effort"],
-        ...(policy.reasoningEffort === "none"
-          ? { temperature: opts.temperature ?? 0.2 }
-          : {}),
+        ...getAIChatParameters(opts.workload, {
+          temperature: opts.temperature ?? 0.2,
+        }),
         messages: [
           { role: "system", content: opts.system },
           { role: "user", content: opts.user },

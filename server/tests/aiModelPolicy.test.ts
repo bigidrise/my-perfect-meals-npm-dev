@@ -2,6 +2,7 @@ import {
   AI_MODELS,
   AI_TEXT_POLICY,
   getAITextPolicy,
+  getAIChatParameters,
   isRetiringTextModel,
 } from "../lib/aiModelPolicy";
 
@@ -44,5 +45,40 @@ describe("Central AI model policy", () => {
     for (const policy of Object.values(AI_TEXT_POLICY)) {
       expect(isRetiringTextModel(policy.model)).toBe(false);
     }
+  });
+});
+
+describe("GPT request parameter compatibility", () => {
+  test.each(["coaching", "mealGeneration", "vision"] as const)(
+    "%s omits temperature and uses reasoning-compatible limits",
+    workload => {
+      const params = getAIChatParameters(workload, {
+        temperature: 0.4,
+        maxCompletionTokens: 2000,
+      });
+
+      expect(params.reasoning_effort).toBe("low");
+      expect(params.max_completion_tokens).toBe(2000);
+      expect(params).not.toHaveProperty("temperature");
+      expect(params).not.toHaveProperty("max_tokens");
+    }
+  );
+
+  test("background workloads retain supported temperature", () => {
+    expect(getAIChatParameters("background", {
+      temperature: 0.1,
+      maxCompletionTokens: 300,
+    })).toEqual({
+      model: AI_MODELS.background,
+      reasoning_effort: "none",
+      temperature: 0.1,
+      max_completion_tokens: 300,
+    });
+  });
+
+  test("unspecified optional parameters remain omitted", () => {
+    expect(getAIChatParameters("coaching")).not.toHaveProperty(
+      "max_completion_tokens"
+    );
   });
 });

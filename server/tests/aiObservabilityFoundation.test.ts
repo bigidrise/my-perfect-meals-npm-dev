@@ -283,7 +283,7 @@ describe("AI observability scope preservation", () => {
       path.resolve(process.cwd(), "server/utils/openaiSafe.ts"),
       "utf8",
     );
-    expect(openaiSafeSource).toContain("getAITextPolicy(opts.workload)");
+    expect(openaiSafeSource).toContain("getAIChatParameters(opts.workload,");
     expect(openaiSafeSource).toContain("model: AI_MODELS.imageGeneration");
     expect(openaiSafeSource).not.toContain("OPENAI_TEXT_MODEL");
     expect(openaiSafeSource).not.toContain("gpt-4o-mini");
