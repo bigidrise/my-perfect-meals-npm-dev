@@ -57,7 +57,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const isDesktop = useIsDesktop();
   const desktopDomain = shouldUseDesktopLayout();
-  const { isAuthenticated, user } = useAuth();
+  const { user } = useAuth();
+  const isAuthenticated = Boolean(user && !user.id?.startsWith("guest-"));
 
   const isFullScreen = FULL_SCREEN_ROUTES.some(
     (r) => location === r || location.startsWith(r + "/")
