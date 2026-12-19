@@ -99,8 +99,25 @@ test("Production preserves the original retailer query behavior", () => {
     render(<GroceryExportModal items={[chosen]} onClose={jest.fn()} />);
     expect(screen.getByRole("link")).toHaveAttribute("href", GROCERY_RETAILERS[0].buildItemUrl(chosen.name));
     expect(screen.queryByText("Synthetic Do not activate")).not.toBeInTheDocument();
-    expect(screen.queryByText(/^Needed:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Needed:/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Buy:/)).not.toBeInTheDocument();
   } finally { (actionsGate as any).shoppingProductActionsDevelopmentEnabled = true; }
+});
+
+test("hides Buy quantities across US and international retailers while preserving aggregated Needed amounts", () => {
+  const saltItems: ShoppingListItem[] = [
+    { ...items[0], id: "salt-1", normalizedName: "salt", name: "salt", quantity: 0.25, unit: "tsp", category: "Pantry" },
+    { ...items[0], id: "salt-2", normalizedName: "salt", name: "salt", quantity: 0.25, unit: "tsp", category: "Pantry" },
+  ];
+  render(<GroceryExportModal countryCode="US" items={saltItems} onClose={jest.fn()} />);
+  expect(screen.getByText("Needed: ½ tsp")).toBeInTheDocument();
+  expect(screen.queryByText(/^Buy:/)).not.toBeInTheDocument();
+
+  cleanup();
+  render(<GroceryExportModal countryCode="IN" items={saltItems} onClose={jest.fn()} />);
+  expect(screen.getByRole("button", { name: "BigBasket" })).toBeInTheDocument();
+  expect(screen.getByText("Needed: ½ tsp")).toBeInTheDocument();
+  expect(screen.queryByText(/^Buy:/)).not.toBeInTheDocument();
 });
 
 test("all grocery rows remain present with unchanged names, quantities and retailer links", () => {

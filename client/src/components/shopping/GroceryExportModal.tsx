@@ -21,7 +21,6 @@ import { groceryProductLabel } from "@/lib/savedGroceryRecommendation";
 import { shoppingProductActionsDevelopmentEnabled } from "@/lib/shoppingProductActionsGate";
 import type { ShoppingListItem } from "@/stores/shoppingListStore";
 import { buildConsolidatedItems } from "@/lib/shoppingConsolidation";
-import { getRetailQuantity, usesUsRetailEstimates } from "@/lib/retailIntelligence";
 import { formatQuantity } from "@/lib/formatQuantity";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { useTranslation } from "react-i18next";
@@ -154,15 +153,11 @@ export default function GroceryExportModal({
               const wasOpened = opened.has(item.id);
               const searchName = selected ? retailerSearchName(productName, searchOptions) : normalizeForRetailerSearch(item.name);
 
-              // Retail quantity: human shopping language (e.g. "1 lb", "1 bag")
-              const qty = usesUsRetailEstimates(countryCode, measurementSystem)
-                ? getRetailQuantity(item)
-                : item.requiredAmounts.map(amount =>
-                    formatQuantity(amount.quantity, amount.unit, measurementSystem)).join(" + ");
-              const needed = shoppingProductActionsDevelopmentEnabled
-                ? item.requiredAmounts.map(amount =>
-                    formatQuantity(amount.quantity, amount.unit, measurementSystem)).join(" + ")
-                : "";
+              const needed = item.requiredAmounts
+                .map((amount) =>
+                  formatQuantity(amount.quantity, amount.unit, measurementSystem),
+                )
+                .join(" + ");
 
               return (
                 <a
@@ -207,12 +202,6 @@ export default function GroceryExportModal({
                     {needed && (
                       <div className="text-orange-400 text-sm mt-0.5 font-medium">
                         {shoppingT("quantityNeeded", { quantity: needed })}
-                      </div>
-                    )}
-                    {qty && (
-                      <div className="text-orange-400 text-sm mt-0.5 font-medium">
-                        {shoppingProductActionsDevelopmentEnabled
-                          ? shoppingT("quantityBuy", { quantity: qty }) : qty}
                       </div>
                     )}
                   </div>
