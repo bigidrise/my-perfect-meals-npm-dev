@@ -399,12 +399,23 @@ export async function runConciergeConversation(params: {
     }
     const questionDestination = navigationDestinationQuestion(params.userMessage);
     if (questionDestination && params.tools.some(tool => tool.id === questionDestination)) {
-      if (developmentDiagnostics) {
-        selectedField = "verified_destination_directions";
-        return finish(envelope(verifiedFeatureDirections(questionDestination, responseLanguage)));
-      }
       selectedField = "verified_destination_offer";
-      const response = envelope(verifiedNavigationOffer(questionDestination, responseLanguage));
+      const directions = verifiedFeatureDirections(questionDestination, responseLanguage);
+      const permission = localized(
+        "Would you like me to take you there?",
+        "¿Quieres que te lleve allí?"
+      );
+      const directionsAndOffer = `${directions} ${permission}`;
+      const offer = independentConversation(directionsAndOffer, questionDestination)
+        ?? independentConversation(
+          verifiedNavigationOffer(questionDestination, responseLanguage),
+          questionDestination
+        );
+      if (!offer) {
+        selectedField = "verified_destination_directions";
+        return finish(envelope(directions));
+      }
+      const response = envelope(offer);
       response.presentation!.navigation = {
         state: "recommendation_pending", destinationId: questionDestination,
         goal: navigationGoal(questionDestination), offeredAt: new Date().toISOString(),

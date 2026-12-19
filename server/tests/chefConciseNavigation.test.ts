@@ -109,10 +109,14 @@ describe.each(["development", "production"])("%s concise navigation", runtime =>
       expect(navigationDestinationQuestion(question)).toBe(id);
       expect(explicitNavigationRequest(question)).toBeUndefined();
       const offered = await reply(question, { navigationIntent: "direct_request" });
-      expect(offered.presentation?.message).toBe(runtime === "development" ? verifiedFeatureDirections(id) : verifiedNavigationOffer(id));
+      expect(offered.presentation?.message).toBe(
+        id === "dogs" || id === "cats"
+          ? verifiedNavigationOffer(id)
+          : `${verifiedFeatureDirections(id)} Would you like me to take you there?`
+      );
       expect(offered.presentation?.destinationId).toBeUndefined();
       expect(offered.todayPlan.items).toEqual([]);
-      expect(offered.presentation?.navigation?.state).toBe(runtime === "development" ? undefined : "recommendation_pending");
+      expect(offered.presentation?.navigation?.state).toBe("recommendation_pending");
       const accepted = await reply(`Open ${name}.`);
       expect(accepted.presentation).toMatchObject({ destinationId: id,
         message: verifiedNavigationText(id),
@@ -204,13 +208,12 @@ describe.each(["development", "production"])("%s concise navigation", runtime =>
     "%s alias %s retains its canonical direct action", async (id, alias) => {
       expect(explicitNavigationRequest(`Take me to ${alias}.`)).toBe(id);
     });
-  test("the saved-meals question gives directions without creating a pending offer", async () => {
+  test("the saved-meals question gives directions and creates a pending consent offer", async () => {
     const offered = await reply("Where can I see my saved meals?");
-    expect(offered.presentation?.message).toBe(runtime === "development"
-      ? verifiedFeatureDirections("favorites") : verifiedNavigationOffer("favorites"));
+    expect(offered.presentation?.message).toBe(`${verifiedFeatureDirections("favorites")} Would you like me to take you there?`);
     expect(offered.presentation?.destinationId).toBeUndefined();
     expect(offered.todayPlan.items).toEqual([]);
-    expect(offered.presentation?.navigation?.state).toBe(runtime === "development" ? undefined : "recommendation_pending");
+    expect(offered.presentation?.navigation?.state).toBe("recommendation_pending");
     const accepted = await reply("Open Favorites.");
     expect(accepted.presentation).toMatchObject({
       destinationId: "favorites", message: verifiedNavigationText("favorites"),
@@ -226,6 +229,27 @@ describe.each(["development", "production"])("%s concise navigation", runtime =>
     expect(result.presentation?.destinationId).toBe("favorites");
     expect(COACH_DESTINATIONS.favorites.route).toBe("/saved-meals");
   });
+  test.each(["Smart Grocery List", "Shopping List", "Grocery List"])(
+    "%s location question offers navigation and honors confirmation",
+    async name => {
+      const offered = await reply(`How do I get to my ${name}?`);
+      expect(offered.presentation?.destinationId).toBeUndefined();
+      expect(offered.presentation?.navigation).toMatchObject({
+        state: "recommendation_pending",
+        destinationId: "smart_grocery_list",
+      });
+
+      const pending = offered.presentation!.navigation as PendingRecommendation;
+      const accepted = await reply("Yes.", {}, pending);
+
+      expect(accepted.presentation).toMatchObject({
+        destinationId: "smart_grocery_list",
+        navigation: { state: "navigation_confirmed" },
+      });
+      expect(COACH_DESTINATIONS.smart_grocery_list.route)
+        .toBe("/shopping-list-v2");
+    }
+  );
   test("Favorites explanation is not navigation consent", async () => {
     const answer = "Favorites is where you review meals you've saved.";
     const result = await reply("What is Favorites?", { message: answer });
