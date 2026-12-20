@@ -8,8 +8,11 @@
  *
  * Usage:
  *   node scripts/billing-sandbox/inspect-and-expire.mjs inspect
+ *   node scripts/billing-sandbox/inspect-and-expire.mjs advance-clock <businessId>
  *   node scripts/billing-sandbox/inspect-and-expire.mjs expire <businessId>
  */
+import fs from "node:fs";
+import { resolve } from "node:path";
 import Stripe from "stripe";
 import { assertSandboxStripeKeys, verifySandboxDatabase } from "./target.mjs";
 
@@ -22,7 +25,56 @@ const [, , action = "inspect", targetBusinessId] = process.argv;
 
 const client = await verifySandboxDatabase();
 try {
-  if (action === "expire") {
+  if (action === "advance-clock") {
+    if (!targetBusinessId) {
+      throw new Error("Usage: node scripts/billing-sandbox/inspect-and-expire.mjs advance-clock <businessId>");
+    }
+    const testClockPath = resolve(".local/billing-sandbox/test-clock.json");
+    if (!fs.existsSync(testClockPath)) {
+      throw new Error("Missing .local/billing-sandbox/test-clock.json — run setup-test-clock.mjs first.");
+    }
+    const testClockCfg = JSON.parse(fs.readFileSync(testClockPath, "utf8"));
+    const { rows } = await client.query(
+      `SELECT id, name, owner_user_id, status, stripe_customer_id, stripe_subscription_id
+         FROM businesses WHERE id = $1 LIMIT 1`,
+      [targetBusinessId],
+    );
+    const biz = rows[0];
+    if (!biz?.stripe_subscription_id) {
+      throw new Error(`Business ${targetBusinessId} not found or has no Stripe subscription.`);
+    }
+    const sub = await stripe.subscriptions.retrieve(biz.stripe_subscription_id);
+    const periodEnd = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+    if (!periodEnd) {
+      throw new Error(`Could not determine current_period_end for subscription ${sub.id}.`);
+    }
+    const targetFrozenTime = periodEnd + 3600; // +1 hour past end of billing period
+    await stripe.testHelpers.testClocks.advance(testClockCfg.testClockId, {
+      frozen_time: targetFrozenTime,
+    });
+    let clock = await stripe.testHelpers.testClocks.retrieve(testClockCfg.testClockId);
+    for (let i = 0; i < 60 && clock.status === "advancing"; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      clock = await stripe.testHelpers.testClocks.retrieve(testClockCfg.testClockId);
+    }
+    const updatedSub = await stripe.subscriptions.retrieve(biz.stripe_subscription_id);
+    console.log(
+      JSON.stringify(
+        {
+          action: "stripe_test_clock_advanced",
+          testClockId: clock.id,
+          clockStatus: clock.status,
+          simulatedNowIso: new Date(clock.frozen_time * 1000).toISOString(),
+          businessId: biz.id,
+          orgSubscriptionId: updatedSub.id,
+          orgSubscriptionStatus: updatedSub.status,
+          endedAtIso: updatedSub.ended_at ? new Date(updatedSub.ended_at * 1000).toISOString() : null,
+        },
+        null,
+        2,
+      ),
+    );
+  } else if (action === "expire") {
     if (!targetBusinessId) {
       throw new Error("Usage: node scripts/billing-sandbox/inspect-and-expire.mjs expire <businessId>");
     }

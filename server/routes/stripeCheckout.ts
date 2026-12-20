@@ -1301,9 +1301,21 @@ router.post("/checkout/business", requireAuth, async (req, res) => {
     if (billingQuote) await recordOrganizationCheckoutConsent(
       reservedBusiness.reservationId!, reservedBusiness.id, userId, billingQuote,
     );
+    // Isolated Billing Sandbox ONLY: attach checkout to a pre-provisioned Stripe Test Clock
+    // Organization customer so end-of-billing-cycle expiration can be fast-forwarded in Test Mode.
+    // Unreachable in Production (!deployed) and outside BILLING_SANDBOX_MODE.
+    const sandboxOrgTestClockCustomerId =
+      !deployed &&
+      process.env.BILLING_SANDBOX_MODE === "true" &&
+      getStripeKeyMode(stripeKey) === "TEST" &&
+      process.env.BILLING_SANDBOX_ORG_TEST_CLOCK_BUSINESS_ID === reservedBusiness.id &&
+      process.env.BILLING_SANDBOX_ORG_TEST_CLOCK_CUSTOMER_ID?.startsWith("cus_")
+        ? process.env.BILLING_SANDBOX_ORG_TEST_CLOCK_CUSTOMER_ID
+        : undefined;
     const session = await billingCheckoutCreator(stripe, pool, {
       kind: "organization", ownerUserId: userId, scopeId: reservedBusiness.id,
     })({
+      ...(sandboxOrgTestClockCustomerId ? { customer: sandboxOrgTestClockCustomerId } : {}),
       mode: "subscription",
       line_items: [
         {

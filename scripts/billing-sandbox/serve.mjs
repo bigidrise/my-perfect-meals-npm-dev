@@ -32,6 +32,11 @@ if (!webhookSecret.startsWith("whsec_")) {
   throw new Error("Missing sandbox webhook signing secret (whsec_...).");
 }
 
+const testClockPath = resolve(".local/billing-sandbox/test-clock.json");
+const testClockConfig = fs.existsSync(testClockPath)
+  ? JSON.parse(fs.readFileSync(testClockPath, "utf8"))
+  : null;
+
 const client = await verifySandboxDatabase();
 try {
   const { rows } = await client.query(`SELECT
@@ -73,6 +78,12 @@ const child = spawn(
       STRIPE_SECRET_KEY: secretKey,
       VITE_STRIPE_PUBLISHABLE_KEY: publishableKey,
       STRIPE_WEBHOOK_SECRET: webhookSecret,
+      ...(testClockConfig?.businessId && testClockConfig?.orgCustomerId
+        ? {
+            BILLING_SANDBOX_ORG_TEST_CLOCK_BUSINESS_ID: testClockConfig.businessId,
+            BILLING_SANDBOX_ORG_TEST_CLOCK_CUSTOMER_ID: testClockConfig.orgCustomerId,
+          }
+        : {}),
       ...sandboxConfig.prices,
     }),
   },
