@@ -87,6 +87,7 @@ import {
   macroCalculatorStorageKeys, readMacroCalculatorResumeStep,
   type MacroCalculatorStep as GuidedStep,
 } from "@/lib/macroCalculatorResume";
+import { shouldTreatMacroSetupAsExisting } from "@/lib/macroCalculatorCompletion";
 import { STARCH_MEAL_COUNTS, STARCH_TIMING_OPTIONS, legacyStarchMealCount, starchPreviewGrams } from "@shared/starchPreferences";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -963,8 +964,13 @@ function AccountMacroCounter() {
   );
 
   // Guided Mode State
-  const hasExistingSettings = savedSettings !== null && !isFromOnboarding
-    && (!setupGuideEnabled || savedMacroSetup.complete === true);
+  const hasExistingSettings = shouldTreatMacroSetupAsExisting({
+    hasSavedLocalSettings: savedSettings !== null,
+    isFromOnboarding,
+    setupGuideEnabled,
+    savedMacroSetupComplete: savedMacroSetup.complete,
+    user,
+  });
   const hasSavedMacroConfiguration = setupGuideEnabled
     ? savedMacroSetup.complete === true || (savedMacroSetup.complete === null && hasExistingMacroTargets)
     : hasExistingSettings || hasExistingMacroTargets;
@@ -1640,9 +1646,9 @@ function AccountMacroCounter() {
       saveEstimatedBodyFat(),
     ]);
 
-    // Step 4: Dispatch event, refresh auth user, mark clean.
+    // Step 4: Dispatch event, refresh auth user (fresh from DB), mark clean.
     window.dispatchEvent(new CustomEvent("mpm:targetsUpdated"));
-    await refreshUser();
+    await refreshUser({ fresh: true });
     setIsDirty(false);
 
     // Step 5: Navigate / complete callback only after all writes finish.
@@ -3371,17 +3377,11 @@ function AccountMacroCounter() {
                         try {
                           if (isGuestMode()) markMacrosCompleted();
                           const assignedBuilder = getAssignedBuilderFromStorage();
-                          if (!setupGuideEnabled) {
-                            advanceGuided("done");
-                            try { sessionStorage.removeItem(calculatorStorageKeys.step); } catch {}
-                          }
                           await performMacroAndBiometricsSave(buildMacroTargetsFromResults(), {
                             successTitle: "Macros & Stats Saved",
                             onComplete: () => {
-                              if (setupGuideEnabled) {
-                                advanceGuided("done");
-                                try { sessionStorage.removeItem(calculatorStorageKeys.step); } catch {}
-                              }
+                              advanceGuided("done");
+                              try { sessionStorage.removeItem(calculatorStorageKeys.step); } catch {}
                               if (hasActivePaidSubscription(user)) {
                                 setLocation(assignedBuilder.path);
                               } else {
