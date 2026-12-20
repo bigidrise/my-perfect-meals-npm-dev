@@ -124,6 +124,46 @@ router.post("/organization-access/:businessId/addon/:action", requireAuth, async
   }
 });
 
+import {
+  authorizeOrganizationProContinuation,
+  OrganizationProTransitionError,
+} from "../services/organizationProTransitionExecutionService";
+
+router.post("/organization-access/:businessId/pro-continuation", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const { businessId } = req.params;
+  const stripeKey = process.env.STRIPE_SECRET_KEY ?? "";
+  const deployed = process.env.REPLIT_DEPLOYMENT === "1" ||
+    process.env.REPLIT_DEPLOYMENT === "true";
+  if (process.env.SERVICE_BILLING_SNAPSHOTS_ENABLED !== "true" || !stripeKey ||
+      (!deployed && getStripeKeyMode(stripeKey) !== "TEST")) {
+    return res.status(503).json({ error: "Organization billing changes are not available." });
+  }
+  try {
+    assertStripeBillingOwnership(stripeKey);
+    const stripe = new Stripe(stripeKey, { apiVersion: "2025-10-29.clover" });
+    const originHeader = req.get("origin");
+    const originUrl = originHeader && /^https?:\/\//.test(originHeader)
+      ? originHeader
+      : `https://${req.get("host") || "myperfectmeals.com"}`;
+    const result = await authorizeOrganizationProContinuation({
+      userId: (req as any).authUser.id,
+      businessId,
+      originUrl,
+      stripe,
+    });
+    return res.json({ transition: result });
+  } catch (error) {
+    if (error instanceof OrganizationProTransitionError) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    console.error("[organization-pro-continuation] error:", error);
+    return res.status(503).json({
+      error: "Unable to schedule Pro continuation right now. No charge was made.",
+    });
+  }
+});
+
 router.post("/organization-access/:businessId/:action", requireAuth, async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   const { businessId, action } = req.params;

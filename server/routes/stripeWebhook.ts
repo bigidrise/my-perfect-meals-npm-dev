@@ -96,6 +96,10 @@ function eventObjectIdentity(event: Stripe.Event): {
 }
 
 import { computeEffectiveAccess } from "../services/effectiveAccess";
+import {
+  executeScheduledOrganizationProTransition,
+  recordPersonalSetupAuthorizationFromWebhook,
+} from "../services/organizationProTransitionExecutionService";
 
 const CLINICAL_PLAN_KEYS = ["mpm_ultimate", "mpm_ultimate_monthly", "mpm_ultimate_plan_2999"];
 
@@ -343,6 +347,21 @@ router.post("/", async (req, res) => {
       // ── Payment completed: new subscription ──────────────────────────────
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+
+        if (
+          session.mode === "setup" &&
+          session.metadata?.purpose === "organization_pro_continuation"
+        ) {
+          const setupResult = await recordPersonalSetupAuthorizationFromWebhook({
+            session,
+            stripe,
+          });
+          console.log(
+            `[webhook] organization_pro_continuation setup completed: recorded=${setupResult.recorded} reason=${setupResult.reason}`,
+          );
+          processedUserId = session.metadata.userId ?? null;
+          break;
+        }
 
         const metadata = session.metadata || {};
         if (hasStudioBillingMetadata(metadata)) {
@@ -856,15 +875,27 @@ router.post("/", async (req, res) => {
         console.log(`⚠️ [webhook] customer.subscription.deleted — access revoked for customer ${customerId}`);
 
         const planKey = cancelledLookupKey;
+        const cancelledBusinessId =
+          cancelledLookupKey === "clinical_business_monthly" && "businessId" in cancellation
+            ? cancellation.businessId
+            : null;
         await terminateDependentProCareRelationships({
           userId: affectedUser.id,
           planKey,
           isProCare: affectedUser.isProCare,
-          cancelledBusinessId:
-            cancelledLookupKey === "clinical_business_monthly" && "businessId" in cancellation
-              ? cancellation.businessId
-              : null,
+          cancelledBusinessId,
         });
+        if (cancelledLookupKey === "clinical_business_monthly" && cancelledBusinessId) {
+          const transitionResult = await executeScheduledOrganizationProTransition({
+            userId: affectedUser.id,
+            businessId: cancelledBusinessId,
+            sourceOrgSubscriptionId: subscription.id,
+            stripe,
+          });
+          console.log(
+            `[webhook] organization Pro continuation evaluated for business=${cancelledBusinessId}: outcome=${transitionResult.outcome}`,
+          );
+        }
         break;
       }
 

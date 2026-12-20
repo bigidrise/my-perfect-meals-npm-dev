@@ -46,9 +46,9 @@ describe("Unified complimentary access expiration & non-stacking policy", () => 
       }
     });
 
-    test("legacy trial_source=NULL with verified <=7-day window is safely replaced", () => {
+    test("ambiguous legacy trial_source=NULL record is NEVER superseded solely based on its <=7-day duration", () => {
       const created = new Date(now.getTime() - 1 * DAY_MS);
-      const ends = new Date(created.getTime() + 7 * DAY_MS); // 6 days left
+      const ends = new Date(created.getTime() + 7 * DAY_MS); // 6 days left (could be legacy 7d physician/promo grant)
       const sponsored14d = new Date(now.getTime() + 14 * DAY_MS);
 
       expect(
@@ -56,14 +56,14 @@ describe("Unified complimentary access expiration & non-stacking policy", () => 
           {
             trialSource: null,
             trialAccessType: null,
-            trialStartedAt: null,
+            trialStartedAt: created,
             createdAt: created,
             trialEndsAt: ends,
           },
           now,
           sponsored14d,
         ),
-      ).toBe(true);
+      ).toBe(false);
     });
 
     test("legacy trial_source=NULL with 14-day or 30-day physician/promo window is NEVER shortened", () => {

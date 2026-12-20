@@ -1,0 +1,644 @@
+/**
+ * Organization-to-Pro Membership Transition Execution Service
+ *
+ * Implements the complete $29.99/month Pro continuation lifecycle without using
+ * Stripe trial status (`trial_end` / `trialing`) to delay billing:
+ *
+ * 1. Personal payment authorization via Stripe Checkout `mode: "setup"` on the
+ *    user's PERSONAL Stripe customer (`users.stripe_customer_id`) — never reusing
+ *    an organization's saved card (`businesses.stripe_customer_id`) and charging
+ *    $0 before organization access expires.
+ * 2. For existing Essential (`mpm_basic`) personal subscribers, schedules an
+ *    in-place upgrade on their existing personal subscription rather than creating
+ *    a duplicate personal subscription.
+ * 3. Cancellation reversal (`keep`) atomically marks pending/scheduled transitions
+ *    `cancelled_by_reversal` before any Pro subscription is ever created.
+ * 4. Upon verified organization expiration (`customer.subscription.deleted`),
+ *    re-evaluates all active entitlements (other paid orgs, independent Studios,
+ *    existing personal plans) under a row lock:
+ *      - Supersedes (`cancelled_superseded`) if another entitlement exists.
+ *      - Otherwise creates/upgrades the personal Pro subscription with
+ *        `payment_behavior: "error_if_incomplete"` and a deterministic Stripe
+ *        idempotency key.
+ *      - Grants paid Pro entitlement ONLY on verified `active` billing; marks
+ *        `payment_failed` cleanly on card/payment failure without granting Pro.
+ */
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import type Stripe from "stripe";
+import { db } from "../db";
+import { businesses } from "../db/schema/business";
+import { studios, studioBilling } from "../db/schema/studio";
+import {
+  organizationMembershipTransitions,
+  type OrganizationMembershipTransition,
+} from "../db/schema/organizationMembershipTransitions";
+import { users } from "@shared/schema";
+import { STRIPE_PRICE_IDS } from "../config/stripePrices";
+import { readServiceBillingStatus, readVerifiedServiceBillingStatus } from "./serviceBillingStatus";
+import { isApprovedStudioPlanForType } from "./studioStripePlanCatalog";
+import {
+  evaluateOrganizationCancellationTransition,
+  PRO_CONTINUATION_MONTHLY_PRICE_USD,
+  PRO_CONTINUATION_PLAN_KEY,
+} from "./organizationTransitionService";
+
+export class OrganizationProTransitionError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code: string,
+  ) {
+    super(message);
+    this.name = "OrganizationProTransitionError";
+  }
+}
+
+async function countOtherActivePaidOwnedBusinesses(
+  tx: any,
+  userId: string,
+  excludeBusinessId: string,
+): Promise<number> {
+  const rows = await tx
+    .select({
+      id: businesses.id,
+      status: businesses.status,
+      commercialAccessMode: businesses.commercialAccessMode,
+      stripeSubscriptionId: businesses.stripeSubscriptionId,
+    })
+    .from(businesses)
+    .where(
+      and(
+        eq(businesses.ownerUserId, userId),
+        ne(businesses.id, excludeBusinessId),
+        eq(businesses.status, "active"),
+      ),
+    );
+  if (!Array.isArray(rows)) return 0;
+  return rows.filter(
+    (b: any) =>
+      b.id !== excludeBusinessId &&
+      b.commercialAccessMode === "paid" &&
+      Boolean(b.stripeSubscriptionId?.trim()),
+  ).length;
+}
+
+async function hasActiveIndependentPaidStudio(userId: string): Promise<boolean> {
+  try {
+    const ownedStudios = await db
+      .select({ id: studios.id, type: studios.type })
+      .from(studios)
+      .where(eq(studios.ownerUserId, userId));
+    if (!Array.isArray(ownedStudios) || ownedStudios.length === 0) return false;
+    const typeById = new Map(ownedStudios.map((s) => [s.id, s.type]));
+    const billingRows = await db
+      .select({
+        studioId: studioBilling.studioId,
+        stripeCustomerId: studioBilling.stripeCustomerId,
+        stripeSubscriptionId: studioBilling.stripeSubscriptionId,
+      })
+      .from(studioBilling)
+      .where(inArray(studioBilling.studioId, ownedStudios.map((s) => s.id)));
+    const bound = (billingRows ?? []).filter((r) => Boolean(r.stripeCustomerId && r.stripeSubscriptionId));
+    if (bound.length !== 1) return false;
+    const row = bound[0];
+    const status = await readVerifiedServiceBillingStatus({
+      serviceType: "professional",
+      ownerUserId: userId,
+      studioId: row.studioId,
+      stripeCustomerId: row.stripeCustomerId!,
+      stripeSubscriptionId: row.stripeSubscriptionId!,
+    });
+    return Boolean(
+      (status.state === "active" || status.state === "ending") &&
+      status.trustedPlanKey &&
+      isApprovedStudioPlanForType(status.trustedPlanKey, typeById.get(row.studioId)),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Initiates explicit personal payment authorization (`mode: "setup"` Checkout, $0 today,
+ * zero trial status) OR schedules an in-place Essential→Pro upgrade for an ending
+ * final paid organization.
+ */
+export async function authorizeOrganizationProContinuation(input: {
+  userId: string;
+  businessId: string;
+  originUrl: string;
+  stripe: Pick<Stripe, "customers" | "checkout" | "subscriptions">;
+}): Promise<{
+  transitionId: string;
+  mode: "new_personal_setup" | "in_place_essential_upgrade";
+  status: "pending_authorization" | "authorized_scheduled";
+  checkoutUrl: string | null;
+  effectiveAt: string;
+  monthlyPriceUsd: number;
+}> {
+  const proPriceId = STRIPE_PRICE_IDS[PRO_CONTINUATION_PLAN_KEY];
+  if (!proPriceId) {
+    throw new OrganizationProTransitionError(
+      "Pro continuation pricing is not configured.",
+      503,
+      "PRO_PRICE_UNAVAILABLE",
+    );
+  }
+
+  const [business] = await db
+    .select({
+      id: businesses.id,
+      ownerUserId: businesses.ownerUserId,
+      status: businesses.status,
+      commercialAccessMode: businesses.commercialAccessMode,
+      stripeCustomerId: businesses.stripeCustomerId,
+      stripeSubscriptionId: businesses.stripeSubscriptionId,
+    })
+    .from(businesses)
+    .where(and(eq(businesses.id, input.businessId), eq(businesses.ownerUserId, input.userId)))
+    .limit(1);
+
+  if (
+    !business ||
+    business.status !== "active" ||
+    business.commercialAccessMode !== "paid" ||
+    !business.stripeCustomerId ||
+    !business.stripeSubscriptionId
+  ) {
+    throw new OrganizationProTransitionError(
+      "Verified active or ending paid Organization required.",
+      409,
+      "ORGANIZATION_NOT_ELIGIBLE",
+    );
+  }
+
+  const orgBilling = await readServiceBillingStatus({
+    serviceType: "organization",
+    ownerUserId: input.userId,
+    businessId: business.id,
+    stripeCustomerId: business.stripeCustomerId,
+    stripeSubscriptionId: business.stripeSubscriptionId,
+    trustedPlanKey: "clinical_business_monthly",
+  });
+  if ((orgBilling.state !== "ending" && orgBilling.state !== "active") || !orgBilling.paidThrough) {
+    throw new OrganizationProTransitionError(
+      "Verified paid-through date is required before scheduling Pro continuation.",
+      409,
+      "PAID_THROUGH_UNVERIFIED",
+    );
+  }
+
+  const [userRow] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      planLookupKey: users.planLookupKey,
+      personalPlanLookupKey: users.personalPlanLookupKey,
+      stripeCustomerId: users.stripeCustomerId,
+      stripeSubscriptionId: users.stripeSubscriptionId,
+    })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
+  if (!userRow) {
+    throw new OrganizationProTransitionError("Account not found.", 404, "USER_NOT_FOUND");
+  }
+
+  const otherPaidOrgs = await countOtherActivePaidOwnedBusinesses(db, input.userId, business.id);
+  const independentStudio = await hasActiveIndependentPaidStudio(input.userId);
+  const nonStalePersonal =
+    userRow.personalPlanLookupKey ??
+    (userRow.planLookupKey === "clinical_business_monthly" ? null : userRow.planLookupKey) ??
+    null;
+
+  const evaluation = evaluateOrganizationCancellationTransition({
+    targetBusinessId: business.id,
+    paidThrough: orgBilling.paidThrough,
+    otherActivePaidOrganizationsCount: otherPaidOrgs,
+    hasIndependentPaidStudio: independentStudio,
+    personalPlanLookupKey: nonStalePersonal,
+  });
+
+  if (!evaluation.shouldExecuteProTransition || !evaluation.preview.proContinuationOffer) {
+    throw new OrganizationProTransitionError(
+      "Your account already has another active paid entitlement; no Pro continuation is needed.",
+      409,
+      "PRO_CONTINUATION_NOT_NEEDED",
+    );
+  }
+
+  // Strictly enforce personal customer partition — NEVER reuse business.stripeCustomerId.
+  let personalCustomerId = userRow.stripeCustomerId?.trim() || null;
+  if (personalCustomerId && personalCustomerId === business.stripeCustomerId) {
+    throw new OrganizationProTransitionError(
+      "Personal and Organization Stripe customers must remain separate.",
+      409,
+      "BILLING_PARTITION_CONFLICT",
+    );
+  }
+  if (!personalCustomerId) {
+    const created = await input.stripe.customers.create({
+      email: userRow.email || undefined,
+      metadata: { userId: input.userId, billingPartition: "personal" },
+    });
+    personalCustomerId = created.id;
+    await db
+      .update(users)
+      .set({ stripeCustomerId: personalCustomerId })
+      .where(and(eq(users.id, input.userId), sql`${users.stripeCustomerId} IS NULL`));
+  }
+
+  const effectiveAt = new Date(orgBilling.paidThrough);
+  const idempotencyKey = `org-pro-transition:${input.userId}:${business.id}:${business.stripeSubscriptionId}`;
+
+  if (evaluation.preview.existingPersonalRequiresInPlaceUpgrade && userRow.stripeSubscriptionId) {
+    const [saved] = await db
+      .insert(organizationMembershipTransitions)
+      .values({
+        userId: input.userId,
+        businessId: business.id,
+        sourceOrgSubscriptionId: business.stripeSubscriptionId,
+        personalStripeCustomerId: personalCustomerId,
+        targetPlanKey: PRO_CONTINUATION_PLAN_KEY,
+        recurringPriceCents: 2999,
+        transitionMode: "in_place_essential_upgrade",
+        effectiveAt,
+        status: "authorized_scheduled",
+        existingPersonalSubscriptionId: userRow.stripeSubscriptionId,
+        idempotencyKey,
+      })
+      .onConflictDoUpdate({
+        target: organizationMembershipTransitions.idempotencyKey,
+        set: {
+          status: "authorized_scheduled",
+          effectiveAt,
+          existingPersonalSubscriptionId: userRow.stripeSubscriptionId,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    return {
+      transitionId: saved.id,
+      mode: "in_place_essential_upgrade",
+      status: "authorized_scheduled",
+      checkoutUrl: null,
+      effectiveAt: effectiveAt.toISOString(),
+      monthlyPriceUsd: PRO_CONTINUATION_MONTHLY_PRICE_USD,
+    };
+  }
+
+  const [transition] = await db
+    .insert(organizationMembershipTransitions)
+    .values({
+      userId: input.userId,
+      businessId: business.id,
+      sourceOrgSubscriptionId: business.stripeSubscriptionId,
+      personalStripeCustomerId: personalCustomerId,
+      targetPlanKey: PRO_CONTINUATION_PLAN_KEY,
+      recurringPriceCents: 2999,
+      transitionMode: "new_personal_setup",
+      effectiveAt,
+      status: "pending_authorization",
+      idempotencyKey,
+    })
+    .onConflictDoUpdate({
+      target: organizationMembershipTransitions.idempotencyKey,
+      set: {
+        effectiveAt,
+        status: "pending_authorization",
+        updatedAt: new Date(),
+      },
+    })
+    .returning();
+
+  // Explicit personal payment authorization via mode="setup" ($0 charged today, NO trial status).
+  const session = await input.stripe.checkout.sessions.create({
+    mode: "setup",
+    customer: personalCustomerId,
+    payment_method_types: ["card"],
+    success_url: `${input.originUrl}/more?proContinuation=authorized&transitionId=${encodeURIComponent(transition.id)}`,
+    cancel_url: `${input.originUrl}/more?proContinuation=cancelled`,
+    metadata: {
+      purpose: "organization_pro_continuation",
+      transitionId: transition.id,
+      userId: input.userId,
+      businessId: business.id,
+      targetPlanKey: PRO_CONTINUATION_PLAN_KEY,
+    },
+  });
+
+  await db
+    .update(organizationMembershipTransitions)
+    .set({
+      stripeCheckoutSessionId: session.id,
+      updatedAt: new Date(),
+    })
+    .where(eq(organizationMembershipTransitions.id, transition.id));
+
+  return {
+    transitionId: transition.id,
+    mode: "new_personal_setup",
+    status: "pending_authorization",
+    checkoutUrl: session.url ?? null,
+    effectiveAt: effectiveAt.toISOString(),
+    monthlyPriceUsd: PRO_CONTINUATION_MONTHLY_PRICE_USD,
+  };
+}
+
+/**
+ * Records verified personal payment authorization after Stripe Checkout `mode: "setup"`
+ * completes. Idempotent against duplicate/out-of-order webhooks.
+ */
+export async function recordPersonalSetupAuthorizationFromWebhook(input: {
+  session: Stripe.Checkout.Session;
+  stripe: Pick<Stripe, "setupIntents">;
+}): Promise<{ recorded: boolean; reason: string }> {
+  if (
+    input.session.mode !== "setup" ||
+    input.session.metadata?.purpose !== "organization_pro_continuation"
+  ) {
+    return { recorded: false, reason: "NOT_PRO_CONTINUATION_SETUP" };
+  }
+
+  const transitionId = input.session.metadata.transitionId?.trim();
+  const setupIntentId =
+    typeof input.session.setup_intent === "string"
+      ? input.session.setup_intent
+      : input.session.setup_intent?.id ?? null;
+
+  if (!transitionId || !setupIntentId) {
+    return { recorded: false, reason: "MISSING_SETUP_IDENTITY" };
+  }
+
+  const setupIntent = await input.stripe.setupIntents.retrieve(setupIntentId);
+  const paymentMethodId =
+    typeof setupIntent.payment_method === "string"
+      ? setupIntent.payment_method
+      : setupIntent.payment_method?.id ?? null;
+  const setupCustomerId =
+    typeof setupIntent.customer === "string"
+      ? setupIntent.customer
+      : setupIntent.customer?.id ?? null;
+
+  if (setupIntent.status !== "succeeded" || !paymentMethodId || !setupCustomerId) {
+    return { recorded: false, reason: "SETUP_INTENT_NOT_SUCCEEDED" };
+  }
+
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(organizationMembershipTransitions)
+      .where(eq(organizationMembershipTransitions.id, transitionId))
+      .limit(1);
+
+    if (!row) return { recorded: false, reason: "TRANSITION_NOT_FOUND" };
+    if (row.personalStripeCustomerId !== setupCustomerId) {
+      return { recorded: false, reason: "CUSTOMER_MISMATCH" };
+    }
+    if (row.status !== "pending_authorization") {
+      return { recorded: false, reason: `IGNORED_IN_STATE_${row.status.toUpperCase()}` };
+    }
+
+    await tx
+      .update(organizationMembershipTransitions)
+      .set({
+        status: "authorized_scheduled",
+        stripeSetupIntentId: setupIntentId,
+        authorizedPaymentMethodId: paymentMethodId,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizationMembershipTransitions.id, row.id));
+
+    return { recorded: true, reason: "AUTHORIZED_SCHEDULED" };
+  });
+}
+
+/**
+ * Called inside `changeOrganizationRenewal(..., "keep")` to abort any pending or
+ * scheduled Pro transition before organization access expires.
+ */
+export async function cancelPendingOrganizationTransitionsForReversal(
+  tx: any,
+  input: { userId: string; businessId: string },
+): Promise<{ cancelledCount: number }> {
+  try {
+    const updated = await tx
+      .update(organizationMembershipTransitions)
+      .set({
+        status: "cancelled_by_reversal",
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(organizationMembershipTransitions.userId, input.userId),
+          eq(organizationMembershipTransitions.businessId, input.businessId),
+          inArray(organizationMembershipTransitions.status, [
+            "pending_authorization",
+            "authorized_scheduled",
+          ]),
+        ),
+      )
+      .returning({ id: organizationMembershipTransitions.id });
+    return { cancelledCount: Array.isArray(updated) ? updated.length : 0 };
+  } catch {
+    // Graceful no-op when additive table has not been migrated yet.
+    return { cancelledCount: 0 };
+  }
+}
+
+/**
+ * Executes an `authorized_scheduled` $29.99/month Pro transition ONLY upon verified
+ * organization expiration (`customer.subscription.deleted`).
+ *
+ * Re-evaluates all entitlements at execution time, uses deterministic Stripe
+ * idempotency keys, NEVER uses trial status, and NEVER grants Pro on payment failure.
+ */
+export async function executeScheduledOrganizationProTransition(input: {
+  userId: string;
+  businessId: string;
+  sourceOrgSubscriptionId: string;
+  stripe: Pick<Stripe, "subscriptions">;
+}): Promise<{
+  outcome:
+    | "no_scheduled_transition"
+    | "cancelled_superseded"
+    | "completed"
+    | "payment_failed";
+  stripeSubscriptionId?: string | null;
+  failureCode?: string | null;
+}> {
+  let transition: OrganizationMembershipTransition | undefined;
+  try {
+    const [row] = await db
+      .select()
+      .from(organizationMembershipTransitions)
+      .where(
+        and(
+          eq(organizationMembershipTransitions.userId, input.userId),
+          eq(organizationMembershipTransitions.businessId, input.businessId),
+          eq(organizationMembershipTransitions.sourceOrgSubscriptionId, input.sourceOrgSubscriptionId),
+          eq(organizationMembershipTransitions.status, "authorized_scheduled"),
+        ),
+      )
+      .limit(1);
+    transition = row;
+  } catch {
+    // Graceful no-op if additive table is not migrated yet.
+    return { outcome: "no_scheduled_transition" };
+  }
+
+  if (!transition) {
+    return { outcome: "no_scheduled_transition" };
+  }
+
+  const [userRow] = await db
+    .select({
+      planLookupKey: users.planLookupKey,
+      personalPlanLookupKey: users.personalPlanLookupKey,
+      stripeCustomerId: users.stripeCustomerId,
+      stripeSubscriptionId: users.stripeSubscriptionId,
+    })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
+
+  const otherPaidOrgs = await countOtherActivePaidOwnedBusinesses(db, input.userId, input.businessId);
+  const independentStudio = await hasActiveIndependentPaidStudio(input.userId);
+  const nonStalePersonal =
+    userRow?.personalPlanLookupKey ??
+    (userRow?.planLookupKey === "clinical_business_monthly" ? null : userRow?.planLookupKey) ??
+    null;
+
+  const reeval = evaluateOrganizationCancellationTransition({
+    targetBusinessId: input.businessId,
+    paidThrough: transition.effectiveAt.toISOString(),
+    otherActivePaidOrganizationsCount: otherPaidOrgs,
+    hasIndependentPaidStudio: independentStudio,
+    personalPlanLookupKey: nonStalePersonal,
+  });
+
+  if (!reeval.shouldExecuteProTransition) {
+    await db
+      .update(organizationMembershipTransitions)
+      .set({
+        status: "cancelled_superseded",
+        updatedAt: new Date(),
+      })
+      .where(eq(organizationMembershipTransitions.id, transition.id));
+    return { outcome: "cancelled_superseded" };
+  }
+
+  const proPriceId = STRIPE_PRICE_IDS[PRO_CONTINUATION_PLAN_KEY];
+  if (!proPriceId) {
+    await db
+      .update(organizationMembershipTransitions)
+      .set({
+        status: "payment_failed",
+        failureCode: "PRO_PRICE_UNAVAILABLE",
+        updatedAt: new Date(),
+      })
+      .where(eq(organizationMembershipTransitions.id, transition.id));
+    return { outcome: "payment_failed", failureCode: "PRO_PRICE_UNAVAILABLE" };
+  }
+
+  try {
+    let executedSub: Stripe.Subscription;
+
+    if (
+      transition.transitionMode === "in_place_essential_upgrade" &&
+      transition.existingPersonalSubscriptionId
+    ) {
+      const existingSub = await input.stripe.subscriptions.retrieve(
+        transition.existingPersonalSubscriptionId,
+      );
+      const existingCustomerId =
+        typeof existingSub.customer === "string"
+          ? existingSub.customer
+          : existingSub.customer?.id;
+      const itemId = existingSub.items?.data?.[0]?.id;
+      if (
+        existingSub.status !== "active" ||
+        existingCustomerId !== transition.personalStripeCustomerId ||
+        !itemId
+      ) {
+        throw Object.assign(new Error("Existing Essential subscription not eligible for in-place upgrade"), {
+          code: "EXISTING_SUBSCRIPTION_INELIGIBLE",
+        });
+      }
+      executedSub = await input.stripe.subscriptions.update(
+        existingSub.id,
+        {
+          items: [{ id: itemId, price: proPriceId }],
+          proration_behavior: "create_prorations",
+          payment_behavior: "error_if_incomplete",
+          metadata: {
+            ...(existingSub.metadata ?? {}),
+            userId: input.userId,
+            planLookupKey: PRO_CONTINUATION_PLAN_KEY,
+            transitionId: transition.id,
+          },
+        },
+        { idempotencyKey: `mpm-org-pro-transition:${transition.id}` },
+      );
+    } else {
+      if (!transition.authorizedPaymentMethodId) {
+        throw Object.assign(new Error("Missing authorized personal payment method"), {
+          code: "MISSING_PAYMENT_METHOD",
+        });
+      }
+      // Real immediate paid subscription at verified expiration — ZERO trial status.
+      executedSub = await input.stripe.subscriptions.create(
+        {
+          customer: transition.personalStripeCustomerId,
+          items: [{ price: proPriceId }],
+          default_payment_method: transition.authorizedPaymentMethodId,
+          payment_behavior: "error_if_incomplete",
+          metadata: {
+            userId: input.userId,
+            planLookupKey: PRO_CONTINUATION_PLAN_KEY,
+            transitionId: transition.id,
+            sourceBusinessId: input.businessId,
+          },
+        },
+        { idempotencyKey: `mpm-org-pro-transition:${transition.id}` },
+      );
+    }
+
+    if (executedSub.status !== "active") {
+      const failureCode = `STRIPE_SUBSCRIPTION_${executedSub.status.toUpperCase()}`;
+      await db
+        .update(organizationMembershipTransitions)
+        .set({
+          status: "payment_failed",
+          failureCode,
+          updatedAt: new Date(),
+        })
+        .where(eq(organizationMembershipTransitions.id, transition.id));
+      return { outcome: "payment_failed", failureCode };
+    }
+
+    await db
+      .update(organizationMembershipTransitions)
+      .set({
+        status: "completed",
+        executedStripeSubscriptionId: executedSub.id,
+        failureCode: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizationMembershipTransitions.id, transition.id));
+
+    return { outcome: "completed", stripeSubscriptionId: executedSub.id };
+  } catch (err: any) {
+    const failureCode = String(err?.code || err?.type || "PAYMENT_FAILED").slice(0, 64);
+    await db
+      .update(organizationMembershipTransitions)
+      .set({
+        status: "payment_failed",
+        failureCode,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizationMembershipTransitions.id, transition.id));
+    return { outcome: "payment_failed", failureCode };
+  }
+}

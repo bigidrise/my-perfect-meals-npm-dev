@@ -73,21 +73,10 @@ export function isSupersedeableIntroductoryTrial(
     return true;
   }
 
-  // Any explicit non-introductory source (pilot_program, client_access, promotion,
-  // business_client_invite, business_staff_invite, etc.) is preserved.
-  if (normalizedSource !== null && normalizedSource !== "") {
-    return false;
-  }
-
-  // Legacy `trial_source IS NULL` verification: only classify as an ordinary
-  // introductory trial when we have a verified anchor (`trialStartedAt` or `createdAt`)
-  // and the original total window length is <= 7 days (+1h tolerance).
-  const anchor = toDate(record.trialStartedAt) ?? toDate(record.createdAt);
-  if (!anchor) {
-    return false;
-  }
-  const originalDurationMs = trialEndsAt.getTime() - anchor.getTime();
-  return originalDurationMs > 0 && originalDurationMs <= INTRO_TRIAL_MAX_MS;
+  // Fail closed for ALL other sources — including ambiguous legacy `trial_source IS NULL`
+  // records. Never shorten or supersede an ambiguous legacy record solely based on its
+  // duration (it could be a legacy 7-day physician-authorized or promotional grant).
+  return false;
 }
 
 /**
