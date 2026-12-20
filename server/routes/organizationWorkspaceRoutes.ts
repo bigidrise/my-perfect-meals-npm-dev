@@ -127,6 +127,7 @@ router.post("/organization-access/:businessId/addon/:action", requireAuth, async
 
 import {
   authorizeOrganizationProContinuation,
+  reconcilePersonalSetupAuthorizationForUser,
   OrganizationProTransitionError,
 } from "../services/organizationProTransitionExecutionService";
 
@@ -174,6 +175,37 @@ router.post("/organization-access/:businessId/pro-continuation", requireAuth, as
     return res.status(503).json({
       error: "Unable to schedule Pro continuation right now. No charge was made.",
     });
+  }
+});
+
+router.post("/organization-pro-continuation/reconcile", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const transitionId = typeof req.body?.transitionId === "string" ? req.body.transitionId.trim() : "";
+  const sessionId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : null;
+  if (!transitionId) {
+    return res.status(400).json({ error: "transitionId is required." });
+  }
+  const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
+  const deployed = process.env.REPLIT_DEPLOYMENT === "1" || process.env.REPLIT_DEPLOYMENT === "true";
+  if (!stripeKey || (!deployed && getStripeKeyMode(stripeKey) !== "TEST")) {
+    return res.status(503).json({ error: "Billing verification is unavailable in this environment." });
+  }
+  try {
+    assertStripeBillingOwnership(stripeKey);
+    const stripe = new Stripe(stripeKey, { apiVersion: "2025-10-29.clover" });
+    const result = await reconcilePersonalSetupAuthorizationForUser({
+      userId: (req as any).authUser.id,
+      transitionId,
+      sessionId,
+      stripe,
+    });
+    return res.json({ reconciliation: result });
+  } catch (error) {
+    if (error instanceof OrganizationProTransitionError) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    console.error("[organization-pro-continuation/reconcile] error:", error);
+    return res.status(503).json({ error: "Unable to verify Pro continuation authorization right now." });
   }
 });
 

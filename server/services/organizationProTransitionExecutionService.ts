@@ -366,7 +366,7 @@ export async function authorizeOrganizationProContinuation(input: {
     mode: "setup",
     customer: personalCustomerId,
     payment_method_types: ["card"],
-    success_url: `${input.originUrl}/more?proContinuation=authorized&transitionId=${encodeURIComponent(transition.id)}`,
+    success_url: `${input.originUrl}/more?proContinuation=authorized&transitionId=${encodeURIComponent(transition.id)}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${input.originUrl}/more?proContinuation=cancelled`,
     metadata: {
       purpose: "organization_pro_continuation",
@@ -463,6 +463,82 @@ export async function recordPersonalSetupAuthorizationFromWebhook(input: {
 
     return { recorded: true, reason: "AUTHORIZED_SCHEDULED" };
   });
+}
+
+/**
+ * Authenticated return-URL reconciliation for `/more?proContinuation=authorized&transitionId=...`.
+ * Verifies the completed Stripe `mode="setup"` Checkout Session directly against Stripe so the
+ * customer immediately sees `authorized_scheduled` even if webhook delivery is delayed or unavailable.
+ */
+export async function reconcilePersonalSetupAuthorizationForUser(input: {
+  userId: string;
+  transitionId: string;
+  sessionId?: string | null;
+  stripe: Pick<Stripe, "checkout" | "setupIntents">;
+}): Promise<{ recorded: boolean; reason: string; status: string }> {
+  const [row] = await db
+    .select()
+    .from(organizationMembershipTransitions)
+    .where(
+      and(
+        eq(organizationMembershipTransitions.id, input.transitionId),
+        eq(organizationMembershipTransitions.userId, input.userId),
+      ),
+    )
+    .limit(1);
+
+  if (!row) {
+    throw new OrganizationProTransitionError("Scheduled transition not found.", 404, "TRANSITION_NOT_FOUND");
+  }
+  if (row.status === "authorized_scheduled") {
+    return { recorded: true, reason: "ALREADY_AUTHORIZED_SCHEDULED", status: row.status };
+  }
+  if (row.status !== "pending_authorization") {
+    return { recorded: false, reason: `IGNORED_IN_STATE_${row.status.toUpperCase()}`, status: row.status };
+  }
+
+  let matchedSession: Stripe.Checkout.Session | null = null;
+  if (input.sessionId && /^cs_(?:test|live)_[A-Za-z0-9]+$/.test(input.sessionId)) {
+    const candidate = await input.stripe.checkout.sessions.retrieve(input.sessionId);
+    if (
+      candidate.mode === "setup" &&
+      candidate.status === "complete" &&
+      candidate.metadata?.transitionId === row.id &&
+      candidate.metadata?.userId === input.userId
+    ) {
+      matchedSession = candidate;
+    }
+  }
+
+  if (!matchedSession) {
+    const sessions = await input.stripe.checkout.sessions.list({
+      customer: row.personalStripeCustomerId,
+      limit: 10,
+    });
+    matchedSession =
+      sessions.data.find(
+        (s) =>
+          s.mode === "setup" &&
+          s.status === "complete" &&
+          s.metadata?.purpose === "organization_pro_continuation" &&
+          s.metadata?.transitionId === row.id &&
+          s.metadata?.userId === input.userId,
+      ) ?? null;
+  }
+
+  if (!matchedSession) {
+    return { recorded: false, reason: "COMPLETED_SETUP_SESSION_NOT_FOUND", status: row.status };
+  }
+
+  const outcome = await recordPersonalSetupAuthorizationFromWebhook({
+    session: matchedSession,
+    stripe: input.stripe,
+  });
+  return {
+    recorded: outcome.recorded,
+    reason: outcome.reason,
+    status: outcome.recorded ? "authorized_scheduled" : row.status,
+  };
 }
 
 /**

@@ -151,6 +151,24 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
     if (!userId) return () => { cancelled = true; };
     void (async () => {
       try {
+        const params = new URLSearchParams(window.location.search);
+        const proStatus = params.get("proContinuation");
+        const transitionId = params.get("transitionId");
+        const sessionId = params.get("session_id");
+        if (proStatus === "authorized" && transitionId) {
+          await fetch(apiUrl("/api/business/workspace/organization-pro-continuation/reconcile"), {
+            method: "POST",
+            credentials: "include",
+            cache: "no-store",
+            headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+            body: JSON.stringify({ transitionId, sessionId }),
+          }).catch(() => {});
+          params.delete("proContinuation");
+          params.delete("transitionId");
+          params.delete("session_id");
+          const nextSearch = params.toString();
+          window.history.replaceState({}, "", `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`);
+        }
         const fresh = await loadStatus();
         if (!cancelled) setStatus(fresh);
       } catch {
