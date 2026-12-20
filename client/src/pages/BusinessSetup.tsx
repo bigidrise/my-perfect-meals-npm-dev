@@ -548,7 +548,7 @@ export default function BusinessSetup() {
               ? "/business-organizations"
               : "/business/start"
           )}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-transparent px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
           data-testid="business-setup-back"
         >
           <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
