@@ -1248,7 +1248,7 @@ export default function BusinessDashboard() {
           <button
             type="button"
             onClick={() => setLocation("/business-organizations")}
-            className="inline-flex items-center gap-2 bg-transparent py-2 text-sm font-semibold text-white active:scale-[0.98]"
+            className="inline-flex items-center gap-2 bg-transparent py-2 text-sm font-semibold text-orange-400 active:scale-[0.98]"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             {t("businessDashboard.workspace.hub")}
