@@ -194,8 +194,10 @@ describe("organization-owned Rewardful lifecycle", () => {
     const routes = read("server/routes/affiliateRoutes.ts");
 
     expect(dashboard).toContain("<RewardfulPayoutGuidance");
-    expect(businessDashboard).toContain("<RewardfulPayoutGuidance");
-    expect(businessDashboard).toContain('fetch("/api/affiliate/dashboard-link"');
+    expect(businessDashboard).not.toContain("<RewardfulPayoutGuidance");
+    expect(businessDashboard).not.toContain("/api/affiliate/dashboard-link");
+    expect(dashboard).toContain("`/api/affiliate/dashboard-link${scopeQuery}`");
+    expect(dashboard).toContain("onOpenRewardful={openPortal}");
     expect(guidance).toContain("Set Up / Manage Payouts in Rewardful");
     expect(guidance).toContain("Connect Rewardful first");
     expect(guidance).toContain("does not collect or store");

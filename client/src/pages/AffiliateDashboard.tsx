@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
@@ -106,15 +107,18 @@ function Card({
   delay = 0,
   className = "",
   "data-testid": dataTestId,
+  "data-walkthrough-target": walkthroughTarget,
 }: {
   children: React.ReactNode;
   delay?: number;
   className?: string;
   "data-testid"?: string;
+  "data-walkthrough-target"?: string;
 }) {
   return (
     <motion.div
       data-testid={dataTestId}
+      data-walkthrough-target={walkthroughTarget}
       className={`p-5 rounded-2xl bg-white/5 border border-white/10 ${className}`}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
@@ -645,6 +649,9 @@ export default function AffiliateDashboard() {
     commercialState: null,
   };
 
+  const showRevenueDashboard = account.isActive || account.hasLinkedRewardful;
+  const revenueTourVariant = `${effectiveScope === "organization" ? "organization" : "personal"}-${showRevenueDashboard ? "active" : "setup"}`;
+
   const qrSrc = account.rewardfulReferralUrl
     ? `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=16&color=000000&bgcolor=ffffff&data=${encodeURIComponent(account.rewardfulReferralUrl)}`
     : null;
@@ -652,6 +659,7 @@ export default function AffiliateDashboard() {
   return (
     <>
       <motion.div
+        data-partner-revenue-tour={revenueTourVariant}
         className={`min-h-screen bg-gradient-to-br ${BC_GRADIENT} pb-32 overflow-x-hidden`}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -695,9 +703,13 @@ export default function AffiliateDashboard() {
             </button>
           )}
 
+          <div className="flex justify-end">
+            <WalkthroughPageButton />
+          </div>
+
           {hasPersonalScope && hasOrganizationScope && (
             <div
-              data-testid="affiliate-scope-switcher"
+              data-testid="affiliate-scope-switcher" data-walkthrough-target="revenue-scope"
               className="rounded-2xl bg-white/5 border border-white/15 p-3 space-y-2"
             >
               <p className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
@@ -752,7 +764,6 @@ export default function AffiliateDashboard() {
               account.academyProgression?.nextStep?.route && !phase1Done
                 ? account.academyProgression.nextStep.route
                 : "/academy/platform-mastery/lesson/lesson-01";
-            const showRevenueDashboard = account.isActive || account.hasLinkedRewardful;
 
             const steps = [
               {
@@ -835,7 +846,7 @@ export default function AffiliateDashboard() {
                 {!showRevenueDashboard && (
                   <>
                     {/* 1. Get Started */}
-                    <Card className="border-orange-500/30 bg-white/5" data-testid="partner-onboarding-checklist">
+                    <Card className="border-orange-500/30 bg-white/5" data-testid="partner-onboarding-checklist" data-walkthrough-target="revenue-get-started">
                       <CardLabel>{t("partnerOnboarding.eyebrow")}</CardLabel>
                       {!isPersonal && account.organizationName && (
                         <p className="text-base font-bold text-white mb-3" data-testid="active-organization-name">
@@ -914,7 +925,7 @@ export default function AffiliateDashboard() {
                     </Card>
 
                     {/* 2. Set Up Rewardful — form always visible; submission disabled until all eligibility checks pass */}
-                    <Card className="border-orange-500/30 bg-orange-500/10" data-testid="rewardful-setup-card">
+                    <Card className="border-orange-500/30 bg-orange-500/10" data-testid="rewardful-setup-card" data-walkthrough-target="revenue-setup">
                       <CardLabel>{t("partnerOnboarding.setupRewardfulHeading")}</CardLabel>
                       <p className="text-xs leading-relaxed text-gray-200">
                         {t("partnerOnboarding.setupRewardfulIntro")}
@@ -1047,7 +1058,7 @@ export default function AffiliateDashboard() {
                     </Card>
 
                     {/* 3. Commission Program Summary (Verified Only) */}
-                    <Card data-testid="commission-program-card">
+                    <Card data-testid="commission-program-card" data-walkthrough-target="revenue-terms">
                       <CardLabel>{programTitle}</CardLabel>
                       <div className="grid grid-cols-2 gap-3 mt-2">
                         <div className="rounded-xl bg-black/40 border border-white/10 p-3.5">
@@ -1136,7 +1147,7 @@ export default function AffiliateDashboard() {
 
                       {account.rewardfulReferralUrl && (
                         <>
-                          <div className="mb-3">
+                          <div data-walkthrough-target="revenue-referral" className="mb-3">
                             <div className="rounded-xl bg-white/10 border border-white/10 p-3 mb-2">
                               <p className="font-mono text-xs text-gray-200 break-all leading-relaxed">
                                 {account.rewardfulReferralUrl}
@@ -1173,7 +1184,7 @@ export default function AffiliateDashboard() {
 
                           {/* My Promo Code — when assigned */}
                           {partnerRecord?.promoCode && (
-                            <div className="mb-3 pt-3 border-t border-white/10">
+                            <div data-walkthrough-target="revenue-promo" className="mb-3 pt-3 border-t border-white/10">
                               <p className="text-xs text-gray-300 mb-1.5">My Promo Code</p>
                               <div className="flex items-center justify-between gap-3">
                                 <p className="text-sm font-black text-orange-400 tracking-widest">{partnerRecord.promoCode}</p>
@@ -1194,7 +1205,7 @@ export default function AffiliateDashboard() {
                           )}
 
                           {/* My QR Code */}
-                          <div className="pt-3 border-t border-white/10">
+                          <div data-walkthrough-target="revenue-qr" className="pt-3 border-t border-white/10">
                             <p className="text-xs text-gray-300 mb-1.5">My QR Code</p>
                             <button
                               onClick={() => setShowQR((v) => !v)}
@@ -1234,7 +1245,7 @@ export default function AffiliateDashboard() {
 
                           {/* Organization Offers — business accounts only */}
                           {!isPersonal && (
-                            <div className="mt-4 pt-4 border-t border-white/10">
+                            <div data-walkthrough-target="revenue-offers" className="mt-4 pt-4 border-t border-white/10">
                               <p className="text-xs font-bold text-white mb-1">Business Offer Links</p>
                               <p className="text-xs leading-relaxed text-gray-300 mb-3">
                                 Reusable links that grant server-authorized complimentary access while preserving this organization’s Rewardful attribution.
@@ -1299,7 +1310,7 @@ export default function AffiliateDashboard() {
                     </Card>
 
                     {/* Analytics & Commissions */}
-                    <Card delay={0.1} data-testid="rewardful-analytics-card">
+                    <Card delay={0.1} data-testid="rewardful-analytics-card" data-walkthrough-target="revenue-analytics">
                       <div className="flex items-center gap-3 mb-3">
                         <div className="h-8 w-8 rounded-lg bg-orange-500/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
                           <BarChart2 className="h-4 w-4 text-orange-400" />
@@ -1323,7 +1334,7 @@ export default function AffiliateDashboard() {
                     </Card>
 
                     {/* Get Paid */}
-                    <Card delay={0.14}>
+                    <Card delay={0.14} data-walkthrough-target="revenue-payouts">
                       <div className="flex items-center gap-3 mb-3">
                         <div className="h-8 w-8 rounded-lg bg-orange-500/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
                           <ExternalLink className="h-4 w-4 text-orange-400" />
@@ -1340,7 +1351,7 @@ export default function AffiliateDashboard() {
                     </Card>
 
                     {/* Verified Commission Summary */}
-                    <Card delay={0.18} data-testid="commission-program-card">
+                    <Card delay={0.18} data-testid="commission-program-card" data-walkthrough-target="revenue-terms">
                       <CardLabel>{programTitle}</CardLabel>
                       <div className="grid grid-cols-2 gap-3 mt-2">
                         <div className="rounded-xl bg-black/40 border border-white/10 p-3.5">

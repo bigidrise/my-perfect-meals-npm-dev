@@ -50,7 +50,6 @@ import OrganizationInvitationsAccess from "@/components/business/OrganizationInv
 import OrganizationPaidContinuation from "@/components/business/OrganizationPaidContinuation";
 import OrganizationPaidOnboarding from "@/components/business/OrganizationPaidOnboarding";
 import BusinessPilotWindowNotice from "@/components/business/BusinessPilotWindowNotice";
-import RewardfulPayoutGuidance from "@/components/business/RewardfulPayoutGuidance";
 import GuidedBusinessPilot from "@/components/business/GuidedBusinessPilot";
 
 interface BusinessData {
@@ -309,7 +308,6 @@ export default function BusinessDashboard() {
   const [affiliateSummary, setAffiliateSummary] = useState<OrganizationAffiliateSummary | null>(
     cachedSnapshot?.affiliateSummary ?? null,
   );
-  const [openingRewardful, setOpeningRewardful] = useState(false);
   const [additionalClinicsOpen, setAdditionalClinicsOpen] = useState(false);
 
   // Setup screen state
@@ -1180,39 +1178,6 @@ export default function BusinessDashboard() {
   // isAdminView: true when the caller is an Organization Admin (not the Owner).
   // Admins see the full day-to-day management dashboard.
   const isAdminView = viewMode === "admin";
-  const openOrganizationRewardful = async () => {
-    const popup = window.open("about:blank", "_blank");
-    if (popup) {
-      popup.opener = null;
-      popup.document.title = t("businessDashboard.rewardful.openingTitle");
-      const message = popup.document.createElement("p");
-      message.style.fontFamily = "system-ui";
-      message.style.padding = "32px";
-      message.textContent = t("businessDashboard.rewardful.openingDescription");
-      popup.document.body.replaceChildren(message);
-    }
-    setOpeningRewardful(true);
-    try {
-      const response = await fetch("/api/affiliate/dashboard-link", {
-        headers: { ...getAuthHeaders() },
-        credentials: "include",
-        cache: "no-store",
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.url) throw data;
-      if (popup) popup.location.href = data.url;
-      else window.location.href = data.url;
-    } catch (error) {
-      popup?.close();
-      toast({
-        title: t("businessDashboard.rewardful.unavailable"),
-        description: localizeBusinessApiError(error, t, "rewardful"),
-        variant: "destructive",
-      });
-    } finally {
-      setOpeningRewardful(false);
-    }
-  };
   const { business, members, invitations } = ownerData;
 
   if (ownerData.commercialAccess?.state === "commercial_required") {
@@ -1680,25 +1645,6 @@ export default function BusinessDashboard() {
           <p className="mt-1.5">{t("businessDashboard.partnerEducation.promoCodes")}</p>
         </InfoCallout>
 
-        <details className="bg-white/5 border border-orange-500/20 text-white rounded-2xl p-4">
-          <summary data-walkthrough-target="org-payouts" className="cursor-pointer flex items-center gap-2">
-            <DollarSign className="h-5 w-5 text-orange-400" />
-            <div>
-              <p className="text-sm font-semibold text-white">{t("businessDashboard.overview.getPaid")}</p>
-              <p className="text-xs text-white/75">{t("businessDashboard.overview.payoutDescription")}</p>
-            </div>
-            <ChevronDown className="w-4 h-4 ml-auto text-orange-300 shrink-0" />
-          </summary>
-          <div className="pt-4">
-          <RewardfulPayoutGuidance
-            hasLinkedRewardful={Boolean(affiliateSummary?.hasLinkedRewardful)}
-            canManage={Boolean(affiliateSummary?.canManage)}
-            loading={openingRewardful}
-            onOpenRewardful={openOrganizationRewardful}
-            onOpenPartnerRevenue={() => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business")}
-          />
-          </div>
-        </details>
 
         {/* Acquisition Source — shown only when recorded */}
         {ownerData?.signupSource && (

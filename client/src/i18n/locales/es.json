@@ -6705,6 +6705,48 @@
     }
   },
   "walkthrough": {
+    "partnerRevenue": {
+      "revenue-scope": {
+        "title": "Elige tu cuenta de ingresos",
+        "description": "Alterna entre tu cuenta de afiliado personal y la de ingresos de la organización cuando ambas estén disponibles."
+      },
+      "revenue-get-started": {
+        "title": "Completa tu configuración",
+        "description": "Revisa tu progreso en la Academia y el estado de tu suscripción. Sigue las acciones disponibles para completar los requisitos pendientes."
+      },
+      "revenue-setup": {
+        "title": "Configura Rewardful",
+        "description": "Revisa los requisitos y términos aprobados y activa tu cuenta de referidos cuando cumplas las condiciones."
+      },
+      "revenue-terms": {
+        "title": "Programa de comisiones",
+        "description": "Consulta el porcentaje y la duración de las comisiones de esta cuenta, incluidos los términos pendientes de verificación."
+      },
+      "revenue-referral": {
+        "title": "Comparte tu enlace de referidos",
+        "description": "Copia tu enlace exclusivo de referidos o invita a alguien directamente."
+      },
+      "revenue-promo": {
+        "title": "Tu código promocional",
+        "description": "Copia el código promocional asignado para compartirlo con tu audiencia."
+      },
+      "revenue-qr": {
+        "title": "Comparte tu código QR",
+        "description": "Muestra o descarga tu código QR de referidos para compartirlo fácilmente."
+      },
+      "revenue-offers": {
+        "title": "Enlaces de ofertas comerciales",
+        "description": "Comparte las ofertas disponibles de la organización mediante sus enlaces o códigos QR."
+      },
+      "revenue-analytics": {
+        "title": "Consulta tu rendimiento",
+        "description": "Abre Rewardful para consultar referidos verificados, comisiones y estadísticas cuando tengas acceso."
+      },
+      "revenue-payouts": {
+        "title": "Gestiona tus pagos",
+        "description": "Completa o administra la configuración de pagos mediante tu cuenta de Rewardful vinculada."
+      }
+    },
     "recipeMakerModal": {
       "recipe-modal-gallery": {
         "title": "Elegir foto",
@@ -6824,11 +6866,7 @@
       },
       "org-revenue": {
         "title": "Centro de socios e ingresos",
-        "description": "Gestiona la cuenta de referidos de tu organización, consulta las condiciones de comisión aplicables y accede a las herramientas y estadísticas de referidos."
-      },
-      "org-payouts": {
-        "title": "Configura los pagos",
-        "description": "Abre esta sección para consultar las instrucciones de pago. Los usuarios autorizados pueden abrir Rewardful para gestionar cómo recibe comisiones su organización."
+        "description": "Abre Socios e ingresos para configurar referidos, encontrar códigos promocionales, consultar comisiones y estadísticas, y gestionar los pagos."
       },
       "org-success": {
         "title": "Centro de éxito de la organización",

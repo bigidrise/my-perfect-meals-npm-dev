@@ -6429,6 +6429,48 @@
     }
   },
   "walkthrough": {
+    "partnerRevenue": {
+      "revenue-scope": {
+        "title": "Choose your revenue account",
+        "description": "Switch between your personal affiliate and organization revenue accounts when both are available."
+      },
+      "revenue-get-started": {
+        "title": "Complete your setup",
+        "description": "Check your Academy progress and subscription status. Follow the available actions to complete any remaining requirements."
+      },
+      "revenue-setup": {
+        "title": "Set up Rewardful",
+        "description": "Review your requirements and approved terms, then activate your referral account when eligible."
+      },
+      "revenue-terms": {
+        "title": "Commission program",
+        "description": "Review the commission rate and duration for this account, including any terms awaiting verification."
+      },
+      "revenue-referral": {
+        "title": "Share your referral link",
+        "description": "Copy your unique referral link or invite someone directly."
+      },
+      "revenue-promo": {
+        "title": "Your promo code",
+        "description": "Copy your assigned promotional code to share with your audience."
+      },
+      "revenue-qr": {
+        "title": "Share your QR code",
+        "description": "Show or download your referral QR code for easy sharing."
+      },
+      "revenue-offers": {
+        "title": "Business offer links",
+        "description": "Share available organization offers using their individual links or QR codes."
+      },
+      "revenue-analytics": {
+        "title": "Track your performance",
+        "description": "Open Rewardful to review verified referrals, commissions and analytics when access is available."
+      },
+      "revenue-payouts": {
+        "title": "Manage your payouts",
+        "description": "Complete or manage payout setup through your connected Rewardful account."
+      }
+    },
     "recipeMakerModal": {
       "recipe-modal-gallery": {
         "title": "Choose Photo",
@@ -6548,11 +6590,7 @@
       },
       "org-revenue": {
         "title": "Partner & Revenue Center",
-        "description": "Manage your organization's referral account, review applicable commission terms and access referral tools and analytics."
-      },
-      "org-payouts": {
-        "title": "Set up payouts",
-        "description": "Expand this section to review payout instructions. Authorized users can open Rewardful to manage how their organization receives commissions."
+        "description": "Open Partner & Revenue to complete referral setup, find promo codes, view commissions and analytics, and manage payouts."
       },
       "org-success": {
         "title": "Organization Success Center",

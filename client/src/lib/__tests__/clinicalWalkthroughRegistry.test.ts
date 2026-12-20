@@ -183,3 +183,71 @@ describe("Clinical, training and menu page walkthroughs", () => {
     }
   });
 });
+
+describe("Partner & Revenue Center walkthroughs", () => {
+  const route = "/business-center/affiliate/dashboard";
+  const variants = [
+    "personal-setup",
+    "organization-setup",
+    "personal-active",
+    "organization-active",
+  ] as const;
+
+  const source = readFileSync(
+    "client/src/pages/AffiliateDashboard.tsx",
+    "utf8"
+  );
+
+  it.each(variants)("%s has valid bilingual walkthrough targets", variant => {
+    const tour = getPageWalkthrough(route, variant);
+
+    expect(tour).not.toBeNull();
+    expect(tour!.id).toBe(`partner-revenue-${variant}`);
+    expect(tour!.steps.length).toBeGreaterThan(0);
+    expect(new Set(tour!.steps.map(step => step.id)).size)
+      .toBe(tour!.steps.length);
+
+    for (const step of tour!.steps) {
+      expect(source).toContain(`data-walkthrough-target="${step.id}"`);
+
+      for (const key of [step.titleKey, step.descriptionKey]) {
+        expect(typeof lookup(en.walkthrough, key)).toBe("string");
+        expect(typeof lookup(es.walkthrough, key)).toBe("string");
+        expect(lookup(en.walkthrough, key)).not.toBe(
+          lookup(es.walkthrough, key)
+        );
+      }
+    }
+  });
+
+  it("tracks setup and active tours independently for each account scope", () => {
+    const tours = variants.map(variant => getPageWalkthrough(route, variant)!);
+
+    expect(new Set(tours.map(tour => tour.id)).size).toBe(4);
+
+    for (const [index, tour] of tours.entries()) {
+      const targets = tour.steps.map(step => step.id);
+
+      if (variants[index].endsWith("-setup")) {
+        expect(targets).toContain("revenue-get-started");
+        expect(targets).toContain("revenue-setup");
+        expect(targets).not.toContain("revenue-payouts");
+      } else {
+        expect(targets).toContain("revenue-payouts");
+        expect(targets).toContain("revenue-referral");
+        expect(targets).not.toContain("revenue-setup");
+      }
+
+      expect(targets.includes("revenue-offers"))
+        .toBe(variants[index] === "organization-active");
+    }
+  });
+
+  it("waits for the loaded account stage before offering a tour", () => {
+    expect(getPageWalkthrough(route)).toBeNull();
+    expect(getPageWalkthrough(route, "invalid")).toBeNull();
+    expect(source).toContain("data-partner-revenue-tour={revenueTourVariant}");
+    expect(source).toContain("data-walkthrough-target={walkthroughTarget}");
+    expect(source).toContain("<WalkthroughPageButton />");
+  });
+});

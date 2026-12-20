@@ -76,10 +76,11 @@ function makeWalkthrough(
   id: string,
   section: string,
   targets: readonly string[],
+  version = 1,
 ): PageWalkthrough {
   return {
     id,
-    version: 1,
+    version,
     steps: [
       sharedVideoTutorialStep,
       ...targets.map(target => ({
@@ -164,13 +165,12 @@ const organizationDashboardWalkthrough = makeWalkthrough("organization-dashboard
     "org-business-name",
     "org-team",
     "org-revenue",
-    "org-payouts",
     "org-success",
     "org-policies",
     "org-member-welcome",
     "org-member-training",
     "org-member-studio",
-]);
+], 2);
 
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
   "/hydration": makeWalkthrough("hydration", "hydration", [
@@ -282,6 +282,36 @@ const pageWalkthroughs: Record<string, PageWalkthrough> = {
   "/general-nutrition-builder": builderEntryWalkthrough("general-nutrition-entry"),
 };
 
-export function getPageWalkthrough(path: string): PageWalkthrough | null {
+const partnerRevenueWalkthroughs = new Map<string, PageWalkthrough>(
+  ["personal-setup", "organization-setup", "personal-active", "organization-active"].map(variant => {
+    const active = variant.endsWith("-active");
+    const targets = active
+      ? [
+          "revenue-scope",
+          "revenue-referral",
+          "revenue-promo",
+          "revenue-qr",
+          ...(variant.startsWith("organization") ? ["revenue-offers"] : []),
+          "revenue-analytics",
+          "revenue-payouts",
+          "revenue-terms",
+        ]
+      : ["revenue-scope", "revenue-get-started", "revenue-setup", "revenue-terms"];
+
+    const tour = makeWalkthrough(`partner-revenue-${variant}`, "partnerRevenue", targets);
+    return [variant, {
+      ...tour,
+      steps: tour.steps.filter(step => step.id !== "how-it-works"),
+    }] as const;
+  })
+);
+
+export function getPageWalkthrough(
+  path: string,
+  partnerRevenueVariant?: string | null,
+): PageWalkthrough | null {
+  if (path === "/business-center/affiliate/dashboard") {
+    return partnerRevenueWalkthroughs.get(partnerRevenueVariant ?? "") ?? null;
+  }
   return pageWalkthroughs[path] ?? null;
 }
