@@ -17,6 +17,7 @@ import {
 } from "../services/organizationBillingLifecycleService";
 import { changeStudioAddonAttachment, StudioAddonAttachmentError } from "../services/studioAddonAttachment";
 import { changeOrganizationOwnerAttachment, OrganizationOwnerAttachmentError } from "../services/organizationOwnerAttachment";
+import { resolveStripeRedirectOrigin } from "../services/stripeRedirectOrigin";
 
 const router = Router();
 
@@ -143,9 +144,15 @@ router.post("/organization-access/:businessId/pro-continuation", requireAuth, as
     assertStripeBillingOwnership(stripeKey);
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-10-29.clover" });
     const originHeader = req.get("origin");
-    const originUrl = originHeader && /^https?:\/\//.test(originHeader)
+    const requestOrigin = originHeader && /^https?:\/\//.test(originHeader)
       ? originHeader
       : `https://${req.get("host") || "myperfectmeals.com"}`;
+    const originUrl =
+      process.env.BILLING_SANDBOX_MODE === "true" &&
+      process.env.REPLIT_DEPLOYMENT !== "1" &&
+      process.env.REPLIT_DEPLOYMENT !== "true"
+        ? resolveStripeRedirectOrigin(process.env, requestOrigin)
+        : requestOrigin;
     const result = await authorizeOrganizationProContinuation({
       userId: (req as any).authUser.id,
       businessId,

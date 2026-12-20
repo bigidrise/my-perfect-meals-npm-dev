@@ -74,6 +74,7 @@ import {
 } from "../services/businessPilotActivationPolicy";
 import { organizationQuoteFromPrice, recordOrganizationCheckoutConsent } from "../services/organizationCheckoutConsent";
 import { organizationPaidContinuationEnabled, assertOrganizationPaidContinuationPurchaseAllowed, assertOrganizationContinuationPrice } from "../services/organizationPaidContinuationPolicy";
+import { resolveStripeRedirectOrigin } from "../services/stripeRedirectOrigin";
 
 function pilotBillingError(error: unknown, res: any) {
   if (!(error instanceof BusinessPilotActivationError)) return false;
@@ -389,13 +390,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
       `📋 Checkout request | plan=${lookupKey} | priceId=${priceId} | keyMode=${keyMode} | user=${userId}`,
     );
 
-    const appUrl =
-      process.env.PUBLIC_APP_URL ||
-      process.env.APP_URL ||
-      (process.env.RAILWAY_STATIC_URL
-        ? `https://${process.env.RAILWAY_STATIC_URL}`
-        : null) ||
-      "http://localhost:5000";
+    const appUrl = resolveStripeRedirectOrigin(process.env);
 
     const browserRewardfulReferralId =
       typeof body.rewardfulReferralId === "string" &&
@@ -1028,16 +1023,7 @@ router.post("/checkout/business", requireAuth, async (req, res) => {
     });
   }
 
-  const appUrl =
-    process.env.PUBLIC_APP_URL ||
-    process.env.APP_URL ||
-    (process.env.REPLIT_DEV_DOMAIN
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-      : null) ||
-    (process.env.RAILWAY_STATIC_URL
-      ? `https://${process.env.RAILWAY_STATIC_URL}`
-      : null) ||
-    "http://localhost:5000";
+  const appUrl = resolveStripeRedirectOrigin(process.env);
 
   try {
     assertStripeBillingOwnership(stripeKey);

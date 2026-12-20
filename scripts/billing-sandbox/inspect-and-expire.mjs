@@ -122,9 +122,9 @@ try {
        FROM organization_membership_transitions ORDER BY created_at DESC LIMIT 10`,
   );
   const snapRes = await client.query(
-    `SELECT service_type, business_id, stripe_subscription_id, stripe_status, cancel_at_period_end,
-            current_period_end, plan_lookup_key
-       FROM stripe_service_subscription_snapshots ORDER BY updated_at DESC LIMIT 10`,
+    `SELECT service_type, business_id, stripe_subscription_id, status, cancel_at_period_end,
+            current_period_end, trusted_plan_key
+       FROM stripe_service_subscription_snapshots ORDER BY verified_at DESC LIMIT 10`,
   );
 
   console.log(
