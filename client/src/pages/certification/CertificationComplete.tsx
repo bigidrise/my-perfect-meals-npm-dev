@@ -649,19 +649,19 @@ export default function CertificationComplete() {
             <div className="space-y-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setLocation("/business-dashboard")}
+                onClick={() => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business")}
                 className="w-full py-3.5 px-4 rounded-xl bg-orange-600 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
               >
                 <ExternalLink className="h-4 w-4" />
-                Go to Business Dashboard (Active Organization)
+                Set Up Organization Rewardful Account
               </button>
               <button
                 type="button"
-                onClick={() => setLocation("/business-center/affiliate/dashboard")}
+                onClick={() => setLocation("/business-center/affiliate/dashboard?scope=personal&from=affiliate")}
                 className="w-full py-3 px-4 rounded-xl bg-white/10 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
               >
                 <ExternalLink className="h-4 w-4" />
-                Start Personal Rewardful Account
+                Set Up Personal Rewardful Account
               </button>
               <button
                 type="button"

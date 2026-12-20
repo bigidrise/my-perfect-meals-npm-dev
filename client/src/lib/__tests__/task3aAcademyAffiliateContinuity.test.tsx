@@ -378,5 +378,149 @@ describe("Task 3A — Academy-to-Affiliate Continuity & Dashboard Scope Navigati
         "/business-center/affiliate/dashboard?scope=personal&from=affiliate",
       );
     });
+
+    test("Organization onboarding requires Academy completion and explicit termsAccepted: true before submitting /api/affiliate/organization/setup", async () => {
+      mockLocationPath = "/business-center/affiliate/dashboard";
+      mockSearch = "?scope=organization&from=business";
+      const readyOrgAccount = {
+        scope: "organization",
+        organizationId: "org-founding-1",
+        organizationName: "Founding Clinic",
+        affiliateTrack: "business_affiliate",
+        requiredPhases: "phase_1_and_2",
+        phase1CompletedAt: "2026-11-01T00:00:00Z",
+        phase2CompletedAt: "2026-11-02T00:00:00Z",
+        rewardfulState: "not_activated",
+        rewardfulReferralUrl: null,
+        rewardfulReferralToken: null,
+        rewardfulCampaignId: null,
+        activatedAt: null,
+        isActive: false,
+        hasLinkedRewardful: false,
+        organizationRole: "owner",
+        organizationRelationshipType: "internal_staff",
+        canManage: true,
+        commissionTermsStatus: "approved_founding",
+        organizationRewardfulTerms: {
+          name: "Founding Partner Referral Program",
+          commissionRate: 50,
+          commissionMonths: 48,
+        },
+        organizationRewardfulLifecycle: {
+          state: "setup_available",
+          setupAvailable: true,
+          reason: "verified_paid_organization",
+          commercialState: "paid",
+        },
+        academyProgression: makeProgression({
+          phase1: { complete: true, completed: 9, total: 9 },
+          phase2: { complete: true, completed: 6, total: 6 },
+          specialist: { eligible: true, complete: true },
+          summary: { coreComplete: true },
+        }),
+      };
+
+      const originalOpen = window.open;
+      window.open = jest.fn(() => null) as any;
+
+      try {
+        mockApiRequest.mockImplementation((url: string, init?: any) => {
+          if (url === "/api/affiliate/dashboard?scope=organization") return Promise.resolve(readyOrgAccount);
+          if (url === "/api/affiliate/account?scope=personal") return Promise.resolve({ account: null });
+          if (url === "/api/affiliate/account?scope=organization") return Promise.resolve({ account: readyOrgAccount });
+          if (url === "/api/affiliate/organization/setup" && init?.method === "POST") {
+            return Promise.resolve({ ...readyOrgAccount, isActive: true, hasLinkedRewardful: true });
+          }
+          return Promise.resolve(null);
+        });
+
+        render(<AffiliateDashboard />);
+        await waitFor(() => {
+          expect(screen.getByTestId("partner-onboarding-checklist")).toBeTruthy();
+        });
+        // No hardcoded zero stats
+        expect(screen.queryByText("$0.00")).toBeNull();
+        expect(screen.getByTestId("rewardful-analytics-card")).toBeTruthy();
+
+        // Fill org contact fields
+        fireEvent.change(screen.getByPlaceholderText("Organization contact name"), {
+          target: { value: "Jane Owner" },
+        });
+        fireEvent.change(screen.getByPlaceholderText("Organization business email"), {
+          target: { value: "owner@foundingclinic.example" },
+        });
+
+        // Submit button stays disabled until all 3 terms checkboxes are accepted
+        const submitBtn = screen.getByRole("button", { name: /^Set Up Partner & Revenue$/i });
+        expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
+
+        const checkboxes = screen.getAllByRole("checkbox");
+        expect(checkboxes.length).toBe(3);
+        checkboxes.forEach((cb) => fireEvent.click(cb));
+        expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
+
+        fireEvent.click(submitBtn);
+        await waitFor(() => {
+          expect(mockApiRequest).toHaveBeenCalledWith(
+            "/api/affiliate/organization/setup",
+            expect.objectContaining({
+              method: "POST",
+              body: JSON.stringify({
+                contactName: "Jane Owner",
+                email: "owner@foundingclinic.example",
+                termsAccepted: true,
+              }),
+            }),
+          );
+        });
+      } finally {
+        window.open = originalOpen;
+      }
+    });
+
+    test("AcademyHome shows Organization Partner handoff pointing directly to Partner & Revenue setup after Phase 2", async () => {
+      mockLocationPath = "/academy";
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url.includes("/api/academy/platform-mastery/status")) {
+          const progress: Record<string, any> = {};
+          for (let i = 1; i <= 9; i++) progress[`lesson-0${i}`] = { status: "completed", score: 95 };
+          return Promise.resolve({
+            enrolled: true,
+            isCertificationTrack: true,
+            certStatus: "certified",
+            progress,
+            certificateNumber: "PM-ORG",
+          });
+        }
+        if (url.includes("/api/certifications/academy-progression")) {
+          return Promise.resolve(
+            makeProgression({
+              phase1: { complete: true, completed: 9, total: 9 },
+              phase2: { complete: true, completed: 6, total: 6 },
+              specialist: { eligible: true, complete: true },
+              summary: { coreComplete: true },
+            }),
+          );
+        }
+        if (url === "/api/affiliate/account?scope=personal") {
+          return Promise.resolve({ account: null });
+        }
+        if (url === "/api/affiliate/account?scope=organization") {
+          return Promise.resolve({
+            account: { scope: "organization", affiliateTrack: "business_affiliate", isActive: false },
+          });
+        }
+        return Promise.resolve({});
+      });
+
+      render(<AcademyHome />);
+      await waitFor(() => {
+        expect(screen.getByTestId("academy-organization-handoff")).toBeTruthy();
+      });
+      fireEvent.click(screen.getByRole("button", { name: /Continue to Partner & Revenue Setup/i }));
+      expect(mockSetLocation).toHaveBeenCalledWith(
+        "/business-center/affiliate/dashboard?scope=organization&from=business",
+      );
+    });
   });
 });

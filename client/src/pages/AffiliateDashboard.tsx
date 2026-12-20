@@ -16,13 +16,14 @@ import { useToast } from "@/hooks/use-toast";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
-import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { computePartnerLifecycle, LifecycleResult } from "@shared/partnerLifecycle";
 import RewardfulPayoutGuidance from "@/components/business/RewardfulPayoutGuidance";
 
 interface AffiliateAccount {
   scope?: "personal" | "organization";
-  affiliateTrack: string;
+  organizationId?: string | null;
+  organizationName?: string | null;
+  affiliateTrack: string | null;
   requiredPhases: string;
   phase1CompletedAt: string | null;
   phase2CompletedAt: string | null;
@@ -33,16 +34,29 @@ interface AffiliateAccount {
   activatedAt: string | null;
   isActive: boolean;
   hasLinkedRewardful: boolean;
-  organizationRole: string;
-  organizationRelationshipType: "internal_staff" | "external_contractor";
+  organizationRole?: string;
+  organizationRelationshipType?: "internal_staff" | "external_contractor";
   canManage: boolean;
+  commissionTermsStatus?: "approved_founding" | "existing_negotiated" | "pending_approval";
+  academyProgression?: {
+    phase1: { complete: boolean; completed: number; total: number };
+    phase2: { complete: boolean; completed: number; total: number };
+    specialist?: { eligible: boolean; complete: boolean };
+    summary: { coreComplete: boolean };
+    nextStep?: { route: string; label: string };
+  } | null;
+  personalEligibility?: {
+    enrollmentEligible: boolean;
+    code: string;
+    reason: string;
+  } | null;
   organizationRewardfulTerms?: {
     name: string;
     commissionRate: number;
     commissionMonths: number;
   } | null;
   organizationRewardfulLifecycle?: {
-    state: "not_available" | "setup_available" | "setup_in_progress" | "active";
+    state: "not_available" | "setup_available" | "setup_in_progress" | "reconciliation_required" | "active";
     setupAvailable: boolean;
     reason: string;
     commercialState: string | null;
@@ -87,9 +101,20 @@ interface BusinessOffer {
   joinPath: string;
 }
 
-function Card({ children, delay = 0, className = "" }: { children: React.ReactNode; delay?: number; className?: string }) {
+function Card({
+  children,
+  delay = 0,
+  className = "",
+  "data-testid": dataTestId,
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  className?: string;
+  "data-testid"?: string;
+}) {
   return (
     <motion.div
+      data-testid={dataTestId}
       className={`p-5 rounded-2xl bg-white/5 border border-white/10 ${className}`}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
@@ -218,13 +243,21 @@ export default function AffiliateDashboard() {
   const [inviteSending, setInviteSending] = useState(false);
   const [organizationContactName, setOrganizationContactName] = useState("");
   const [organizationContactEmail, setOrganizationContactEmail] = useState("");
-  const [existingAffiliateId, setExistingAffiliateId] = useState("");
-  const [existingRewardfulEmail, setExistingRewardfulEmail] = useState("");
-  const [existingConnectionMessage, setExistingConnectionMessage] = useState("");
+  const [termsChecks, setTermsChecks] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [organizationSetupLoading, setOrganizationSetupLoading] = useState(false);
+  const [personalActivateLoading, setPersonalActivateLoading] = useState(false);
   const [businessOffers, setBusinessOffers] = useState<BusinessOffer[]>([]);
   const [copiedOfferId, setCopiedOfferId] = useState<string | null>(null);
   const [qrOfferId, setQrOfferId] = useState<string | null>(null);
+
+  const allTermsAccepted = termsChecks.every(Boolean);
+  const toggleTermCheck = useCallback((idx: number) => {
+    setTermsChecks((prev) => prev.map((v, i) => (i === idx ? !v : v)) as [boolean, boolean, boolean]);
+  }, []);
+
+  useEffect(() => {
+    setTermsChecks([false, false, false]);
+  }, [activeScope]);
 
   usePageTitle(t("routeTitles.partnerRevenueCenter", { defaultValue: "Partner & Revenue Center" }));
 
@@ -428,7 +461,7 @@ export default function AffiliateDashboard() {
 
   const completeOrganizationRewardfulAction = useCallback(async (
     path: string,
-    body: Record<string, string>,
+    body: Record<string, unknown>,
   ) => {
     if (organizationSetupLoading) return;
     setOrganizationSetupLoading(true);
@@ -446,41 +479,58 @@ export default function AffiliateDashboard() {
         showRewardfulWindowError(win, "The organization account was linked, but Rewardful did not return a portal link yet.");
       }
       toast({
-        title: path.endsWith("attach-existing") ? "Rewardful account attached" : "Partner & Revenue setup started",
+        title: "Partner & Revenue setup started",
         description: data.portalUrl
           ? "Rewardful opened so you can complete payout setup."
           : "The organization account is linked. You can open Rewardful from this page.",
       });
     } catch (error: any) {
-      showRewardfulWindowError(win, error?.message ?? "Review the organization information and try again.");
+      const description = resolveAffiliateError(error, error?.message ?? "Review the organization information and try again.");
+      showRewardfulWindowError(win, description);
       toast({
         title: "Setup could not be completed",
-        description: error?.message ?? "Review the organization information and try again.",
+        description,
         variant: "destructive",
       });
     } finally {
       setOrganizationSetupLoading(false);
     }
-  }, [organizationSetupLoading, toast]);
+  }, [organizationSetupLoading, toast, resolveAffiliateError]);
 
-  const requestExistingRewardfulConfirmation = useCallback(async () => {
-    if (organizationSetupLoading || !existingRewardfulEmail.trim()) return;
-    setOrganizationSetupLoading(true);
-    setExistingConnectionMessage("");
+  const activatePersonalRewardful = useCallback(async () => {
+    if (personalActivateLoading || !allTermsAccepted) return;
+    setPersonalActivateLoading(true);
+    const win = openRewardfulLoadingWindow();
     try {
-      const data = await apiRequest("/api/affiliate/organization/attach-existing/request-confirmation", {
+      const data = await apiRequest("/api/affiliate/personal/activate", {
         method: "POST",
+        body: JSON.stringify({ termsAccepted: true }),
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: existingRewardfulEmail.trim() }),
-      }) as { message?: string };
-      setExistingConnectionMessage(data.message ?? "Check that email inbox to confirm the connection.");
-      toast({ title: "Confirmation email sent", description: "The Rewardful account is not attached until its owner confirms." });
+      }) as AffiliateAccount & { portalUrl?: string | null };
+      setAccount(data);
+      if (data.portalUrl && win) {
+        win.location.href = data.portalUrl;
+      } else if (win && !win.closed) {
+        win.close();
+      }
+      toast({
+        title: "Affiliate account activated",
+        description: data.portalUrl
+          ? "Rewardful opened so you can complete payout setup."
+          : "Your personal Rewardful account is now active.",
+      });
     } catch (error: any) {
-      setExistingConnectionMessage(error?.message ?? "No existing Rewardful affiliate was found for that email.");
+      const description = resolveAffiliateError(error, error?.message ?? "Could not activate your affiliate account.");
+      showRewardfulWindowError(win, description);
+      toast({
+        title: "Activation could not be completed",
+        description,
+        variant: "destructive",
+      });
     } finally {
-      setOrganizationSetupLoading(false);
+      setPersonalActivateLoading(false);
     }
-  }, [existingRewardfulEmail, organizationSetupLoading, toast]);
+  }, [personalActivateLoading, allTermsAccepted, toast, resolveAffiliateError]);
 
   const trackLabel = account?.affiliateTrack === "business_affiliate"
     ? "Business & Coaching Affiliate"
@@ -532,18 +582,17 @@ export default function AffiliateDashboard() {
           style={{ paddingTop: isDesktop ? "1.5rem" : "calc(env(safe-area-inset-top, 0px) + 5.5rem)" }}
         >
           <Card>
-            <CardLabel>Organization account</CardLabel>
-            <p className="text-sm font-semibold">
-              This organization does not have a referral account yet.
-            </p>
-            <p className="mt-2 text-xs leading-relaxed text-white/60">
-              Your organization remains available, but its Partner &amp; Revenue account could not be loaded. Return to the Organization Dashboard and try again.
+            <CardLabel>{t("partnerOnboarding.eyebrow")}</CardLabel>
+            <p className="text-sm font-semibold text-white">
+              {effectiveScope === "personal"
+                ? t("partnerOnboarding.unableToLoadPersonal")
+                : t("partnerOnboarding.unableToLoadOrg")}
             </p>
             <button
-              onClick={() => setLocation("/business-dashboard")}
-              className="mt-4 rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-bold"
+              onClick={() => setLocation(effectiveScope === "personal" ? "/business-center/affiliate" : "/business-dashboard")}
+              className="mt-4 rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-bold text-white"
             >
-              Organization Dashboard
+              {effectiveScope === "personal" ? t("affiliateDashboardScope.backToAffiliate") : t("affiliateDashboardScope.backToBusiness")}
             </button>
           </Card>
         </div>
@@ -645,134 +694,316 @@ export default function AffiliateDashboard() {
             </div>
           )}
 
-          {/* ── REWARDFUL ACCOUNT SETUP CARD ── */}
-          {organizationRewardfulLifecycle.state === "not_available" && (
-            <Card className="border-orange-500/25 bg-orange-500/10">
-              <CardLabel>Organization lifecycle</CardLabel>
-              <p className="text-sm font-bold text-white">Partner &amp; Revenue is not available yet</p>
-              <p className="mt-2 text-xs leading-relaxed text-gray-300">
-                {organizationRewardfulLifecycle.reason === "onboarding_pilot_active"
-                  ? account.organizationRewardfulTerms
-                    ? "This organization is still in its 30-day Business pilot. Setup requires both completing the pilot and qualifying paid activation; no Rewardful account will be created automatically."
-                    : "This organization is still in its 30-day Business pilot. Setup becomes available when the pilot completes; no Rewardful account will be created automatically."
-                  : organizationRewardfulLifecycle.reason === "organization_paid_activation_required"
-                    ? "Complete the 30-day organization trial and qualifying paid activation before setting up Rewardful."
-                  : "This organization must reach an eligible commercial state before Rewardful setup can begin."}
-              </p>
-            </Card>
-          )}
+          {/* ── UNIFIED PARTNER ONBOARDING & REWARDFUL SETUP ── */}
+          {(() => {
+            const isPersonal = effectiveScope === "personal";
+            const phase1 = account.academyProgression?.phase1;
+            const phase2 = account.academyProgression?.phase2;
+            const phase1Done = Boolean(phase1?.complete || account.phase1CompletedAt);
+            const phase2Done = Boolean(phase2?.complete || account.phase2CompletedAt);
+            const academyReady = Boolean(
+              account.academyProgression?.summary?.coreComplete || (phase1Done && phase2Done),
+            );
+            const commercialEligible = isPersonal
+              ? Boolean(account.personalEligibility?.enrollmentEligible ?? account.isActive)
+              : organizationRewardfulLifecycle.setupAvailable || account.hasLinkedRewardful || account.isActive;
+            const termsApproved = isPersonal
+              ? true
+              : account.commissionTermsStatus !== "pending_approval";
+            const nextPhase1Route =
+              account.academyProgression?.nextStep?.route && !phase1Done
+                ? account.academyProgression.nextStep.route
+                : "/academy/platform-mastery/lesson/lesson-01";
+            const showChecklist = !account.isActive;
 
-          {organizationRewardfulLifecycle.state === "setup_available" && (
-            <Card className="border-orange-500/30 bg-orange-500/10">
-              <CardLabel>Organization setup</CardLabel>
-              <p className="text-sm font-bold text-white">Set Up Partner &amp; Revenue</p>
-              <p className="mt-2 text-xs leading-relaxed text-gray-300">
-                Use the clinic or organization’s own business contact information. Do not use a contractor’s personal identity.
-              </p>
-              {account.canManage ? (
-                <div className="mt-4 space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-orange-300">Create New Rewardful Account</p>
-                  <input
-                    value={organizationContactName}
-                    onChange={(event) => setOrganizationContactName(event.target.value)}
-                    placeholder="Organization contact name"
-                    className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/35"
-                  />
-                  <input
-                    value={organizationContactEmail}
-                    onChange={(event) => setOrganizationContactEmail(event.target.value)}
-                    placeholder="Organization business email"
-                    type="email"
-                    className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/35"
-                  />
-                  <button
-                    disabled={organizationSetupLoading || !organizationContactName.trim() || !organizationContactEmail.trim()}
-                    onClick={() => completeOrganizationRewardfulAction(
-                      "/api/affiliate/organization/setup",
-                      { contactName: organizationContactName.trim(), email: organizationContactEmail.trim() },
-                    )}
-                    className="w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-                  >
-                    {organizationSetupLoading ? "Starting setup..." : "Set Up Partner & Revenue"}
-                  </button>
-                  <div className="border-t border-white/10 pt-3">
-                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-300">Connect Existing Rewardful Account</p>
-                    {IS_DEVELOPMENT && (
-                      <div className="mb-3 rounded-xl border border-orange-500/20 bg-orange-500/5 p-3">
-                        <label className="text-xs font-semibold text-white">Business email used with Rewardful</label>
-                        <input
-                          value={existingRewardfulEmail}
-                          onChange={(event) => setExistingRewardfulEmail(event.target.value)}
-                          placeholder="organization@example.com"
-                          type="email"
-                          className="mt-2 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/35"
-                        />
-                        <button
-                          type="button"
-                          disabled={organizationSetupLoading || !existingRewardfulEmail.trim()}
-                          onClick={requestExistingRewardfulConfirmation}
-                          className="mt-2 w-full rounded-xl bg-orange-600 px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"
+            const steps = [
+              {
+                key: "eligibility",
+                label: t("partnerOnboarding.stepEligibility"),
+                done: commercialEligible,
+                status: commercialEligible
+                  ? t("partnerOnboarding.statusEligible")
+                  : t("partnerOnboarding.statusActionNeeded"),
+              },
+              {
+                key: "phase1",
+                label: t("partnerOnboarding.stepPhase1"),
+                done: phase1Done,
+                status: phase1Done
+                  ? t("partnerOnboarding.statusComplete")
+                  : phase1 && phase1.completed > 0
+                    ? t("partnerOnboarding.statusInProgress", { completed: phase1.completed, total: phase1.total || 9 })
+                    : t("partnerOnboarding.statusNotStarted"),
+              },
+              {
+                key: "phase2",
+                label: t("partnerOnboarding.stepPhase2"),
+                done: phase2Done,
+                status: phase2Done
+                  ? t("partnerOnboarding.statusComplete")
+                  : phase2 && phase2.completed > 0
+                    ? t("partnerOnboarding.statusInProgress", { completed: phase2.completed, total: phase2.total || 6 })
+                    : t("partnerOnboarding.statusNotStarted"),
+              },
+              {
+                key: "rewardful",
+                label: t("partnerOnboarding.stepRewardful"),
+                done: account.isActive,
+                status: account.isActive
+                  ? t("partnerOnboarding.statusActive")
+                  : !termsApproved
+                    ? t("partnerOnboarding.statusPendingApproval")
+                    : commercialEligible && academyReady
+                      ? t("partnerOnboarding.statusReady")
+                      : t("partnerOnboarding.statusPending"),
+              },
+            ];
+
+            return (
+              <>
+                {showChecklist && (
+                  <Card className="border-orange-500/30 bg-white/5" data-testid="partner-onboarding-checklist">
+                    <CardLabel>{t("partnerOnboarding.eyebrow")}</CardLabel>
+                    <p className="text-sm font-bold text-white mb-3">
+                      {isPersonal
+                        ? t("partnerOnboarding.headingPersonal")
+                        : t("partnerOnboarding.headingOrganization")}
+                    </p>
+                    <div className="space-y-2.5">
+                      {steps.map((step) => (
+                        <div
+                          key={step.key}
+                          className="flex items-center justify-between gap-3 rounded-xl bg-black/35 border border-white/10 px-3 py-2.5"
                         >
-                          {organizationSetupLoading ? "Checking Rewardful..." : "Find Existing Account"}
-                        </button>
-                        {existingConnectionMessage && (
-                          <p className="mt-2 text-[11px] leading-relaxed text-white/65">{existingConnectionMessage}</p>
-                        )}
-                        <p className="mt-2 text-[11px] leading-relaxed text-white/45">
-                          Finding an account does not attach it. We send an expiring, single-use confirmation to the email registered with Rewardful.
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`h-4 w-4 rounded-full flex items-center justify-center shrink-0 border ${
+                                step.done
+                                  ? "bg-green-500 border-green-500 text-white"
+                                  : "border-orange-400/60 bg-orange-500/10"
+                              }`}
+                            >
+                              {step.done && <Check className="h-2.5 w-2.5" />}
+                            </span>
+                            <span className="text-xs font-medium text-white truncate">{step.label}</span>
+                          </div>
+                          <span
+                            className={`text-xs font-semibold shrink-0 ${
+                              step.done ? "text-green-400" : "text-orange-300"
+                            }`}
+                          >
+                            {step.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {!phase1Done && (
+                      <button
+                        type="button"
+                        onClick={() => setLocation(nextPhase1Route)}
+                        className="mt-4 w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white active:scale-[0.98] transition-transform"
+                      >
+                        {t("partnerOnboarding.continuePhase1")}
+                      </button>
+                    )}
+                    {phase1Done && !phase2Done && (
+                      <button
+                        type="button"
+                        onClick={() => setLocation("/business-center/affiliate/marketing/certification")}
+                        className="mt-4 w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white active:scale-[0.98] transition-transform"
+                      >
+                        {t("partnerOnboarding.continuePhase2")}
+                      </button>
+                    )}
+                    {!academyReady && (
+                      <p className="mt-2.5 text-xs leading-relaxed text-gray-200">
+                        {t("partnerOnboarding.completeAcademyNotice")}
+                      </p>
+                    )}
+                  </Card>
+                )}
+
+                {/* Organization not yet commercially eligible */}
+                {!isPersonal && organizationRewardfulLifecycle.state === "not_available" && (
+                  <Card className="border-orange-500/25 bg-orange-500/10">
+                    <CardLabel>Organization lifecycle</CardLabel>
+                    <p className="text-sm font-bold text-white">Partner &amp; Revenue is not available yet</p>
+                    <p className="mt-2 text-xs leading-relaxed text-gray-200">
+                      {organizationRewardfulLifecycle.reason === "onboarding_pilot_active"
+                        ? account.organizationRewardfulTerms
+                          ? "This organization is still in its 30-day Business pilot. Setup requires both completing the pilot and qualifying paid activation; no Rewardful account will be created automatically."
+                          : "This organization is still in its 30-day Business pilot. Setup becomes available when the pilot completes; no Rewardful account will be created automatically."
+                        : organizationRewardfulLifecycle.reason === "organization_paid_activation_required"
+                          ? "Complete the 30-day organization trial and qualifying paid activation before setting up Rewardful."
+                        : "This organization must reach an eligible commercial state before Rewardful setup can begin."}
+                    </p>
+                  </Card>
+                )}
+
+                {/* Organization Rewardful setup + mandatory terms acceptance */}
+                {!isPersonal && organizationRewardfulLifecycle.state === "setup_available" && (
+                  <Card className="border-orange-500/30 bg-orange-500/10">
+                    <CardLabel>Organization setup</CardLabel>
+                    <p className="text-sm font-bold text-white">Set Up Partner &amp; Revenue</p>
+                    <p className="mt-2 text-xs leading-relaxed text-gray-200">
+                      Use the clinic or organization’s own business contact information. Do not use a contractor’s personal identity.
+                    </p>
+                    {!account.canManage ? (
+                      <p className="mt-3 text-xs text-gray-200">
+                        An organization owner or delegated administrator must complete this setup.
+                      </p>
+                    ) : !academyReady ? (
+                      <p className="mt-3 text-xs text-gray-200">
+                        {t("partnerOnboarding.completeAcademyNotice")}
+                      </p>
+                    ) : !termsApproved ? (
+                      <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+                        <p className="text-xs leading-relaxed text-white">
+                          {t("partnerOnboarding.termsPendingApprovalNotice")}
                         </p>
                       </div>
-                    )}
-                    <p className="mb-2 text-[11px] font-semibold text-white/60">Exact affiliate ID fallback</p>
-                    <div className="flex gap-2">
-                      <input
-                        value={existingAffiliateId}
-                        onChange={(event) => setExistingAffiliateId(event.target.value)}
-                        placeholder="Exact Rewardful affiliate ID"
-                        className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-white placeholder:text-white/35"
-                      />
-                      <button
-                        disabled={organizationSetupLoading || !existingAffiliateId.trim()}
-                        onClick={() => completeOrganizationRewardfulAction(
-                          "/api/affiliate/organization/attach-existing",
-                          { rewardfulAffiliateId: existingAffiliateId.trim() },
-                        )}
-                        className="rounded-xl border border-orange-500/40 bg-orange-500/15 px-3 py-2.5 text-xs font-bold text-orange-200 disabled:opacity-50"
-                      >
-                        Attach by ID
-                      </button>
-                    </div>
-                    <p className="mt-2 text-[11px] leading-relaxed text-white/45">
-                      The exact affiliate ID is verified with Rewardful and cannot be silently shared with another organization.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-3 text-xs text-white/60">
-                  An organization owner or delegated administrator must complete this setup.
-                </p>
-              )}
-            </Card>
-          )}
+                    ) : (
+                      <div className="mt-4 space-y-3">
+                        <p className="text-xs font-bold uppercase tracking-wide text-orange-300">Create New Rewardful Account</p>
+                        <input
+                          value={organizationContactName}
+                          onChange={(event) => setOrganizationContactName(event.target.value)}
+                          placeholder="Organization contact name"
+                          className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-sm text-white placeholder:text-gray-300"
+                        />
+                        <input
+                          value={organizationContactEmail}
+                          onChange={(event) => setOrganizationContactEmail(event.target.value)}
+                          placeholder="Organization business email"
+                          type="email"
+                          className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-sm text-white placeholder:text-gray-300"
+                        />
 
-          {organizationRewardfulLifecycle.state === "setup_in_progress" && (
-            <Card className="border-orange-500/30 bg-orange-500/10">
-              <CardLabel>Rewardful setup</CardLabel>
-              <p className="text-sm font-bold text-white">Organization account linked</p>
-              <p className="mt-2 text-xs leading-relaxed text-gray-300">
-                Rewardful setup is in progress. Use the portal below to complete payout information and activation.
-              </p>
-              {account.hasLinkedRewardful && account.canManage && (
-                <button
-                  onClick={openPortal}
-                  disabled={portalLoading}
-                  className="mt-4 w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-                >
-                  {portalLoading ? "Opening..." : "Open Rewardful Portal"}
-                </button>
-              )}
-            </Card>
-          )}
+                        <div className="rounded-xl border border-white/15 bg-black/35 p-3.5 space-y-2.5">
+                          <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
+                            {t("partnerOnboarding.termsHeading")}
+                          </p>
+                          {[
+                            t("partnerOnboarding.termsOrgCommission", { rate: commissionRate, months: commissionMonths }),
+                            t("partnerOnboarding.termsMarketing"),
+                            t("partnerOnboarding.termsOwnership"),
+                          ].map((labelText, idx) => (
+                            <label key={idx} className="flex items-start gap-2.5 text-xs text-white leading-relaxed cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={termsChecks[idx]}
+                                onChange={() => toggleTermCheck(idx)}
+                                className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500"
+                              />
+                              <span>{labelText}</span>
+                            </label>
+                          ))}
+                        </div>
+
+                        <button
+                          disabled={
+                            organizationSetupLoading ||
+                            !organizationContactName.trim() ||
+                            !organizationContactEmail.trim() ||
+                            !allTermsAccepted
+                          }
+                          onClick={() => completeOrganizationRewardfulAction(
+                            "/api/affiliate/organization/setup",
+                            {
+                              contactName: organizationContactName.trim(),
+                              email: organizationContactEmail.trim(),
+                              termsAccepted: true,
+                            },
+                          )}
+                          className="w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                        >
+                          {organizationSetupLoading ? "Starting setup..." : "Set Up Partner & Revenue"}
+                        </button>
+
+                        <div className="border-t border-white/10 pt-3">
+                          <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
+                            {t("partnerOnboarding.existingAccountTitle")}
+                          </p>
+                          <p className="mt-1.5 text-xs leading-relaxed text-gray-200">
+                            {t("partnerOnboarding.existingAccountBody")}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </Card>
+                )}
+
+                {/* Personal Affiliate Rewardful activation + mandatory terms acceptance */}
+                {isPersonal && !account.isActive && !account.hasLinkedRewardful && commercialEligible && academyReady && (
+                  <Card className="border-orange-500/30 bg-orange-500/10" data-testid="personal-rewardful-setup-card">
+                    <CardLabel>{t("partnerOnboarding.stepRewardful")}</CardLabel>
+                    <p className="text-sm font-bold text-white">{t("partnerOnboarding.activatePersonalHeading")}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-gray-200">
+                      {t("partnerOnboarding.activatePersonalBody")}
+                    </p>
+                    <div className="mt-4 rounded-xl border border-white/15 bg-black/35 p-3.5 space-y-2.5">
+                      <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
+                        {t("partnerOnboarding.termsHeading")}
+                      </p>
+                      {[
+                        t("partnerOnboarding.termsPersonalCommission"),
+                        t("partnerOnboarding.termsMarketing"),
+                        t("partnerOnboarding.termsOwnership"),
+                      ].map((labelText, idx) => (
+                        <label key={idx} className="flex items-start gap-2.5 text-xs text-white leading-relaxed cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={termsChecks[idx]}
+                            onChange={() => toggleTermCheck(idx)}
+                            className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500"
+                          />
+                          <span>{labelText}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={personalActivateLoading || !allTermsAccepted}
+                      onClick={activatePersonalRewardful}
+                      className="mt-4 w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                    >
+                      {personalActivateLoading
+                        ? t("partnerOnboarding.activating")
+                        : t("partnerOnboarding.activatePersonalCta")}
+                    </button>
+                    <div className="mt-4 border-t border-white/10 pt-3">
+                      <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
+                        {t("partnerOnboarding.existingAccountTitle")}
+                      </p>
+                      <p className="mt-1.5 text-xs leading-relaxed text-gray-200">
+                        {t("partnerOnboarding.existingAccountBody")}
+                      </p>
+                    </div>
+                  </Card>
+                )}
+
+                {!isPersonal && organizationRewardfulLifecycle.state === "setup_in_progress" && (
+                  <Card className="border-orange-500/30 bg-orange-500/10">
+                    <CardLabel>Rewardful setup</CardLabel>
+                    <p className="text-sm font-bold text-white">Organization account linked</p>
+                    <p className="mt-2 text-xs leading-relaxed text-gray-200">
+                      Rewardful setup is in progress. Use the portal below to complete payout information and activation.
+                    </p>
+                    {account.hasLinkedRewardful && account.canManage && (
+                      <button
+                        onClick={openPortal}
+                        disabled={portalLoading}
+                        className="mt-4 w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
+                      >
+                        {portalLoading ? "Opening..." : "Open Rewardful Portal"}
+                      </button>
+                    )}
+                  </Card>
+                )}
+              </>
+            );
+          })()}
 
           {needsRewardfulSetup && account.canManage && (
             <motion.div
@@ -1097,10 +1328,10 @@ export default function AffiliateDashboard() {
               </>
             ) : (
               <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-center">
-                <Clock className="h-5 w-5 text-gray-400 mx-auto mb-2" />
-                <p className="text-xs font-semibold text-white mb-1">No referral account yet</p>
-                <p className="text-[11px] text-gray-300 leading-relaxed">
-                  This organization does not have a referral account yet.
+                <Clock className="h-5 w-5 text-orange-300 mx-auto mb-2" />
+                <p className="text-xs font-semibold text-white mb-1">{t("partnerOnboarding.stepRewardful")}</p>
+                <p className="text-xs text-gray-200 leading-relaxed">
+                  {t("partnerOnboarding.referralPendingBody")}
                 </p>
               </div>
             )}
@@ -1411,31 +1642,30 @@ export default function AffiliateDashboard() {
             </Card>
           )}
 
-          {/* Card 6 — Affiliate Performance */}
-          <Card delay={0.19}>
-            <div className="flex items-center gap-3 mb-4">
+          {/* Card 6 — Analytics & Commissions (Rewardful-verified) */}
+          <Card delay={0.19} data-testid="rewardful-analytics-card">
+            <div className="flex items-center gap-3 mb-3">
               <div className="h-8 w-8 rounded-lg bg-orange-500/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
                 <BarChart2 className="h-4 w-4 text-orange-400" />
               </div>
-              <CardLabel>Affiliate Performance</CardLabel>
+              <CardLabel>{t("partnerOnboarding.analyticsHeading")}</CardLabel>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { label: "Referrals", value: "0", sublabel: "total signups" },
-                { label: "Active Subscribers", value: "0", sublabel: "currently active" },
-                { label: "Estimated Commissions", value: "$0.00", sublabel: "pending" },
-                { label: "Last Activity", value: "N/A", sublabel: "no activity yet" },
-              ].map((stat) => (
-                <div key={stat.label} className="p-3 rounded-xl bg-white/5 border border-white/10">
-                  <p className="text-[10px] text-gray-400 mb-1">{stat.label}</p>
-                  <p className="text-xl font-black text-white">{stat.value}</p>
-                  <p className="text-[10px] text-gray-500 mt-0.5">{stat.sublabel}</p>
-                </div>
-              ))}
-            </div>
-            <p className="text-[10px] text-gray-500 mt-3 text-center leading-relaxed">
-              Live analytics available in your Rewardful portal below
+            <p className="text-xs text-gray-200 leading-relaxed">
+              {account.hasLinkedRewardful
+                ? t("partnerOnboarding.analyticsActiveBody")
+                : t("partnerOnboarding.analyticsPendingBody")}
             </p>
+            {account.hasLinkedRewardful && account.canManage && (
+              <button
+                type="button"
+                onClick={openPortal}
+                disabled={portalLoading}
+                className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-orange-600 text-white font-bold text-xs active:scale-[0.98] transition-all disabled:opacity-60"
+              >
+                <ExternalLink className="h-4 w-4" />
+                {portalLoading ? "Opening..." : t("partnerOnboarding.openAnalyticsCta")}
+              </button>
+            )}
           </Card>
 
           {/* Card 7 — Rewardful payout onboarding */}
