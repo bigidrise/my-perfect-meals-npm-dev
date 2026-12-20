@@ -4740,6 +4740,7 @@
     "prepEasy": "Easy Prep",
     "cuisineStyleHeading": "Cuisine Style",
     "generateMyVersion": "Generate My Version",
+    "generationFormatError": "We had trouble formatting the recipe measurements and nutrition details. Please try generating again — your recipe and settings are still here.",
     "analyzingIngredients": "Analyzing ingredients…",
     "buildingVersion": "Building your version…",
     "checkingCompanionProfile": "Checking against {{name}}'s profile",

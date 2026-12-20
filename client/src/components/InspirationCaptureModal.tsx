@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
@@ -642,6 +643,9 @@ export default function InspirationCaptureModal({
           setPhase("options");
           return;
         }
+        if (data?.reasonCode === "generation_format_error") {
+          throw new Error(t("inspiration.generationFormatError"));
+        }
         throw new Error(data.error || t("inspiration.somethingWrong"));
       }
 
@@ -678,7 +682,9 @@ export default function InspirationCaptureModal({
       }
     } catch (err: any) {
       setErrorMsg(err.message || t("inspiration.createFailedMsg"));
-      setPhase("error");
+      // Stay on Customize/Options so the error is immediately visible at the top
+      // and the user's original recipe/photo and customization settings stay intact.
+      setPhase("options");
     }
   }, [
     mode,
@@ -1300,6 +1306,23 @@ export default function InspirationCaptureModal({
           {/* ── OPTIONS ── */}
           {phase === "options" && (
             <div className="space-y-5">
+
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="bg-red-950/70 border border-red-500/50 rounded-xl p-3.5 text-sm text-red-100 flex items-start justify-between gap-3"
+                >
+                  <span className="leading-relaxed">{errorMsg}</span>
+                  <button
+                    type="button"
+                    onClick={() => setErrorMsg("")}
+                    aria-label={t("common.dismiss", "Dismiss")}
+                    className="text-red-200/80 hover:text-white shrink-0"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
 
               {/* Servings */}
               <div className="space-y-2">

@@ -4987,6 +4987,7 @@
     "prepEasy": "Preparación fácil",
     "cuisineStyleHeading": "Estilo de cocina",
     "generateMyVersion": "Generar mi versión",
+    "generationFormatError": "Tuvimos un problema al dar formato a las medidas y los datos nutricionales de la receta. Intenta generarla de nuevo; tu receta y tus ajustes siguen aquí.",
     "analyzingIngredients": "Analizando ingredientes…",
     "buildingVersion": "Creando tu versión…",
     "checkingCompanionProfile": "Comparando con el perfil de {{name}}",

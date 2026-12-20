@@ -6820,7 +6820,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // 🎲 VARIETY ENGINE: Always generate 3 distinct options (Layers 1-4)
-      const { generateCravingMealOptions, generateSingleCompliantFallback, verifyCravingMealOptions } = await import("./services/unifiedMealPipeline");
+      const { generateCravingMealOptions, generateSingleCompliantFallback, verifyCravingMealOptions, getVarietyEmptyFailureKind } = await import("./services/unifiedMealPipeline");
 
       // ── Dish Adaptation Layer (Phase 3) ──────────────────────────────────
       // Decompose the requested dish and cross-reference its components with
@@ -7002,6 +7002,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (mealOptions.length === 0 && humanFoodCreator !== "create_a_dish") {
+        const emptyFailureKind = getVarietyEmptyFailureKind(mealOptions);
+        if (!cravingSelection && emptyFailureKind === "generation_format_error") {
+          console.warn(`[CravingCreator] Variety engine returned 0 options — technical formatting/specification failure (generation_format_error)`);
+          return res.status(422).json({
+            status: "unable_to_generate",
+            reasonCode: "generation_format_error",
+            retryable: true,
+            message: "We had trouble formatting the recipe measurements and nutrition details. Please try generating again — your recipe and settings are still intact.",
+            suggestedActions: [
+              "Tap Generate again to retry with your saved recipe and settings",
+            ],
+          });
+        }
         const hasGlp1    = _cravingGlp1Targets != null;
         const hasAllergy = (protocolEnvelope.allergies || []).length > 0;
         const hasDiet    = bodyDietRestrictions.length > 0;

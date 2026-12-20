@@ -91,6 +91,15 @@ export function recipeMakerFailure(data: any, status: number) {
   const blockedGLP1Term = violations
     .map(value => /Blocked GLP-1 ingredient:.*\(matches "([^"]+)"\)/i.exec(value)?.[1])
     .find(term => term && term.length <= 60 && /^[a-zA-Z0-9 -]+$/.test(term));
+  if (reasonCode === "generation_format_error") {
+    return {
+      error: "We had trouble formatting the recipe measurements and nutrition details. Please try generating again — your recipe and settings are still intact.",
+      reasonCode,
+      reasonCodes,
+      retryable: true,
+      suggestedActions: [],
+    };
+  }
   const requirement = /allerg|intolerance/.test(combined) ? "your allergy or intolerance protections"
     : /starch_evidence_missing/.test(combined) ? "verified starch information"
     : /starch.*(exhaust|exceed)/.test(combined) ? "your remaining starch allowance"

@@ -14,7 +14,8 @@ jest.mock("../services/mealImageGenerator", () => ({
   generateMealImageUnified: () => { throw new Error("Image provider forbidden"); },
 }));
 
-import { generateCravingMealOptions, __varietyTestables } from "../services/unifiedMealPipeline";
+import { generateCravingMealOptions, getVarietyEmptyFailureKind, __varietyTestables } from "../services/unifiedMealPipeline";
+import { recipeMakerFailure } from "../services/recipeMakerIntent";
 import { validateGeneratedIngredientMeasurements, checkIngredientSanity } from "../services/calorieEstimator";
 import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
 
@@ -250,4 +251,43 @@ describe("Emergency fallback ingredient specification enforcement", () => {
       )?.notes).toBe(specification);
     }
   );
+
+  it.each(["imperial", "metric"] as const)(
+    "reinforces staple preparation state and complete numeric nutrition before generation (%s)",
+    system => {
+      const prompt = __varietyTestables.buildVarietyMeasurementPrompt(system);
+      expect(prompt).toContain("dry vs. cooked");
+      expect(prompt).toContain("dry spaghetti");
+      expect(prompt).toContain("93% lean ground beef");
+      expect(prompt).toContain('"calories", "protein", "carbs", "fat"');
+      expect(prompt).toContain("signature cooking techniques");
+    },
+  );
+
+  it("tags pure technical formatting exhaustion as generation_format_error without weakening validators or adding retries", async () => {
+    mockCreate.mockResolvedValue(response(options("taco", true)));
+    const result = await generateCravingMealOptions(
+      "Breakfast tacos",
+      "breakfast",
+      undefined,
+      [],
+      undefined,
+      false,
+      "meal",
+    );
+    expect(result).toEqual([]);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    expect(getVarietyEmptyFailureKind(result)).toBe("generation_format_error");
+  });
+
+  it("distinguishes generation_format_error from genuine food requirement conflicts in recipeMakerFailure", () => {
+    const formatErr = recipeMakerFailure({ reasonCode: "generation_format_error", retryable: true }, 422);
+    expect(formatErr.reasonCode).toBe("generation_format_error");
+    expect(formatErr.retryable).toBe(true);
+    expect(formatErr.error).toContain("formatting");
+    expect(formatErr.error).not.toContain("today's food requirements");
+
+    const realConflict = recipeMakerFailure({ reasonCode: "constraint_conflict" }, 422);
+    expect(realConflict.error).toContain("today's food requirements");
+  });
 });
