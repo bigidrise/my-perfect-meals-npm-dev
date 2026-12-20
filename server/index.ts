@@ -1917,7 +1917,9 @@ async function start() {
   // never caught by the React router. Required by Apple App Store and app stores.
   app.use(legalPagesRouter);
 
-  if (NODE_ENV === "development") {
+  if (process.env.BILLING_SANDBOX_STATIC_DIST) {
+    serveStatic(app, process.env.BILLING_SANDBOX_STATIC_DIST);
+  } else if (NODE_ENV === "development") {
     // Vite dev middleware for client with proper server instance
     await setupVite(app, server);
   } else {

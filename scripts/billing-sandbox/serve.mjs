@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { resolve } from "node:path";
 import { spawn } from "node:child_process";
 import {
   assertSandboxStripeKeys,
@@ -8,6 +9,10 @@ import {
 } from "./target.mjs";
 
 const port = "5001";
+const sandboxDistPath = resolve(".local/billing-sandbox/client-dist");
+if (!fs.existsSync(resolve(sandboxDistPath, "index.html"))) {
+  throw new Error("Missing .local/billing-sandbox/client-dist/index.html — build the sandbox client bundle first.");
+}
 const devDomain = process.env.REPLIT_DEV_DOMAIN?.trim();
 if (!devDomain || !devDomain.endsWith(".replit.dev")) {
   throw new Error("Billing sandbox preview requires a verified Development hostname.");
@@ -58,6 +63,7 @@ const child = spawn(
       NODE_ENV: "development",
       PORT: port,
       APP_ORIGIN: browserOrigin,
+      BILLING_SANDBOX_STATIC_DIST: sandboxDistPath,
       DEVELOPMENT_SAFE_RESTART: "true",
       SKIP_DEVELOPMENT_ACCOUNT_MAINTENANCE: "true",
       IMAGE_DEVELOPMENT_ACTIVATION: "approved-flare",
