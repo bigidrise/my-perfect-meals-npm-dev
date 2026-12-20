@@ -889,7 +889,20 @@ export default function AffiliateDashboard() {
                           {t("partnerOnboarding.continuePhase2")}
                         </button>
                       )}
-                      {academyReady && isPersonal && !subscriptionVerified && (
+                      {isPersonal && !subscriptionVerified && hasOrganizationScope && (
+                        <div
+                          className="mt-4 rounded-xl border border-white/15 bg-black/40 p-3.5"
+                          data-testid="personal-optional-org-notice"
+                        >
+                          <p className="text-xs font-semibold text-white">
+                            {t("partnerOnboarding.personalOptionalForOrgTitle")}
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-gray-200">
+                            {t("partnerOnboarding.personalOptionalForOrgBody")}
+                          </p>
+                        </div>
+                      )}
+                      {academyReady && isPersonal && !subscriptionVerified && !hasOrganizationScope && (
                         <button
                           type="button"
                           onClick={() => setLocation("/pricing")}
@@ -900,15 +913,27 @@ export default function AffiliateDashboard() {
                       )}
                     </Card>
 
-                    {/* 2. Set Up Rewardful */}
+                    {/* 2. Set Up Rewardful — form always visible; submission disabled until all eligibility checks pass */}
                     <Card className="border-orange-500/30 bg-orange-500/10" data-testid="rewardful-setup-card">
                       <CardLabel>{t("partnerOnboarding.setupRewardfulHeading")}</CardLabel>
                       <p className="text-xs leading-relaxed text-gray-200">
                         {t("partnerOnboarding.setupRewardfulIntro")}
                       </p>
 
-                      {canSubmitOrgSetup ? (
-                        <div className="mt-4 space-y-3">
+                      {((!isPersonal && !canSubmitOrgSetup) || (isPersonal && !canSubmitPersonalSetup)) && (
+                        <div
+                          className="mt-4 rounded-xl border border-white/15 bg-black/50 p-3.5"
+                          data-testid="rewardful-setup-blocker-banner"
+                        >
+                          <p className="text-xs font-semibold text-white">
+                            {t("partnerOnboarding.activationUnavailableTitle", { defaultValue: "Rewardful is not linked yet" })}
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-gray-200">{blockedReason}</p>
+                        </div>
+                      )}
+
+                      {!isPersonal ? (
+                        <div className="mt-4 space-y-3" data-testid="org-rewardful-setup-form">
                           <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
                             Create New Rewardful Account
                           </p>
@@ -930,7 +955,9 @@ export default function AffiliateDashboard() {
                               {t("partnerOnboarding.termsHeading")}
                             </p>
                             {[
-                              t("partnerOnboarding.termsOrgCommission", { rate: commissionRate, months: commissionMonths }),
+                              hasVerifiedOrgTerms
+                                ? t("partnerOnboarding.termsOrgCommission", { rate: commissionRate, months: commissionMonths })
+                                : t("partnerOnboarding.termsOrgPendingCommission"),
                               t("partnerOnboarding.termsMarketing"),
                               t("partnerOnboarding.termsOwnership"),
                             ].map((labelText, idx) => (
@@ -946,7 +973,9 @@ export default function AffiliateDashboard() {
                             ))}
                           </div>
                           <button
+                            type="button"
                             disabled={
+                              !canSubmitOrgSetup ||
                               organizationSetupLoading ||
                               !organizationContactName.trim() ||
                               !organizationContactEmail.trim() ||
@@ -973,7 +1002,7 @@ export default function AffiliateDashboard() {
                             </p>
                           </div>
                         </div>
-                      ) : canSubmitPersonalSetup ? (
+                      ) : (
                         <div className="mt-4 space-y-3" data-testid="personal-rewardful-setup-card">
                           <div className="rounded-xl border border-white/15 bg-black/35 p-3.5 space-y-2.5">
                             <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
@@ -997,7 +1026,7 @@ export default function AffiliateDashboard() {
                           </div>
                           <button
                             type="button"
-                            disabled={personalActivateLoading || !allTermsAccepted}
+                            disabled={!canSubmitPersonalSetup || personalActivateLoading || !allTermsAccepted}
                             onClick={activatePersonalRewardful}
                             className="w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
                           >
@@ -1013,16 +1042,6 @@ export default function AffiliateDashboard() {
                               {t("partnerOnboarding.existingAccountBody")}
                             </p>
                           </div>
-                        </div>
-                      ) : (
-                        <div className="mt-4 space-y-3">
-                          <div className="rounded-xl border border-white/15 bg-black/40 p-3.5">
-                            <p className="text-xs font-semibold text-white">Rewardful is not linked yet</p>
-                            <p className="mt-1 text-xs leading-relaxed text-gray-200">{blockedReason}</p>
-                          </div>
-                          <p className="text-xs text-gray-300 leading-relaxed">
-                            {t("partnerOnboarding.setupRewardfulBlockedFooter")}
-                          </p>
                         </div>
                       )}
                     </Card>

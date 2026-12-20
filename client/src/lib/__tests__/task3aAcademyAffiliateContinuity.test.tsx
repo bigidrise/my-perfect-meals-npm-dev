@@ -482,6 +482,220 @@ describe("Task 3A — Academy-to-Affiliate Continuity & Dashboard Scope Navigati
       }
     });
 
+    test("blocked organization setup keeps Rewardful form visible with clear explanation and disabled submit", async () => {
+      mockLocationPath = "/business-center/affiliate/dashboard";
+      mockSearch = "?scope=organization&from=business";
+      const blockedOrgAccount = {
+        scope: "organization" as const,
+        organizationId: "org-test-blocked",
+        organizationName: "Isolated Blocked Clinic",
+        affiliateTrack: "business_affiliate",
+        requiredPhases: "phase_1_and_2",
+        phase1CompletedAt: "2026-10-01T00:00:00Z",
+        phase2CompletedAt: "2026-10-02T00:00:00Z",
+        rewardfulState: "not_activated",
+        rewardfulReferralUrl: null,
+        rewardfulReferralToken: null,
+        activatedAt: null,
+        isActive: false,
+        hasLinkedRewardful: false,
+        canManage: true,
+        academyProgression: makeProgression({
+          phase1: { complete: true, completed: 9, total: 9 },
+          phase2: { complete: true, completed: 6, total: 6 },
+          specialist: { eligible: true, complete: true },
+          summary: { coreComplete: true },
+        }),
+        organizationRewardfulLifecycle: {
+          state: "not_available" as const,
+          setupAvailable: false,
+          reason: "stripe_verification_unavailable",
+          commercialState: "paid",
+        },
+        organizationRewardfulTerms: null,
+        commissionTermsStatus: "pending_approval" as const,
+      };
+
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url === "/api/affiliate/dashboard?scope=organization") return Promise.resolve(blockedOrgAccount);
+        if (url === "/api/affiliate/account?scope=personal") return Promise.resolve({ account: null });
+        if (url === "/api/affiliate/account?scope=organization") return Promise.resolve({ account: blockedOrgAccount });
+        return Promise.resolve(null);
+      });
+
+      render(<AffiliateDashboard />);
+      await waitFor(() => {
+        expect(screen.getByTestId("rewardful-setup-blocker-banner")).toBeTruthy();
+      });
+      // Form remains visible even when activation is blocked
+      expect(screen.getByTestId("org-rewardful-setup-form")).toBeTruthy();
+      expect(screen.getByText(/Live Stripe payment verification is unavailable/i)).toBeTruthy();
+      // Unapproved legacy 40%/60m is never shown; shows Founding 50%/48m subject to verification
+      expect(screen.queryByText("40%")).toBeNull();
+      expect(screen.getByText("50%")).toBeTruthy();
+      expect(screen.getByText(/Individual agreement subject to verification/i)).toBeTruthy();
+
+      // Filling inputs and checking all 3 checkboxes STILL keeps submit disabled while blocked
+      fireEvent.change(screen.getByPlaceholderText("Organization contact name"), {
+        target: { value: "Jane Owner" },
+      });
+      fireEvent.change(screen.getByPlaceholderText("Organization business email"), {
+        target: { value: "owner@blockedclinic.example" },
+      });
+      screen.getAllByRole("checkbox").forEach((cb) => fireEvent.click(cb));
+      const submitBtn = screen.getByRole("button", { name: /^Set Up Partner & Revenue$/i });
+      expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    test("personal affiliate tab reassures organization owners that no extra personal subscription is needed for org benefits", async () => {
+      mockLocationPath = "/business-center/affiliate/dashboard";
+      mockSearch = "?scope=personal&from=affiliate";
+      const personalBlocked = {
+        scope: "personal" as const,
+        affiliateTrack: "social_affiliate",
+        requiredPhases: "phase_1_and_2",
+        phase1CompletedAt: "2026-10-01T00:00:00Z",
+        phase2CompletedAt: "2026-10-02T00:00:00Z",
+        rewardfulState: "not_activated",
+        rewardfulReferralUrl: null,
+        rewardfulReferralToken: null,
+        activatedAt: null,
+        isActive: false,
+        hasLinkedRewardful: false,
+        canManage: true,
+        academyProgression: makeProgression({
+          phase1: { complete: true, completed: 9, total: 9 },
+          phase2: { complete: true, completed: 6, total: 6 },
+          specialist: { eligible: true, complete: true },
+          summary: { coreComplete: true },
+        }),
+        personalEligibility: {
+          eligible: false,
+          enrollmentEligible: false,
+          activationEligible: false,
+          academyComplete: true,
+          code: "QUALIFYING_PAID_SUBSCRIPTION_REQUIRED",
+          reason: "An active paid Pro or Clinical subscription is required for personal affiliate participation.",
+        },
+      };
+      const orgAccount = {
+        scope: "organization" as const,
+        organizationId: "org-test-1",
+        organizationName: "Isolated Clinic",
+        affiliateTrack: "business_affiliate",
+        requiredPhases: "phase_1_and_2",
+        phase1CompletedAt: null,
+        phase2CompletedAt: null,
+        rewardfulState: "not_activated",
+        rewardfulReferralUrl: null,
+        rewardfulReferralToken: null,
+        activatedAt: null,
+        isActive: false,
+        hasLinkedRewardful: false,
+        canManage: true,
+      };
+
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url === "/api/affiliate/dashboard?scope=personal") return Promise.resolve(personalBlocked);
+        if (url === "/api/affiliate/account?scope=personal") return Promise.resolve({ account: personalBlocked });
+        if (url === "/api/affiliate/account?scope=organization") return Promise.resolve({ account: orgAccount });
+        return Promise.resolve(null);
+      });
+
+      render(<AffiliateDashboard />);
+      await waitFor(() => {
+        expect(screen.getByTestId("personal-optional-org-notice")).toBeTruthy();
+      });
+      expect(screen.getByText(/do not require an additional personal subscription/i)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Upgrade to Pro or Clinical/i })).toBeNull();
+      // Form stays visible with submit disabled
+      expect(screen.getByTestId("personal-rewardful-setup-card")).toBeTruthy();
+      screen.getAllByRole("checkbox").forEach((cb) => fireEvent.click(cb));
+      const submitBtn = screen.getByRole("button", { name: /Accept Terms & Activate Rewardful/i });
+      expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    test("eligible personal affiliate completes terms checkboxes and activates Rewardful", async () => {
+      mockLocationPath = "/business-center/affiliate/dashboard";
+      mockSearch = "?scope=personal&from=affiliate";
+      const readyPersonal = {
+        scope: "personal" as const,
+        affiliateTrack: "social_affiliate",
+        requiredPhases: "phase_1_and_2",
+        phase1CompletedAt: "2026-10-01T00:00:00Z",
+        phase2CompletedAt: "2026-10-02T00:00:00Z",
+        rewardfulState: "not_activated",
+        rewardfulReferralUrl: null,
+        rewardfulReferralToken: null,
+        activatedAt: null,
+        isActive: false,
+        hasLinkedRewardful: false,
+        canManage: true,
+        academyProgression: makeProgression({
+          phase1: { complete: true, completed: 9, total: 9 },
+          phase2: { complete: true, completed: 6, total: 6 },
+          specialist: { eligible: true, complete: true },
+          summary: { coreComplete: true },
+        }),
+        personalEligibility: {
+          eligible: true,
+          enrollmentEligible: true,
+          activationEligible: true,
+          academyComplete: true,
+          code: "ELIGIBLE",
+          reason: "verified_paid_personal_subscription",
+        },
+      };
+
+      const originalOpen = window.open;
+      window.open = jest.fn(() => null) as any;
+
+      try {
+        mockApiRequest.mockImplementation((url: string, init?: any) => {
+          if (url === "/api/affiliate/dashboard?scope=personal") return Promise.resolve(readyPersonal);
+          if (url === "/api/affiliate/account?scope=personal") return Promise.resolve({ account: readyPersonal });
+          if (url === "/api/affiliate/account?scope=organization") return Promise.resolve({ account: null });
+          if (url === "/api/affiliate/personal/activate" && init?.method === "POST") {
+            return Promise.resolve({
+              ...readyPersonal,
+              isActive: true,
+              hasLinkedRewardful: true,
+              rewardfulState: "active",
+              rewardfulReferralUrl: "https://myperfectmeals.com/?via=test-personal",
+              rewardfulReferralToken: "test-personal",
+              portalUrl: "https://app.getrewardful.com/sso/test-personal",
+            });
+          }
+          return Promise.resolve(null);
+        });
+
+        render(<AffiliateDashboard />);
+        await waitFor(() => {
+          expect(screen.getByTestId("personal-rewardful-setup-card")).toBeTruthy();
+        });
+        expect(screen.queryByTestId("rewardful-setup-blocker-banner")).toBeNull();
+        expect(screen.getByText("30%")).toBeTruthy();
+
+        const submitBtn = screen.getByRole("button", { name: /Accept Terms & Activate Rewardful/i });
+        expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
+        screen.getAllByRole("checkbox").forEach((cb) => fireEvent.click(cb));
+        expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
+
+        fireEvent.click(submitBtn);
+        await waitFor(() => {
+          expect(mockApiRequest).toHaveBeenCalledWith(
+            "/api/affiliate/personal/activate",
+            expect.objectContaining({
+              method: "POST",
+              body: JSON.stringify({ termsAccepted: true }),
+            }),
+          );
+        });
+      } finally {
+        window.open = originalOpen;
+      }
+    });
+
     test("AcademyHome shows Organization Partner handoff pointing directly to Partner & Revenue setup after Phase 2", async () => {
       mockLocationPath = "/academy";
       mockApiRequest.mockImplementation((url: string) => {

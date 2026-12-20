@@ -332,7 +332,14 @@ async function organizationAffiliateResponse(
     if (policy.approved) {
       organizationRewardfulTerms = policy.terms;
       commissionTermsStatus = policy.status;
-    } else if (partner?.commissionRate != null && partner?.commissionMonths != null) {
+    } else if (
+      partner?.commissionRate != null &&
+      partner?.commissionMonths != null &&
+      (partner.acceptedAt != null || partner.status === "active")
+    ) {
+      // Only genuinely accepted or active negotiated agreements may surface as
+      // existing_negotiated; unactivated legacy shell defaults (e.g. 40% / 60m
+      // with status = not_activated and acceptedAt = null) stay pending_approval.
       organizationRewardfulTerms = {
         name: partner.referralCampaignName ?? "Partner Referral Agreement",
         commissionRate: partner.commissionRate,
