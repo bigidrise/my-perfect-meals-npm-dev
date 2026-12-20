@@ -4,6 +4,7 @@ import { db } from "../db";
 import { businesses } from "../db/schema/business";
 import { users } from "@shared/schema";
 import { clinicPilotEnrollmentLinks, clinicTrialEntitlements, organizationalPilotEvents, organizationalPilotParticipants, organizationalPilots, professionalTemporaryAccessEntitlements } from "../db/schema/pilotProgram";
+import { supersedeStandardIntroductoryTrial } from "./complimentaryAccessPolicy";
 
 const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 const newToken = () => crypto.randomBytes(32).toString("hex");
@@ -100,6 +101,7 @@ export async function enrollClinicPatientInTransaction(tx: any, rawToken: string
     const startsAt = now;
     const endsAt = clinicTrialEnd(startsAt, link.accessDurationDays);
     const [entitlement] = await tx.insert(clinicTrialEntitlements).values({ userId, pilotId: link.pilotId, linkId: link.id, businessId: link.businessId, organizationId: link.organizationId, participantId: participant.id, status: "active", provenance: "clinical_trial", startsAt, endsAt }).returning();
+    await supersedeStandardIntroductoryTrial(tx, userId, now, endsAt);
     if (link.organizationId) await tx.update(users).set({ attributionOrganizationId: link.organizationId }).where(and(eq(users.id, userId), isNull(users.attributionOrganizationId)));
     await tx.insert(organizationalPilotEvents).values({ pilotId: link.pilotId, actorUserId: userId, eventType: "clinic_link_used", entityType: "clinic_trial_entitlement", entityId: entitlement.id, metadata: { linkId: link.id } });
     return { entitlement, alreadyEnrolled: false };

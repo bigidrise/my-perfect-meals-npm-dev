@@ -8,6 +8,7 @@ import {
 } from "../db/schema/businessOfferLinks";
 import { organizations } from "../db/schema/organizations";
 import { organizationLocations } from "../db/schema/workspaces";
+import { supersedeStandardIntroductoryTrial } from "./complimentaryAccessPolicy";
 
 export const BUSINESS_OFFER_DURATIONS = [7, 14, 30] as const;
 export type BusinessOfferDuration = typeof BUSINESS_OFFER_DURATIONS[number];
@@ -174,6 +175,7 @@ export async function redeemBusinessOffer(publicToken: string, userId: string, e
     }).from(users).where(eq(users.id, userId)).limit(1);
     if (!user) throw new Error("USER_NOT_FOUND");
 
+    const endsAt = entitlementEnd(now, offer.trialDays);
     const [entitlement] = await tx.insert(businessOfferEntitlements).values({
       userId,
       offerId: offer.id,
@@ -184,8 +186,9 @@ export async function redeemBusinessOffer(publicToken: string, userId: string, e
       rewardfulReferralToken: offer.rewardfulReferralToken,
       grantedDurationDays: offer.trialDays,
       startsAt: now,
-      endsAt: entitlementEnd(now, offer.trialDays),
+      endsAt,
     }).returning();
+    await supersedeStandardIntroductoryTrial(tx, userId, now, endsAt);
     if (!user.attributionOrganizationId) {
       await tx.update(users).set({ attributionOrganizationId: offer.organizationId })
         .where(and(eq(users.id, userId), isNull(users.attributionOrganizationId)));
