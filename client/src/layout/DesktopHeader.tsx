@@ -84,6 +84,7 @@ const ROUTE_KEY_MAP: Record<string, string> = {
   "/business-center/partners": "partnerPrograms",
   "/business-center/academy": "academy",
   "/business-center/affiliate": "partnerProgram",
+  "/business-center/affiliate/dashboard": "partnerRevenueCenter",
   "/business-center/partners/manage": "partnerManagement",
   "/business-dashboard": "organizationDashboard",
   "/business/dashboard": "organizationDashboard",

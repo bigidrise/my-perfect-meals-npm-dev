@@ -14,6 +14,8 @@ import {
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { usePageTitle } from "@/contexts/PageTitleContext";
+import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { computePartnerLifecycle, LifecycleResult } from "@shared/partnerLifecycle";
 import RewardfulPayoutGuidance from "@/components/business/RewardfulPayoutGuidance";
@@ -223,6 +225,8 @@ export default function AffiliateDashboard() {
   const [businessOffers, setBusinessOffers] = useState<BusinessOffer[]>([]);
   const [copiedOfferId, setCopiedOfferId] = useState<string | null>(null);
   const [qrOfferId, setQrOfferId] = useState<string | null>(null);
+
+  usePageTitle(t("routeTitles.partnerRevenueCenter", { defaultValue: "Partner & Revenue Center" }));
 
   useEffect(() => {
     document.title = "Partner & Revenue Center | My Perfect Meals";
@@ -506,24 +510,26 @@ export default function AffiliateDashboard() {
   if (!account) {
     return (
       <div className={`min-h-screen bg-gradient-to-br ${BC_GRADIENT} flex flex-col text-white`}>
-        <div
-          className={`fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
-          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-        >
-          <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-            <button
-              onClick={handleBack}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-xs font-medium active:scale-[0.95] transition-transform"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <BackNavigationLabel />
-            </button>
-            <h1 className="text-base font-bold">Partner &amp; Revenue Center</h1>
+        <MobileHeaderGuard>
+          <div
+            className={`fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
+            style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+          >
+            <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
+              <button
+                onClick={handleBack}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-xs font-medium active:scale-[0.95] transition-transform"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <BackNavigationLabel />
+              </button>
+              <h1 className="text-base font-bold">Partner &amp; Revenue Center</h1>
+            </div>
           </div>
-        </div>
+        </MobileHeaderGuard>
         <div
           className="px-4 max-w-2xl mx-auto w-full"
-          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 5.5rem)" }}
+          style={{ paddingTop: isDesktop ? "1.5rem" : "calc(env(safe-area-inset-top, 0px) + 5.5rem)" }}
         >
           <Card>
             <CardLabel>Organization account</CardLabel>
@@ -567,29 +573,31 @@ export default function AffiliateDashboard() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
       >
-        {/* Header */}
-        <div
-          className={`fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
-          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-        >
-          <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-            <button
-              onClick={handleBack}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <BackNavigationLabel label={backLabel} />
-            </button>
-            <div className="flex-1 min-w-0">
-              <h1 className="text-base font-bold text-white">Partner & Revenue Center</h1>
-              <p className="text-xs text-white/40 truncate">{partnerRecord?.partnerName ?? trackLabel}</p>
+        {/* Header (mobile only — desktop uses DesktopHeader) */}
+        <MobileHeaderGuard>
+          <div
+            className={`fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
+            style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+          >
+            <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
+              <button
+                onClick={handleBack}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <BackNavigationLabel label={backLabel} />
+              </button>
+              <div className="flex-1 min-w-0">
+                <h1 className="text-base font-bold text-white">Partner & Revenue Center</h1>
+                <p className="text-xs text-white/40 truncate">{partnerRecord?.partnerName ?? trackLabel}</p>
+              </div>
             </div>
           </div>
-        </div>
+        </MobileHeaderGuard>
 
         <div
           className="px-4 max-w-2xl mx-auto space-y-4"
-          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 5.5rem)" }}
+          style={{ paddingTop: isDesktop ? "1.5rem" : "calc(env(safe-area-inset-top, 0px) + 5.5rem)" }}
         >
 
           {isDesktop && (
