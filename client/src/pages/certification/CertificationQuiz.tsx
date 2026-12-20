@@ -41,7 +41,10 @@ export default function CertificationQuiz() {
       <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black">
         <div className="academy-navigation-header fixed top-0 left-0 right-0 z-50 bg-black/55 backdrop-blur-md border-b border-white/10" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
           <div className="px-4 py-3 max-w-2xl mx-auto">
-            <AcademyBackButton onClick={() => setLocation(`/business-center/affiliate/${pathId}/certification`)} />
+            <AcademyBackButton
+              onClick={() => setLocation(`/business-center/affiliate/${pathId}/certification`)}
+              className="border-0 bg-black shadow-none"
+            />
           </div>
         </div>
         <div className="flex items-center justify-center min-h-screen">
@@ -134,7 +137,10 @@ export default function CertificationQuiz() {
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
         <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-          <AcademyBackButton onClick={() => setLocation(quizBackTarget)} />
+          <AcademyBackButton
+            onClick={() => setLocation(quizBackTarget)}
+            className="border-0 bg-black shadow-none"
+          />
           <div className="flex-1 min-w-0">
             <h1 className="text-base font-bold text-white truncate">
               {isFinal ? "Final Assessment" : `${module.title} — Quiz`}
