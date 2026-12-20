@@ -325,8 +325,10 @@ describe("Emergency fallback ingredient specification enforcement", () => {
       expect(p).toContain('"starchyCarbs":');
       expect(p).toContain('"fibrousCarbs":');
       expect(p).toContain("raw boneless skinless chicken breast");
-      expect(p).toContain("dry or cooked");
+      expect(p).toContain("dry vs. cooked");
       expect(p).toContain("cooked shredded chicken breast");
+      expect(p).not.toContain("use cooked weight only if");
+      expect(p).not.toContain("state dry or cooked");
     }
   });
 

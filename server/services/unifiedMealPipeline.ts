@@ -2202,8 +2202,8 @@ The instructions field MUST be an array of ordered strings; each element is one 
       "name": "Specific variation name",
       "description": "Appetizing 1-2 sentence description matching the dish and diet",
       "ingredients": [
-        {"name": "raw boneless skinless chicken breast", "quantity": "5", "unit": "oz", "notes": "use cooked weight only if starting from pre-cooked meat"},
-        {"name": "dry penne pasta", "quantity": "2", "unit": "oz", "notes": "state dry or cooked to match how it is measured"}
+        {"name": "raw boneless skinless chicken breast", "quantity": "5", "unit": "oz", "notes": ""},
+        {"name": "dry penne pasta", "quantity": "2", "unit": "oz", "notes": ""}
       ],
       "instructions": ["Prepare the ingredients.", "Cook and finish the dish."],
       "calories": 400,
@@ -2300,8 +2300,8 @@ The instructions field MUST be an array of ordered strings; each element is one 
       "name": "Specific recipe name",
       "description": "1-2 sentence appetizing description",
       "ingredients": [
-        {"name": "dry rolled oats", "quantity": "0.5", "unit": "cup", "notes": "state dry or cooked for grains/pasta/legumes and raw or cooked for meats"},
-        {"name": "raw boneless skinless chicken breast", "quantity": "4", "unit": "oz", "notes": "example only when the recipe includes meat/poultry"}
+        {"name": "dry rolled oats", "quantity": "0.5", "unit": "cup", "notes": ""},
+        {"name": "raw boneless skinless chicken breast", "quantity": "4", "unit": "oz", "notes": ""}
       ],
       "instructions": ["Prepare the ingredients.", "Cook and finish the dish."],
       "calories": 350,
