@@ -369,28 +369,39 @@ export default function BusinessDashboard() {
     }
   };
 
+  const fetchSeqRef = useRef(0);
+
   const fetchData = async (): Promise<boolean> => {
+    const seq = ++fetchSeqRef.current;
     try {
-      const [optionsRes, activeRes] = await Promise.all([
+      const authHeaders = { ...getAuthHeaders() };
+      const [optionsRes, activeRes, ownerRes] = await Promise.all([
         fetch("/api/business/workspace/options", {
-          headers: { ...getAuthHeaders() },
+          headers: authHeaders,
           credentials: "include",
           cache: "no-store",
         }),
         fetch("/api/business/workspace/active", {
-          headers: { ...getAuthHeaders() },
+          headers: authHeaders,
           credentials: "include",
           cache: "no-store",
         }),
+        fetch("/api/business/mine", {
+          headers: authHeaders,
+          credentials: "include",
+        }),
       ]);
+      if (seq !== fetchSeqRef.current) return false;
       if (optionsRes.ok) {
         const optionsJson = await optionsRes.json();
+        if (seq !== fetchSeqRef.current) return false;
         setWorkspaceOptions(
           Array.isArray(optionsJson.organizations) ? optionsJson.organizations : [],
         );
       }
       if (!activeRes.ok) {
         const activeError = await activeRes.json().catch(() => ({}));
+        if (seq !== fetchSeqRef.current) return false;
         if (activeError.code === "WORKSPACE_SELECTION_REQUIRED") {
           setWorkspaceSelectionRequired(true);
           setViewMode("none");
@@ -399,22 +410,33 @@ export default function BusinessDashboard() {
         throw new Error(activeError.error || "Could not resolve workspace.");
       }
       const activeJson = await activeRes.json();
+      if (seq !== fetchSeqRef.current) return false;
       setActiveWorkspace(activeJson.workspace);
       setWorkspaceSelectionRequired(false);
-      const affiliateRes = await fetch("/api/affiliate/dashboard", {
-        headers: { ...getAuthHeaders() },
+
+      // Load partner/Rewardful summary in the background so it never blocks
+      // Active Organization or Organization Control Center from rendering.
+      void fetch("/api/affiliate/dashboard", {
+        headers: authHeaders,
         credentials: "include",
         cache: "no-store",
-      });
-      setAffiliateSummary(affiliateRes.ok ? await affiliateRes.json() : null);
+      })
+        .then(async (res) => (res.ok ? res.json() : null))
+        .then((summary) => {
+          if (seq === fetchSeqRef.current) {
+            setAffiliateSummary(summary);
+          }
+        })
+        .catch(() => {
+          if (seq === fetchSeqRef.current) {
+            setAffiliateSummary(null);
+          }
+        });
 
-      // Try owner first
-      const ownerRes = await fetch("/api/business/mine", {
-        headers: { ...getAuthHeaders() },
-        credentials: "include",
-      });
+      // Owner / admin response already fetched in parallel above
       if (ownerRes.ok) {
         const json = await ownerRes.json();
+        if (seq !== fetchSeqRef.current) return false;
         setOwnerData(json);
         setViewMode(json.callerRole === "admin" ? "admin" : "owner");
         if (json.business?.name === DEFAULT_BUSINESS_NAME) {
@@ -425,7 +447,7 @@ export default function BusinessDashboard() {
 
       // Try member
       let memberRes = await fetch("/api/business/membership", {
-        headers: { ...getAuthHeaders() },
+        headers: authHeaders,
         credentials: "include",
         cache: "no-store",
       });
@@ -445,15 +467,20 @@ export default function BusinessDashboard() {
 
       if (memberRes.ok) {
         const json = await memberRes.json();
+        if (seq !== fetchSeqRef.current) return false;
         setMemberData(json);
         setViewMode("member");
         return true;
       }
 
-      setViewMode("none");
+      if (seq === fetchSeqRef.current) {
+        setViewMode("none");
+      }
       return false;
     } catch {
-      setViewMode("none");
+      if (seq === fetchSeqRef.current) {
+        setViewMode("none");
+      }
       return false;
     }
   };
@@ -472,6 +499,7 @@ export default function BusinessDashboard() {
       setActiveWorkspace(body.workspace);
       setOwnerData(null);
       setMemberData(null);
+      setAffiliateSummary(null);
       setLoading(true);
       const found = await fetchData();
       if (!found) throw new Error(t("businessDashboard.notifications.workspaceLoadFailed"));
