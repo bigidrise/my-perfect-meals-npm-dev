@@ -40,6 +40,7 @@ import {
   FileText,
   DollarSign,
   AlertTriangle,
+  ArrowLeft,
   Copy,
   ExternalLink,
   HelpCircle,
@@ -1243,7 +1244,15 @@ export default function BusinessDashboard() {
     <div className="min-h-screen bg-gradient-to-br from-black/80 via-orange-900/60 to-black/80 pb-24" style={{ paddingBottom: "max(6rem, calc(env(safe-area-inset-bottom) + 5rem))" }}>
       <div className="px-4 space-y-4 max-w-2xl mx-auto" style={{ paddingTop: "1rem" }}>
 
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setLocation("/business-organizations")}
+            className="inline-flex items-center gap-2 bg-transparent py-2 text-sm font-semibold text-white active:scale-[0.98]"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            {t("businessDashboard.workspace.hub")}
+          </button>
           <WalkthroughPageButton />
         </div>
         <GuidedBusinessPilot />
@@ -1258,13 +1267,6 @@ export default function BusinessDashboard() {
                   {localizedRole(workspaceOptions.find((option) => option.id === activeWorkspace.organizationId)?.role)}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setLocation("/business-organizations")}
-                className="rounded-lg border border-orange-500/25 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-orange-300 hover:bg-orange-500/15"
-              >
-                {t("businessDashboard.workspace.hub")}
-              </button>
             </div>
             {workspaceOptions.reduce((count, option) => count + option.locations.length, 0) > 1 ? (
             <select
