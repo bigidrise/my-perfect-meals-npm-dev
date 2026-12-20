@@ -1013,6 +1013,7 @@ export const consumerFeatureSpanish: Record<string, string> = {
   "Coffee": "Café",
   "Juice": "Jugo",
   "Everyday support": "Apoyo cotidiano",
+  "Biometrics": "Biometría",
   "Back to Biometrics": "Volver a Biometría",
   "Saved Hydration details are unavailable": "Los datos de hidratación guardados no están disponibles",
   "Total fluids and plain water": "Líquidos totales y agua natural",

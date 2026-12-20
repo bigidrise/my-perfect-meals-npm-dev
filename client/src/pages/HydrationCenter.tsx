@@ -314,15 +314,15 @@ export default function HydrationCenter() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-4 px-4 pb-28 pt-[calc(env(safe-area-inset-top,0px)+5.5rem)] text-white lg:pt-0">
-        <Button data-testid="hydration-back-button" variant="outline" size="sm" onClick={() => navigate("/my-biometrics")} className="border-white/10 bg-black/30 text-white shadow-lg backdrop-blur-md hover:bg-white/10 hover:text-white lg:hidden"><ArrowLeft className="mr-1.5 h-4 w-4" />{t("Back to Biometrics")}</Button>
+        <Button data-testid="hydration-back-button" variant="ghost" size="sm" onClick={() => navigate("/my-biometrics")} className="border-0 bg-transparent text-white shadow-none hover:bg-transparent hover:text-white/80 lg:hidden"><ArrowLeft className="mr-1.5 h-4 w-4" />{t("Biometrics")}</Button>
         <button
           type="button"
           data-testid="desktop-hydration-back-button"
           onClick={() => navigate("/my-biometrics")}
-          className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-sm font-medium text-white shadow-sm backdrop-blur-md transition-colors hover:bg-white/10 lg:inline-flex"
+          className="hidden items-center gap-1.5 rounded-lg border-0 bg-transparent px-3 py-2 text-sm font-medium text-white transition-colors hover:text-white/80 lg:inline-flex"
         >
           <ArrowLeft className="h-4 w-4" />
-          {t("Back to Biometrics")}
+          {t("Biometrics")}
         </button>
         {user?.id && <BasicHydrationLogger userId={user.id} />}
         <HydrationFourDoorPanels state={state} navigate={navigate} onReload={load} />
