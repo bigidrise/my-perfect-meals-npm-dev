@@ -75,7 +75,11 @@ for (const plan of REQUIRED_PLANS) {
   prices[plan.envKey] = await ensurePrice(plan);
 }
 
-const webhookUrl = `https://${devDomain}:4200/api/stripe/webhook`;
+const sandboxPort = process.env.BILLING_SANDBOX_PORT?.trim() || "5000";
+const webhookUrl =
+  sandboxPort === "5000"
+    ? `https://${devDomain}/api/stripe/webhook`
+    : `https://${devDomain}:4200/api/stripe/webhook`;
 let webhookSecret = process.env.STRIPE_SANDBOX_WEBHOOK_SECRET?.trim() || "";
 let webhookEndpointId = null;
 

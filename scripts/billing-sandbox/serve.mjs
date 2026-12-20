@@ -8,7 +8,7 @@ import {
   verifySandboxDatabase,
 } from "./target.mjs";
 
-const port = "5001";
+const port = process.env.BILLING_SANDBOX_PORT?.trim() || "5000";
 const sandboxDistPath = resolve(".local/billing-sandbox/client-dist");
 if (!fs.existsSync(resolve(sandboxDistPath, "index.html"))) {
   throw new Error("Missing .local/billing-sandbox/client-dist/index.html — build the sandbox client bundle first.");
@@ -17,7 +17,7 @@ const devDomain = process.env.REPLIT_DEV_DOMAIN?.trim();
 if (!devDomain || !devDomain.endsWith(".replit.dev")) {
   throw new Error("Billing sandbox preview requires a verified Development hostname.");
 }
-const browserOrigin = `https://${devDomain}:4200`;
+const browserOrigin = port === "5000" ? `https://${devDomain}` : `https://${devDomain}:4200`;
 
 const secretKey = process.env.STRIPE_SANDBOX_SECRET_KEY?.trim() || "";
 const publishableKey = process.env.STRIPE_SANDBOX_PUBLISHABLE_KEY?.trim() || "";
@@ -63,6 +63,7 @@ const child = spawn(
       NODE_ENV: "development",
       PORT: port,
       APP_ORIGIN: browserOrigin,
+      BILLING_SANDBOX_MODE: "true",
       BILLING_SANDBOX_STATIC_DIST: sandboxDistPath,
       DEVELOPMENT_SAFE_RESTART: "true",
       SKIP_DEVELOPMENT_ACCOUNT_MAINTENANCE: "true",
