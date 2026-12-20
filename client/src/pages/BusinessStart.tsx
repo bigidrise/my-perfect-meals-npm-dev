@@ -12,6 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePageTitle } from "@/contexts/PageTitleContext";
+import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import { getAuthHeaders } from "@/lib/auth";
 import { buildAuthUrl } from "@/lib/safeReturnTo";
 
@@ -33,6 +35,8 @@ const journey = [
 
 export default function BusinessStart() {
   const { t } = useTranslation();
+  const headerTitle = t("routeTitles.businessPilot", { defaultValue: "Business Pilot" });
+  usePageTitle(headerTitle);
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { user, loading } = useAuth();
@@ -146,16 +150,24 @@ export default function BusinessStart() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-neutral-950 via-black to-blue-950/30 text-white">
-      <header className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => setLocation(user ? "/business-center/partners" : "/")}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-60"
-        >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          {user ? t("businessNavigation.suite") : <BackNavigationLabel />}
-        </button>
+      <header
+        className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-white/10"
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setLocation(user ? "/business-center/partners" : "/")}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            {user ? t("businessNavigation.suite") : <BackNavigationLabel />}
+          </button>
+          <MobileHeaderGuard>
+            <span className="truncate text-base font-bold text-white">{headerTitle}</span>
+          </MobileHeaderGuard>
+        </div>
         {!loading && !user && (
           <button
             onClick={() => setLocation(buildAuthUrl({ mode: "login", returnTo: "/business/setup" }))}
