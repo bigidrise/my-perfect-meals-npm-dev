@@ -6640,6 +6640,20 @@
     }
   },
   "walkthrough": {
+    "recipeMakerModal": {
+      "recipe-modal-gallery": {
+        "title": "Elegir foto",
+        "description": "Sube una foto de comida o captura de pantalla. No necesitas la receta original. My Perfect Meals crea una interpretación sin afirmar que identifica los ingredientes ocultos."
+      },
+      "recipe-modal-camera": {
+        "title": "Cámara",
+        "description": "Toma una foto del plato que quieras preparar. Elige tus opciones de personalización y genera recetas."
+      },
+      "recipe-modal-scratch": {
+        "title": "Desde cero",
+        "description": "Escribe, pega o dicta tu receta, ingredientes y técnicas. Revisa el texto y los ajustes, genera hasta tres versiones personalizadas y guarda las recetas que te gusten en Favoritos."
+      }
+    },
     "hydration": {
       "hydration-tracker": {
         "title": "Hidratación de hoy",

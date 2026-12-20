@@ -30,8 +30,8 @@ import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 import { useToast } from "@/hooks/use-toast";
 import { MealImageSlot } from "@/components/ui/MealImageSlot";
 import { useMealImages } from "@/hooks/useMealImages";
-import { useCopilot } from "@/components/copilot/CopilotContext";
-import { shouldAllowAutoOpen } from "@/components/copilot/CopilotRespectGuard";
+import { useModalWalkthrough } from "@/components/walkthrough/useModalWalkthrough";
+import { recipeMakerModalWalkthrough } from "@/lib/walkthrough/pageWalkthroughRegistry";
 
 type InputMode = "camera" | "upload" | "voice" | "text";
 type ModalPhase = "capture" | "options" | "processing" | "preview" | "error";
@@ -193,14 +193,12 @@ export default function InspirationCaptureModal({
   profileName,
   onScanResult,
 }: InspirationCaptureModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { t: foodCopy } = useConsumerCopy();
   const isSmartScan = destination === "smart-scan";
   const isCompanionScan = isSmartScan && profileType === "companion" && !!profileName;
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const { open: openCopilot, setLastResponse } = useCopilot();
-  const hasTriggeredExplanation = useRef(false);
 
   // Restore last recipe scan when modal opens (recipe destination only)
   useEffect(() => {
@@ -236,28 +234,6 @@ export default function InspirationCaptureModal({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, destination]);
 
-  useEffect(() => {
-    if (!open || isSmartScan) {
-      hasTriggeredExplanation.current = false;
-      return;
-    }
-    if (hasTriggeredExplanation.current) return;
-    if (!shouldAllowAutoOpen()) return;
-    hasTriggeredExplanation.current = true;
-    const timer = setTimeout(() => {
-      openCopilot();
-      setTimeout(() => {
-        setLastResponse({
-          title: t("inspiration.copilotTitle"),
-          description: t("inspiration.copilotDescription"),
-          spokenText: t("inspiration.copilotSpokenText"),
-          autoClose: true,
-        });
-      }, 300);
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [open, openCopilot, setLastResponse]);
-
   // ── Phase ──
   const [phase, setPhase] = useState<ModalPhase>("capture");
 
@@ -268,6 +244,12 @@ export default function InspirationCaptureModal({
   const [textInput, setTextInput] = useState("");
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const [isListening, setIsListening] = useState(false);
+
+  const recipeTour = useModalWalkthrough(
+    recipeMakerModalWalkthrough,
+    open && !isSmartScan && profileType === "human",
+    !isListening && (phase === "capture" || phase === "error"),
+  );
 
   // ── Options state ──
   const [servings, setServings] = useState(2);
@@ -458,6 +440,11 @@ export default function InspirationCaptureModal({
   );
 
   const startListening = useCallback(() => {
+    if (speechRef.current) return;
+
+    const recipeDictation = !isSmartScan && mode === "text";
+    const existingRecipe = recipeDictation ? textInput.trimEnd() : "";
+
     const SR =
       (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
@@ -467,28 +454,41 @@ export default function InspirationCaptureModal({
         description: t("inspiration.voiceNotSupportedDesc"),
         variant: "destructive",
       });
-      switchMode("text");
+      if (!recipeDictation) switchMode("text");
       return;
     }
 
     const recognition = new SR();
-    recognition.lang = "en-US";
+    recognition.lang = (i18n?.resolvedLanguage || i18n?.language || "en")
+      .startsWith("es") ? "es-ES" : "en-US";
     recognition.continuous = true;
     recognition.interimResults = true;
     speechRef.current = recognition;
 
-    let finalTranscript = "";
     recognition.onresult = (ev: any) => {
-      let interim = "";
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const t = ev.results[i][0].transcript;
-        if (ev.results[i].isFinal) finalTranscript += t + " ";
-        else interim += t;
+      if (speechRef.current !== recognition) return;
+
+      const transcript = Array.from(
+        { length: ev.results.length },
+        (_, index) => ev.results[index][0].transcript
+      ).join(" ").trim();
+
+      if (recipeDictation) {
+        setTextInput([existingRecipe, transcript].filter(Boolean).join("\\n"));
+      } else {
+        setVoiceTranscript(transcript);
       }
-      setVoiceTranscript((finalTranscript + interim).trim());
     };
-    recognition.onend = () => setIsListening(false);
+
+    recognition.onend = () => {
+      if (speechRef.current !== recognition) return;
+      speechRef.current = null;
+      setIsListening(false);
+    };
+
     recognition.onerror = () => {
+      if (speechRef.current !== recognition) return;
+      speechRef.current = null;
       setIsListening(false);
       toast({
         title: t("inspiration.micErrorTitle"),
@@ -497,9 +497,19 @@ export default function InspirationCaptureModal({
       });
     };
 
-    recognition.start();
-    setIsListening(true);
-  }, [toast, switchMode]);
+    try {
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      speechRef.current = null;
+      setIsListening(false);
+      toast({
+        title: t("inspiration.micErrorTitle"),
+        description: t("inspiration.micErrorDesc"),
+        variant: "destructive",
+      });
+    }
+  }, [toast, switchMode, isSmartScan, mode, textInput, i18n?.resolvedLanguage, i18n?.language, t]);
 
   const stopListening = useCallback(() => {
     if (speechRef.current) {
@@ -510,6 +520,18 @@ export default function InspirationCaptureModal({
     }
     setIsListening(false);
   }, []);
+
+  useEffect(() => {
+    if (!open) stopListening();
+
+    return () => {
+      const recognition = speechRef.current;
+      speechRef.current = null;
+      if (recognition) {
+        try { recognition.abort(); } catch {}
+      }
+    };
+  }, [open, stopListening]);
 
   const generate = useCallback(async () => {
     setPhase("processing");
@@ -785,8 +807,15 @@ export default function InspirationCaptureModal({
         >
 
           {!isSmartScan && profileType === "human" && (
-            <div className="flex justify-end mb-4 [@media(max-height:450px)]:mb-1" data-testid="recipe-maker-top-help">
-              <HowThisWorksLink featureKey="recipeMaker" labelKey="tutorialControl.howItWorks" />
+            <div className="flex items-center justify-between gap-2 mb-4" data-testid="recipe-maker-top-help">
+              {recipeTour.button}
+              <div
+                data-walkthrough-target="recipe-modal-video"
+                className={recipeTour.activeTarget === "recipe-modal-video"
+                  ? "rounded-xl ring-2 ring-orange-400" : ""}
+              >
+                <HowThisWorksLink featureKey="recipeMaker" labelKey="tutorialControl.howItWorks" />
+              </div>
             </div>
           )}
 
@@ -827,6 +856,8 @@ export default function InspirationCaptureModal({
             </p>
           </DialogHeader>
 
+          {recipeTour.panel}
+
           {isSmartScan && profileType === "human" && (
             <div className="flex justify-end mb-5">
               <HowThisWorksLink featureKey="productScan" labelKey="tutorialControl.howItWorks" />
@@ -840,7 +871,13 @@ export default function InspirationCaptureModal({
                 ? "grid grid-cols-3 gap-2 [&_button]:w-full [&_button]:h-8 [&_button]:px-1 [&_button]:whitespace-normal [&_button]:leading-tight [&_button]:text-[9px]"
                 : "flex gap-2 justify-center flex-wrap"}>
                 {/* "Choose Photo" pill — overlay input covers the button so the tap lands directly on the input */}
-                <div className="relative overflow-hidden rounded-full inline-flex">
+                <div
+                  data-walkthrough-target="recipe-modal-gallery"
+                  className={`relative overflow-hidden rounded-full inline-flex ${
+                    recipeTour.activeTarget === "recipe-modal-gallery"
+                      ? "ring-2 ring-orange-400" : ""
+                  }`}
+                >
                   <PillButton active={mode === "upload"} onClick={() => switchMode("upload")}>
                     <ImagePlus className="h-3 w-3 mr-1" />
                     {t("inspiration.choosePhoto")}
@@ -854,7 +891,13 @@ export default function InspirationCaptureModal({
                   />
                 </div>
                 {/* "Camera" pill — same overlay pattern with capture */}
-                <div className="relative overflow-hidden rounded-full inline-flex">
+                <div
+                  data-walkthrough-target="recipe-modal-camera"
+                  className={`relative overflow-hidden rounded-full inline-flex ${
+                    recipeTour.activeTarget === "recipe-modal-camera"
+                      ? "ring-2 ring-orange-400" : ""
+                  }`}
+                >
                   <PillButton active={mode === "camera"} onClick={() => switchMode("camera")}>
                     <Camera className="h-3 w-3 mr-1" />
                     {t("inspiration.cameraPill")}
@@ -871,10 +914,14 @@ export default function InspirationCaptureModal({
                 {!isSmartScan && profileType === "human" && (
                   <PillButton
                     type="button"
-                    disabled
-                    title="Coming soon"
+                    active={mode === "text"}
+                    onClick={() => {
+                      if (mode !== "text") switchMode("text");
+                    }}
                     data-testid="recipe-maker-from-scratch"
-                    className="disabled:cursor-not-allowed disabled:opacity-60 disabled:animate-none disabled:transform-none"
+                    data-walkthrough-target="recipe-modal-scratch"
+                    className={recipeTour.activeTarget === "recipe-modal-scratch"
+                      ? "ring-2 ring-orange-400" : ""}
                   >
                     {foodCopy("From Scratch")}
                   </PillButton>
@@ -995,6 +1042,61 @@ export default function InspirationCaptureModal({
                       {t("inspiration.nextCustomize")}
                     </button>
                   )}
+                </div>
+              )}
+
+              {!isSmartScan && profileType === "human" && mode === "text" && (
+                <div className="space-y-3" data-testid="recipe-maker-written-entry">
+                  <label
+                    htmlFor="recipe-maker-written-recipe"
+                    className="block text-base font-semibold text-white"
+                  >
+                    {foodCopy("Tell us about your recipe")}
+                  </label>
+                  <p className="text-sm leading-relaxed text-white">
+                    {foodCopy("Describe a dish, paste a recipe, or enter your ingredients, quantities and cooking technique. Include as much detail as you know.")}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="recipe-maker-dictate"
+                    aria-pressed={isListening}
+                    onClick={isListening ? stopListening : startListening}
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold text-white ${
+                      isListening
+                        ? "border-red-400 bg-red-600/30"
+                        : "border-orange-500/50 bg-orange-500/15 hover:bg-orange-500/25"
+                    }`}
+                  >
+                    {isListening
+                      ? <Square className="h-4 w-4" />
+                      : <Mic className="h-4 w-4" />}
+                    {foodCopy(isListening ? "Stop dictation" : "Dictate recipe")}
+                  </button>
+                  <textarea
+                    disabled={isListening}
+                    id="recipe-maker-written-recipe"
+                    data-testid="recipe-maker-written-recipe"
+                    value={textInput}
+                    onChange={(e) => setTextInput(e.target.value)}
+                    placeholder={foodCopy("Example: My signature apple pie uses Granny Smith apples, cinnamon, nutmeg and a homemade crust.")}
+                    rows={7}
+                    className="w-full rounded-xl border border-white/25 bg-white/10 p-3 text-base leading-relaxed text-white placeholder:text-white/60 focus:outline-none focus:border-orange-500/70"
+                  />
+                  <p className="text-sm leading-relaxed text-white">
+                    {foodCopy("We will preserve the character of your dish while adapting ingredients and portions to your nutrition profile and applicable safety requirements.")}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="recipe-maker-written-next"
+                    disabled={isListening || !textInput.trim()}
+                    onClick={() => {
+                      if (isListening || !textInput.trim()) return;
+                      advanceToOptions(undefined, textInput.trim());
+                    }}
+                    className="w-full min-h-12 rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white hover:bg-orange-500 disabled:opacity-40"
+                  >
+                    {t("inspiration.nextCustomize")}
+                  </button>
                 </div>
               )}
 

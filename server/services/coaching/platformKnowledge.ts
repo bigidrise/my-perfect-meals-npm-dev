@@ -52,7 +52,7 @@ const memberFeatures: MemberFeatureKnowledge[] = [
   },
   {
     id: "recipe_maker", label: "Recipe Maker",
-    purpose: "Capture an existing recipe and let the specialized recipe workflow analyze or adapt it. Different from Create a Dish, which starts with the member's chosen dish description. Chef must not invent or perform the recipe adaptation in chat.",
+    purpose: "Recreate or adapt a recipe from a food photo, screenshot, camera capture or a written, pasted or dictated recipe using From Scratch. Preserve the requested dish and culinary character while applying the member's nutrition profile and applicable food protections. Generate up to three versions through the specialized workflow, then let the member save selected recipes to Favorites. Prefer Recipe Maker for recreating or adapting existing dishes and recipes; Create a Dish is also available for new meal ideas. Chef must not invent or perform the recipe adaptation in chat.",
     entryPoint: "Recipe Maker on the dashboard", access: "Essential access; recipe and dietary validation still apply.", status: "available",
   },
   {
@@ -159,7 +159,7 @@ const conciergeTruth: Record<string, Partial<MemberFeatureKnowledge>> = {
     entryPoint: "Enjoyment preferences at /foods-i-enjoy/preferences; existing profile controls for Nutrition Priorities. Knowledge of these locations grants no new button or access.",
   },
   recipe_maker: {
-    entryPoint: "On Dashboard, tap Recipe Maker to open its existing capture dialog/modal. There is no verified standalone Recipe Maker route or approved Chef button; explain this existing entry rather than inventing one.",
+    entryPoint: "On Dashboard, tap Recipe Maker to open its existing capture dialog/modal. The existing Open Dashboard action can guide the member there. It does not open the modal automatically. There is no standalone Recipe Maker route or automatic recipe transfer.",
   },
   daily_journal: {
     purpose: "Write, save, review or export private journal entries with optional voice input. Saved entries use browser-local storage on that browser/device; cloud backup and cross-device synchronization are not established. Not a diagnosis, meal generator or public post. Chef does not read journal contents into chat.",

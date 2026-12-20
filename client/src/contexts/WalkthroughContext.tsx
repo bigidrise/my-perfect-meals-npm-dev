@@ -44,6 +44,9 @@ interface ActiveTour {
 }
 
 interface WalkthroughControls {
+  accountId: string;
+  shouldOfferTour: (id: string, version: number) => boolean;
+  markTour: (id: string, status: "completed" | "skipped", version: number) => void;
   enabled: boolean;
   pageAvailable: boolean;
   startPage: () => void;
@@ -296,6 +299,11 @@ export function WalkthroughProvider({ children }: { children: ReactNode }) {
 
   return (
     <WalkthroughContext.Provider value={activeSession ? {
+      accountId: activeSession.accountId,
+      shouldOfferTour: (id, version) => shouldOfferWalkthrough(activeSession.preferences, id, version),
+      markTour: (id, status, version) => {
+        updatePreferences(activeSession.store.markPage(id, status, version));
+      },
       enabled: activeSession.preferences.enabled,
       pageAvailable: Boolean(page),
       startPage,

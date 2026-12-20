@@ -59,6 +59,18 @@ test("platform help describes verified nested controls without extending navigat
   expect(help.recipeMaker.entryPoint).toContain("dashboard");
   expect(help.recipeMaker.controls.join(" ")).toContain("Choose Photo");
   expect(help.recipeMaker.controls.join(" ")).toContain("Camera");
+  for (const control of [
+    "From Scratch",
+    "Dictate recipe",
+    "quantities and preparation instructions",
+    "up to three",
+    "Favorites",
+    "four-step",
+  ]) {
+    expect(help.recipeMaker.controls.join(" ")).toContain(control);
+  }
+  expect(help.recipeMaker.limits.join(" ")).toContain("not directly through Ask Chef");
+  expect(help.recipeMaker.limits.join(" ")).toContain("not exact copies");
   expect(help.recipeMaker.route).toBeNull();
   expect(help.sources.entryPoint).toContain("Sources & Medical Information");
   expect(help.sources.limits.join(" ")).toContain("not proof");

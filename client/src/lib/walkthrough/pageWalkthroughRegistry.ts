@@ -18,6 +18,28 @@ const sharedVideoTutorialStep: WalkthroughStep = {
   descriptionKey: "sharedVideoTutorial.description",
 };
 
+export const recipeMakerModalWalkthrough: PageWalkthrough = {
+  id: "recipe-maker-modal",
+  version: 3,
+  steps: [
+    {
+      ...sharedVideoTutorialStep,
+      id: "recipe-modal-video",
+      target: '[data-walkthrough-target="recipe-modal-video"]',
+    },
+    ...[
+    "recipe-modal-gallery",
+    "recipe-modal-camera",
+    "recipe-modal-scratch",
+  ].map(id => ({
+    id,
+    target: `[data-walkthrough-target="${id}"]`,
+    titleKey: `recipeMakerModal.${id}.title`,
+    descriptionKey: `recipeMakerModal.${id}.description`,
+  })),
+  ],
+};
+
 const dashboardTargets = [
   "quick-start",
   "ask-chef",

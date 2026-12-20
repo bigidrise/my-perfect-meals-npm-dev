@@ -474,6 +474,49 @@ describe("Recipe Maker category and failure handoff", () => {
     expect(response.body.foodCategory).toBe("dessert");
   });
 
+  it("preserves a complete chef recipe and its preparation details during personalization", async () => {
+    const recipe = [
+      "Signature apple pie.",
+      "Original recipe yield: eight servings.",
+      "Ingredients: Granny Smith apples, two teaspoons cinnamon, one teaspoon nutmeg, brown sugar, butter and homemade pastry.",
+      "Preparation: slice the apples, prepare the filling, chill the pastry, and bake until the crust is golden.",
+      "Signature technique: arrange the apple slices in layers and finish with a lattice crust.",
+    ].join("\\n");
+
+    mockOpenAICreate.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({
+        dishName: "Signature apple pie",
+        foodCategory: "dessert",
+        confidence: "high",
+      }) } }],
+    });
+
+    mockFetch.mockResolvedValue(makeCravingResponse([MOCK_MEAL]));
+
+    const response = await request(app)
+      .post("/api/inspiration/capture")
+      .send({
+        inputType: "text",
+        content: recipe,
+        servings: 4,
+        healthMode: "balanced",
+      });
+
+    expect(response.status).toBe(200);
+
+    const innerRequest = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(innerRequest.cravingInput).toContain(recipe);
+    expect(innerRequest.cravingInput).toContain("Preserve this dish and format");
+    expect(innerRequest).toMatchObject({
+      targetMealType: "snack",
+      generationMode: "recipe",
+      servings: 4,
+    });
+
+    expect(response.body.extractedDescription).toBe(recipe);
+    expect(response.body.foodCategory).toBe("dessert");
+  });
+
   it("preserves validation status and concise actual findings", async () => {
     mockFetch.mockResolvedValue({
       ok: false, status: 409,
