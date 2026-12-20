@@ -333,33 +333,104 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
     <ConfirmationModal
       open={confirmEnd !== null}
       onOpenChange={(open) => { if (!busyBusinessId && !open) setConfirmEnd(null); }}
+      className="border border-white/25 bg-black/95 text-white shadow-2xl backdrop-blur-xl"
       title={t("organizationAccess.endTitle")}
-      description={t("organizationAccess.endDescription")}
+      description={<span className="text-gray-200">{t("organizationAccess.endDescription")}</span>}
       footer={
         <>
-          <Button type="button" variant="outline" disabled={busyBusinessId !== null}
-            onClick={() => setConfirmEnd(null)}>
+          <Button
+            type="button"
+            disabled={busyBusinessId !== null}
+            className="h-11 w-full border border-green-500 bg-green-700 px-4 font-semibold text-white hover:bg-green-800 sm:w-auto"
+            onClick={() => setConfirmEnd(null)}
+          >
             {t("organizationAccess.keep")}
           </Button>
-          <Button type="button" disabled={busyBusinessId !== null || !confirmEnd}
+          <Button
+            type="button"
+            disabled={busyBusinessId !== null || !confirmEnd}
+            className="h-11 w-full border border-red-500 bg-red-700 px-4 font-semibold text-white hover:bg-red-800 sm:w-auto"
             onClick={() => confirmEnd && void changeRenewal(confirmEnd, "end")}
-            data-testid="confirm-end-organization">
+            data-testid="confirm-end-organization"
+          >
             {busyBusinessId ? t("workspaceAccess.checking") : t("organizationAccess.confirmEnd")}
           </Button>
         </>
       }
     >
-      <ul className="list-disc space-y-2 pl-5 text-sm text-white/80">
-        <li>{t("organizationAccess.endRenewal")}</li>
-        <li>{confirmEnd?.paidThrough &&
-            Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
-            ? t("organizationAccess.endPaidThrough", {
-                date: formatPaidThrough(confirmEnd.paidThrough, locale, t),
-              })
-            : t("organizationAccess.billingDateReview")}</li>
-        <li>{t("organizationAccess.endPersonal")}</li>
-        <li>{t("organizationAccess.endHistory")}</li>
-      </ul>
+      <div className="space-y-3 text-sm text-gray-200">
+        {confirmEnd?.cancellationPreview && (
+          <div className="rounded-xl border border-white/15 bg-white/5 p-3 space-y-2" data-testid="cancellation-membership-summary">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-gray-300">{t("organizationAccess.currentMembershipLabel")}</span>
+              <span className="font-semibold text-white">{t("organizationAccess.currentOrgPlan")}</span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-gray-300">{t("organizationAccess.paidThroughLabel")}</span>
+              <span className="font-semibold text-white">
+                {confirmEnd.paidThrough && Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
+                  ? formatPaidThrough(confirmEnd.paidThrough, locale, t)
+                  : t("organizationAccess.billingDateReview")}
+              </span>
+            </div>
+            {confirmEnd.cancellationPreview.daysRemaining !== null && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-gray-300">{t("organizationAccess.remainingAccessLabel")}</span>
+                <span className="font-semibold text-orange-300">
+                  {t("organizationAccess.daysRemainingValue", { count: confirmEnd.cancellationPreview.daysRemaining })}
+                </span>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-white/10 pt-2">
+              <span className="text-gray-300">{t("organizationAccess.resultingMembershipLabel")}</span>
+              <span className="font-semibold text-white">
+                {confirmEnd.cancellationPreview.resultingOutcome === "preserved_by_other_organization"
+                  ? t("organizationAccess.resultingOtherOrg")
+                  : confirmEnd.cancellationPreview.resultingOutcome === "preserved_by_independent_studio"
+                    ? t("organizationAccess.resultingStudio")
+                    : confirmEnd.cancellationPreview.resultingOutcome === "preserved_by_personal_subscription"
+                      ? t("organizationAccess.resultingPersonalPaid")
+                      : confirmEnd.cancellationPreview.existingPersonalTier === "basic"
+                        ? t("organizationAccess.resultingEssential")
+                        : t("organizationAccess.resultingFree")}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {confirmEnd?.cancellationPreview?.proContinuationOffer && (
+          <div className="rounded-xl border border-orange-400/35 bg-orange-500/10 p-3 space-y-1.5" data-testid="pro-continuation-offer-box">
+            <p className="text-xs font-bold uppercase tracking-wider text-orange-300">
+              {t("organizationAccess.proContinuationTitle")}
+            </p>
+            <p className="text-xs text-gray-200 leading-relaxed">
+              {t("organizationAccess.proContinuationBody", {
+                date: confirmEnd.paidThrough && Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
+                  ? formatPaidThrough(confirmEnd.paidThrough, locale, t)
+                  : t("organizationAccess.billingDateReview"),
+              })}
+            </p>
+            <p className="text-xs text-gray-300">
+              {confirmEnd.cancellationPreview.existingPersonalRequiresInPlaceUpgrade
+                ? t("organizationAccess.proContinuationInPlaceNote")
+                : t("organizationAccess.proContinuationOptionalNote")}
+            </p>
+          </div>
+        )}
+
+        <ul className="list-disc space-y-1.5 pl-5 text-xs text-gray-200">
+          <li>{t("organizationAccess.endRenewal")}</li>
+          <li>{confirmEnd?.paidThrough &&
+              Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
+              ? t("organizationAccess.endPaidThrough", {
+                  date: formatPaidThrough(confirmEnd.paidThrough, locale, t),
+                })
+              : t("organizationAccess.billingDateReview")}</li>
+          <li>{t("organizationAccess.endPersonal")}</li>
+          <li>{t("organizationAccess.endHistory")}</li>
+          <li>{t("organizationAccess.endReversible")}</li>
+        </ul>
+      </div>
     </ConfirmationModal>
     </>
   );

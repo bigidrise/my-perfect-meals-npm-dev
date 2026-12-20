@@ -3,8 +3,12 @@ import { db } from "../db";
 import { businesses } from "../db/schema/business";
 import { organizations } from "../db/schema/organizations";
 import { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
+import { studios, studioBilling } from "../db/schema/studio";
+import { users } from "@shared/schema";
 import { discoverAuthorizedWorkspaces } from "./organizationWorkspaceService";
-import { readServiceBillingStatus } from "./serviceBillingStatus";
+import { readServiceBillingStatus, readVerifiedServiceBillingStatus } from "./serviceBillingStatus";
+import { isApprovedStudioPlanForType } from "./studioStripePlanCatalog";
+import { evaluateOrganizationCancellationTransition } from "./organizationTransitionService";
 import type { OrganizationAccessEntry, OrganizationAccessStatus } from "@shared/serviceBilling";
 
 type OwnedBusiness = Pick<typeof businesses.$inferSelect,
@@ -142,7 +146,65 @@ export async function getOrganizationAccessStatus(userId: string): Promise<Organ
       // Non-fatal: Organization Access still renders even if affiliate lookup fails.
     }
   }
-  const entries = await Promise.all(owned.map(async (business) => {
+  let personalPlanLookupKey: string | null = null;
+  let hasIndependentPaidStudio = false;
+  if (owned.length > 0) {
+    try {
+      const [userRow] = await db
+        .select({
+          planLookupKey: users.planLookupKey,
+          personalPlanLookupKey: users.personalPlanLookupKey,
+        })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (userRow) {
+        const nonStale =
+          userRow.planLookupKey === "clinical_business_monthly" ? null : userRow.planLookupKey;
+        personalPlanLookupKey = userRow.personalPlanLookupKey ?? nonStale ?? null;
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+    try {
+      const ownedStudios = await db
+        .select({ id: studios.id, type: studios.type })
+        .from(studios)
+        .where(eq(studios.ownerUserId, userId));
+      if (Array.isArray(ownedStudios) && ownedStudios.length > 0) {
+        const studioTypeById = new Map(ownedStudios.map((s) => [s.id, s.type]));
+        const billingRows = await db
+          .select({
+            studioId: studioBilling.studioId,
+            stripeCustomerId: studioBilling.stripeCustomerId,
+            stripeSubscriptionId: studioBilling.stripeSubscriptionId,
+          })
+          .from(studioBilling)
+          .where(inArray(studioBilling.studioId, ownedStudios.map((s) => s.id)));
+        const bound = (billingRows ?? []).filter((r) => Boolean(r.stripeCustomerId && r.stripeSubscriptionId));
+        if (bound.length === 1) {
+          const row = bound[0];
+          const studioStatus = await readVerifiedServiceBillingStatus({
+            serviceType: "professional",
+            ownerUserId: userId,
+            studioId: row.studioId,
+            stripeCustomerId: row.stripeCustomerId!,
+            stripeSubscriptionId: row.stripeSubscriptionId!,
+          });
+          hasIndependentPaidStudio = Boolean(
+            (studioStatus.state === "active" || studioStatus.state === "ending") &&
+            studioStatus.trustedPlanKey &&
+            isApprovedStudioPlanForType(studioStatus.trustedPlanKey, studioTypeById.get(row.studioId)),
+          );
+        }
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+
+  const now = new Date();
+  const evaluatedOwned = await Promise.all(owned.map(async (business) => {
     const billing = business.stripeCustomerId && business.stripeSubscriptionId
       ? await readServiceBillingStatus({
           serviceType: "organization",
@@ -157,19 +219,47 @@ export async function getOrganizationAccessStatus(userId: string): Promise<Organ
       business.organizationId ??
       linkedOrganizations.find((link) => link.sourceBusinessId === business.id)?.id ??
       null;
-    const entry = resolveOwnedOrganizationEntry(business, billing, new Date(),
-      Boolean(matchedOrgId));
+    const entry = resolveOwnedOrganizationEntry(business, billing, now, Boolean(matchedOrgId));
+    return { business, matchedOrgId, entry };
+  }));
+
+  const activePaidBusinessIds = new Set(
+    evaluatedOwned
+      .filter(({ business, entry }) =>
+        business.commercialAccessMode === "paid" &&
+        business.status === "active" &&
+        (entry.state === "active" || entry.state === "ending"),
+      )
+      .map(({ business }) => business.id),
+  );
+
+  const entries: OrganizationAccessEntry[] = evaluatedOwned.map(({ business, matchedOrgId, entry }) => {
     const isHistorical =
       business.status !== "active" ||
       entry.state === "expired" ||
       entry.state === "not_active";
+    const otherActivePaidOrganizationsCount = Array.from(activePaidBusinessIds).filter(
+      (id) => id !== business.id,
+    ).length;
+    const cancellationPreview =
+      entry.canManageRenewal && (entry.state === "active" || entry.state === "ending")
+        ? evaluateOrganizationCancellationTransition({
+            targetBusinessId: business.id,
+            paidThrough: entry.paidThrough,
+            otherActivePaidOrganizationsCount,
+            hasIndependentPaidStudio,
+            personalPlanLookupKey,
+            now,
+          }).preview
+        : null;
     return {
       ...entry,
       ...(isHistorical && matchedOrgId && orgIdsWithAffiliate.has(matchedOrgId)
         ? { historicalRevenueBusinessId: business.id }
         : {}),
+      ...(cancellationPreview ? { cancellationPreview } : {}),
     };
-  }));
+  });
   // Legacy business links may live on the organization rather than on the
   // business row. Compare exact IDs so owners do not see a duplicate card.
   for (const workspace of workspaces) {
