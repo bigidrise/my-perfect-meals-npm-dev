@@ -438,9 +438,13 @@ describe("Task 3A — Academy-to-Affiliate Continuity & Dashboard Scope Navigati
         await waitFor(() => {
           expect(screen.getByTestId("partner-onboarding-checklist")).toBeTruthy();
         });
-        // No hardcoded zero stats
+        // No hardcoded zero stats, no redundant legacy cards
         expect(screen.queryByText("$0.00")).toBeNull();
-        expect(screen.getByTestId("rewardful-analytics-card")).toBeTruthy();
+        expect(screen.queryByText("Partner Timeline")).toBeNull();
+        expect(screen.queryByText("Partner Playbook")).toBeNull();
+        expect(screen.queryByText("Marketing Resources")).toBeNull();
+        expect(screen.getByTestId("rewardful-setup-card")).toBeTruthy();
+        expect(screen.getByTestId("commission-program-card")).toBeTruthy();
 
         // Fill org contact fields
         fireEvent.change(screen.getByPlaceholderText("Organization contact name"), {
