@@ -73,7 +73,7 @@ export function DailyStarchIndicator({
   // ── Zero starch day callout ────────────────────────────────────────────────
   if (prescription?.isZeroStarchDay && !compact) {
     return (
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs">
+      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs" data-walkthrough-target="builder-starch">
         <span className="font-medium text-white/70">{t("Starch Meals:")}</span>
         <span className="flex items-center gap-1 font-semibold text-blue-400">
           🔵 Rest Day — Zero Starch
@@ -97,7 +97,7 @@ export function DailyStarchIndicator({
   }
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs">
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs" data-walkthrough-target="builder-starch">
       <span className="font-medium text-white/70">{t("Starch Meals:")}</span>
       <span className={`flex items-center gap-1 font-semibold ${colorClass}`}>
         {emoji} {statusLabel}

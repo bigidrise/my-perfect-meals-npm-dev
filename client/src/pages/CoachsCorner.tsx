@@ -865,8 +865,9 @@ export default function CoachsCorner() {
             <ArrowLeft className="w-4 h-4" />
             <span className="text-xs">{t("Back")}</span>
           </button>
-          <h1 className="text-base font-bold text-white">Ask Chef</h1>
+          <h1 className="text-base font-bold text-white truncate">Ask Chef</h1>
           <div className="flex items-center gap-2">
+            <HowThisWorksLink featureKey="askChef" labelKey="tutorialControl.howItWorks" inline />
             {hasMessages && (
               <button
                 onClick={() => {
@@ -898,10 +899,6 @@ export default function CoachsCorner() {
               {t("Edit profile")}
             </button>}
           </div>
-        </div>
-
-        <div className="shrink-0 flex justify-end bg-black/30 px-4 py-2">
-          <HowThisWorksLink featureKey="askChef" labelKey="tutorialControl.howItWorks" />
         </div>
 
         {/* Message area */}

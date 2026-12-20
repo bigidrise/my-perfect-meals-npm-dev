@@ -45,7 +45,7 @@ export function GlobalMealActionBar({
   const isMealSlot = slot === "breakfast" || slot === "lunch" || slot === "dinner" || slot === "meal4" || slot === "meal5" || slot === "meal6";
 
   return (
-    <div className="flex gap-1.5 sm:gap-2 flex-shrink-0">
+    <div className="flex gap-1.5 sm:gap-2 flex-shrink-0" data-walkthrough-target={isSnackSlot ? "builder-snacks" : undefined}>
       {FEATURES.showCreateWithAI && isMealSlot && (
         <Button
           size="sm"
@@ -68,14 +68,16 @@ export function GlobalMealActionBar({
       )}
 
       {showCreateWithChef && isMealSlot && (
-        <CreateWithChefButton
-          onClick={onCreateWithChef}
-          disabled={disabled}
-        />
+        <div data-walkthrough-target="builder-with-chef" className="flex">
+          <CreateWithChefButton
+            onClick={onCreateWithChef}
+            disabled={disabled}
+          />
+        </div>
       )}
 
       {onFavorites && (
-        <div className="inline-flex flex-col items-center gap-1">
+        <div className="inline-flex flex-col items-center gap-1" data-walkthrough-target={isMealSlot ? "builder-favorites" : undefined}>
           <PillButton
             onClick={onFavorites}
             disabled={disabled}
@@ -90,13 +92,15 @@ export function GlobalMealActionBar({
         </div>
       )}
 
-      <AddOwnMealButton
-        slot={slot}
-        onSave={onSave}
-        onImageReady={onImageReady}
-        variant="icon"
-        disabled={disabled}
-      />
+      <div className="flex" data-walkthrough-target={isMealSlot ? "builder-describe" : undefined}>
+        <AddOwnMealButton
+          slot={slot}
+          onSave={onSave}
+          onImageReady={onImageReady}
+          variant="icon"
+          disabled={disabled}
+        />
+      </div>
 
       <div className="inline-flex flex-col items-center gap-1">
         <PillButton
@@ -107,7 +111,7 @@ export function GlobalMealActionBar({
           active={true}
           variant="violet"
           className="px-3"
-          data-testid={`button-menu-${slot}`}
+          data-testid={`button-menu-${slot}`} data-walkthrough-target={isMealSlot ? "builder-menu" : undefined}
         >
           <UtensilsCrossed className="h-3 w-3" />
         </PillButton>

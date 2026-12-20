@@ -498,7 +498,7 @@ export default function ClinicalLabsCard({ userId }: ClinicalLabsCardProps) {
     }
     if (!opts.skipDowngrades && downgradeQueue.length > 0) { setShowDowngradeModal(true); return; }
     setPendingLabId(null);
-    toast({ title: "Clinical Labs Saved", description: "Your lab values have been recorded." });
+    toast({ title: t("Clinical Labs Saved"), description: t("Your lab values have been recorded.") });
   }
 
   const handleModalAccepted = () => {
@@ -545,7 +545,7 @@ export default function ClinicalLabsCard({ userId }: ClinicalLabsCardProps) {
     setDowngradeQueue(remaining);
     setShowDowngradeModal(false);
     if (remaining.length > 0) setTimeout(() => setShowDowngradeModal(true), 180);
-    else { setPendingLabId(null); toast({ title: "Clinical Labs Saved", description: "Your lab values have been recorded." }); }
+    else { setPendingLabId(null); toast({ title: t("Clinical Labs Saved"), description: t("Your lab values have been recorded.") }); }
   };
 
   // ── TG/HDL ratio for display in Cardiac section ──────────────────────────
@@ -743,7 +743,7 @@ export default function ClinicalLabsCard({ userId }: ClinicalLabsCardProps) {
     <>
       <Card className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-2xl shadow-xl">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-white text-xl flex items-center gap-2">
+          <CardTitle data-walkthrough-target="biometrics-labs" className="text-white text-xl flex items-center gap-2">
             <FlaskConical className="w-5 h-5 text-cyan-400" />
             {t("clinicalLabs.title")}
           </CardTitle>

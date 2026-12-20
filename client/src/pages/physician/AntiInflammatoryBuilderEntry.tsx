@@ -1,14 +1,20 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import React, { useCallback } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { ChevronRight, Dumbbell, CalendarDays, Flame } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePageTitle } from "@/contexts/PageTitleContext";
+import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import { apiRequest } from "@/lib/apiRequest";
 import { isClinicalOrAbove } from "@/lib/subscriptionCheck";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 
 export default function AntiInflammatoryBuilderEntry() {
   const { t } = useConsumerCopy("pro");
+  const { t: tRoute } = useConsumerCopy("routeTitles");
+  const headerTitle = tRoute("antiInflammatoryBuilder");
+  usePageTitle(headerTitle);
   const [, setLocation] = useLocation();
   const { user, refreshUser } = useAuth();
   const canAccessTrainingNutrition = isClinicalOrAbove(user);
@@ -57,6 +63,18 @@ export default function AntiInflammatoryBuilderEntry() {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
     >
+      <MobileHeaderGuard>
+        <div
+          className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-lg border-b border-white/10"
+          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+        >
+          <div className="px-4 py-3 flex items-center gap-3">
+            <Flame className="h-5 w-5 text-orange-400 flex-shrink-0" />
+            <span className="text-lg font-bold text-white truncate">{headerTitle}</span>
+          </div>
+        </div>
+      </MobileHeaderGuard>
+
       <div
         className="max-w-lg mx-auto px-5 pb-12"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 5rem)" }}
@@ -74,9 +92,14 @@ export default function AntiInflammatoryBuilderEntry() {
           </p>
         </div>
 
+        <div className="mb-3 flex justify-end">
+          <WalkthroughPageButton />
+        </div>
+
         {/* Option 1: Continue — disables Performance Mode */}
         <button
           onClick={handleContinue}
+          data-walkthrough-target="builder-build-today"
           className="w-full flex items-center gap-4 px-5 py-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 transition-colors text-left mb-4 group"
         >
           <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
@@ -106,6 +129,7 @@ export default function AntiInflammatoryBuilderEntry() {
         <button
           hidden={!canAccessTrainingNutrition}
           onClick={handlePerformance}
+          data-walkthrough-target="builder-training-schedule"
           className="w-full flex items-start gap-4 px-5 py-5 rounded-2xl border border-white/10 bg-white/5 hover:bg-orange-600/10 hover:border-orange-500/30 transition-colors text-left group"
         >
           <div className="w-10 h-10 rounded-xl bg-orange-600/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0 mt-0.5">

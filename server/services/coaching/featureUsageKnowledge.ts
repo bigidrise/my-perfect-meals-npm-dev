@@ -149,10 +149,14 @@ export const FEATURE_USAGE_KNOWLEDGE: Partial<Record<CoachDestinationId, Feature
   hydration_center: {
     descriptionInput: "Open My Perfect Hydration Center, then choose the section that matches your need. Chef opens the Hub, not a preselected section.",
     controls: [
-      "Everyday Hydration: log fluids, review intake, and use optional preferences and practical barrier support.",
+      "Today's Hydration: select a beverage, log a quick-add or custom amount, and review total fluids and plain water in the member's account measurement units.",
+      "Everyday Hydration: use practical barrier-based suggestions or Create a Hydration Beverage. Direct beverage creation does not require optional preference consent or a selected barrier.",
       "Athletic Hydration: supply activity context for practical support and an optional Athlete Beverage Creator handoff, not a fluid-replacement formula.",
       "Sick-Day Hydration: select what makes fluids difficult, review tolerability guidance and heed warning signs. This may help with difficulty tolerating fluids, not every report of nausea.",
       "Liquid Nutrition Support: enter only the explicit temporary liquid-diet instructions received. User-entered instructions remain unverified; Creator handoffs require complete, active, professionally verified instructions.",
+      "Hydration Preferences: expand to review optional barriers, flavor, temperature and carbonation preferences, then explicitly consent and save or opt out.",
+      "Hydration History: expand to review today's entries or the 7-day and 30-day recorded totals.",
+      "Learn about hydration: expand for reviewed sources, educational resources and detailed instructions. The page walkthrough introduces all eight main areas.",
     ],
     generationAction: "Hydration Center does not itself generate recipes. Its existing Everyday/Athletic Creator links can lead to beverage creation, which still requires the member's action in the destination.",
     notes: [

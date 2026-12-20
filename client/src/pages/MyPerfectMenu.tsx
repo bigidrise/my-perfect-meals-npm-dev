@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { menuFailureMessage } from "@shared/menuFailureMessage";
 import { menuCompletionMealType } from "@shared/myPerfectMenuCompletion";
@@ -987,8 +988,9 @@ export default function MyPerfectMenu() {
         <div className="absolute -right-28 top-[35rem] h-96 w-96 rounded-full bg-fuchsia-500/10 blur-3xl" />
       </div>
       <div className="relative mx-auto max-w-5xl px-4 pb-28 pt-[calc(env(safe-area-inset-top,0px)+5rem)] sm:px-8 lg:pt-10">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <HowThisWorksLink featureKey="myPerfectMenu" labelKey="tutorialControl.howItWorks" />
+          <WalkthroughPageButton />
         </div>
         <div className="flex items-center gap-3">
           <button type="button" onClick={handleBack} className="hidden min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-orange-400 hover:text-orange-300 hover:underline underline-offset-4 focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400 lg:inline-flex">
@@ -1002,11 +1004,11 @@ export default function MyPerfectMenu() {
             <p className="text-xs font-black uppercase tracking-[0.22em]">{t("Personalized for you")}</p>
           </div>
           <h1 className="mt-5 text-3xl font-black tracking-tight sm:text-4xl">{t("My Perfect Menu")}</h1>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-white/65">
+          <p data-walkthrough-target="menu-purpose" className="mt-3 max-w-2xl text-base leading-relaxed text-white">
             {t("Not sure what to eat? Pick a meal and we’ll give you 3 personalized ideas.")}
           </p>
           {builderContext?.displayName && (
-            <div className="mt-4 inline-flex max-w-full items-center rounded-full border border-emerald-300 bg-emerald-600 px-3 py-1.5 text-xs font-extrabold leading-tight text-white shadow-md shadow-emerald-500/25 sm:px-3.5 sm:py-1.5 sm:text-sm">
+            <div data-walkthrough-target="menu-active-builder" className="mt-4 inline-flex max-w-full items-center rounded-full border border-emerald-300 bg-emerald-600 px-3 py-1.5 text-xs font-extrabold leading-tight text-white shadow-md shadow-emerald-500/25 sm:px-3.5 sm:py-1.5 sm:text-sm">
               {menuCopy.builders[builderContext.key] ?? builderContext.displayName}
             </div>
           )}
@@ -1019,7 +1021,7 @@ export default function MyPerfectMenu() {
         </header>
 
         <details className="group mt-4 rounded-2xl border border-white/15 bg-black/45 px-5 py-4 shadow-xl backdrop-blur-xl">
-          <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-violet-100 [&::-webkit-details-marker]:hidden">
+          <summary data-walkthrough-target="menu-how-it-works" className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-violet-100 [&::-webkit-details-marker]:hidden">
             <span>{t("How It Works")}</span>
             <span className="text-lg leading-none text-violet-300 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
           </summary>
@@ -1032,11 +1034,11 @@ export default function MyPerfectMenu() {
             ].map(([title, description]) => (
               <div key={title} className="rounded-xl bg-white/[0.04] p-3">
                 <p className="text-sm font-bold text-white">{title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-white/55">{description}</p>
+                <p className="mt-1 text-sm leading-relaxed text-white">{description}</p>
               </div>
             ))}
           </div>
-          <p className="mt-4 text-xs leading-relaxed text-white/50">
+          <p className="mt-4 text-sm leading-relaxed text-white">
             {t("Breakfast, Lunch, and Dinner describe the kind of food you’re looking for. Meal 1–6 is simply where you want it placed in your plan.")}
           </p>
         </details>
@@ -1044,9 +1046,9 @@ export default function MyPerfectMenu() {
         {!ideaType ? (
           <section className="mt-8">
             <h2 className="text-xl font-bold">{t("What sounds good?")}</h2>
-             <p className="mt-1 text-sm text-white/50">
+             <p className="mt-1 text-sm text-white">
                {builderContext?.key === "performance_competition"
-                 ? "Choose the day and intended meal slot first so your Performance prescription guides the ideas."
+                 ? t("myPerfectMenuWalkthroughUi.performanceDestination")
                  : t("Choose a food style now. Pick the actual meal slot afterward.")}
              </p>
              {restorationStatus === "loading" && (
@@ -1055,12 +1057,12 @@ export default function MyPerfectMenu() {
                  {t("Restoring your saved menu ideas…")}
                </div>
              )}
-             <div className="mt-4 grid gap-3 sm:grid-cols-2">
+             <div data-walkthrough-target="menu-food-style" className="mt-4 grid gap-3 sm:grid-cols-2">
               {IDEA_TYPES.map(({ value, title, description, icon: Icon, color }) => (
                 <button key={value} type="button" onClick={() => value === "snack" ? (!loadingIdeas && !loadingContext && !savingMeal && setSnackChoiceOpen(true)) : openCategory(value)} className={`group rounded-2xl border border-white/15 bg-gradient-to-br ${color} p-5 text-left shadow-xl backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:border-violet-300/45`}>
                   <div className="flex items-center gap-4">
                     <div className="rounded-xl border border-white/15 bg-black/35 p-3"><Icon className="h-6 w-6 text-white/85" /></div>
-                    <div><h3 className="font-bold text-white">{title}</h3><p className="mt-1 text-sm text-white/55">{description}</p></div>
+                    <div><h3 className="font-bold text-white">{title}</h3><p className="mt-1 text-sm text-white">{description}</p></div>
                   </div>
                 </button>
               ))}
@@ -1098,7 +1100,7 @@ export default function MyPerfectMenu() {
                       </button>
                     )}
                    <button type="button" onClick={clearCategory} className="min-h-10 rounded-xl border border-red-300/20 bg-red-950/25 px-4 text-sm font-semibold text-red-100/75">{t("Clear")}</button>
-                    <button type="button" onClick={() => setTryMoreOpen(true)} className="min-h-10 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white/70">{t("Try 3 More")}</button>
+                    <button data-walkthrough-target="menu-try-more" type="button" onClick={() => setTryMoreOpen(true)} className="min-h-10 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white/70">{t("Try 3 More")}</button>
                  </div>
                )}
             </div>
@@ -1118,9 +1120,9 @@ export default function MyPerfectMenu() {
             )}
 
              {builderContext?.key === "performance_competition" && pendingIdeaType && !performanceDestination && (
-               <div className="mt-5 rounded-3xl border border-orange-300/25 bg-orange-950/25 p-5">
+               <div data-walkthrough-target="menu-performance-destination" className="mt-5 rounded-3xl border border-orange-300/25 bg-orange-950/25 p-5">
                  <h3 className="font-black text-white">{t("When are you planning this meal?")}</h3>
-                 <p className="mt-1 text-sm text-white/60">Your Performance Builder can change fuel and starch guidance by day and meal slot.</p>
+                 <p className="mt-1 text-sm text-white">{t("myPerfectMenuWalkthroughUi.performanceGuidance")}</p>
                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
                    <label className="text-xs font-bold text-white/70">
                      {t("Date")}
@@ -1293,8 +1295,8 @@ export default function MyPerfectMenu() {
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-violet-300/25 bg-violet-400/15 text-lg font-black text-violet-200">{index + 1}</div>
                       <div className="min-w-0 flex-1">
                         <h3 className="text-lg font-black text-white">{concept.title}</h3>
-                        <p className="mt-2 text-sm leading-relaxed text-white/60">{concept.description}</p>
-                        <button type="button" onClick={() => chooseConcept(concept)} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-violet-500 px-5 text-sm font-black text-white shadow-lg shadow-violet-950/50 transition-all hover:bg-violet-400">
+                        <p className="mt-2 text-sm leading-relaxed text-white">{concept.description}</p>
+                        <button data-walkthrough-target="menu-choose-idea" type="button" onClick={() => chooseConcept(concept)} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-violet-500 px-5 text-sm font-black text-white shadow-lg shadow-violet-950/50 transition-all hover:bg-violet-400">
                           {t("Choose This")}
                         </button>
                       </div>
@@ -1312,7 +1314,7 @@ export default function MyPerfectMenu() {
         )}
 
         {error && <div role="alert" className="mt-5 rounded-2xl border border-red-300/25 bg-red-950/45 p-4 text-sm font-semibold text-red-100">{errorCopy(error)}</div>}
-        <div className="mt-8 flex items-start gap-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm text-white/50">
+        <div data-walkthrough-target="menu-placement" className="mt-8 flex items-start gap-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm text-white">
           <Cookie className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
           <p>{t("These are simple ideas, not full recipes yet. Your complete meal is created only after you choose where it belongs in your plan.")}</p>
         </div>

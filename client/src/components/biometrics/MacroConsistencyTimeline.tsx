@@ -186,7 +186,7 @@ export default function MacroConsistencyTimeline({ macroRows }: Props) {
     >
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div>
-          <CardTitle className="text-white text-xl flex items-center gap-2">
+          <CardTitle data-walkthrough-target="biometrics-consistency" className="text-white text-xl flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-orange-400" />
             {t("Macro Consistency")}
           </CardTitle>

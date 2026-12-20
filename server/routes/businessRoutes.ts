@@ -1007,32 +1007,118 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
     }
     const { business, callerRole, organizationId, locationId, locationName } = resolved;
 
-    // Fetch the owner's acquisition source
-    const [ownerRow] = await db
-      .select({ signupSource: users.signupSource })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
-    const signupSource = ownerRow?.signupSource ?? null;
+    const now = new Date();
+    const { organizations } = await import("../db/schema/organizations");
 
-    const rawMembers = await db
-      .select({
-        id: locationMemberships.id,
-        userId: locationMemberships.userId,
-        role: locationMemberships.role,
-        status: locationMemberships.status,
-        joinedAt: locationMemberships.createdAt,
-        name: users.username,
-        email: users.email,
-        planLookupKey: users.planLookupKey,
-      })
-      .from(locationMemberships)
-      .leftJoin(users, eq(users.id, locationMemberships.userId))
-      .where(and(
-        eq(locationMemberships.locationId, locationId),
-        eq(locationMemberships.status, "active"),
-      ))
-      .orderBy(sql`lower(coalesce(${users.username}, ${users.email}))`);
+    const [
+      ownerRows,
+      rawMembers,
+      pendingInvitations,
+      clientInvitations,
+      clients,
+      selectedOrganizations,
+      pilots,
+    ] = await Promise.all([
+      db
+        .select({ signupSource: users.signupSource })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1),
+      db
+        .select({
+          id: locationMemberships.id,
+          userId: locationMemberships.userId,
+          role: locationMemberships.role,
+          status: locationMemberships.status,
+          joinedAt: locationMemberships.createdAt,
+          name: users.username,
+          email: users.email,
+          planLookupKey: users.planLookupKey,
+        })
+        .from(locationMemberships)
+        .leftJoin(users, eq(users.id, locationMemberships.userId))
+        .where(and(
+          eq(locationMemberships.locationId, locationId),
+          eq(locationMemberships.status, "active"),
+        ))
+        .orderBy(sql`lower(coalesce(${users.username}, ${users.email}))`),
+      db
+        .select()
+        .from(businessInvitations)
+        .where(
+          and(
+            eq(businessInvitations.businessId, business.id),
+            eq(businessInvitations.locationId, locationId),
+            or(
+              eq(businessInvitations.status, "pending"),
+              eq(businessInvitations.status, "delivery_failed"),
+            ),
+            gt(businessInvitations.expiresAt, now),
+            eq(businessInvitations.invitationType, "team_member"),
+          ),
+        ),
+      db
+        .select({
+          id: businessInvitations.id,
+          email: businessInvitations.email,
+          token: businessInvitations.token,
+          programName: businessInvitations.programName,
+          trialDays: businessInvitations.trialDays,
+          status: businessInvitations.status,
+          createdAt: businessInvitations.createdAt,
+          expiresAt: businessInvitations.expiresAt,
+          acceptedAt: businessInvitations.acceptedAt,
+          inviterName: users.username,
+        })
+        .from(businessInvitations)
+        .leftJoin(users, eq(users.id, businessInvitations.invitedByUserId))
+        .where(
+          and(
+            eq(businessInvitations.businessId, business.id),
+            eq(businessInvitations.locationId, locationId),
+            eq(businessInvitations.invitationType, "client"),
+          ),
+        )
+        .orderBy(sql`${businessInvitations.createdAt} DESC`)
+        .limit(200),
+      db
+        .select({
+          id: users.id,
+          name: users.username,
+          email: users.email,
+          status: businessInvitations.status,
+          joinedAt: businessInvitations.acceptedAt,
+        })
+        .from(businessInvitations)
+        .innerJoin(users, eq(users.id, businessInvitations.acceptedByUserId))
+        .where(and(
+          eq(businessInvitations.businessId, business.id),
+          eq(businessInvitations.locationId, locationId),
+          eq(businessInvitations.invitationType, "client"),
+          eq(businessInvitations.status, "accepted"),
+        ))
+        .orderBy(sql`lower(coalesce(${users.username}, ${users.email}))`),
+      db
+        .select({ featureFlags: organizations.featureFlags })
+        .from(organizations)
+        .where(eq(organizations.id, organizationId))
+        .limit(1),
+      db
+        .select({
+          id: organizationalPilots.id,
+          status: organizationalPilots.status,
+          professionalCapacity: organizationalPilots.professionalCapacity,
+          clientCapacity: organizationalPilots.clientCapacity,
+          durationDays: organizationalPilots.durationDays,
+        })
+        .from(organizationalPilots)
+        .where(eq(organizationalPilots.businessId, business.id))
+        .limit(1),
+    ]);
+
+    const signupSource = ownerRows[0]?.signupSource ?? null;
+    const selectedOrganization = selectedOrganizations[0];
+    const pilot = pilots[0];
 
     // planLost: true when the member has no paid plan (null planLookupKey) and is not the owner
     // (the owner's subscription is irrelevant — their seat is reserved for business management)
@@ -1040,24 +1126,6 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
       ...m,
       planLost: m.role !== "owner" && planLookupKey === null,
     }));
-
-    const now = new Date();
-    // Only team_member pending invitations count against seat reservations
-    const pendingInvitations = await db
-      .select()
-      .from(businessInvitations)
-      .where(
-        and(
-          eq(businessInvitations.businessId, business.id),
-          eq(businessInvitations.locationId, locationId),
-          or(
-            eq(businessInvitations.status, "pending"),
-            eq(businessInvitations.status, "delivery_failed"),
-          ),
-          gt(businessInvitations.expiresAt, now),
-          eq(businessInvitations.invitationType, "team_member"),
-        ),
-      );
 
     // Auto-heal: if a pending invite's email already belongs to an active member
     // (happens when the accept transaction partially failed), mark it accepted now.
@@ -1067,78 +1135,19 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
       .map((inv) => inv.id);
 
     if (stuckInviteIds.length > 0) {
-      for (const id of stuckInviteIds) {
-        await db
-          .update(businessInvitations)
-          .set({ status: "accepted", acceptedAt: new Date() })
-          .where(eq(businessInvitations.id, id));
-      }
+      await Promise.all(
+        stuckInviteIds.map((id) =>
+          db
+            .update(businessInvitations)
+            .set({ status: "accepted", acceptedAt: new Date() })
+            .where(eq(businessInvitations.id, id)),
+        ),
+      );
     }
 
     const invitations = pendingInvitations.filter((inv) => !stuckInviteIds.includes(inv.id));
-
-    // Client invitations — all statuses, newest first, for the dashboard section
-    const clientInvitations = await db
-      .select({
-        id: businessInvitations.id,
-        email: businessInvitations.email,
-        token: businessInvitations.token,
-        programName: businessInvitations.programName,
-        trialDays: businessInvitations.trialDays,
-        status: businessInvitations.status,
-        createdAt: businessInvitations.createdAt,
-        expiresAt: businessInvitations.expiresAt,
-        acceptedAt: businessInvitations.acceptedAt,
-        inviterName: users.username,
-      })
-      .from(businessInvitations)
-      .leftJoin(users, eq(users.id, businessInvitations.invitedByUserId))
-      .where(
-        and(
-          eq(businessInvitations.businessId, business.id),
-          eq(businessInvitations.locationId, locationId),
-          eq(businessInvitations.invitationType, "client"),
-        ),
-      )
-      .orderBy(sql`${businessInvitations.createdAt} DESC`)
-      .limit(200);
-
-    const clients = await db
-      .select({
-        id: users.id,
-        name: users.username,
-        email: users.email,
-        status: businessInvitations.status,
-        joinedAt: businessInvitations.acceptedAt,
-      })
-      .from(businessInvitations)
-      .innerJoin(users, eq(users.id, businessInvitations.acceptedByUserId))
-      .where(and(
-        eq(businessInvitations.businessId, business.id),
-        eq(businessInvitations.locationId, locationId),
-        eq(businessInvitations.invitationType, "client"),
-        eq(businessInvitations.status, "accepted"),
-      ))
-      .orderBy(sql`lower(coalesce(${users.username}, ${users.email}))`);
-
-    const { organizations } = await import("../db/schema/organizations");
-    const [selectedOrganization] = await db
-      .select({ featureFlags: organizations.featureFlags })
-      .from(organizations)
-      .where(eq(organizations.id, organizationId))
-      .limit(1);
-
     const usedSeats = members.length;
     const planLostCount = members.filter((m) => m.planLost).length;
-    const [pilot] = await db.select({
-      id: organizationalPilots.id,
-      status: organizationalPilots.status,
-      professionalCapacity: organizationalPilots.professionalCapacity,
-      clientCapacity: organizationalPilots.clientCapacity,
-      durationDays: organizationalPilots.durationDays,
-    }).from(organizationalPilots)
-      .where(eq(organizationalPilots.businessId, business.id))
-      .limit(1);
 
     return res.json({
       business,

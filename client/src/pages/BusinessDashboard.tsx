@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, useRef } from "react";
@@ -39,6 +40,7 @@ import {
   FileText,
   DollarSign,
   AlertTriangle,
+  ArrowLeft,
   Copy,
   ExternalLink,
   HelpCircle,
@@ -153,6 +155,73 @@ interface OrganizationAffiliateSummary {
 }
 
 const DEFAULT_BUSINESS_NAME = "My Business Team";
+const DASHBOARD_SNAPSHOT_TTL_MS = 10 * 60 * 1000;
+
+interface DashboardSnapshot {
+  userId: string;
+  savedAt: number;
+  workspaceOptions: WorkspaceOption[];
+  activeWorkspace: ActiveWorkspace | null;
+  ownerData: BusinessData | null;
+  memberData: MembershipData | null;
+  viewMode: "owner" | "admin" | "member" | "none" | null;
+  affiliateSummary: OrganizationAffiliateSummary | null;
+}
+
+const dashboardSnapshotMemory = new Map<string, DashboardSnapshot>();
+
+function readDashboardSnapshot(userId?: string): DashboardSnapshot | null {
+  if (!userId) return null;
+  const now = Date.now();
+  const mem = dashboardSnapshotMemory.get(userId);
+  if (mem && now - mem.savedAt < DASHBOARD_SNAPSHOT_TTL_MS) return mem;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`mpm.businessDashboard.snapshot.${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DashboardSnapshot;
+    if (
+      !parsed ||
+      parsed.userId !== userId ||
+      typeof parsed.savedAt !== "number" ||
+      now - parsed.savedAt >= DASHBOARD_SNAPSHOT_TTL_MS ||
+      !parsed.viewMode ||
+      parsed.viewMode === "none"
+    ) {
+      window.sessionStorage.removeItem(`mpm.businessDashboard.snapshot.${userId}`);
+      return null;
+    }
+    dashboardSnapshotMemory.set(userId, parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeDashboardSnapshot(snapshot: DashboardSnapshot): void {
+  if (!snapshot.userId) return;
+  dashboardSnapshotMemory.set(snapshot.userId, snapshot);
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      `mpm.businessDashboard.snapshot.${snapshot.userId}`,
+      JSON.stringify(snapshot),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearDashboardSnapshot(userId?: string): void {
+  if (!userId) return;
+  dashboardSnapshotMemory.delete(userId);
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(`mpm.businessDashboard.snapshot.${userId}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export default function BusinessDashboard() {
   const { t: translateHeading } = useHeadingCopy();
@@ -211,26 +280,35 @@ export default function BusinessDashboard() {
   const fromCheckout = params.get("checkout") === "success";
   const checkoutSessionId = params.get("session_id");
 
-  const [ownerData, setOwnerData] = useState<BusinessData | null>(null);
-  const [memberData, setMemberData] = useState<MembershipData | null>(null);
+  const cachedSnapshot = !fromCheckout ? readDashboardSnapshot(user?.id) : null;
+  const [ownerData, setOwnerData] = useState<BusinessData | null>(cachedSnapshot?.ownerData ?? null);
+  const [memberData, setMemberData] = useState<MembershipData | null>(cachedSnapshot?.memberData ?? null);
   // viewMode === null means the membership API has not yet responded.
   // INVARIANT: no membership-status-dependent UI (removal notices, member
   // banners, etc.) may render while viewMode is null. The loading guard below
   // enforces this by showing only a generic spinner until fetchData() resolves
   // and sets viewMode to "owner" | "member" | "none". Do not add any
   // membership-dependent JSX above or outside that guard.
-  const [viewMode, setViewMode] = useState<"owner" | "admin" | "member" | "none" | null>(null);
+  const [viewMode, setViewMode] = useState<"owner" | "admin" | "member" | "none" | null>(
+    cachedSnapshot?.viewMode ?? null,
+  );
   const isDesktop = useIsDesktop();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedSnapshot);
   const [polling, setPolling] = useState(fromCheckout && !checkoutSessionId);
   const [checkoutState, setCheckoutState] = useState<"verifying" | "needs_attention" | "complete">("verifying");
   const [checkoutAttempt, setCheckoutAttempt] = useState(0);
   const [checkoutError, setCheckoutError] = useState("");
-  const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceOption[]>([]);
-  const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspace | null>(null);
+  const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceOption[]>(
+    cachedSnapshot?.workspaceOptions ?? [],
+  );
+  const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspace | null>(
+    cachedSnapshot?.activeWorkspace ?? null,
+  );
   const [workspaceSelectionRequired, setWorkspaceSelectionRequired] = useState(false);
   const [switchingWorkspace, setSwitchingWorkspace] = useState(false);
-  const [affiliateSummary, setAffiliateSummary] = useState<OrganizationAffiliateSummary | null>(null);
+  const [affiliateSummary, setAffiliateSummary] = useState<OrganizationAffiliateSummary | null>(
+    cachedSnapshot?.affiliateSummary ?? null,
+  );
   const [openingRewardful, setOpeningRewardful] = useState(false);
   const [additionalClinicsOpen, setAdditionalClinicsOpen] = useState(false);
 
@@ -368,28 +446,40 @@ export default function BusinessDashboard() {
     }
   };
 
+  const fetchSeqRef = useRef(0);
+
   const fetchData = async (): Promise<boolean> => {
+    const seq = ++fetchSeqRef.current;
     try {
-      const [optionsRes, activeRes] = await Promise.all([
+      const authHeaders = { ...getAuthHeaders() };
+      const [optionsRes, activeRes, ownerRes] = await Promise.all([
         fetch("/api/business/workspace/options", {
-          headers: { ...getAuthHeaders() },
+          headers: authHeaders,
           credentials: "include",
           cache: "no-store",
         }),
         fetch("/api/business/workspace/active", {
-          headers: { ...getAuthHeaders() },
+          headers: authHeaders,
           credentials: "include",
           cache: "no-store",
         }),
+        fetch("/api/business/mine", {
+          headers: authHeaders,
+          credentials: "include",
+        }),
       ]);
+      if (seq !== fetchSeqRef.current) return false;
+      let resolvedOptions: WorkspaceOption[] = [];
       if (optionsRes.ok) {
         const optionsJson = await optionsRes.json();
-        setWorkspaceOptions(
-          Array.isArray(optionsJson.organizations) ? optionsJson.organizations : [],
-        );
+        if (seq !== fetchSeqRef.current) return false;
+        resolvedOptions = Array.isArray(optionsJson.organizations) ? optionsJson.organizations : [];
+        setWorkspaceOptions(resolvedOptions);
       }
       if (!activeRes.ok) {
         const activeError = await activeRes.json().catch(() => ({}));
+        if (seq !== fetchSeqRef.current) return false;
+        clearDashboardSnapshot(user?.id);
         if (activeError.code === "WORKSPACE_SELECTION_REQUIRED") {
           setWorkspaceSelectionRequired(true);
           setViewMode("none");
@@ -398,33 +488,62 @@ export default function BusinessDashboard() {
         throw new Error(activeError.error || "Could not resolve workspace.");
       }
       const activeJson = await activeRes.json();
-      setActiveWorkspace(activeJson.workspace);
+      if (seq !== fetchSeqRef.current) return false;
+      const resolvedWorkspace: ActiveWorkspace = activeJson.workspace;
+      setActiveWorkspace(resolvedWorkspace);
       setWorkspaceSelectionRequired(false);
-      const affiliateRes = await fetch("/api/affiliate/dashboard", {
-        headers: { ...getAuthHeaders() },
+
+      // Load partner/Rewardful summary in the background so it never blocks
+      // Active Organization or Organization Control Center from rendering.
+      void fetch("/api/affiliate/dashboard", {
+        headers: authHeaders,
         credentials: "include",
         cache: "no-store",
-      });
-      setAffiliateSummary(affiliateRes.ok ? await affiliateRes.json() : null);
+      })
+        .then(async (res) => (res.ok ? res.json() : null))
+        .then((summary) => {
+          if (seq === fetchSeqRef.current) {
+            setAffiliateSummary(summary);
+            const existing = readDashboardSnapshot(user?.id);
+            if (existing) {
+              writeDashboardSnapshot({ ...existing, affiliateSummary: summary, savedAt: Date.now() });
+            }
+          }
+        })
+        .catch(() => {
+          if (seq === fetchSeqRef.current) {
+            setAffiliateSummary(null);
+          }
+        });
 
-      // Try owner first
-      const ownerRes = await fetch("/api/business/mine", {
-        headers: { ...getAuthHeaders() },
-        credentials: "include",
-      });
+      // Owner / admin response already fetched in parallel above
       if (ownerRes.ok) {
         const json = await ownerRes.json();
+        if (seq !== fetchSeqRef.current) return false;
+        const resolvedMode = json.callerRole === "admin" ? "admin" : "owner";
         setOwnerData(json);
-        setViewMode(json.callerRole === "admin" ? "admin" : "owner");
+        setViewMode(resolvedMode);
         if (json.business?.name === DEFAULT_BUSINESS_NAME) {
           setSetupMode(true);
+        }
+        if (user?.id) {
+          writeDashboardSnapshot({
+            userId: user.id,
+            savedAt: Date.now(),
+            workspaceOptions: resolvedOptions,
+            activeWorkspace: resolvedWorkspace,
+            ownerData: json,
+            memberData: null,
+            viewMode: resolvedMode,
+            affiliateSummary: readDashboardSnapshot(user.id)?.affiliateSummary ?? null,
+          });
         }
         return true;
       }
 
       // Try member
       let memberRes = await fetch("/api/business/membership", {
-        headers: { ...getAuthHeaders() },
+        headers: authHeaders,
         credentials: "include",
         cache: "no-store",
       });
@@ -444,15 +563,34 @@ export default function BusinessDashboard() {
 
       if (memberRes.ok) {
         const json = await memberRes.json();
+        if (seq !== fetchSeqRef.current) return false;
         setMemberData(json);
         setViewMode("member");
+        if (user?.id) {
+          writeDashboardSnapshot({
+            userId: user.id,
+            savedAt: Date.now(),
+            workspaceOptions: resolvedOptions,
+            activeWorkspace: resolvedWorkspace,
+            ownerData: null,
+            memberData: json,
+            viewMode: "member",
+            affiliateSummary: null,
+          });
+        }
         return true;
       }
 
-      setViewMode("none");
+      if (seq === fetchSeqRef.current) {
+        clearDashboardSnapshot(user?.id);
+        setViewMode("none");
+      }
       return false;
     } catch {
-      setViewMode("none");
+      if (seq === fetchSeqRef.current) {
+        clearDashboardSnapshot(user?.id);
+        setViewMode("none");
+      }
       return false;
     }
   };
@@ -468,9 +606,11 @@ export default function BusinessDashboard() {
       });
       const body = await response.json();
       if (!response.ok) throw body;
+      clearDashboardSnapshot(user?.id);
       setActiveWorkspace(body.workspace);
       setOwnerData(null);
       setMemberData(null);
+      setAffiliateSummary(null);
       setLoading(true);
       const found = await fetchData();
       if (!found) throw new Error(t("businessDashboard.notifications.workspaceLoadFailed"));
@@ -882,8 +1022,11 @@ export default function BusinessDashboard() {
       <div className="min-h-screen bg-gradient-to-br from-black/80 via-orange-900/60 to-black/80 pb-24" style={{ paddingBottom: "max(6rem, calc(env(safe-area-inset-bottom) + 5rem))" }}>
         <div className="px-4 pb-10 max-w-lg mx-auto space-y-4" style={{ paddingTop: "1rem" }}>
 
+          <div className="flex justify-end">
+            <WalkthroughPageButton />
+          </div>
           {/* Welcome banner */}
-          <div className="bg-gradient-to-r from-orange-900/50 to-orange-700/30 border border-orange-500/20 rounded-2xl p-5 text-center">
+          <div data-walkthrough-target="org-member-welcome" className="bg-gradient-to-r from-orange-900/50 to-orange-700/30 border border-orange-500/20 rounded-2xl p-5 text-center">
             <Building2 className="w-10 h-10 text-orange-400 mx-auto mb-3" />
             <h2 className="text-white font-bold text-xl">{membership.businessName}</h2>
             <p className="text-orange-200 text-sm mt-1">
@@ -916,17 +1059,17 @@ export default function BusinessDashboard() {
           </div>
 
           {/* Path to working with clients */}
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-3">
+          <div data-walkthrough-target="org-member-training" className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-3">
             <h3 className="text-white font-bold text-base">
               {translateHeading("Your Path to Working with Clients")}
             </h3>
-            <p className="text-white/85 text-sm leading-relaxed">
+            <p className="text-white text-sm leading-relaxed">
               {t("businessDashboard.memberView.academyIntroduction")}
             </p>
-            <p className="text-white/85 text-sm leading-relaxed">
+            <p className="text-white text-sm leading-relaxed">
               {t("businessDashboard.memberView.certification")}
             </p>
-            <p className="text-white/85 text-sm leading-relaxed">
+            <p className="text-white text-sm leading-relaxed">
               {t("businessDashboard.memberView.studioSetup")}
             </p>
           </div>
@@ -937,7 +1080,7 @@ export default function BusinessDashboard() {
               <FileText className="w-4 h-4 text-orange-400 flex-shrink-0" />
               <h3 className="text-white font-bold text-base">{t("businessDashboard.orgPolicies")}</h3>
             </div>
-            <p className="text-white/85 text-sm leading-relaxed">
+            <p className="text-white text-sm leading-relaxed">
               {t("businessDashboard.memberView.policyIntroduction", { organization: membership.businessName })}
             </p>
             {membership.independentClientPolicy === "org_only" && (
@@ -972,36 +1115,36 @@ export default function BusinessDashboard() {
               <Users className="w-4 h-4 text-orange-400 flex-shrink-0" />
               <h3 className="text-white font-bold text-base">{t("businessDashboard.clientOwnership")}</h3>
             </div>
-            <p className="text-white/85 text-sm leading-relaxed">
+            <p className="text-white text-sm leading-relaxed">
               {t("businessDashboard.memberView.ownershipIntroduction", { organization: membership.businessName })}
             </p>
             <div className="space-y-2">
               <div className="flex items-start gap-2.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-orange-400 mt-1.5 flex-shrink-0" />
-                <p className="text-white/85 text-sm leading-relaxed">
+                <p className="text-white text-sm leading-relaxed">
                   {t("businessDashboard.memberView.assignedClients")}
                 </p>
               </div>
               <div className="flex items-start gap-2.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-orange-400 mt-1.5 flex-shrink-0" />
-                <p className="text-white/85 text-sm leading-relaxed">
+                <p className="text-white text-sm leading-relaxed">
                   {t("businessDashboard.memberView.personalClients")}
                 </p>
               </div>
               <div className="flex items-start gap-2.5">
                 <div className="w-1.5 h-1.5 rounded-full bg-orange-400 mt-1.5 flex-shrink-0" />
-                <p className="text-white/85 text-sm leading-relaxed">
+                <p className="text-white text-sm leading-relaxed">
                   {t("businessDashboard.memberView.leavingOrganization")}
                 </p>
               </div>
             </div>
-            <p className="text-white/75 text-xs leading-relaxed pt-1">
+            <p className="text-white text-sm leading-relaxed pt-1">
               {t("businessDashboard.memberView.ownershipQuestions", { organization: membership.businessName })}
             </p>
           </div>
 
           {/* Studio unlock callout */}
-          <div className="bg-black/60 border border-orange-500/20 rounded-2xl p-4">
+          <div data-walkthrough-target="org-member-studio" className="bg-black/60 border border-orange-500/20 rounded-2xl p-4">
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-full bg-orange-600/30 flex items-center justify-center flex-shrink-0 mt-0.5">
                 <Crown className="w-4 h-4 text-orange-400" />
@@ -1211,10 +1354,21 @@ export default function BusinessDashboard() {
     <div className="min-h-screen bg-gradient-to-br from-black/80 via-orange-900/60 to-black/80 pb-24" style={{ paddingBottom: "max(6rem, calc(env(safe-area-inset-bottom) + 5rem))" }}>
       <div className="px-4 space-y-4 max-w-2xl mx-auto" style={{ paddingTop: "1rem" }}>
 
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setLocation("/business-organizations")}
+            className="inline-flex items-center gap-2 bg-transparent py-2 text-sm font-semibold text-orange-400 active:scale-[0.98]"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            {t("businessDashboard.workspace.hub")}
+          </button>
+          <WalkthroughPageButton />
+        </div>
         <GuidedBusinessPilot />
 
         {activeWorkspace && (
-          <Card className="bg-white/5 border border-orange-500/20 text-white p-4">
+          <Card data-walkthrough-target="org-workspace" className="bg-white/5 border border-orange-500/20 text-white p-4">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
                 <p className="text-white/50 text-xs font-semibold uppercase tracking-wide">{t("businessDashboard.workspace.active")}</p>
@@ -1223,13 +1377,6 @@ export default function BusinessDashboard() {
                   {localizedRole(workspaceOptions.find((option) => option.id === activeWorkspace.organizationId)?.role)}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setLocation("/business-organizations")}
-                className="rounded-lg border border-orange-500/25 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-orange-300 hover:bg-orange-500/15"
-              >
-                {t("businessDashboard.workspace.hub")}
-              </button>
             </div>
             {workspaceOptions.reduce((count, option) => count + option.locations.length, 0) > 1 ? (
             <select
@@ -1273,7 +1420,7 @@ export default function BusinessDashboard() {
           </button>
         )}
 
-        <div id="organization-invitations-access">
+        <div id="organization-invitations-access" data-walkthrough-target="org-invitations">
           <BusinessPilotWindowNotice />
           <OrganizationInvitationsAccess
             businessId={ownerData.business.id}
@@ -1321,7 +1468,7 @@ export default function BusinessDashboard() {
                   {
                     done: false,
                     label: "businessDashboard.launch.partner",
-                    action: () => setLocation("/business-center/affiliate"),
+                    action: () => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business"),
                   },
                 ].map(({ done, label, action }) => (
                   <div key={label} className="flex items-center gap-2.5">
@@ -1363,7 +1510,7 @@ export default function BusinessDashboard() {
         })()}
 
         {/* Business Name */}
-        <Card className="bg-white/5 border border-orange-500/20 text-white p-4">
+        <Card data-walkthrough-target="org-business-name" className="bg-white/5 border border-orange-500/20 text-white p-4">
           <div className="flex items-center justify-between">
             {editingName ? (
               <div className="flex items-center gap-2 flex-1">
@@ -1418,7 +1565,7 @@ export default function BusinessDashboard() {
         )}
 
         {/* Organization overview */}
-        {!isAdminView && <OrganizationPaidOnboarding userId={user?.id ?? ""} organizationId={ownerData.workspace.organizationId} paidActivationVerified={ownerData.commercialAccess?.paidActivationVerified === true} affiliate={affiliateSummary} onOpenPartnerRevenue={() => setLocation("/business-center/affiliate/dashboard")} />}
+        {!isAdminView && <OrganizationPaidOnboarding userId={user?.id ?? ""} organizationId={ownerData.workspace.organizationId} paidActivationVerified={ownerData.commercialAccess?.paidActivationVerified === true} affiliate={affiliateSummary} onOpenPartnerRevenue={() => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business")} />}
         <Card className="bg-white/5 border border-orange-500/20 text-white p-4">
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2">
@@ -1426,7 +1573,7 @@ export default function BusinessDashboard() {
               <span className="font-semibold text-sm">{t("businessDashboard.overview.clientsTeam")}</span>
             </div>
           </div>
-          <p className="mt-2 text-white/60 text-xs leading-relaxed">
+          <p className="mt-2 text-white text-sm leading-relaxed">
             {ownerData.commercialAccess?.state === "pilot_active"
               ? (ownerData.commercialAccess.endsAt
                 ? t("businessDashboard.overview.pilotUntil", {
@@ -1437,10 +1584,86 @@ export default function BusinessDashboard() {
           </p>
         </Card>
 
+        {/* Plan-lost alert banner */}
+        {(ownerData.planLostCount ?? 0) > 0 && (
+          <div className="bg-yellow-900/25 border border-yellow-500/30 rounded-xl p-3 flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-yellow-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-yellow-300 text-sm font-semibold">
+                {t("businessDashboard.people.planLost", { count: ownerData.planLostCount ?? 0 })}
+              </p>
+              <p className="text-yellow-200/90 text-xs mt-0.5 leading-relaxed">
+                {t("businessDashboard.people.planLostDescription")}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Active Members */}
+        <div>
+          <h2 data-walkthrough-target="org-team" className="text-white/70 text-xs font-semibold uppercase tracking-wide mb-2 px-1">
+            {t("businessDashboard.people.teamCount", { count: members.length })}
+          </h2>
+          <div className="space-y-2">
+            {members.map((m) => (
+              <Card
+                key={m.id}
+                className={`text-white p-3 ${m.planLost ? "bg-yellow-900/15 border border-yellow-500/25" : "bg-white/5 border border-white/10"}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    className="flex-1 min-w-0 text-left"
+                    onClick={() => setSelectedMemberId(m.id)}
+                  >
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-medium truncate">{m.name || m.email || t("businessDashboard.people.unknownName")}</p>
+                      {m.planLost && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-yellow-500/20 text-yellow-300 text-xs font-medium flex-shrink-0">
+                          <AlertTriangle className="w-3 h-3" />
+                          {t("businessDashboard.statuses.noPlan")}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-white/75 text-xs truncate">{m.email || ""}</p>
+                     <p className="text-green-400/80 text-xs mt-0.5">{t("businessDashboard.statuses.active")}</p>
+                  </button>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <Badge className={`text-xs border-0 ${m.role === "owner" ? "bg-orange-600/80 text-white" : "bg-white/10 text-white/70"}`}>
+                      {localizedRole(m.role)}
+                    </Badge>
+                    <button
+                      className="p-1.5 rounded-lg bg-white/10 text-white/60 transition-colors"
+                      onClick={() => setSelectedMemberId(m.id)}
+                      title={t("businessDashboard.controls.viewAccounting")}
+                      aria-label={t("businessDashboard.controls.viewAccounting")}
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                    {m.role !== "owner" && !(viewMode === "admin" && m.role === "admin") && (
+                      <button
+                        className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 ${m.planLost ? "bg-yellow-900/40 text-yellow-400" : "bg-red-900/30 text-red-400"}`}
+                        onClick={() => handleRemoveMember(m.id)}
+                        disabled={removingId === m.id}
+                        title={m.planLost ? t("businessDashboard.controls.removeMemberNoPlan") : t("businessDashboard.controls.removeMember")}
+                        aria-label={m.planLost ? t("businessDashboard.controls.removeMemberNoPlan") : t("businessDashboard.controls.removeMember")}
+                      >
+                        {removingId === m.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            ))}
+            {members.length === 0 && (
+              <p className="text-white/75 text-sm text-center py-4">{t("businessDashboard.people.noMembers")}</p>
+            )}
+          </div>
+        </div>
+
         {/* Partner & Revenue Center */}
-        <button
+        <button data-walkthrough-target="org-revenue"
           className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-gradient-to-r from-orange-600/15 via-orange-600/10 to-transparent border border-orange-500/25 active:opacity-80 transition-opacity text-left"
-          onClick={() => setLocation("/business-center/affiliate/dashboard")}
+          onClick={() => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business")}
         >
           <div className="w-9 h-9 rounded-full bg-orange-600/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
             <DollarSign className="w-5 h-5 text-orange-400" />
@@ -1457,22 +1680,25 @@ export default function BusinessDashboard() {
           <p className="mt-1.5">{t("businessDashboard.partnerEducation.promoCodes")}</p>
         </InfoCallout>
 
-        <Card className="bg-white/5 border border-orange-500/20 text-white p-4">
-          <div className="mb-3 flex items-center gap-2">
+        <details className="bg-white/5 border border-orange-500/20 text-white rounded-2xl p-4">
+          <summary data-walkthrough-target="org-payouts" className="cursor-pointer flex items-center gap-2">
             <DollarSign className="h-5 w-5 text-orange-400" />
             <div>
               <p className="text-sm font-semibold text-white">{t("businessDashboard.overview.getPaid")}</p>
               <p className="text-xs text-white/75">{t("businessDashboard.overview.payoutDescription")}</p>
             </div>
-          </div>
+            <ChevronDown className="w-4 h-4 ml-auto text-orange-300 shrink-0" />
+          </summary>
+          <div className="pt-4">
           <RewardfulPayoutGuidance
             hasLinkedRewardful={Boolean(affiliateSummary?.hasLinkedRewardful)}
             canManage={Boolean(affiliateSummary?.canManage)}
             loading={openingRewardful}
             onOpenRewardful={openOrganizationRewardful}
-            onOpenPartnerRevenue={() => setLocation("/business-center/affiliate/dashboard")}
+            onOpenPartnerRevenue={() => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business")}
           />
-        </Card>
+          </div>
+        </details>
 
         {/* Acquisition Source — shown only when recorded */}
         {ownerData?.signupSource && (
@@ -1487,28 +1713,31 @@ export default function BusinessDashboard() {
           </div>
         )}
 
-        {/* Organization Success Center */}
-        <button
-          className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-gradient-to-r from-orange-600/15 via-orange-600/10 to-transparent border border-orange-500/25 active:opacity-80 transition-opacity text-left"
+        {/* Compact help shortcut for direct-entry layouts */}
+        <button data-walkthrough-target="org-success"
+          type="button"
           onClick={() => setLocation("/org-success-center")}
+          className="inline-flex items-center gap-2 text-orange-300 text-sm font-semibold px-1 py-2"
         >
-          <div className="w-9 h-9 rounded-full bg-orange-600/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
-            <BookOpen className="w-5 h-5 text-orange-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-white text-sm font-semibold">{t("businessDashboard.overview.successCenter")}</p>
-            <p className="text-white/75 text-xs mt-0.5">{t("businessDashboard.overview.successSubtitle")}</p>
-          </div>
-          <ChevronRight className="w-4 h-4 text-white/30 flex-shrink-0" />
+          <BookOpen className="w-4 h-4" />
+          {t("businessDashboard.overview.successCenter")}
+          <ChevronRight className="w-4 h-4" />
         </button>
 
+        <details className="rounded-2xl bg-black/35 border border-orange-500/20 p-4">
+          <summary data-walkthrough-target="org-policies" className="flex items-center gap-2 cursor-pointer text-white font-semibold text-base">
+            <Shield className="w-5 h-5 text-orange-400 shrink-0" />
+            {t("businessDashboard.orgPolicies")}
+            <ChevronDown className="w-4 h-4 ml-auto text-orange-300" />
+          </summary>
+          <div className="mt-4 space-y-4">
         {/* Client Ownership Policy */}
         <Card className="bg-white/5 border border-orange-500/20 text-white p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-orange-400 flex-shrink-0" />
             <span className="font-semibold text-sm">{t("businessDashboard.ownership.title")}</span>
           </div>
-          <p className="text-white/75 text-xs leading-relaxed">
+          <p className="text-white text-sm leading-relaxed">
             {t("businessDashboard.ownership.description")}
           </p>
           <div className="space-y-2">
@@ -1564,7 +1793,7 @@ export default function BusinessDashboard() {
             <Shield className="w-4 h-4 text-orange-400 flex-shrink-0" />
             <span className="font-semibold text-sm">{t("businessDashboard.orgPolicies")}</span>
           </div>
-          <p className="text-white/75 text-xs leading-relaxed">
+          <p className="text-white text-sm leading-relaxed">
             {t("businessDashboard.organizationPolicies.description")}
           </p>
 
@@ -1634,6 +1863,9 @@ export default function BusinessDashboard() {
           <p className="mt-1.5">{t("businessDashboard.organizationPolicies.organizationResponsibility")}</p>
         </InfoCallout>
 
+          </div>
+        </details>
+
         {/* Confirmation: disable professional verification */}
         <Dialog open={confirmVerifOff} onOpenChange={setConfirmVerifOff}>
           <DialogContent className="bg-black/90 border border-orange-500/30 text-white max-w-sm mx-auto rounded-2xl">
@@ -1662,82 +1894,6 @@ export default function BusinessDashboard() {
             </div>
           </DialogContent>
         </Dialog>
-
-        {/* Plan-lost alert banner */}
-        {(ownerData.planLostCount ?? 0) > 0 && (
-          <div className="bg-yellow-900/25 border border-yellow-500/30 rounded-xl p-3 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-yellow-400 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-yellow-300 text-sm font-semibold">
-                {t("businessDashboard.people.planLost", { count: ownerData.planLostCount ?? 0 })}
-              </p>
-              <p className="text-yellow-200/90 text-xs mt-0.5 leading-relaxed">
-                {t("businessDashboard.people.planLostDescription")}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Active Members */}
-        <div>
-          <h2 className="text-white/70 text-xs font-semibold uppercase tracking-wide mb-2 px-1">
-            {t("businessDashboard.people.teamCount", { count: members.length })}
-          </h2>
-          <div className="space-y-2">
-            {members.map((m) => (
-              <Card
-                key={m.id}
-                className={`text-white p-3 ${m.planLost ? "bg-yellow-900/15 border border-yellow-500/25" : "bg-white/5 border border-white/10"}`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    className="flex-1 min-w-0 text-left"
-                    onClick={() => setSelectedMemberId(m.id)}
-                  >
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium truncate">{m.name || m.email || t("businessDashboard.people.unknownName")}</p>
-                      {m.planLost && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-yellow-500/20 text-yellow-300 text-xs font-medium flex-shrink-0">
-                          <AlertTriangle className="w-3 h-3" />
-                          {t("businessDashboard.statuses.noPlan")}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-white/75 text-xs truncate">{m.email || ""}</p>
-                     <p className="text-green-400/80 text-xs mt-0.5">{t("businessDashboard.statuses.active")}</p>
-                  </button>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <Badge className={`text-xs border-0 ${m.role === "owner" ? "bg-orange-600/80 text-white" : "bg-white/10 text-white/70"}`}>
-                      {localizedRole(m.role)}
-                    </Badge>
-                    <button
-                      className="p-1.5 rounded-lg bg-white/10 text-white/60 transition-colors"
-                      onClick={() => setSelectedMemberId(m.id)}
-                      title={t("businessDashboard.controls.viewAccounting")}
-                      aria-label={t("businessDashboard.controls.viewAccounting")}
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                    {m.role !== "owner" && !(viewMode === "admin" && m.role === "admin") && (
-                      <button
-                        className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 ${m.planLost ? "bg-yellow-900/40 text-yellow-400" : "bg-red-900/30 text-red-400"}`}
-                        onClick={() => handleRemoveMember(m.id)}
-                        disabled={removingId === m.id}
-                        title={m.planLost ? t("businessDashboard.controls.removeMemberNoPlan") : t("businessDashboard.controls.removeMember")}
-                        aria-label={m.planLost ? t("businessDashboard.controls.removeMemberNoPlan") : t("businessDashboard.controls.removeMember")}
-                      >
-                        {removingId === m.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            ))}
-            {members.length === 0 && (
-              <p className="text-white/75 text-sm text-center py-4">{t("businessDashboard.people.noMembers")}</p>
-            )}
-          </div>
-        </div>
 
         {/* Pending Invitations */}
         {invitations.length > 0 && (

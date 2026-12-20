@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useLocation } from "wouter";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -222,6 +223,10 @@ export default function Builders() {
             {t("builders.tapToStart")}
           </p>
 
+          <div className="mb-3 flex justify-end">
+            <WalkthroughPageButton />
+          </div>
+
           {/* Builder Cards */}
           <div className="flex flex-col gap-3">
             {builderFeatures.filter((feature) => feature.builderId !== "beach_body").map((feature) => {
@@ -240,6 +245,7 @@ export default function Builders() {
                   style={{ backgroundColor: "transparent" }}
                   onClick={() => handleCardClick(feature)}
                   data-testid={feature.testId}
+                  data-walkthrough-target={`builder-selection-${feature.builderId}`}
                 >
                   <CardContent className="p-3">
                     <div className="flex items-center gap-2">

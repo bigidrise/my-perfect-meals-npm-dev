@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { trainingScheduleSpanish } from "@/i18n/trainingScheduleCopy";
@@ -845,6 +846,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
           </div>
           <button
             onClick={() => setLocation(setupPath)}
+            data-walkthrough-target="training-update-setup"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-600/20 border border-orange-500/30 text-orange-300 text-xs font-semibold"
           >
             <Settings className="w-3.5 h-3.5" />
@@ -859,16 +861,20 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
         </div>
       )}
 
+      <div className="mx-auto flex max-w-xl justify-end px-4 pt-3">
+        <WalkthroughPageButton />
+      </div>
+
       {/* ── Macro Calculator gate — shown when targets are missing ── */}
       {macroCalcRequired && (
         <div className="px-4 pt-6 max-w-lg mx-auto">
           <div className="rounded-2xl bg-orange-600/15 border border-orange-500/30 px-5 py-5">
             <p className="text-white font-bold text-base mb-1">{t("Macro Calculator Required")}</p>
             <p className="text-white/75 text-sm leading-relaxed mb-4">
-              Your performance targets and coaching are personalized from your Macro Calculator results.
-              Complete it first to unlock your daily targets, weekly schedule, and AI coaching.
+              {t("trainingScheduleUi.macroRequired")}
             </p>
             <button
+              data-walkthrough-target="training-macro-setup"
               onClick={() => setLocation("/macro-counter")}
               className="w-full bg-orange-600 text-white font-semibold text-sm py-3 rounded-xl active:scale-[0.98] transition-transform"
             >
@@ -880,13 +886,13 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
 
       {/* ── No protocol — track selector empty state ── */}
       {!isActive && !macroCalcRequired && (
-        <div className="px-4 pt-10 max-w-lg mx-auto">
+        <div data-walkthrough-target="training-track" className="px-4 pt-10 max-w-lg mx-auto">
           <div className="text-center mb-8">
-            <p className="text-white font-bold text-xl mb-2">{pageTitle ?? "Performance Nutrition Hub"}</p>
+            <p className="text-white font-bold text-xl mb-2">{t(pageTitle ?? "Performance Nutrition Hub")}</p>
             <p className="text-white/80 text-sm leading-relaxed">
               {continueTo
-                ? "Set up your weekly training schedule to automatically adjust your daily macro targets."
-                : "Two separate protocol engines. Choose the one that matches your goal."}
+                ? t("trainingScheduleUi.scheduleSetup")
+                : t("trainingScheduleUi.chooseTrack")}
             </p>
           </div>
           <div className="space-y-3">
@@ -900,7 +906,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                 </div>
                 <div className="flex-1">
                   <p className="text-white font-bold text-sm">{t("Athletic Performance")}</p>
-                  <p className="text-white/70 text-xs mt-0.5">MMA, boxing, CrossFit, endurance, tactical, strength sports</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t("trainingScheduleUi.athleticExamples")}</p>
                 </div>
                 <ChevronRight className="w-4 h-4 text-white/60 mt-1 flex-shrink-0" />
               </div>
@@ -915,7 +921,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                 </div>
                 <div className="flex-1">
                   <p className="text-white font-bold text-sm">{t("Competition Prep")}</p>
-                  <p className="text-white/70 text-xs mt-0.5">Bodybuilding, physique, powerlifting, fight camp — calendar-driven</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t("trainingScheduleUi.competitionExamples")}</p>
                 </div>
                 <ChevronRight className="w-4 h-4 text-white/60 mt-1 flex-shrink-0" />
               </div>
@@ -929,6 +935,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
         <div className="px-4 pt-4 max-w-xl mx-auto flex justify-end">
           <button
             onClick={() => setLocation(setupPath)}
+            data-walkthrough-target="training-update-setup"
             className="relative flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-bold overflow-hidden group"
             style={{ background: "linear-gradient(135deg, #ea580c, #f97316, #fb923c, #ea580c)", backgroundSize: "300% 300%", animation: "gradientShift 3s ease infinite" }}
           >
@@ -1155,15 +1162,16 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                   ].map(m => (
                     <div key={m.label} className="bg-white/10 rounded-xl px-1.5 py-2.5 text-center">
                       <p className="text-white font-bold text-sm leading-none">{m.value}</p>
-                      <p className="text-white/70 text-[10px] mt-0.5">{m.unit}</p>
-                    <p className="text-white/70 text-[9px] mt-0.5 uppercase tracking-wide">{t(m.label)}</p>
+                      <p className="text-white text-xs mt-0.5">{m.unit}</p>
+                    <p className="text-white text-xs mt-0.5 uppercase tracking-wide">{t(m.label)}</p>
                     </div>
                   ))}
                 </div>
               </div>
 
               <button
-                onClick={() => setLocation(builderPath)}
+                data-walkthrough-target="training-launch-builder"
+                 onClick={() => setLocation(builderPath)}
                 className="w-full flex items-center justify-between px-4 py-4 rounded-2xl bg-orange-600/20 border border-orange-500/30 text-white"
               >
                 <div className="text-left">
@@ -1199,7 +1207,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
             if (!sched) return null;
             const weekDates = getThisWeekDates(todayDateStr);
             return (
-              <div className="rounded-2xl bg-black/50 border border-orange-500/30 p-4">
+              <div data-walkthrough-target="training-weekly-schedule" className="rounded-2xl bg-black/50 border border-orange-500/30 p-4">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-orange-400" />
@@ -1283,7 +1291,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                 </span>
               </div>
 
-              <p className="text-white font-bold text-2xl leading-none mb-1">{trainingLabel(todaySession.sessionLabel)}</p>
+              <p data-walkthrough-target="training-selected-day" className="text-white font-bold text-2xl leading-none mb-1">{trainingLabel(todaySession.sessionLabel)}</p>
 
               {/* Why explanation */}
               {(() => {
@@ -1302,8 +1310,8 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
               })()}
 
               {/* Coaching Plan Targets */}
-              <p className="text-white text-[11px] font-semibold uppercase tracking-wider mb-2">{t("Coaching Plan Targets")}</p>
-              <div className="grid grid-cols-5 gap-1.5 mb-4">
+              <p className="text-white text-xs font-semibold uppercase tracking-wider mb-2">{t("Coaching Plan Targets")}</p>
+              <div data-walkthrough-target="training-macro-targets" className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-1.5 mb-4">
                 {[
                   { label: "Calories", value: todaySession.calories.toLocaleString(displayLocale), unit: "kcal" },
                   { label: "Protein",  value: `${todaySession.proteinG}`,             unit: "g" },
@@ -1313,8 +1321,8 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                 ].map(m => (
                   <div key={m.label} className="bg-white/10 rounded-xl px-1.5 py-2.5 text-center">
                     <p className="text-white font-bold text-sm leading-none">{m.value}</p>
-                    <p className="text-white/70 text-[10px] mt-0.5">{m.unit}</p>
-                    <p className="text-white/70 text-[9px] mt-0.5 uppercase tracking-wide">{t(m.label)}</p>
+                    <p className="text-white text-xs mt-0.5">{m.unit}</p>
+                    <p className="text-white text-xs mt-0.5 uppercase tracking-wide">{t(m.label)}</p>
                   </div>
                 ))}
               </div>
@@ -1330,11 +1338,11 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                 };
                 const anyLogged = todaySession.logged.calories > 0;
                 return (
-                  <div className="border-t border-white/10 pt-3">
-                    <p className="text-white text-[11px] font-semibold uppercase tracking-wider mb-2">
+                  <div data-walkthrough-target="training-remaining" className="border-t border-white/10 pt-3">
+                    <p className="text-white text-xs font-semibold uppercase tracking-wider mb-2">
                       {t("Remaining Today")}
                     </p>
-                    <div className="grid grid-cols-5 gap-1.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-1.5">
                       {[
                         { label: "Calories", value: rem.calories.toLocaleString(displayLocale), unit: "kcal" },
                         { label: "Protein",  value: `${rem.proteinG}`,             unit: "g" },
@@ -1344,8 +1352,8 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                       ].map(m => (
                         <div key={m.label} className="bg-orange-600/20 rounded-xl px-1.5 py-2 text-center">
                           <p className={`font-bold text-sm leading-none ${anyLogged ? "text-orange-300" : "text-white/60"}`}>{m.value}</p>
-                          <p className="text-white/70 text-[10px] mt-0.5">{m.unit}</p>
-                          <p className="text-white/70 text-[9px] mt-0.5 uppercase tracking-wide">{t(m.label)}</p>
+                          <p className="text-white text-xs mt-0.5">{m.unit}</p>
+                          <p className="text-white text-xs mt-0.5 uppercase tracking-wide">{t(m.label)}</p>
                         </div>
                       ))}
                     </div>
@@ -1363,16 +1371,16 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
             const ds = todaySession.dailyState!;
 
             const policyLabel: Record<string, string> = {
-              zero:       "No starchy carbs today",
-              restricted: "Minimize starchy carbs",
-              moderate:   "One starchy source per meal",
-              generous:   "Include full starchy carbs — training demands it",
-              unlimited:  "No starch limit active",
+              zero:       t("trainingScheduleUi.policyZero"),
+              restricted: t("trainingScheduleUi.policyRestricted"),
+              moderate:   t("trainingScheduleUi.policyModerate"),
+              generous:   t("trainingScheduleUi.policyGenerous"),
+              unlimited:  t("trainingScheduleUi.policyUnlimited"),
             };
             const ledgerLabel: Record<string, { text: string; color: string }> = {
-              high:   { text: "Fully tracked",                                                color: "text-green-400" },
-              medium: { text: "Partially tracked — some meals unclassified",                  color: "text-yellow-400" },
-              low:    { text: "Not yet tracked — log meals to update your remaining balance",  color: "text-white/50" },
+              high:   { text: t("trainingScheduleUi.ledgerHigh"),                                                color: "text-green-400" },
+              medium: { text: t("trainingScheduleUi.ledgerMedium"),                  color: "text-yellow-400" },
+              low:    { text: t("trainingScheduleUi.ledgerLow"),  color: "text-white/50" },
             };
             const ledger = ledgerLabel[ds.ledgerReliability] ?? ledgerLabel.low;
 
@@ -1384,7 +1392,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
               }`}>
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-orange-400" />
-                  <p className="text-xs text-orange-300 font-semibold uppercase tracking-wider">Today's Nutrition Strategy</p>
+                  <p data-walkthrough-target="training-strategy" className="text-xs text-orange-300 font-semibold uppercase tracking-wider">{t("Today's Nutrition Strategy")}</p>
                 </div>
 
                 {/* Starch policy */}
@@ -1395,13 +1403,13 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                     </p>
                     {ds.starchyBudgetExhausted && (
                       <p className="text-orange-300 text-xs mt-0.5">
-                        You've reached today's starchy carb limit. Remaining meals will favor protein and fibrous vegetables.
+                        {t("trainingScheduleUi.starchLimit")}
                       </p>
                     )}
                   </div>
                   {ds.starchyBudgetExhausted && (
                     <span className="flex-shrink-0 px-2 py-0.5 rounded-full bg-orange-600/40 border border-orange-500/40 text-orange-300 text-[10px] font-semibold uppercase tracking-wide">
-                      Limit Reached
+                      {t("Limit Reached")}
                     </span>
                   )}
                 </div>
@@ -1409,7 +1417,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                 {/* Ledger status */}
                 <div className="flex items-center gap-2 pt-1 border-t border-white/10">
                   <span className={`text-[10px] font-semibold uppercase tracking-wide ${ledger.color}`}>
-                    Tracking: {ledger.text}
+                    {t("trainingScheduleUi.tracking", { status: ledger.text })}
                   </span>
                 </div>
 
@@ -1417,14 +1425,14 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                 <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5">
                   <p className="text-orange-300 text-[11px] font-semibold uppercase tracking-wider mb-1">{t("Affects the whole app")}</p>
                   <p className="text-white/70 text-xs leading-relaxed">
-                    This strategy applies everywhere — Create a Dish, Snack Creator, Beverages, Desserts, Restaurant Guide, Fridge Rescue, Getaway Coach, Gatherings, Meal Planner, and more. Every recommendation starts with today's training day.
+                    {t("trainingScheduleUi.appWide")}
                   </p>
                 </div>
 
                 {/* Logging nudge when nothing is logged yet */}
                 {ds.ledgerReliability === "low" && (
                   <p className="text-white/50 text-[10px] text-center">
-                    Only confirmed meals reduce your daily starch balance. Viewing or generating a meal does not count.
+                    {t("trainingScheduleUi.confirmedMeals")}
                   </p>
                 )}
               </div>
@@ -1489,7 +1497,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
 
               {/* ── Pro View toggle (procare / care_team / admin only) ── */}
               {canSeeProView && (
-                <div className="flex bg-black/30 rounded-xl p-1 gap-1">
+                <div data-walkthrough-target="training-view-mode" className="flex bg-black/30 rounded-xl p-1 gap-1">
                   {(["user", "pro"] as const).map(mode => (
                     <button
                       key={mode}
@@ -1538,7 +1546,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
               <div className="rounded-2xl bg-black/50 border border-orange-500/20 p-4">
                 <div className="flex items-center gap-2 mb-3">
                   <Zap className="w-3.5 h-3.5 text-orange-400" />
-                  <p className="text-white font-bold text-sm">{t("Active Performance Factors")}</p>
+                  <p data-walkthrough-target="training-performance-factors" className="text-white font-bold text-sm">{t("Active Performance Factors")}</p>
                 </div>
                 {isProView ? (() => {
                   const trace = buildDemandSignalTrace(pCtx);
@@ -1645,7 +1653,7 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
                 if (influenceLines.length === 0) return null;
                 return (
                   <div className="rounded-2xl bg-black/50 border border-white/10 p-4">
-                    <p className="text-white font-bold text-sm mb-3">{t("How This Influences Your Meals")}</p>
+                    <p data-walkthrough-target="training-meal-influence" className="text-white font-bold text-sm mb-3">{t("How This Influences Your Meals")}</p>
                     <div className="space-y-2">
                       {influenceLines.map((line, i) => (
                         <p key={i} className="text-white/70 text-sm leading-relaxed">{explanationLabel(line)}</p>
@@ -1682,7 +1690,8 @@ export default function TrainingNutritionHub({ continueTo, returnTo, pageTitle, 
               )}
 
               <button
-                onClick={() => setLocation(builderPath)}
+                data-walkthrough-target="training-launch-builder"
+                 onClick={() => setLocation(builderPath)}
                 className="w-full flex items-center justify-between px-4 py-4 rounded-2xl bg-orange-600/20 border border-orange-500/30 text-white"
               >
                 <div className="text-left">

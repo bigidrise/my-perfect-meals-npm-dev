@@ -25,10 +25,18 @@ export const PLATFORM_HELP_KNOWLEDGE = {
     access: "Essential or higher; existing paid-access checks and food safeguards apply.",
     controls: [
       "The card opens the existing Recipe Maker capture dialog, not a standalone Recipe Maker route.",
-      "Choose Photo uploads an existing recipe image; Camera captures a recipe image. The specialized workflow analyzes/adapts the captured recipe and presents its own customization and creation actions.",
+      "Choose Photo uploads a saved dish photo, screenshot or recipe image. Camera captures a dish or recipe image. The source can be inspiration for a new personalized recreation.",
+      "From Scratch opens editable written recipe entry. Type or paste ingredients, quantities and preparation instructions, or use Dictate recipe on supported devices.",
+      "Review the text, continue to the existing customization options, then generate up to three personalized recipe versions. Members can save their selected versions to Favorites.",
+      "The four-step Recipe Maker walkthrough explains How It Works, Choose Photo, Camera and From Scratch.",
       "Product Scan is for product-label evaluation, not capturing a recipe. MacroScan in Biometrics estimates food nutrition, not the Recipe Maker capture workflow.",
     ],
-    limits: ["Do not invent a Recipe Maker URL, a general recipe-paste control or a Chef recipe-transfer contract. Chef does not adapt or generate the recipe in chat."],
+    limits: [
+      "Written and pasted recipes are accepted inside From Scratch, not directly through Ask Chef. Do not invent a Recipe Maker URL, automatic modal opening or recipe-transfer contract.",
+      "A photograph is not evidence of every ingredient or exact quantity. Describe photo results as personalized recreations, not exact copies.",
+      "Recipe Maker applies existing nutrition and food protections. Do not promise three valid results when constraints prevent generation or guarantee that every original ingredient can be retained.",
+      "Chef does not adapt, generate or save the recipe in chat. Do not claim that a chef's recipe will be publicly shared or distributed automatically.",
+    ],
   },
   sources: {
     entryPoint: "The dashboard has a Sources & Medical Information card. It opens the existing sources dialog; Info triggers on applicable surfaces may also say View sources and methodology.",

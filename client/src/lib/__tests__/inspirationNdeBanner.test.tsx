@@ -44,6 +44,7 @@ jest.mock("wouter", () => ({ useLocation: () => ["/", jest.fn()] }));
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
+    i18n: { resolvedLanguage: "en", language: "en" },
     t: (key: string, fallback?: string | Record<string, unknown>) =>
       typeof fallback === "string" ? fallback : key,
   }),
@@ -51,6 +52,12 @@ jest.mock("react-i18next", () => ({
 
 jest.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: jest.fn() }),
+}));
+
+let mockModalTour: any = null;
+
+jest.mock("@/contexts/WalkthroughContext", () => ({
+  useWalkthrough: () => mockModalTour,
 }));
 
 jest.mock("@/components/copilot/CopilotContext", () => ({
@@ -74,10 +81,9 @@ jest.mock("@/lib/sentry", () => ({
 
 // UI sub-components — not needed for banner visibility assertions
 jest.mock("@/components/ui/pill-button", () => ({
-  PillButton: ({ children }: { children: React.ReactNode }) => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+  PillButton: ({ children, active, ...props }: any) => {
     const R = require("react");
-    return R.createElement("button", null, children);
+    return R.createElement("button", props, children);
   },
 }));
 
@@ -94,7 +100,7 @@ jest.mock("@/components/ui/MealImageSlot", () => ({
 // ── Actual imports ────────────────────────────────────────────────────────────
 
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import InspirationCaptureModal from "@/components/InspirationCaptureModal";
 
@@ -169,13 +175,14 @@ function renderModal(open = true) {
 // ── Setup / teardown ──────────────────────────────────────────────────────────
 
 beforeEach(() => {
+  mockModalTour = null;
   localStorage.clear();
   jest.clearAllMocks();
 });
 
 // ── 1. Banner visible when wasAdapted=true and adaptedNote is present ──────────
 
-describe("Recipe Maker photo-only entry", () => {
+describe("Recipe Maker capture methods", () => {
   it("keeps the gallery and rear-camera inputs while hiding Speak and Type", () => {
     renderModal();
     const gallery = screen.getByRole("button", { name: "inspiration.choosePhoto" });
@@ -189,8 +196,117 @@ describe("Recipe Maker photo-only entry", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
+  it("runs the four-step modal tour and supports replay", () => {
+    mockModalTour = {
+      accountId: "synthetic-recipe-tour",
+      shouldOfferTour: () => true,
+      markTour: jest.fn(),
+      setEnabled: jest.fn(),
+    };
+
+    renderModal();
+
+    expect(screen.getByTestId("modal-walkthrough-panel")).toBeVisible();
+
+    expect(screen.getByText("sharedVideoTutorial.title")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "next" }));
+
+    for (const target of [
+      "recipe-modal-gallery",
+      "recipe-modal-camera",
+      "recipe-modal-scratch",
+    ]) {
+      expect(screen.getByText(`recipeMakerModal.${target}.title`)).toBeVisible();
+      fireEvent.click(screen.getByRole("button", {
+        name: target === "recipe-modal-scratch" ? "finish" : "next",
+      }));
+    }
+
+    expect(mockModalTour.markTour).toHaveBeenCalledWith(
+      "recipe-maker-modal", "completed", 3
+    );
+    expect(screen.queryByTestId("modal-walkthrough-panel")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("button-modal-walkthrough"));
+    expect(screen.getByText("sharedVideoTutorial.title")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "skip" }));
+    expect(mockModalTour.markTour).toHaveBeenCalledWith(
+      "recipe-maker-modal", "skipped", 3
+    );
+  });
+
+  it("opens From Scratch and accepts a complete written recipe", () => {
+    renderModal();
+    fireEvent.click(screen.getByTestId("recipe-maker-from-scratch"));
+
+    const input = screen.getByTestId("recipe-maker-written-recipe");
+    const next = screen.getByTestId("recipe-maker-written-next");
+
+    expect(input).toBeVisible();
+    expect(next).toBeDisabled();
+
+    fireEvent.change(input, {
+      target: {
+        value: "Signature spaghetti: tomatoes, two teaspoons of garlic, basil and slow-cooked sauce."
+      }
+    });
+
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+
+    expect(screen.getByText("inspiration.customizeMeal")).toBeVisible();
+    expect(screen.queryByTestId("recipe-maker-written-recipe")).not.toBeInTheDocument();
+  });
+
+  it("appends dictated ingredients to editable recipe text", () => {
+    let recognition: any;
+    const previous = (window as any).SpeechRecognition;
+
+    (window as any).SpeechRecognition = class {
+      constructor() { recognition = this; }
+      start() {}
+      stop() {}
+      abort() {}
+    };
+
+    try {
+      renderModal();
+      fireEvent.click(screen.getByTestId("recipe-maker-from-scratch"));
+
+      const input = screen.getByTestId("recipe-maker-written-recipe");
+      const next = screen.getByTestId("recipe-maker-written-next");
+
+      fireEvent.change(input, { target: { value: "My apple pie" } });
+      fireEvent.click(screen.getByTestId("recipe-maker-dictate"));
+
+      expect(recognition.lang).toBe("en-US");
+      expect(next).toBeDisabled();
+
+      act(() => {
+        recognition.onresult({
+          results: [[{ transcript: "Two teaspoons of cinnamon" }]]
+        });
+      });
+
+      expect(input).toHaveValue("My apple pie\\nTwo teaspoons of cinnamon");
+
+      fireEvent.click(screen.getByTestId("recipe-maker-dictate"));
+
+      expect(input).toBeEnabled();
+      expect(next).toBeEnabled();
+      fireEvent.change(input, {
+        target: { value: "My apple pie with one teaspoon of cinnamon" }
+      });
+      expect(input).toHaveValue("My apple pie with one teaspoon of cinnamon");
+    } finally {
+      (window as any).SpeechRecognition = previous;
+    }
+  });
+
   it("offers only gallery and camera for human Product Scan while preserving image inputs", () => {
     render(<InspirationCaptureModal open onOpenChange={jest.fn()} destination="smart-scan" />);
+    expect(screen.queryByTestId("recipe-maker-from-scratch")).not.toBeInTheDocument();
     for (const name of ["choosePhoto", "cameraPill"]) {
       expect(screen.getByRole("button", { name: `inspiration.${name}` })).toBeInTheDocument();
     }

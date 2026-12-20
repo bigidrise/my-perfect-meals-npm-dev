@@ -99,7 +99,7 @@ import {
 import { storage } from '../storage';
 import OpenAI from 'openai';
 import { getLanguageInstruction, resolveRequestLanguagePreference } from '../utils/languageInstruction';
-import { resolveAICarbsStrict } from './guardrails/macroTruthContract';
+import { resolveAICarbsStrict, safeMacroValue } from './guardrails/macroTruthContract';
 import { macroAudit, macroAuditPrompt, macroAuditCache } from '../utils/macroAuditLogger';
 import { derivePreferenceProfile, buildBehavioralMemoryPromptSection } from './behavioralMemoryService';
 import { buildOncologySupportPrompt, isOncologySupportEnabled, type OncologySupportContext } from './guardrails/prompt/oncologySupportPromptBuilder';
@@ -2037,6 +2037,38 @@ DISH NAMING COMMITMENT RULE: When the generated meal clearly corresponds to a kn
 ALL 3 options must be authentically ${cuisine} preparations, with culturally correct formats, ingredients, AND flavor systems.\n`;
 }
 
+const VARIETY_EMPTY_FAILURE_KIND_SYMBOL = Symbol("varietyEmptyFailureKind");
+
+const TECHNICAL_FORMAT_REJECTION_KEYS = new Set([
+  "generated_measurements_invalid",
+  "individual_serving_quantities_implausible",
+  "ingredient_specification_incomplete",
+  "recipe_preparation_inconsistent",
+  "multi_hub_nutrition_missing",
+  "multi_hub_nutrition_inconsistent",
+]);
+
+function isPureTechnicalFormatRejection(rejections: Record<string, number>): boolean {
+  const keys = Object.keys(rejections);
+  if (keys.length === 0) return false;
+  return keys.every(
+    (key) => TECHNICAL_FORMAT_REJECTION_KEYS.has(key) || key.startsWith("spec:"),
+  );
+}
+
+/**
+ * Inspects an empty array returned by generateCravingMealOptions() to distinguish
+ * pure AI output-formatting/specification failures from genuine dietary or clinical
+ * constraint conflicts without changing the return type for any caller.
+ */
+export function getVarietyEmptyFailureKind(
+  options: readonly unknown[] | null | undefined,
+): "generation_format_error" | null {
+  if (!options || !Array.isArray(options) || options.length > 0) return null;
+  const kind = (options as any)[VARIETY_EMPTY_FAILURE_KIND_SYMBOL];
+  return kind === "generation_format_error" ? "generation_format_error" : null;
+}
+
 /** Creator-specific contract; do not change other generators' measurement rules. */
 function buildVarietyMeasurementPrompt(system: MeasurementSystem): string {
   const shared = getMeasurementPromptBlock(system)
@@ -2052,11 +2084,13 @@ CREATOR INGREDIENT CONTRACT — applies to EVERY option and every retry:
 - Supply a positive numeric quantity and a supported unit for EVERY ingredient, including salt, spices and toppings. Never use "to taste", pinch, dash, handful, serving, piece, or unit.
 - "each" is ONLY for fresh eggs with their size explicitly included in the ingredient NAME, including egg whites/yolks. Do not omit the size or hide it only in preparation notes. Alternatively use a supported mass or volume for eggs.
 - Tortillas, bread slices, fruit and other non-egg foods need measured mass or volume in the selected measurement system, NOT "each", count, or pieces. Preserve their real identity; do not rename an ingredient to evade validation.
+- Explicitly state the preparation form of staple ingredients in the ingredient name or notes matching how the recipe measures them: dry vs. cooked for pasta, spaghetti, noodles, rice, grains, oats, beans, and lentils; raw vs. cooked weight basis for meat, poultry, and fish (for example, "raw boneless skinless chicken breast" when weighed before cooking, or "cooked shredded chicken breast" when using pre-cooked meat — never blindly label pre-cooked meat as raw); and lean/fat percentage or fat level for ground meat and dairy (for example, "dry spaghetti", "93% lean raw ground beef", "full-fat cream cheese").
+- Include complete, explicit finite non-negative numeric nutrition values for EVERY option ("calories", "protein", "carbs", "starchyCarbs", "fibrousCarbs", "fat") faithfully computed for that single serving, with "carbs" equal to "starchyCarbs" + "fibrousCarbs". Never omit, null, or leave non-numeric placeholders.
 - Measurement-only examples, not mandatory ingredients: ${system === "metric"
     ? '{"name":"low-carb tortilla","quantity":"28","unit":"g"}'
     : '{"name":"low-carb tortilla","quantity":"1","unit":"oz"}'}; {"name":"large eggs","quantity":"1","unit":"each"}. Never output {"name":"tortilla","quantity":"1","unit":"each"} or {"name":"eggs","quantity":"1","unit":"each"}.
 - Use quantity OR amount consistently. If both appear, they must describe the same numeric quantity.
-- Keep ingredient ratios, cooking instructions, and nutrition consistent for that one serving. Preserve the requested dish and every allergy, dietary and clinical protection. Do not invent a conversion for an unknown source quantity.
+- Keep ingredient ratios, cooking instructions, and nutrition consistent for that one serving. Preserve the requested dish, any signature cooking techniques, and every allergy, dietary and clinical protection. Do not invent a conversion for an unknown source quantity.
 - Protein/supplement powders retain their scoop exception above.`;
 }
 
@@ -2167,13 +2201,17 @@ The instructions field MUST be an array of ordered strings; each element is one 
     {
       "name": "Specific variation name",
       "description": "Appetizing 1-2 sentence description matching the dish and diet",
-      "ingredients": [{"name": "ingredient with required form/ratio/fat specs", "quantity": "4", "unit": "oz", "notes": "optional spec notes"}],
+      "ingredients": [
+        {"name": "raw boneless skinless chicken breast", "quantity": "5", "unit": "oz", "notes": ""},
+        {"name": "dry penne pasta", "quantity": "2", "unit": "oz", "notes": ""}
+      ],
       "instructions": ["Prepare the ingredients.", "Cook and finish the dish."],
       "calories": 400,
-      "protein": 10,
+      "protein": 35,
+      "carbs": 35,
       "starchyCarbs": 30,
       "fibrousCarbs": 5,
-      "fat": 15,
+      "fat": 12,
       "cookingTime": "20 minutes",
       "evidence": {
         "cuisine": "The cuisine this finished recipe actually expresses, or null",
@@ -2261,10 +2299,14 @@ The instructions field MUST be an array of ordered strings; each element is one 
     {
       "name": "Specific recipe name",
       "description": "1-2 sentence appetizing description",
-      "ingredients": [{"name": "ingredient with required form/ratio/fat specs", "quantity": "2", "unit": "cup", "notes": "optional spec notes"}],
+      "ingredients": [
+        {"name": "dry rolled oats", "quantity": "0.5", "unit": "cup", "notes": ""},
+        {"name": "raw boneless skinless chicken breast", "quantity": "4", "unit": "oz", "notes": ""}
+      ],
       "instructions": ["Prepare the ingredients.", "Cook and finish the dish."],
       "calories": 350,
       "protein": 8,
+      "carbs": 43,
       "starchyCarbs": 40,
       "fibrousCarbs": 3,
       "fat": 12,
@@ -2692,6 +2734,7 @@ export async function generateCravingMealOptions(
   /** One attempt at calling AI and parsing result */
   let refillModelCalls = 0;
   let preparationIssues: string[] = [];
+  let lastAttemptRejections: Record<string, number> = {};
   const attempt = async (stricterMode: boolean, violationHint?: string, accepted: any[] = []): Promise<any[]> => {
     if (refillSignal?.aborted) throw new Error("Create a Dish refill time budget exceeded");
     if (refillSignal && ++refillModelCalls > 1) {
@@ -2706,8 +2749,9 @@ export async function generateCravingMealOptions(
         : `\n\nSECOND ATTEMPT — STRICT MODE: The previous response drifted from the dish family. You MUST generate 3 options that are clearly recognizable variations of "${dishFamily}". No exceptions.`
       : "";
     const hintAddendum = violationHint ? `\n\n${violationHint}` : "";
-    const preparationCorrection = preparationIssues.length
-      ? `\n\nCorrect the previous ingredient-form/preparation issues without changing the requested dish or its protections:\n${preparationIssues.slice(0, 6).join("\n")}`
+    const dedupedPreparationIssues = Array.from(new Set(preparationIssues)).slice(0, 8);
+    const preparationCorrection = dedupedPreparationIssues.length
+      ? `\n\nCorrect the previous ingredient-form/preparation/nutrition issues without changing the requested dish, its signature cooking techniques, or its protections:\n${dedupedPreparationIssues.join("\n")}`
       : "";
     // Dish Adaptation Layer: identity anchor + explicit guardrail adaptations
     // prepended so every attempt adapts the dish rather than replacing it.
@@ -2717,9 +2761,11 @@ export async function generateCravingMealOptions(
       : '';
     const selectionBlock = cravingSelection ? buildCravingSelectionPrompt(cravingSelection) + '\n\n' : '';
     const measurementUnitsBlock =
-      "\n\nMEASUREMENT UNITS: Every ingredient MUST have a positive numeric quantity and an explicit measured unit " +
+      "\n\nMEASUREMENT, PREPARATION-STATE & NUTRITION REQUIREMENTS: Every ingredient MUST have a positive numeric quantity and an explicit measured unit " +
       "(oz, lb, g, kg, cup, tbsp, tsp, ml, l, fl oz; cloves for garlic or whole cloves; whole or sized counts for recognized fresh produce; pods for cardamom; sticks for cinnamon; leaves for bay leaves; sprigs for fresh herbs; " +
-      'named-size "each" for eggs only). NEVER use "to taste", "pinch", "dash", "slice", "medium", or vague counts.';
+      'named-size "each" for eggs only). NEVER use "to taste", "pinch", "dash", "slice", "medium", or vague counts. ' +
+      'Explicitly state dry vs. cooked for pasta, spaghetti, noodles, rice, grains, oats, beans, and lentils; raw vs. cooked weight basis for meat, poultry, and fish matching how the recipe measures them; and lean/fat level for ground meats and dairy. ' +
+      'Every option MUST include finite non-negative numeric calories, protein, carbs, starchyCarbs, fibrousCarbs, and fat for one individual serving with carbs = starchyCarbs + fibrousCarbs (never omit or null).';
     const singleOptionBlock = singleOption
       ? "\n\n[SINGLE RECIPE MODE — OVERRIDE COUNT]\nReturn EXACTLY 1 complete recipe object inside the \"options\" array (options.length === 1), NOT 3 options. Put all detail into that single selected dish."
       : "";
@@ -2847,15 +2893,46 @@ export async function generateCravingMealOptions(
             g?.fatCeiling !== undefined,
           );
         });
-        const calories = Number(candidate?.calories ?? candidate?.nutrition?.calories);
-        const protein = Number(candidate?.protein ?? candidate?.nutrition?.protein);
-        const carbs = Number(candidate?.carbs ?? candidate?.nutrition?.carbs);
-        const fat = Number(candidate?.fat ?? candidate?.nutrition?.fat);
+        const calories = safeMacroValue(candidate?.calories) ?? safeMacroValue(candidate?.nutrition?.calories);
+        const protein = safeMacroValue(candidate?.protein) ?? safeMacroValue(candidate?.nutrition?.protein);
+        const fat = safeMacroValue(candidate?.fat) ?? safeMacroValue(candidate?.nutrition?.fat);
+        const directCarbs = safeMacroValue(candidate?.carbs) ?? safeMacroValue(candidate?.nutrition?.carbs);
+        const starchyCarbs = safeMacroValue(candidate?.starchyCarbs) ?? safeMacroValue(candidate?.nutrition?.starchyCarbs);
+        const fibrousCarbs = safeMacroValue(candidate?.fibrousCarbs) ?? safeMacroValue(candidate?.nutrition?.fibrousCarbs);
+        if (
+          directCarbs !== null &&
+          starchyCarbs !== null &&
+          fibrousCarbs !== null &&
+          Math.abs(directCarbs - (starchyCarbs + fibrousCarbs)) > 1
+        ) {
+          rejections.multi_hub_nutrition_inconsistent =
+            (rejections.multi_hub_nutrition_inconsistent ?? 0) + 1;
+          preparationIssues.push(
+            `Option "${String(candidate?.name ?? "recipe").slice(0, 80)}" had inconsistent carbohydrates (carbs=${directCarbs} vs starchyCarbs=${starchyCarbs} + fibrousCarbs=${fibrousCarbs}). ` +
+            "Ensure carbs equals starchyCarbs + fibrousCarbs as finite non-negative numbers matching the single-serving ingredients."
+          );
+          return false;
+        }
+        const carbs = resolveAICarbsStrict({
+          carbs: directCarbs,
+          starchyCarbs,
+          fibrousCarbs,
+        });
         if (
           requiresNumeric &&
-          (!Number.isFinite(calories) || !Number.isFinite(protein) || !Number.isFinite(carbs) || !Number.isFinite(fat))
+          (calories === null || protein === null || carbs === null || fat === null)
         ) {
           rejections.multi_hub_nutrition_missing = (rejections.multi_hub_nutrition_missing ?? 0) + 1;
+          const missingFields = [
+            calories === null ? "calories" : null,
+            protein === null ? "protein" : null,
+            carbs === null ? "carbs (or both starchyCarbs and fibrousCarbs)" : null,
+            fat === null ? "fat" : null,
+          ].filter(Boolean).join(", ");
+          preparationIssues.push(
+            `Option "${String(candidate?.name ?? "recipe").slice(0, 80)}" omitted required numeric nutrition field(s): ${missingFields}. ` +
+            "Provide explicit finite non-negative numeric values for calories, protein, carbs, starchyCarbs, fibrousCarbs, and fat matching the single-serving ingredients; do not omit or null them."
+          );
           return false;
         }
         const hubCheck = validateMealForActiveHubs(
@@ -2869,10 +2946,10 @@ export async function generateCravingMealOptions(
                 )
               : [],
             instructions: Array.isArray(candidate?.instructions) ? candidate.instructions : [],
-            calories,
-            protein,
-            carbs,
-            fat,
+            calories: calories ?? 0,
+            protein: protein ?? 0,
+            carbs: carbs ?? 0,
+            fat: fat ?? 0,
             servings: 1,
           } as unknown as UnifiedMeal,
           varietyMultiHub.couplings,
@@ -2888,6 +2965,7 @@ export async function generateCravingMealOptions(
 
       return true;
     });
+    lastAttemptRejections = { ...rejections };
     if (Object.keys(rejections).length) {
       // Aggregate reason codes only: never log photo text, ingredients, or profile data.
       console.warn("[VARIETY ENGINE] Candidate preflight", {
@@ -3052,7 +3130,11 @@ export async function generateCravingMealOptions(
             calories: (opt as any).calories ?? (opt as any).nutrition?.calories,
             protein:  (opt as any).protein  ?? (opt as any).nutrition?.protein,
             fat:      (opt as any).fat      ?? (opt as any).nutrition?.fat,
-            carbs:    (opt as any).carbs    ?? (opt as any).nutrition?.carbs,
+            carbs:    resolveAICarbsStrict({
+              carbs: (opt as any).carbs ?? (opt as any).nutrition?.carbs,
+              starchyCarbs: (opt as any).starchyCarbs ?? (opt as any).nutrition?.starchyCarbs,
+              fibrousCarbs: (opt as any).fibrousCarbs ?? (opt as any).nutrition?.fibrousCarbs,
+            }) ?? undefined,
             addedSugar: (opt as any).addedSugar ?? (opt as any).nutrition?.addedSugar,
           };
           const vr = validateMealForDiet(
@@ -3125,7 +3207,11 @@ export async function generateCravingMealOptions(
                 calories: (opt as any).calories ?? (opt as any).nutrition?.calories,
                 protein:  (opt as any).protein  ?? (opt as any).nutrition?.protein,
                 fat:      (opt as any).fat      ?? (opt as any).nutrition?.fat,
-                carbs:    (opt as any).carbs    ?? (opt as any).nutrition?.carbs,
+                carbs:    resolveAICarbsStrict({
+                  carbs: (opt as any).carbs ?? (opt as any).nutrition?.carbs,
+                  starchyCarbs: (opt as any).starchyCarbs ?? (opt as any).nutrition?.starchyCarbs,
+                  fibrousCarbs: (opt as any).fibrousCarbs ?? (opt as any).nutrition?.fibrousCarbs,
+                }) ?? undefined,
                 addedSugar: (opt as any).addedSugar ?? (opt as any).nutrition?.addedSugar,
               };
               const vr = validateForRetry(
@@ -3170,7 +3256,7 @@ export async function generateCravingMealOptions(
   }
 
   console.log(`✅ [VARIETY ENGINE] ${finalOptions.length} options: ${finalOptions.map((o: any) => o?.name).join(" | ")}`);
-  return finalOptions.filter(isPreparedRecipe).map((opt, idx) => {
+  const verifiedOptions = finalOptions.filter(isPreparedRecipe).map((opt, idx) => {
     const meal = mapToUnifiedMeal(opt, idx, cravingInput, validMealType);
     if (cuisineOverride) meal.name = culturalNameTransform(meal.name, cuisineOverride);
     return meal;
@@ -3180,6 +3266,13 @@ export async function generateCravingMealOptions(
       language: varietySpecificationLanguage,
     }).length === 0
   );
+  if (verifiedOptions.length === 0 && isPureTechnicalFormatRejection(lastAttemptRejections)) {
+    Object.defineProperty(verifiedOptions, VARIETY_EMPTY_FAILURE_KIND_SYMBOL, {
+      value: "generation_format_error",
+      enumerable: false,
+    });
+  }
+  return verifiedOptions;
 }
 
 /** Recheck the actual final/scaled recipes, including fallback and refill output.

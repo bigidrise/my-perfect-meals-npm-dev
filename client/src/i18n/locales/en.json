@@ -419,13 +419,15 @@
     "footerNote": "Some navigation and feature content may still appear in English while Spanish coverage is being verified."
   },
   "routeTitles": {
+    "foundingBusinessProgram": "Founding Business Partner Program",
+    "organizationSetup": "Organization Setup",
     "dashboard": "Dashboard",
     "macroCalculator": "Macro Calculator",
     "mealBuilders": "Meal Builders",
     "shoppingList": "Shopping List",
     "smartGroceryList": "Smart Grocery List",
     "fridgeRescue": "Fridge Rescue",
-    "savedMeals": "Saved Meals",
+    "savedMeals": "Favorites",
     "careTeam": "Care Team",
     "myClients": "My Clients",
     "lifestyle": "Lifestyle Hub",
@@ -486,6 +488,7 @@
     "diabetesHub": "Diabetes Hub",
     "metabolicHubBack": "Metabolic Hub",
     "businessCenter": "Business Center",
+    "businessPilot": "Business Pilot",
     "promotions": "Promotions",
     "partnerPrograms": "Partner Programs",
     "academy": "Academy",
@@ -753,11 +756,14 @@
     "generationFailed": "Generation Failed"
   },
   "savedMeals": {
+    "removedDescription": "“{{title}}” removed from favorites.",
+    "loadingMore": "Loading…",
+    "loadMore": "Load more ({{count}} remaining)",
     "recipeCount_one": "{{count}} recipe",
     "recipeCount_other": "{{count}} recipes",
     "preparationGuide": "Preparation guide",
     "translating": "Translating…",
-    "pageTitle": "Saved Meals",
+    "pageTitle": "Favorites",
     "noMeals": "No saved meals yet",
     "noMealsHint": "Tap the heart icon on any meal to save it here.",
     "otherMeals": "Other Saved Meals",
@@ -3006,6 +3012,26 @@
     "shoppingListNext": "Next: Check out the Shopping List to learn how to use it effectively!"
   },
   "glp1Hub": {
+    "statusBoth": "Performance + GLP-1 Support",
+    "statusGlp1": "GLP-1 Support Active",
+    "statusPerformance": "Performance Active",
+    "activation_selectedMealBuilder": "Selected meal builder",
+    "activation_medicalConditions": "Medical conditions",
+    "activation_specialtyConditions": "Specialty conditions",
+    "activation_personalNutritionSupport": "Personal nutrition support",
+    "activation_memberReportedMedication": "Member-reported medication",
+    "activation_verifiedProvider": "Verified provider",
+    "activation_verifiedMedication": "Verified medication",
+    "activationDetails": "Activation: {{sources}}",
+    "saveErrorTitle": "Could not save GLP-1 settings",
+    "saveErrorDescription": "Your settings were not confirmed by the server. Please try again.",
+    "exampleValue": "e.g., {{value}}",
+    "presetIntroName": "Intro / Up-Titration",
+    "presetIntroDescription": "Smallest meals, lowest fat — early dose stage.",
+    "presetMaintenanceName": "Maintenance",
+    "presetMaintenanceDescription": "Stable dose, balanced macros, steady hydration.",
+    "presetStrengthName": "Refeed / Strength Focus",
+    "presetStrengthDescription": "Higher protein for lean-mass preservation.",
     "pageTitle": "Metabolic Medication Hub",
     "tourTitle": "How to Use Metabolic Medication Hub",
     "tour1Title": "Choose Your Preset",
@@ -3055,6 +3081,72 @@
     "ctaDesc": "Small portions • Calorie-dense • Mixed cuisines."
   },
   "diabeticHub": {
+    "glucoseBannerLow": "Your blood sugar is low ({{bgl}} mg/dL). This meal will include adequate carbs to help stabilize your levels.",
+    "glucoseBannerLowNormal": "Your blood sugar is in the lower-normal range ({{bgl}} mg/dL). This meal will include balanced carbs to maintain stable levels.",
+    "glucoseBannerInRange": "Your blood sugar is in optimal range ({{bgl}} mg/dL). This meal is designed to maintain your good control.",
+    "glucoseBannerElevated": "Your blood sugar is elevated ({{bgl}} mg/dL). This meal will be lower in carbs to help bring levels down.",
+    "glucoseBannerHigh": "Your blood sugar is high ({{bgl}} mg/dL). This meal will be very low in carbs with emphasis on protein and fiber.",
+    "glucoseBannerStale": "Your last glucose reading is over 4 hours old. Consider logging a fresh reading for better meal guidance.",
+    "glucoseBannerNone": "No recent glucose reading. Log your blood sugar in the Diabetic Hub for personalized meal guidance.",
+    "glucoseTitleLow": "Low Blood Sugar Detected",
+    "glucoseTitleHigh": "Elevated Blood Sugar",
+    "glucoseTitleInRange": "Blood Sugar In Range",
+    "glucoseTitleStale": "Glucose Reading Stale",
+    "glucoseTitleDefault": "Glucose Guard",
+    "glucoseDismiss": "Dismiss glucose notice",
+    "historyHypoglycemia": "Hypoglycemia Support Protocol",
+    "historyBalance": "Glucose Balance Protocol",
+    "historyElevated": "Elevated Glucose Support",
+    "historyHigh": "High BGL Management Protocol",
+    "historyUnavailable": "Diabetic Protocol — Current Glucose Unavailable",
+    "historyBelow70": "Below 70 mg/dL",
+    "historyAbove120": "Above 120 mg/dL",
+    "historyAbove140": "Above 140 mg/dL",
+    "historyAbove200": "Above 200 mg/dL",
+    "historyNoReading": "No current reading used",
+    "historyNoCurrentGlucose": "No current glucose reading was used",
+    "historyNoGlucoseAvailable": "No glucose reading was available",
+    "companionTitle": "Metabolic Med Companion",
+    "companionActive": "Active alongside your diabetic protocol",
+    "companionFullHub": "Full Hub",
+    "companionClose": "Close",
+    "companionGuardrails": "Metabolic Medication Guardrails",
+    "companionSlowDigest": "Slow-digest only",
+    "companionNoCarbonation": "No carbonation",
+    "companionLimitAlcohol": "Limit alcohol",
+    "companionEditGuardrails": "Edit Guardrails in Metabolic Medication Hub",
+    "companionShotTracker": "Shot Tracker",
+    "companionLoading": "Loading your profile...",
+    "companionHide": "Hide",
+    "companionViewLimits": "View active limits",
+    "companionStackNotice": "Your meals are being generated with both protocols active — diabetic carb limits and metabolic medication portion / protein guardrails apply simultaneously. The stricter limit wins on each constraint.",
+    "companionMaxMealVolume": "Max Meal Volume",
+    "companionProteinMin": "Protein Min",
+    "companionFatMax": "Fat Max",
+    "companionFiberMin": "Fiber Min",
+    "companionHydrationGoal": "Hydration Goal",
+    "companionMealsPerDay": "Meals / Day",
+    "companionGramsPerMeal": "{{value}}g / meal",
+    "companionGramsPerDay": "{{value}}g / day",
+    "glycemicExplanation": "Your body needs different types of carbs depending on your blood sugar level. My Perfect Meals uses your glucose reading and your selected foods to adjust how meals are built for you.",
+    "glycemicLowExplanation": "When your glucose is low, the system allows faster-acting carbs — like fruit and simple carbs — to help bring your levels back up quickly.",
+    "glycemicMidExplanation": "When your glucose is in range, meals stay balanced with steady, low-glycemic carbs to keep you there.",
+    "glycemicHighExplanation": "When your glucose is elevated, meals shift toward lower-impact carbs, more protein, and lighter options.",
+    "glycemicLowSubtitle": "When your blood sugar is low — what helps you recover",
+    "glycemicMidSubtitle": "When your blood sugar is stable — balanced carbs for steady energy",
+    "glycemicHighSubtitle": "When your blood sugar is elevated — low-glycemic options to bring it down",
+    "a1cExample": "e.g. 6.5",
+    "mealMemoryInfo": "Meals generated by the Diabetic Builder remember the glucose context that was used to create them. Save meals you enjoy and My Perfect Meals will help you quickly find options that match similar glucose situations in the future.",
+    "lowGiMealsSubtitle": "Low-GI meals based on your guardrails",
+    "lowGiBuilderSubtitle": "Low-GI meals built for your glucose guardrails",
+    "presetStandardName": "🩺 Standard Diabetic",
+    "presetStandardDescription": "ADA-recommended targets for Type 2 diabetes management",
+    "presetStrictName": "🎯 Strict Control",
+    "presetStrictDescription": "Tighter targets for intensive management or pre-diabetes reversal",
+    "presetCardiacName": "❤️ Cardiac-Diabetic",
+    "presetCardiacDescription": "Combined heart health + diabetes management (lower sodium, higher fiber)",
+    "presetLiberalName": "🌟 Liberal/Elderly",
+    "presetLiberalDescription": "More flexible targets for older adults or hypo-prone patients",
     "pageTitle": "Diabetic Hub",
     "tourTitle": "How to Use Diabetic Hub",
     "tour1Title": "Set Your Guardrails",
@@ -3378,6 +3470,8 @@
     }
   },
   "performanceSetup": {
+    "headerTitle": "Performance Profile",
+    "headerSubtitle": "Sport-specific nutrition setup",
     "toast": {
       "compSaved": "Competition prep protocol saved.",
       "athleticSaved": "Athletic performance protocol saved.",
@@ -3393,7 +3487,7 @@
     "optional": "(optional)",
     "track": {
       "title": "What describes your goal?",
-      "subtitle": "Each track uses a completely different protocol engine.",
+      "subtitle": "Choose Athletic Performance or Competition Prep, then answer a few questions about your goals and training schedule. My Perfect Meals uses your answers to personalize and adjust your daily macro targets.",
       "athleticTitle": "Athletic Performance",
       "athleticDesc": "MMA, boxing, wrestling, football, CrossFit, endurance, tactical. Goal is performance — fueling, recovery, adaptation.",
       "compTitle": "Competition Prep",
@@ -4646,6 +4740,7 @@
     "prepEasy": "Easy Prep",
     "cuisineStyleHeading": "Cuisine Style",
     "generateMyVersion": "Generate My Version",
+    "generationFormatError": "We had trouble formatting the recipe measurements and nutrition details. Please try generating again — your recipe and settings are still here.",
     "analyzingIngredients": "Analyzing ingredients…",
     "buildingVersion": "Building your version…",
     "checkingCompanionProfile": "Checking against {{name}}'s profile",
@@ -5336,6 +5431,38 @@
     "activeCta": "Open Affiliate Dashboard",
     "independentNote": "Independent affiliates do not need ProCare or an Organization subscription."
   },
+  "affiliateOverview": {
+    "foundingFullTerm": "48-month estimate",
+    "title": "Affiliate & Creator Program",
+    "tagline": "Share what you love. Earn recurring income.",
+    "intro": "Introduce your audience to My Perfect Meals and earn commissions when people subscribe through your referral link.",
+    "commission": "Commission on qualifying payments",
+    "months": "Months per referred customer",
+    "calculator": "Explore your earning potential",
+    "customerPlan": "Customer subscription",
+    "monthlyPrice": "{{price}}/month",
+    "customers": "Active referred customers",
+    "monthly": "Monthly commission",
+    "annual": "12-month estimate",
+    "fullTerm": "24-month estimate",
+    "estimateNote": "Illustrative estimates in USD, assuming all customers remain active at the selected price and their payments qualify throughout the period. Earnings are not guaranteed. There is no referral cap.",
+    "getStarted": "How to get started",
+    "stepSubscription": "Maintain an eligible paid Pro or Clinical subscription.",
+    "stepAcademy": "Complete Platform Mastery and Marketing & Coaching in the My Perfect Meals Academy.",
+    "stepActivation": "Activate your affiliate account and begin sharing your referral link.",
+    "guidelines": "Program terms & marketing guidelines",
+    "commissionTerms": "Earn 30% on qualifying subscription payments during the first 24 months of each referred customer's subscription. Refunded or cancelled payments do not qualify. Commissions end after that customer's 24-month period.",
+    "marketingTerms": "Follow My Perfect Meals marketing guidelines. Do not make claims about weight loss, disease treatment, disease prevention, guaranteed results or unsupported outcomes.",
+    "violationTerms": "Violations may result in suspension or termination. The first violation results in a written warning and correction period; a second violation results in termination.",
+    "beforeContinue": "Before you continue",
+    "ackCommission": "I understand commissions are paid for the first 24 months of a qualifying customer subscription.",
+    "ackMarketing": "I understand affiliate marketing guidelines must be followed.",
+    "ackViolations": "I understand violations may result in suspension or termination of affiliate privileges.",
+    "startAcademy": "Start Academy Certification",
+    "activationTitle": "Affiliate Program Activation",
+    "upgradeDescription": "Upgrade to Pro or Clinical to enroll and activate your affiliate account after completing certification.",
+    "activationFailed": "Your affiliate account could not be activated. Please verify your subscription and certification status or contact support."
+  },
   "affiliateProgress": {
     "heading": "Your Affiliate & Creator Progress",
     "steps": {
@@ -5412,21 +5539,38 @@
     "REWARDFUL_SSO_UNAVAILABLE": "Could not open your verified partner portal right now. Please try again shortly.",
     "AFFILIATE_ACTIVATED_SUCCESS": "Your affiliate account is active and ready to share."
   },
+  "foundingBusinessOverview": {
+    "title": "Founding Business Partner Program",
+    "intro": "For established creators, clinics, coaches, gyms and businesses that want to integrate My Perfect Meals into their existing ecosystem.",
+    "commissionTitle": "Founding Partner Commission",
+    "youEarn": "You earn",
+    "commissionNote": "Available to approved founding business partners on qualifying payments from referred customers. Existing individually negotiated agreements retain their own terms.",
+    "included": "What's included",
+    "benefit1": "Personalized referral links and approved promotional codes.",
+    "benefit2": "Organization tools for managing your clients and team.",
+    "benefit3": "MPM Academy training and certification.",
+    "benefit4": "Rewardful commission tracking and payout management.",
+    "stepsTitle": "How to get started",
+    "step1": "Submit your founding partnership application for review.",
+    "step2": "Establish your organization and qualifying commercial access.",
+    "step3": "Complete the required Academy certification.",
+    "step4": "Activate your approved referral account.",
+    "subscription": "Organization subscription",
+    "subscriptionNote": "The Organization subscription is $44.99 per month. Purchasing a subscription does not automatically grant founding partner status or enhanced commission terms.",
+    "startBusiness": "Start Your Business"
+  },
   "foundingPartnerProgram": {
     "title": "Become a Founding Partner",
     "subtitle": "Build your business with My Perfect Meals.",
     "intro": "Help people make better nutrition decisions while growing your business and earning recurring referral income.",
-    "choose": "Choose Your Partnership",
+    "choose": "Choose Your Program",
     "standardTitle": "Standard Affiliate & Creator",
     "standardPrice": "From $29.99/month",
-    "standardDescription": "Requires a qualifying paid Pro or Clinical subscription and Academy certification.",
+    "standardDescription": "For emerging creators and individuals growing their audience. Requires a qualifying paid Pro or Clinical subscription and Academy certification before activation.",
     "standardCommission": "30% recurring commission for 24 months",
-    "affiliateTitle": "Founding Affiliate Partner",
-    "affiliateDescription": "An enhanced partnership opportunity for selected creators and individual professionals. Enrollment details are subject to founder review.",
-    "affiliateStatus": "Request Consideration",
     "businessTitle": "Founding Business Partner",
     "businessPrice": "$44.99/month",
-    "businessDescription": "For businesses, clinics and organizations using the existing Organization subscription.",
+    "businessDescription": "For established creators, clinics, gyms, coaching practices and businesses seeking to integrate My Perfect Meals into their ecosystem.",
     "businessCommission": "50% recurring commission for 48 months",
     "approval": "Requires founder approval, qualifying commercial access and Academy certification.",
     "whiteLabelTitle": "White Label & Strategic Partnerships",
@@ -5437,15 +5581,19 @@
     "benefit2": "My Perfect Meals Academy certification",
     "benefit3": "Partner education and marketing resources",
     "benefit4": "Recurring commissions under your approved agreement",
-    "startTitle": "How to Get Started",
+    "startTitle": "How approved partnerships work",
     "step1": "Submit your partnership application.",
     "step2": "Confirm your partnership eligibility and membership.",
     "step3": "Complete the required Academy certification.",
     "step4": "Activate your approved referral account.",
-    "apply": "Apply for Partnership",
+    "apply": "Apply for Founding Partnership",
     "academy": "Explore MPM Academy",
     "back": "Back to Partnerships",
-    "disclosure": "Commission eligibility, customer discounts and payment terms are governed by your approved partnership agreement. Earnings are not guaranteed."
+    "disclosure": "Commission eligibility, customer discounts and payment terms depend on your applicable program or approved agreement. Earnings are not guaranteed.",
+    "standardCta": "Become an Affiliate",
+    "businessCta": "Explore Founding Business Partner Program",
+    "whiteLabelCta": "Explore White Label Solutions",
+    "applicationNote": "Standard affiliates enroll directly. Founding and strategic partnerships require application and approval. Established creators may also request individually negotiated terms. An Organization subscription does not automatically grant founding-partner terms."
   },
   "businessNavigation": {
     "suite": "Business Suite",
@@ -5974,6 +6122,8 @@
     }
   },
   "businessSetup": {
+    "backToHub": "Organization Hub",
+    "backToPilot": "Business Pilot",
     "title": "Set Up Your Organization",
     "standardDescription": "Create your organization and begin your complimentary 30-day pilot. No payment is required today.",
     "authorizedDescription": "Complete setup for your approved organization pilot.",
@@ -6099,5 +6249,721 @@
       "unknown": "Workspace access is restricted and requires review. Contact support before continuing."
     },
     "selectionFailed": "Could not open this Organization Location. Review your workspace access before trying again."
+  },
+  "trainingScheduleUi": {
+    "macroRequired": "Your performance targets and coaching are personalized from your Macro Calculator results. Complete it first to unlock your daily targets, weekly schedule, and AI coaching.",
+    "scheduleSetup": "Set up your weekly training schedule to automatically adjust your daily macro targets.",
+    "chooseTrack": "Two separate protocol engines. Choose the one that matches your goal.",
+    "athleticExamples": "MMA, boxing, CrossFit, endurance, tactical, strength sports",
+    "competitionExamples": "Bodybuilding, physique, powerlifting, fight camp — calendar-driven",
+    "policyZero": "No starchy carbs today",
+    "policyRestricted": "Minimize starchy carbs",
+    "policyModerate": "One starchy source per meal",
+    "policyGenerous": "Include full starchy carbs — training demands it",
+    "policyUnlimited": "No starch limit active",
+    "ledgerHigh": "Fully tracked",
+    "ledgerMedium": "Partially tracked — some meals unclassified",
+    "ledgerLow": "Not yet tracked — log meals to update your remaining balance",
+    "tracking": "Tracking: {{status}}",
+    "starchLimit": "You've reached today's starchy carb limit. Remaining meals will favor protein and fibrous vegetables.",
+    "appWide": "This strategy applies everywhere — Create a Dish, Snack Creator, Beverages, Desserts, Restaurant Guide, Fridge Rescue, Getaway Coach, Gatherings, Meal Planner, and more. Every recommendation starts with today's training day.",
+    "confirmedMeals": "Only confirmed meals reduce your daily starch balance. Viewing or generating a meal does not count."
+  },
+  "myPerfectMenuWalkthroughUi": {
+    "performanceDestination": "Choose the day and intended meal slot first so your Performance prescription guides the ideas.",
+    "performanceGuidance": "Your Performance Builder can change fuel and starch guidance by day and meal slot."
+  },
+  "academyLearningHome": {
+    "partnerPrograms": "Partner Programs",
+    "startLearning": "Start Learning",
+    "continueLearning": "Continue Learning",
+    "tagline": "Learn. Practice. Certify.",
+    "intro": "Learn the platform at your own pace. Explore lessons to become more confident using My Perfect Meals, or follow the Certification Path to develop your professional platform skills.",
+    "learn": "Learn",
+    "learningMode": "Open to everyone. Learning mode does not issue a certificate.",
+    "certified": "Certified",
+    "lessonProgress": "{{completed}}/{{total}} lessons",
+    "locked": "Locked",
+    "becomeCertified": "Become Certified",
+    "audience": "For coaches, trainers, healthcare professionals, affiliates and partners.",
+    "optional": "Optional",
+    "certificationGuide": "Begin with Platform Mastery, then complete Marketing & Coaching to earn your core certification. Additional ProCare training is available for applicable client-facing professionals.",
+    "affiliateNote": "Standard affiliates can begin without completing the Academy. Certification requirements vary for other professional and partner programs.",
+    "coreComplete": "Core certification complete — you're all set.",
+    "coreCertified": "My Perfect Meals Certified",
+    "advancedPath": "ProCare is an advanced optional path for professionals who manage clients.",
+    "returnToLessons": "Return to your lessons anytime to refresh your knowledge as the platform evolves.",
+    "startCertification": "Start Certification Path",
+    "continueCertification": "Continue Certification",
+    "openProCare": "Open ProCare",
+    "continueProCare": "Continue to ProCare Certification",
+    "viewCertificate": "View Your Certificate",
+    "claimCertificate": "Claim Your Certificate",
+    "lessons": {
+      "lesson1": {
+        "title": "Your Profile & Nutrition Protocol",
+        "description": "Setting up your dietary identity and health constraints"
+      },
+      "lesson2": {
+        "title": "Meal Builders — Choosing the Right Tool",
+        "description": "Every meal creation tool and when to reach for it"
+      },
+      "lesson3": {
+        "title": "Weekly Planning",
+        "description": "Building consistent habits with the Meal Planner"
+      },
+      "lesson4": {
+        "title": "Shopping & Your Grocery Scope",
+        "description": "Smart Grocery List, Grocery Coach, Product Scan, and Fridge Rescue"
+      },
+      "lesson5": {
+        "title": "Eating Away From Home",
+        "description": "Restaurant Assistant, Find Meals Near Me, and My Perfect Buffet"
+      },
+      "lesson6": {
+        "title": "Biometrics & Tracking",
+        "description": "Logging progress and reading your data"
+      },
+      "lesson7": {
+        "title": "Specialized Health & Performance Systems",
+        "description": "Clinical programs, performance nutrition, and the protocol hierarchy"
+      },
+      "lesson8": {
+        "title": "AI Adaptation & Transparency",
+        "description": "What the AI knows, what it estimates, and your boundaries"
+      },
+      "lesson9": {
+        "title": "Marketing & Brand Standards",
+        "description": "Approved language, prohibited claims, social media rules, and referral tools"
+      }
+    },
+    "certifications": {
+      "phase1": {
+        "title": "Platform Mastery",
+        "description": "9 lessons · Workflow exercises · Quiz"
+      },
+      "phase2": {
+        "title": "Marketing & Coaching",
+        "description": "6 modules · Coaching philosophy · Quiz"
+      },
+      "phase3": {
+        "title": "ProCare Certification",
+        "description": "3 videos · 3 quizzes · Final assessment"
+      }
+    },
+    "nextSteps": {
+      "Start Platform Mastery": "Start Platform Mastery",
+      "Continue Platform Mastery": "Continue Platform Mastery",
+      "Start Marketing & Coaching": "Start Marketing & Coaching",
+      "Continue Marketing & Coaching": "Continue Marketing & Coaching",
+      "Start Marketing & Coaching Certification": "Start Marketing & Coaching Certification",
+      "Continue Marketing & Coaching Certification": "Continue Marketing & Coaching Certification",
+      "Claim Specialist Certificate": "Claim Specialist Certificate",
+      "Start ProCare Certification": "Start ProCare Certification",
+      "View ProCare Credential": "View ProCare Credential",
+      "View Specialist Certificate": "View Specialist Certificate"
+    }
+  },
+  "walkthrough": {
+    "recipeMakerModal": {
+      "recipe-modal-gallery": {
+        "title": "Choose Photo",
+        "description": "Upload a food photo or screenshot. You do not need the original recipe. My Perfect Meals creates an interpretation without claiming to identify hidden ingredients."
+      },
+      "recipe-modal-camera": {
+        "title": "Camera",
+        "description": "Take a picture of a dish you want to prepare. Choose your customization options and generate personalized recipes."
+      },
+      "recipe-modal-scratch": {
+        "title": "From Scratch",
+        "description": "Type, paste or dictate your recipe, ingredients and cooking techniques. Review your input and settings, generate up to three personalized versions, and save the recipes you like to Favorites."
+      }
+    },
+    "hydration": {
+      "hydration-tracker": {
+        "title": "Today's Hydration",
+        "description": "Record what you drink. Choose a beverage and a quick-add amount, or enter your own quantity. Your daily totals use your account's measurement settings."
+      },
+      "hydration-door-everyday": {
+        "title": "Everyday Hydration",
+        "description": "Use this for daily hydration support. Get practical suggestions for things like forgetting to drink or disliking plain water. Select Create a Hydration Beverage to open Beverage Creator with your hydration request."
+      },
+      "hydration-door-athletic": {
+        "title": "Athletic Hydration",
+        "description": "Use this before, during or after exercise. Tell us about your activity and environment, then create a beverage suited to that context. The app does not invent fluid or electrolyte prescriptions."
+      },
+      "hydration-door-sick_day": {
+        "title": "Sick-Day Hydration",
+        "description": "Use this when illness or symptoms make drinking difficult. Select what you are experiencing to see practical support and any urgent safety guidance."
+      },
+      "hydration-door-liquid_nutrition": {
+        "title": "Liquid Nutrition Support",
+        "description": "Use this when your care team has given you temporary liquid nutrition instructions, such as before or after a procedure. Enter the instructions you received so the app can organize them without inventing missing details."
+      },
+      "hydration-preferences": {
+        "title": "Hydration Preferences",
+        "description": "Tell us what makes hydration difficult and which flavors, temperatures or carbonation options you prefer. Save your optional preferences with your consent, or opt out whenever you wish."
+      },
+      "hydration-history": {
+        "title": "Hydration History",
+        "description": "Review what you've logged today or over the previous 7 or 30 days. See your fluid and water totals in your preferred measurement units."
+      },
+      "hydration-learning": {
+        "title": "Learn About Hydration",
+        "description": "Explore hydration education, reviewed sources and detailed instructions for each hydration option whenever you need additional help."
+      }
+    },
+    "foundingPartner": {
+      "founding-standard": {
+        "title": "Standard Affiliate & Creator",
+        "description": "Ideal for emerging influencers, content creators and individuals growing an audience. Monetize your network by recommending My Perfect Meals. Earn 30% recurring commission for 24 months on qualifying subscriptions. No founding partnership application is required."
+      },
+      "founding-business": {
+        "title": "Founding Business Partner",
+        "description": "Designed for established creators and businesses with existing audiences, clients or distribution networks. Explore the Organization subscription and the approved 50% recurring commission for 48 months. Individually negotiated opportunities remain subject to founder review."
+      },
+      "founding-white-label": {
+        "title": "White Label & Strategic Partnerships",
+        "description": "Designed for organizations seeking customized branding, technology integrations or deeper commercial collaborations. Explore White Label Solutions to learn about custom agreements and submit an inquiry."
+      },
+      "founding-benefits": {
+        "title": "Build Your Business",
+        "description": "Develop your platform knowledge through MPM Academy, use applicable partner resources and grow through approved referral opportunities. Your benefits depend on your program and agreement."
+      }
+    },
+    "businessCenter": {
+      "business-navigation": {
+        "title": "Navigate your Business Suite",
+        "description": "Use Partner Programs to explore opportunities, Organizations to manage workspaces, Organization Dashboard to manage your business, Success Center for guidance, and Academy for training. Promotions are available where shown."
+      },
+      "business-personal-space": {
+        "title": "Return to Personal Space",
+        "description": "Use Personal Space anytime to leave the Business Suite and return to your personal meal planning dashboard."
+      },
+      "business-affiliate": {
+        "title": "Affiliate & Creator Program",
+        "description": "Learn how to earn commissions through qualifying referrals. Review eligibility, explore estimated earnings and begin your Academy certification."
+      },
+      "business-professional": {
+        "title": "Start your business",
+        "description": "Explore organization options and the business pilot, or return to your existing Organization Dashboard."
+      },
+      "business-founding": {
+        "title": "Founding Business Partners",
+        "description": "Explore strategic partnership opportunities available through application and consultation."
+      },
+      "business-additional": {
+        "title": "Additional partnership opportunities",
+        "description": "Explore healthcare, clinical and industry partnerships, white-label solutions and information about how partnerships work."
+      },
+      "business-education": {
+        "title": "Education and video resources",
+        "description": "Learn the platform through the Academy or watch demonstrations on the official My Perfect Meals YouTube channel."
+      },
+      "business-consultation": {
+        "title": "Request a consultation",
+        "description": "If you are unsure which partnership fits your business, use this option to request a consultation with our team."
+      }
+    },
+    "organizationDashboard": {
+      "org-workspace": {
+        "title": "Active organization",
+        "description": "See which organization and location you are managing. Use the available workspace controls to change organizations or locations."
+      },
+      "org-invitations": {
+        "title": "Invitations & Access",
+        "description": "Invite eligible clients and team members, track invitations and manage access through your organization."
+      },
+      "org-business-name": {
+        "title": "Organization information",
+        "description": "Review your organization's name and your role. Authorized users can update the organization name."
+      },
+      "org-team": {
+        "title": "Manage your team",
+        "description": "Review team members, roles and access status. Select a member to view available management options."
+      },
+      "org-revenue": {
+        "title": "Partner & Revenue Center",
+        "description": "Manage your organization's referral account, review applicable commission terms and access referral tools and analytics."
+      },
+      "org-payouts": {
+        "title": "Set up payouts",
+        "description": "Expand this section to review payout instructions. Authorized users can open Rewardful to manage how their organization receives commissions."
+      },
+      "org-success": {
+        "title": "Organization Success Center",
+        "description": "Find detailed guides about running your organization, managing team members and understanding policies."
+      },
+      "org-policies": {
+        "title": "Organization policies",
+        "description": "Expand these settings to review client ownership, Academy requirements and professional credential verification. Change settings only when appropriate for your organization."
+      },
+      "org-member-welcome": {
+        "title": "Your organization membership",
+        "description": "Review your organization, assigned role and current access."
+      },
+      "org-member-training": {
+        "title": "Prepare to work with clients",
+        "description": "Review the training and professional setup requirements applicable to your role."
+      },
+      "org-member-studio": {
+        "title": "Professional workspace",
+        "description": "Follow the available Academy and professional setup options to prepare for authorized Studio access."
+      }
+    },
+    "more": {
+      "more-academy": {
+        "title": "My Perfect Meals Academy",
+        "description": "Learn to use My Perfect Meals and explore professional platform training and certification."
+      },
+      "more-tips": {
+        "title": "Tips & Strategies",
+        "description": "Discover useful features, shortcuts and coaching strategies to get more from the platform."
+      },
+      "more-household": {
+        "title": "Household Profiles",
+        "description": "Manage the individual profiles available under your household plan."
+      },
+      "more-workspace": {
+        "title": "Switch Workspace",
+        "description": "Switch between your available personal and professional workspaces."
+      },
+      "more-provider": {
+        "title": "Become a Provider",
+        "description": "Explore the process of becoming a professional provider on My Perfect Meals."
+      },
+      "more-favorites": {
+        "title": "Favorites",
+        "description": "Access your saved meal collection and reuse meals you enjoy whenever your plan allows."
+      },
+      "more-organization": {
+        "title": "Your Organization",
+        "description": "Start an organization and review its subscription options, or open an existing organization workspace when available."
+      },
+      "more-business": {
+        "title": "Business Suite",
+        "description": "Explore business opportunities, affiliate programs, coaching resources, Academy training and partnerships."
+      },
+      "more-client-access": {
+        "title": "Access Through a Business",
+        "description": "Review the access provided through your accepted business invitation."
+      },
+      "more-studio-access": {
+        "title": "Studio Access",
+        "description": "Review your Studio access status and any management options available to your account. Your personal account is separate."
+      },
+      "more-organization-access": {
+        "title": "Organization Access",
+        "description": "Review your organization access and the management options available according to your role and verified subscription status."
+      },
+      "more-procare-connected": {
+        "title": "ProCare Connected",
+        "description": "View your connected coach or healthcare provider and manage your connection. Your provider's access follows your applicable permissions."
+      },
+      "more-procare-connect": {
+        "title": "Connect to a Provider",
+        "description": "If your coach or healthcare provider gives you an access code, enter it here and follow the connection steps."
+      },
+      "more-security": {
+        "title": "Two-Factor Authentication",
+        "description": "Add an extra layer of account security using an authenticator app. Follow the setup instructions when needed."
+      }
+    },
+    "favorites": {
+      "favorites-open": {
+        "title": "Your personal meal collection",
+        "description": "Favorites stores meals you enjoy so you can reuse them without generating them again. Tap a meal to open its card. At the bottom, use Add to Plan to place it in your meal builder, or add its ingredients to your shopping list."
+      },
+      "favorites-actions": {
+        "title": "Reuse your favorite meals",
+        "description": "Use Add to Plan to choose when you want this meal. You can add ingredients to your shopping list here or later from your meal builder. Other available meal-card actions work as usual."
+      },
+      "favorites-empty": {
+        "title": "Start your collection",
+        "description": "Tap the heart icon on meals you enjoy to save them here. Over time, you'll build a collection of favorites you can easily reuse."
+      }
+    },
+    "sharedVideoTutorial": {
+      "title": "How It Works",
+      "description": "Tap this play button to watch a video tutorial explaining how to use this feature. You can return to it anytime you need a refresher."
+    },
+    "biometrics": {
+      "biometrics-today": {
+        "title": "Today's Macros",
+        "description": "Meals logged using Log to Macros appear here. See your accumulated nutrition against your daily targets. Yellow indicates that you are approaching a target."
+      },
+      "biometrics-scan": {
+        "title": "MacroScan",
+        "description": "Scan a packaged food's nutrition label, such as a protein bar. Review the populated nutrition values and adjust them for the amount you ate before adding them."
+      },
+      "biometrics-describe": {
+        "title": "Just Describe It",
+        "description": "No nutrition label? Describe what you ate, such as a sandwich and a bowl of soup. Include approximate portions when possible. My Perfect Meals estimates the nutrition information for you."
+      },
+      "biometrics-manual": {
+        "title": "Review or enter your macros",
+        "description": "Review scanned or estimated values here, or enter your own known nutrition information."
+      },
+      "biometrics-add": {
+        "title": "Add to today's macros",
+        "description": "Once you have reviewed your nutrition values, press Add to record them in your daily totals."
+      },
+      "biometrics-consistency": {
+        "title": "Macro Consistency",
+        "description": "Review your nutrition logging history and see patterns over time. Switch between the available date ranges."
+      },
+      "biometrics-body-stats": {
+        "title": "Body Stats",
+        "description": "Track your weight, waist measurements and body fat over time. Logging your weight here tracks progress without automatically changing your macro prescription."
+      },
+      "biometrics-composition": {
+        "title": "Body Composition",
+        "description": "Review your recorded body fat percentage, your goal and the measurement method used."
+      },
+      "biometrics-labs": {
+        "title": "Clinical Labs",
+        "description": "Record your laboratory results and review flagged markers and applicable nutrition recommendations. Discuss results and proposed changes with your healthcare team."
+      },
+      "biometrics-therapeutic": {
+        "title": "Therapeutic Nutrition Intelligence",
+        "description": "Record your current medications, prescribed doses, hormones, therapies and recovery goals. This provides additional context for personalized meal recommendations, not medication or treatment instructions."
+      }
+    },
+    "myPerfectMenu": {
+      "menu-purpose": {
+        "title": "Let us help you decide",
+        "description": "Not sure what to eat? My Perfect Menu offers up to three personalized ideas so you don't have to come up with a meal yourself."
+      },
+      "menu-active-builder": {
+        "title": "Your connected meal builder",
+        "description": "This badge shows which meal builder is connected to your menu. Your ideas use its applicable nutrition settings."
+      },
+      "menu-food-style": {
+        "title": "Food styles, not meal times",
+        "description": "Breakfast, lunch and dinner are types of food, not fixed times of day. Enjoy breakfast-style food for dinner or lunch-style food for breakfast. Choose Snack Ideas for snacks."
+      },
+      "menu-how-it-works": {
+        "title": "From an idea to your meal plan",
+        "description": "Choose a food style, explore your personalized ideas and select one you like. If nothing sounds good, use Try 3 More for another selection."
+      },
+      "menu-performance-destination": {
+        "title": "Planning for competition",
+        "description": "With the Performance Competition Builder, choose your date and meal slot before generating ideas. This allows your applicable performance targets to guide the suggestions."
+      },
+      "menu-choose-idea": {
+        "title": "Choose what sounds good",
+        "description": "Select the idea you want to turn into a completed meal for your meal builder."
+      },
+      "menu-try-more": {
+        "title": "Explore more ideas",
+        "description": "Don't see anything you want? Request another selection of personalized meal ideas."
+      },
+      "menu-placement": {
+        "title": "Put your meal where you want it",
+        "description": "Choose your date and Meal 1 through Meal 6, or the appropriate snack slot. Your completed meal goes into your connected builder. Competition planning asks for the destination before generating ideas."
+      }
+    },
+    "trainingSchedule": {
+      "training-macro-setup": {
+        "title": "Macro Calculator",
+        "description": "Complete your baseline nutrition profile before setting up training-adjusted targets."
+      },
+      "training-track": {
+        "title": "Choose Your Training Goal",
+        "description": "Choose athletic performance or competition preparation to set up your training profile."
+      },
+      "training-update-setup": {
+        "title": "Update Setup",
+        "description": "Update your training profile, sport or preparation details."
+      },
+      "training-weekly-schedule": {
+        "title": "Weekly Coaching Schedule",
+        "description": "Select a day to review its training session. Use Edit Schedule to update training and rest days."
+      },
+      "training-selected-day": {
+        "title": "Today's Training",
+        "description": "See the training session and nutrition guidance for the selected day."
+      },
+      "training-macro-targets": {
+        "title": "Coaching Plan Targets",
+        "description": "These targets reflect your training schedule and applicable nutrition restrictions."
+      },
+      "training-remaining": {
+        "title": "Remaining Today",
+        "description": "Review your remaining targets after confirmed meals are logged."
+      },
+      "training-strategy": {
+        "title": "Today's Nutrition Strategy",
+        "description": "See how the current training day influences your nutrition strategy."
+      },
+      "training-view-mode": {
+        "title": "My View / Pro View",
+        "description": "Switch between everyday guidance and professional detail when authorized."
+      },
+      "training-performance-factors": {
+        "title": "Active Performance Factors",
+        "description": "Review the fuel, recovery, adaptation and training-load factors shaping your plan."
+      },
+      "training-meal-influence": {
+        "title": "How This Influences Your Meals",
+        "description": "Understand the nutrition priorities reflected in your personalized meal recommendations."
+      },
+      "training-launch-builder": {
+        "title": "Launch Meal Builder",
+        "description": "Use the familiar meal builder with your training-adjusted macro targets."
+      }
+    },
+    "diabeticHub": {
+      "diabetic-hub-launch": {
+        "title": "Launch Diabetic Builder",
+        "description": "Open your meal-building board using your applicable nutrition profile and guardrails."
+      },
+      "diabetic-hub-menu": {
+        "title": "My Perfect Menu",
+        "description": "Explore personalized meal ideas before adding them to your meal board."
+      },
+      "diabetic-hub-training": {
+        "title": "Training Nutrition Schedule",
+        "description": "View nutrition targets adapted to your training schedule when this feature is available to you."
+      },
+      "diabetic-hub-companion": {
+        "title": "Metabolic Medication Companion",
+        "description": "Review the additional nutrition parameters shown for your active support protocols."
+      },
+      "diabetic-hub-symptoms": {
+        "title": "Daily Symptom Check-In",
+        "description": "Open the symptom panel to record your current experience."
+      },
+      "diabetic-hub-guardrails": {
+        "title": "Doctor / Coach Guardrails",
+        "description": "Review your diabetes profile and nutrition settings. Follow your healthcare team's prescribed targets."
+      },
+      "diabetic-hub-preset": {
+        "title": "Clinical Presets",
+        "description": "Review the available preset configurations before applying or customizing authorized settings."
+      },
+      "diabetic-hub-save": {
+        "title": "Save Guardrails",
+        "description": "Save your authorized nutrition settings so applicable meal builders can use them."
+      },
+      "diabetic-hub-glycemic": {
+        "title": "Glycemic Preferences",
+        "description": "Review your preferred carbohydrate choices for the different glucose ranges."
+      },
+      "diabetic-hub-log": {
+        "title": "Blood Sugar Tracker",
+        "description": "Enter your measured glucose reading and its context, then log it."
+      },
+      "diabetic-hub-trend": {
+        "title": "Glucose Trends",
+        "description": "Review your recorded glucose history and the displayed summary."
+      }
+    },
+    "glp1Hub": {
+      "glp1-hub-symptoms": {
+        "title": "Daily Symptom Check-In",
+        "description": "Record your symptoms and review the guidance provided by the symptom panel."
+      },
+      "glp1-hub-launch": {
+        "title": "Launch Meal Builder",
+        "description": "Open your meal board with your applicable metabolic nutrition settings."
+      },
+      "glp1-hub-menu": {
+        "title": "My Perfect Menu",
+        "description": "Explore personalized meal ideas for your metabolic nutrition profile."
+      },
+      "glp1-hub-training": {
+        "title": "Training Nutrition Schedule",
+        "description": "Review training-related nutrition targets when this feature is available to you."
+      },
+      "glp1-hub-medical-note": {
+        "title": "Important Medical Note",
+        "description": "Open and read the important medical information for this feature."
+      },
+      "glp1-hub-shot-tracker": {
+        "title": "Shot Tracker",
+        "description": "Open the injection tracker to review or record your medication history."
+      },
+      "glp1-hub-guardrails": {
+        "title": "Doctor / Coach Guardrails",
+        "description": "Review the nutrition settings that apply to your meal-building experience."
+      },
+      "glp1-hub-preset": {
+        "title": "Clinical Presets",
+        "description": "Review available preset configurations and your authorized settings."
+      },
+      "glp1-hub-save": {
+        "title": "Save Guardrails",
+        "description": "Save your authorized nutrition settings for use in applicable meal builders."
+      }
+    },
+    "builderBoard": {
+      "builder-week-navigation": {
+        "title": "Weekly Calendar",
+        "description": "Use the arrows to move between weeks and plan meals ahead."
+      },
+      "builder-days": {
+        "title": "Choose Your Day",
+        "description": "Select the day you want to plan meals for."
+      },
+      "builder-starch": {
+        "title": "Starch Meals",
+        "description": "Review the remaining starch-containing meal opportunities for the selected day."
+      },
+      "builder-clinical-supports": {
+        "title": "Active Clinical Supports",
+        "description": "See which clinical nutrition considerations are currently active in your meal planning."
+      },
+      "builder-hormonal-supports": {
+        "title": "Hormonal & Metabolic",
+        "description": "Review the active hormonal and metabolic considerations that inform your nutrition profile."
+      },
+      "builder-macro-summary": {
+        "title": "Daily Macro Summary",
+        "description": "Compare the selected day's meal totals with your nutrition targets. These may reflect your training schedule when active."
+      },
+      "builder-save-plan": {
+        "title": "Save Plan",
+        "description": "Save your current meal plan."
+      },
+      "builder-duplicate": {
+        "title": "Duplicate",
+        "description": "Copy your selected day's meal plan to other dates using the available duplicate options."
+      },
+      "builder-with-chef": {
+        "title": "With Chef",
+        "description": "Ask Chef to create a personalized meal for this meal slot."
+      },
+      "builder-favorites": {
+        "title": "Favorites",
+        "description": "Choose a meal you've previously saved."
+      },
+      "builder-describe": {
+        "title": "Describe It",
+        "description": "Describe the meal you want to record or add to your plan."
+      },
+      "builder-menu": {
+        "title": "Menu",
+        "description": "Open My Perfect Menu to discover personalized meal options."
+      },
+      "builder-snacks": {
+        "title": "Snacks",
+        "description": "Create a personalized snack, choose a favorite, or describe a snack to add to your plan."
+      },
+      "builder-daily-targets": {
+        "title": "Daily Targets",
+        "description": "Review your daily macro targets and use Quick Add to record additional nutrition when needed."
+      },
+      "builder-remaining": {
+        "title": "Remaining Today",
+        "description": "See your remaining macros based on the current day's recorded or planned nutrition and active targets."
+      }
+    },
+    "offerPageTitle": "Explore this page",
+    "builderSelection": {
+      "builder-selection-diabetic": {
+        "title": "Diabetic Hub and Meal Builder",
+        "description": "Track your blood glucose and plan meals around your applicable diabetes nutrition guardrails."
+      },
+      "builder-selection-glp1": {
+        "title": "Metabolic Medication Hub and Builder",
+        "description": "Log medication activity and plan meals around your metabolic medication nutrition profile."
+      },
+      "builder-selection-anti_inflammatory": {
+        "title": "Anti-Inflammatory Meal Builder",
+        "description": "Plan personalized meals that incorporate your anti-inflammatory nutrition preferences and restrictions."
+      },
+      "builder-selection-general_nutrition": {
+        "title": "General Nutrition Builder",
+        "description": "Plan meals around your personal nutrition goals, macro targets, and applicable coaching guidance."
+      }
+    },
+    "builderEntry": {
+      "builder-build-today": {
+        "title": "Build Today's Meals",
+        "description": "Use your existing nutrition profile and baseline macro targets to plan your meals."
+      },
+      "builder-training-schedule": {
+        "title": "Training Nutrition Schedule",
+        "description": "Adapt your daily nutrition targets around your workouts and rest days while honoring your applicable nutrition restrictions."
+      }
+    },
+    "pageTour": "Page Walkthrough",
+    "offerTitle": "Explore your Dashboard",
+    "offerBody": "Take a quick tour to learn where everything is.",
+    "start": "Start Walkthrough",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip Tour",
+    "finish": "Finish",
+    "disable": "Turn off automatic walkthroughs",
+    "automatic": "Automatic Walkthroughs",
+    "on": "ON",
+    "off": "OFF",
+    "automaticDescription": "Show guided tours when visiting new pages.",
+    "restart": "Restart all walkthroughs",
+    "progress": "{{current}} of {{total}}",
+    "dashboard": {
+      "quick-start": {
+        "title": "Quick Start",
+        "description": "Start with My Perfect Meals Academy or explore the App Library to learn what the platform can do."
+      },
+      "how-it-works": {
+        "title": "How It Works",
+        "description": "Watch short video tutorials that show you how to use My Perfect Meals."
+      },
+      "ask-chef": {
+        "title": "Ask Chef",
+        "description": "Ask nutrition questions, get guidance, or find your way around the platform."
+      },
+      "messages": {
+        "title": "Messages",
+        "description": "When available, communicate with your connected coach or healthcare professional, or manage client messages."
+      },
+      "daily-summary": {
+        "title": "Daily Summary",
+        "description": "Review your nutrition consistency and see how your daily nutrition is progressing."
+      },
+      "my-perfect-menu": {
+        "title": "My Perfect Menu",
+        "description": "Discover personalized meal ideas when you're unsure what to eat."
+      },
+      "hydration": {
+        "title": "My Perfect Hydration Center",
+        "description": "Track your fluids and explore everyday, athletic, sick-day, and liquid nutrition support."
+      },
+      "shopping-list": {
+        "title": "Smart Grocery List",
+        "description": "Manage grocery ingredients, find products with Grocery Store Coach, use Product Scan, and access supported online retailers."
+      },
+      "recipe-maker": {
+        "title": "Recipe Maker",
+        "description": "Turn a food photo, screenshot, or your own meal idea into a recipe personalized for you."
+      },
+      "macro-calculator": {
+        "title": "Macro Calculator",
+        "description": "Calculate your nutrition targets and revisit your settings when your weight, activity, or goals change."
+      },
+      "biometrics": {
+        "title": "My Biometrics",
+        "description": "Log your macros, weight, and body measurements, and review your progress over time."
+      },
+      "card-saved-meals": {
+        "title": "Favorites",
+        "description": "Find the meals and recipes you've saved from across My Perfect Meals."
+      },
+      "card-inspiration": {
+        "title": "Daily Journal & Inspiration",
+        "description": "Write or dictate your thoughts, find daily inspiration, and keep a personal journal stored in this browser."
+      },
+      "medical-sources": {
+        "title": "Sources & Medical Information",
+        "description": "Explore the scientific and medical information behind the platform's nutrition resources."
+      },
+      "meal-builders": {
+        "title": "Meal Builders",
+        "description": "Ready to plan your meals? Open Meal Builders to discover the meal-planning tools available to you."
+      }
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useLocation } from "wouter";
 import { useOrgFlag } from "@/contexts/OrgContext";
 import { useQuery } from "@tanstack/react-query";
@@ -1196,8 +1197,9 @@ export default function DashboardNew() {
             : "calc(env(safe-area-inset-top, 0px) + 6rem)",
         }}
       >
-        <div className="flex justify-end">
-          <HowThisWorksLink featureKey="dashboard" labelKey="tutorialControl.howItWorks" />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <WalkthroughPageButton />
+          <span><HowThisWorksLink featureKey="dashboard" labelKey="tutorialControl.howItWorks" /></span>
         </div>
         <PatternAlertBanner />
         <TipsBanner />
@@ -1239,7 +1241,7 @@ export default function DashboardNew() {
          <GettingStartedCard />
          <NutritionPersonalizationSummaryCard />
 
-        {COACHES_CORNER_ENABLED && <CoachCornerCard />}
+        {COACHES_CORNER_ENABLED && <div data-walkthrough-target="ask-chef"><CoachCornerCard /></div>}
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -1250,7 +1252,7 @@ export default function DashboardNew() {
           {showLegacyProfessionalMessaging ? (
             <>
               {/* Card 1: Client Messages inbox */}
-              <div className="relative">
+              <div className="relative" data-walkthrough-target="messages">
                 <div className="pointer-events-none absolute -inset-1 rounded-xl blur-md opacity-70" style={{ background: "radial-gradient(120% 120% at 50% 0%, rgba(20,184,166,0.5), rgba(20,184,166,0.25), rgba(0,0,0,0))" }} />
               <Card
                 className={`relative cursor-pointer active:scale-[0.98] bg-black/30 backdrop-blur-lg transition-all duration-300 rounded-xl shadow-md ${proUnreadCount > 0 ? "border-2 border-orange-400 shadow-[0_0_0_3px_rgba(249,115,22,0.25),0_0_28px_rgba(249,115,22,0.8)]" : "border border-teal-500/30"}`}
@@ -1317,7 +1319,7 @@ export default function DashboardNew() {
             <div className="relative">
               <div className="pointer-events-none absolute -inset-1 rounded-xl blur-md opacity-70" style={{ background: "radial-gradient(120% 120% at 50% 0%, rgba(180,154,82,0.5), rgba(180,154,82,0.25), rgba(0,0,0,0))" }} />
             <Card
-              data-testid="client-messages-entry"
+              data-testid="client-messages-entry" data-walkthrough-target="messages"
               className={`relative cursor-pointer active:scale-[0.98] bg-black/30 backdrop-blur-lg transition-all duration-300 rounded-xl shadow-md ${tabletHasUnread ? "border-2 border-orange-400 shadow-[0_0_0_3px_rgba(249,115,22,0.25),0_0_28px_rgba(249,115,22,0.8)]" : "border border-[#B49A52]/30"}`}
               onClick={() => setTabletOpen(!tabletOpen)}
             >
@@ -1844,7 +1846,7 @@ export default function DashboardNew() {
           transition={{ delay: 0.15, duration: 0.5 }}
             className="mb-4"
         >
-          <ComplianceCard userId={user?.id} />
+          <div data-walkthrough-target="daily-summary"><ComplianceCard userId={user?.id} /></div>
         </motion.div>
 
         <motion.div
@@ -1853,7 +1855,7 @@ export default function DashboardNew() {
           transition={{ delay: 0.25, duration: 0.5 }}
            className="mb-4"
         >
-             <Card onClick={() => setLocation("/foods-i-enjoy")} className="group relative cursor-pointer overflow-hidden rounded-xl border border-violet-400/40 bg-gradient-to-r from-black via-violet-800/65 to-black backdrop-blur-lg transition-all hover:border-violet-300/70 hover:shadow-[0_0_28px_rgba(139,92,246,0.22)]" style={{ backgroundColor: "transparent" }} data-testid="card-foods-i-enjoy">
+             <Card onClick={() => setLocation("/foods-i-enjoy")} className="group relative cursor-pointer overflow-hidden rounded-xl border border-violet-400/40 bg-gradient-to-r from-black via-violet-800/65 to-black backdrop-blur-lg transition-all hover:border-violet-300/70 hover:shadow-[0_0_28px_rgba(139,92,246,0.22)]" style={{ backgroundColor: "transparent" }} data-testid="card-foods-i-enjoy" data-walkthrough-target="my-perfect-menu">
                 <div
                   aria-label={t("New")}
                   className="pointer-events-none absolute right-3 top-3 z-10 -rotate-6 rounded-sm border-2 border-red-600 bg-white px-3 py-1 text-sm font-black uppercase tracking-[0.16em] text-red-600 shadow-[3px_3px_0_rgba(220,38,38,0.9)]"
@@ -1886,7 +1888,7 @@ export default function DashboardNew() {
           transition={{ delay: 0.3, duration: 0.5 }}
           className="mb-4"
         >
-          <HydrationDashboardCard />
+          <div data-walkthrough-target="hydration"><HydrationDashboardCard /></div>
         </motion.div>
 
         <motion.div
@@ -1901,7 +1903,7 @@ export default function DashboardNew() {
               className="relative cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(16,185,129,0.45)] active:scale-95 bg-gradient-to-r from-black via-emerald-950/30 to-black backdrop-blur-lg border border-emerald-500/30 hover:border-emerald-500/60 rounded-xl group"
               style={{ backgroundColor: "transparent" }}
               onClick={() => setLocation("/shopping-list-v2")}
-              data-testid="card-shopping-list"
+              data-testid="card-shopping-list" data-walkthrough-target="shopping-list"
             >
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
@@ -1976,7 +1978,7 @@ export default function DashboardNew() {
               }}
               className="relative cursor-pointer transition-all duration-300 hover:scale-[1.01] hover:shadow-[0_0_30px_rgba(203,213,225,0.45)] active:scale-95 bg-gradient-to-r from-black via-[rgba(203,213,225,0.12)] to-black backdrop-blur-lg border border-[#CBD5E1]/30 hover:border-[#CBD5E1]/60 rounded-xl group"
               style={{ backgroundColor: "transparent" }}
-              data-testid="card-recipe-scan"
+              data-testid="card-recipe-scan" data-walkthrough-target="recipe-maker"
             >
               <CardContent className="p-5">
                 <div className="flex items-center gap-4">
@@ -2070,7 +2072,7 @@ export default function DashboardNew() {
                   onClick={() => handleCardClick(feature.route)}
                   className={`relative cursor-pointer transition-all duration-300 hover:scale-[1.02] active:scale-95 bg-gradient-to-r ${glow.cardBg} backdrop-blur-lg border ${glow.border} ${glow.hoverBorder} ${glow.hoverShadow} rounded-xl group ${shouldFlash ? "flash-border" : ""}`}
                   style={{ backgroundColor: "transparent" }}
-                  data-testid={feature.testId}
+                  data-testid={feature.testId} data-walkthrough-target={feature.testId}
                 >
                   <CardContent className="p-6">
                     <div className="flex items-center gap-4">
@@ -2104,7 +2106,7 @@ export default function DashboardNew() {
         >
           <MedicalSourcesInfo
             trigger={
-              <Card
+              <Card data-walkthrough-target="medical-sources"
                 className="cursor-pointer rounded-xl border border-blue-400/40 bg-gradient-to-r from-black via-blue-800/70 to-black backdrop-blur-lg transition-all hover:border-blue-300/70"
                 style={{ backgroundColor: "transparent" }}
                 data-testid="card-medical-safety"
@@ -2136,7 +2138,7 @@ export default function DashboardNew() {
               <button
                 onClick={() => setLocation("/planner")}
                 className="px-6 py-2 bg-gradient-to-r from-orange-500 to-orange-700 hover:from-orange-600 hover:to-orange-800 text-white font-semibold rounded-lg transition-all shadow-lg hover:shadow-xl"
-                data-testid="button-go-to-planner"
+                data-testid="button-go-to-planner" data-walkthrough-target="meal-builders"
               >
                 {t("goToBuilders")}
               </button>

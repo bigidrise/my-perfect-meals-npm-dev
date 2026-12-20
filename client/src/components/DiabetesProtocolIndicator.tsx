@@ -1,3 +1,4 @@
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useTranslation } from "react-i18next";
 import { getPersistedDiabeticMemory } from "@/lib/diabeticMemory";
 
@@ -10,8 +11,24 @@ export default function DiabetesProtocolIndicator({
   compact?: boolean;
 }) {
   const { t } = useTranslation("mealCard");
+  const { t: consumerT } = useConsumerCopy();
   const snapshot = getPersistedDiabeticMemory(memory);
   if (!snapshot) return null;
+  const historicalLabelKeys: Record<string, string> = {
+    "Hypoglycemia Support Protocol": "diabeticHub.historyHypoglycemia",
+    "Glucose Balance Protocol": "diabeticHub.historyBalance",
+    "Elevated Glucose Support": "diabeticHub.historyElevated",
+    "High BGL Management Protocol": "diabeticHub.historyHigh",
+    "Diabetic Protocol — Current Glucose Unavailable": "diabeticHub.historyUnavailable",
+    "Below 70 mg/dL": "diabeticHub.historyBelow70",
+    "Above 120 mg/dL": "diabeticHub.historyAbove120",
+    "Above 140 mg/dL": "diabeticHub.historyAbove140",
+    "Above 200 mg/dL": "diabeticHub.historyAbove200",
+    "No current reading used": "diabeticHub.historyNoReading",
+  };
+  const localizeHistoricalLabel = (value: string) =>
+    Object.prototype.hasOwnProperty.call(historicalLabelKeys, value)
+      ? consumerT(historicalLabelKeys[value]) : value;
   return (
     <div
       role="note"
@@ -21,27 +38,27 @@ export default function DiabetesProtocolIndicator({
         ? "mt-1 text-xs text-lime-400"
         : "mt-2 rounded-lg bg-lime-950/60 border border-lime-700/40 px-3 py-2 text-xs space-y-0.5"}
     >
-      <div className="text-lime-400 font-semibold tracking-wide uppercase text-[10px]">
+      <div className="text-lime-400 font-semibold tracking-wide uppercase text-xs">
         {t("diabetesProtocol")}
       </div>
       {snapshot.generatedBglMgdl !== null ? (
-        <div className={compact ? "text-lime-300" : "text-white/80"}>
+        <div className={compact ? "text-lime-300" : "text-white"}>
           {t("generatedForBGL")}{" "}
           <span className="font-medium">{snapshot.generatedBglMgdl} mg/dL</span>
         </div>
       ) : (
-        <div className={compact ? "text-lime-300" : "text-white/80"}>
+        <div className={compact ? "text-lime-300" : "text-white"}>
           {snapshot.version === 2 && snapshot.glucoseState === "STALE"
-            ? "No current glucose reading was used"
-            : "No glucose reading was available"}
+            ? consumerT("diabeticHub.historyNoCurrentGlucose")
+            : consumerT("diabeticHub.historyNoGlucoseAvailable")}
         </div>
       )}
       {!compact && (
         <>
-          <div className="text-white/60">{snapshot.protocolTypeLabel}</div>
+          <div className="text-white">{localizeHistoricalLabel(snapshot.protocolTypeLabel)}</div>
           {snapshot.recommendedBglRange && (
-            <div className="text-white/50 text-[10px]">
-              {t("relevantRange")} {snapshot.recommendedBglRange}
+            <div className="text-white text-xs">
+              {t("relevantRange")} {localizeHistoricalLabel(snapshot.recommendedBglRange)}
             </div>
           )}
         </>

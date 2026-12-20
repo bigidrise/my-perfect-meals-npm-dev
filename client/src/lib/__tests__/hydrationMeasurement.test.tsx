@@ -226,6 +226,8 @@ test("metric today's history displays milliliters as the primary quantity", asyn
 
   await renderLoaded();
 
+  fireEvent.click(screen.getByTestId("hydration-history").querySelector("summary")!);
+
   const historyRow = screen.getByText("Plain water", {
     selector: "span.ml-2",
   }).closest(".flex.items-center.justify-between");
@@ -244,11 +246,13 @@ test.each(["7", "30"])(
       projections: {
         ...fixture.projections,
         dailyTotals: [
-          { localDate: new Date().toISOString().slice(0, 10), totalMl: 710, plainWaterMl: 355 },
+          { localDate: fixture.localDate, totalMl: 710, plainWaterMl: 355 },
         ],
       },
     });
     await renderLoaded();
+
+    fireEvent.click(screen.getByTestId("hydration-history").querySelector("summary")!);
 
     fireEvent.click(screen.getByRole("button", {
       name: `${window} days`,
@@ -343,3 +347,42 @@ test.each([
     expect(screen.getByText(metricBody)).toBeInTheDocument();
   }
 );
+
+
+test("daily totals and logging controls share one unified hydration tracker", async () => {
+  await renderLoaded();
+
+  const tracker = screen.getByTestId("hydration-unified-tracker");
+
+  expect(tracker).toContainElement(screen.getByText("Total fluids"));
+  expect(tracker).toContainElement(screen.getByTestId("hydration-add-8oz"));
+  expect(tracker).toContainElement(screen.getByTestId("hydration-custom-amount"));
+  expect(screen.getAllByTestId("hydration-add-custom")).toHaveLength(1);
+});
+
+test("seven-day hydration history uses the authoritative local calendar date", async () => {
+  mockSystem = "metric";
+
+  mockHydration.mockResolvedValue({
+    ...fixture,
+    projections: {
+      ...fixture.projections,
+      dailyTotals: [
+        { localDate: "2026-11-11", totalMl: 111, plainWaterMl: 111 },
+        { localDate: "2026-11-12", totalMl: 222, plainWaterMl: 222 },
+        { localDate: "2026-11-18", totalMl: 710, plainWaterMl: 355 },
+        { localDate: "2026-11-19", totalMl: 999, plainWaterMl: 999 },
+      ],
+    },
+  });
+
+  await renderLoaded();
+
+  fireEvent.click(screen.getByTestId("hydration-history").querySelector("summary")!);
+  fireEvent.click(screen.getByRole("button", { name: "7 days" }));
+
+  expect(screen.getByText("222 mL total")).toBeInTheDocument();
+  expect(screen.getByText("710 mL total")).toBeInTheDocument();
+  expect(screen.queryByText("111 mL total")).not.toBeInTheDocument();
+  expect(screen.queryByText("999 mL total")).not.toBeInTheDocument();
+});

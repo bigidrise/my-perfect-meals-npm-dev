@@ -1,3 +1,4 @@
+import { WalkthroughProvider } from "@/contexts/WalkthroughContext";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { queryClient } from "./lib/queryClient";
@@ -221,10 +222,12 @@ export default function App() {
                 <ProClientProvider>
                 <PageTitleProvider>
                 <RootViewport>
-                  <AppRouter>
-                    <Router />
-                    <ReleaseBannerMount />
-                  </AppRouter>
+                  <WalkthroughProvider>
+                    <AppRouter>
+                      <Router />
+                      <ReleaseBannerMount />
+                    </AppRouter>
+                  </WalkthroughProvider>
                 </RootViewport>
                 </PageTitleProvider>
                 <AvatarSelector />

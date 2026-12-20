@@ -372,7 +372,7 @@ export default function PerformanceNutritionSetupForm({
         {step === 0 && (
           <div>
             <p className="text-white font-bold text-xl mb-1">{t("performanceSetup.track.title")}</p>
-            <p className="text-white/50 text-sm mb-6">{t("performanceSetup.track.subtitle")}</p>
+            <p className="text-white text-sm leading-relaxed mb-6">{t("performanceSetup.track.subtitle")}</p>
             <div className="space-y-3">
               <button
                 onClick={() => setTrack("athletic")}

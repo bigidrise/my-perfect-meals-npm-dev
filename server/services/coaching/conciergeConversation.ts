@@ -295,6 +295,7 @@ export async function runConciergeConversation(params: {
     return selection.text;
   };
   try {
+    const providerStartedAt = Date.now();
     const completion = await params.client.chat.completions.create({
       ...getAIChatParameters("coaching", { maxCompletionTokens: 2000 }),
       response_format: responseFormat,
@@ -327,7 +328,22 @@ export async function runConciergeConversation(params: {
       ],
     });
     stage = "parsing";
-    const rawTurn = JSON.parse(completion.choices[0]?.message?.content ?? "{}");
+    const rawContent = completion.choices[0]?.message?.content;
+    if (developmentDiagnostics) {
+      console.info(
+        `[ChefConcierge] provider_completion${correlation} ` +
+        JSON.stringify({
+          model: completion.model,
+          finishReason: completion.choices[0]?.finish_reason,
+          elapsedMs: Date.now() - providerStartedAt,
+          outputCharacters: rawContent?.length ?? 0,
+          inputTokens: completion.usage?.prompt_tokens,
+          completionTokens: completion.usage?.completion_tokens,
+          reasoningTokens: completion.usage?.completion_tokens_details?.reasoning_tokens,
+        })
+      );
+    }
+    const rawTurn = JSON.parse(rawContent ?? "{}");
     foodDeclarations = rawTurn.foodDeclarations;
     if (developmentPurpose) {
       metrics = responseFieldMetrics(rawTurn);
@@ -399,12 +415,23 @@ export async function runConciergeConversation(params: {
     }
     const questionDestination = navigationDestinationQuestion(params.userMessage);
     if (questionDestination && params.tools.some(tool => tool.id === questionDestination)) {
-      if (developmentDiagnostics) {
-        selectedField = "verified_destination_directions";
-        return finish(envelope(verifiedFeatureDirections(questionDestination, responseLanguage)));
-      }
       selectedField = "verified_destination_offer";
-      const response = envelope(verifiedNavigationOffer(questionDestination, responseLanguage));
+      const directions = verifiedFeatureDirections(questionDestination, responseLanguage);
+      const permission = localized(
+        "Would you like me to take you there?",
+        "¿Quieres que te lleve allí?"
+      );
+      const directionsAndOffer = `${directions} ${permission}`;
+      const offer = independentConversation(directionsAndOffer, questionDestination)
+        ?? independentConversation(
+          verifiedNavigationOffer(questionDestination, responseLanguage),
+          questionDestination
+        );
+      if (!offer) {
+        selectedField = "verified_destination_directions";
+        return finish(envelope(directions));
+      }
+      const response = envelope(offer);
       response.presentation!.navigation = {
         state: "recommendation_pending", destinationId: questionDestination,
         goal: navigationGoal(questionDestination), offeredAt: new Date().toISOString(),

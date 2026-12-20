@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useLocation } from "wouter";
 import { useEffect, useRef, useState } from "react";
 import { isHouseholdPlan } from "@shared/planFeatures";
@@ -316,6 +317,9 @@ export default function MorePage() {
 >
   <div className="max-w-2xl mx-auto space-y-4">
     <SponsorEndedBanner />
+    <div className="flex justify-end">
+      <WalkthroughPageButton />
+    </div>
 
           {/* My Perfect Meals Academy — the ordinary-user learning hub */}
           <div className="relative">
@@ -324,7 +328,7 @@ export default function MorePage() {
               className="relative cursor-pointer active:scale-[0.98] bg-gradient-to-r from-black via-orange-950/40 to-black backdrop-blur-lg border border-orange-500/40 hover:border-orange-500/70 hover:shadow-[0_0_30px_rgba(249,115,22,0.45)] transition-all duration-300 rounded-xl shadow-md overflow-hidden"
               style={{ backgroundColor: "transparent" }}
               onClick={() => setLocation("/academy")}
-              data-testid="card-academy"
+              data-walkthrough-target="more-academy" data-testid="card-academy"
             >
               <CardContent className="p-4">
                 <div className="flex items-center gap-3">
@@ -333,7 +337,7 @@ export default function MorePage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="text-sm font-semibold text-white">{rootT("businessCenter.pillars.academy")}</h3>
-                    <p className="text-xs text-white/70">{rootT("businessCenter.pillars.academyDesc")}</p>
+                    <p className="text-sm text-white">{rootT("businessCenter.pillars.academyDesc")}</p>
                   </div>
                   <ChevronRight className="h-4 w-4 text-orange-300 flex-shrink-0" />
                 </div>
@@ -348,7 +352,7 @@ export default function MorePage() {
             className="relative cursor-pointer active:scale-[0.98] bg-gradient-to-r from-black via-orange-950/30 to-black backdrop-blur-lg border border-orange-500/30 hover:border-orange-500/60 hover:shadow-[0_0_30px_rgba(249,115,22,0.45)] transition-all duration-300 rounded-xl shadow-md overflow-hidden"
             style={{ backgroundColor: "transparent" }}
             onClick={() => setLocation("/tips")}
-            data-testid="card-tips-strategies"
+            data-walkthrough-target="more-tips" data-testid="card-tips-strategies"
           >
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
@@ -357,7 +361,7 @@ export default function MorePage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-semibold text-white">{t("tipsTitle")}</h3>
-                  <p className="text-xs text-white/70">{t("tipsDesc")}</p>
+                  <p className="text-sm text-white">{t("tipsDesc")}</p>
                 </div>
                 <div className="flex-shrink-0 px-2 py-0.5 rounded-full bg-orange-500/20 border border-orange-500/30">
                   <span className="text-[10px] font-bold text-orange-400 uppercase tracking-wide">{t("guideLabel")}</span>
@@ -375,7 +379,7 @@ export default function MorePage() {
                 className="relative cursor-pointer active:scale-[0.98] bg-gradient-to-r from-black via-amber-950/30 to-black backdrop-blur-lg border border-amber-500/30 hover:border-amber-500/60 hover:shadow-[0_0_30px_rgba(245,158,11,0.45)] transition-all duration-300 rounded-xl shadow-md overflow-hidden"
                 style={{ backgroundColor: "transparent" }}
                 onClick={() => setLocation("/household-profiles")}
-                data-testid="card-household-profiles"
+                data-walkthrough-target="more-household" data-testid="card-household-profiles"
               >
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
@@ -384,7 +388,7 @@ export default function MorePage() {
                     </div>
                     <div className="flex-1">
                       <h3 className="text-sm font-semibold text-white">{t("householdTitle")}</h3>
-                      <p className="text-xs text-white/70">{t("householdDesc")}</p>
+                      <p className="text-sm text-white">{t("householdDesc")}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -400,7 +404,7 @@ export default function MorePage() {
                 className="relative cursor-pointer active:scale-[0.98] bg-gradient-to-r from-black via-cyan-950/30 to-black backdrop-blur-lg border border-cyan-500/30 hover:border-cyan-500/60 hover:shadow-[0_0_30px_rgba(6,182,212,0.45)] transition-all duration-300 rounded-xl shadow-md overflow-hidden"
                 style={{ backgroundColor: "transparent" }}
                 onClick={() => setShowWorkspaceChooser(true)}
-                data-testid="card-switch-workspace"
+                data-walkthrough-target="more-workspace" data-testid="card-switch-workspace"
               >
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
@@ -409,7 +413,7 @@ export default function MorePage() {
                     </div>
                     <div className="flex-1">
                       <h3 className="text-sm font-semibold text-white">{t("workspaceTitle")}</h3>
-                      <p className="text-xs text-white/70">{t("workspaceDesc")}</p>
+                      <p className="text-sm text-white">{t("workspaceDesc")}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -431,7 +435,7 @@ export default function MorePage() {
                 className="relative cursor-pointer active:scale-[0.98] bg-gradient-to-r from-black via-blue-950/30 to-black backdrop-blur-lg border border-blue-500/30 hover:border-blue-500/60 hover:shadow-[0_0_30px_rgba(59,130,246,0.45)] transition-all duration-300 rounded-xl shadow-md overflow-hidden"
                 style={{ backgroundColor: "transparent" }}
                 onClick={() => setShowProviderModal(true)}
-                data-testid="card-become-provider"
+                data-walkthrough-target="more-provider" data-testid="card-become-provider"
               >
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
@@ -440,7 +444,7 @@ export default function MorePage() {
                     </div>
                     <div className="flex-1">
                       <h3 className="text-sm font-semibold text-white">{t("becomeProviderTitle")}</h3>
-                      <p className="text-xs text-white/70">{t("becomeProviderDesc")}</p>
+                      <p className="text-sm text-white">{t("becomeProviderDesc")}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -461,7 +465,7 @@ export default function MorePage() {
                     if (favLocked) { requestUpgrade({ requiredTier: "essential", featureName: t("upgradeSavedMeals") }); return; }
                     setLocation("/saved-meals");
                   }}
-                  data-testid="card-saved-meals"
+                  data-walkthrough-target="more-favorites" data-testid="card-saved-meals"
                 >
                   <CardContent className="p-4">
                     <div className="flex items-center gap-3">
@@ -498,7 +502,7 @@ export default function MorePage() {
                 }
               }}
               aria-busy={businessCard.state === "loading"}
-              data-testid="card-business-suite"
+              data-walkthrough-target="more-organization" data-testid="card-business-suite"
             >
               <CardContent className="p-4">
                 <div className="flex items-center gap-3">
@@ -526,7 +530,7 @@ export default function MorePage() {
               className="relative cursor-pointer active:scale-[0.98] bg-gradient-to-r from-black via-amber-950/30 to-black backdrop-blur-lg border border-amber-500/30 hover:border-amber-500/60 hover:shadow-[0_0_30px_rgba(245,158,11,0.45)] transition-all duration-300 rounded-xl shadow-md overflow-hidden"
               style={{ backgroundColor: "transparent" }}
               onClick={() => setLocation("/business-center")}
-              data-testid="card-business-center"
+              data-walkthrough-target="more-business" data-testid="card-business-center"
             >
               <CardContent className="p-4">
                 <div className="flex items-center gap-3">
@@ -535,7 +539,7 @@ export default function MorePage() {
                   </div>
                   <div className="flex-1">
                     <h3 className="text-sm font-semibold text-white">{t("businessTitle")}</h3>
-                    <p className="text-xs text-white/70">{t("businessDesc")}</p>
+                    <p className="text-sm text-white">{t("businessDesc")}</p>
                   </div>
                 </div>
               </CardContent>
@@ -547,7 +551,7 @@ export default function MorePage() {
             <Card
               className="bg-gradient-to-r from-black via-emerald-950/40 to-black backdrop-blur-lg border border-emerald-500/40 rounded-xl shadow-md overflow-hidden"
               style={{ backgroundColor: "transparent" }}
-              data-testid="card-client-access"
+              data-walkthrough-target="more-client-access" data-testid="card-client-access"
             >
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
@@ -629,7 +633,7 @@ export default function MorePage() {
                 <GlassCardContent className="p-6 space-y-4">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-5 w-5 text-green-400" />
-                    <h2 className="text-xl font-bold text-white">{t("connectedHeading")}</h2>
+                    <h2 data-walkthrough-target="more-procare-connected" className="text-xl font-bold text-white">{t("connectedHeading")}</h2>
                   </div>
                   <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-1">
                     <p className="text-sm font-semibold text-white">{connectionStatus.provider.name}</p>
@@ -638,7 +642,7 @@ export default function MorePage() {
                       {connectionStatus.provider.studioName ? ` · ${connectionStatus.provider.studioName}` : ""}
                     </p>
                   </div>
-                  <p className="text-xs text-white/50">
+                  <p className="text-sm text-white">
                     {t("connectedDesc")}
                   </p>
                   <Button
@@ -657,7 +661,7 @@ export default function MorePage() {
                 <GlassCardContent className="p-6 space-y-4">
                   <div className="flex items-center gap-2">
                     <KeyRound className="h-5 w-5 text-orange-500" />
-                    <h2 className="text-xl font-bold text-white">
+                    <h2 data-walkthrough-target="more-procare-connect" className="text-xl font-bold text-white">
                       {t("connectHeading")}
                     </h2>
                   </div>
@@ -724,7 +728,7 @@ export default function MorePage() {
             <div className="relative">
               <div className="pointer-events-none absolute -inset-1 rounded-xl blur-md opacity-70" style={{ background: "radial-gradient(120% 120% at 50% 0%, rgba(139,92,246,0.5), rgba(139,92,246,0.25), rgba(0,0,0,0))" }} />
               <GlassCard className="relative border border-violet-500/30">
-                <GlassCardContent className="p-5">
+                <GlassCardContent data-walkthrough-target="more-security" className="p-5">
                   <MfaSetupSection />
                 </GlassCardContent>
               </GlassCard>

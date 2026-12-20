@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
@@ -92,6 +93,7 @@ export default function GLP1Hub() {
     () => profile?.guardrails?.limitAlcohol ?? false,
   );
   const [selectedPreset, setSelectedPreset] = useState<string>("");
+  const selectedPresetDetails = glp1Presets.find((p) => p.id === selectedPreset);
   const hasHydratedFromServer = useRef(false);
 
   useEffect(() => {
@@ -154,8 +156,8 @@ export default function GLP1Hub() {
       if (returnTo) setLocation(returnTo);
     } catch {
       toast({
-        title: "Could not save GLP-1 settings",
-        description: "Your settings were not confirmed by the server. Please try again.",
+        title: t("glp1Hub.saveErrorTitle"),
+        description: t("glp1Hub.saveErrorDescription"),
         variant: "destructive",
       });
     }
@@ -196,16 +198,20 @@ export default function GLP1Hub() {
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
       >
         <div className="flex justify-center">
-          <HowThisWorksLink featureKey="glp1Hub" label="Hub Tutorial" />
+          <HowThisWorksLink featureKey="glp1Hub" label={consumerT("Hub Tutorial")} />
         </div>
+          <div className="flex justify-end">
+            <WalkthroughPageButton />
+          </div>
         {/* ── Protocol Status ── */}
         <ProtocolStatusBadge className="mb-2" />
 
         {/* ── Daily Symptom Check-In ── */}
-        <GLP1DailyCheckin />
+        <div data-walkthrough-target="glp1-hub-symptoms"><GLP1DailyCheckin /></div>
 
         {/* ── Quick Launch ── */}
         <button
+          data-walkthrough-target="glp1-hub-launch"
           onClick={() => setLocation("/glp1-meal-builder")}
           className="w-full flex items-center justify-between px-4 py-4 rounded-2xl bg-lime-600/20 border border-lime-500/30 text-white"
         >
@@ -216,6 +222,7 @@ export default function GLP1Hub() {
           <ChevronRight className="w-5 h-5 text-lime-400 flex-shrink-0" />
         </button>
         <button
+          data-walkthrough-target="glp1-hub-menu"
           onClick={() => setLocation("/foods-i-enjoy?builder=glp1")}
           className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white"
         >
@@ -232,6 +239,7 @@ export default function GLP1Hub() {
         {/* ── Training Nutrition Schedule ── */}
         <button
           hidden={!canAccessTrainingNutrition}
+          data-walkthrough-target="glp1-hub-training"
           onClick={() => setLocation("/glp1/training")}
           className="w-full flex items-center gap-3 px-4 py-4 rounded-2xl bg-white/5 border border-white/10 hover:bg-orange-600/10 hover:border-orange-500/30 transition-colors text-left group"
         >
@@ -242,7 +250,7 @@ export default function GLP1Hub() {
             <div className="flex items-center gap-2 flex-wrap">
               <p className="font-semibold text-sm text-white leading-tight">{t("glp1Hub.trainingTitle")}</p>
               <span className="text-[10px] font-semibold uppercase tracking-wide text-orange-300 bg-orange-600/20 border border-orange-500/30 px-2 py-0.5 rounded-full flex-shrink-0">
-                Clinical
+                {consumerT("Clinical")}
               </span>
             </div>
             <p className="text-white/40 text-xs mt-0.5">{t("glp1Hub.trainingSub")}</p>
@@ -273,6 +281,7 @@ export default function GLP1Hub() {
         {/* Important Medical Note Dropdown */}
         <section className="bg-black/40 backdrop-blur-lg border border-purple-300/30 rounded-2xl overflow-hidden shadow-lg">
           <button
+            data-walkthrough-target="glp1-hub-medical-note"
             onClick={() => setNoteOpen(!noteOpen)}
             className="w-full p-4 flex items-center justify-between text-white hover:bg-white/5 transition-colors"
           >
@@ -303,6 +312,7 @@ export default function GLP1Hub() {
             <h2 className="text-lg text-white font-bold min-w-0 break-words">{t("glp1Hub.shotTrackerTitle")}</h2>
             <div className="flex flex-col items-center gap-1">
               <PillButton
+                data-walkthrough-target="glp1-hub-shot-tracker"
                 onClick={() => setShotTrackerOpen(!shotTrackerOpen)}
                 active={shotTrackerOpen}
                 data-testid="button-toggle-shot-tracker"
@@ -337,7 +347,7 @@ export default function GLP1Hub() {
 
         {/* Doctor / Coach Guardrails */}
         <section className="bg-black/60 border border-purple-300/20 rounded-xl p-5 backdrop-blur shadow-lg">
-          <h2 className="text-lg text-white font-bold mb-2">
+          <h2 data-walkthrough-target="glp1-hub-guardrails" className="text-lg text-white font-bold mb-2">
             {t("glp1Hub.guardrailsTitle")}
           </h2>
           <p className="text-white/80 text-md mb-4">
@@ -350,20 +360,20 @@ export default function GLP1Hub() {
               {t("glp1Hub.quickStartPreset")}
             </label>
             <Select value={selectedPreset} onValueChange={handlePresetSelect}>
-              <SelectTrigger className="w-full bg-black/30 border-purple-300/30 text-white [&>span]:text-white">
+              <SelectTrigger data-walkthrough-target="glp1-hub-preset" className="w-full bg-black/30 border-purple-300/30 text-white [&>span]:text-white">
                 <SelectValue placeholder={t("glp1Hub.presetPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
                 {glp1Presets.map((preset) => (
                   <SelectItem key={preset.id} value={preset.id}>
-                    {preset.label}
+                    {t(preset.labelKey)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {selectedPreset && (
+            {selectedPresetDetails && (
               <p className="text-white/70 text-xs mt-2">
-                {glp1Presets.find((p) => p.id === selectedPreset)?.description}
+                {t(selectedPresetDetails.descriptionKey)}
               </p>
             )}
           </div>
@@ -375,7 +385,7 @@ export default function GLP1Hub() {
               </label>
               <input
                 type="number"
-                placeholder="e.g., 300"
+                placeholder={t("glp1Hub.exampleValue", { value: 300 })}
                 value={maxMealVolume}
                 onChange={(e) =>
                   setMaxMealVolume(
@@ -392,7 +402,7 @@ export default function GLP1Hub() {
               </label>
               <input
                 type="number"
-                placeholder="e.g., 20"
+                placeholder={t("glp1Hub.exampleValue", { value: 20 })}
                 value={proteinMin}
                 onChange={(e) =>
                   setProteinMin(
@@ -409,7 +419,7 @@ export default function GLP1Hub() {
               </label>
               <input
                 type="number"
-                placeholder="e.g., 15"
+                placeholder={t("glp1Hub.exampleValue", { value: 15 })}
                 value={fatMax}
                 onChange={(e) =>
                   setFatMax(
@@ -426,7 +436,7 @@ export default function GLP1Hub() {
               </label>
               <input
                 type="number"
-                placeholder="e.g., 25"
+                placeholder={t("glp1Hub.exampleValue", { value: 25 })}
                 value={fiberMin}
                 onChange={(e) =>
                   setFiberMin(
@@ -443,7 +453,7 @@ export default function GLP1Hub() {
               </label>
               <input
                 type="number"
-                placeholder="e.g., 2000"
+                placeholder={t("glp1Hub.exampleValue", { value: 2000 })}
                 value={hydrationGoal}
                 onChange={(e) =>
                   setHydrationGoal(
@@ -460,7 +470,7 @@ export default function GLP1Hub() {
               </label>
               <input
                 type="number"
-                placeholder="e.g., 4"
+                placeholder={t("glp1Hub.exampleValue", { value: 4 })}
                 value={mealsPerDay}
                 onChange={(e) =>
                   setMealsPerDay(
@@ -505,6 +515,7 @@ export default function GLP1Hub() {
           </div>
 
           <Button
+            data-walkthrough-target="glp1-hub-save"
             onClick={handleSave}
             disabled={saveMutation.isPending}
             className="bg-lime-600 text-md font-bold text-white w-full rounded-xl mt-4"

@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
@@ -1295,8 +1296,9 @@ function AntiInflammatoryMenuBuilderContent() {
         <div className="mb-6 mt-2 border border-zinc-800 bg-zinc-900/60 backdrop-blur rounded-2xl mx-4">
           <div className="px-4 py-4 flex flex-col gap-3">
             {/* ROW 1: Week Dates (centered) */}
+            <div className="flex justify-end"><WalkthroughPageButton /></div>
             <div className="flex justify-center">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3" data-walkthrough-target="builder-week-navigation">
                 <button
                   type="button"
                   onClick={onPrevWeek}
@@ -1389,7 +1391,7 @@ function AntiInflammatoryMenuBuilderContent() {
 
             {/* ROW 4.6: Hormonal & Metabolic Protocols */}
             <div className="flex justify-center">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs" data-walkthrough-target="builder-hormonal-supports">
                 <span className="font-medium text-white/70"><ClinicalSupportLabel label="Hormonal & Metabolic:" /></span>
                 {[
                   { key: "hashimotos",         label: "Hashimoto's",       activeColor: "text-teal-300",   dotColor: "bg-teal-300",   dotGlow: "shadow-[0_0_4px_rgba(94,234,212,0.9)]"  },
@@ -1428,7 +1430,7 @@ function AntiInflammatoryMenuBuilderContent() {
                   variant="emerald"
                   className="px-3"
                   glow="emerald"
-                  data-wt="wmb-save-week-button"
+                  data-wt="wmb-save-week-button" data-walkthrough-target="builder-save-plan"
                 >
                   {justSaved ? <Check className="h-3 w-3" /> : <Save className="h-3 w-3" />}
                 </PillButton>
@@ -1440,7 +1442,7 @@ function AntiInflammatoryMenuBuilderContent() {
               <div className="inline-flex flex-col items-center gap-1">
                 <PillButton
                   onClick={() => setShowDuplicateDayModal(true)}
-                  data-testid="duplicate-button"
+                  data-testid="duplicate-button" data-walkthrough-target="builder-duplicate"
                   active={true}
                   variant="sky"
                   className="px-3"

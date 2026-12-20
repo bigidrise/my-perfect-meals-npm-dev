@@ -1547,6 +1547,7 @@ export default function Router() {
         <Route path="/business-center/partners/manage" component={GatedPartnerManagement} />
         <Route path="/business-center/how-partnerships-work" component={GatedHowPartnershipsWork} />
         <Route path="/business-center/founding-affiliate" component={GatedFoundingAffiliatePage} />
+        <Route path="/business-center/founding-business" component={GatedFoundingAffiliatePage} />
         <Route path="/business-center/founding-partner" component={GatedFoundingPartnerProgram} />
         <Route path="/business-center/academy" component={GatedAcademyLandingPage} />
         <Route path="/academy" component={AcademyHome} />
@@ -1567,6 +1568,7 @@ export default function Router() {
         {/* Public partner pages — no login required */}
         <Route path="/partners" component={PublicPartnersHub} />
         <Route path="/partners/founding" component={FoundingPartnerProgram} />
+        <Route path="/partners/founding-business" component={FoundingAffiliatePage} />
         <Route path="/partners/industry" component={IndustryPartnerships} />
         <Route path="/partners/healthcare" component={PublicHealthcarePartnerships} />
         <Route path="/partners/white-label" component={WhiteLabelSolutions} />

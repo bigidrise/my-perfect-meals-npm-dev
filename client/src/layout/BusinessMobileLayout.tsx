@@ -96,6 +96,7 @@ export default function BusinessMobileLayout({
           </div>
           <Link
             href="/dashboard"
+            data-walkthrough-target="business-personal-space"
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-semibold text-white/70 transition-colors active:bg-white/10"
             aria-label={t("businessNavigation.exitPersonal")}
           >
@@ -122,7 +123,7 @@ export default function BusinessMobileLayout({
         aria-label={t("businessNavigation.navigation")}
         data-testid="business-mobile-navigation"
       >
-        <div className="grid h-16 grid-cols-5">
+        <div data-walkthrough-target="business-navigation" className="grid h-16 grid-cols-5">
           {MOBILE_BUSINESS_NAV.map((item) => {
             const { path, label, icon: Icon } = item;
             const alsoMatches: readonly string[] =

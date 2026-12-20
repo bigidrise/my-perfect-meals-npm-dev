@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
@@ -93,7 +94,7 @@ export default function SavedMeals() {
       onSuccess: () => {
         toast({
           title: t("savedMeals.removed"),
-          description: `"${row.title}" removed from favorites.`,
+          description: t("savedMeals.removedDescription", { title: row.title }),
         });
       },
     });
@@ -156,8 +157,9 @@ export default function SavedMeals() {
         className="max-w-lg mx-auto px-4 space-y-4 w-full"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 5rem)" }}
       >
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <HowThisWorksLink featureKey="savedMeals" labelKey="tutorialControl.howItWorks" />
+          <WalkthroughPageButton />
         </div>
         {isLoading && (
           <div className="flex justify-center py-12">
@@ -166,10 +168,10 @@ export default function SavedMeals() {
         )}
 
         {!isLoading && allMeals.length === 0 && (
-          <div className="text-center py-16 space-y-3">
+          <div data-walkthrough-target="favorites-empty" className="text-center py-16 space-y-3">
             <Heart className="h-12 w-12 mx-auto text-white/20" />
-            <p className="text-white/50 text-lg">{t("savedMeals.noMeals")}</p>
-            <p className="text-white/40 text-sm">{t("savedMeals.noMealsHint")}</p>
+            <p className="text-white text-lg">{t("savedMeals.noMeals")}</p>
+            <p className="text-white text-sm">{t("savedMeals.noMealsHint")}</p>
           </div>
         )}
 
@@ -191,7 +193,7 @@ export default function SavedMeals() {
                         <div className={`text-sm font-semibold ${section.accent}`}>
                           {section.label}
                         </div>
-                        <div className="text-xs text-white/40">{section.sublabel}</div>
+                        <div className="text-sm text-white">{section.sublabel}</div>
                       </div>
                     </div>
                     <div className="space-y-2">
@@ -220,7 +222,7 @@ export default function SavedMeals() {
                       <div className="text-sm font-semibold text-white/60">
                         {t("savedMeals.otherMeals")}
                       </div>
-                      <div className="text-xs text-white/40">
+                      <div className="text-sm text-white">
                         {t("savedMeals.otherMealsDesc")}
                       </div>
                     </div>
@@ -254,8 +256,8 @@ export default function SavedMeals() {
                     : <ChevronDown className="h-4 w-4" />
                   }
                   {isFetchingNextPage
-                    ? "Loading…"
-                    : `Load more (${totalCount - allMeals.length} remaining)`}
+                    ? t("savedMeals.loadingMore")
+                    : t("savedMeals.loadMore", { count: totalCount - allMeals.length })}
                 </button>
               </div>
             )}

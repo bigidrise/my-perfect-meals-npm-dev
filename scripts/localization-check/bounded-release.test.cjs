@@ -133,9 +133,9 @@ test("all approved current source dispositions validate with zero unresolved cli
   const registry = JSON.parse(read("docs/localization/clinical-registry.json"));
   const document = JSON.parse(read("docs/localization/release-source-dispositions.json"));
   const accepted = validateSourceDispositions(registry, document, read, resources);
-  assert.equal(accepted.size, 38);
-  assert.equal([...accepted.values()].filter(x => x === "retired").length, 17);
-  assert.equal([...accepted.values()].filter(x => x === "localized-display-owner").length, 13);
+  assert.equal(accepted.size, 47);
+  assert.equal([...accepted.values()].filter(x => x === "retired").length, 19);
+  assert.equal([...accepted.values()].filter(x => x === "localized-display-owner").length, 20);
   assert.equal([...accepted.values()].filter(x => x === "localized-rich-text-owner").length, 8);
   const missing = registry.allStrings.filter(entry =>
     !read(entry.file).includes(entry.text) && !hasSourceDisposition(accepted, entry));

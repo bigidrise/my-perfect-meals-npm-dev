@@ -1,8 +1,8 @@
 
 export interface DiabeticPreset {
   id: string;
-  name: string;
-  description: string;
+  nameKey: string;
+  descriptionKey: string;
   guardrails: {
     fastingMin: number;
     fastingMax: number;
@@ -17,8 +17,8 @@ export interface DiabeticPreset {
 export const DIABETIC_PRESETS: DiabeticPreset[] = [
   {
     id: "standard",
-    name: "🩺 Standard Diabetic",
-    description: "ADA-recommended targets for Type 2 diabetes management",
+    nameKey: "diabeticHub.presetStandardName",
+    descriptionKey: "diabeticHub.presetStandardDescription",
     guardrails: {
       fastingMin: 80,
       fastingMax: 130,
@@ -31,8 +31,8 @@ export const DIABETIC_PRESETS: DiabeticPreset[] = [
   },
   {
     id: "strict",
-    name: "🎯 Strict Control",
-    description: "Tighter targets for intensive management or pre-diabetes reversal",
+    nameKey: "diabeticHub.presetStrictName",
+    descriptionKey: "diabeticHub.presetStrictDescription",
     guardrails: {
       fastingMin: 70,
       fastingMax: 100,
@@ -45,8 +45,8 @@ export const DIABETIC_PRESETS: DiabeticPreset[] = [
   },
   {
     id: "cardiac",
-    name: "❤️ Cardiac-Diabetic",
-    description: "Combined heart health + diabetes management (lower sodium, higher fiber)",
+    nameKey: "diabeticHub.presetCardiacName",
+    descriptionKey: "diabeticHub.presetCardiacDescription",
     guardrails: {
       fastingMin: 80,
       fastingMax: 130,
@@ -59,8 +59,8 @@ export const DIABETIC_PRESETS: DiabeticPreset[] = [
   },
   {
     id: "liberal",
-    name: "🌟 Liberal/Elderly",
-    description: "More flexible targets for older adults or hypo-prone patients",
+    nameKey: "diabeticHub.presetLiberalName",
+    descriptionKey: "diabeticHub.presetLiberalDescription",
     guardrails: {
       fastingMin: 90,
       fastingMax: 150,

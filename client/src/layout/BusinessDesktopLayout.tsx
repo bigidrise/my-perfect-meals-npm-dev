@@ -65,7 +65,8 @@ export default function BusinessDesktopLayout({
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <nav className="flex-1 px-3 py-4">
+          <div data-walkthrough-target="business-navigation" className="space-y-1">
           {BUSINESS_NAV.map((item) => {
             const { path, label, icon: Icon } = item;
             const alsoMatches: readonly string[] =
@@ -89,11 +90,13 @@ export default function BusinessDesktopLayout({
               </Link>
             );
           })}
+          </div>
         </nav>
 
         <div className="border-t border-white/10 p-3">
           <Link
             href="/dashboard"
+            data-walkthrough-target="business-personal-space"
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5 hover:text-white"
           >
             <LayoutDashboard className="h-4 w-4 shrink-0" />

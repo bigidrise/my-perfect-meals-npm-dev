@@ -55,7 +55,7 @@ interface AcademyStatus {
   certificateNumber: string | null;
 }
 
-export default function AcademyHome() {
+export default function AcademyHome({ businessEntry = false }: { businessEntry?: boolean } = {}) {
   const { t: translateHeading } = useHeadingCopy();
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
@@ -86,6 +86,50 @@ export default function AcademyHome() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [user, authLoading]);
+
+  useEffect(() => {
+    if (!businessEntry || authLoading || !user?.id) return;
+
+    let active = true;
+    let requestId = 0;
+
+    async function refreshProgress() {
+      const id = ++requestId;
+
+      const [academy, resolved] = await Promise.all([
+        apiRequest("/api/academy/platform-mastery/status").catch(() => null),
+        apiRequest<AcademyProgression>(
+          `/api/certifications/academy-progression?_t=${Date.now()}`,
+          { headers: { "Cache-Control": "no-cache" } }
+        ).catch(() => null),
+      ]);
+
+      if (!active || id !== requestId) return;
+      if (academy) setStatus(academy as AcademyStatus);
+      if (resolved) setProgression(resolved);
+    }
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshProgress();
+      }
+    };
+
+    const refreshOnReturn = () => {
+      void refreshProgress();
+    };
+
+    window.addEventListener("focus", refreshOnReturn);
+    window.addEventListener("pageshow", refreshOnReturn);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshOnReturn);
+      window.removeEventListener("pageshow", refreshOnReturn);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [businessEntry, authLoading, user?.id]);
 
   // Public educational entry experience when unauthenticated (no infinite spinner,
   // no protected account data, immediate access to official YouTube tutorials).
@@ -213,7 +257,7 @@ export default function AcademyHome() {
   const isCertified = isPlatformCertified;
   const isMarketingCertified = progression?.phase2.complete ?? false;
   // Core certified = Platform Mastery + Marketing & Coaching complete
-  const isCoreCertified = progression?.specialist.eligible ?? false;
+  const isCoreCertified = progression?.summary?.coreComplete ?? progression?.specialist.eligible ?? false;
   // ProCare workspace: they already have a professional account set up
   const hasProCareWorkspace =
     user?.professionalRole === "trainer" || user?.professionalRole === "physician";
@@ -250,6 +294,19 @@ export default function AcademyHome() {
   function renderCertificationCTA() {
     if (loading) return null;
 
+    if (businessEntry && !isCoreCertified) {
+      return (
+        <button
+          onClick={() => setLocation("/professional-onboarding-bridge")}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-orange-600 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
+        >
+          <GraduationCap className="h-4 w-4" />
+          {t("academyLearningHome.startCertification")}
+          <ChevronRight className="h-4 w-4 opacity-70" />
+        </button>
+      );
+    }
+
     // State 5: Both done + ProCare workspace already exists
     if (
       isCoreCertified &&
@@ -263,7 +320,7 @@ export default function AcademyHome() {
           className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-orange-600 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
         >
           <GraduationCap className="h-4 w-4" />
-          Open ProCare
+          {t("academyLearningHome.openProCare")}
           <ChevronRight className="h-4 w-4 opacity-70" />
         </button>
       );
@@ -276,8 +333,8 @@ export default function AcademyHome() {
           <div className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
             <Sparkles className="h-5 w-5 text-emerald-400 flex-shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-emerald-300">My Perfect Meals Certified</p>
-              <p className="text-xs text-emerald-300/60 mt-0.5">Core certification complete — you're all set.</p>
+              <p className="text-sm font-semibold text-emerald-300">{t("academyLearningHome.coreCertified")}</p>
+              <p className="text-sm text-white mt-0.5">{t("academyLearningHome.coreComplete")}</p>
             </div>
           </div>
           {progression?.proCare.eligible && (
@@ -286,7 +343,7 @@ export default function AcademyHome() {
             className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/10 border border-white/15 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
           >
             <GraduationCap className="h-4 w-4 text-orange-400" />
-            Continue to ProCare Certification
+            {t("academyLearningHome.continueProCare")}
             <ChevronRight className="h-4 w-4 opacity-50" />
           </button>
           )}
@@ -302,7 +359,7 @@ export default function AcademyHome() {
           className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-orange-600 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
         >
           <GraduationCap className="h-4 w-4" />
-          Continue Certification
+          {t("academyLearningHome.continueCertification")}
           <ChevronRight className="h-4 w-4 opacity-70" />
         </button>
       );
@@ -315,7 +372,7 @@ export default function AcademyHome() {
         className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/10 border border-white/15 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
       >
         <GraduationCap className="h-4 w-4 text-orange-400" />
-        {isPlatformCertified ? "Continue Certification" : "Start Certification Path"}
+        {t(isPlatformCertified ? "academyLearningHome.continueCertification" : "academyLearningHome.startCertification")}
         <ChevronRight className="h-4 w-4 opacity-50" />
       </button>
     );
@@ -328,6 +385,7 @@ export default function AcademyHome() {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
     >
+      {!businessEntry && (
       <div
         className={`academy-navigation-header fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
@@ -337,11 +395,19 @@ export default function AcademyHome() {
           <h1 className="text-base font-bold text-white">{translateHeading("My Perfect Meals Academy")}</h1>
         </div>
       </div>
+      )}
 
       <div
         className="px-4 max-w-2xl mx-auto space-y-5"
-        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 5rem)" }}
+        style={{ paddingTop: businessEntry ? "1rem" : "calc(env(safe-area-inset-top, 0px) + 5rem)" }}
       >
+        {businessEntry && (
+          <AcademyBackButton
+            onClick={() => setLocation("/business-center/partners")}
+            label={t("academyLearningHome.partnerPrograms")}
+          />
+        )}
+
         {/* Hero */}
         <motion.div
           className="text-center py-4 space-y-3"
@@ -359,12 +425,11 @@ export default function AcademyHome() {
               {translateHeading("My Perfect Meals Academy")}
             </h2>
             <p className="text-orange-400 text-sm font-medium mt-1">
-              Learn. Practice. Certify.
+              {t("academyLearningHome.tagline")}
             </p>
           </div>
-          <p className="text-white/55 text-sm leading-relaxed max-w-sm mx-auto">
-            The Academy is where you learn the platform, complete hands-on
-            exercises, and — if you choose — earn a certification.
+          <p className="text-white text-sm leading-relaxed max-w-sm mx-auto">
+            {t("academyLearningHome.intro")}
           </p>
         </motion.div>
 
@@ -379,13 +444,13 @@ export default function AcademyHome() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-orange-400 uppercase tracking-widest mb-1">
-                  Learn
+                  {t("academyLearningHome.learn")}
                 </p>
                 <h3 className="text-base font-bold text-white">
                   {translateHeading("Platform Mastery")}
                 </h3>
-                <p className="text-xs text-white/50 mt-1">
-                  Open to everyone · Learning Mode does not issue a certificate
+                <p className="text-sm text-white mt-1">
+                  {t("academyLearningHome.learningMode")}
                 </p>
               </div>
               {loading ? (
@@ -393,7 +458,7 @@ export default function AcademyHome() {
               ) : (
                 <div className="px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-500/30 flex-shrink-0">
                   <span className="text-orange-300 text-xs font-semibold">
-                    {isCertified ? "Certified" : `${completedLessons}/${PLATFORM_MASTERY_LESSONS.length} lessons`}
+                    {isCertified ? t("academyLearningHome.certified") : t("academyLearningHome.lessonProgress", { completed: completedLessons, total: PLATFORM_MASTERY_LESSONS.length })}
                   </span>
                 </div>
               )}
@@ -411,13 +476,13 @@ export default function AcademyHome() {
               return (
                 <motion.button
                   key={lesson.num}
-                  className={`w-full text-left px-5 py-3.5 flex items-center gap-3 transition-colors ${locked ? "opacity-45 cursor-default" : "active:bg-white/5"}`}
+                  className={`w-full text-left px-5 py-3.5 flex items-center gap-3 transition-colors ${locked ? "opacity-80 cursor-default" : "active:bg-white/5"}`}
                   onClick={() => {
                     if (locked) return;
                     setLocation(`/academy/platform-mastery/lesson/lesson-0${lesson.num}`);
                   }}
                   initial={{ opacity: 0, x: -6 }}
-                  animate={{ opacity: locked ? 0.45 : 1, x: 0 }}
+                  animate={{ opacity: locked ? 0.8 : 1, x: 0 }}
                   transition={{ delay: 0.12 + i * 0.04 }}
                 >
                   {locked ? (
@@ -435,18 +500,18 @@ export default function AcademyHome() {
                         {String(lesson.num).padStart(2, "0")}
                       </span>
                       <span
-                        className={`text-sm font-semibold leading-snug ${done ? "text-white/50" : locked ? "text-white/40" : "text-white"}`}
+                        className={`text-sm font-semibold leading-snug ${locked ? "text-white/80" : "text-white"}`}
                       >
-                        {lesson.title}
+                        {t(`academyLearningHome.lessons.lesson${lesson.num}.title`, { defaultValue: lesson.title })}
                       </span>
                     </div>
-                    <p className="text-xs text-white/35 mt-0.5 ml-6">
-                      {lesson.subtitle}
+                    <p className="text-sm text-white mt-0.5 ml-6">
+                      {t(`academyLearningHome.lessons.lesson${lesson.num}.description`, { defaultValue: lesson.subtitle })}
                     </p>
                   </div>
                   {locked ? (
                     <span className="text-[10px] text-white/25 font-medium flex-shrink-0">
-                      Locked
+                      {t("academyLearningHome.locked")}
                     </span>
                   ) : (
                     <ChevronRight className="h-4 w-4 text-white/20 flex-shrink-0" />
@@ -457,13 +522,25 @@ export default function AcademyHome() {
           </div>
 
           <div className="px-5 py-4 bg-black/20 border-t border-white/5">
+            {!loading && nextLesson && (
+              <button
+                onClick={() => setLocation(`/academy/platform-mastery/lesson/lesson-0${nextLesson.num}`)}
+                className="mb-3 w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-orange-600 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
+              >
+                <BookOpen className="h-4 w-4" />
+                {t(completedLessons > 0 || getLessonStatus(nextLesson.num) === "in_progress"
+                  ? "academyLearningHome.continueLearning"
+                  : "academyLearningHome.startLearning")}
+                <ChevronRight className="h-4 w-4 opacity-70" />
+              </button>
+            )}
             {isCertified ? (
               <button
                 onClick={() => setLocation("/academy/platform-mastery/complete")}
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 font-semibold text-sm active:scale-[0.98] transition-transform"
               >
                 <Award className="h-4 w-4" />
-                View Your Certificate
+                {t("academyLearningHome.viewCertificate")}
               </button>
             ) : allDone && status?.isCertificationTrack ? (
               <button
@@ -471,7 +548,7 @@ export default function AcademyHome() {
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-orange-600 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
               >
                 <Award className="h-4 w-4" />
-                Claim Your Certificate
+                {t("academyLearningHome.claimCertificate")}
                 <ChevronRight className="h-4 w-4 opacity-70" />
               </button>
             ) : allDone && !status?.isCertificationTrack ? (
@@ -480,7 +557,7 @@ export default function AcademyHome() {
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/10 border border-white/15 text-white font-semibold text-sm active:scale-[0.98] transition-transform"
               >
                 <GraduationCap className="h-4 w-4 text-orange-400" />
-                {getNextCertificationStep().label}
+                {t(`academyLearningHome.nextSteps.${getNextCertificationStep().label}`, { defaultValue: getNextCertificationStep().label })}
                 <ChevronRight className="h-4 w-4 opacity-50" />
               </button>
             ) : null}
@@ -496,13 +573,13 @@ export default function AcademyHome() {
         >
           <div className="px-5 pt-5 pb-4 border-b border-white/8">
             <p className="text-xs font-semibold text-orange-400 uppercase tracking-widest mb-1">
-              Become Certified
+              {t("academyLearningHome.becomeCertified")}
             </p>
             <h3 className="text-base font-bold text-white">
               {translateHeading("Certification Path")}
             </h3>
-            <p className="text-xs text-white/50 mt-1">
-              For coaches, trainers, healthcare professionals, and partners
+            <p className="text-sm text-white mt-1">
+              {t("academyLearningHome.audience")}
             </p>
           </div>
 
@@ -526,15 +603,15 @@ export default function AcademyHome() {
                     {item.icon}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <p className={`text-sm font-semibold ${locked ? "text-white/40" : "text-white"}`}>
-                      {item.label}
+                    <p className={`text-sm font-semibold ${locked ? "text-white/80" : "text-white"}`}>
+                      {t(`academyLearningHome.certifications.phase${i + 1}.title`, { defaultValue: item.label })}
                       {i === 2 && (
                         <span className="ml-2 text-[10px] font-normal text-white/30 uppercase tracking-wider">
-                          optional
+                          {t("academyLearningHome.optional")}
                         </span>
                       )}
                     </p>
-                    <p className="text-xs text-white/45 mt-0.5">{item.desc}</p>
+                    <p className="text-sm text-white mt-0.5">{t(`academyLearningHome.certifications.phase${i + 1}.description`, { defaultValue: item.desc })}</p>
                   </div>
                   {itemDone ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-400 flex-shrink-0 mt-0.5" />
@@ -557,16 +634,16 @@ export default function AcademyHome() {
                   ? isMarketingCertified
                     ? "bg-emerald-500/10 border-emerald-500/20"
                     : locked
-                    ? "bg-white/[0.02] border-white/6 opacity-45"
+                    ? "bg-white/[0.02] border-white/6 opacity-80"
                     : "bg-orange-500/10 border-orange-500/25"
-                  : "bg-white/[0.03] border-white/8 opacity-50"
+                  : "bg-white/[0.03] border-white/8 opacity-80"
               }`;
 
               return isClickable ? (
                 <motion.button
                   key={i}
                   className={`w-full text-left ${sharedClass} active:scale-[0.98] transition-transform`}
-                  onClick={() => setLocation(item.route!)}
+                  onClick={() => setLocation(businessEntry && i === 0 ? "/academy/platform-mastery" : item.route!)}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.22 + i * 0.05 }}
@@ -591,15 +668,16 @@ export default function AcademyHome() {
           <div className="px-5 pb-4 pt-1">
             <div className="p-3.5 rounded-xl bg-orange-500/8 border border-orange-500/15">
               {isCoreCertified ? (
-                <p className="text-xs text-emerald-200/70 leading-relaxed text-center">
-                  <span className="font-semibold text-emerald-300">My Perfect Meals Certified ✓</span>
-                  {"  "}—{"  "}
-                  ProCare is an advanced optional path for professionals who manage clients.
+                <p className="text-sm text-white leading-relaxed text-center">
+                  <span className="font-semibold text-emerald-300">{t("academyLearningHome.coreCertified")} ✓</span>
+                  {" — "}{t("academyLearningHome.advancedPath")}
                 </p>
               ) : (
-                <p className="text-xs text-orange-200/70 leading-relaxed text-center">
-                  <span className="font-semibold text-orange-300">Platform Mastery + Marketing & Coaching</span>
-                  {" "}earns your core certification. ProCare is optional, for client-facing professionals.
+                <p className="text-sm text-white leading-relaxed text-center">
+                  {t("academyLearningHome.certificationGuide")}
+                  <span className="block mt-2">
+                    {t("academyLearningHome.affiliateNote")}
+                  </span>
                 </p>
               )}
             </div>
@@ -631,10 +709,8 @@ export default function AcademyHome() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.36 }}
         >
-          <p className="text-xs text-orange-200/75 leading-relaxed text-center">
-            After you earn your certification, everything stays accessible. Come back
-            to any lesson anytime — no retest, no penalty. As the platform grows, the
-            Academy grows with it.
+          <p className="text-sm text-white leading-relaxed text-center">
+            {t("academyLearningHome.returnToLessons")}
           </p>
         </motion.div>
       </div>

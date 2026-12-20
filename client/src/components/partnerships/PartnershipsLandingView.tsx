@@ -96,7 +96,7 @@ export function PartnershipsLandingView({
       {/* Three Primary Opportunities */}
       <section aria-label={t("partnershipsLanding.heading")} className="space-y-4">
         {/* 1. Affiliate & Creator Program */}
-        <article className="rounded-2xl bg-black/65 border border-orange-500/40 p-5 space-y-3">
+        <article data-walkthrough-target="business-affiliate" className="rounded-2xl bg-black/65 border border-orange-500/40 p-5 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="p-2.5 rounded-xl bg-orange-500/20 text-orange-400 shrink-0">
@@ -137,7 +137,7 @@ export function PartnershipsLandingView({
         </article>
 
         {/* 2. Business & Professional */}
-        <article className="rounded-2xl bg-black/65 border border-orange-500/35 p-5 space-y-3">
+        <article data-walkthrough-target="business-professional" className="rounded-2xl bg-black/65 border border-orange-500/35 p-5 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="p-2.5 rounded-xl bg-orange-500/20 text-orange-400 shrink-0">
@@ -170,7 +170,7 @@ export function PartnershipsLandingView({
         </article>
 
         {/* 3. Founding Business Partners */}
-        <article className="rounded-2xl bg-black/65 border border-white/15 p-5 space-y-3">
+        <article data-walkthrough-target="business-founding" className="rounded-2xl bg-black/65 border border-white/15 p-5 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="p-2.5 rounded-xl bg-orange-500/15 text-orange-400 shrink-0">
@@ -201,7 +201,7 @@ export function PartnershipsLandingView({
       </section>
 
       {/* Additional Opportunities */}
-      <section className="space-y-2.5">
+      <section data-walkthrough-target="business-additional" className="space-y-2.5">
         <h2 className="text-xs font-bold uppercase tracking-widest text-orange-400 px-1">
           {t("partnershipsLanding.additionalHeading")}
         </h2>
@@ -244,7 +244,7 @@ export function PartnershipsLandingView({
       </section>
 
       {/* Education & Video Resources */}
-      <section className="space-y-3">
+      <section data-walkthrough-target="business-education" className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-widest text-orange-400 px-1">
           {t("partnershipsLanding.educationHeading")}
         </h2>
@@ -307,7 +307,7 @@ export function PartnershipsLandingView({
       </section>
 
       {/* Consultation & Disclosures */}
-      <footer className="rounded-2xl bg-orange-500/10 border border-orange-500/25 p-5 text-center space-y-3">
+      <footer data-walkthrough-target="business-consultation" className="rounded-2xl bg-orange-500/10 border border-orange-500/25 p-5 text-center space-y-3">
         <p className="text-white text-sm font-semibold">
           {t("partnershipsLanding.consultation.prompt")}
         </p>

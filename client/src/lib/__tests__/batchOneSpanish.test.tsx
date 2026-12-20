@@ -146,7 +146,7 @@ test.each([
   view.unmount();
   view = render(<HydrationCenter />);
   expect(screen.getByTestId("hydration-door-everyday")).toHaveTextContent(language === "es" ? "Hidratación cotidiana" : "Everyday Hydration");
-  expect(screen.getByTestId("basic-hydration-submit")).toHaveTextContent(language === "es" ? "Registrar líquido" : "Log fluid");
+  expect(screen.getByTestId("hydration-add-custom")).toHaveTextContent(language === "es" ? "Añadir a hoy" : "Add to today");
   captureReview(`hydration-loading-${language}`);
   view.unmount();
   view = render(<DiabeticHub />);
@@ -497,8 +497,14 @@ test("loaded Hydration shows its ordinary policy heading and empty history with 
   });
   render(<HydrationCenter />);
   expect(await screen.findByText("Registra sin una fórmula")).toBeVisible();
-  expect(screen.getByText("No personal numeric target has been set by an authorized clinician. You can still track fluids and get practical help.")).toBeVisible();
+  expect(screen.getByText("Un profesional clínico autorizado aún no ha establecido un objetivo numérico personal. Puedes seguir registrando líquidos y recibir ayuda práctica.")).toBeVisible();
   captureReview("hydration-loaded-es");
+  expect(screen.getByTestId("hydration-how-to-use")).not.toBeVisible();
+
+  fireEvent.click(
+    screen.getByTestId("hydration-learning").querySelector("summary")!
+  );
+
   expect(screen.getByRole("heading", { name: /Empieza aquí/i })).toBeVisible();
   captureReview("hydration-guide-es");
   expect(mockCreate).not.toHaveBeenCalled();

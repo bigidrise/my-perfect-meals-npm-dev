@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
@@ -30,11 +31,32 @@ import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 import { useToast } from "@/hooks/use-toast";
 import { MealImageSlot } from "@/components/ui/MealImageSlot";
 import { useMealImages } from "@/hooks/useMealImages";
-import { useCopilot } from "@/components/copilot/CopilotContext";
-import { shouldAllowAutoOpen } from "@/components/copilot/CopilotRespectGuard";
+import { useModalWalkthrough } from "@/components/walkthrough/useModalWalkthrough";
+import { recipeMakerModalWalkthrough } from "@/lib/walkthrough/pageWalkthroughRegistry";
+import {
+  SafetyGuardBanner,
+  type SafetyAlertState,
+} from "@/components/SafetyGuardBanner";
 
 type InputMode = "camera" | "upload" | "voice" | "text";
 type ModalPhase = "capture" | "options" | "processing" | "preview" | "error";
+
+interface RecipeMakerGovernanceRetry {
+  governanceDecision?: "accept_alternative";
+  governanceOverrideToken?: string;
+  advisoryInput?: string;
+  resolvedTargetMealType?: string;
+  resolvedGenerationMode?: string;
+}
+
+interface RecipeMakerAdvisoryState {
+  alert: SafetyAlertState;
+  advisoryAction: string;
+  advisoryInput: string;
+  resolvedTargetMealType: string;
+  resolvedGenerationMode: string;
+  forReroll: boolean;
+}
 
 interface InspirationCaptureModalProps {
   open: boolean;
@@ -193,14 +215,12 @@ export default function InspirationCaptureModal({
   profileName,
   onScanResult,
 }: InspirationCaptureModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { t: foodCopy } = useConsumerCopy();
   const isSmartScan = destination === "smart-scan";
   const isCompanionScan = isSmartScan && profileType === "companion" && !!profileName;
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const { open: openCopilot, setLastResponse } = useCopilot();
-  const hasTriggeredExplanation = useRef(false);
 
   // Restore last recipe scan when modal opens (recipe destination only)
   useEffect(() => {
@@ -236,28 +256,6 @@ export default function InspirationCaptureModal({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, destination]);
 
-  useEffect(() => {
-    if (!open || isSmartScan) {
-      hasTriggeredExplanation.current = false;
-      return;
-    }
-    if (hasTriggeredExplanation.current) return;
-    if (!shouldAllowAutoOpen()) return;
-    hasTriggeredExplanation.current = true;
-    const timer = setTimeout(() => {
-      openCopilot();
-      setTimeout(() => {
-        setLastResponse({
-          title: t("inspiration.copilotTitle"),
-          description: t("inspiration.copilotDescription"),
-          spokenText: t("inspiration.copilotSpokenText"),
-          autoClose: true,
-        });
-      }, 300);
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [open, openCopilot, setLastResponse]);
-
   // ── Phase ──
   const [phase, setPhase] = useState<ModalPhase>("capture");
 
@@ -268,6 +266,12 @@ export default function InspirationCaptureModal({
   const [textInput, setTextInput] = useState("");
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const [isListening, setIsListening] = useState(false);
+
+  const recipeTour = useModalWalkthrough(
+    recipeMakerModalWalkthrough,
+    open && !isSmartScan && profileType === "human",
+    !isListening && (phase === "capture" || phase === "error"),
+  );
 
   // ── Options state ──
   const [servings, setServings] = useState(2);
@@ -294,6 +298,9 @@ export default function InspirationCaptureModal({
   // can show a calm inline note rather than a red toast, while keeping the
   // existing cards on screen unchanged.
   const [tryMoreConstraintMsg, setTryMoreConstraintMsg] = useState<string | null>(null);
+  // Food Governance one-action advisory decision (dietary preference vs. explicit recipe)
+  const [advisoryDecision, setAdvisoryDecision] = useState<RecipeMakerAdvisoryState | null>(null);
+  const [acknowledgingAdvisory, setAcknowledgingAdvisory] = useState(false);
 
   // ── Lazy image hydration ──
   // setOptions forwards updates from useMealImages into result.options so each
@@ -458,6 +465,11 @@ export default function InspirationCaptureModal({
   );
 
   const startListening = useCallback(() => {
+    if (speechRef.current) return;
+
+    const recipeDictation = !isSmartScan && mode === "text";
+    const existingRecipe = recipeDictation ? textInput.trimEnd() : "";
+
     const SR =
       (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
@@ -467,28 +479,41 @@ export default function InspirationCaptureModal({
         description: t("inspiration.voiceNotSupportedDesc"),
         variant: "destructive",
       });
-      switchMode("text");
+      if (!recipeDictation) switchMode("text");
       return;
     }
 
     const recognition = new SR();
-    recognition.lang = "en-US";
+    recognition.lang = (i18n?.resolvedLanguage || i18n?.language || "en")
+      .startsWith("es") ? "es-ES" : "en-US";
     recognition.continuous = true;
     recognition.interimResults = true;
     speechRef.current = recognition;
 
-    let finalTranscript = "";
     recognition.onresult = (ev: any) => {
-      let interim = "";
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const t = ev.results[i][0].transcript;
-        if (ev.results[i].isFinal) finalTranscript += t + " ";
-        else interim += t;
+      if (speechRef.current !== recognition) return;
+
+      const transcript = Array.from(
+        { length: ev.results.length },
+        (_, index) => ev.results[index][0].transcript
+      ).join(" ").trim();
+
+      if (recipeDictation) {
+        setTextInput([existingRecipe, transcript].filter(Boolean).join("\\n"));
+      } else {
+        setVoiceTranscript(transcript);
       }
-      setVoiceTranscript((finalTranscript + interim).trim());
     };
-    recognition.onend = () => setIsListening(false);
+
+    recognition.onend = () => {
+      if (speechRef.current !== recognition) return;
+      speechRef.current = null;
+      setIsListening(false);
+    };
+
     recognition.onerror = () => {
+      if (speechRef.current !== recognition) return;
+      speechRef.current = null;
       setIsListening(false);
       toast({
         title: t("inspiration.micErrorTitle"),
@@ -497,9 +522,19 @@ export default function InspirationCaptureModal({
       });
     };
 
-    recognition.start();
-    setIsListening(true);
-  }, [toast, switchMode]);
+    try {
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      speechRef.current = null;
+      setIsListening(false);
+      toast({
+        title: t("inspiration.micErrorTitle"),
+        description: t("inspiration.micErrorDesc"),
+        variant: "destructive",
+      });
+    }
+  }, [toast, switchMode, isSmartScan, mode, textInput, i18n?.resolvedLanguage, i18n?.language, t]);
 
   const stopListening = useCallback(() => {
     if (speechRef.current) {
@@ -511,9 +546,56 @@ export default function InspirationCaptureModal({
     setIsListening(false);
   }, []);
 
-  const generate = useCallback(async () => {
+  useEffect(() => {
+    if (!open) stopListening();
+
+    return () => {
+      const recognition = speechRef.current;
+      speechRef.current = null;
+      if (recognition) {
+        try { recognition.abort(); } catch {}
+      }
+    };
+  }, [open, stopListening]);
+
+  const buildAdvisoryState = useCallback(
+    (data: any, forReroll: boolean): RecipeMakerAdvisoryState => ({
+      alert: {
+        show: true,
+        result: "ADVISORY",
+        blockedTerms: Array.isArray(data.blockedTerms)
+          ? data.blockedTerms
+          : data.requestedFood
+            ? [String(data.requestedFood)]
+            : [],
+        blockedCategories: Array.isArray(data.blockedCategories)
+          ? data.blockedCategories
+          : ["dietary identity"],
+        ambiguousTerms: [],
+        message: typeof data.message === "string" ? data.message : "",
+        suggestion: typeof data.suggestion === "string" ? data.suggestion : undefined,
+        reasonCode: typeof data.reasonCode === "string" ? data.reasonCode : undefined,
+        enforcementLevel: data.enforcementLevel === "hard_block" ? "hard_block" : "advisory",
+        overrideAllowed: data.overrideAllowed === true,
+        requestedFood: typeof data.requestedFood === "string" ? data.requestedFood : undefined,
+        recommendedAlternative:
+          typeof data.recommendedAlternative === "string" ? data.recommendedAlternative : undefined,
+      },
+      advisoryAction: typeof data.advisoryAction === "string" ? data.advisoryAction : "craving_creator",
+      advisoryInput: typeof data.advisoryInput === "string" ? data.advisoryInput : "",
+      resolvedTargetMealType:
+        typeof data.resolvedTargetMealType === "string" ? data.resolvedTargetMealType : "dinner",
+      resolvedGenerationMode:
+        data.resolvedGenerationMode === "recipe" ? "recipe" : "meal",
+      forReroll,
+    }),
+    [],
+  );
+
+  const generate = useCallback(async (retry?: RecipeMakerGovernanceRetry) => {
     setPhase("processing");
     setErrorMsg("");
+    setAdvisoryDecision(null);
     try {
       const body: any = {
         inputType: mode,
@@ -523,6 +605,19 @@ export default function InspirationCaptureModal({
         prepStyle,
         ...(cuisineOverrideEnabled && cuisineOverrideValue
           ? { cuisineOverride: cuisineOverrideValue }
+          : {}),
+        ...(retry?.governanceDecision
+          ? { governanceDecision: retry.governanceDecision }
+          : {}),
+        ...(retry?.governanceOverrideToken
+          ? { governanceOverrideToken: retry.governanceOverrideToken }
+          : {}),
+        ...(retry?.advisoryInput
+          ? {
+              advisoryInput: retry.advisoryInput,
+              resolvedTargetMealType: retry.resolvedTargetMealType,
+              resolvedGenerationMode: retry.resolvedGenerationMode,
+            }
           : {}),
       };
 
@@ -542,7 +637,17 @@ export default function InspirationCaptureModal({
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || t("inspiration.somethingWrong"));
+      if (!res.ok) {
+        if (res.status === 409 && data?.code === "FOOD_GOVERNANCE_DECISION_REQUIRED") {
+          setAdvisoryDecision(buildAdvisoryState(data, false));
+          setPhase("options");
+          return;
+        }
+        if (data?.reasonCode === "generation_format_error") {
+          throw new Error(t("inspiration.generationFormatError"));
+        }
+        throw new Error(data.error || t("inspiration.somethingWrong"));
+      }
 
       // Normalize options to have stable ids before setting state and hydrating
       const normalizedData = Array.isArray(data.options)
@@ -577,7 +682,9 @@ export default function InspirationCaptureModal({
       }
     } catch (err: any) {
       setErrorMsg(err.message || t("inspiration.createFailedMsg"));
-      setPhase("error");
+      // Stay on Customize/Options so the error is immediately visible at the top
+      // and the user's original recipe/photo and customization settings stay intact.
+      setPhase("options");
     }
   }, [
     mode,
@@ -627,17 +734,18 @@ export default function InspirationCaptureModal({
   }, [result, selectedOptionIndex, toast]);
 
   // Regenerate 3 new options locked to the same captured input (same dish, new variations)
-  const handleTryMore = useCallback(async () => {
+  const handleTryMore = useCallback(async (retry?: RecipeMakerGovernanceRetry) => {
     // Keep the existing cards visible — only replace them once new ones arrive.
     setIsRegenerating(true);
     setTryMoreConstraintMsg(null);
+    setAdvisoryDecision(null);
     try {
       // Reconstruct generation context — the local capture state (capturedText /
       // capturedBase64 / mode) is only populated when the user generated in this
       // session.  When cards come from a localStorage restore those fields are at
       // their defaults ("upload", null, "").  Fall back to the extractedDescription
       // that the server embeds in every result so Try 3 More always has content.
-      const body = resolveTryMoreRequestBody({
+      const baseBody = resolveTryMoreRequestBody({
         mode,
         capturedBase64,
         capturedText,
@@ -654,7 +762,7 @@ export default function InspirationCaptureModal({
       // send a meaningful request.  Show a clear message so the user knows
       // what to do instead of hitting the server with a blank content field
       // and getting a generic error.
-      if (!body) {
+      if (!baseBody) {
         toast({
           title: t("inspiration.tryMoreNoContentTitle", "Re-enter your request"),
           description: t(
@@ -667,6 +775,23 @@ export default function InspirationCaptureModal({
         return;
       }
 
+      const body = {
+        ...baseBody,
+        ...(retry?.governanceDecision
+          ? { governanceDecision: retry.governanceDecision }
+          : {}),
+        ...(retry?.governanceOverrideToken
+          ? { governanceOverrideToken: retry.governanceOverrideToken }
+          : {}),
+        ...(retry?.advisoryInput
+          ? {
+              advisoryInput: retry.advisoryInput,
+              resolvedTargetMealType: retry.resolvedTargetMealType,
+              resolvedGenerationMode: retry.resolvedGenerationMode,
+            }
+          : {}),
+      };
+
       const res = await fetch(apiUrl("/api/inspiration/capture"), {
         method: "POST",
         headers: { "Content-Type": "application/json", ...getAuthHeaders() },
@@ -674,6 +799,10 @@ export default function InspirationCaptureModal({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 409 && data?.code === "FOOD_GOVERNANCE_DECISION_REQUIRED") {
+          setAdvisoryDecision(buildAdvisoryState(data, true));
+          return;
+        }
         // Two distinct non-ok outcomes — keep them separate in the UI:
         //
         // constraint_conflict: the system worked correctly and determined no
@@ -745,11 +874,74 @@ export default function InspirationCaptureModal({
     t,
     toast,
     hydrateImages,
+    buildAdvisoryState,
   ]);
+
+  const handleAcceptAdvisoryAlternative = useCallback(() => {
+    if (!advisoryDecision) return;
+    const retry: RecipeMakerGovernanceRetry = {
+      governanceDecision: "accept_alternative",
+      advisoryInput: advisoryDecision.advisoryInput,
+      resolvedTargetMealType: advisoryDecision.resolvedTargetMealType,
+      resolvedGenerationMode: advisoryDecision.resolvedGenerationMode,
+    };
+    const isReroll = advisoryDecision.forReroll;
+    setAdvisoryDecision(null);
+    if (isReroll) {
+      void handleTryMore(retry);
+    } else {
+      void generate(retry);
+    }
+  }, [advisoryDecision, generate, handleTryMore]);
+
+  const handleContinueAdvisoryAnyway = useCallback(async () => {
+    if (!advisoryDecision || acknowledgingAdvisory) return;
+    const reasonCode = advisoryDecision.alert.reasonCode;
+    if (!reasonCode || !advisoryDecision.advisoryInput) return;
+    setAcknowledgingAdvisory(true);
+    try {
+      const response = await fetch(apiUrl("/api/food-governance/acknowledge"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        credentials: "include",
+        body: JSON.stringify({
+          input: advisoryDecision.advisoryInput,
+          builderId: advisoryDecision.advisoryAction,
+          reasonCode,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.governanceOverrideToken) {
+        toast({
+          title: t("inspiration.somethingWrong"),
+          description: data?.error || t("inspiration.createFailedMsg"),
+          variant: "destructive",
+        });
+        return;
+      }
+      // Single-use token is handed directly to this one retry and never stored.
+      const retry: RecipeMakerGovernanceRetry = {
+        governanceOverrideToken: data.governanceOverrideToken,
+        advisoryInput: advisoryDecision.advisoryInput,
+        resolvedTargetMealType: advisoryDecision.resolvedTargetMealType,
+        resolvedGenerationMode: advisoryDecision.resolvedGenerationMode,
+      };
+      const isReroll = advisoryDecision.forReroll;
+      setAdvisoryDecision(null);
+      if (isReroll) {
+        await handleTryMore(retry);
+      } else {
+        await generate(retry);
+      }
+    } finally {
+      setAcknowledgingAdvisory(false);
+    }
+  }, [advisoryDecision, acknowledgingAdvisory, generate, handleTryMore, t, toast]);
 
   // Explicitly clear the saved scan — only the user can do this, never automatic
   const clearScan = useCallback(() => {
     try { localStorage.removeItem("mpm.recipe.lastScan"); } catch {}
+    setAdvisoryDecision(null);
     reset();
   }, [reset]);
 
@@ -785,8 +977,15 @@ export default function InspirationCaptureModal({
         >
 
           {!isSmartScan && profileType === "human" && (
-            <div className="flex justify-end mb-4 [@media(max-height:450px)]:mb-1" data-testid="recipe-maker-top-help">
-              <HowThisWorksLink featureKey="recipeMaker" labelKey="tutorialControl.howItWorks" />
+            <div className="flex items-center justify-between gap-2 mb-4" data-testid="recipe-maker-top-help">
+              {recipeTour.button}
+              <div
+                data-walkthrough-target="recipe-modal-video"
+                className={recipeTour.activeTarget === "recipe-modal-video"
+                  ? "rounded-xl ring-2 ring-orange-400" : ""}
+              >
+                <HowThisWorksLink featureKey="recipeMaker" labelKey="tutorialControl.howItWorks" />
+              </div>
             </div>
           )}
 
@@ -827,6 +1026,8 @@ export default function InspirationCaptureModal({
             </p>
           </DialogHeader>
 
+          {recipeTour.panel}
+
           {isSmartScan && profileType === "human" && (
             <div className="flex justify-end mb-5">
               <HowThisWorksLink featureKey="productScan" labelKey="tutorialControl.howItWorks" />
@@ -840,7 +1041,13 @@ export default function InspirationCaptureModal({
                 ? "grid grid-cols-3 gap-2 [&_button]:w-full [&_button]:h-8 [&_button]:px-1 [&_button]:whitespace-normal [&_button]:leading-tight [&_button]:text-[9px]"
                 : "flex gap-2 justify-center flex-wrap"}>
                 {/* "Choose Photo" pill — overlay input covers the button so the tap lands directly on the input */}
-                <div className="relative overflow-hidden rounded-full inline-flex">
+                <div
+                  data-walkthrough-target="recipe-modal-gallery"
+                  className={`relative overflow-hidden rounded-full inline-flex ${
+                    recipeTour.activeTarget === "recipe-modal-gallery"
+                      ? "ring-2 ring-orange-400" : ""
+                  }`}
+                >
                   <PillButton active={mode === "upload"} onClick={() => switchMode("upload")}>
                     <ImagePlus className="h-3 w-3 mr-1" />
                     {t("inspiration.choosePhoto")}
@@ -854,7 +1061,13 @@ export default function InspirationCaptureModal({
                   />
                 </div>
                 {/* "Camera" pill — same overlay pattern with capture */}
-                <div className="relative overflow-hidden rounded-full inline-flex">
+                <div
+                  data-walkthrough-target="recipe-modal-camera"
+                  className={`relative overflow-hidden rounded-full inline-flex ${
+                    recipeTour.activeTarget === "recipe-modal-camera"
+                      ? "ring-2 ring-orange-400" : ""
+                  }`}
+                >
                   <PillButton active={mode === "camera"} onClick={() => switchMode("camera")}>
                     <Camera className="h-3 w-3 mr-1" />
                     {t("inspiration.cameraPill")}
@@ -871,10 +1084,14 @@ export default function InspirationCaptureModal({
                 {!isSmartScan && profileType === "human" && (
                   <PillButton
                     type="button"
-                    disabled
-                    title="Coming soon"
+                    active={mode === "text"}
+                    onClick={() => {
+                      if (mode !== "text") switchMode("text");
+                    }}
                     data-testid="recipe-maker-from-scratch"
-                    className="disabled:cursor-not-allowed disabled:opacity-60 disabled:animate-none disabled:transform-none"
+                    data-walkthrough-target="recipe-modal-scratch"
+                    className={recipeTour.activeTarget === "recipe-modal-scratch"
+                      ? "ring-2 ring-orange-400" : ""}
                   >
                     {foodCopy("From Scratch")}
                   </PillButton>
@@ -998,6 +1215,61 @@ export default function InspirationCaptureModal({
                 </div>
               )}
 
+              {!isSmartScan && profileType === "human" && mode === "text" && (
+                <div className="space-y-3" data-testid="recipe-maker-written-entry">
+                  <label
+                    htmlFor="recipe-maker-written-recipe"
+                    className="block text-base font-semibold text-white"
+                  >
+                    {foodCopy("Tell us about your recipe")}
+                  </label>
+                  <p className="text-sm leading-relaxed text-white">
+                    {foodCopy("Describe a dish, paste a recipe, or enter your ingredients, quantities and cooking technique. Include as much detail as you know.")}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="recipe-maker-dictate"
+                    aria-pressed={isListening}
+                    onClick={isListening ? stopListening : startListening}
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold text-white ${
+                      isListening
+                        ? "border-red-400 bg-red-600/30"
+                        : "border-orange-500/50 bg-orange-500/15 hover:bg-orange-500/25"
+                    }`}
+                  >
+                    {isListening
+                      ? <Square className="h-4 w-4" />
+                      : <Mic className="h-4 w-4" />}
+                    {foodCopy(isListening ? "Stop dictation" : "Dictate recipe")}
+                  </button>
+                  <textarea
+                    disabled={isListening}
+                    id="recipe-maker-written-recipe"
+                    data-testid="recipe-maker-written-recipe"
+                    value={textInput}
+                    onChange={(e) => setTextInput(e.target.value)}
+                    placeholder={foodCopy("Example: My signature apple pie uses Granny Smith apples, cinnamon, nutmeg and a homemade crust.")}
+                    rows={7}
+                    className="w-full rounded-xl border border-white/25 bg-white/10 p-3 text-base leading-relaxed text-white placeholder:text-white/60 focus:outline-none focus:border-orange-500/70"
+                  />
+                  <p className="text-sm leading-relaxed text-white">
+                    {foodCopy("We will preserve the character of your dish while adapting ingredients and portions to your nutrition profile and applicable safety requirements.")}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="recipe-maker-written-next"
+                    disabled={isListening || !textInput.trim()}
+                    onClick={() => {
+                      if (isListening || !textInput.trim()) return;
+                      advanceToOptions(undefined, textInput.trim());
+                    }}
+                    className="w-full min-h-12 rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white hover:bg-orange-500 disabled:opacity-40"
+                  >
+                    {t("inspiration.nextCustomize")}
+                  </button>
+                </div>
+              )}
+
               {isSmartScan && mode === "text" && (
                 <div className="space-y-3">
                   <p className="text-white/60 text-sm text-center">
@@ -1034,6 +1306,23 @@ export default function InspirationCaptureModal({
           {/* ── OPTIONS ── */}
           {phase === "options" && (
             <div className="space-y-5">
+
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="bg-red-950/70 border border-red-500/50 rounded-xl p-3.5 text-sm text-red-100 flex items-start justify-between gap-3"
+                >
+                  <span className="leading-relaxed">{errorMsg}</span>
+                  <button
+                    type="button"
+                    onClick={() => setErrorMsg("")}
+                    aria-label={t("common.dismiss", "Dismiss")}
+                    className="text-red-200/80 hover:text-white shrink-0"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
 
               {/* Servings */}
               <div className="space-y-2">
@@ -1144,8 +1433,20 @@ export default function InspirationCaptureModal({
                 />
               </div>
 
+              {advisoryDecision && !advisoryDecision.forReroll && (
+                <SafetyGuardBanner
+                  alert={advisoryDecision.alert}
+                  mealRequest={advisoryDecision.advisoryInput}
+                  onDismiss={() => setAdvisoryDecision(null)}
+                  onOverrideSuccess={() => {}}
+                  onAcceptAlternative={handleAcceptAdvisoryAlternative}
+                  onContinueAnyway={handleContinueAdvisoryAnyway}
+                  continuingAnyway={acknowledgingAdvisory}
+                />
+              )}
+
               <button
-                onClick={generate}
+                onClick={() => void generate()}
                 className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-base transition-all active:scale-95"
               >
                 {t("inspiration.generateMyVersion")}
@@ -1201,6 +1502,18 @@ export default function InspirationCaptureModal({
                     ? t("inspiration.tapAnotherHint")
                     : t("inspiration.tapSelectHint")}
                 </p>
+
+                {advisoryDecision && advisoryDecision.forReroll && (
+                  <SafetyGuardBanner
+                    alert={advisoryDecision.alert}
+                    mealRequest={advisoryDecision.advisoryInput}
+                    onDismiss={() => setAdvisoryDecision(null)}
+                    onOverrideSuccess={() => {}}
+                    onAcceptAlternative={handleAcceptAdvisoryAlternative}
+                    onContinueAnyway={handleContinueAdvisoryAnyway}
+                    continuingAnyway={acknowledgingAdvisory}
+                  />
+                )}
 
                 {/* NDE adapted note */}
                 {result?.ndeSummary?.wasAdapted && result.ndeSummary.adaptedNote && (
@@ -1335,7 +1648,7 @@ export default function InspirationCaptureModal({
                       )}
                     </button>
                     <button
-                      onClick={handleTryMore}
+                      onClick={() => void handleTryMore()}
                       disabled={isRegenerating}
                       className="px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/12 border border-white/10 text-white font-semibold text-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
                     >

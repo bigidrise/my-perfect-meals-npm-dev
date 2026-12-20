@@ -35,6 +35,13 @@ export const HYDRATION_HUB_CONSIDERED_FOR_YOU =
 export const HYDRATION_HUB_MEDICAL_BOUNDARY =
   "My Perfect Hydration Center does not diagnose or treat illness, independently prescribe fluid or electrolyte requirements, invent Liquid Nutrition instructions, or replace professional care. Current professional instructions remain the source of truth when they apply.";
 
+export const HYDRATION_HUB_NAVIGATION = [
+  "Today's Hydration is at the top. Log a beverage using a quick-add amount or custom quantity in your preferred measurement units.",
+  "Choose Everyday Hydration for practical suggestions or beverage creation, or Athletic Hydration for activity-related support.",
+  "Expand Hydration Preferences to save optional barriers and drink preferences with consent, or opt out.",
+  "Expand Hydration History to review today or the previous 7 or 30 days. Expand Learn about hydration for sources and detailed guidance.",
+] as const;
+
 export const HYDRATION_HUB_ABOUT_SECTIONS = [
   {
     heading: "What My Perfect Hydration Center is",

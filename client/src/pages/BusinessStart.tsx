@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearch } from "wouter";
 import {
+  ArrowLeft,
   ArrowRight,
   Building2,
   CheckCircle2,
@@ -11,6 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePageTitle } from "@/contexts/PageTitleContext";
+import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import { getAuthHeaders } from "@/lib/auth";
 import { buildAuthUrl } from "@/lib/safeReturnTo";
 
@@ -32,6 +35,8 @@ const journey = [
 
 export default function BusinessStart() {
   const { t } = useTranslation();
+  const headerTitle = t("routeTitles.businessPilot", { defaultValue: "Business Pilot" });
+  usePageTitle(headerTitle);
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { user, loading } = useAuth();
@@ -145,14 +150,24 @@ export default function BusinessStart() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-neutral-950 via-black to-blue-950/30 text-white">
-      <header className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
-        <button className="flex items-center gap-2 text-left" onClick={() => setLocation(user ? "/more" : "/")}>
-          <Building2 className="w-6 h-6 text-blue-400" />
-          <span className="font-bold tracking-tight">My Perfect Meals</span>
-          <span className="hidden sm:inline text-xs px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-200 border border-blue-500/25">
-            <BackNavigationLabel label={t("businessNavigation.suite")} />
-          </span>
-        </button>
+      <header
+        className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-white/10"
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setLocation(user ? "/business-center/partners" : "/")}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-transparent px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            {user ? t("businessNavigation.suite") : <BackNavigationLabel />}
+          </button>
+          <MobileHeaderGuard>
+            <span className="truncate text-base font-bold text-white">{headerTitle}</span>
+          </MobileHeaderGuard>
+        </div>
         {!loading && !user && (
           <button
             onClick={() => setLocation(buildAuthUrl({ mode: "login", returnTo: "/business/setup" }))}
@@ -169,7 +184,7 @@ export default function BusinessStart() {
             {t("businessStart.eyebrow")}
           </p>
           <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">{t("businessStart.title")}</h1>
-          <p className="mt-5 text-base sm:text-lg leading-relaxed text-white/70 max-w-2xl mx-auto">
+          <p className="mt-5 text-base sm:text-lg leading-relaxed text-white max-w-2xl mx-auto">
             {t("businessStart.description")}
           </p>
           {organization?.name && (
@@ -191,7 +206,7 @@ export default function BusinessStart() {
                   </div>
                   <div className="min-w-0 break-words">
                     <p className="font-semibold text-sm">{index + 1}. {t(`businessStart.journey.${item.id}.title`)}</p>
-                    <p className="mt-1 text-xs sm:text-sm leading-relaxed text-white/75">{t(`businessStart.journey.${item.id}.description`)}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-white">{t(`businessStart.journey.${item.id}.description`)}</p>
                   </div>
                 </div>
               );
@@ -226,7 +241,7 @@ export default function BusinessStart() {
               : actionLabel}
             {!loading && !checking && !statusFailed && <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0" />}
           </button>
-          <p className="mt-3 text-xs text-white/70">
+          <p className="mt-3 text-sm text-white">
             {t("businessStart.footer")}
           </p>
         </div>

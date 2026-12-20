@@ -125,6 +125,7 @@ export default function SavedMealRow({
         className="relative px-3 pt-3"
       >
         <button
+          data-walkthrough-target="favorites-open"
           type="button"
           onClick={() => setIsExpanded((e) => !e)}
           aria-expanded={isExpanded}
@@ -320,6 +321,7 @@ export default function SavedMealRow({
             </div>
           )}
 
+          <div data-walkthrough-target="favorites-actions">
           <MealCardActions
             shoppingAddAndView
             shoppingRecipe={{
@@ -364,6 +366,7 @@ export default function SavedMealRow({
               </button>
             </MealCardAction>
           </MealCardActions>
+          </div>
         </div>
       )}
     </div>

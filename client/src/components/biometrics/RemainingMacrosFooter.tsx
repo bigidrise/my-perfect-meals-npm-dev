@@ -204,7 +204,7 @@ export function RemainingMacrosFooter({
   }
 
   return (
-    <div className={containerClass}>
+    <div className={containerClass} data-walkthrough-target="builder-remaining">
       <div className={innerClass}>
         <div className={contentClass}>
           {showSaveButton && onSaveDay && (
