@@ -6364,6 +6364,40 @@
     }
   },
   "walkthrough": {
+    "hydration": {
+      "hydration-tracker": {
+        "title": "Today's Hydration",
+        "description": "Record what you drink. Choose a beverage and a quick-add amount, or enter your own quantity. Your daily totals use your account's measurement settings."
+      },
+      "hydration-door-everyday": {
+        "title": "Everyday Hydration",
+        "description": "Use this for daily hydration support. Get practical suggestions for things like forgetting to drink or disliking plain water. Select Create a Hydration Beverage to open Beverage Creator with your hydration request."
+      },
+      "hydration-door-athletic": {
+        "title": "Athletic Hydration",
+        "description": "Use this before, during or after exercise. Tell us about your activity and environment, then create a beverage suited to that context. The app does not invent fluid or electrolyte prescriptions."
+      },
+      "hydration-door-sick_day": {
+        "title": "Sick-Day Hydration",
+        "description": "Use this when illness or symptoms make drinking difficult. Select what you are experiencing to see practical support and any urgent safety guidance."
+      },
+      "hydration-door-liquid_nutrition": {
+        "title": "Liquid Nutrition Support",
+        "description": "Use this when your care team has given you temporary liquid nutrition instructions, such as before or after a procedure. Enter the instructions you received so the app can organize them without inventing missing details."
+      },
+      "hydration-preferences": {
+        "title": "Hydration Preferences",
+        "description": "Tell us what makes hydration difficult and which flavors, temperatures or carbonation options you prefer. Save your optional preferences with your consent, or opt out whenever you wish."
+      },
+      "hydration-history": {
+        "title": "Hydration History",
+        "description": "Review what you've logged today or over the previous 7 or 30 days. See your fluid and water totals in your preferred measurement units."
+      },
+      "hydration-learning": {
+        "title": "Learn About Hydration",
+        "description": "Explore hydration education, reviewed sources and detailed instructions for each hydration option whenever you need additional help."
+      }
+    },
     "foundingPartner": {
       "founding-standard": {
         "title": "Standard Affiliate & Creator",

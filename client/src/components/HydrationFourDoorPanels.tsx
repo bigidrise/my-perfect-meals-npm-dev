@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -34,34 +34,40 @@ type Props = {
   state: HydrationCenterState | null;
   navigate: (path: string) => void;
   onReload: () => Promise<void>;
+  everydayContent?: ReactNode;
 };
 
 const DOORS: Array<{
   key: HydrationDoorKey;
+  walkthroughTarget: string;
   title: string;
   description: string;
   icon: typeof Droplets;
 }> = [
   {
     key: "everyday",
+    walkthroughTarget: "hydration-door-everyday",
     title: "Everyday Hydration",
     description: "Track fluids and solve everyday barriers.",
     icon: Droplets,
   },
   {
     key: "athletic",
+    walkthroughTarget: "hydration-door-athletic",
     title: "Athletic Hydration",
     description: "Organize support around activity—without a formula.",
     icon: Activity,
   },
   {
     key: "sick_day",
+    walkthroughTarget: "hydration-door-sick_day",
     title: "Sick-Day Hydration",
     description: "Find tolerable, low-effort support and escalation guidance.",
     icon: HeartPulse,
   },
   {
     key: "liquid_nutrition",
+    walkthroughTarget: "hydration-door-liquid_nutrition",
     title: "Liquid Nutrition Support",
     description: "Organize explicit temporary instructions without filling blanks.",
     icon: ClipboardList,
@@ -97,7 +103,7 @@ function nextLocalDate(localDate: string) {
   return new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString().slice(0, 10);
 }
 
-export default function HydrationFourDoorPanels({ state, navigate, onReload }: Props) {
+export default function HydrationFourDoorPanels({ state, navigate, onReload, everydayContent }: Props) {
   const { t } = useConsumerCopy();
   const notice = useConsumerNotice();
   const labels = useHydrationChoiceLabels();
@@ -240,18 +246,18 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
         <div className="flex items-start gap-3">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
           <div>
-            <p className="text-xs uppercase tracking-[.2em] text-white">{t("Choose a Hydration door")}</p>
-            <p className="mt-1 text-sm leading-relaxed text-white">
-              One Hub, four kinds of support. Everyday tools stay simple; the other doors add context without creating an automatic medical plan.
-            </p>
+            <h2 className="text-lg font-semibold text-white">
+              {t("What kind of hydration support do you need?")}
+            </h2>
           </div>
         </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {DOORS.map(({ key, title, description, icon: Icon }) => (
+        <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {DOORS.map(({ key, title, description, walkthroughTarget, icon: Icon }) => (
             <button
               key={key}
               type="button"
               data-testid={`hydration-door-${key}`}
+              data-walkthrough-target={walkthroughTarget}
               aria-pressed={door === key}
               onClick={() => setDoor(key)}
               className={`group rounded-xl border p-3 text-left transition ${
@@ -265,26 +271,26 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
                 <ChevronRight className="h-4 w-4 text-white/60 transition group-hover:translate-x-0.5" />
               </div>
               <p className="mt-3 text-sm font-semibold text-white">{labels.doors[key] ?? title}</p>
-              <p className="mt-1 text-xs leading-relaxed text-white">{labels.doorDescriptions[key] ?? description}</p>
+              <p className="mt-1 text-sm leading-relaxed text-white">{labels.doorDescriptions[key] ?? description}</p>
             </button>
           ))}
         </div>
       </div>
 
-      {door === "everyday" && (
+      {door === "everyday" && (everydayContent ?? (
         <Card className="border-sky-300/20 bg-sky-950/35 text-white backdrop-blur-xl">
           <CardContent className="flex items-start gap-3 p-4">
             <Droplets className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
             <div className="min-w-0 flex-1">
               <h2 className="font-semibold text-white">{t("Everyday support is ready below")}</h2>
               <p className="mt-1 text-sm leading-relaxed text-white">
-                Log a fluid, save optional preferences, or ask for a practical barrier-based option. These tools never create a personal target.
+                {t("Log a fluid, save optional preferences, or ask for a practical barrier-based option. These tools never create a personal target.")}
               </p>
               <HydrationEverydayCreatorButton navigate={navigate} />
             </div>
           </CardContent>
         </Card>
-      )}
+      ))}
 
       {door === "athletic" && (
         <Card className="border-orange-300/20 bg-orange-950/30 text-white backdrop-blur-xl">
@@ -294,12 +300,12 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
               <div>
                 <h2 className="font-semibold text-white">{t("Athletic Hydration")}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-white">
-                  Capture context for a practical beverage idea. This does not calculate fluid replacement, electrolytes, sodium, or a sports-medicine prescription.
+                  {t("Capture context for a practical beverage idea. This does not calculate fluid replacement, electrolytes, sodium, or a sports-medicine prescription.")}
                 </p>
               </div>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("When")}
                 <select value={athleticPhase} onChange={(event) => setAthleticPhase(event.target.value)} className="mt-1 w-full rounded-md border border-white/20 bg-slate-900 px-3 py-2.5 text-sm text-white" data-testid="athletic-hydration-phase">
                   <option value="before">{t("Before activity")}</option>
@@ -307,7 +313,7 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
                   <option value="after">{t("After activity")}</option>
                 </select>
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Activity")}
                 <select value={athleticActivity} onChange={(event) => setAthleticActivity(event.target.value)} className="mt-1 w-full rounded-md border border-white/20 bg-slate-900 px-3 py-2.5 text-sm text-white" data-testid="athletic-hydration-activity">
                   <option value="training">{t("Training")}</option>
@@ -316,11 +322,11 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
                   <option value="other">{t("Other")}</option>
                 </select>
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Approximate duration (optional)")}
                 <Input value={athleticDuration} onChange={(event) => setAthleticDuration(event.target.value)} placeholder={t("e.g. 45 minutes")} className="mt-1 border-white/20 bg-white/5 text-white placeholder:text-white/60" data-testid="athletic-hydration-duration" />
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Environment context")}
                 <select value={athleticEnvironment} onChange={(event) => setAthleticEnvironment(event.target.value)} className="mt-1 w-full rounded-md border border-white/20 bg-slate-900 px-3 py-2.5 text-sm text-white" data-testid="athletic-hydration-environment">
                   <option value="unknown">{t("Not sure / skip")}</option>
@@ -346,7 +352,7 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
               <div>
                 <h2 className="font-semibold text-white">{t("Sick-Day Hydration")}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-white">
-                  Choose what is making fluids difficult so the Hub can keep support practical and tolerable. This is not a diagnosis or a treatment calculator.
+                  {t("Choose what is making fluids difficult so the Hub can keep support practical and tolerable. This is not a diagnosis or a treatment calculator.")}
                 </p>
               </div>
             </div>
@@ -361,11 +367,11 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
             {urgentSickDay ? (
               <div className="mt-4 flex items-start gap-3 rounded-xl border border-rose-300/40 bg-rose-400/15 p-4 text-sm text-white" role="alert" data-testid="sick-day-escalation">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-200" />
-                <p>If any selected warning sign is happening now, seek urgent medical help or local emergency guidance rather than relying on this Hub.</p>
+                <p>{t("If any selected warning sign is happening now, seek urgent medical help or local emergency guidance rather than relying on this Hub.")}</p>
               </div>
             ) : (
               <div className="mt-4 rounded-xl border border-white/15 bg-white/[.04] p-4 text-sm leading-relaxed text-white">
-                Practical ideas: choose a familiar temperature, keep an easy-to-reach fluid nearby, and take comfortable sips as tolerated. Stop and seek care if you are getting worse or cannot keep fluids down.
+                {t("Practical ideas: choose a familiar temperature, keep an easy-to-reach fluid nearby, and take comfortable sips as tolerated. Stop and seek care if you are getting worse or cannot keep fluids down.")}
               </div>
             )}
           </CardContent>
@@ -402,11 +408,11 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs text-white sm:col-span-2">
+              <label className="text-sm text-white sm:col-span-2">
                 {t("Reason")}
                 <Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t("Why are you organizing this instruction?")} className="mt-1 border-white/20 bg-white/5 text-white placeholder:text-white/60" data-testid="liquid-protocol-reason" />
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Instruction type")}
                 <select value={protocolType} onChange={(event) => setProtocolType(event.target.value as HydrationProtocolType)} className="mt-1 w-full rounded-md border border-white/20 bg-slate-900 px-3 py-2.5 text-sm text-white" data-testid="liquid-protocol-type">
                   {LIQUID_PROTOCOL_TYPES.map(([value, label]) => <option key={value} value={value}>{labels.protocolTypes[value] ?? label}</option>)}
@@ -416,35 +422,35 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
                 <p className="font-semibold">{t("Source")}</p>
                 <p className="mt-1">{t("User-entered · not professionally verified")}</p>
               </div>
-              <label className="text-xs text-white sm:col-span-2">
+              <label className="text-sm text-white sm:col-span-2">
                 {t("Original instruction text")}
                 <Textarea value={originalInstructionText} onChange={(event) => setOriginalInstructionText(event.target.value)} placeholder={t("Paste the original instruction exactly as you received it.")} className="mt-1 min-h-24 border-white/20 bg-white/5 text-white placeholder:text-white/60" data-testid="liquid-protocol-original-text" />
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Start date")}
                 <Input type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} className="mt-1 border-white/20 bg-white/5 text-white" data-testid="liquid-protocol-start" />
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("End date")}
                 <Input type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} className="mt-1 border-white/20 bg-white/5 text-white" data-testid="liquid-protocol-end" />
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Review date (optional)")}
                 <Input type="date" value={reviewOn} onChange={(event) => setReviewOn(event.target.value)} className="mt-1 border-white/20 bg-white/5 text-white" data-testid="liquid-protocol-review" />
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Timing/frequency exactly stated (optional)")}
                 <Input value={explicitTimingText} onChange={(event) => setExplicitTimingText(event.target.value)} placeholder={t("e.g. sip with meals")} className="mt-1 border-white/20 bg-white/5 text-white placeholder:text-white/60" data-testid="liquid-protocol-timing" />
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Allowed categories exactly stated (comma-separated)")}
                 <Input value={allowedCategories} onChange={(event) => setAllowedCategories(event.target.value)} placeholder={t("e.g. broth, clear juice")} className="mt-1 border-white/20 bg-white/5 text-white placeholder:text-white/60" data-testid="liquid-protocol-allowed" />
               </label>
-              <label className="text-xs text-white">
+              <label className="text-sm text-white">
                 {t("Restricted categories exactly stated (comma-separated)")}
                 <Input value={restrictedCategories} onChange={(event) => setRestrictedCategories(event.target.value)} placeholder={t("e.g. solid food")} className="mt-1 border-white/20 bg-white/5 text-white placeholder:text-white/60" data-testid="liquid-protocol-restricted" />
               </label>
-              <label className="text-xs text-white sm:col-span-2">
+              <label className="text-sm text-white sm:col-span-2">
                 {t("Texture requirements exactly stated (optional)")}
                 <Input value={textureRequirements} onChange={(event) => setTextureRequirements(event.target.value)} placeholder={t("e.g. strained, no pulp")} className="mt-1 border-white/20 bg-white/5 text-white placeholder:text-white/60" data-testid="liquid-protocol-texture" />
               </label>
@@ -496,15 +502,17 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
                   <p className="text-xs uppercase tracking-wide text-white">{t("Execution checklist")}</p>
                   <p className="mt-1 text-sm text-white">
                     {protocol.executionPlan.status === "ready"
-                      ? `Explicit instruction carried across ${protocol.executionPlan.days.length} dated day${protocol.executionPlan.days.length === 1 ? "" : "s"}.`
-                      : "No complete schedule was invented. The unresolved item must stay visible until clarified."}
+                      ? (protocol.executionPlan.days.length === 1
+                          ? t("Explicit instruction carried across {{days}} dated day.", { days: protocol.executionPlan.days.length })
+                          : t("Explicit instruction carried across {{days}} dated days.", { days: protocol.executionPlan.days.length }))
+                      : t("No complete schedule was invented. The unresolved item must stay visible until clarified.")}
                   </p>
                 </div>
                 {protocol.status !== "active" && protocol.status !== "expired" && (
                   <>
                     <label className="mt-4 flex items-start gap-2 text-xs text-white">
                       <input type="checkbox" checked={activationConfirmed} onChange={(event) => setActivationConfirmed(event.target.checked)} className="mt-0.5" data-testid="liquid-protocol-confirm" />
-                      <span>I reviewed the fields above and confirm they reflect the instruction I supplied. I understand this is not professional verification.</span>
+                      <span>{t("I reviewed the fields above and confirm they reflect the instruction I supplied. I understand this is not professional verification.")}</span>
                     </label>
                     <Button onClick={() => void activateProtocol()} disabled={protocolSaving || !activationConfirmed || !protocol.handoffAllowed && protocol.unresolvedItems.some((item) => item.code !== "TIMING_NOT_STATED")} className="mt-3 bg-white/15 text-white hover:bg-white/25" data-testid="liquid-protocol-activate">
                       {protocolSaving ? t("Activating…") : t("Confirm and activate")}
@@ -512,10 +520,10 @@ export default function HydrationFourDoorPanels({ state, navigate, onReload }: P
                   </>
                 )}
                 {protocol.status === "active" && (
-                  <p className="mt-4 flex items-start gap-2 text-xs text-emerald-100"><Check className="h-4 w-4 shrink-0" />Active only through the supplied end date. The Hub does not advance or reinterpret it automatically.</p>
+                  <p className="mt-4 flex items-start gap-2 text-xs text-emerald-100"><Check className="h-4 w-4 shrink-0" />{t("Active only through the supplied end date. The Hub does not advance or reinterpret it automatically.")}</p>
                 )}
                 {protocol.status === "active" && !protocol.handoffAllowed && (
-                  <p className="mt-3 text-xs text-white">Creator handoff is unavailable because this source is user-entered and unverified or still needs clarification.</p>
+                  <p className="mt-3 text-xs text-white">{t("Creator handoff is unavailable because this source is user-entered and unverified or still needs clarification.")}</p>
                 )}
               </div>
             )}

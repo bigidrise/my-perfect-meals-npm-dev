@@ -74,7 +74,7 @@ test("navigation failure is visible instead of silent", async () => {
 // Source contracts supplement the real-page locale checks in batchOneSpanish.
 test("options section always mounts the drink action outside barrier-dependent cards", () => {
   const source = readFileSync(join(process.cwd(), "client/src/pages/HydrationCenter.tsx"), "utf8");
-  const section = source.slice(source.indexOf('{t("Help Me Get It In")}'), source.indexOf("<HydrationInterventionCards") + 27);
+  const section = source.slice(source.indexOf('{t("Everyday Hydration Support")}'), source.indexOf("<HydrationInterventionCards") + 27);
   expect(section).toContain('<HydrationEverydayCreatorButton navigate={navigate} testId="hydration-options-creator"');
   expect(section).toContain("You can create a drink with any barrier—or without choosing one.");
   expect(section).not.toMatch(/selectedBarriers.*&&.*HydrationEverydayCreatorButton/);

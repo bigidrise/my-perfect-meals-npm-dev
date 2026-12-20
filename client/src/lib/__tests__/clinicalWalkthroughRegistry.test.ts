@@ -16,6 +16,7 @@ const pages = [
   ["/my-biometrics", "client/src/pages/my-biometrics.tsx"],
   ["/saved-meals", "client/src/pages/SavedMeals.tsx"],
   ["/more", "client/src/pages/More.tsx"],
+  ["/hydration", "client/src/pages/HydrationCenter.tsx"],
   ["/business-center", "client/src/pages/PartnerProgramsHub.tsx"],
   ["/business-center/partners", "client/src/pages/PartnerProgramsHub.tsx"],
   ["/business-center/founding-partner", "client/src/pages/FoundingPartnerProgram.tsx"],
@@ -49,6 +50,10 @@ describe("Clinical, training and menu page walkthroughs", () => {
           "client/src/layout/BusinessDesktopLayout.tsx",
           "client/src/layout/BusinessMobileLayout.tsx"
         );
+      }
+
+      if (route === "/hydration") {
+        filenames.push("client/src/components/HydrationFourDoorPanels.tsx");
       }
 
       if (route === "/more") {
@@ -102,6 +107,23 @@ describe("Clinical, training and menu page walkthroughs", () => {
         }
 
         visit(source);
+
+        if (file.endsWith("HydrationFourDoorPanels.tsx")) {
+          const text = source.getFullText();
+          expect(text).toContain(
+            'data-walkthrough-target={walkthroughTarget}'
+          );
+          const mappedTargets = [
+            ...text.matchAll(/walkthroughTarget: "([^"]+)"/g)
+          ].map(match => match[1]);
+
+          expect(mappedTargets).toHaveLength(4);
+          expect(new Set(mappedTargets).size).toBe(4);
+
+          for (const target of mappedTargets) {
+            targets.add(target);
+          }
+        }
 
         if (file.endsWith("FoundingPartnerProgram.tsx")) {
           const text = source.getFullText();

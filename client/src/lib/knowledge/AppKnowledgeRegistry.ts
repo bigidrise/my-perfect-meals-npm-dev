@@ -6,6 +6,7 @@ import {
   HYDRATION_HUB_DOORS,
   HYDRATION_HUB_MEDICAL_BOUNDARY,
   HYDRATION_HUB_OVERVIEW,
+  HYDRATION_HUB_NAVIGATION,
   HYDRATION_HUB_TITLE,
 } from "@/lib/hydrationHubContent";
 
@@ -47,8 +48,8 @@ export const AppKnowledge: Record<string, FeatureKnowledge> = {
     howTo: [
       "Open My Perfect Hydration Center from Biometrics or the App Library.",
       ...HYDRATION_HUB_DOORS.map(({ title, description }) => `${title}: ${description}`),
-      "Log a fluid using a quick-add amount or a custom amount in ounces or milliliters.",
-      "Review your server-backed fluid history and any current professional Hydration instructions.",
+      ...HYDRATION_HUB_NAVIGATION,
+      "Review any current authorized professional Hydration instructions when available.",
       "Read Considered for you to see which verified Nutrition Life Plan information informed practical support.",
       "Use My Perfect Hydration Center for support and tracking; it does not create a medical fluid prescription.",
     ],

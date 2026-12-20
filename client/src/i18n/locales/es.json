@@ -6640,6 +6640,40 @@
     }
   },
   "walkthrough": {
+    "hydration": {
+      "hydration-tracker": {
+        "title": "Hidratación de hoy",
+        "description": "Registra lo que bebes. Elige una bebida y una cantidad rápida, o introduce tu propia cantidad. Los totales diarios utilizan las unidades de medida de tu cuenta."
+      },
+      "hydration-door-everyday": {
+        "title": "Hidratación cotidiana",
+        "description": "Úsala para recibir apoyo diario. Obtén sugerencias prácticas si olvidas beber o no te gusta el agua natural. Selecciona Crear una bebida de hidratación para abrir el creador de bebidas con tu solicitud."
+      },
+      "hydration-door-athletic": {
+        "title": "Hidratación deportiva",
+        "description": "Úsala antes, durante o después del ejercicio. Indica tu actividad y entorno para crear una bebida adecuada al contexto. La aplicación no inventa prescripciones de líquidos ni electrolitos."
+      },
+      "hydration-door-sick_day": {
+        "title": "Hidratación durante enfermedades",
+        "description": "Úsala cuando una enfermedad o los síntomas dificulten beber. Selecciona lo que experimentas para ver apoyo práctico y las indicaciones urgentes de seguridad que correspondan."
+      },
+      "hydration-door-liquid_nutrition": {
+        "title": "Apoyo de nutrición líquida",
+        "description": "Úsalo cuando tu equipo de atención médica te haya dado instrucciones temporales de nutrición líquida, por ejemplo, antes o después de un procedimiento. Introduce las instrucciones recibidas para organizarlas sin inventar detalles faltantes."
+      },
+      "hydration-preferences": {
+        "title": "Preferencias de hidratación",
+        "description": "Indica qué dificulta tu hidratación y qué sabores, temperaturas o bebidas con gas prefieres. Guarda tus preferencias opcionales con tu consentimiento o deja de participar cuando quieras."
+      },
+      "hydration-history": {
+        "title": "Historial de hidratación",
+        "description": "Consulta lo registrado hoy o durante los últimos 7 o 30 días. Revisa los totales de líquidos y agua en tus unidades de medida preferidas."
+      },
+      "hydration-learning": {
+        "title": "Aprende sobre hidratación",
+        "description": "Consulta información educativa, fuentes revisadas e instrucciones detalladas de cada opción cuando necesites ayuda adicional."
+      }
+    },
     "foundingPartner": {
       "founding-standard": {
         "title": "Programa estándar de afiliados y creadores",

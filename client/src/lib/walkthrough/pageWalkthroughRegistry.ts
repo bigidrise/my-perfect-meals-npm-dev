@@ -151,6 +151,16 @@ const organizationDashboardWalkthrough = makeWalkthrough("organization-dashboard
 ]);
 
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
+  "/hydration": makeWalkthrough("hydration", "hydration", [
+    "hydration-tracker",
+    "hydration-door-everyday",
+    "hydration-door-athletic",
+    "hydration-door-sick_day",
+    "hydration-door-liquid_nutrition",
+    "hydration-preferences",
+    "hydration-history",
+    "hydration-learning",
+  ]),
   "/business-center": businessCenterWalkthrough,
   "/business-center/partners": businessCenterWalkthrough,
   "/business-center/founding-partner": makeWalkthrough(
