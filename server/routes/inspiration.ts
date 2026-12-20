@@ -88,9 +88,36 @@ router.post(
         proteinPriority = "standard",
         prepStyle = "any",
         excludedOptionNames,
+        governanceDecision,
+        governanceOverrideToken,
+        advisoryInput,
+        resolvedTargetMealType,
+        resolvedGenerationMode,
       } = req.body;
 
-      if (!inputType || (!content && !imageBase64)) {
+      const normalizedGovernanceDecision =
+        governanceDecision === "accept_alternative" ? "accept_alternative" : undefined;
+      const normalizedGovernanceOverrideToken =
+        typeof governanceOverrideToken === "string" && governanceOverrideToken.trim()
+          ? governanceOverrideToken.trim()
+          : undefined;
+      const validResolvedTargetMealType =
+        typeof resolvedTargetMealType === "string" &&
+        ["breakfast", "lunch", "dinner", "snack"].includes(resolvedTargetMealType)
+          ? resolvedTargetMealType
+          : undefined;
+      const validResolvedGenerationMode =
+        resolvedGenerationMode === "meal" || resolvedGenerationMode === "recipe"
+          ? resolvedGenerationMode
+          : undefined;
+      const isGovernanceRetry =
+        Boolean(normalizedGovernanceDecision || normalizedGovernanceOverrideToken) &&
+        typeof advisoryInput === "string" &&
+        advisoryInput.trim().length > 0 &&
+        Boolean(validResolvedTargetMealType) &&
+        Boolean(validResolvedGenerationMode);
+
+      if (!isGovernanceRetry && (!inputType || (!content && !imageBase64))) {
         return res
           .status(400)
           .json({ error: "inputType and content or imageBase64 required" });
@@ -102,45 +129,18 @@ router.post(
 
       const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-      // Step 1 — Extract meal description from input
+      // Step 1 — Extract meal description from input (or reuse the exact canonical
+      // advisory input on a single-recipe governance decision retry so Photo,
+      // Camera, and From Scratch all match the server-issued override token).
       let mealDescription = "";
+      let categorizedInput = "";
+      let targetMealType = validResolvedTargetMealType || "dinner";
+      let generationMode: "meal" | "recipe" = validResolvedGenerationMode || "meal";
+      let foodCategory: "breakfast" | "lunch" | "dinner" | "snack" | "dessert" | "unknown" =
+        generationMode === "recipe"
+          ? "dessert"
+          : (targetMealType as "breakfast" | "lunch" | "dinner" | "snack");
 
-      if ((inputType === "camera" || inputType === "upload") && imageBase64) {
-        const visionResponse = await openai.chat.completions.create({
-          model: "gpt-4o",
-          messages: [
-            {
-              role: "user",
-              content: [
-                {
-                  type: "text",
-                  text: "Extract the meal idea from this image. Identify the dish name, visible ingredients, cooking style, cuisine, and any sauces or sides. Return a plain-text description of the meal as a meal idea — not a formal recipe. Do not include specific nutritional numbers.",
-                },
-                {
-                  type: "image_url",
-                  image_url: { url: imageBase64, detail: "low" },
-                },
-              ],
-            },
-          ],
-          max_tokens: 400,
-        });
-        mealDescription =
-          visionResponse.choices[0]?.message?.content?.trim() ||
-          content ||
-          "";
-      } else {
-        mealDescription = (content || "").trim();
-      }
-
-      if (!mealDescription) {
-        return res.status(400).json({
-          error:
-            "Could not extract a meal idea from your input. Please try again.",
-        });
-      }
-
-      // Step 2 — Enrich the description with the user's chosen options
       const validatedServings = Math.max(
         1,
         Math.min(10, parseInt(String(servings)) || 2)
@@ -149,13 +149,60 @@ router.post(
         servings: validatedServings, healthMode, proteinPriority, prepStyle,
         cuisineOverride: typeof cuisineOverride === "string" ? cuisineOverride.trim() : "",
       };
-      const enrichedInput = buildEnrichedCravingInput(mealDescription, {
-        healthMode: String(healthMode),
-        proteinPriority: String(proteinPriority),
-        prepStyle: String(prepStyle),
-      });
-      const recipeIntent = await resolveRecipeMakerIntent(openai, mealDescription);
-      const categorizedInput = `${recipeIntent.dishName}\n${enrichedInput}\n[Recipe Maker culinary occasion: ${recipeIntent.foodCategory}. Preserve this dish and format; adapt ingredients and portions only within all active food protections.]`;
+
+      if (isGovernanceRetry) {
+        categorizedInput = advisoryInput.trim();
+        mealDescription = (typeof content === "string" && content.trim())
+          ? content.trim()
+          : categorizedInput;
+      } else {
+        if ((inputType === "camera" || inputType === "upload") && imageBase64) {
+          const visionResponse = await openai.chat.completions.create({
+            model: "gpt-4o",
+            messages: [
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "text",
+                    text: "Extract the meal idea from this image. Identify the dish name, visible ingredients, cooking style, cuisine, and any sauces or sides. Return a plain-text description of the meal as a meal idea — not a formal recipe. Do not include specific nutritional numbers.",
+                  },
+                  {
+                    type: "image_url",
+                    image_url: { url: imageBase64, detail: "low" },
+                  },
+                ],
+              },
+            ],
+            max_tokens: 400,
+          });
+          mealDescription =
+            visionResponse.choices[0]?.message?.content?.trim() ||
+            content ||
+            "";
+        } else {
+          mealDescription = (content || "").trim();
+        }
+
+        if (!mealDescription) {
+          return res.status(400).json({
+            error:
+              "Could not extract a meal idea from your input. Please try again.",
+          });
+        }
+
+        // Step 2 — Enrich the description with the user's chosen options
+        const enrichedInput = buildEnrichedCravingInput(mealDescription, {
+          healthMode: String(healthMode),
+          proteinPriority: String(proteinPriority),
+          prepStyle: String(prepStyle),
+        });
+        const recipeIntent = await resolveRecipeMakerIntent(openai, mealDescription);
+        categorizedInput = `${recipeIntent.dishName}\n${enrichedInput}\n[Recipe Maker culinary occasion: ${recipeIntent.foodCategory}. Preserve this dish and format; adapt ingredients and portions only within all active food protections.]`;
+        targetMealType = recipeIntent.targetMealType;
+        generationMode = recipeIntent.generationMode;
+        foodCategory = recipeIntent.foodCategory;
+      }
 
       // Step 3 — Generate via the unified craving-creator pipeline
       // No logic duplication: we call the same endpoint that powers the full app.
@@ -186,10 +233,16 @@ router.post(
           headers: { "Content-Type": "application/json", ...authHeaders },
           body: JSON.stringify({
             cravingInput: categorizedInput,
-            targetMealType: recipeIntent.targetMealType,
+            targetMealType,
             servings: validatedServings,
             strictMode: healthMode === "healthier",
-            generationMode: recipeIntent.generationMode,
+            generationMode,
+            ...(normalizedGovernanceDecision
+              ? { governanceDecision: normalizedGovernanceDecision }
+              : {}),
+            ...(normalizedGovernanceOverrideToken
+              ? { governanceOverrideToken: normalizedGovernanceOverrideToken }
+              : {}),
             ...(cuisineOverride && typeof cuisineOverride === "string" && cuisineOverride.trim()
               ? { cultureOverride: cuisineOverride.trim() }
               : {}),
@@ -206,6 +259,22 @@ router.post(
 
       if (!cravingRes.ok) {
         const errData = await cravingRes.json().catch(() => ({}));
+        // Forward Food Governance advisory decisions (one-action choice) intact
+        // so Recipe Maker can show the shared two-choice prompt across Photo,
+        // Camera, and From Scratch instead of collapsing into a hard rejection.
+        if (
+          cravingRes.status === 409 &&
+          errData?.code === "FOOD_GOVERNANCE_DECISION_REQUIRED"
+        ) {
+          return res.status(409).json({
+            ...errData,
+            advisoryAction: "craving_creator",
+            advisoryInput: categorizedInput,
+            resolvedTargetMealType: targetMealType,
+            resolvedGenerationMode: generationMode,
+            extractedDescription: mealDescription,
+          });
+        }
         const failure = recipeMakerFailure(errData, cravingRes.status);
         console.error("[inspiration] generation rejected:", {
           status: cravingRes.status,
@@ -317,7 +386,7 @@ router.post(
         mealData,            // first option — backward compat for clients reading result.mealData
         options: mealOptions, // all personalized options for the 3-card selector
         extractedDescription: mealDescription,
-        foodCategory: recipeIntent.foodCategory,
+        foodCategory,
         recipeCustomization,
         ...(ndeSummary && { ndeSummary }),
       });

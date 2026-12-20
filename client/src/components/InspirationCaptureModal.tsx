@@ -32,9 +32,30 @@ import { MealImageSlot } from "@/components/ui/MealImageSlot";
 import { useMealImages } from "@/hooks/useMealImages";
 import { useModalWalkthrough } from "@/components/walkthrough/useModalWalkthrough";
 import { recipeMakerModalWalkthrough } from "@/lib/walkthrough/pageWalkthroughRegistry";
+import {
+  SafetyGuardBanner,
+  type SafetyAlertState,
+} from "@/components/SafetyGuardBanner";
 
 type InputMode = "camera" | "upload" | "voice" | "text";
 type ModalPhase = "capture" | "options" | "processing" | "preview" | "error";
+
+interface RecipeMakerGovernanceRetry {
+  governanceDecision?: "accept_alternative";
+  governanceOverrideToken?: string;
+  advisoryInput?: string;
+  resolvedTargetMealType?: string;
+  resolvedGenerationMode?: string;
+}
+
+interface RecipeMakerAdvisoryState {
+  alert: SafetyAlertState;
+  advisoryAction: string;
+  advisoryInput: string;
+  resolvedTargetMealType: string;
+  resolvedGenerationMode: string;
+  forReroll: boolean;
+}
 
 interface InspirationCaptureModalProps {
   open: boolean;
@@ -276,6 +297,9 @@ export default function InspirationCaptureModal({
   // can show a calm inline note rather than a red toast, while keeping the
   // existing cards on screen unchanged.
   const [tryMoreConstraintMsg, setTryMoreConstraintMsg] = useState<string | null>(null);
+  // Food Governance one-action advisory decision (dietary preference vs. explicit recipe)
+  const [advisoryDecision, setAdvisoryDecision] = useState<RecipeMakerAdvisoryState | null>(null);
+  const [acknowledgingAdvisory, setAcknowledgingAdvisory] = useState(false);
 
   // ── Lazy image hydration ──
   // setOptions forwards updates from useMealImages into result.options so each
@@ -533,9 +557,44 @@ export default function InspirationCaptureModal({
     };
   }, [open, stopListening]);
 
-  const generate = useCallback(async () => {
+  const buildAdvisoryState = useCallback(
+    (data: any, forReroll: boolean): RecipeMakerAdvisoryState => ({
+      alert: {
+        show: true,
+        result: "ADVISORY",
+        blockedTerms: Array.isArray(data.blockedTerms)
+          ? data.blockedTerms
+          : data.requestedFood
+            ? [String(data.requestedFood)]
+            : [],
+        blockedCategories: Array.isArray(data.blockedCategories)
+          ? data.blockedCategories
+          : ["dietary identity"],
+        ambiguousTerms: [],
+        message: typeof data.message === "string" ? data.message : "",
+        suggestion: typeof data.suggestion === "string" ? data.suggestion : undefined,
+        reasonCode: typeof data.reasonCode === "string" ? data.reasonCode : undefined,
+        enforcementLevel: data.enforcementLevel === "hard_block" ? "hard_block" : "advisory",
+        overrideAllowed: data.overrideAllowed === true,
+        requestedFood: typeof data.requestedFood === "string" ? data.requestedFood : undefined,
+        recommendedAlternative:
+          typeof data.recommendedAlternative === "string" ? data.recommendedAlternative : undefined,
+      },
+      advisoryAction: typeof data.advisoryAction === "string" ? data.advisoryAction : "craving_creator",
+      advisoryInput: typeof data.advisoryInput === "string" ? data.advisoryInput : "",
+      resolvedTargetMealType:
+        typeof data.resolvedTargetMealType === "string" ? data.resolvedTargetMealType : "dinner",
+      resolvedGenerationMode:
+        data.resolvedGenerationMode === "recipe" ? "recipe" : "meal",
+      forReroll,
+    }),
+    [],
+  );
+
+  const generate = useCallback(async (retry?: RecipeMakerGovernanceRetry) => {
     setPhase("processing");
     setErrorMsg("");
+    setAdvisoryDecision(null);
     try {
       const body: any = {
         inputType: mode,
@@ -545,6 +604,19 @@ export default function InspirationCaptureModal({
         prepStyle,
         ...(cuisineOverrideEnabled && cuisineOverrideValue
           ? { cuisineOverride: cuisineOverrideValue }
+          : {}),
+        ...(retry?.governanceDecision
+          ? { governanceDecision: retry.governanceDecision }
+          : {}),
+        ...(retry?.governanceOverrideToken
+          ? { governanceOverrideToken: retry.governanceOverrideToken }
+          : {}),
+        ...(retry?.advisoryInput
+          ? {
+              advisoryInput: retry.advisoryInput,
+              resolvedTargetMealType: retry.resolvedTargetMealType,
+              resolvedGenerationMode: retry.resolvedGenerationMode,
+            }
           : {}),
       };
 
@@ -564,7 +636,14 @@ export default function InspirationCaptureModal({
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || t("inspiration.somethingWrong"));
+      if (!res.ok) {
+        if (res.status === 409 && data?.code === "FOOD_GOVERNANCE_DECISION_REQUIRED") {
+          setAdvisoryDecision(buildAdvisoryState(data, false));
+          setPhase("options");
+          return;
+        }
+        throw new Error(data.error || t("inspiration.somethingWrong"));
+      }
 
       // Normalize options to have stable ids before setting state and hydrating
       const normalizedData = Array.isArray(data.options)
@@ -649,17 +728,18 @@ export default function InspirationCaptureModal({
   }, [result, selectedOptionIndex, toast]);
 
   // Regenerate 3 new options locked to the same captured input (same dish, new variations)
-  const handleTryMore = useCallback(async () => {
+  const handleTryMore = useCallback(async (retry?: RecipeMakerGovernanceRetry) => {
     // Keep the existing cards visible — only replace them once new ones arrive.
     setIsRegenerating(true);
     setTryMoreConstraintMsg(null);
+    setAdvisoryDecision(null);
     try {
       // Reconstruct generation context — the local capture state (capturedText /
       // capturedBase64 / mode) is only populated when the user generated in this
       // session.  When cards come from a localStorage restore those fields are at
       // their defaults ("upload", null, "").  Fall back to the extractedDescription
       // that the server embeds in every result so Try 3 More always has content.
-      const body = resolveTryMoreRequestBody({
+      const baseBody = resolveTryMoreRequestBody({
         mode,
         capturedBase64,
         capturedText,
@@ -676,7 +756,7 @@ export default function InspirationCaptureModal({
       // send a meaningful request.  Show a clear message so the user knows
       // what to do instead of hitting the server with a blank content field
       // and getting a generic error.
-      if (!body) {
+      if (!baseBody) {
         toast({
           title: t("inspiration.tryMoreNoContentTitle", "Re-enter your request"),
           description: t(
@@ -689,6 +769,23 @@ export default function InspirationCaptureModal({
         return;
       }
 
+      const body = {
+        ...baseBody,
+        ...(retry?.governanceDecision
+          ? { governanceDecision: retry.governanceDecision }
+          : {}),
+        ...(retry?.governanceOverrideToken
+          ? { governanceOverrideToken: retry.governanceOverrideToken }
+          : {}),
+        ...(retry?.advisoryInput
+          ? {
+              advisoryInput: retry.advisoryInput,
+              resolvedTargetMealType: retry.resolvedTargetMealType,
+              resolvedGenerationMode: retry.resolvedGenerationMode,
+            }
+          : {}),
+      };
+
       const res = await fetch(apiUrl("/api/inspiration/capture"), {
         method: "POST",
         headers: { "Content-Type": "application/json", ...getAuthHeaders() },
@@ -696,6 +793,10 @@ export default function InspirationCaptureModal({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 409 && data?.code === "FOOD_GOVERNANCE_DECISION_REQUIRED") {
+          setAdvisoryDecision(buildAdvisoryState(data, true));
+          return;
+        }
         // Two distinct non-ok outcomes — keep them separate in the UI:
         //
         // constraint_conflict: the system worked correctly and determined no
@@ -767,11 +868,74 @@ export default function InspirationCaptureModal({
     t,
     toast,
     hydrateImages,
+    buildAdvisoryState,
   ]);
+
+  const handleAcceptAdvisoryAlternative = useCallback(() => {
+    if (!advisoryDecision) return;
+    const retry: RecipeMakerGovernanceRetry = {
+      governanceDecision: "accept_alternative",
+      advisoryInput: advisoryDecision.advisoryInput,
+      resolvedTargetMealType: advisoryDecision.resolvedTargetMealType,
+      resolvedGenerationMode: advisoryDecision.resolvedGenerationMode,
+    };
+    const isReroll = advisoryDecision.forReroll;
+    setAdvisoryDecision(null);
+    if (isReroll) {
+      void handleTryMore(retry);
+    } else {
+      void generate(retry);
+    }
+  }, [advisoryDecision, generate, handleTryMore]);
+
+  const handleContinueAdvisoryAnyway = useCallback(async () => {
+    if (!advisoryDecision || acknowledgingAdvisory) return;
+    const reasonCode = advisoryDecision.alert.reasonCode;
+    if (!reasonCode || !advisoryDecision.advisoryInput) return;
+    setAcknowledgingAdvisory(true);
+    try {
+      const response = await fetch(apiUrl("/api/food-governance/acknowledge"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        credentials: "include",
+        body: JSON.stringify({
+          input: advisoryDecision.advisoryInput,
+          builderId: advisoryDecision.advisoryAction,
+          reasonCode,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.governanceOverrideToken) {
+        toast({
+          title: t("inspiration.somethingWrong"),
+          description: data?.error || t("inspiration.createFailedMsg"),
+          variant: "destructive",
+        });
+        return;
+      }
+      // Single-use token is handed directly to this one retry and never stored.
+      const retry: RecipeMakerGovernanceRetry = {
+        governanceOverrideToken: data.governanceOverrideToken,
+        advisoryInput: advisoryDecision.advisoryInput,
+        resolvedTargetMealType: advisoryDecision.resolvedTargetMealType,
+        resolvedGenerationMode: advisoryDecision.resolvedGenerationMode,
+      };
+      const isReroll = advisoryDecision.forReroll;
+      setAdvisoryDecision(null);
+      if (isReroll) {
+        await handleTryMore(retry);
+      } else {
+        await generate(retry);
+      }
+    } finally {
+      setAcknowledgingAdvisory(false);
+    }
+  }, [advisoryDecision, acknowledgingAdvisory, generate, handleTryMore, t, toast]);
 
   // Explicitly clear the saved scan — only the user can do this, never automatic
   const clearScan = useCallback(() => {
     try { localStorage.removeItem("mpm.recipe.lastScan"); } catch {}
+    setAdvisoryDecision(null);
     reset();
   }, [reset]);
 
@@ -1246,8 +1410,20 @@ export default function InspirationCaptureModal({
                 />
               </div>
 
+              {advisoryDecision && !advisoryDecision.forReroll && (
+                <SafetyGuardBanner
+                  alert={advisoryDecision.alert}
+                  mealRequest={advisoryDecision.advisoryInput}
+                  onDismiss={() => setAdvisoryDecision(null)}
+                  onOverrideSuccess={() => {}}
+                  onAcceptAlternative={handleAcceptAdvisoryAlternative}
+                  onContinueAnyway={handleContinueAdvisoryAnyway}
+                  continuingAnyway={acknowledgingAdvisory}
+                />
+              )}
+
               <button
-                onClick={generate}
+                onClick={() => void generate()}
                 className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-base transition-all active:scale-95"
               >
                 {t("inspiration.generateMyVersion")}
@@ -1303,6 +1479,18 @@ export default function InspirationCaptureModal({
                     ? t("inspiration.tapAnotherHint")
                     : t("inspiration.tapSelectHint")}
                 </p>
+
+                {advisoryDecision && advisoryDecision.forReroll && (
+                  <SafetyGuardBanner
+                    alert={advisoryDecision.alert}
+                    mealRequest={advisoryDecision.advisoryInput}
+                    onDismiss={() => setAdvisoryDecision(null)}
+                    onOverrideSuccess={() => {}}
+                    onAcceptAlternative={handleAcceptAdvisoryAlternative}
+                    onContinueAnyway={handleContinueAdvisoryAnyway}
+                    continuingAnyway={acknowledgingAdvisory}
+                  />
+                )}
 
                 {/* NDE adapted note */}
                 {result?.ndeSummary?.wasAdapted && result.ndeSummary.adaptedNote && (
@@ -1437,7 +1625,7 @@ export default function InspirationCaptureModal({
                       )}
                     </button>
                     <button
-                      onClick={handleTryMore}
+                      onClick={() => void handleTryMore()}
                       disabled={isRegenerating}
                       className="px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/12 border border-white/10 text-white font-semibold text-sm transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
                     >
