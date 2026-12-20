@@ -2227,4 +2227,29 @@ export async function handleRewardfulWebhook(req: any, res: any) {
   }
 }
 
+import {
+  getHistoricalOrganizationRevenue,
+  HistoricalOrganizationRevenueError,
+} from "../services/historicalOrganizationRevenueService";
+
+// GET /api/affiliate/historical-organizations/:businessId/revenue
+// Read-only historical commissions, payouts, and preserved agreement terms for
+// a verified former/current organization owner. Never exposes referral links,
+// promo codes, sharing tools, or active Rewardful SSO.
+router.get("/historical-organizations/:businessId/revenue", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
+  try {
+    const userId = (req as any).authUser?.id;
+    if (!userId) return res.status(401).json({ error: "Authentication required" });
+    const data = await getHistoricalOrganizationRevenue(userId, req.params.businessId);
+    return res.json(data);
+  } catch (err) {
+    if (err instanceof HistoricalOrganizationRevenueError) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
+    console.error("[Affiliate Historical Revenue] error:", err);
+    return res.status(500).json({ error: "Could not load historical organization revenue." });
+  }
+});
+
 export default router;

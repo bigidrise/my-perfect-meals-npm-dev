@@ -1,7 +1,8 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "../db";
 import { businesses } from "../db/schema/business";
 import { organizations } from "../db/schema/organizations";
+import { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
 import { discoverAuthorizedWorkspaces } from "./organizationWorkspaceService";
 import { readServiceBillingStatus } from "./serviceBillingStatus";
 import type { OrganizationAccessEntry, OrganizationAccessStatus } from "@shared/serviceBilling";
@@ -118,6 +119,29 @@ export async function getOrganizationAccessStatus(userId: string): Promise<Organ
         owned.map((business) => business.id),
       ))
     : [];
+  const allOwnedOrgIds = Array.from(new Set([
+    ...owned.map((b) => b.organizationId).filter((id): id is string => Boolean(id)),
+    ...linkedOrganizations.map((o) => o.id),
+  ]));
+  const orgIdsWithAffiliate = new Set<string>();
+  if (allOwnedOrgIds.length > 0) {
+    try {
+      const affiliateRows = await db
+        .select({ organizationId: userAffiliateAccounts.organizationId })
+        .from(userAffiliateAccounts)
+        .where(and(
+          inArray(userAffiliateAccounts.organizationId, allOwnedOrgIds),
+          isNotNull(userAffiliateAccounts.organizationId),
+        ));
+      if (Array.isArray(affiliateRows)) {
+        for (const row of affiliateRows) {
+          if (row.organizationId) orgIdsWithAffiliate.add(row.organizationId);
+        }
+      }
+    } catch {
+      // Non-fatal: Organization Access still renders even if affiliate lookup fails.
+    }
+  }
   const entries = await Promise.all(owned.map(async (business) => {
     const billing = business.stripeCustomerId && business.stripeSubscriptionId
       ? await readServiceBillingStatus({
@@ -129,8 +153,22 @@ export async function getOrganizationAccessStatus(userId: string): Promise<Organ
           trustedPlanKey: "clinical_business_monthly",
         })
       : null;
-    return resolveOwnedOrganizationEntry(business, billing, new Date(),
-      Boolean(business.organizationId || linkedOrganizations.some((link) => link.sourceBusinessId === business.id)));
+    const matchedOrgId =
+      business.organizationId ??
+      linkedOrganizations.find((link) => link.sourceBusinessId === business.id)?.id ??
+      null;
+    const entry = resolveOwnedOrganizationEntry(business, billing, new Date(),
+      Boolean(matchedOrgId));
+    const isHistorical =
+      business.status !== "active" ||
+      entry.state === "expired" ||
+      entry.state === "not_active";
+    return {
+      ...entry,
+      ...(isHistorical && matchedOrgId && orgIdsWithAffiliate.has(matchedOrgId)
+        ? { historicalRevenueBusinessId: business.id }
+        : {}),
+    };
   }));
   // Legacy business links may live on the organization rather than on the
   // business row. Compare exact IDs so owners do not see a duplicate card.

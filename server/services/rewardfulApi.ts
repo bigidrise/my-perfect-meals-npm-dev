@@ -431,3 +431,198 @@ export async function getRewardfulAffiliateStatus(
     return null;
   }
 }
+
+export interface RewardfulHistoricalCommission {
+  id: string;
+  amountCents: number;
+  currency: string;
+  state: string;
+  createdAt: string | null;
+  paidAt: string | null;
+  dueAt: string | null;
+}
+
+export interface RewardfulHistoricalPayout {
+  id: string;
+  amountCents: number;
+  currency: string;
+  state: string;
+  createdAt: string | null;
+  paidAt: string | null;
+}
+
+export type RewardfulHistoricalLedgerResult =
+  | {
+      available: true;
+      currency: string;
+      totals: {
+        earnedCents: number;
+        pendingCents: number;
+        dueCents: number;
+        paidCents: number;
+        totalPaidOutCents: number;
+      };
+      commissions: RewardfulHistoricalCommission[];
+      payouts: RewardfulHistoricalPayout[];
+    }
+  | {
+      available: false;
+      code: string;
+      reason: string;
+    };
+
+/**
+ * Retrieves read-only historical commissions and payouts for an exact Rewardful
+ * affiliate ID using Rewardful's documented `affiliate_id` filter.
+ *
+ * Security & accuracy invariants:
+ * - Strictly read-only: NEVER mints SSO, NEVER mutates external accounts, NEVER returns referral URLs/tokens.
+ * - Verifies returned affiliate identity on expanded records when present; fails closed on mismatch.
+ * - Fails closed (`available: false`) on missing credentials, provider errors, timeouts, or malformed payloads.
+ *   NEVER substitutes fabricated zero balances when Rewardful data cannot be retrieved.
+ */
+export async function getRewardfulHistoricalLedger(
+  affiliateId: string,
+): Promise<RewardfulHistoricalLedgerResult> {
+  const expectedId = String(affiliateId ?? "").trim();
+  if (!expectedId) {
+    return {
+      available: false,
+      code: "REWARDFUL_INVALID_IDENTIFIER",
+      reason: "No verified Rewardful account identifier is linked to this organization.",
+    };
+  }
+  if (isSimulatedRewardfulAffiliateId(expectedId)) {
+    return {
+      available: false,
+      code: "REWARDFUL_SIMULATED_ACCOUNT",
+      reason: "Historical Rewardful commission and payout records are not available for simulated accounts.",
+    };
+  }
+  if (!process.env.REWARDFUL_API_SECRET) {
+    return {
+      available: false,
+      code: "REWARDFUL_NOT_CONFIGURED",
+      reason: "Rewardful historical ledger service is currently unavailable.",
+    };
+  }
+
+  try {
+    const encodedId = assertSafeIdentifier(expectedId, "getHistoricalLedger");
+    const [commissionsRes, payoutsRes] = await Promise.all([
+      rewardfulFetch(
+        "listCommissions",
+        `${REWARDFUL_API_BASE}/commissions?affiliate_id=${encodedId}&limit=100&expand[]=sale`,
+      ),
+      rewardfulFetch(
+        "listPayouts",
+        `${REWARDFUL_API_BASE}/payouts?affiliate_id=${encodedId}&limit=100&expand[]=affiliate`,
+      ),
+    ]);
+
+    if (!commissionsRes.ok || !payoutsRes.ok) {
+      const failedStatus = !commissionsRes.ok ? commissionsRes.status : payoutsRes.status;
+      return {
+        available: false,
+        code: classifyHttpStatus(failedStatus),
+        reason: "Historical commission and payout records could not be retrieved from Rewardful right now.",
+      };
+    }
+
+    const commissionsPayload = (await commissionsRes.json()) as { data?: unknown };
+    const payoutsPayload = (await payoutsRes.json()) as { data?: unknown };
+    if (!Array.isArray(commissionsPayload?.data) || !Array.isArray(payoutsPayload?.data)) {
+      return {
+        available: false,
+        code: "REWARDFUL_INVALID_RESPONSE",
+        reason: "Rewardful returned an unexpected response format for historical records.",
+      };
+    }
+
+    const commissions: RewardfulHistoricalCommission[] = [];
+    for (const raw of commissionsPayload.data as Array<Record<string, any>>) {
+      const returnedAffiliateId =
+        raw?.affiliate?.id ??
+        raw?.sale?.referral?.affiliate?.id ??
+        raw?.affiliate_id ??
+        null;
+      if (returnedAffiliateId && String(returnedAffiliateId).trim() !== expectedId) {
+        return {
+          available: false,
+          code: "REWARDFUL_IDENTITY_MISMATCH",
+          reason: "Historical commission records could not be verified for this organization account.",
+        };
+      }
+      const amountCents = typeof raw?.amount === "number" && Number.isFinite(raw.amount) ? raw.amount : 0;
+      commissions.push({
+        id: String(raw?.id ?? ""),
+        amountCents,
+        currency: typeof raw?.currency === "string" && raw.currency.trim() ? raw.currency.toUpperCase() : "USD",
+        state: typeof raw?.state === "string" ? raw.state.toLowerCase() : "unknown",
+        createdAt: typeof raw?.created_at === "string" ? raw.created_at : null,
+        paidAt: typeof raw?.paid_at === "string" ? raw.paid_at : null,
+        dueAt: typeof raw?.due_at === "string" ? raw.due_at : null,
+      });
+    }
+
+    const payouts: RewardfulHistoricalPayout[] = [];
+    for (const raw of payoutsPayload.data as Array<Record<string, any>>) {
+      const returnedAffiliateId = raw?.affiliate?.id ?? raw?.affiliate_id ?? null;
+      if (returnedAffiliateId && String(returnedAffiliateId).trim() !== expectedId) {
+        return {
+          available: false,
+          code: "REWARDFUL_IDENTITY_MISMATCH",
+          reason: "Historical payout records could not be verified for this organization account.",
+        };
+      }
+      const amountCents = typeof raw?.amount === "number" && Number.isFinite(raw.amount) ? raw.amount : 0;
+      payouts.push({
+        id: String(raw?.id ?? ""),
+        amountCents,
+        currency: typeof raw?.currency === "string" && raw.currency.trim() ? raw.currency.toUpperCase() : "USD",
+        state: typeof raw?.state === "string" ? raw.state.toLowerCase() : "unknown",
+        createdAt: typeof raw?.created_at === "string" ? raw.created_at : null,
+        paidAt: typeof raw?.paid_at === "string" ? raw.paid_at : null,
+      });
+    }
+
+    let pendingCents = 0;
+    let dueCents = 0;
+    let paidCents = 0;
+    let earnedCents = 0;
+    for (const c of commissions) {
+      if (c.state === "voided") continue;
+      earnedCents += c.amountCents;
+      if (c.state === "pending") pendingCents += c.amountCents;
+      else if (c.state === "due") dueCents += c.amountCents;
+      else if (c.state === "paid") paidCents += c.amountCents;
+    }
+
+    let totalPaidOutCents = 0;
+    for (const p of payouts) {
+      if (p.state === "paid") totalPaidOutCents += p.amountCents;
+    }
+
+    const currency = commissions[0]?.currency ?? payouts[0]?.currency ?? "USD";
+
+    return {
+      available: true,
+      currency,
+      totals: {
+        earnedCents,
+        pendingCents,
+        dueCents,
+        paidCents,
+        totalPaidOutCents,
+      },
+      commissions,
+      payouts,
+    };
+  } catch (err: any) {
+    return {
+      available: false,
+      code: err instanceof RewardfulApiError ? err.code : "REWARDFUL_PROVIDER_ERROR",
+      reason: "Historical commission and payout records could not be retrieved from Rewardful right now.",
+    };
+  }
+}

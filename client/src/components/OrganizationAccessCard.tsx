@@ -3,6 +3,7 @@ import { localizeBusinessApiError } from "@/lib/businessApiErrors";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
+import { useLocation } from "wouter";
 import type { OrganizationAccessEntry, OrganizationAccessStatus } from "@shared/serviceBilling";
 import { GlassCard, GlassCardContent } from "@/components/glass/GlassCard";
 import { getAuthHeaders } from "@/lib/auth";
@@ -75,6 +76,7 @@ function organizationCopy(
 
 export function OrganizationAccessCard({ userId }: { userId: string | undefined }) {
   const { t, i18n } = useTranslation();
+  const [, setLocation] = useLocation();
   const locale = (i18n.resolvedLanguage || i18n.language || "en")
     .toLowerCase().startsWith("es") ? "es-US" : "en-US";
   const [status, setStatus] = useState<OrganizationAccessStatus | null>(null);
@@ -277,6 +279,21 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                     onClick={() => void reconnect(organization)}
                     data-testid="reconnect-organization">
                     {busyBusinessId === organization.businessId ? t("workspaceAccess.checking") : t("organizationAccess.restartSubscription")}
+                  </Button>
+                )}
+                {organization.historicalRevenueBusinessId && (
+                  <Button
+                    type="button"
+                    disabled={busyBusinessId !== null}
+                    className="h-11 w-full border border-white/25 bg-white/10 px-4 font-semibold text-white hover:bg-white/20 focus-visible:ring-white sm:w-auto"
+                    onClick={() =>
+                      setLocation(
+                        `/business-center/affiliate/dashboard?scope=organization&historicalBusinessId=${encodeURIComponent(organization.historicalRevenueBusinessId!)}&from=more`,
+                      )
+                    }
+                    data-testid="view-historical-organization-revenue"
+                  >
+                    {t("organizationAccess.viewHistoricalRevenue")}
                   </Button>
                 )}
               </li>

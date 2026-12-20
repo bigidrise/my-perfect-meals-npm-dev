@@ -19,6 +19,7 @@ import { usePageTitle } from "@/contexts/PageTitleContext";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import { computePartnerLifecycle, LifecycleResult } from "@shared/partnerLifecycle";
 import RewardfulPayoutGuidance from "@/components/business/RewardfulPayoutGuidance";
+import HistoricalOrganizationRevenueView from "@/components/business/HistoricalOrganizationRevenueView";
 
 interface AffiliateAccount {
   scope?: "personal" | "organization";
@@ -177,6 +178,22 @@ function showRewardfulWindowError(win: Window | null, message: string) {
 }
 
 export default function AffiliateDashboard() {
+  const search = useSearch();
+  const params = new URLSearchParams(search);
+  const historicalBusinessId = (params.get("historicalBusinessId") || "").trim();
+  const fromParam = (params.get("from") || "").trim().toLowerCase();
+  if (historicalBusinessId) {
+    return (
+      <HistoricalOrganizationRevenueView
+        businessId={historicalBusinessId}
+        backPath={fromParam === "more" ? "/more" : "/business-dashboard"}
+      />
+    );
+  }
+  return <AffiliateDashboardActive />;
+}
+
+function AffiliateDashboardActive() {
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const search = useSearch();

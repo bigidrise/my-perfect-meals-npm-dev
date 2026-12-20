@@ -21,6 +21,8 @@ export interface OrganizationAccessEntry {
   addonBusinessId?: string | null;
   canDisconnectAddon?: boolean;
   canReconnectAddon?: boolean;
+  /** Owner-only handle for read-only historical organization revenue/payouts after expiry. */
+  historicalRevenueBusinessId?: string | null;
 }
 
 export interface OrganizationAccessStatus {
