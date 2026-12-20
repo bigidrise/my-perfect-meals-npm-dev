@@ -1,4 +1,5 @@
 import { useLocation } from "wouter";
+import { buildAuthUrl } from "@/lib/safeReturnTo";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
@@ -30,12 +31,19 @@ export default function FoundingPartnerProgram() {
       price: "standardPrice",
       description: "standardDescription",
       commission: "standardCommission",
+      actionLabel: "standardCta",
+      route: isPublic
+        ? buildAuthUrl({ mode: "signup", returnTo: "/business-center/affiliate" })
+        : "/business-center/affiliate",
     },
     {
       icon: Star,
       title: "affiliateTitle",
       price: "affiliateStatus",
       description: "affiliateDescription",
+      actionLabel: "foundingAffiliateCta",
+      route: isPublic ? null : "/business-center/founding-affiliate",
+      application: isPublic,
     },
     {
       icon: Building2,
@@ -44,12 +52,17 @@ export default function FoundingPartnerProgram() {
       description: "businessDescription",
       commission: "businessCommission",
       requirement: "approval",
+      actionLabel: "businessCta",
+      route: "/business/start",
+      application: true,
     },
     {
       icon: Handshake,
       title: "whiteLabelTitle",
       price: "customPrice",
       description: "whiteLabelDescription",
+      actionLabel: "whiteLabelCta",
+      route: isPublic ? "/partners/white-label" : "/business-center/white-label",
     },
   ];
 
@@ -74,7 +87,7 @@ export default function FoundingPartnerProgram() {
           <p className="text-xl font-semibold text-orange-300">
             {tr("subtitle")}
           </p>
-          <p className="text-base text-white/80 max-w-2xl mx-auto">
+          <p className="text-base text-white max-w-2xl mx-auto">
             {tr("intro")}
           </p>
         </header>
@@ -88,7 +101,7 @@ export default function FoundingPartnerProgram() {
             {partnerships.map((partner) => (
               <article
                 key={partner.title}
-                className="rounded-2xl border border-orange-500/30 bg-black/40 p-5 space-y-4"
+                className="rounded-2xl border border-orange-500/30 bg-black/40 p-5 flex flex-col gap-4"
               >
                 <partner.icon className="w-8 h-8 text-orange-400" />
 
@@ -100,7 +113,7 @@ export default function FoundingPartnerProgram() {
                   {tr(partner.price)}
                 </p>
 
-                <p className="text-white/80 leading-relaxed">
+                <p className="text-white leading-relaxed">
                   {tr(partner.description)}
                 </p>
 
@@ -111,10 +124,39 @@ export default function FoundingPartnerProgram() {
                 )}
 
                 {partner.requirement && (
-                  <p className="text-sm text-white/80">
+                  <p className="text-sm text-white">
                     {tr(partner.requirement)}
                   </p>
                 )}
+
+                <div className="mt-auto pt-2 space-y-2">
+                  {partner.route && (
+                    <button
+                      type="button"
+                      onClick={() => setLocation(partner.route!)}
+                      className="w-full flex items-center justify-center gap-2 bg-orange-600 hover:bg-orange-500 rounded-xl px-4 py-3.5 font-semibold text-white text-sm"
+                    >
+                      {tr(partner.actionLabel)}
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </button>
+                  )}
+
+                  {partner.application && (
+                    <a
+                      href={APPLICATION_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`w-full flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 font-semibold text-sm ${
+                        partner.route
+                          ? "border border-orange-500/40 text-orange-200"
+                          : "bg-orange-600 text-white"
+                      }`}
+                    >
+                      {tr("apply")}
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </a>
+                  )}
+                </div>
               </article>
             ))}
           </div>
@@ -128,49 +170,43 @@ export default function FoundingPartnerProgram() {
           {["benefit1", "benefit2", "benefit3", "benefit4"].map((key) => (
             <div key={key} className="flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-orange-400 shrink-0 mt-0.5" />
-              <p className="text-white/85">{tr(key)}</p>
+              <p className="text-white">{tr(key)}</p>
             </div>
           ))}
         </section>
 
-        <section className="space-y-5">
-          <h2 className="text-2xl font-bold">
-            {tr("startTitle")}
-          </h2>
-
+        <section className="rounded-2xl border border-white/15 bg-white/5 p-5">
+          <details>
+            <summary className="text-lg font-bold cursor-pointer text-white">
+              {tr("startTitle")}
+            </summary>
+            <div className="pt-4 space-y-4">
+              <p className="text-sm text-white leading-relaxed">
+                {tr("applicationNote")}
+              </p>
           {["step1", "step2", "step3", "step4"].map((key, index) => (
             <div key={key} className="flex items-center gap-4">
               <span className="w-10 h-10 rounded-full bg-orange-600 flex items-center justify-center font-bold shrink-0">
                 {index + 1}
               </span>
-              <p className="text-white/85">{tr(key)}</p>
+              <p className="text-white">{tr(key)}</p>
             </div>
           ))}
+            </div>
+          </details>
         </section>
 
-        <section className="rounded-2xl border border-orange-500/30 bg-orange-500/10 p-6 space-y-4 text-center">
-          <a
-            href={APPLICATION_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 bg-orange-600 hover:bg-orange-500 rounded-xl px-5 py-4 font-bold text-white"
-          >
-            {tr("apply")}
-            <ArrowRight className="w-5 h-5 shrink-0" />
-          </a>
-
-          {!isPublic && (
+        <section className="rounded-2xl border border-orange-500/30 bg-orange-500/10 p-5 space-y-4 text-center">
             <button
               type="button"
-              onClick={() => setLocation("/business-center/academy")}
+              onClick={() => setLocation(isPublic ? "/academy" : "/business-center/academy")}
               className="flex items-center justify-center gap-2 w-full rounded-xl border border-orange-500/40 px-5 py-4 text-orange-200 font-semibold"
             >
               <GraduationCap className="w-5 h-5 shrink-0" />
               {tr("academy")}
             </button>
-          )}
 
-          <p className="text-sm text-white/70 leading-relaxed">
+          <p className="text-sm text-white leading-relaxed">
             {tr("disclosure")}
           </p>
         </section>

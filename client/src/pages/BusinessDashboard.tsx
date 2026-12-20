@@ -155,6 +155,73 @@ interface OrganizationAffiliateSummary {
 }
 
 const DEFAULT_BUSINESS_NAME = "My Business Team";
+const DASHBOARD_SNAPSHOT_TTL_MS = 10 * 60 * 1000;
+
+interface DashboardSnapshot {
+  userId: string;
+  savedAt: number;
+  workspaceOptions: WorkspaceOption[];
+  activeWorkspace: ActiveWorkspace | null;
+  ownerData: BusinessData | null;
+  memberData: MembershipData | null;
+  viewMode: "owner" | "admin" | "member" | "none" | null;
+  affiliateSummary: OrganizationAffiliateSummary | null;
+}
+
+const dashboardSnapshotMemory = new Map<string, DashboardSnapshot>();
+
+function readDashboardSnapshot(userId?: string): DashboardSnapshot | null {
+  if (!userId) return null;
+  const now = Date.now();
+  const mem = dashboardSnapshotMemory.get(userId);
+  if (mem && now - mem.savedAt < DASHBOARD_SNAPSHOT_TTL_MS) return mem;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`mpm.businessDashboard.snapshot.${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DashboardSnapshot;
+    if (
+      !parsed ||
+      parsed.userId !== userId ||
+      typeof parsed.savedAt !== "number" ||
+      now - parsed.savedAt >= DASHBOARD_SNAPSHOT_TTL_MS ||
+      !parsed.viewMode ||
+      parsed.viewMode === "none"
+    ) {
+      window.sessionStorage.removeItem(`mpm.businessDashboard.snapshot.${userId}`);
+      return null;
+    }
+    dashboardSnapshotMemory.set(userId, parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeDashboardSnapshot(snapshot: DashboardSnapshot): void {
+  if (!snapshot.userId) return;
+  dashboardSnapshotMemory.set(snapshot.userId, snapshot);
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      `mpm.businessDashboard.snapshot.${snapshot.userId}`,
+      JSON.stringify(snapshot),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearDashboardSnapshot(userId?: string): void {
+  if (!userId) return;
+  dashboardSnapshotMemory.delete(userId);
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(`mpm.businessDashboard.snapshot.${userId}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export default function BusinessDashboard() {
   const { t: translateHeading } = useHeadingCopy();
@@ -213,26 +280,35 @@ export default function BusinessDashboard() {
   const fromCheckout = params.get("checkout") === "success";
   const checkoutSessionId = params.get("session_id");
 
-  const [ownerData, setOwnerData] = useState<BusinessData | null>(null);
-  const [memberData, setMemberData] = useState<MembershipData | null>(null);
+  const cachedSnapshot = !fromCheckout ? readDashboardSnapshot(user?.id) : null;
+  const [ownerData, setOwnerData] = useState<BusinessData | null>(cachedSnapshot?.ownerData ?? null);
+  const [memberData, setMemberData] = useState<MembershipData | null>(cachedSnapshot?.memberData ?? null);
   // viewMode === null means the membership API has not yet responded.
   // INVARIANT: no membership-status-dependent UI (removal notices, member
   // banners, etc.) may render while viewMode is null. The loading guard below
   // enforces this by showing only a generic spinner until fetchData() resolves
   // and sets viewMode to "owner" | "member" | "none". Do not add any
   // membership-dependent JSX above or outside that guard.
-  const [viewMode, setViewMode] = useState<"owner" | "admin" | "member" | "none" | null>(null);
+  const [viewMode, setViewMode] = useState<"owner" | "admin" | "member" | "none" | null>(
+    cachedSnapshot?.viewMode ?? null,
+  );
   const isDesktop = useIsDesktop();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedSnapshot);
   const [polling, setPolling] = useState(fromCheckout && !checkoutSessionId);
   const [checkoutState, setCheckoutState] = useState<"verifying" | "needs_attention" | "complete">("verifying");
   const [checkoutAttempt, setCheckoutAttempt] = useState(0);
   const [checkoutError, setCheckoutError] = useState("");
-  const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceOption[]>([]);
-  const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspace | null>(null);
+  const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceOption[]>(
+    cachedSnapshot?.workspaceOptions ?? [],
+  );
+  const [activeWorkspace, setActiveWorkspace] = useState<ActiveWorkspace | null>(
+    cachedSnapshot?.activeWorkspace ?? null,
+  );
   const [workspaceSelectionRequired, setWorkspaceSelectionRequired] = useState(false);
   const [switchingWorkspace, setSwitchingWorkspace] = useState(false);
-  const [affiliateSummary, setAffiliateSummary] = useState<OrganizationAffiliateSummary | null>(null);
+  const [affiliateSummary, setAffiliateSummary] = useState<OrganizationAffiliateSummary | null>(
+    cachedSnapshot?.affiliateSummary ?? null,
+  );
   const [openingRewardful, setOpeningRewardful] = useState(false);
   const [additionalClinicsOpen, setAdditionalClinicsOpen] = useState(false);
 
@@ -393,16 +469,17 @@ export default function BusinessDashboard() {
         }),
       ]);
       if (seq !== fetchSeqRef.current) return false;
+      let resolvedOptions: WorkspaceOption[] = [];
       if (optionsRes.ok) {
         const optionsJson = await optionsRes.json();
         if (seq !== fetchSeqRef.current) return false;
-        setWorkspaceOptions(
-          Array.isArray(optionsJson.organizations) ? optionsJson.organizations : [],
-        );
+        resolvedOptions = Array.isArray(optionsJson.organizations) ? optionsJson.organizations : [];
+        setWorkspaceOptions(resolvedOptions);
       }
       if (!activeRes.ok) {
         const activeError = await activeRes.json().catch(() => ({}));
         if (seq !== fetchSeqRef.current) return false;
+        clearDashboardSnapshot(user?.id);
         if (activeError.code === "WORKSPACE_SELECTION_REQUIRED") {
           setWorkspaceSelectionRequired(true);
           setViewMode("none");
@@ -412,7 +489,8 @@ export default function BusinessDashboard() {
       }
       const activeJson = await activeRes.json();
       if (seq !== fetchSeqRef.current) return false;
-      setActiveWorkspace(activeJson.workspace);
+      const resolvedWorkspace: ActiveWorkspace = activeJson.workspace;
+      setActiveWorkspace(resolvedWorkspace);
       setWorkspaceSelectionRequired(false);
 
       // Load partner/Rewardful summary in the background so it never blocks
@@ -426,6 +504,10 @@ export default function BusinessDashboard() {
         .then((summary) => {
           if (seq === fetchSeqRef.current) {
             setAffiliateSummary(summary);
+            const existing = readDashboardSnapshot(user?.id);
+            if (existing) {
+              writeDashboardSnapshot({ ...existing, affiliateSummary: summary, savedAt: Date.now() });
+            }
           }
         })
         .catch(() => {
@@ -438,10 +520,23 @@ export default function BusinessDashboard() {
       if (ownerRes.ok) {
         const json = await ownerRes.json();
         if (seq !== fetchSeqRef.current) return false;
+        const resolvedMode = json.callerRole === "admin" ? "admin" : "owner";
         setOwnerData(json);
-        setViewMode(json.callerRole === "admin" ? "admin" : "owner");
+        setViewMode(resolvedMode);
         if (json.business?.name === DEFAULT_BUSINESS_NAME) {
           setSetupMode(true);
+        }
+        if (user?.id) {
+          writeDashboardSnapshot({
+            userId: user.id,
+            savedAt: Date.now(),
+            workspaceOptions: resolvedOptions,
+            activeWorkspace: resolvedWorkspace,
+            ownerData: json,
+            memberData: null,
+            viewMode: resolvedMode,
+            affiliateSummary: readDashboardSnapshot(user.id)?.affiliateSummary ?? null,
+          });
         }
         return true;
       }
@@ -471,15 +566,29 @@ export default function BusinessDashboard() {
         if (seq !== fetchSeqRef.current) return false;
         setMemberData(json);
         setViewMode("member");
+        if (user?.id) {
+          writeDashboardSnapshot({
+            userId: user.id,
+            savedAt: Date.now(),
+            workspaceOptions: resolvedOptions,
+            activeWorkspace: resolvedWorkspace,
+            ownerData: null,
+            memberData: json,
+            viewMode: "member",
+            affiliateSummary: null,
+          });
+        }
         return true;
       }
 
       if (seq === fetchSeqRef.current) {
+        clearDashboardSnapshot(user?.id);
         setViewMode("none");
       }
       return false;
     } catch {
       if (seq === fetchSeqRef.current) {
+        clearDashboardSnapshot(user?.id);
         setViewMode("none");
       }
       return false;
@@ -497,6 +606,7 @@ export default function BusinessDashboard() {
       });
       const body = await response.json();
       if (!response.ok) throw body;
+      clearDashboardSnapshot(user?.id);
       setActiveWorkspace(body.workspace);
       setOwnerData(null);
       setMemberData(null);

@@ -419,6 +419,7 @@
     "footerNote": "Parte de la navegación y del contenido de las funciones puede seguir apareciendo en inglés mientras se verifica la cobertura en español."
   },
   "routeTitles": {
+    "organizationSetup": "Configuración de la organización",
     "dashboard": "Inicio",
     "macroCalculator": "Calculadora de Macros",
     "mealBuilders": "Constructores de Comidas",
@@ -5815,10 +5816,10 @@
     "title": "Conviértete en Socio Fundador",
     "subtitle": "Haz crecer tu negocio con My Perfect Meals.",
     "intro": "Ayuda a las personas a tomar mejores decisiones nutricionales mientras desarrollas tu negocio y generas ingresos recurrentes por referidos.",
-    "choose": "Elige tu modalidad de colaboración",
+    "choose": "Elige tu programa",
     "standardTitle": "Afiliado y Creador Estándar",
     "standardPrice": "Desde $29.99 al mes",
-    "standardDescription": "Requiere una suscripción Pro o Clinical de pago que cumpla los requisitos y la certificación de la Academia.",
+    "standardDescription": "Inscripción independiente como afiliado. Requiere una suscripción Pro o Clinical de pago elegible y la certificación de la Academia antes de la activación. No se requiere una solicitud de colaboración fundadora.",
     "standardCommission": "Comisión recurrente del 30% durante 24 meses",
     "affiliateTitle": "Afiliado Fundador",
     "affiliateDescription": "Una oportunidad de colaboración especial para creadores y profesionales seleccionados. Las condiciones de inscripción están sujetas a la revisión del fundador.",
@@ -5836,15 +5837,20 @@
     "benefit2": "Certificación de My Perfect Meals Academy",
     "benefit3": "Formación para socios y recursos de marketing",
     "benefit4": "Comisiones recurrentes según tu acuerdo aprobado",
-    "startTitle": "Cómo comenzar",
+    "startTitle": "Cómo funcionan las colaboraciones aprobadas",
     "step1": "Envía tu solicitud de colaboración.",
     "step2": "Confirma tu elegibilidad y suscripción.",
     "step3": "Completa la certificación requerida de la Academia.",
     "step4": "Activa tu cuenta de referidos aprobada.",
-    "apply": "Solicitar colaboración",
+    "apply": "Solicitar colaboración fundadora",
     "academy": "Explorar MPM Academy",
     "back": "Volver a Alianzas",
-    "disclosure": "La elegibilidad para comisiones, los descuentos y las condiciones de pago se rigen por tu acuerdo aprobado. Los ingresos no están garantizados."
+    "disclosure": "La elegibilidad para comisiones, los descuentos y las condiciones de pago dependen de tu programa correspondiente o acuerdo aprobado. Los ingresos no están garantizados.",
+    "standardCta": "Hazte afiliado",
+    "foundingAffiliateCta": "Explora el programa de afiliados fundadores",
+    "businessCta": "Inicia tu negocio",
+    "whiteLabelCta": "Explora soluciones de marca blanca",
+    "applicationNote": "Las solicitudes corresponden a colaboraciones fundadoras y estratégicas. Los afiliados estándar se inscriben mediante el Programa de Afiliados y Creadores sin una solicitud de colaboración. Una suscripción de Organización no concede automáticamente las condiciones de socio fundador."
   },
   "businessNavigation": {
     "suite": "Suite Empresarial",
@@ -6373,6 +6379,8 @@
     }
   },
   "businessSetup": {
+    "backToHub": "Centro de la organización",
+    "backToPilot": "Piloto empresarial",
     "title": "Configura tu organización",
     "standardDescription": "Crea tu organización y comienza tu programa piloto gratuito de 30 días. No se requiere ningún pago hoy.",
     "authorizedDescription": "Completa la configuración del programa piloto aprobado para tu organización.",

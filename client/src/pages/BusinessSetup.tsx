@@ -15,7 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getAuthHeaders } from "@/lib/auth";
 import { localizeBusinessApiError } from "@/lib/businessApiErrors";
 import BusinessPilotWindowNotice from "@/components/business/BusinessPilotWindowNotice";
-import { Building2, Users, ChevronRight, Loader2, CheckCircle } from "lucide-react";
+import { ArrowLeft, Building2, Users, ChevronRight, Loader2, CheckCircle } from "lucide-react";
 
 export default function BusinessSetup() {
   const { t } = useTranslation();
@@ -539,6 +539,23 @@ export default function BusinessSetup() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-black/80 via-orange-900/60 to-black/80 flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm space-y-6">
+
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => setLocation(
+            createNewMode || pilotCreateMode
+              ? "/business-organizations"
+              : "/business/start"
+          )}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+          data-testid="business-setup-back"
+        >
+          <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+          {t(createNewMode || pilotCreateMode
+            ? "businessSetup.backToHub"
+            : "businessSetup.backToPilot")}
+        </button>
 
         {/* Header */}
         <div className="text-center">

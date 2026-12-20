@@ -419,6 +419,7 @@
     "footerNote": "Some navigation and feature content may still appear in English while Spanish coverage is being verified."
   },
   "routeTitles": {
+    "organizationSetup": "Organization Setup",
     "dashboard": "Dashboard",
     "macroCalculator": "Macro Calculator",
     "mealBuilders": "Meal Builders",
@@ -5539,10 +5540,10 @@
     "title": "Become a Founding Partner",
     "subtitle": "Build your business with My Perfect Meals.",
     "intro": "Help people make better nutrition decisions while growing your business and earning recurring referral income.",
-    "choose": "Choose Your Partnership",
+    "choose": "Choose Your Program",
     "standardTitle": "Standard Affiliate & Creator",
     "standardPrice": "From $29.99/month",
-    "standardDescription": "Requires a qualifying paid Pro or Clinical subscription and Academy certification.",
+    "standardDescription": "Self-guided affiliate enrollment. Requires a qualifying paid Pro or Clinical subscription and Academy certification before activation. No founding partnership application is required.",
     "standardCommission": "30% recurring commission for 24 months",
     "affiliateTitle": "Founding Affiliate Partner",
     "affiliateDescription": "An enhanced partnership opportunity for selected creators and individual professionals. Enrollment details are subject to founder review.",
@@ -5560,15 +5561,20 @@
     "benefit2": "My Perfect Meals Academy certification",
     "benefit3": "Partner education and marketing resources",
     "benefit4": "Recurring commissions under your approved agreement",
-    "startTitle": "How to Get Started",
+    "startTitle": "How approved partnerships work",
     "step1": "Submit your partnership application.",
     "step2": "Confirm your partnership eligibility and membership.",
     "step3": "Complete the required Academy certification.",
     "step4": "Activate your approved referral account.",
-    "apply": "Apply for Partnership",
+    "apply": "Apply for Founding Partnership",
     "academy": "Explore MPM Academy",
     "back": "Back to Partnerships",
-    "disclosure": "Commission eligibility, customer discounts and payment terms are governed by your approved partnership agreement. Earnings are not guaranteed."
+    "disclosure": "Commission eligibility, customer discounts and payment terms depend on your applicable program or approved agreement. Earnings are not guaranteed.",
+    "standardCta": "Become an Affiliate",
+    "foundingAffiliateCta": "Explore Founding Affiliate Program",
+    "businessCta": "Start Your Business",
+    "whiteLabelCta": "Explore White Label Solutions",
+    "applicationNote": "Applications apply to founding and strategic partnerships. Standard affiliates enroll through the Affiliate & Creator Program without a partnership application. An Organization subscription does not automatically grant founding-partner terms."
   },
   "businessNavigation": {
     "suite": "Business Suite",
@@ -6097,6 +6103,8 @@
     }
   },
   "businessSetup": {
+    "backToHub": "Organization Hub",
+    "backToPilot": "Business Pilot",
     "title": "Set Up Your Organization",
     "standardDescription": "Create your organization and begin your complimentary 30-day pilot. No payment is required today.",
     "authorizedDescription": "Complete setup for your approved organization pilot.",
