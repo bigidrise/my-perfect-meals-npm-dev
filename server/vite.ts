@@ -109,19 +109,28 @@ export function serveStatic(app: Express, customDistPath?: string) {
     );
   }
 
+  const serveSandboxIndex = (_req: express.Request, res: express.Response) => {
+    setNoStoreHeaders(res);
+    const indexPath = path.resolve(distPath, "index.html");
+    const html = fs.readFileSync(indexPath, "utf-8");
+    const banner = `<div id="mpm-billing-sandbox-banner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#b45309;color:#fff;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.06em;text-align:center;padding:6px 12px;border-bottom:2px solid #f59e0b;box-shadow:0 2px 8px rgba(0,0,0,0.45);">BILLING SANDBOX — TEST MODE · Isolated Local DB · Stripe Test Keys Only</div><style>body{padding-top:30px !important;}</style>`;
+    res.status(200).set({ "Content-Type": "text/html" }).end(html.replace("<body>", `<body>${banner}`));
+  };
+
   registerFreshMetadataRoutes(app, distPath);
+  if (process.env.BILLING_SANDBOX_MODE === "true") {
+    app.get(["/", "/index.html"], serveSandboxIndex);
+  }
   for (const middleware of createStaticFileMiddleware(distPath)) app.use(middleware);
 
   // Serve index.html with NO cache so users always get the latest version
   app.use("*", (_req, res) => {
-    setNoStoreHeaders(res);
-    const indexPath = path.resolve(distPath, "index.html");
     if (process.env.BILLING_SANDBOX_MODE === "true") {
-      const html = fs.readFileSync(indexPath, "utf-8");
-      const banner = `<div id="mpm-billing-sandbox-banner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#b45309;color:#fff;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.06em;text-align:center;padding:6px 12px;border-bottom:2px solid #f59e0b;box-shadow:0 2px 8px rgba(0,0,0,0.45);">BILLING SANDBOX — TEST MODE · Isolated Local DB · Stripe Test Keys Only</div><style>body{padding-top:30px !important;}</style>`;
-      res.status(200).set({ "Content-Type": "text/html" }).end(html.replace("<body>", `<body>${banner}`));
+      serveSandboxIndex(_req, res);
       return;
     }
+    setNoStoreHeaders(res);
+    const indexPath = path.resolve(distPath, "index.html");
     res.sendFile(indexPath);
   });
 }
