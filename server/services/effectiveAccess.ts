@@ -199,7 +199,7 @@ export async function computeEffectiveAccess(
     };
   }
 
-  const [membership] = await db
+  const rawMemberships = await db
     .select({
       businessId: businesses.id,
       businessName: businesses.name,
@@ -223,46 +223,131 @@ export async function computeEffectiveAccess(
           gt(businesses.commercialAccessEndsAt, new Date()),
         ),
       )
-    )
-    .limit(1);
+    );
 
-  if (membership) {
-    // The ordinary flat-fee organization product is not a pooled professional
-    // plan for invited members: membership preserves organization/history
-    // context, while invited staff use their own entitlement (or one-time
-    // 30-day introductory trial). An active PAID flat-fee Organization's owner
-    // (verified Stripe subscription, not an unpaid onboarding pilot) receives
-    // full Clinical app access and ProCare Studio under that single $44.99 plan
-    // so they never double-pay.
-    let isPaidFlatOrganizationOwner =
-      membership.plan === "clinical_business_monthly" &&
-      membership.businessOwnerUserId === user.id &&
-      membership.commercialAccessMode !== "onboarding_pilot" &&
-      Boolean(membership.stripeSubscriptionId?.trim());
+  const memberships = Array.isArray(rawMemberships)
+    ? [...rawMemberships].sort((a, b) => a.businessId.localeCompare(b.businessId))
+    : [];
 
-    if (
-      isPaidFlatOrganizationOwner &&
-      process.env.SERVICE_BILLING_SNAPSHOTS_ENABLED === "true"
-    ) {
-      const orgBilling = await readServiceBillingStatus({
-        serviceType: "organization",
-        ownerUserId: user.id,
-        businessId: membership.businessId,
-        stripeCustomerId: membership.stripeCustomerId ?? null,
-        stripeSubscriptionId: membership.stripeSubscriptionId ?? null,
-        trustedPlanKey: "clinical_business_monthly",
+  if (memberships.length > 0) {
+    // Evaluate ALL active authorized organizations deterministically rather than
+    // stopping at an arbitrary single row. The flat-fee organization product is
+    // not a pooled professional plan for invited members: membership preserves
+    // organization/history context, while an active PAID flat-fee Organization's
+    // owner receives full Clinical app access and ProCare Studio under that plan.
+    const TIER_RANK: Record<PlanTier, number> = {
+      free: 0,
+      basic: 1,
+      premium: 2,
+      ultimate: 3,
+    };
+
+    type EvaluatedMembership = {
+      membership: (typeof memberships)[number];
+      tier: PlanTier;
+      sponsoredProCareAccess: boolean;
+      isPaidFlatOwner: boolean;
+    };
+
+    const qualifyingCandidates: EvaluatedMembership[] = [];
+    let sawUnqualifiedFlatOrg = false;
+
+    for (const membership of memberships) {
+      if (membership.plan === "clinical_business_monthly") {
+        let isPaidFlatOrganizationOwner =
+          membership.businessOwnerUserId === user.id &&
+          membership.commercialAccessMode !== "onboarding_pilot" &&
+          Boolean(membership.stripeSubscriptionId?.trim());
+
+        if (
+          isPaidFlatOrganizationOwner &&
+          process.env.SERVICE_BILLING_SNAPSHOTS_ENABLED === "true"
+        ) {
+          const orgBilling = await readServiceBillingStatus({
+            serviceType: "organization",
+            ownerUserId: user.id,
+            businessId: membership.businessId,
+            stripeCustomerId: membership.stripeCustomerId ?? null,
+            stripeSubscriptionId: membership.stripeSubscriptionId ?? null,
+            trustedPlanKey: "clinical_business_monthly",
+          });
+          // Expired or unverified Organization subscriptions must NOT establish paid
+          // entitlement solely from a stored Stripe subscription ID.
+          isPaidFlatOrganizationOwner =
+            orgBilling.state === "active" || orgBilling.state === "ending";
+        }
+
+        if (isPaidFlatOrganizationOwner) {
+          qualifyingCandidates.push({
+            membership,
+            tier: "ultimate",
+            sponsoredProCareAccess: true,
+            isPaidFlatOwner: true,
+          });
+        } else {
+          sawUnqualifiedFlatOrg = true;
+        }
+        continue;
+      }
+
+      const baseMembershipTier = getTierForLookupKey(membership.plan);
+      const effectiveMembershipTier: PlanTier = (pilotFullAccess || temporaryClinicalAccess)
+        ? TRIAL_UNLOCKS_TIER
+        : baseMembershipTier;
+      const isOrganizationalPilotBusiness = membership.plan === "organizational_pilot";
+      const sponsoredProCareAccess =
+        !isOrganizationalPilotBusiness && (
+          membership.businessOwnerUserId === user.id ||
+          STUDIO_ELIGIBLE_BUSINESS_ROLES.has(membership.membershipRole)
+        );
+      qualifyingCandidates.push({
+        membership,
+        tier: effectiveMembershipTier,
+        sponsoredProCareAccess,
+        isPaidFlatOwner: false,
       });
-      // Expired or unverified Organization subscriptions must NOT establish paid
-      // entitlement solely from a stored Stripe subscription ID.
-      isPaidFlatOrganizationOwner =
-        orgBilling.state === "active" || orgBilling.state === "ending";
     }
 
-    if (membership.plan === "clinical_business_monthly" && !isPaidFlatOrganizationOwner) {
-      // An independent verified paid Studio subscription must NOT lose its included
-      // full personal Clinical access simply because its owner also belongs to an Organization.
-      // Conversely, an expired/unverified Organization must NOT regain paid access via a
-      // stale `clinical_business_monthly` fallback on `user.planLookupKey`.
+    if (qualifyingCandidates.length > 0) {
+      qualifyingCandidates.sort((a, b) => {
+        const tierDiff = TIER_RANK[b.tier] - TIER_RANK[a.tier];
+        if (tierDiff !== 0) return tierDiff;
+        const proCareDiff = Number(b.sponsoredProCareAccess) - Number(a.sponsoredProCareAccess);
+        if (proCareDiff !== 0) return proCareDiff;
+        const paidFlatDiff = Number(b.isPaidFlatOwner) - Number(a.isPaidFlatOwner);
+        if (paidFlatDiff !== 0) return paidFlatDiff;
+        const ownerDiff =
+          Number(b.membership.businessOwnerUserId === user.id) -
+          Number(a.membership.businessOwnerUserId === user.id);
+        if (ownerDiff !== 0) return ownerDiff;
+        return a.membership.businessId.localeCompare(b.membership.businessId);
+      });
+
+      const best = qualifyingCandidates[0];
+      return {
+        temporaryClinicalAccess,
+        businessPilotClinicalAccessEndsAt: founderClinical?.endsAt ?? null,
+        personalClinicalReconciliationEndsAt: reconciliation?.endsAt ?? null,
+        planLookupKey: best.membership.plan,
+        entitlements: getEntitlementsForTier(best.tier) as string[],
+        tier: best.tier,
+        sponsoredByBusinessId: best.membership.businessId,
+        sponsoredByBusinessName: best.membership.businessName,
+        sponsoredProCareAccess: best.sponsoredProCareAccess,
+        pilotProCareAccess: Boolean(pilotGrant),
+        pilotProCareGrantId: pilotGrant?.id ?? null,
+        pilotProCareEndsAt: pilotGrant?.endsAt ?? null,
+        pilotFullAccess: Boolean(pilotFullAccess),
+        pilotParticipantId: pilotFullAccess?.participantId ?? null,
+        pilotProgramName: pilotFullAccess?.programName ?? null,
+        pilotFullAccessEndsAt: pilotFullAccess?.expiresAt ?? null,
+      };
+    }
+
+    if (sawUnqualifiedFlatOrg) {
+      // No active organization granted sponsorship (e.g. non-owner member, unpaid
+      // pilot, or expired/unverified org). Preserve independent verified Studio or
+      // personal plan without allowing a stale `clinical_business_monthly` fallback.
       const verifiedPaidStudio = await resolveVerifiedPaidStudioPersonalAccess(user.id);
       const nonStaleUserPlanKey =
         user.planLookupKey === "clinical_business_monthly" ? null : user.planLookupKey;
@@ -299,33 +384,6 @@ export async function computeEffectiveAccess(
         pilotFullAccessEndsAt: pilotFullAccess?.expiresAt ?? null,
       };
     }
-    const baseMembershipTier = getTierForLookupKey(membership.plan);
-    const effectiveMembershipTier: PlanTier = (pilotFullAccess || temporaryClinicalAccess)
-      ? TRIAL_UNLOCKS_TIER
-      : baseMembershipTier;
-    const isOrganizationalPilotBusiness = membership.plan === "organizational_pilot";
-    return {
-      temporaryClinicalAccess,
-      businessPilotClinicalAccessEndsAt: founderClinical?.endsAt ?? null,
-      personalClinicalReconciliationEndsAt: reconciliation?.endsAt ?? null,
-      planLookupKey: membership.plan,
-      entitlements: getEntitlementsForTier(effectiveMembershipTier) as string[],
-      tier: effectiveMembershipTier,
-      sponsoredByBusinessId: membership.businessId,
-      sponsoredByBusinessName: membership.businessName,
-      sponsoredProCareAccess:
-        !isOrganizationalPilotBusiness && (
-          membership.businessOwnerUserId === user.id ||
-          STUDIO_ELIGIBLE_BUSINESS_ROLES.has(membership.membershipRole)
-        ),
-      pilotProCareAccess: Boolean(pilotGrant),
-      pilotProCareGrantId: pilotGrant?.id ?? null,
-      pilotProCareEndsAt: pilotGrant?.endsAt ?? null,
-      pilotFullAccess: Boolean(pilotFullAccess),
-      pilotParticipantId: pilotFullAccess?.participantId ?? null,
-      pilotProgramName: pilotFullAccess?.programName ?? null,
-      pilotFullAccessEndsAt: pilotFullAccess?.expiresAt ?? null,
-    };
   }
 
   // Verified paid Studio subscribers receive full personal platform access
