@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useLocation } from "wouter";
 import { buildAuthUrl } from "@/lib/safeReturnTo";
 import { useTranslation } from "react-i18next";
@@ -6,13 +7,12 @@ import {
   Users,
   Building2,
   Handshake,
-  Star,
   CheckCircle2,
   ArrowRight,
   GraduationCap,
 } from "lucide-react";
 
-const APPLICATION_URL = "https://forms.gle/7wAMmDA1vz1wCzzKA";
+import { APPLICATION_URL } from "@/lib/partnershipApplication";
 
 export default function FoundingPartnerProgram() {
   const [location, setLocation] = useLocation();
@@ -28,6 +28,7 @@ export default function FoundingPartnerProgram() {
     {
       icon: Users,
       title: "standardTitle",
+      walkthroughTarget: "founding-standard",
       price: "standardPrice",
       description: "standardDescription",
       commission: "standardCommission",
@@ -37,28 +38,23 @@ export default function FoundingPartnerProgram() {
         : "/business-center/affiliate",
     },
     {
-      icon: Star,
-      title: "affiliateTitle",
-      price: "affiliateStatus",
-      description: "affiliateDescription",
-      actionLabel: "foundingAffiliateCta",
-      route: isPublic ? null : "/business-center/founding-affiliate",
-      application: isPublic,
-    },
-    {
       icon: Building2,
       title: "businessTitle",
+      walkthroughTarget: "founding-business",
       price: "businessPrice",
       description: "businessDescription",
       commission: "businessCommission",
       requirement: "approval",
       actionLabel: "businessCta",
-      route: "/business/start",
+      route: isPublic
+        ? "/partners/founding-business"
+        : "/business-center/founding-business",
       application: true,
     },
     {
       icon: Handshake,
       title: "whiteLabelTitle",
+      walkthroughTarget: "founding-white-label",
       price: "customPrice",
       description: "whiteLabelDescription",
       actionLabel: "whiteLabelCta",
@@ -70,6 +66,7 @@ export default function FoundingPartnerProgram() {
     <main className="min-h-screen bg-gradient-to-b from-black via-orange-950/30 to-black text-white">
       <div className="mx-auto max-w-5xl px-4 py-6 pb-24 space-y-10">
 
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => setLocation(backPath)}
@@ -78,6 +75,8 @@ export default function FoundingPartnerProgram() {
           <ArrowLeft className="w-5 h-5" />
           {tr("back")}
         </button>
+          {!isPublic && <WalkthroughPageButton />}
+        </div>
 
         <header className="text-center space-y-4 py-6">
           <Handshake className="w-12 h-12 text-orange-400 mx-auto" />
@@ -97,10 +96,11 @@ export default function FoundingPartnerProgram() {
             {tr("choose")}
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {partnerships.map((partner) => (
               <article
                 key={partner.title}
+                data-walkthrough-target={partner.walkthroughTarget}
                 className="rounded-2xl border border-orange-500/30 bg-black/40 p-5 flex flex-col gap-4"
               >
                 <partner.icon className="w-8 h-8 text-orange-400" />
@@ -162,7 +162,7 @@ export default function FoundingPartnerProgram() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/15 bg-white/5 p-5 space-y-5">
+        <section data-walkthrough-target="founding-benefits" className="rounded-2xl border border-white/15 bg-white/5 p-5 space-y-5">
           <h2 className="text-2xl font-bold">
             {tr("benefitsTitle")}
           </h2>

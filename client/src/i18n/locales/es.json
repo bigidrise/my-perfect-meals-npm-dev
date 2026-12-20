@@ -419,6 +419,7 @@
     "footerNote": "Parte de la navegación y del contenido de las funciones puede seguir apareciendo en inglés mientras se verifica la cobertura en español."
   },
   "routeTitles": {
+    "foundingBusinessProgram": "Programa de socios empresariales fundadores",
     "organizationSetup": "Configuración de la organización",
     "dashboard": "Inicio",
     "macroCalculator": "Calculadora de Macros",
@@ -5706,6 +5707,7 @@
     "independentNote": "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización."
   },
   "affiliateOverview": {
+    "foundingFullTerm": "Estimación de 48 meses",
     "title": "Programa de Afiliados y Creadores",
     "tagline": "Comparte lo que te apasiona. Genera ingresos recurrentes.",
     "intro": "Presenta My Perfect Meals a tu audiencia y gana comisiones cuando las personas se suscriban mediante tu enlace de referido.",
@@ -5812,6 +5814,26 @@
     "REWARDFUL_SSO_UNAVAILABLE": "No pudimos abrir tu portal de socios verificado en este momento. Inténtalo de nuevo en unos minutos.",
     "AFFILIATE_ACTIVATED_SUCCESS": "Tu cuenta de afiliado está activa y lista para compartir."
   },
+  "foundingBusinessOverview": {
+    "title": "Programa de socios empresariales fundadores",
+    "intro": "Para creadores consolidados, clínicas, coaches, gimnasios y empresas que desean integrar My Perfect Meals en su actividad comercial.",
+    "commissionTitle": "Comisión de socios fundadores",
+    "youEarn": "Tú ganas",
+    "commissionNote": "Disponible para socios empresariales fundadores aprobados por pagos elegibles de clientes referidos. Los acuerdos negociados individualmente conservan sus propias condiciones.",
+    "included": "Qué incluye",
+    "benefit1": "Enlaces de referido personalizados y códigos promocionales aprobados.",
+    "benefit2": "Herramientas de organización para gestionar clientes y equipos.",
+    "benefit3": "Capacitación y certificación de MPM Academy.",
+    "benefit4": "Seguimiento de comisiones y gestión de pagos mediante Rewardful.",
+    "stepsTitle": "Cómo comenzar",
+    "step1": "Envía tu solicitud de colaboración fundadora para su evaluación.",
+    "step2": "Establece tu organización y obtén acceso comercial elegible.",
+    "step3": "Completa la certificación requerida de la Academia.",
+    "step4": "Activa tu cuenta de referidos aprobada.",
+    "subscription": "Suscripción de organización",
+    "subscriptionNote": "La suscripción de organización cuesta $44.99 al mes. Contratar una suscripción no concede automáticamente la condición de socio fundador ni mejores condiciones de comisión.",
+    "startBusiness": "Inicia tu negocio"
+  },
   "foundingPartnerProgram": {
     "title": "Conviértete en Socio Fundador",
     "subtitle": "Haz crecer tu negocio con My Perfect Meals.",
@@ -5819,14 +5841,11 @@
     "choose": "Elige tu programa",
     "standardTitle": "Afiliado y Creador Estándar",
     "standardPrice": "Desde $29.99 al mes",
-    "standardDescription": "Inscripción independiente como afiliado. Requiere una suscripción Pro o Clinical de pago elegible y la certificación de la Academia antes de la activación. No se requiere una solicitud de colaboración fundadora.",
+    "standardDescription": "Para creadores emergentes y personas que están ampliando su audiencia. Requiere una suscripción de pago elegible Pro o Clinical y certificación de la Academia antes de la activación.",
     "standardCommission": "Comisión recurrente del 30% durante 24 meses",
-    "affiliateTitle": "Afiliado Fundador",
-    "affiliateDescription": "Una oportunidad de colaboración especial para creadores y profesionales seleccionados. Las condiciones de inscripción están sujetas a la revisión del fundador.",
-    "affiliateStatus": "Solicitar evaluación",
     "businessTitle": "Socio Empresarial Fundador",
     "businessPrice": "$44.99 al mes",
-    "businessDescription": "Para empresas, clínicas y organizaciones que utilizan la suscripción empresarial existente.",
+    "businessDescription": "Para creadores consolidados, clínicas, gimnasios, profesionales del coaching y empresas que desean integrar My Perfect Meals en su actividad comercial.",
     "businessCommission": "Comisión recurrente del 50% durante 48 meses",
     "approval": "Requiere la aprobación del fundador, acceso comercial válido y certificación de la Academia.",
     "whiteLabelTitle": "Marca Blanca y Alianzas Estratégicas",
@@ -5847,10 +5866,9 @@
     "back": "Volver a Alianzas",
     "disclosure": "La elegibilidad para comisiones, los descuentos y las condiciones de pago dependen de tu programa correspondiente o acuerdo aprobado. Los ingresos no están garantizados.",
     "standardCta": "Hazte afiliado",
-    "foundingAffiliateCta": "Explora el programa de afiliados fundadores",
-    "businessCta": "Inicia tu negocio",
+    "businessCta": "Explorar programa de socios empresariales fundadores",
     "whiteLabelCta": "Explora soluciones de marca blanca",
-    "applicationNote": "Las solicitudes corresponden a colaboraciones fundadoras y estratégicas. Los afiliados estándar se inscriben mediante el Programa de Afiliados y Creadores sin una solicitud de colaboración. Una suscripción de Organización no concede automáticamente las condiciones de socio fundador."
+    "applicationNote": "Los afiliados estándar se inscriben directamente. Las colaboraciones fundadoras y estratégicas requieren solicitud y aprobación. Los creadores consolidados también pueden solicitar condiciones negociadas individualmente. Una suscripción de organización no concede automáticamente las condiciones de socio fundador."
   },
   "businessNavigation": {
     "suite": "Suite Empresarial",
@@ -6622,10 +6640,32 @@
     }
   },
   "walkthrough": {
+    "foundingPartner": {
+      "founding-standard": {
+        "title": "Programa estándar de afiliados y creadores",
+        "description": "Ideal para influencers emergentes, creadores de contenido y personas que están ampliando su audiencia. Monetiza tu red recomendando My Perfect Meals. Gana una comisión recurrente del 30 % durante 24 meses por suscripciones elegibles. No necesitas solicitar una colaboración fundadora."
+      },
+      "founding-business": {
+        "title": "Socio empresarial fundador",
+        "description": "Diseñado para creadores consolidados y empresas con audiencias, clientes o redes de distribución existentes. Explora la suscripción de organización y la comisión recurrente aprobada del 50 % durante 48 meses. Las oportunidades negociadas individualmente están sujetas a la evaluación del fundador."
+      },
+      "founding-white-label": {
+        "title": "Marca blanca y alianzas estratégicas",
+        "description": "Diseñado para organizaciones que buscan una marca personalizada, integraciones tecnológicas o colaboraciones comerciales más amplias. Explora las soluciones de marca blanca para conocer los acuerdos personalizados y enviar una consulta."
+      },
+      "founding-benefits": {
+        "title": "Desarrolla tu negocio",
+        "description": "Amplía tus conocimientos de la plataforma mediante MPM Academy, utiliza los recursos disponibles para socios y crece mediante oportunidades de referidos aprobadas. Tus beneficios dependen de tu programa y acuerdo."
+      }
+    },
     "businessCenter": {
       "business-navigation": {
         "title": "Navega por tu suite empresarial",
         "description": "Usa Programas de socios para explorar oportunidades, Organizaciones para gestionar espacios de trabajo, Panel de la organización para gestionar tu negocio, Centro de éxito para obtener orientación y Academia para capacitarte. Las promociones están disponibles donde se muestran."
+      },
+      "business-personal-space": {
+        "title": "Volver a Espacio Personal",
+        "description": "Usa Espacio Personal en cualquier momento para salir de la suite empresarial y regresar a tu panel personal de planificación de comidas."
       },
       "business-affiliate": {
         "title": "Programa de Afiliados y Creadores",

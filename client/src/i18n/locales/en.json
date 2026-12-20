@@ -419,6 +419,7 @@
     "footerNote": "Some navigation and feature content may still appear in English while Spanish coverage is being verified."
   },
   "routeTitles": {
+    "foundingBusinessProgram": "Founding Business Partner Program",
     "organizationSetup": "Organization Setup",
     "dashboard": "Dashboard",
     "macroCalculator": "Macro Calculator",
@@ -5430,6 +5431,7 @@
     "independentNote": "Independent affiliates do not need ProCare or an Organization subscription."
   },
   "affiliateOverview": {
+    "foundingFullTerm": "48-month estimate",
     "title": "Affiliate & Creator Program",
     "tagline": "Share what you love. Earn recurring income.",
     "intro": "Introduce your audience to My Perfect Meals and earn commissions when people subscribe through your referral link.",
@@ -5536,6 +5538,26 @@
     "REWARDFUL_SSO_UNAVAILABLE": "Could not open your verified partner portal right now. Please try again shortly.",
     "AFFILIATE_ACTIVATED_SUCCESS": "Your affiliate account is active and ready to share."
   },
+  "foundingBusinessOverview": {
+    "title": "Founding Business Partner Program",
+    "intro": "For established creators, clinics, coaches, gyms and businesses that want to integrate My Perfect Meals into their existing ecosystem.",
+    "commissionTitle": "Founding Partner Commission",
+    "youEarn": "You earn",
+    "commissionNote": "Available to approved founding business partners on qualifying payments from referred customers. Existing individually negotiated agreements retain their own terms.",
+    "included": "What's included",
+    "benefit1": "Personalized referral links and approved promotional codes.",
+    "benefit2": "Organization tools for managing your clients and team.",
+    "benefit3": "MPM Academy training and certification.",
+    "benefit4": "Rewardful commission tracking and payout management.",
+    "stepsTitle": "How to get started",
+    "step1": "Submit your founding partnership application for review.",
+    "step2": "Establish your organization and qualifying commercial access.",
+    "step3": "Complete the required Academy certification.",
+    "step4": "Activate your approved referral account.",
+    "subscription": "Organization subscription",
+    "subscriptionNote": "The Organization subscription is $44.99 per month. Purchasing a subscription does not automatically grant founding partner status or enhanced commission terms.",
+    "startBusiness": "Start Your Business"
+  },
   "foundingPartnerProgram": {
     "title": "Become a Founding Partner",
     "subtitle": "Build your business with My Perfect Meals.",
@@ -5543,14 +5565,11 @@
     "choose": "Choose Your Program",
     "standardTitle": "Standard Affiliate & Creator",
     "standardPrice": "From $29.99/month",
-    "standardDescription": "Self-guided affiliate enrollment. Requires a qualifying paid Pro or Clinical subscription and Academy certification before activation. No founding partnership application is required.",
+    "standardDescription": "For emerging creators and individuals growing their audience. Requires a qualifying paid Pro or Clinical subscription and Academy certification before activation.",
     "standardCommission": "30% recurring commission for 24 months",
-    "affiliateTitle": "Founding Affiliate Partner",
-    "affiliateDescription": "An enhanced partnership opportunity for selected creators and individual professionals. Enrollment details are subject to founder review.",
-    "affiliateStatus": "Request Consideration",
     "businessTitle": "Founding Business Partner",
     "businessPrice": "$44.99/month",
-    "businessDescription": "For businesses, clinics and organizations using the existing Organization subscription.",
+    "businessDescription": "For established creators, clinics, gyms, coaching practices and businesses seeking to integrate My Perfect Meals into their ecosystem.",
     "businessCommission": "50% recurring commission for 48 months",
     "approval": "Requires founder approval, qualifying commercial access and Academy certification.",
     "whiteLabelTitle": "White Label & Strategic Partnerships",
@@ -5571,10 +5590,9 @@
     "back": "Back to Partnerships",
     "disclosure": "Commission eligibility, customer discounts and payment terms depend on your applicable program or approved agreement. Earnings are not guaranteed.",
     "standardCta": "Become an Affiliate",
-    "foundingAffiliateCta": "Explore Founding Affiliate Program",
-    "businessCta": "Start Your Business",
+    "businessCta": "Explore Founding Business Partner Program",
     "whiteLabelCta": "Explore White Label Solutions",
-    "applicationNote": "Applications apply to founding and strategic partnerships. Standard affiliates enroll through the Affiliate & Creator Program without a partnership application. An Organization subscription does not automatically grant founding-partner terms."
+    "applicationNote": "Standard affiliates enroll directly. Founding and strategic partnerships require application and approval. Established creators may also request individually negotiated terms. An Organization subscription does not automatically grant founding-partner terms."
   },
   "businessNavigation": {
     "suite": "Business Suite",
@@ -6346,10 +6364,32 @@
     }
   },
   "walkthrough": {
+    "foundingPartner": {
+      "founding-standard": {
+        "title": "Standard Affiliate & Creator",
+        "description": "Ideal for emerging influencers, content creators and individuals growing an audience. Monetize your network by recommending My Perfect Meals. Earn 30% recurring commission for 24 months on qualifying subscriptions. No founding partnership application is required."
+      },
+      "founding-business": {
+        "title": "Founding Business Partner",
+        "description": "Designed for established creators and businesses with existing audiences, clients or distribution networks. Explore the Organization subscription and the approved 50% recurring commission for 48 months. Individually negotiated opportunities remain subject to founder review."
+      },
+      "founding-white-label": {
+        "title": "White Label & Strategic Partnerships",
+        "description": "Designed for organizations seeking customized branding, technology integrations or deeper commercial collaborations. Explore White Label Solutions to learn about custom agreements and submit an inquiry."
+      },
+      "founding-benefits": {
+        "title": "Build Your Business",
+        "description": "Develop your platform knowledge through MPM Academy, use applicable partner resources and grow through approved referral opportunities. Your benefits depend on your program and agreement."
+      }
+    },
     "businessCenter": {
       "business-navigation": {
         "title": "Navigate your Business Suite",
         "description": "Use Partner Programs to explore opportunities, Organizations to manage workspaces, Organization Dashboard to manage your business, Success Center for guidance, and Academy for training. Promotions are available where shown."
+      },
+      "business-personal-space": {
+        "title": "Return to Personal Space",
+        "description": "Use Personal Space anytime to leave the Business Suite and return to your personal meal planning dashboard."
       },
       "business-affiliate": {
         "title": "Affiliate & Creator Program",

@@ -96,6 +96,8 @@ const ROUTE_KEY_MAP: Record<string, string> = {
   "/business-center/white-label": "whiteLabelSolutions",
   "/business-center/how-partnerships-work": "howPartnershipsWork",
   "/business-center/founding-partner": "foundingPartnerProgram",
+  "/business-center/founding-business": "foundingBusinessProgram",
+  "/business-center/founding-affiliate": "foundingBusinessProgram",
   "/business-center/industry": "industryPartnerships",
   "/business-center/healthcare": "healthcarePartnerships",
   "/org-success-center": "organizationSuccessCenter",

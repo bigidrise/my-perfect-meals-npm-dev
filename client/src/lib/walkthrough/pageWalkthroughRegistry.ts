@@ -127,6 +127,7 @@ function trainingScheduleWalkthrough(id: string): PageWalkthrough {
 
 const businessCenterWalkthrough = makeWalkthrough("business-center", "businessCenter", [
     "business-navigation",
+    "business-personal-space",
     "business-affiliate",
     "business-professional",
     "business-founding",
@@ -152,6 +153,16 @@ const organizationDashboardWalkthrough = makeWalkthrough("organization-dashboard
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
   "/business-center": businessCenterWalkthrough,
   "/business-center/partners": businessCenterWalkthrough,
+  "/business-center/founding-partner": makeWalkthrough(
+    "founding-partner",
+    "foundingPartner",
+    [
+      "founding-standard",
+      "founding-business",
+      "founding-white-label",
+      "founding-benefits",
+    ]
+  ),
   "/business-dashboard": organizationDashboardWalkthrough,
   "/business/dashboard": organizationDashboardWalkthrough,
   "/more": makeWalkthrough("more", "more", [

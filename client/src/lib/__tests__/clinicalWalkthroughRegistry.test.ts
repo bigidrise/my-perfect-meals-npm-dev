@@ -18,6 +18,7 @@ const pages = [
   ["/more", "client/src/pages/More.tsx"],
   ["/business-center", "client/src/pages/PartnerProgramsHub.tsx"],
   ["/business-center/partners", "client/src/pages/PartnerProgramsHub.tsx"],
+  ["/business-center/founding-partner", "client/src/pages/FoundingPartnerProgram.tsx"],
   ["/business-dashboard", "client/src/pages/BusinessDashboard.tsx"],
   ["/business/dashboard", "client/src/pages/BusinessDashboard.tsx"],
 ] as const;
@@ -101,6 +102,21 @@ describe("Clinical, training and menu page walkthroughs", () => {
         }
 
         visit(source);
+
+        if (file.endsWith("FoundingPartnerProgram.tsx")) {
+          const text = source.getFullText();
+          expect(text).toContain(
+            'data-walkthrough-target={partner.walkthroughTarget}'
+          );
+          const mappedTargets = [
+            ...text.matchAll(/walkthroughTarget: "([^"]+)"/g)
+          ].map(match => match[1]);
+          expect(mappedTargets).toHaveLength(3);
+          expect(new Set(mappedTargets).size).toBe(3);
+          for (const target of mappedTargets) {
+            targets.add(target);
+          }
+        }
       }
 
       expect(walkthrough!.steps.length).toBeGreaterThan(0);

@@ -96,6 +96,7 @@ export default function BusinessDesktopLayout({
         <div className="border-t border-white/10 p-3">
           <Link
             href="/dashboard"
+            data-walkthrough-target="business-personal-space"
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5 hover:text-white"
           >
             <LayoutDashboard className="h-4 w-4 shrink-0" />
