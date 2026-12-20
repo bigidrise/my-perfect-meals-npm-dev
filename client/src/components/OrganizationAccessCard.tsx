@@ -301,7 +301,8 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                 )}
                 {organization.canManageRenewal && organization.businessId &&
                   organization.state === "active" && organization.paidThrough && (
-                  <Button type="button" variant="outline" disabled={busyBusinessId !== null}
+                  <Button type="button" disabled={busyBusinessId !== null}
+                    className="h-11 w-full border border-red-500 bg-red-700 px-5 font-semibold text-white hover:bg-red-800 active:bg-red-900 focus-visible:ring-red-400 sm:w-auto"
                     onClick={() => setConfirmEnd(organization)}
                     data-testid="end-organization-access">
                     {t("organizationAccess.end")}
@@ -309,14 +310,16 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                 )}
                 {organization.canManageRenewal && organization.businessId &&
                   organization.state === "ending" && organization.paidThrough && (
-                  <Button type="button" variant="outline" disabled={busyBusinessId !== null}
+                  <Button type="button" disabled={busyBusinessId !== null}
+                    className="h-11 w-full border border-green-500 bg-green-700 px-5 font-semibold text-white hover:bg-green-800 active:bg-green-900 focus-visible:ring-green-400 sm:w-auto"
                     onClick={() => void changeRenewal(organization, "keep")}
                     data-testid="keep-organization">
                     {busyBusinessId === organization.businessId ? t("workspaceAccess.checking") : t("organizationAccess.keep")}
                   </Button>
                 )}
                 {organization.canReconnect && organization.businessId && organization.state === "expired" && (
-                  <Button type="button" variant="outline" disabled={busyBusinessId !== null}
+                  <Button type="button" disabled={busyBusinessId !== null}
+                    className="h-11 w-full border border-orange-500 bg-orange-600 px-5 font-semibold text-white hover:bg-orange-700 active:bg-orange-800 focus-visible:ring-orange-400 sm:w-auto"
                     onClick={() => void reconnect(organization)}
                     data-testid="reconnect-organization">
                     {busyBusinessId === organization.businessId ? t("workspaceAccess.checking") : t("organizationAccess.restartSubscription")}

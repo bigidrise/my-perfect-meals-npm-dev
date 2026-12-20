@@ -311,7 +311,8 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
             : copy?.description ?? t("studioAccess.checkingDescription")}
         </p>
         {canEnd && (
-          <Button type="button" variant="outline" disabled={busy}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-red-500 bg-red-700 px-5 font-semibold text-white hover:bg-red-800 active:bg-red-900 focus-visible:ring-red-400 sm:w-auto"
             onClick={() => setConfirmEnd(true)} data-testid="end-studio-access">
             {t("studioAccess.end")}
           </Button>
@@ -331,19 +332,22 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
           </Button>
         )}
         {canKeep && (
-          <Button type="button" variant="outline" disabled={busy}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-green-500 bg-green-700 px-5 font-semibold text-white hover:bg-green-800 active:bg-green-900 focus-visible:ring-green-400 sm:w-auto"
             onClick={() => void changeRenewal("keep")} data-testid="keep-studio">
             {busy ? t("workspaceAccess.checking") : t("studioAccess.keep")}
           </Button>
         )}
         {access?.canReconnect && (
-          <Button type="button" variant="outline" disabled={busy}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-orange-500 bg-orange-600 px-5 font-semibold text-white hover:bg-orange-700 active:bg-orange-800 focus-visible:ring-orange-400 sm:w-auto"
             onClick={() => void openStudioCheckout()} data-testid="reconnect-studio">
             {busy ? t("workspaceAccess.checking") : t("studioAccess.reconnect")}
           </Button>
         )}
         {access?.canStartStudioCheckout && !access.canReconnect && (
-          <Button type="button" variant="outline" disabled={busy}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-orange-500 bg-orange-600 px-5 font-semibold text-white hover:bg-orange-700 active:bg-orange-800 focus-visible:ring-orange-400 sm:w-auto"
             onClick={() => void openStudioCheckout()} data-testid="start-studio">
             {busy ? t("workspaceAccess.checking") : t("studioAccess.start")}
           </Button>
@@ -366,11 +370,13 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
       description={t("studioAccess.disconnectDescription")}
       footer={
         <>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmDisconnect(false)}>
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-green-500 bg-green-700 px-4 font-semibold text-white hover:bg-green-800 sm:w-auto"
+            onClick={() => setConfirmDisconnect(false)}>
             {t("studioAccess.keep")}
           </Button>
           <Button type="button" disabled={busy} onClick={() => void changeAddon("disconnect")}
-            className="border border-white/70 bg-black font-semibold text-white hover:bg-zinc-900 focus-visible:ring-white"
+            className="h-11 w-full border border-red-500 bg-red-700 px-4 font-semibold text-white hover:bg-red-800 focus-visible:ring-red-400 sm:w-auto"
             data-testid="confirm-disconnect-studio">
             {busy ? t("workspaceAccess.checking") : t("studioAccess.disconnect")}
           </Button>
@@ -388,10 +394,14 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
       description={t("studioAccess.endDescription")}
       footer={
         <>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmEnd(false)}>
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-green-500 bg-green-700 px-4 font-semibold text-white hover:bg-green-800 sm:w-auto"
+            onClick={() => setConfirmEnd(false)}>
             {t("studioAccess.keep")}
           </Button>
-          <Button type="button" disabled={busy} onClick={() => void changeRenewal("end")}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-red-500 bg-red-700 px-4 font-semibold text-white hover:bg-red-800 focus-visible:ring-red-400 sm:w-auto"
+            onClick={() => void changeRenewal("end")}
             data-testid="confirm-end-studio">
             {busy ? t("workspaceAccess.checking") : t("studioAccess.confirmEnd")}
           </Button>
