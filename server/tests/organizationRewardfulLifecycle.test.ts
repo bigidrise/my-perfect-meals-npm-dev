@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { deriveOrganizationPartnerLifecycle } from "../services/organizationPartnerRevenueService";
+import { selectAuthorizedWorkspace, WorkspaceContextError } from "../services/organizationWorkspaceService";
 jest.mock("../db", () => ({ db: {} }));
 
 const root = process.cwd();
@@ -202,5 +203,77 @@ describe("organization-owned Rewardful lifecycle", () => {
     expect(routes).toContain("resolveActiveWorkspace(userId, sessionSelection(req))");
     expect(routes).toContain("requireOrganizationPartnerManager(workspace)");
     expect(routes).not.toContain("contractorRewardful");
+  });
+
+  test("isolated Stripe verification failures fail closed with stripe_verification_unavailable without crashing organization context", () => {
+    const lifecycle = deriveOrganizationPartnerLifecycle({
+      rewardfulAffiliateId: null,
+      rewardfulState: "not_activated",
+      business: {
+        status: "active",
+        commercialAccessMode: "paid",
+        commercialAccessStartedAt: new Date("2026-10-12T00:00:00.000Z"),
+        commercialAccessEndsAt: null,
+        stripeCustomerId: "cus_test123",
+        stripeSubscriptionId: "sub_test123",
+        stripeLastEventCreatedAt: new Date("2026-12-19T00:00:00.000Z"),
+        createdAt: new Date("2026-10-12T00:00:00.000Z"),
+      },
+      commercialEligibility: {
+        eligible: false,
+        basis: "ineligible",
+        code: "STRIPE_VERIFICATION_UNAVAILABLE",
+        reason: "Live Stripe payment verification is disabled in the Development isolated runtime.",
+      },
+    });
+    expect(lifecycle.state).toBe("not_available");
+    expect(lifecycle.setupAvailable).toBe(false);
+    expect(lifecycle.reason).toBe("stripe_verification_unavailable");
+  });
+
+  test("workspace selection auto-selects single-org owners and never silently picks an org for multi-org managers", () => {
+    const singleOrg = selectAuthorizedWorkspace([
+      {
+        id: "org-1",
+        name: "Dr. Eric Prime-X",
+        role: "owner",
+        relationshipType: "internal_staff",
+        locations: [{ id: "loc-1", name: "Main Location", role: "owner", isDefault: true }],
+      },
+    ]);
+    expect(singleOrg.organizationId).toBe("org-1");
+    expect(singleOrg.autoSelected).toBe(true);
+
+    const multiOrgs = [
+      {
+        id: "org-1",
+        name: "Clinic A",
+        role: "owner",
+        relationshipType: "internal_staff",
+        locations: [{ id: "loc-1", name: "Main", role: "owner", isDefault: true }],
+      },
+      {
+        id: "org-2",
+        name: "Clinic B",
+        role: "admin",
+        relationshipType: "internal_staff",
+        locations: [{ id: "loc-2", name: "Main", role: "admin", isDefault: true }],
+      },
+    ];
+    expect(() => selectAuthorizedWorkspace(multiOrgs, null)).toThrow(WorkspaceContextError);
+    try {
+      selectAuthorizedWorkspace(multiOrgs, null);
+    } catch (err: any) {
+      expect(err.code).toBe("WORKSPACE_SELECTION_REQUIRED");
+      expect(err.status).toBe(409);
+    }
+
+    const explicitSecond = selectAuthorizedWorkspace(multiOrgs, {
+      organizationId: "org-2",
+      locationId: "loc-2",
+    });
+    expect(explicitSecond.organizationId).toBe("org-2");
+    expect(explicitSecond.organizationName).toBe("Clinic B");
+    expect(explicitSecond.autoSelected).toBe(false);
   });
 });

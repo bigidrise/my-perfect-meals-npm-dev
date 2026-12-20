@@ -37,7 +37,8 @@ export type OrganizationCommercialEligibilityResult =
       code:
         | "ORGANIZATION_NOT_FOUND"
         | "ORGANIZATION_PAID_ACTIVATION_REQUIRED"
-        | "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED";
+        | "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED"
+        | "STRIPE_VERIFICATION_UNAVAILABLE";
       reason: string;
     };
 
@@ -176,10 +177,23 @@ export async function checkOrganizationCommercialEligibility(
     };
   }
 
-  const liveVerified = await verifyOrganizationRewardfulPayment(
-    business,
-    options?.stripeClient,
-  );
+  let liveVerified = false;
+  try {
+    liveVerified = await verifyOrganizationRewardfulPayment(
+      business,
+      options?.stripeClient,
+    );
+  } catch (err: any) {
+    const isDevIsolation = err?.code === "DEVELOPMENT_STRIPE_ISOLATION";
+    return {
+      eligible: false,
+      basis: "ineligible",
+      code: "STRIPE_VERIFICATION_UNAVAILABLE",
+      reason: isDevIsolation
+        ? "Live Stripe payment verification is disabled in the Development isolated runtime."
+        : "Live organization subscription verification is temporarily unavailable.",
+    };
+  }
 
   if (!liveVerified) {
     return {

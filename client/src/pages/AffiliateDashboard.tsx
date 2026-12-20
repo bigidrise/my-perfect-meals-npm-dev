@@ -230,6 +230,7 @@ export default function AffiliateDashboard() {
   const [rewardfulStatus, setRewardfulStatus] = useState<RewardfulStatus | null>(null);
   const [partnerRecord, setPartnerRecord] = useState<PartnerRecord | null>(null);
   const [partnerLifecycle, setPartnerLifecycle] = useState<LifecycleResult | null>(null);
+  const [dashboardError, setDashboardError] = useState<{ code?: string; message?: string } | null>(null);
   const [copiedPromo, setCopiedPromo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -265,10 +266,15 @@ export default function AffiliateDashboard() {
     document.title = "Partner & Revenue Center | My Perfect Meals";
     let cancelled = false;
     setLoading(true);
+    setDashboardError(null);
     setRewardfulStatus(null);
 
+    let capturedDashboardError: { code?: string; message?: string } | null = null;
     Promise.all([
-      apiRequest(`/api/affiliate/dashboard${scopeQuery}`).catch(() => null),
+      apiRequest(`/api/affiliate/dashboard${scopeQuery}`).catch((err: any) => {
+        capturedDashboardError = { code: err?.code, message: err?.message };
+        return null;
+      }),
       apiRequest("/api/affiliate/account?scope=personal").catch(() => null),
       apiRequest("/api/affiliate/account?scope=organization").catch(() => null),
       activeScope === "personal"
@@ -285,6 +291,7 @@ export default function AffiliateDashboard() {
       setHasOrganizationScope(Boolean(oAcct && oAcct.scope === "organization"));
 
       setAccount((affiliateData as AffiliateAccount | null) ?? null);
+      setDashboardError(affiliateData ? null : capturedDashboardError);
       if (partnerData && (partnerData as any).partner) {
         const rec = (partnerData as any).partner as PartnerRecord;
         setPartnerRecord(rec);
@@ -583,17 +590,40 @@ export default function AffiliateDashboard() {
         >
           <Card>
             <CardLabel>{t("partnerOnboarding.eyebrow")}</CardLabel>
-            <p className="text-sm font-semibold text-white">
-              {effectiveScope === "personal"
-                ? t("partnerOnboarding.unableToLoadPersonal")
-                : t("partnerOnboarding.unableToLoadOrg")}
-            </p>
-            <button
-              onClick={() => setLocation(effectiveScope === "personal" ? "/business-center/affiliate" : "/business-dashboard")}
-              className="mt-4 rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-bold text-white"
-            >
-              {effectiveScope === "personal" ? t("affiliateDashboardScope.backToAffiliate") : t("affiliateDashboardScope.backToBusiness")}
-            </button>
+            {(() => {
+              const isWorkspaceSelectionError =
+                dashboardError?.code === "WORKSPACE_SELECTION_REQUIRED" ||
+                dashboardError?.code === "NO_AUTHORIZED_WORKSPACE" ||
+                dashboardError?.code === "INVALID_WORKSPACE_SELECTION";
+              const headline =
+                effectiveScope === "personal"
+                  ? t("partnerOnboarding.unableToLoadPersonal")
+                  : isWorkspaceSelectionError || !dashboardError
+                    ? t("partnerOnboarding.unableToLoadOrg")
+                    : dashboardError.message || t("partnerOnboarding.unableToLoadOrg");
+              return (
+                <>
+                  <p className="text-sm font-semibold text-white">{headline}</p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button
+                      onClick={() => setLocation(effectiveScope === "personal" ? "/business-center/affiliate" : "/business-dashboard")}
+                      className="rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-bold text-white"
+                    >
+                      {effectiveScope === "personal" ? t("affiliateDashboardScope.backToAffiliate") : t("affiliateDashboardScope.backToBusiness")}
+                    </button>
+                    {dashboardError && !isWorkspaceSelectionError && (
+                      <button
+                        type="button"
+                        onClick={() => window.location.reload()}
+                        className="rounded-xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </Card>
         </div>
       </div>
@@ -764,11 +794,16 @@ export default function AffiliateDashboard() {
                 {showChecklist && (
                   <Card className="border-orange-500/30 bg-white/5" data-testid="partner-onboarding-checklist">
                     <CardLabel>{t("partnerOnboarding.eyebrow")}</CardLabel>
-                    <p className="text-sm font-bold text-white mb-3">
+                    <p className="text-sm font-bold text-white mb-1">
                       {isPersonal
                         ? t("partnerOnboarding.headingPersonal")
                         : t("partnerOnboarding.headingOrganization")}
                     </p>
+                    {!isPersonal && account.organizationName && (
+                      <p className="text-xs font-medium text-orange-300 mb-3" data-testid="active-organization-name">
+                        {account.organizationName}
+                      </p>
+                    )}
                     <div className="space-y-2.5">
                       {steps.map((step) => (
                         <div
@@ -830,13 +865,15 @@ export default function AffiliateDashboard() {
                     <CardLabel>Organization lifecycle</CardLabel>
                     <p className="text-sm font-bold text-white">Partner &amp; Revenue is not available yet</p>
                     <p className="mt-2 text-xs leading-relaxed text-gray-200">
-                      {organizationRewardfulLifecycle.reason === "onboarding_pilot_active"
-                        ? account.organizationRewardfulTerms
-                          ? "This organization is still in its 30-day Business pilot. Setup requires both completing the pilot and qualifying paid activation; no Rewardful account will be created automatically."
-                          : "This organization is still in its 30-day Business pilot. Setup becomes available when the pilot completes; no Rewardful account will be created automatically."
-                        : organizationRewardfulLifecycle.reason === "organization_paid_activation_required"
-                          ? "Complete the 30-day organization trial and qualifying paid activation before setting up Rewardful."
-                        : "This organization must reach an eligible commercial state before Rewardful setup can begin."}
+                      {organizationRewardfulLifecycle.reason === "stripe_verification_unavailable"
+                        ? "Live Stripe payment verification is unavailable in this isolated runtime. Your organization context is loaded, and Rewardful activation requires live Stripe verification."
+                        : organizationRewardfulLifecycle.reason === "onboarding_pilot_active"
+                          ? account.organizationRewardfulTerms
+                            ? "This organization is still in its 30-day Business pilot. Setup requires both completing the pilot and qualifying paid activation; no Rewardful account will be created automatically."
+                            : "This organization is still in its 30-day Business pilot. Setup becomes available when the pilot completes; no Rewardful account will be created automatically."
+                          : organizationRewardfulLifecycle.reason === "organization_paid_activation_required"
+                            ? "Complete the 30-day organization trial and qualifying paid activation before setting up Rewardful."
+                          : "This organization must reach an eligible commercial state before Rewardful setup can begin."}
                     </p>
                   </Card>
                 )}
