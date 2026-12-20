@@ -6,7 +6,7 @@
       "proposedKey": "academylandingpage.clinical_deep_dives",
       "text": "Clinical Deep Dives",
       "disposition": "retired",
-      "sourceSha256": "0dc718897e0620ca71e0db4c5c5f11c3b4a0709d46caba9263e32928cb2cf3ff",
+      "sourceSha256": "78a06e48a3db5b3b1f0b97d50799d9b6cab65f8e72a97533e53cfb71065b94e3",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -15,7 +15,7 @@
       "proposedKey": "academylandingpage.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "0dc718897e0620ca71e0db4c5c5f11c3b4a0709d46caba9263e32928cb2cf3ff",
+      "sourceSha256": "78a06e48a3db5b3b1f0b97d50799d9b6cab65f8e72a97533e53cfb71065b94e3",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -24,7 +24,7 @@
       "proposedKey": "academylandingpage.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "0dc718897e0620ca71e0db4c5c5f11c3b4a0709d46caba9263e32928cb2cf3ff",
+      "sourceSha256": "78a06e48a3db5b3b1f0b97d50799d9b6cab65f8e72a97533e53cfb71065b94e3",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -33,7 +33,7 @@
       "proposedKey": "academyhome.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "d89fb7d20d57b88f16c1053fe615b0859934b678874478c6c338722316df9427",
+      "sourceSha256": "0407e103d8b31316e58c6e036a96e637eb14045efca4026da84ddaba3d5e5c37",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -42,7 +42,7 @@
       "proposedKey": "academyhome.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "d89fb7d20d57b88f16c1053fe615b0859934b678874478c6c338722316df9427",
+      "sourceSha256": "0407e103d8b31316e58c6e036a96e637eb14045efca4026da84ddaba3d5e5c37",
       "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -51,7 +51,7 @@
       "proposedKey": "diabeticmenubuilder.diabetes_hub",
       "text": "Diabetes Hub",
       "disposition": "localized-display-owner",
-      "sourceSha256": "8542cb9c94192254d4d021df4c781d75d68f0dd0ad01d8f9d3adcdd86e546a30",
+      "sourceSha256": "b86f9c8a740bec93a12a61e434934d069acef7c75c19d4efc876b0d0302ce4bf",
       "reason": "Unchanged English navigation label now owned by its existing EN/ES dictionary and bound translation call.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
@@ -215,13 +215,13 @@
       "proposedKey": "partnerprogramshub.healthcare_clinical_partnerships",
       "text": "Healthcare & Clinical Partnerships",
       "disposition": "localized-display-owner",
-      "sourceSha256": "979b25e0e36e3e8d9c1742af969f9327ac0dc0a867ae6401de4f5900e46b2522",
+      "sourceSha256": "8a9bb75b8d8df286d1edc53db403c982a2a5426c8ae7a11bd65cb022886a3013",
       "reason": "Founder-authorized delegated localization ownership transfer: PartnerProgramsHub imports and renders PartnershipsLandingView, which owns the exact English/Spanish heading via translation:partnershipsLanding.additional.healthcare. Not new clinical wording approval.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "delegatedOwner": {
         "file": "client/src/components/partnerships/PartnershipsLandingView.tsx",
         "component": "PartnershipsLandingView",
-        "sourceSha256": "b3160acbf5b9088d91d1407e39db7d8aee0ae9098acdaeda2f2832597c8f6b40"
+        "sourceSha256": "8a9c2fac5ecbb86b5d55fca4a9e84b36ff6aad3e25ca9d4230bce3375371a657"
       },
       "resource": {
         "namespace": "translation",
@@ -239,7 +239,7 @@
       "delegatedOwner": {
         "file": "client/src/components/partnerships/PartnershipsLandingView.tsx",
         "component": "PartnershipsLandingView",
-        "sourceSha256": "b3160acbf5b9088d91d1407e39db7d8aee0ae9098acdaeda2f2832597c8f6b40"
+        "sourceSha256": "8a9c2fac5ecbb86b5d55fca4a9e84b36ff6aad3e25ca9d4230bce3375371a657"
       },
       "resource": {
         "namespace": "translation",
@@ -251,7 +251,7 @@
       "proposedKey": "businessdashboard.owns_the_client_relationship",
       "text": "owns the client relationship — the intake, the care plan, the coaching conversations, and the clinical decisions. MPM is the tool your team uses; you remain the professional of record. The Client Ownership Policy above determines what happens to those relationships if a team member leaves.",
       "disposition": "localized-display-owner",
-      "sourceSha256": "4da117dd263f2ac798ed0cc3bf614039affcf7663d10aca7ce666ef8e14f1e2a",
+      "sourceSha256": "041e979ed102f038acaa25a5aeabecc27dbbc6490a8171419c456aa04b9f7c65",
       "reason": "Founder-authorized commercial/legal wording localization ownership transfer: exact historical wording retained verbatim in translation:businessDashboard.organizationPolicies.organizationResponsibility with verified EN/ES fingerprints and bound t() call.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
@@ -470,6 +470,130 @@
       "disposition": "retired",
       "sourceSha256": "3e1530637e352be9c3be90fc684366d2c5090f2e8648b309d72383beb911bdf0",
       "reason": "Founder-authorized controlled retirement of superseded historical disclaimer fragment, citing existing founder-approved 12-section EN/ES record in client/src/i18n/approvedConsumerOnboarding.ts (commit e42521094). Preserves current disclaimers; does not claim independent legal or clinical certification.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/AcademyLandingPage.tsx",
+      "line": 82,
+      "proposedKey": "academylandingpage.clinical_and_performance_programs",
+      "text": "Clinical and performance programs — GlucoseGuard, GLP-1 tolerance, Anti-Inflammatory Protocol, Oncology Support, and Performance Nutrition — plus how the protocol priority hierarchy resolves competing programs.",
+      "disposition": "retired",
+      "sourceSha256": "78a06e48a3db5b3b1f0b97d50799d9b6cab65f8e72a97533e53cfb71065b94e3",
+      "reason": "Founder-approved retirement: AcademyLandingPage consolidated into a thin wrapper delegating to AcademyHome; full Lesson 7 clinical content remains in AcademyHome, PlatformMasteryDashboard, and platformMasteryLessons.ts.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/AcademyLandingPage.tsx",
+      "line": 108,
+      "proposedKey": "academylandingpage.lead_generation_strategies_for",
+      "text": "Lead generation strategies for coaches and healthcare professionals — organic, referral, and digital.",
+      "disposition": "retired",
+      "sourceSha256": "78a06e48a3db5b3b1f0b97d50799d9b6cab65f8e72a97533e53cfb71065b94e3",
+      "reason": "Founder-approved retirement: non-clinical marketing card removed when AcademyLandingPage was consolidated into a wrapper delegating to AcademyHome.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/diabetic/GLP1CompanionModal.tsx",
+      "line": 38,
+      "proposedKey": "glp1companionmodal.active_alongside_your_diabetic",
+      "text": "Active alongside your diabetic protocol",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "7c285c3f13f0428211119ee3b5983e26cf3ee133e91e40784ca3db670fd80427",
+      "resource": {
+        "namespace": "translation",
+        "key": "diabeticHub.companionActive"
+      },
+      "reason": "Founder-approved relocation to bilingual translation key diabeticHub.companionActive (EN exact match, ES verified).",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/diabetic/GLP1CompanionModal.tsx",
+      "line": 83,
+      "proposedKey": "glp1companionmodal.metabolic_medication_guardrails",
+      "text": "Metabolic Medication Guardrails",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "7c285c3f13f0428211119ee3b5983e26cf3ee133e91e40784ca3db670fd80427",
+      "resource": {
+        "namespace": "translation",
+        "key": "diabeticHub.companionGuardrails"
+      },
+      "reason": "Founder-approved relocation to bilingual translation key diabeticHub.companionGuardrails (EN exact match, ES verified).",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/diabetic/GlycemicSettingsModal.tsx",
+      "line": 93,
+      "proposedKey": "glycemicsettingsmodal.when_your_glucose_is",
+      "text": "When your glucose is",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "e6cc2d7f2d030af6eca4423f1d7169f29f1bbe7c94dec3dca0bc886308027dff",
+      "resource": {
+        "namespace": "translation",
+        "key": "diabeticHub.glycemicLowExplanation",
+        "enSha256": "01c042c8569625ec274f69a3a5d70e4de56f2160f94bdd28e8186aae05cf2962",
+        "esSha256": "3cbc1fe106b232d43e52b5795721d658d07874d17e52dee05c2ea98e2873ff3a"
+      },
+      "reason": "Founder-approved relocation of low-glucose guidance to bilingual translation key diabeticHub.glycemicLowExplanation (EN/ES verified).",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/diabetic/GlycemicSettingsModal.tsx",
+      "line": 97,
+      "proposedKey": "glycemicsettingsmodal.when_your_glucose_is",
+      "text": "When your glucose is",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "e6cc2d7f2d030af6eca4423f1d7169f29f1bbe7c94dec3dca0bc886308027dff",
+      "resource": {
+        "namespace": "translation",
+        "key": "diabeticHub.glycemicMidExplanation",
+        "enSha256": "a8ab11303d8482e8611d7e67e89a00cda12918aa3fe5a084fb9320d2ad096160",
+        "esSha256": "8269a01d6822ad157ed3778bd04008b2e02ee8186e993a755f91bdc193ff8209"
+      },
+      "reason": "Founder-approved relocation of in-range glucose guidance to bilingual translation key diabeticHub.glycemicMidExplanation (EN/ES verified).",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/diabetic/GlycemicSettingsModal.tsx",
+      "line": 101,
+      "proposedKey": "glycemicsettingsmodal.when_your_glucose_is",
+      "text": "When your glucose is",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "e6cc2d7f2d030af6eca4423f1d7169f29f1bbe7c94dec3dca0bc886308027dff",
+      "resource": {
+        "namespace": "translation",
+        "key": "diabeticHub.glycemicHighExplanation",
+        "enSha256": "b3b981c9b5068f0712a1acafcec57ac3eedeae0e7a23d5e222b8ec54b926fde4",
+        "esSha256": "0f78f332a801fc96097e8b7d17856fa1ab92f6a56c25c19a9c13f0ce62c99c3f"
+      },
+      "reason": "Founder-approved relocation of elevated-glucose guidance to bilingual translation key diabeticHub.glycemicHighExplanation (EN/ES verified).",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/physician/DiabeticHub.tsx",
+      "line": 922,
+      "proposedKey": "diabetichub.lowgi_meals_built_for",
+      "text": "Low-GI meals built for your glucose guardrails",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "539a942a563fe6d82c8a68cbb53924cc4661d7474809b512f42bfe80f4e0df5a",
+      "resource": {
+        "namespace": "translation",
+        "key": "diabeticHub.lowGiBuilderSubtitle"
+      },
+      "reason": "Founder-approved relocation to bilingual translation key diabeticHub.lowGiBuilderSubtitle (EN exact match, ES verified).",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/physician/GLP1Hub.tsx",
+      "line": 157,
+      "proposedKey": "glp1hub.could_not_save_glp1",
+      "text": "Could not save GLP-1 settings",
+      "disposition": "localized-display-owner",
+      "sourceSha256": "bc7c159940e3e5ff944049c14152916ffda9de5fda1612e12832f135faee7492",
+      "resource": {
+        "namespace": "translation",
+        "key": "glp1Hub.saveErrorTitle"
+      },
+      "reason": "Founder-approved relocation to bilingual translation key glp1Hub.saveErrorTitle (EN exact match, ES verified).",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     }
   ]
