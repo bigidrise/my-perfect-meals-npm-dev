@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect } from "react";
 import { useLocation } from "wouter";
@@ -53,6 +54,9 @@ export default function PartnerProgramsHub() {
             : "calc(env(safe-area-inset-top, 0px) + 5rem)",
         }}
       >
+        <div className="flex justify-end px-4 pb-2">
+          <WalkthroughPageButton />
+        </div>
         <PartnershipsLandingView
           mode="authenticated"
           isAdmin={Boolean(user?.isAdmin)}

@@ -122,7 +122,7 @@ export default function BusinessMobileLayout({
         aria-label={t("businessNavigation.navigation")}
         data-testid="business-mobile-navigation"
       >
-        <div className="grid h-16 grid-cols-5">
+        <div data-walkthrough-target="business-navigation" className="grid h-16 grid-cols-5">
           {MOBILE_BUSINESS_NAV.map((item) => {
             const { path, label, icon: Icon } = item;
             const alsoMatches: readonly string[] =

@@ -5703,6 +5703,37 @@
     "activeCta": "Abrir Panel de Afiliado",
     "independentNote": "Los afiliados independientes no necesitan ProCare ni una suscripción de Organización."
   },
+  "affiliateOverview": {
+    "title": "Programa de Afiliados y Creadores",
+    "tagline": "Comparte lo que te apasiona. Genera ingresos recurrentes.",
+    "intro": "Presenta My Perfect Meals a tu audiencia y gana comisiones cuando las personas se suscriban mediante tu enlace de referido.",
+    "commission": "Comisión sobre pagos elegibles",
+    "months": "Meses por cliente referido",
+    "calculator": "Explora tu potencial de ingresos",
+    "customerPlan": "Suscripción del cliente",
+    "monthlyPrice": "{{price}}/mes",
+    "customers": "Clientes referidos activos",
+    "monthly": "Comisión mensual",
+    "annual": "Estimación de 12 meses",
+    "fullTerm": "Estimación de 24 meses",
+    "estimateNote": "Estimaciones ilustrativas en USD, suponiendo que todos los clientes permanezcan activos al precio seleccionado y sus pagos sean elegibles durante todo el período. Los ingresos no están garantizados. No hay límite de referidos.",
+    "getStarted": "Cómo comenzar",
+    "stepSubscription": "Mantén una suscripción de pago elegible Pro o Clinical.",
+    "stepAcademy": "Completa Dominio de la Plataforma y Marketing y Coaching en la Academia My Perfect Meals.",
+    "stepActivation": "Activa tu cuenta de afiliado y comienza a compartir tu enlace de referido.",
+    "guidelines": "Condiciones del programa y normas de marketing",
+    "commissionTerms": "Gana el 30 por ciento de los pagos elegibles durante los primeros 24 meses de la suscripción de cada cliente referido. Los pagos reembolsados o cancelados no son elegibles. Las comisiones terminan al concluir ese período de 24 meses.",
+    "marketingTerms": "Cumple las normas de marketing de My Perfect Meals. No hagas afirmaciones sobre pérdida de peso, tratamiento o prevención de enfermedades, resultados garantizados ni resultados sin respaldo.",
+    "violationTerms": "Las infracciones pueden resultar en suspensión o cancelación. La primera infracción conlleva una advertencia escrita y un período de corrección; la segunda conlleva la cancelación.",
+    "beforeContinue": "Antes de continuar",
+    "ackCommission": "Entiendo que las comisiones se pagan durante los primeros 24 meses de una suscripción elegible del cliente.",
+    "ackMarketing": "Entiendo que debo cumplir las normas de marketing para afiliados.",
+    "ackViolations": "Entiendo que las infracciones pueden resultar en la suspensión o cancelación de mis privilegios como afiliado.",
+    "startAcademy": "Iniciar certificación de la Academia",
+    "activationTitle": "Activación del programa de afiliados",
+    "upgradeDescription": "Cambia a Pro o Clinical para inscribirte y activar tu cuenta de afiliado después de completar la certificación.",
+    "activationFailed": "No se pudo activar tu cuenta de afiliado. Verifica el estado de tu suscripción y certificación o contacta con soporte."
+  },
   "affiliateProgress": {
     "heading": "Tu Progreso de Afiliado y Creador",
     "steps": {
@@ -6490,7 +6521,232 @@
     "performanceDestination": "Elige primero el día y el espacio de comida para que tu plan de rendimiento oriente las ideas.",
     "performanceGuidance": "Tu creador de rendimiento puede ajustar las recomendaciones de energía y carbohidratos con almidón según el día y el espacio de comida."
   },
+  "academyLearningHome": {
+    "partnerPrograms": "Programas de colaboración",
+    "startLearning": "Comenzar aprendizaje",
+    "continueLearning": "Continuar aprendizaje",
+    "tagline": "Aprende. Practica. Certifícate.",
+    "intro": "Aprende a utilizar la plataforma a tu propio ritmo. Explora las lecciones para ganar confianza con My Perfect Meals o sigue la ruta de certificación para desarrollar tus habilidades profesionales.",
+    "learn": "Aprende",
+    "learningMode": "Abierto a todos. El modo de aprendizaje no emite un certificado.",
+    "certified": "Certificado",
+    "lessonProgress": "{{completed}}/{{total}} lecciones",
+    "locked": "Bloqueado",
+    "becomeCertified": "Obtén tu certificación",
+    "audience": "Para asesores, entrenadores, profesionales de la salud, afiliados y socios.",
+    "optional": "Opcional",
+    "certificationGuide": "Comienza con el dominio de la plataforma y después completa Marketing y asesoramiento para obtener tu certificación principal. Hay formación adicional de ProCare para los profesionales correspondientes que atienden clientes.",
+    "affiliateNote": "Los afiliados estándar pueden comenzar sin completar la Academia. Los requisitos de certificación varían según los demás programas profesionales y de colaboración.",
+    "coreComplete": "Certificación principal completada.",
+    "coreCertified": "Certificación My Perfect Meals",
+    "advancedPath": "ProCare es una opción de formación avanzada para profesionales que gestionan clientes.",
+    "returnToLessons": "Vuelve a tus lecciones cuando quieras para actualizar tus conocimientos a medida que evoluciona la plataforma.",
+    "startCertification": "Comenzar ruta de certificación",
+    "continueCertification": "Continuar certificación",
+    "openProCare": "Abrir ProCare",
+    "continueProCare": "Continuar con la certificación ProCare",
+    "viewCertificate": "Ver tu certificado",
+    "claimCertificate": "Obtener tu certificado",
+    "lessons": {
+      "lesson1": {
+        "title": "Tu perfil y protocolo nutricional",
+        "description": "Configura tus preferencias alimentarias y restricciones de salud"
+      },
+      "lesson2": {
+        "title": "Creadores de comidas: elige la herramienta adecuada",
+        "description": "Conoce cada herramienta para crear comidas y cuándo utilizarla"
+      },
+      "lesson3": {
+        "title": "Planificación semanal",
+        "description": "Desarrolla hábitos constantes con el planificador de comidas"
+      },
+      "lesson4": {
+        "title": "Compras y planificación de alimentos",
+        "description": "Lista de compras inteligente, asesor de compras, escáner de productos y rescate del refrigerador"
+      },
+      "lesson5": {
+        "title": "Comer fuera de casa",
+        "description": "Asistente de restaurantes, búsqueda de comidas cercanas y Mi Buffet Perfecto"
+      },
+      "lesson6": {
+        "title": "Biometría y seguimiento",
+        "description": "Registra tu progreso y consulta tus datos"
+      },
+      "lesson7": {
+        "title": "Sistemas especializados de salud y rendimiento",
+        "description": "Programas clínicos, nutrición deportiva y jerarquía de protocolos"
+      },
+      "lesson8": {
+        "title": "Adaptación y transparencia de la IA",
+        "description": "Lo que sabe la IA, lo que estima y tus límites"
+      },
+      "lesson9": {
+        "title": "Marketing y normas de marca",
+        "description": "Lenguaje aprobado, afirmaciones prohibidas, normas de redes sociales y herramientas de recomendación"
+      }
+    },
+    "certifications": {
+      "phase1": {
+        "title": "Dominio de la plataforma",
+        "description": "9 lecciones · Ejercicios prácticos · Evaluación"
+      },
+      "phase2": {
+        "title": "Marketing y asesoramiento",
+        "description": "6 módulos · Filosofía de asesoramiento · Evaluación"
+      },
+      "phase3": {
+        "title": "Certificación ProCare",
+        "description": "3 videos · 3 cuestionarios · Evaluación final"
+      }
+    },
+    "nextSteps": {
+      "Start Platform Mastery": "Comenzar dominio de la plataforma",
+      "Continue Platform Mastery": "Continuar dominio de la plataforma",
+      "Start Marketing & Coaching": "Comenzar marketing y asesoramiento",
+      "Continue Marketing & Coaching": "Continuar marketing y asesoramiento",
+      "Start Marketing & Coaching Certification": "Comenzar certificación de marketing y asesoramiento",
+      "Continue Marketing & Coaching Certification": "Continuar certificación de marketing y asesoramiento",
+      "Claim Specialist Certificate": "Obtener certificado de especialista",
+      "Start ProCare Certification": "Comenzar certificación ProCare",
+      "View ProCare Credential": "Ver credencial ProCare",
+      "View Specialist Certificate": "Ver certificado de especialista"
+    }
+  },
   "walkthrough": {
+    "businessCenter": {
+      "business-navigation": {
+        "title": "Navega por tu suite empresarial",
+        "description": "Usa Programas de socios para explorar oportunidades, Organizaciones para gestionar espacios de trabajo, Panel de la organización para gestionar tu negocio, Centro de éxito para obtener orientación y Academia para capacitarte. Las promociones están disponibles donde se muestran."
+      },
+      "business-affiliate": {
+        "title": "Programa de Afiliados y Creadores",
+        "description": "Aprende cómo ganar comisiones mediante referidos elegibles. Consulta los requisitos, explora los ingresos estimados y comienza tu certificación de la Academia."
+      },
+      "business-professional": {
+        "title": "Inicia tu negocio",
+        "description": "Explora las opciones de organización y el programa piloto empresarial, o vuelve al panel de tu organización existente."
+      },
+      "business-founding": {
+        "title": "Socios empresariales fundadores",
+        "description": "Explora oportunidades de colaboración estratégica disponibles mediante solicitud y consulta."
+      },
+      "business-additional": {
+        "title": "Oportunidades adicionales de colaboración",
+        "description": "Explora colaboraciones sanitarias, clínicas e industriales, soluciones de marca blanca e información sobre el funcionamiento de las colaboraciones."
+      },
+      "business-education": {
+        "title": "Educación y recursos en video",
+        "description": "Aprende a utilizar la plataforma en la Academia o mira demostraciones en el canal oficial de My Perfect Meals en YouTube."
+      },
+      "business-consultation": {
+        "title": "Solicita una consulta",
+        "description": "Si no sabes qué colaboración se adapta a tu negocio, utiliza esta opción para solicitar una consulta con nuestro equipo."
+      }
+    },
+    "organizationDashboard": {
+      "org-workspace": {
+        "title": "Organización activa",
+        "description": "Consulta qué organización y ubicación estás gestionando. Utiliza los controles disponibles para cambiar de organización o ubicación."
+      },
+      "org-invitations": {
+        "title": "Invitaciones y acceso",
+        "description": "Invita a clientes y miembros del equipo elegibles, consulta las invitaciones y gestiona el acceso mediante tu organización."
+      },
+      "org-business-name": {
+        "title": "Información de la organización",
+        "description": "Consulta el nombre de tu organización y tu función. Los usuarios autorizados pueden actualizar el nombre de la organización."
+      },
+      "org-team": {
+        "title": "Gestiona tu equipo",
+        "description": "Consulta los miembros del equipo, sus funciones y el estado de acceso. Selecciona un miembro para ver las opciones de gestión disponibles."
+      },
+      "org-revenue": {
+        "title": "Centro de socios e ingresos",
+        "description": "Gestiona la cuenta de referidos de tu organización, consulta las condiciones de comisión aplicables y accede a las herramientas y estadísticas de referidos."
+      },
+      "org-payouts": {
+        "title": "Configura los pagos",
+        "description": "Abre esta sección para consultar las instrucciones de pago. Los usuarios autorizados pueden abrir Rewardful para gestionar cómo recibe comisiones su organización."
+      },
+      "org-success": {
+        "title": "Centro de éxito de la organización",
+        "description": "Encuentra guías detalladas sobre cómo gestionar tu organización, administrar miembros del equipo y comprender las políticas."
+      },
+      "org-policies": {
+        "title": "Políticas de la organización",
+        "description": "Abre esta configuración para revisar la titularidad de los clientes, los requisitos de la Academia y la verificación de credenciales profesionales. Cambia los ajustes solo cuando corresponda a tu organización."
+      },
+      "org-member-welcome": {
+        "title": "Tu membresía en la organización",
+        "description": "Consulta tu organización, la función asignada y tu acceso actual."
+      },
+      "org-member-training": {
+        "title": "Prepárate para trabajar con clientes",
+        "description": "Consulta los requisitos de formación y configuración profesional que correspondan a tu función."
+      },
+      "org-member-studio": {
+        "title": "Espacio de trabajo profesional",
+        "description": "Sigue las opciones disponibles de la Academia y configuración profesional para prepararte para el acceso autorizado a Studio."
+      }
+    },
+    "more": {
+      "more-academy": {
+        "title": "Academia My Perfect Meals",
+        "description": "Aprende a utilizar My Perfect Meals y explora la formación profesional y la certificación de la plataforma."
+      },
+      "more-tips": {
+        "title": "Consejos y estrategias",
+        "description": "Descubre funciones útiles, atajos y estrategias de asesoramiento para aprovechar mejor la plataforma."
+      },
+      "more-household": {
+        "title": "Perfiles familiares",
+        "description": "Gestiona los perfiles individuales disponibles en tu plan familiar."
+      },
+      "more-workspace": {
+        "title": "Cambiar espacio de trabajo",
+        "description": "Cambia entre tus espacios de trabajo personales y profesionales disponibles."
+      },
+      "more-provider": {
+        "title": "Convertirse en profesional",
+        "description": "Explora el proceso para convertirte en un profesional de My Perfect Meals."
+      },
+      "more-favorites": {
+        "title": "Favoritos",
+        "description": "Accede a tu colección de comidas guardadas y reutiliza las que disfrutas cuando tu plan lo permita."
+      },
+      "more-organization": {
+        "title": "Tu organización",
+        "description": "Crea una organización y consulta sus opciones de suscripción, o abre un espacio de trabajo de una organización existente cuando esté disponible."
+      },
+      "more-business": {
+        "title": "Suite empresarial",
+        "description": "Explora oportunidades de negocio, programas de afiliados, recursos de asesoramiento, formación de la Academia y colaboraciones."
+      },
+      "more-client-access": {
+        "title": "Acceso mediante una empresa",
+        "description": "Consulta el acceso proporcionado mediante la invitación empresarial que aceptaste."
+      },
+      "more-studio-access": {
+        "title": "Acceso al estudio",
+        "description": "Consulta el estado de tu acceso al estudio y las opciones de gestión disponibles para tu cuenta. Tu cuenta personal es independiente."
+      },
+      "more-organization-access": {
+        "title": "Acceso a organizaciones",
+        "description": "Consulta tu acceso a las organizaciones y las opciones de gestión disponibles según tu función y el estado verificado de tu suscripción."
+      },
+      "more-procare-connected": {
+        "title": "ProCare conectado",
+        "description": "Consulta tu entrenador o profesional de salud conectado y gestiona tu conexión. El acceso del profesional respeta los permisos correspondientes."
+      },
+      "more-procare-connect": {
+        "title": "Conectar con un profesional",
+        "description": "Si tu entrenador o profesional de salud te proporciona un código de acceso, introdúcelo aquí y sigue los pasos de conexión."
+      },
+      "more-security": {
+        "title": "Autenticación de dos factores",
+        "description": "Añade una capa adicional de seguridad a tu cuenta mediante una aplicación de autenticación. Sigue las instrucciones de configuración cuando sea necesario."
+      }
+    },
     "favorites": {
       "favorites-open": {
         "title": "Tu colección personal de comidas",

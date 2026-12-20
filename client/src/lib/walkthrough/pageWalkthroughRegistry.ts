@@ -125,7 +125,51 @@ function trainingScheduleWalkthrough(id: string): PageWalkthrough {
   ]);
 }
 
+const businessCenterWalkthrough = makeWalkthrough("business-center", "businessCenter", [
+    "business-navigation",
+    "business-affiliate",
+    "business-professional",
+    "business-founding",
+    "business-additional",
+    "business-education",
+    "business-consultation",
+]);
+
+const organizationDashboardWalkthrough = makeWalkthrough("organization-dashboard", "organizationDashboard", [
+    "org-workspace",
+    "org-invitations",
+    "org-business-name",
+    "org-team",
+    "org-revenue",
+    "org-payouts",
+    "org-success",
+    "org-policies",
+    "org-member-welcome",
+    "org-member-training",
+    "org-member-studio",
+]);
+
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
+  "/business-center": businessCenterWalkthrough,
+  "/business-center/partners": businessCenterWalkthrough,
+  "/business-dashboard": organizationDashboardWalkthrough,
+  "/business/dashboard": organizationDashboardWalkthrough,
+  "/more": makeWalkthrough("more", "more", [
+    "more-academy",
+    "more-tips",
+    "more-household",
+    "more-workspace",
+    "more-provider",
+    "more-favorites",
+    "more-organization",
+    "more-business",
+    "more-client-access",
+    "more-studio-access",
+    "more-organization-access",
+    "more-procare-connected",
+    "more-procare-connect",
+    "more-security",
+  ]),
   "/saved-meals": makeWalkthrough("favorites", "favorites", [
     "favorites-open",
     "favorites-actions",

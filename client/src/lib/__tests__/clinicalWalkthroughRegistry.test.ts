@@ -15,6 +15,11 @@ const pages = [
   ["/foods-i-enjoy", "client/src/pages/MyPerfectMenu.tsx"],
   ["/my-biometrics", "client/src/pages/my-biometrics.tsx"],
   ["/saved-meals", "client/src/pages/SavedMeals.tsx"],
+  ["/more", "client/src/pages/More.tsx"],
+  ["/business-center", "client/src/pages/PartnerProgramsHub.tsx"],
+  ["/business-center/partners", "client/src/pages/PartnerProgramsHub.tsx"],
+  ["/business-dashboard", "client/src/pages/BusinessDashboard.tsx"],
+  ["/business/dashboard", "client/src/pages/BusinessDashboard.tsx"],
 ] as const;
 
 function lookup(catalog: unknown, key: string): unknown {
@@ -36,6 +41,21 @@ describe("Clinical, training and menu page walkthroughs", () => {
         filename,
         "client/src/components/ui/HowThisWorksLink.tsx"
       ];
+
+      if (filename.endsWith("PartnerProgramsHub.tsx")) {
+        filenames.push(
+          "client/src/components/partnerships/PartnershipsLandingView.tsx",
+          "client/src/layout/BusinessDesktopLayout.tsx",
+          "client/src/layout/BusinessMobileLayout.tsx"
+        );
+      }
+
+      if (route === "/more") {
+        filenames.push(
+          "client/src/components/StudioAccessCard.tsx",
+          "client/src/components/OrganizationAccessCard.tsx"
+        );
+      }
 
       if (route === "/saved-meals") {
         filenames.push("client/src/components/SavedMealRow.tsx");
@@ -105,6 +125,13 @@ describe("Clinical, training and menu page walkthroughs", () => {
       }
     }
   );
+
+  it("shares walkthrough identities across Business Suite route aliases", () => {
+    expect(getPageWalkthrough("/business-center"))
+      .toBe(getPageWalkthrough("/business-center/partners"));
+    expect(getPageWalkthrough("/business-dashboard"))
+      .toBe(getPageWalkthrough("/business/dashboard"));
+  });
 
   it("shares training instructions while retaining distinct page identities", () => {
     const tours = pages

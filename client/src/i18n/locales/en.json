@@ -5427,6 +5427,37 @@
     "activeCta": "Open Affiliate Dashboard",
     "independentNote": "Independent affiliates do not need ProCare or an Organization subscription."
   },
+  "affiliateOverview": {
+    "title": "Affiliate & Creator Program",
+    "tagline": "Share what you love. Earn recurring income.",
+    "intro": "Introduce your audience to My Perfect Meals and earn commissions when people subscribe through your referral link.",
+    "commission": "Commission on qualifying payments",
+    "months": "Months per referred customer",
+    "calculator": "Explore your earning potential",
+    "customerPlan": "Customer subscription",
+    "monthlyPrice": "{{price}}/month",
+    "customers": "Active referred customers",
+    "monthly": "Monthly commission",
+    "annual": "12-month estimate",
+    "fullTerm": "24-month estimate",
+    "estimateNote": "Illustrative estimates in USD, assuming all customers remain active at the selected price and their payments qualify throughout the period. Earnings are not guaranteed. There is no referral cap.",
+    "getStarted": "How to get started",
+    "stepSubscription": "Maintain an eligible paid Pro or Clinical subscription.",
+    "stepAcademy": "Complete Platform Mastery and Marketing & Coaching in the My Perfect Meals Academy.",
+    "stepActivation": "Activate your affiliate account and begin sharing your referral link.",
+    "guidelines": "Program terms & marketing guidelines",
+    "commissionTerms": "Earn 30% on qualifying subscription payments during the first 24 months of each referred customer's subscription. Refunded or cancelled payments do not qualify. Commissions end after that customer's 24-month period.",
+    "marketingTerms": "Follow My Perfect Meals marketing guidelines. Do not make claims about weight loss, disease treatment, disease prevention, guaranteed results or unsupported outcomes.",
+    "violationTerms": "Violations may result in suspension or termination. The first violation results in a written warning and correction period; a second violation results in termination.",
+    "beforeContinue": "Before you continue",
+    "ackCommission": "I understand commissions are paid for the first 24 months of a qualifying customer subscription.",
+    "ackMarketing": "I understand affiliate marketing guidelines must be followed.",
+    "ackViolations": "I understand violations may result in suspension or termination of affiliate privileges.",
+    "startAcademy": "Start Academy Certification",
+    "activationTitle": "Affiliate Program Activation",
+    "upgradeDescription": "Upgrade to Pro or Clinical to enroll and activate your affiliate account after completing certification.",
+    "activationFailed": "Your affiliate account could not be activated. Please verify your subscription and certification status or contact support."
+  },
   "affiliateProgress": {
     "heading": "Your Affiliate & Creator Progress",
     "steps": {
@@ -6214,7 +6245,232 @@
     "performanceDestination": "Choose the day and intended meal slot first so your Performance prescription guides the ideas.",
     "performanceGuidance": "Your Performance Builder can change fuel and starch guidance by day and meal slot."
   },
+  "academyLearningHome": {
+    "partnerPrograms": "Partner Programs",
+    "startLearning": "Start Learning",
+    "continueLearning": "Continue Learning",
+    "tagline": "Learn. Practice. Certify.",
+    "intro": "Learn the platform at your own pace. Explore lessons to become more confident using My Perfect Meals, or follow the Certification Path to develop your professional platform skills.",
+    "learn": "Learn",
+    "learningMode": "Open to everyone. Learning mode does not issue a certificate.",
+    "certified": "Certified",
+    "lessonProgress": "{{completed}}/{{total}} lessons",
+    "locked": "Locked",
+    "becomeCertified": "Become Certified",
+    "audience": "For coaches, trainers, healthcare professionals, affiliates and partners.",
+    "optional": "Optional",
+    "certificationGuide": "Begin with Platform Mastery, then complete Marketing & Coaching to earn your core certification. Additional ProCare training is available for applicable client-facing professionals.",
+    "affiliateNote": "Standard affiliates can begin without completing the Academy. Certification requirements vary for other professional and partner programs.",
+    "coreComplete": "Core certification complete — you're all set.",
+    "coreCertified": "My Perfect Meals Certified",
+    "advancedPath": "ProCare is an advanced optional path for professionals who manage clients.",
+    "returnToLessons": "Return to your lessons anytime to refresh your knowledge as the platform evolves.",
+    "startCertification": "Start Certification Path",
+    "continueCertification": "Continue Certification",
+    "openProCare": "Open ProCare",
+    "continueProCare": "Continue to ProCare Certification",
+    "viewCertificate": "View Your Certificate",
+    "claimCertificate": "Claim Your Certificate",
+    "lessons": {
+      "lesson1": {
+        "title": "Your Profile & Nutrition Protocol",
+        "description": "Setting up your dietary identity and health constraints"
+      },
+      "lesson2": {
+        "title": "Meal Builders — Choosing the Right Tool",
+        "description": "Every meal creation tool and when to reach for it"
+      },
+      "lesson3": {
+        "title": "Weekly Planning",
+        "description": "Building consistent habits with the Meal Planner"
+      },
+      "lesson4": {
+        "title": "Shopping & Your Grocery Scope",
+        "description": "Smart Grocery List, Grocery Coach, Product Scan, and Fridge Rescue"
+      },
+      "lesson5": {
+        "title": "Eating Away From Home",
+        "description": "Restaurant Assistant, Find Meals Near Me, and My Perfect Buffet"
+      },
+      "lesson6": {
+        "title": "Biometrics & Tracking",
+        "description": "Logging progress and reading your data"
+      },
+      "lesson7": {
+        "title": "Specialized Health & Performance Systems",
+        "description": "Clinical programs, performance nutrition, and the protocol hierarchy"
+      },
+      "lesson8": {
+        "title": "AI Adaptation & Transparency",
+        "description": "What the AI knows, what it estimates, and your boundaries"
+      },
+      "lesson9": {
+        "title": "Marketing & Brand Standards",
+        "description": "Approved language, prohibited claims, social media rules, and referral tools"
+      }
+    },
+    "certifications": {
+      "phase1": {
+        "title": "Platform Mastery",
+        "description": "9 lessons · Workflow exercises · Quiz"
+      },
+      "phase2": {
+        "title": "Marketing & Coaching",
+        "description": "6 modules · Coaching philosophy · Quiz"
+      },
+      "phase3": {
+        "title": "ProCare Certification",
+        "description": "3 videos · 3 quizzes · Final assessment"
+      }
+    },
+    "nextSteps": {
+      "Start Platform Mastery": "Start Platform Mastery",
+      "Continue Platform Mastery": "Continue Platform Mastery",
+      "Start Marketing & Coaching": "Start Marketing & Coaching",
+      "Continue Marketing & Coaching": "Continue Marketing & Coaching",
+      "Start Marketing & Coaching Certification": "Start Marketing & Coaching Certification",
+      "Continue Marketing & Coaching Certification": "Continue Marketing & Coaching Certification",
+      "Claim Specialist Certificate": "Claim Specialist Certificate",
+      "Start ProCare Certification": "Start ProCare Certification",
+      "View ProCare Credential": "View ProCare Credential",
+      "View Specialist Certificate": "View Specialist Certificate"
+    }
+  },
   "walkthrough": {
+    "businessCenter": {
+      "business-navigation": {
+        "title": "Navigate your Business Suite",
+        "description": "Use Partner Programs to explore opportunities, Organizations to manage workspaces, Organization Dashboard to manage your business, Success Center for guidance, and Academy for training. Promotions are available where shown."
+      },
+      "business-affiliate": {
+        "title": "Affiliate & Creator Program",
+        "description": "Learn how to earn commissions through qualifying referrals. Review eligibility, explore estimated earnings and begin your Academy certification."
+      },
+      "business-professional": {
+        "title": "Start your business",
+        "description": "Explore organization options and the business pilot, or return to your existing Organization Dashboard."
+      },
+      "business-founding": {
+        "title": "Founding Business Partners",
+        "description": "Explore strategic partnership opportunities available through application and consultation."
+      },
+      "business-additional": {
+        "title": "Additional partnership opportunities",
+        "description": "Explore healthcare, clinical and industry partnerships, white-label solutions and information about how partnerships work."
+      },
+      "business-education": {
+        "title": "Education and video resources",
+        "description": "Learn the platform through the Academy or watch demonstrations on the official My Perfect Meals YouTube channel."
+      },
+      "business-consultation": {
+        "title": "Request a consultation",
+        "description": "If you are unsure which partnership fits your business, use this option to request a consultation with our team."
+      }
+    },
+    "organizationDashboard": {
+      "org-workspace": {
+        "title": "Active organization",
+        "description": "See which organization and location you are managing. Use the available workspace controls to change organizations or locations."
+      },
+      "org-invitations": {
+        "title": "Invitations & Access",
+        "description": "Invite eligible clients and team members, track invitations and manage access through your organization."
+      },
+      "org-business-name": {
+        "title": "Organization information",
+        "description": "Review your organization's name and your role. Authorized users can update the organization name."
+      },
+      "org-team": {
+        "title": "Manage your team",
+        "description": "Review team members, roles and access status. Select a member to view available management options."
+      },
+      "org-revenue": {
+        "title": "Partner & Revenue Center",
+        "description": "Manage your organization's referral account, review applicable commission terms and access referral tools and analytics."
+      },
+      "org-payouts": {
+        "title": "Set up payouts",
+        "description": "Expand this section to review payout instructions. Authorized users can open Rewardful to manage how their organization receives commissions."
+      },
+      "org-success": {
+        "title": "Organization Success Center",
+        "description": "Find detailed guides about running your organization, managing team members and understanding policies."
+      },
+      "org-policies": {
+        "title": "Organization policies",
+        "description": "Expand these settings to review client ownership, Academy requirements and professional credential verification. Change settings only when appropriate for your organization."
+      },
+      "org-member-welcome": {
+        "title": "Your organization membership",
+        "description": "Review your organization, assigned role and current access."
+      },
+      "org-member-training": {
+        "title": "Prepare to work with clients",
+        "description": "Review the training and professional setup requirements applicable to your role."
+      },
+      "org-member-studio": {
+        "title": "Professional workspace",
+        "description": "Follow the available Academy and professional setup options to prepare for authorized Studio access."
+      }
+    },
+    "more": {
+      "more-academy": {
+        "title": "My Perfect Meals Academy",
+        "description": "Learn to use My Perfect Meals and explore professional platform training and certification."
+      },
+      "more-tips": {
+        "title": "Tips & Strategies",
+        "description": "Discover useful features, shortcuts and coaching strategies to get more from the platform."
+      },
+      "more-household": {
+        "title": "Household Profiles",
+        "description": "Manage the individual profiles available under your household plan."
+      },
+      "more-workspace": {
+        "title": "Switch Workspace",
+        "description": "Switch between your available personal and professional workspaces."
+      },
+      "more-provider": {
+        "title": "Become a Provider",
+        "description": "Explore the process of becoming a professional provider on My Perfect Meals."
+      },
+      "more-favorites": {
+        "title": "Favorites",
+        "description": "Access your saved meal collection and reuse meals you enjoy whenever your plan allows."
+      },
+      "more-organization": {
+        "title": "Your Organization",
+        "description": "Start an organization and review its subscription options, or open an existing organization workspace when available."
+      },
+      "more-business": {
+        "title": "Business Suite",
+        "description": "Explore business opportunities, affiliate programs, coaching resources, Academy training and partnerships."
+      },
+      "more-client-access": {
+        "title": "Access Through a Business",
+        "description": "Review the access provided through your accepted business invitation."
+      },
+      "more-studio-access": {
+        "title": "Studio Access",
+        "description": "Review your Studio access status and any management options available to your account. Your personal account is separate."
+      },
+      "more-organization-access": {
+        "title": "Organization Access",
+        "description": "Review your organization access and the management options available according to your role and verified subscription status."
+      },
+      "more-procare-connected": {
+        "title": "ProCare Connected",
+        "description": "View your connected coach or healthcare provider and manage your connection. Your provider's access follows your applicable permissions."
+      },
+      "more-procare-connect": {
+        "title": "Connect to a Provider",
+        "description": "If your coach or healthcare provider gives you an access code, enter it here and follow the connection steps."
+      },
+      "more-security": {
+        "title": "Two-Factor Authentication",
+        "description": "Add an extra layer of account security using an authenticator app. Follow the setup instructions when needed."
+      }
+    },
     "favorites": {
       "favorites-open": {
         "title": "Your personal meal collection",

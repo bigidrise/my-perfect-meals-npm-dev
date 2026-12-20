@@ -214,7 +214,7 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
       <GlassCardContent className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <Building2 className="h-5 w-5 text-blue-400" aria-hidden="true" />
-          <h2 className="text-lg font-bold text-white">{t("organizationAccess.title")}</h2>
+          <h2 data-walkthrough-target="more-organization-access" className="text-lg font-bold text-white">{t("organizationAccess.title")}</h2>
         </div>
         {error ? (
           <p className="text-sm text-white/70" role="status">{t("organizationAccess.unavailable")}</p>

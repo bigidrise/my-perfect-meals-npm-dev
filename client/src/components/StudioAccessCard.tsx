@@ -294,7 +294,7 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
       <GlassCardContent className="space-y-2 p-5">
         <div className="flex items-center gap-2">
           <BriefcaseBusiness className="h-5 w-5 text-orange-400" aria-hidden="true" />
-          <h2 className="text-lg font-bold text-white">{t("studioAccess.title")}</h2>
+          <h2 data-walkthrough-target="more-studio-access" className="text-lg font-bold text-white">{t("studioAccess.title")}</h2>
         </div>
         <p className={`w-fit rounded-full px-3 py-1 text-sm font-semibold ${
           !error && access?.canReconnectAddon
