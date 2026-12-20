@@ -88,6 +88,47 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
   const [busyBusinessId, setBusyBusinessId] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState<OrganizationAccessEntry | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState<OrganizationAccessEntry | null>(null);
+  const [proConsentChecked, setProConsentChecked] = useState(false);
+
+  async function scheduleProContinuation(organization: OrganizationAccessEntry) {
+    if (!organization.businessId || !organization.paidThrough) return;
+    setBusyBusinessId(organization.businessId);
+    setActionError(null);
+    try {
+      const response = await fetch(
+        apiUrl(`/api/business/workspace/organization-access/${encodeURIComponent(organization.businessId)}/pro-continuation`),
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify({
+            explicitConsent: true,
+            acknowledgedPriceUsd: 29.99,
+            acknowledgedEffectiveAt: organization.paidThrough,
+          }),
+        },
+      );
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw { workspaceApiError: true, payload: body };
+      }
+      if (body?.transition?.checkoutUrl && typeof body.transition.checkoutUrl === "string") {
+        window.location.assign(body.transition.checkoutUrl);
+        return;
+      }
+      const next = await loadStatus();
+      setStatus(next);
+      setConfirmEnd(null);
+      setProConsentChecked(false);
+    } catch (err) {
+      setActionError({ context: "organizationCheckout", payload: getWorkspaceErrorPayload(err) });
+    } finally {
+      setBusyBusinessId(null);
+    }
+  }
 
   async function loadStatus(): Promise<OrganizationAccessStatus> {
     const response = await fetch(apiUrl("/api/business/workspace/organization-access"), {
@@ -281,6 +322,31 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                     {busyBusinessId === organization.businessId ? t("workspaceAccess.checking") : t("organizationAccess.restartSubscription")}
                   </Button>
                 )}
+                {organization.proTransitionStatus?.status === "authorized_scheduled" && (
+                  <p className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200" data-testid="pro-transition-scheduled-banner">
+                    {t("organizationAccess.proScheduledBanner", {
+                      date: formatPaidThrough(organization.proTransitionStatus.effectiveAt, locale, t),
+                    })}
+                  </p>
+                )}
+                {organization.proTransitionStatus?.status === "payment_failed" && (
+                  <div className="rounded-lg border border-red-400/40 bg-red-950/50 p-3 space-y-2" role="alert" data-testid="pro-transition-payment-failed-banner">
+                    <p className="text-xs font-semibold text-red-200">
+                      {t("organizationAccess.proPaymentFailedTitle")}
+                    </p>
+                    <p className="text-xs text-gray-200">
+                      {t("organizationAccess.proPaymentFailedBody")}
+                    </p>
+                    <Button
+                      type="button"
+                      className="h-9 bg-orange-600 px-3 text-xs font-semibold text-white hover:bg-orange-500"
+                      onClick={() => setLocation("/pricing")}
+                      data-testid="pro-payment-failed-action"
+                    >
+                      {t("organizationAccess.proPaymentFailedAction")}
+                    </Button>
+                  </div>
+                )}
                 {organization.historicalRevenueBusinessId && (
                   <Button
                     type="button"
@@ -399,7 +465,7 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
         )}
 
         {confirmEnd?.cancellationPreview?.proContinuationOffer && (
-          <div className="rounded-xl border border-orange-400/35 bg-orange-500/10 p-3 space-y-1.5" data-testid="pro-continuation-offer-box">
+          <div className="rounded-xl border border-orange-400/35 bg-orange-500/10 p-3 space-y-2.5" data-testid="pro-continuation-offer-box">
             <p className="text-xs font-bold uppercase tracking-wider text-orange-300">
               {t("organizationAccess.proContinuationTitle")}
             </p>
@@ -415,6 +481,31 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                 ? t("organizationAccess.proContinuationInPlaceNote")
                 : t("organizationAccess.proContinuationOptionalNote")}
             </p>
+            <label className="flex items-start gap-2.5 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={proConsentChecked}
+                onChange={(e) => setProConsentChecked(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-white/40 bg-black accent-orange-500"
+                data-testid="pro-continuation-consent-checkbox"
+              />
+              <span className="text-xs text-white leading-snug">
+                {t("organizationAccess.proConsentLabel", {
+                  date: confirmEnd.paidThrough && Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
+                    ? formatPaidThrough(confirmEnd.paidThrough, locale, t)
+                    : t("organizationAccess.billingDateReview"),
+                })}
+              </span>
+            </label>
+            <Button
+              type="button"
+              disabled={!proConsentChecked || busyBusinessId !== null}
+              className="h-10 w-full bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-500 disabled:opacity-50"
+              onClick={() => confirmEnd && void scheduleProContinuation(confirmEnd)}
+              data-testid="authorize-pro-continuation-button"
+            >
+              {busyBusinessId ? t("workspaceAccess.checking") : t("organizationAccess.authorizeProContinuation")}
+            </Button>
           </div>
         )}
 

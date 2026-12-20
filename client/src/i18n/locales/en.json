@@ -1227,6 +1227,12 @@
     "proContinuationBody": "Because this is your final paid Organization, you may optionally continue on the $29.99/month Pro personal plan starting on {{date}} (never billed before Organization access expires). Pro is the minimum personal plan for personal affiliate participation.",
     "proContinuationOptionalNote": "Cancelling your Organization does not require purchasing Pro. Starting Pro requires separate personal payment authorization.",
     "proContinuationInPlaceNote": "You currently have an Essential personal plan. Choosing Pro later upgrades your existing personal plan in place without creating a duplicate subscription.",
+    "proConsentLabel": "I agree to start the $29.99/month Pro personal subscription on {{date}} after Organization access expires and authorize personal payment setup.",
+    "authorizeProContinuation": "Authorize $29.99/mo Pro Continuation",
+    "proScheduledBanner": "Optional $29.99/month Pro continuation scheduled for {{date}}. Reversing cancellation automatically cancels it.",
+    "proPaymentFailedTitle": "Pro continuation payment failed",
+    "proPaymentFailedBody": "Your scheduled $29.99/month Pro transition could not be billed. Your account remains on Free with all personal data preserved.",
+    "proPaymentFailedAction": "Update Payment or Choose Plan",
     "viewHistoricalRevenue": "View Historical Commissions & Payouts"
   },
   "historicalRevenue": {

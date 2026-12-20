@@ -150,6 +150,12 @@ router.post("/organization-access/:businessId/pro-continuation", requireAuth, as
       userId: (req as any).authUser.id,
       businessId,
       originUrl,
+      explicitConsent: req.body?.explicitConsent === true,
+      acknowledgedPriceUsd: Number(req.body?.acknowledgedPriceUsd),
+      acknowledgedEffectiveAt:
+        typeof req.body?.acknowledgedEffectiveAt === "string"
+          ? req.body.acknowledgedEffectiveAt
+          : null,
       stripe,
     });
     return res.json({ transition: result });

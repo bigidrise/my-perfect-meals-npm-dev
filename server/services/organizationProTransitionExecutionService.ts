@@ -23,7 +23,7 @@
  *      - Grants paid Pro entitlement ONLY on verified `active` billing; marks
  *        `payment_failed` cleanly on card/payment failure without granting Pro.
  */
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { db } from "../db";
 import { businesses } from "../db/schema/business";
@@ -123,10 +123,16 @@ async function hasActiveIndependentPaidStudio(userId: string): Promise<boolean> 
  * zero trial status) OR schedules an in-place Essential→Pro upgrade for an ending
  * final paid organization.
  */
+export const PRO_CONTINUATION_CONSENT_VERSION = "org_pro_continuation_v1" as const;
+export const PRO_PAYMENT_ACTION_REQUIRED_NOTICE = "PRO_PAYMENT_ACTION_REQUIRED" as const;
+
 export async function authorizeOrganizationProContinuation(input: {
   userId: string;
   businessId: string;
   originUrl: string;
+  explicitConsent?: boolean;
+  acknowledgedPriceUsd?: number;
+  acknowledgedEffectiveAt?: string | null;
   stripe: Pick<Stripe, "customers" | "checkout" | "subscriptions">;
 }): Promise<{
   transitionId: string;
@@ -135,7 +141,18 @@ export async function authorizeOrganizationProContinuation(input: {
   checkoutUrl: string | null;
   effectiveAt: string;
   monthlyPriceUsd: number;
+  consentAcceptedAt: string;
 }> {
+  if (
+    input.explicitConsent !== true ||
+    Number(input.acknowledgedPriceUsd) !== PRO_CONTINUATION_MONTHLY_PRICE_USD
+  ) {
+    throw new OrganizationProTransitionError(
+      "Explicit customer consent acknowledging the $29.99/month recurring price and effective date is required.",
+      400,
+      "CONSENT_REQUIRED",
+    );
+  }
   const proPriceId = STRIPE_PRICE_IDS[PRO_CONTINUATION_PLAN_KEY];
   if (!proPriceId) {
     throw new OrganizationProTransitionError(
@@ -249,6 +266,17 @@ export async function authorizeOrganizationProContinuation(input: {
   }
 
   const effectiveAt = new Date(orgBilling.paidThrough);
+  if (input.acknowledgedEffectiveAt) {
+    const ackMs = new Date(input.acknowledgedEffectiveAt).getTime();
+    if (!Number.isFinite(ackMs) || Math.abs(ackMs - effectiveAt.getTime()) > 60_000) {
+      throw new OrganizationProTransitionError(
+        "The billing start date has changed. Please refresh and confirm the updated date.",
+        409,
+        "EFFECTIVE_DATE_MISMATCH",
+      );
+    }
+  }
+  const consentAcceptedAt = new Date();
   const idempotencyKey = `org-pro-transition:${input.userId}:${business.id}:${business.stripeSubscriptionId}`;
 
   if (evaluation.preview.existingPersonalRequiresInPlaceUpgrade && userRow.stripeSubscriptionId) {
@@ -265,6 +293,10 @@ export async function authorizeOrganizationProContinuation(input: {
         effectiveAt,
         status: "authorized_scheduled",
         existingPersonalSubscriptionId: userRow.stripeSubscriptionId,
+        consentAcceptedAt,
+        consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
+        consentRecurringPriceCents: 2999,
+        consentEffectiveAt: effectiveAt,
         idempotencyKey,
       })
       .onConflictDoUpdate({
@@ -273,6 +305,12 @@ export async function authorizeOrganizationProContinuation(input: {
           status: "authorized_scheduled",
           effectiveAt,
           existingPersonalSubscriptionId: userRow.stripeSubscriptionId,
+          consentAcceptedAt,
+          consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
+          consentRecurringPriceCents: 2999,
+          consentEffectiveAt: effectiveAt,
+          failureCode: null,
+          customerNoticeCode: null,
           updatedAt: new Date(),
         },
       })
@@ -285,6 +323,7 @@ export async function authorizeOrganizationProContinuation(input: {
       checkoutUrl: null,
       effectiveAt: effectiveAt.toISOString(),
       monthlyPriceUsd: PRO_CONTINUATION_MONTHLY_PRICE_USD,
+      consentAcceptedAt: consentAcceptedAt.toISOString(),
     };
   }
 
@@ -300,6 +339,10 @@ export async function authorizeOrganizationProContinuation(input: {
       transitionMode: "new_personal_setup",
       effectiveAt,
       status: "pending_authorization",
+      consentAcceptedAt,
+      consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
+      consentRecurringPriceCents: 2999,
+      consentEffectiveAt: effectiveAt,
       idempotencyKey,
     })
     .onConflictDoUpdate({
@@ -307,6 +350,12 @@ export async function authorizeOrganizationProContinuation(input: {
       set: {
         effectiveAt,
         status: "pending_authorization",
+        consentAcceptedAt,
+        consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
+        consentRecurringPriceCents: 2999,
+        consentEffectiveAt: effectiveAt,
+        failureCode: null,
+        customerNoticeCode: null,
         updatedAt: new Date(),
       },
     })
@@ -325,6 +374,7 @@ export async function authorizeOrganizationProContinuation(input: {
       userId: input.userId,
       businessId: business.id,
       targetPlanKey: PRO_CONTINUATION_PLAN_KEY,
+      consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
     },
   });
 
@@ -343,6 +393,7 @@ export async function authorizeOrganizationProContinuation(input: {
     checkoutUrl: session.url ?? null,
     effectiveAt: effectiveAt.toISOString(),
     monthlyPriceUsd: PRO_CONTINUATION_MONTHLY_PRICE_USD,
+    consentAcceptedAt: consentAcceptedAt.toISOString(),
   };
 }
 
@@ -572,6 +623,7 @@ export async function executeScheduledOrganizationProTransition(input: {
           items: [{ id: itemId, price: proPriceId }],
           proration_behavior: "create_prorations",
           payment_behavior: "error_if_incomplete",
+          expand: ["latest_invoice"],
           metadata: {
             ...(existingSub.metadata ?? {}),
             userId: input.userId,
@@ -594,6 +646,7 @@ export async function executeScheduledOrganizationProTransition(input: {
           items: [{ price: proPriceId }],
           default_payment_method: transition.authorizedPaymentMethodId,
           payment_behavior: "error_if_incomplete",
+          expand: ["latest_invoice"],
           metadata: {
             userId: input.userId,
             planLookupKey: PRO_CONTINUATION_PLAN_KEY,
@@ -605,13 +658,26 @@ export async function executeScheduledOrganizationProTransition(input: {
       );
     }
 
-    if (executedSub.status !== "active") {
-      const failureCode = `STRIPE_SUBSCRIPTION_${executedSub.status.toUpperCase()}`;
+    const latestInvoice =
+      executedSub.latest_invoice && typeof executedSub.latest_invoice === "object"
+        ? executedSub.latest_invoice
+        : null;
+    const invoiceVerifiedPaid =
+      latestInvoice === null
+        ? false
+        : latestInvoice.status === "paid";
+
+    if (executedSub.status !== "active" || !invoiceVerifiedPaid) {
+      const failureCode =
+        executedSub.status !== "active"
+          ? `STRIPE_SUBSCRIPTION_${executedSub.status.toUpperCase()}`
+          : "INVOICE_NOT_PAID";
       await db
         .update(organizationMembershipTransitions)
         .set({
           status: "payment_failed",
           failureCode,
+          customerNoticeCode: PRO_PAYMENT_ACTION_REQUIRED_NOTICE,
           updatedAt: new Date(),
         })
         .where(eq(organizationMembershipTransitions.id, transition.id));
@@ -624,6 +690,7 @@ export async function executeScheduledOrganizationProTransition(input: {
         status: "completed",
         executedStripeSubscriptionId: executedSub.id,
         failureCode: null,
+        customerNoticeCode: null,
         updatedAt: new Date(),
       })
       .where(eq(organizationMembershipTransitions.id, transition.id));
@@ -636,9 +703,86 @@ export async function executeScheduledOrganizationProTransition(input: {
       .set({
         status: "payment_failed",
         failureCode,
+        customerNoticeCode: PRO_PAYMENT_ACTION_REQUIRED_NOTICE,
         updatedAt: new Date(),
       })
       .where(eq(organizationMembershipTransitions.id, transition.id));
     return { outcome: "payment_failed", failureCode };
   }
+}
+
+/**
+ * Recovery path for missed or delayed `customer.subscription.deleted` webhooks.
+ * Verifies the source organization's actual status directly against Stripe before
+ * executing any scheduled transition (never charges early while org is still active).
+ */
+export async function reconcileDueOrganizationProTransitions(input: {
+  stripe: Pick<Stripe, "subscriptions">;
+  now?: Date;
+}): Promise<{
+  checked: number;
+  completed: number;
+  superseded: number;
+  reversed: number;
+  paymentFailed: number;
+  stillActiveDeferred: number;
+}> {
+  const now = input.now ?? new Date();
+  const stats = {
+    checked: 0,
+    completed: 0,
+    superseded: 0,
+    reversed: 0,
+    paymentFailed: 0,
+    stillActiveDeferred: 0,
+  };
+
+  let dueRows: OrganizationMembershipTransition[] = [];
+  try {
+    dueRows = await db
+      .select()
+      .from(organizationMembershipTransitions)
+      .where(
+        and(
+          eq(organizationMembershipTransitions.status, "authorized_scheduled"),
+          lte(organizationMembershipTransitions.effectiveAt, now),
+        ),
+      );
+  } catch {
+    return stats;
+  }
+
+  for (const row of dueRows) {
+    stats.checked += 1;
+    try {
+      const orgSub = await input.stripe.subscriptions.retrieve(row.sourceOrgSubscriptionId);
+      if (orgSub.status === "active" && !orgSub.cancel_at_period_end) {
+        // Reversal occurred out-of-band in Stripe -> cancel scheduled Pro transition
+        await db
+          .update(organizationMembershipTransitions)
+          .set({ status: "cancelled_by_reversal", updatedAt: new Date() })
+          .where(eq(organizationMembershipTransitions.id, row.id));
+        stats.reversed += 1;
+        continue;
+      }
+      if (orgSub.status !== "canceled") {
+        // Organization subscription has not actually ended yet -> never charge early
+        stats.stillActiveDeferred += 1;
+        continue;
+      }
+      const res = await executeScheduledOrganizationProTransition({
+        userId: row.userId,
+        businessId: row.businessId,
+        sourceOrgSubscriptionId: row.sourceOrgSubscriptionId,
+        stripe: input.stripe,
+      });
+      if (res.outcome === "completed") stats.completed += 1;
+      else if (res.outcome === "cancelled_superseded") stats.superseded += 1;
+      else if (res.outcome === "payment_failed") stats.paymentFailed += 1;
+    } catch {
+      stats.stillActiveDeferred += 1;
+    }
+  }
+
+  return stats;
 }

@@ -1200,6 +1200,12 @@
     "proContinuationBody": "Como esta es tu última organización de pago, puedes continuar opcionalmente con el plan personal Pro de $29.99/mes a partir del {{date}} (nunca se cobra antes de que venza el acceso de la organización). Pro es el plan personal mínimo para participar como afiliado personal.",
     "proContinuationOptionalNote": "Cancelar tu organización no requiere comprar Pro. Activar Pro requiere una autorización de pago personal separada.",
     "proContinuationInPlaceNote": "Actualmente tienes un plan personal Essential. Si eliges Pro, se actualizará tu plan personal existente sin crear una suscripción duplicada.",
+    "proConsentLabel": "Acepto iniciar la suscripción personal Pro de $29.99/mes el {{date}} después de que venza el acceso de la organización y autorizo la configuración de pago personal.",
+    "authorizeProContinuation": "Autorizar continuación a Pro ($29.99/mes)",
+    "proScheduledBanner": "Continuación opcional a Pro ($29.99/mes) programada para el {{date}}. Si reviertes la cancelación, se cancelará automáticamente.",
+    "proPaymentFailedTitle": "Error en el pago de la continuación a Pro",
+    "proPaymentFailedBody": "No se pudo cobrar tu transición programada a Pro de $29.99/mes. Tu cuenta permanece en el plan gratuito con todos tus datos personales conservados.",
+    "proPaymentFailedAction": "Actualizar pago o elegir plan",
     "viewHistoricalRevenue": "Ver comisiones y pagos históricos"
   },
   "historicalRevenue": {

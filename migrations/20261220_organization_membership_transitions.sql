@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS organization_membership_transitions (
   existing_personal_subscription_id text,
   executed_stripe_subscription_id text,
   failure_code text,
+  customer_notice_code text,
+  consent_accepted_at timestamptz NOT NULL,
+  consent_version text NOT NULL DEFAULT 'org_pro_continuation_v1',
+  consent_recurring_price_cents integer NOT NULL DEFAULT 2999,
+  consent_effective_at timestamptz NOT NULL,
   idempotency_key text NOT NULL UNIQUE,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()

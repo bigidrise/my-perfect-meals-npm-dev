@@ -4,6 +4,7 @@ import { businesses } from "../db/schema/business";
 import { organizations } from "../db/schema/organizations";
 import { userAffiliateAccounts } from "../db/schema/affiliateAccounts";
 import { studios, studioBilling } from "../db/schema/studio";
+import { organizationMembershipTransitions } from "../db/schema/organizationMembershipTransitions";
 import { users } from "@shared/schema";
 import { discoverAuthorizedWorkspaces } from "./organizationWorkspaceService";
 import { readServiceBillingStatus, readVerifiedServiceBillingStatus } from "./serviceBillingStatus";
@@ -233,6 +234,45 @@ export async function getOrganizationAccessStatus(userId: string): Promise<Organ
       .map(({ business }) => business.id),
   );
 
+  const transitionByBusinessId = new Map<string, NonNullable<OrganizationAccessEntry["proTransitionStatus"]>>();
+  if (owned.length > 0) {
+    try {
+      const transitionRows = await db
+        .select({
+          id: organizationMembershipTransitions.id,
+          businessId: organizationMembershipTransitions.businessId,
+          status: organizationMembershipTransitions.status,
+          effectiveAt: organizationMembershipTransitions.effectiveAt,
+          failureCode: organizationMembershipTransitions.failureCode,
+          customerNoticeCode: organizationMembershipTransitions.customerNoticeCode,
+        })
+        .from(organizationMembershipTransitions)
+        .where(and(
+          eq(organizationMembershipTransitions.userId, userId),
+          inArray(organizationMembershipTransitions.businessId, owned.map((b) => b.id)),
+          inArray(organizationMembershipTransitions.status, [
+            "pending_authorization",
+            "authorized_scheduled",
+            "payment_failed",
+            "completed",
+          ]),
+        ));
+      if (Array.isArray(transitionRows)) {
+        for (const row of transitionRows) {
+          transitionByBusinessId.set(row.businessId, {
+            id: row.id,
+            status: row.status as "pending_authorization" | "authorized_scheduled" | "payment_failed" | "completed",
+            effectiveAt: row.effectiveAt instanceof Date ? row.effectiveAt.toISOString() : String(row.effectiveAt),
+            failureCode: row.failureCode ?? null,
+            customerNoticeCode: row.customerNoticeCode ?? null,
+          });
+        }
+      }
+    } catch {
+      // Non-fatal while additive organization_membership_transitions table is not migrated yet.
+    }
+  }
+
   const entries: OrganizationAccessEntry[] = evaluatedOwned.map(({ business, matchedOrgId, entry }) => {
     const isHistorical =
       business.status !== "active" ||
@@ -252,12 +292,14 @@ export async function getOrganizationAccessStatus(userId: string): Promise<Organ
             now,
           }).preview
         : null;
+    const proTransitionStatus = transitionByBusinessId.get(business.id) ?? null;
     return {
       ...entry,
       ...(isHistorical && matchedOrgId && orgIdsWithAffiliate.has(matchedOrgId)
         ? { historicalRevenueBusinessId: business.id }
         : {}),
       ...(cancellationPreview ? { cancellationPreview } : {}),
+      ...(proTransitionStatus ? { proTransitionStatus } : {}),
     };
   });
   // Legacy business links may live on the organization rather than on the

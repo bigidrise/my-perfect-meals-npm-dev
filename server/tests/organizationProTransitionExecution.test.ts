@@ -122,6 +122,9 @@ import {
   authorizeOrganizationProContinuation,
   cancelPendingOrganizationTransitionsForReversal,
   executeScheduledOrganizationProTransition,
+  PRO_CONTINUATION_CONSENT_VERSION,
+  PRO_PAYMENT_ACTION_REQUIRED_NOTICE,
+  reconcileDueOrganizationProTransitions,
   recordPersonalSetupAuthorizationFromWebhook,
 } from "../services/organizationProTransitionExecutionService";
 
@@ -170,10 +173,26 @@ describe("Organization-to-Pro membership transitions (isolated fixtures, zero tr
       subscriptions: { create: jest.fn(), retrieve: jest.fn(), update: jest.fn() },
     };
 
+    // Missing explicit consent must be rejected with 400 CONSENT_REQUIRED
+    await expect(
+      authorizeOrganizationProContinuation({
+        userId: "user-1",
+        businessId: "biz-1",
+        originUrl: "https://app.myperfectmeals.com",
+        explicitConsent: false,
+        acknowledgedPriceUsd: 29.99,
+        acknowledgedEffectiveAt: "2027-01-15T00:00:00.000Z",
+        stripe: mockStripe,
+      }),
+    ).rejects.toMatchObject({ code: "CONSENT_REQUIRED", status: 400 });
+
     const result = await authorizeOrganizationProContinuation({
       userId: "user-1",
       businessId: "biz-1",
       originUrl: "https://app.myperfectmeals.com",
+      explicitConsent: true,
+      acknowledgedPriceUsd: 29.99,
+      acknowledgedEffectiveAt: "2027-01-15T00:00:00.000Z",
       stripe: mockStripe,
     });
 
@@ -181,6 +200,9 @@ describe("Organization-to-Pro membership transitions (isolated fixtures, zero tr
     expect(result.status).toBe("pending_authorization");
     expect(result.monthlyPriceUsd).toBe(29.99);
     expect(result.checkoutUrl).toBe("https://checkout.stripe.com/c/setup/cs_setup_1");
+    expect(fixtureTransitions[0].consentVersion).toBe(PRO_CONTINUATION_CONSENT_VERSION);
+    expect(fixtureTransitions[0].consentRecurringPriceCents).toBe(2999);
+    expect(fixtureTransitions[0].consentAcceptedAt).toBeInstanceOf(Date);
 
     // Verify Stripe Checkout was called in mode="setup" with personal customer and ZERO trial params
     const sessionArgs = mockStripe.checkout.sessions.create.mock.calls[0][0];
@@ -219,6 +241,9 @@ describe("Organization-to-Pro membership transitions (isolated fixtures, zero tr
         userId: "user-1",
         businessId: "biz-1",
         originUrl: "https://app.myperfectmeals.com",
+        explicitConsent: true,
+        acknowledgedPriceUsd: 29.99,
+        acknowledgedEffectiveAt: "2027-01-15T00:00:00.000Z",
         stripe: mockStripe,
       }),
     ).rejects.toMatchObject({ code: "BILLING_PARTITION_CONFLICT", status: 409 });
@@ -252,6 +277,9 @@ describe("Organization-to-Pro membership transitions (isolated fixtures, zero tr
       userId: "user-basic",
       businessId: "biz-1",
       originUrl: "https://app.myperfectmeals.com",
+      explicitConsent: true,
+      acknowledgedPriceUsd: 29.99,
+      acknowledgedEffectiveAt: "2027-01-15T00:00:00.000Z",
       stripe: mockStripe,
     });
 
@@ -351,7 +379,11 @@ describe("Organization-to-Pro membership transitions (isolated fixtures, zero tr
 
     const mockStripeOk: any = {
       subscriptions: {
-        create: jest.fn().mockResolvedValue({ id: "sub_new_pro_1", status: "active" }),
+        create: jest.fn().mockResolvedValue({
+          id: "sub_new_pro_1",
+          status: "active",
+          latest_invoice: { id: "in_paid_1", status: "paid" },
+        }),
         retrieve: jest.fn(),
         update: jest.fn(),
       },
@@ -366,9 +398,43 @@ describe("Organization-to-Pro membership transitions (isolated fixtures, zero tr
     const createCall = mockStripeOk.subscriptions.create.mock.calls[0];
     expect(createCall[0].trial_end).toBeUndefined();
     expect(createCall[0].payment_behavior).toBe("error_if_incomplete");
+    expect(createCall[0].expand).toEqual(["latest_invoice"]);
     expect(createCall[1].idempotencyKey).toBe("mpm-org-pro-transition:tr_exec_1");
 
-    // 2. Payment failure -> marks payment_failed and NEVER grants Pro
+    // 1b. Unpaid invoice despite active sub -> payment_failed + actionable notice (never grants unpaid Pro)
+    resetFixtures();
+    fixtureUsers.push({ id: "user-unpaid", planLookupKey: null, personalPlanLookupKey: null });
+    fixtureTransitions.push({
+      id: "tr_unpaid_1",
+      userId: "user-unpaid",
+      businessId: "biz-unpaid",
+      sourceOrgSubscriptionId: "sub_org_unpaid",
+      personalStripeCustomerId: "cus_personal_unpaid",
+      targetPlanKey: "mpm_premium",
+      transitionMode: "new_personal_setup",
+      effectiveAt: new Date("2027-01-15T00:00:00.000Z"),
+      status: "authorized_scheduled",
+      authorizedPaymentMethodId: "pm_unpaid",
+    });
+    const mockStripeUnpaid: any = {
+      subscriptions: {
+        create: jest.fn().mockResolvedValue({
+          id: "sub_unpaid_1",
+          status: "active",
+          latest_invoice: { id: "in_open_1", status: "open" },
+        }),
+      },
+    };
+    const unpaidRes = await executeScheduledOrganizationProTransition({
+      userId: "user-unpaid",
+      businessId: "biz-unpaid",
+      sourceOrgSubscriptionId: "sub_org_unpaid",
+      stripe: mockStripeUnpaid,
+    });
+    expect(unpaidRes).toEqual({ outcome: "payment_failed", failureCode: "INVOICE_NOT_PAID" });
+    expect(fixtureTransitions[0].customerNoticeCode).toBe(PRO_PAYMENT_ACTION_REQUIRED_NOTICE);
+
+    // 2. Payment failure -> marks payment_failed + actionable customer notice and NEVER grants Pro
     resetFixtures();
     fixtureUsers.push({ id: "user-fail", planLookupKey: null, personalPlanLookupKey: null });
     fixtureTransitions.push({
@@ -396,6 +462,39 @@ describe("Organization-to-Pro membership transitions (isolated fixtures, zero tr
     });
     expect(failRes).toEqual({ outcome: "payment_failed", failureCode: "card_declined" });
     expect(fixtureTransitions[0].status).toBe("payment_failed");
+    expect(fixtureTransitions[0].customerNoticeCode).toBe(PRO_PAYMENT_ACTION_REQUIRED_NOTICE);
+
+    // 2b. Missed/delayed expiration webhook recovery via reconcileDueOrganizationProTransitions
+    resetFixtures();
+    fixtureUsers.push({ id: "user-missed", planLookupKey: null, personalPlanLookupKey: null });
+    fixtureTransitions.push({
+      id: "tr_missed_1",
+      userId: "user-missed",
+      businessId: "biz-missed",
+      sourceOrgSubscriptionId: "sub_org_missed",
+      personalStripeCustomerId: "cus_personal_missed",
+      targetPlanKey: "mpm_premium",
+      transitionMode: "new_personal_setup",
+      effectiveAt: new Date("2026-12-01T00:00:00.000Z"),
+      status: "authorized_scheduled",
+      authorizedPaymentMethodId: "pm_missed",
+    });
+    const mockStripeReconcile: any = {
+      subscriptions: {
+        retrieve: jest.fn().mockResolvedValue({ id: "sub_org_missed", status: "canceled", cancel_at_period_end: false }),
+        create: jest.fn().mockResolvedValue({
+          id: "sub_recovered_pro_1",
+          status: "active",
+          latest_invoice: { id: "in_rec_1", status: "paid" },
+        }),
+      },
+    };
+    const recStats = await reconcileDueOrganizationProTransitions({
+      stripe: mockStripeReconcile,
+      now: new Date("2026-12-20T00:00:00.000Z"),
+    });
+    expect(recStats.completed).toBe(1);
+    expect(fixtureTransitions[0].status).toBe("completed");
 
     // 3. User bought independent Pro before expiration -> cancelled_superseded, ZERO Stripe calls
     resetFixtures();

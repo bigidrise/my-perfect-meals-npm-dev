@@ -53,6 +53,14 @@ export interface OrganizationAccessEntry {
   historicalRevenueBusinessId?: string | null;
   /** Server-computed cancellation & membership transition preview for active/ending owned paid organizations. */
   cancellationPreview?: OrganizationCancellationPreview | null;
+  /** Current state of any optional Pro continuation transition for this organization. */
+  proTransitionStatus?: {
+    id: string;
+    status: "pending_authorization" | "authorized_scheduled" | "payment_failed" | "completed";
+    effectiveAt: string;
+    failureCode?: string | null;
+    customerNoticeCode?: string | null;
+  } | null;
 }
 
 export interface OrganizationAccessStatus {
