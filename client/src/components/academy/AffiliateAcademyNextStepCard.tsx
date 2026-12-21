@@ -54,17 +54,29 @@ export function AffiliateAcademyNextStepCard({
   let accent: "emerald" | "orange" = "orange";
 
   if (isActive) {
-    title = t(isOrganization ? "academyAffiliateHandoff.orgActiveTitle" : "academyAffiliateHandoff.activeTitle");
-    description = t(isOrganization ? "academyAffiliateHandoff.orgActiveDescription" : "academyAffiliateHandoff.activeDescription");
-    ctaLabel = t(isOrganization ? "academyAffiliateHandoff.orgActiveCta" : "academyAffiliateHandoff.activeCta");
+    title = isOrganization
+      ? t("academyAffiliateHandoff.orgActiveTitle")
+      : t("academyAffiliateHandoff.activeTitle");
+    description = isOrganization
+      ? t("academyAffiliateHandoff.orgActiveDescription")
+      : t("academyAffiliateHandoff.activeDescription");
+    ctaLabel = isOrganization
+      ? t("academyAffiliateHandoff.orgActiveCta")
+      : t("academyAffiliateHandoff.activeCta");
     targetRoute = isOrganization
       ? "/business-center/affiliate/dashboard?scope=organization&from=business"
       : "/business-center/affiliate/dashboard?scope=personal&from=affiliate";
     accent = "emerald";
   } else if (coreComplete || (phase1Complete && phase2Complete)) {
-    title = t(isOrganization ? "academyAffiliateHandoff.orgReadyTitle" : "academyAffiliateHandoff.readyTitle");
-    description = t(isOrganization ? "academyAffiliateHandoff.orgReadyDescription" : "academyAffiliateHandoff.readyDescription");
-    ctaLabel = t(isOrganization ? "academyAffiliateHandoff.orgReadyCta" : "academyAffiliateHandoff.readyCta");
+    title = isOrganization
+      ? t("academyAffiliateHandoff.orgReadyTitle")
+      : t("academyAffiliateHandoff.readyTitle");
+    description = isOrganization
+      ? t("academyAffiliateHandoff.orgReadyDescription")
+      : t("academyAffiliateHandoff.readyDescription");
+    ctaLabel = isOrganization
+      ? t("academyAffiliateHandoff.orgReadyCta")
+      : t("academyAffiliateHandoff.readyCta");
     targetRoute = isOrganization
       ? "/business-center/affiliate/dashboard?scope=organization&from=business"
       : "/business-center/affiliate";
@@ -110,7 +122,9 @@ export function AffiliateAcademyNextStepCard({
         </div>
         <div className="space-y-1 min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
-            {t(isOrganization ? "academyAffiliateHandoff.orgEyebrow" : "academyAffiliateHandoff.eyebrow")}
+            {isOrganization
+              ? t("academyAffiliateHandoff.orgEyebrow")
+              : t("academyAffiliateHandoff.eyebrow")}
           </p>
           <p className="text-sm font-bold text-white leading-snug">{title}</p>
           <p className="text-xs text-gray-200 leading-relaxed">{description}</p>
@@ -127,7 +141,9 @@ export function AffiliateAcademyNextStepCard({
       </button>
 
       <p className="text-xs text-gray-300 leading-relaxed">
-        {t(isOrganization ? "academyAffiliateHandoff.orgIndependentNote" : "academyAffiliateHandoff.independentNote")}
+        {isOrganization
+          ? t("academyAffiliateHandoff.orgIndependentNote")
+          : t("academyAffiliateHandoff.independentNote")}
       </p>
     </div>
   );
