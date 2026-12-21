@@ -301,6 +301,7 @@ export async function getOrganizationAccessStatus(userId: string): Promise<Organ
     const proTransitionStatus = transitionByBusinessId.get(business.id) ?? null;
     return {
       ...entry,
+      organizationId: matchedOrgId,
       ...(isHistorical && matchedOrgId && orgIdsWithAffiliate.has(matchedOrgId)
         ? { historicalRevenueBusinessId: business.id }
         : {}),
@@ -314,6 +315,7 @@ export async function getOrganizationAccessStatus(userId: string): Promise<Organ
     if (owned.some((business) => business.organizationId === workspace.id) ||
         linkedOrganizations.some((link) => link.id === workspace.id)) continue;
     entries.push({
+      organizationId: workspace.id,
       name: workspace.name,
       state: workspace.role === "owner" ? "needs_review" : "managed_access",
       accessSource: workspace.role === "owner" ? "unknown" : "organization",

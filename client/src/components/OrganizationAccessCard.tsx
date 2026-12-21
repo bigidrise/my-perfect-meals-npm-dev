@@ -74,7 +74,17 @@ function organizationCopy(
   }
 }
 
-export function OrganizationAccessCard({ userId }: { userId: string | undefined }) {
+export function OrganizationAccessCard({
+  userId,
+  organizationId,
+  excludedOrganizationIds,
+  hideWhenEmpty = false,
+}: {
+  userId: string | undefined;
+  organizationId?: string;
+  excludedOrganizationIds?: readonly string[];
+  hideWhenEmpty?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const [, setLocation] = useLocation();
   const locale = (i18n.resolvedLanguage || i18n.language || "en")
@@ -313,6 +323,15 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
     }
   }
 
+  const visibleOrganizations = (status?.organizations ?? []).filter((entry) =>
+    (organizationId === undefined || entry.organizationId === organizationId) &&
+    (!entry.organizationId || !excludedOrganizationIds?.includes(entry.organizationId)),
+  );
+
+  if (hideWhenEmpty && status && !error && visibleOrganizations.length === 0) {
+    return null;
+  }
+
   return (
     <>
     <GlassCard className="border border-blue-400/30" data-testid="organization-access-card">
@@ -325,11 +344,11 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
           <p className="text-sm text-white/70" role="status">{t("organizationAccess.unavailable")}</p>
         ) : !status ? (
           <p className="text-sm text-white/70" role="status">{t("organizationAccess.checking")}</p>
-        ) : status.organizations.length === 0 ? (
+        ) : visibleOrganizations.length === 0 ? (
           <p className="text-sm text-white/70" role="status">{t("organizationAccess.empty")}</p>
         ) : (
           <ul className="space-y-2">
-            {status.organizations.map((organization, index) => (
+            {visibleOrganizations.map((organization, index) => (
               <li key={`${organization.name}-${index}`} className="space-y-2 rounded-lg border border-white/10 bg-white/5 p-3">
                 <p className="text-sm font-semibold text-white">{organization.name}</p>
                 <p className={`text-xs ${organization.canReconnectAddon ? "text-red-200" : "text-white/70"}`}>

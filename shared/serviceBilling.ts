@@ -51,6 +51,8 @@ export interface OrganizationCancellationPreview {
 }
 
 export interface OrganizationAccessEntry {
+  /** Workspace identity for display scoping, not billing authorization. */
+  organizationId?: string | null;
   name: string;
   state: ServiceBillingState | "managed_access" | "not_active";
   accessSource: "paid" | "pilot" | "organization" | "arrangement" | "unknown";

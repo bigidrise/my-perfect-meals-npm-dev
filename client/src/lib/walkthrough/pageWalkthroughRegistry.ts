@@ -162,9 +162,9 @@ const businessCenterWalkthrough = makeWalkthrough("business-center", "businessCe
 const organizationDashboardWalkthrough = makeWalkthrough("organization-dashboard", "organizationDashboard", [
     "org-workspace",
     "org-invitations",
+    "org-revenue",
     "org-business-name",
     "org-team",
-    "org-revenue",
     "org-success",
     "org-policies",
     "org-member-welcome",
