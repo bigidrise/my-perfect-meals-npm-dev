@@ -5551,8 +5551,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // ===== Pro Builder Assignment (Trainer/Coach Only) =====
-  // Allows coaches/admins to assign pro builders to clients
+  // ===== Verified Clinical Builder Assignment =====
+  // Professional reassignment requires verified clinical authority.
   app.post("/api/pro/assign-builder", requireAuth, requirePremiumAccess, async (req: any, res) => {
     try {
       const authReq = req as AuthenticatedRequest;
@@ -5578,14 +5578,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (trainerId === clientId || !await canReadClinicalProtocolIndicators(trainerId, clientId)) {
         return res.status(403).json({ error: "An exact active client relationship is required." });
       }
-      if (["weekly", "diabetic", "glp1", "anti_inflammatory"].includes(builder)) {
-        const { verifyClinicalAccess } = await import("./utils/verifyClinicalAccess");
-        const [space] = await db.select({ type: studios.type }).from(studios)
-          .where(eq(studios.ownerUserId, trainerId)).limit(1);
-        if (trainer.professionalRole !== "physician" || space?.type !== "clinic" ||
-            !await verifyClinicalAccess(trainerId, clientId)) {
-          return res.status(403).json({ error: "Verified physician clinical authority is required." });
-        }
+      // Assigned builder changes are clinical management operations.
+      // Trainers may open the client's active builder, but may not replace it.
+      const { verifyClinicalAccess } = await import("./utils/verifyClinicalAccess");
+      const [space] = await db.select({ type: studios.type }).from(studios)
+        .where(eq(studios.ownerUserId, trainerId)).limit(1);
+      if (trainer.professionalRole !== "physician" || space?.type !== "clinic" ||
+          !await verifyClinicalAccess(trainerId, clientId)) {
+        return res.status(403).json({ error: "Verified physician clinical authority is required." });
       }
 
       const result = await assignBuilder(trainerId, clientId, builder);

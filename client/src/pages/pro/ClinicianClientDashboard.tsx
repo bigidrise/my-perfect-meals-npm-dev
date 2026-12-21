@@ -15,6 +15,7 @@ import ClinicalAdvisoryDrawer from "@/components/pro/ClinicalAdvisoryDrawer";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiRequest } from "@/lib/queryClient";
+import { saveStudioMacroTargets, notifyStudioMacroTargetsChanged } from "@/lib/dailyLimits";
 import {
   ArrowLeft,
   Stethoscope,
@@ -339,52 +340,32 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
       setOncologySaving(true);
     }
     try {
-    proStore.setTargets(clientId, macros);
-    const _uid = client?.clientUserId || client?.userId || clientId;
-    ensureClientMapping(_uid, clientId);
+    const dbUserId = resolvedClientUserId;
 
-    const totalCarbs = (macros.starchyCarbs || 0) + (macros.fibrousCarbs || 0);
-    const totalCal = (macros.protein * 4) + (totalCarbs * 4) + (macros.fat * 9);
-    const dbUserId = client?.clientUserId || client?.userId;
-
-    if (dbUserId) {
-      try {
-        await apiRequest(`/api/users/${dbUserId}/macro-targets`, {
-          method: "POST",
-          body: JSON.stringify({
-            calories: totalCal,
-            protein_g: macros.protein,
-            carbs_g: totalCarbs,
-            fat_g: macros.fat,
-            starchyCarbs_g: macros.starchyCarbs,
-            fibrousCarbs_g: macros.fibrousCarbs,
-          }),
-        }).catch((e: unknown) => {
-          console.error("Failed to sync macro targets to database:", e);
-        });
-      } catch (e) {
-        console.error("Failed to sync macro targets to database:", e);
-      }
-
-      // Mirror to localStorage so RemainingMacrosFooter resolves targets
-      // across sessions without needing "Send Macros to Biometrics" separately
-      try {
-        const { setMacroTargets } = await import("@/lib/dailyLimits");
-        await setMacroTargets(
-          {
-            calories: totalCal,
-            protein_g: macros.protein,
-            carbs_g: totalCarbs,
-            fat_g: macros.fat,
-            starchyCarbs_g: macros.starchyCarbs,
-            fibrousCarbs_g: macros.fibrousCarbs,
-          },
-          dbUserId,
-        );
-      } catch (e) {
-        console.error("Failed to mirror macro targets to localStorage:", e);
-      }
+    if (!dbUserId) {
+      toast({
+        title: t("pro.studioMacroSave.failed"),
+        description: t("pro.studioMacroSave.localOnlyDesc"),
+        variant: "destructive",
+      });
+      return;
     }
+
+    try {
+      await saveStudioMacroTargets(dbUserId, macros);
+    } catch (error) {
+      console.error("Studio macro save failed:", error);
+      toast({
+        title: t("pro.studioMacroSave.failed"),
+        description: t("pro.studioMacroSave.retry"),
+        variant: "destructive",
+      });
+      return;
+    }
+
+    proStore.setTargets(clientId, macros);
+    ensureClientMapping(dbUserId, clientId);
+    notifyStudioMacroTargetsChanged();
 
     // Persist oncology support flag to DB whenever save is triggered
     if (dbUserId) {
@@ -1070,30 +1051,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
               <Button onClick={saveTargets} disabled={oncologyDevelopment && (oncologySaving || oncologyLoadError || oncologySelection?.subjectId !== resolvedClientUserId)} className={`border border-white/20 text-white font-medium px-8 py-3 shadow-2xl transition-all duration-300 active:scale-[0.98] flex-1 ${isDirty ? "bg-lime-600 ring-2 ring-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.55)] animate-pulse" : "bg-lime-600"}`}>
                 {t("pro.clinicianDashboard.save")}
               </Button>
-              <Button
-                onClick={async () => {
-                  const totalCarbs = (macros.starchyCarbs || 0) + (macros.fibrousCarbs || 0);
-                  const calcKcal = (macros.protein || 0) * 4 + totalCarbs * 4 + (macros.fat || 0) * 9;
-                  if (calcKcal < 100) {
-                    toast({ title: "Cannot Set Empty Macros", description: "Please set macro targets first", variant: "destructive" });
-                    return;
-                  }
-                  try {
-                    const { setMacroTargets } = await import("@/lib/dailyLimits");
-                    await setMacroTargets({ calories: calcKcal, protein_g: macros.protein, carbs_g: totalCarbs, fat_g: macros.fat }, clientId);
-                    const { linkUserToClient } = await import("@/lib/macroResolver");
-                    linkUserToClient(clientId, clientId);
-                    toast({ title: "Macros Set to Biometrics!", description: `${calcKcal} kcal physician-set targets saved for ${client?.name}` });
-                  } catch (error) {
-                    console.error("Failed to set macros:", error);
-                    toast({ title: "Failed to Set Macros", description: "Please try again", variant: "destructive" });
-                  }
-                }}
-                className="bg-black text-white font-medium px-8 py-3 shadow-2xl transition-all duration-200 flash-border active:scale-[0.98]"
-              >
-                
-                Send Macros to Biometrics
-              </Button>
+
             </div>
           </CardContent>
         </Card>

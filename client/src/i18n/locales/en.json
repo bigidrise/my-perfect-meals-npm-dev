@@ -2043,6 +2043,29 @@
     "currentStrategy": "Current Strategy"
   },
   "pro": {
+    "studioAssignedBuilder": {
+      "title": "Client's Meal Builder",
+      "current": "Current assigned builder",
+      "open": "Open Client's Builder",
+      "unassigned": "No builder assigned",
+      "noBuilder": "This client does not have an assigned meal builder.",
+      "notConnected": "The client must connect their account before you can open their builder.",
+      "weekly": "Weekly Meal Board",
+      "general": "General Nutrition",
+      "performance": "Performance Nutrition Builder",
+      "competition": "Performance & Competition",
+      "antiInflammatory": "Anti-Inflammatory",
+      "diabetic": "Diabetic",
+      "glp1": "Metabolic Medication"
+    },
+    "studioMacroSave": {
+      "save": "Save Macro Targets",
+      "saved": "Macro targets saved",
+      "failed": "Unable to save macro targets",
+      "retry": "Your changes were not confirmed. Please try again.",
+      "localOnly": "Saved on this device only",
+      "localOnlyDesc": "The client's account must be linked before targets can be synchronized."
+    },
     "trainerDashboard": {
       "carbs": "Carbs",
       "fat": "Fat",
@@ -6585,14 +6608,14 @@
       },
       "studio-client-save-targets": {
         "title": "Save Nutrition Targets",
-        "description": "Save authorized target changes. The Biometrics button sends targets to the client's nutrition tracking tools."
+        "description": "Save authorized macro targets to the client's account."
       },
       "studio-client-meal-mode": {
-        "title": "Meal Mode",
-        "description": "Review the client's assigned meal mode. Clinical builder activation and physician-managed settings require appropriate clinical authorization."
+        "title": "Client's Meal Builder",
+        "description": "Review the client's assigned meal builder. Trainers cannot change the assignment."
       },
       "studio-client-training": {
-        "title": "Training View",
+        "title": "Open Client's Builder",
         "description": "Open the client's assigned meal builder to support meal planning within their active restrictions."
       },
       "studio-client-protocols": {

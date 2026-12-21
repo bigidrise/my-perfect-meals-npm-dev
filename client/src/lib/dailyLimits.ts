@@ -69,6 +69,54 @@ export async function setMacroTargets(targets: MacroTargets, userId?: string): P
   console.log('✅ Macro targets saved to database and localStorage');
 }
 
+/** Saves Studio macro targets using one authoritative request. */
+export async function saveStudioMacroTargets(
+  userId: string,
+  macros: {
+    protein: number;
+    starchyCarbs?: number;
+    fibrousCarbs?: number;
+    fat: number;
+  },
+): Promise<void> {
+  const { protein, starchyCarbs, fibrousCarbs, fat } = macros;
+
+  if (!userId || userId.startsWith("guest-") ||
+      typeof starchyCarbs !== "number" ||
+      typeof fibrousCarbs !== "number" ||
+      ![protein, starchyCarbs, fibrousCarbs, fat]
+        .every(value => Number.isFinite(value) && value >= 0)) {
+    throw new Error("Invalid Studio macro targets");
+  }
+
+  const carbs = starchyCarbs + fibrousCarbs;
+  const targets: MacroTargets = {
+    calories: protein * 4 + carbs * 4 + fat * 9,
+    protein_g: protein,
+    carbs_g: carbs,
+    fat_g: fat,
+    starchyCarbs_g: starchyCarbs,
+    fibrousCarbs_g: fibrousCarbs,
+  };
+
+  await apiRequest(`/api/users/${encodeURIComponent(userId)}/macro-targets`, {
+    method: "POST",
+    body: JSON.stringify(targets),
+  });
+
+  try {
+    localStorage.setItem(TARGETS_KEY(userId), JSON.stringify(targets));
+  } catch (error) {
+    console.warn("Confirmed Studio target cache could not be updated:", error);
+  }
+}
+
+export function notifyStudioMacroTargetsChanged(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("mpm:targetsUpdated"));
+  window.dispatchEvent(new CustomEvent("macros:updated"));
+}
+
 export function getMacroTargets(userId?: string): MacroTargets | null {
   try {
     const key = TARGETS_KEY(userId);

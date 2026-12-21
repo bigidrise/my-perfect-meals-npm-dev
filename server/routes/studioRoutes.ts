@@ -437,17 +437,16 @@ router.patch("/:studioId/clients/:clientUserId/assign", async (req, res) => {
       if (handleOrgIsolationError(err, res)) return; throw err;
     }
 
-    const CLINICAL_BUILDERS = ["diabetic", "glp1", "anti_inflammatory", "weekly"];
     if (userId === clientUserId || !await canReadClinicalProtocolIndicators(userId, clientUserId)) {
       return res.status(403).json({ error: "An exact active client relationship is required." });
     }
-    if (CLINICAL_BUILDERS.includes(assignedBuilder) && studio.type !== "clinic") {
+    if (studio.type !== "clinic") {
       return res.status(403).json({
         error: "ClinicalBuilderRestricted",
         message: "This builder requires a verified physician workspace. Contact the assigned physician to assign clinical or protocol-based builders.",
       });
     }
-    if (CLINICAL_BUILDERS.includes(assignedBuilder) && !await verifyClinicalAccess(userId, clientUserId)) {
+    if (!await verifyClinicalAccess(userId, clientUserId)) {
       return res.status(403).json({ error: "Verified clinical authority and current consent are required." });
     }
 

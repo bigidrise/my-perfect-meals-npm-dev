@@ -2043,6 +2043,29 @@
     "newOpportunities": "Se añaden nuevas oportunidades regularmente"
   },
   "pro": {
+    "studioAssignedBuilder": {
+      "title": "Planificador de comidas del cliente",
+      "current": "Planificador asignado actualmente",
+      "open": "Abrir planificador del cliente",
+      "unassigned": "Sin planificador asignado",
+      "noBuilder": "Este cliente no tiene un planificador de comidas asignado.",
+      "notConnected": "El cliente debe conectar su cuenta antes de que puedas abrir su planificador.",
+      "weekly": "Planificador semanal de comidas",
+      "general": "Nutrición general",
+      "performance": "Planificador de nutrición deportiva",
+      "competition": "Rendimiento y competición",
+      "antiInflammatory": "Antiinflamatorio",
+      "diabetic": "Diabetes",
+      "glp1": "Medicación metabólica"
+    },
+    "studioMacroSave": {
+      "save": "Guardar objetivos de macros",
+      "saved": "Objetivos de macros guardados",
+      "failed": "No se pudieron guardar los objetivos de macros",
+      "retry": "No se confirmaron tus cambios. Inténtalo de nuevo.",
+      "localOnly": "Guardado solo en este dispositivo",
+      "localOnlyDesc": "La cuenta del cliente debe estar vinculada para sincronizar los objetivos."
+    },
     "trainerDashboard": {
       "carbs": "Carbohidratos",
       "fat": "Grasas",
@@ -6861,14 +6884,14 @@
       },
       "studio-client-save-targets": {
         "title": "Guardar objetivos nutricionales",
-        "description": "Guarda los cambios autorizados. El botón de biometría envía los objetivos a las herramientas de seguimiento nutricional del cliente."
+        "description": "Guarda los objetivos de macros autorizados en la cuenta del cliente."
       },
       "studio-client-meal-mode": {
-        "title": "Modo de comidas",
-        "description": "Consulta el modo de comidas asignado. La activación de planificadores clínicos y los cambios gestionados por el médico requieren autorización clínica."
+        "title": "Planificador de comidas del cliente",
+        "description": "Consulta el planificador asignado al cliente. Los entrenadores no pueden cambiar la asignación."
       },
       "studio-client-training": {
-        "title": "Vista de entrenamiento",
+        "title": "Abrir planificador del cliente",
         "description": "Abre el planificador asignado al cliente para ayudarle a organizar sus comidas respetando las restricciones activas."
       },
       "studio-client-protocols": {
