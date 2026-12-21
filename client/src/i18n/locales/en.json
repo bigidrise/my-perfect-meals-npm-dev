@@ -5591,7 +5591,9 @@
     "inviteSomeoneCta": "Invite Someone",
     "myPromoCodeLabel": "My Promo Code",
     "myQrCodeLabel": "My QR Code",
-    "noBusinessOfferLinks": "No active Business Offer Links assigned yet."
+    "noBusinessOfferLinks": "No active Business Offer Links assigned yet.",
+    "orgContactNameLabel": "Organization contact name (required)",
+    "orgContactEmailLabel": "Organization business email (required)"
   },
   "affiliateOverview": {
     "foundingFullTerm": "48-month estimate",

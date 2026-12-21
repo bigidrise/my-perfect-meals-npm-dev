@@ -969,19 +969,39 @@ function AffiliateDashboardActive() {
                           <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
                             Create New Rewardful Account
                           </p>
-                          <input
-                            value={organizationContactName}
-                            onChange={(event) => setOrganizationContactName(event.target.value)}
-                            placeholder="Organization contact name"
-                            className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-sm text-white placeholder:text-gray-300"
-                          />
-                          <input
-                            value={organizationContactEmail}
-                            onChange={(event) => setOrganizationContactEmail(event.target.value)}
-                            placeholder="Organization business email"
-                            type="email"
-                            className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2.5 text-sm text-white placeholder:text-gray-300"
-                          />
+                          <div className="space-y-3">
+                            <div>
+                              <input
+                                id="org-rewardful-contact-name"
+                                value={organizationContactName}
+                                onChange={(event) => setOrganizationContactName(event.target.value)}
+                                autoComplete="name"
+                                className="w-full rounded-xl border-2 border-orange-400/55 bg-black/65 px-3.5 py-2.5 text-sm text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                              />
+                              <label
+                                htmlFor="org-rewardful-contact-name"
+                                className="mt-1.5 block text-xs font-medium text-gray-200"
+                              >
+                                {t("partnerOnboarding.orgContactNameLabel")}
+                              </label>
+                            </div>
+                            <div>
+                              <input
+                                id="org-rewardful-contact-email"
+                                value={organizationContactEmail}
+                                onChange={(event) => setOrganizationContactEmail(event.target.value)}
+                                type="email"
+                                autoComplete="email"
+                                className="w-full rounded-xl border-2 border-orange-400/55 bg-black/65 px-3.5 py-2.5 text-sm text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                              />
+                              <label
+                                htmlFor="org-rewardful-contact-email"
+                                className="mt-1.5 block text-xs font-medium text-gray-200"
+                              >
+                                {t("partnerOnboarding.orgContactEmailLabel")}
+                              </label>
+                            </div>
+                          </div>
                           <div className="rounded-xl border border-white/15 bg-black/35 p-3.5 space-y-2.5">
                             <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
                               {t("partnerOnboarding.termsHeading")}

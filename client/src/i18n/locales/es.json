@@ -5867,7 +5867,9 @@
     "inviteSomeoneCta": "Invitar a alguien",
     "myPromoCodeLabel": "Mi código promocional",
     "myQrCodeLabel": "Mi código QR",
-    "noBusinessOfferLinks": "Aún no hay enlaces de oferta comercial activos asignados."
+    "noBusinessOfferLinks": "Aún no hay enlaces de oferta comercial activos asignados.",
+    "orgContactNameLabel": "Nombre de contacto de la organización (obligatorio)",
+    "orgContactEmailLabel": "Correo electrónico comercial de la organización (obligatorio)"
   },
   "affiliateOverview": {
     "foundingFullTerm": "Estimación de 48 meses",
