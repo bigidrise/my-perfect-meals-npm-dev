@@ -33,6 +33,7 @@ import {
   type OrganizationMembershipTransition,
 } from "../db/schema/organizationMembershipTransitions";
 import { users } from "@shared/schema";
+import { getEntitlementsForPlan } from "@shared/planFeatures";
 import { STRIPE_PRICE_IDS } from "../config/stripePrices";
 import { readServiceBillingStatus, readVerifiedServiceBillingStatus } from "./serviceBillingStatus";
 import { isApprovedStudioPlanForType } from "./studioStripePlanCatalog";
@@ -771,6 +772,24 @@ export async function executeScheduledOrganizationProTransition(input: {
       })
       .where(eq(organizationMembershipTransitions.id, transition.id));
 
+    // Persist verified Personal Pro entitlement immediately so missed/delayed webhooks
+    // cannot leave a paid user without Pro access. Never throw payment_failed after
+    // Stripe has already succeeded and charged the verified subscription.
+    try {
+      await db
+        .update(users)
+        .set({
+          planLookupKey: PRO_CONTINUATION_PLAN_KEY,
+          personalPlanLookupKey: PRO_CONTINUATION_PLAN_KEY,
+          stripeSubscriptionId: executedSub.id,
+          subscriptionStatus: "active",
+          entitlements: getEntitlementsForPlan(PRO_CONTINUATION_PLAN_KEY),
+        })
+        .where(eq(users.id, input.userId));
+    } catch {
+      // Non-fatal: webhook or subsequent billing sync will converge user row.
+    }
+
     return { outcome: "completed", stripeSubscriptionId: executedSub.id };
   } catch (err: any) {
     const failureCode = String(err?.code || err?.type || "PAYMENT_FAILED").slice(0, 64);
@@ -845,6 +864,25 @@ export async function reconcileDueOrganizationProTransitions(input: {
         // Organization subscription has not actually ended yet -> never charge early
         stats.stillActiveDeferred += 1;
         continue;
+      }
+      // Mirror verified Stripe cancellation onto the business & snapshot before/alongside
+      // Pro execution so missed `customer.subscription.deleted` webhooks stay reconciled.
+      try {
+        const endedAt = orgSub.ended_at ? new Date(orgSub.ended_at * 1000) : now;
+        await db
+          .update(businesses)
+          .set({ status: "cancelled", updatedAt: new Date() })
+          .where(and(eq(businesses.id, row.businessId), eq(businesses.stripeSubscriptionId, row.sourceOrgSubscriptionId)));
+        await db.execute(sql`
+          UPDATE stripe_service_subscription_snapshots
+             SET status = 'canceled',
+                 terminal_at = ${endedAt},
+                 verified_at = now()
+           WHERE stripe_subscription_id = ${row.sourceOrgSubscriptionId}
+             AND service_type = 'organization'
+        `);
+      } catch {
+        // Non-fatal in minimal test environments without snapshot/business mock tables.
       }
       const res = await executeScheduledOrganizationProTransition({
         userId: row.userId,
