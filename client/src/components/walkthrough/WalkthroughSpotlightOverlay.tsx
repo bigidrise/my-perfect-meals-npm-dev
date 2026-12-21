@@ -41,8 +41,27 @@ export function WalkthroughSpotlightOverlay({
   const titleId = useId();
   const descriptionId = useId();
   const cardRef = useRef<HTMLElement>(null);
+  const safeAreaProbeRef = useRef<HTMLDivElement>(null);
   const [geometry, setGeometry] = useState<Geometry | null>(null);
   const [cardHeight, setCardHeight] = useState(230);
+  const [safeInsets, setSafeInsets] = useState({ top: 0, bottom: 0 });
+
+  useLayoutEffect(() => {
+    const readSafeInsets = () => {
+      const probe = safeAreaProbeRef.current;
+      if (!probe) return;
+      const styles = window.getComputedStyle(probe);
+      const top = Number.parseFloat(styles.paddingTop) || 0;
+      const bottom = Number.parseFloat(styles.paddingBottom) || 0;
+      setSafeInsets(prev =>
+        prev.top === top && prev.bottom === bottom ? prev : { top, bottom }
+      );
+    };
+
+    readSafeInsets();
+    window.addEventListener("resize", readSafeInsets);
+    return () => window.removeEventListener("resize", readSafeInsets);
+  }, [!!geometry]);
 
   useLayoutEffect(() => {
     if (!target.isConnected) return;
@@ -130,18 +149,19 @@ export function WalkthroughSpotlightOverlay({
   } = geometry;
 
   const compact = viewportWidth < 768;
-  const bottomClearance = compact ? 76 : 16;
+  const topClearance = Math.max(12, safeInsets.top + 12);
+  const bottomClearance = safeInsets.bottom + (compact ? 76 : 16);
   const cardWidth = Math.min(360, viewportWidth - 24);
   const centerX = left + width / 2;
   const targetBottom = top + height;
   const roomBelow = viewportHeight - bottomClearance - targetBottom;
-  const roomAbove = top - 16;
+  const roomAbove = top - topClearance - 4;
   const placeBelow = roomBelow >= cardHeight + 16 || roomBelow >= roomAbove;
 
   const cardLeft = clamp(centerX - cardWidth / 2, 12, viewportWidth - cardWidth - 12);
   const cardTop = clamp(
     placeBelow ? targetBottom + 15 : top - cardHeight - 15,
-    12,
+    topClearance,
     viewportHeight - cardHeight - bottomClearance,
   );
 
@@ -155,6 +175,21 @@ export function WalkthroughSpotlightOverlay({
       data-walkthrough-overlay=""
       style={{ position: "fixed", inset: 0, zIndex: 90, touchAction: "none" }}
     >
+      <div
+        ref={safeAreaProbeRef}
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: 0,
+          height: 0,
+          visibility: "hidden",
+          pointerEvents: "none",
+          paddingTop: "env(safe-area-inset-top, 0px)",
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
+      />
       <div
         aria-hidden="true"
         style={{
@@ -179,7 +214,7 @@ export function WalkthroughSpotlightOverlay({
           top: cardTop,
           left: cardLeft,
           width: cardWidth,
-          maxHeight: Math.max(160, viewportHeight - bottomClearance - 24),
+          maxHeight: Math.max(160, viewportHeight - topClearance - bottomClearance),
           touchAction: "pan-y",
         }}
         className="rounded-2xl border border-orange-500/50 bg-zinc-950/95 p-4 text-white shadow-2xl backdrop-blur-xl outline-none overflow-y-auto"

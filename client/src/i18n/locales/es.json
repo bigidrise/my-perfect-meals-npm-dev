@@ -2107,6 +2107,23 @@
       "assignClinicalBuilder": "Asignar creador clínico"
     },
     "clients": {
+      "physicianPortalTitle": "Portal de la clínica médica",
+      "trainerPortalTitle": "Portal de Studio del entrenador",
+      "noArchivedPatients": "No hay pacientes archivados.",
+      "noArchivedClients": "No hay clientes archivados.",
+      "noActivePatients": "Aún no hay pacientes activos. Invita a un paciente desde el equipo de atención.",
+      "noActiveClients": "Aún no hay clientes activos. Invita a un cliente desde el equipo de atención.",
+      "archive": "Archivar",
+      "open": "Abrir",
+      "linked": "Vinculado",
+      "unreadMessage": "{{count}} mensaje de cliente sin leer",
+      "unreadMessages": "{{count}} mensajes de clientes sin leer",
+      "voiceMessage": "Mensaje de voz",
+      "permanentDeleteConfirm": "¿Eliminar permanentemente a {{name}}? Se eliminarán todos los datos y no se podrá deshacer.",
+      "permanentDeleteLabel": "Eliminar permanentemente a {{name}}",
+      "desktopRequiredDescription": "Las carpetas de clientes están diseñadas para ordenadores o tabletas. Utiliza una pantalla más amplia, la vista de escritorio o gira el dispositivo a modo horizontal para abrir esta carpeta.",
+      "archiveTitle": "¿Archivar a {{name}}?",
+      "archiveBody": "Revisa esta acción antes de confirmar. Los clientes archivados se ocultan de tu lista activa.",
       "archiveConfirm": "¿Archivar este cliente?",
       "archiveSubtitle": "Los clientes archivados se ocultarán de su lista de clientes activos.",
       "back": "Atrás",
@@ -2286,6 +2303,7 @@
         "portalButton": "Abrir estudio"
       },
       "invite": {
+      "chooseRole": "Elegir rol",
         "title": "Invitar a un cliente",
         "roleLabel": "Rol profesional",
         "emailLabel": "Correo electrónico del cliente",
@@ -6807,6 +6825,124 @@
     }
   },
   "walkthrough": {
+    "studioTrainerDashboard": {
+      "studio-client-overview": {
+        "title": "Resumen del cliente",
+        "description": "Consulta los objetivos del cliente y su orientación nutricional."
+      },
+      "studio-client-health": {
+        "title": "Contexto de salud",
+        "description": "Consulta los protocolos clínicos activos y la información de salud disponible. Los entrenadores solo pueden consultar esta sección."
+      },
+      "studio-client-life-plan": {
+        "title": "Plan de vida nutricional",
+        "description": "Consulta los objetivos nutricionales personalizados y cómo se planifican las comidas."
+      },
+      "studio-client-activity": {
+        "title": "Actividad nutricional",
+        "description": "Revisa la actividad nutricional registrada, la constancia y el cumplimiento del plan para orientar el seguimiento."
+      },
+      "studio-client-hydration": {
+        "title": "Orientación sobre hidratación",
+        "description": "Revisa la hidratación y las opciones de orientación disponibles dentro de tus permisos."
+      },
+      "studio-client-composition": {
+        "title": "Composición corporal",
+        "description": "Consulta las mediciones y los objetivos de composición corporal cuando estén disponibles."
+      },
+      "studio-client-weight": {
+        "title": "Tendencias de peso",
+        "description": "Consulta la evolución del peso registrado para comprender el progreso."
+      },
+      "studio-client-macros": {
+        "title": "Objetivos de macronutrientes",
+        "description": "Revisa y ajusta los objetivos nutricionales permitidos, respetando las restricciones clínicas y los planes establecidos por el médico."
+      },
+      "studio-client-save-targets": {
+        "title": "Guardar objetivos nutricionales",
+        "description": "Guarda los cambios autorizados. El botón de biometría envía los objetivos a las herramientas de seguimiento nutricional del cliente."
+      },
+      "studio-client-meal-mode": {
+        "title": "Modo de comidas",
+        "description": "Consulta el modo de comidas asignado. La activación de planificadores clínicos y los cambios gestionados por el médico requieren autorización clínica."
+      },
+      "studio-client-training": {
+        "title": "Vista de entrenamiento",
+        "description": "Abre el planificador asignado al cliente para ayudarle a organizar sus comidas respetando las restricciones activas."
+      },
+      "studio-client-protocols": {
+        "title": "Protocolos del sistema",
+        "description": "Consulta las reglas clínicas que orientan la planificación de comidas. Los entrenadores no pueden modificar estos protocolos desde esta sección."
+      },
+      "studio-client-checkin": {
+        "title": "Programar seguimiento",
+        "description": "Elige una fecha de seguimiento y añade notas para apoyar el progreso del cliente."
+      }
+    },
+    "studioProPortal": {
+      "studio-portal-checkins": {
+        "title": "Próximos seguimientos",
+        "description": "Consulta los seguimientos programados y prepárate para las próximas revisiones."
+      },
+      "studio-portal-inbox": {
+        "title": "Mensajes de clientes",
+        "description": "Consulta los mensajes sin leer de tus clientes vinculados cuando estén disponibles."
+      },
+      "studio-portal-client-list": {
+        "title": "Tu lista de clientes",
+        "description": "Tus clientes vinculados correctamente aparecen aquí. Si la lista está vacía, vuelve al equipo de atención para invitar a un cliente."
+      },
+      "studio-portal-status": {
+        "title": "Estado del cliente",
+        "description": "Estas etiquetas identifican la vinculación, el rol profesional y el programa de nutrición asignado cuando estén disponibles."
+      },
+      "studio-portal-open": {
+        "title": "Abrir la carpeta de un cliente",
+        "description": "Abre la carpeta para consultar el panel autorizado, los planes y el progreso. Si el móvil te lo solicita, utiliza una pantalla más amplia."
+      },
+      "studio-portal-archive": {
+        "title": "Archivar un cliente",
+        "description": "Utiliza Archivar para retirar un cliente de la lista activa después de revisar la confirmación. La guía no archiva a nadie."
+      },
+      "studio-portal-archived": {
+        "title": "Mostrar archivados",
+        "description": "Consulta los clientes archivados cuando necesites revisar o restaurar un registro."
+      }
+    },
+    "studioCareTeam": {
+      "studio-workspace-navigation": {
+        "title": "Tus espacios de trabajo",
+        "description": "El espacio personal es para tu propia nutrición. El espacio de Studio es para apoyar y gestionar a tus clientes."
+      },
+      "studio-workspace-switch": {
+        "title": "Entra en tu Studio",
+        "description": "Cambia al espacio de Studio para acceder a tus herramientas profesionales."
+      },
+      "studio-care-navigation": {
+        "title": "Equipo de atención",
+        "description": "Gestiona tu disponibilidad profesional, explora las funciones de la plataforma e invita a tus clientes desde aquí."
+      },
+      "studio-pro-portal-navigation": {
+        "title": "Portal profesional",
+        "description": "Abre el portal profesional desde la barra lateral para consultar o gestionar a tus clientes vinculados."
+      },
+      "studio-care-explore": {
+        "title": "Explorar funciones",
+        "description": "Conoce las herramientas de My Perfect Meals para orientar a tus clientes en la plataforma."
+      },
+      "studio-care-availability": {
+        "title": "Estado de disponibilidad",
+        "description": "Indica si estás disponible, ausente o desconectado. También puedes especificar las fechas de tu ausencia."
+      },
+      "studio-care-open": {
+        "title": "Abrir Studio",
+        "description": "Consulta a tus clientes vinculados en el portal profesional. Este botón y el enlace de la barra lateral llevan a la gestión de clientes."
+      },
+      "studio-care-invite": {
+        "title": "Invitar a un cliente",
+        "description": "Selecciona tu rol profesional, introduce el correo del cliente y envía una invitación. El cliente sigue las instrucciones de registro e introduce su código. Los clientes vinculados correctamente aparecen en tu portal profesional."
+      }
+    },
     "partnerRevenue": {
       "revenue-scope": {
         "title": "Elige tu cuenta de ingresos",

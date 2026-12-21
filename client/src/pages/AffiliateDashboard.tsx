@@ -610,27 +610,18 @@ function AffiliateDashboardActive() {
   if (!account) {
     return (
       <div className={`min-h-screen bg-gradient-to-br ${BC_GRADIENT} flex flex-col text-white`}>
-        <MobileHeaderGuard>
-          <div
-            className={`fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
-            style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-          >
-            <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-              <button
-                onClick={handleBack}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-xs font-medium active:scale-[0.95] transition-transform"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <BackNavigationLabel />
-              </button>
-              <h1 className="text-base font-bold">{t("partnerOnboarding.centerTitle")}</h1>
-            </div>
-          </div>
-        </MobileHeaderGuard>
         <div
           className="px-4 max-w-2xl mx-auto w-full"
-          style={{ paddingTop: isDesktop ? "1.5rem" : "calc(env(safe-area-inset-top, 0px) + 5.5rem)" }}
+          style={{ paddingTop: "1rem" }}
         >
+          <button
+            type="button"
+            onClick={handleBack}
+            className="mb-3 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <BackNavigationLabel />
+          </button>
           <Card>
             <CardLabel>{t("partnerOnboarding.eyebrow")}</CardLabel>
             {(() => {
@@ -699,50 +690,23 @@ function AffiliateDashboardActive() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
       >
-        {/* Header (mobile only — desktop uses DesktopHeader) */}
-        <MobileHeaderGuard>
-          <div
-            className={`fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
-            style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-          >
-            <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-              <button
-                onClick={handleBack}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <BackNavigationLabel label={backLabel} />
-              </button>
-              <div className="flex-1 min-w-0">
-                <h1 className="text-base font-bold text-white">{t("partnerOnboarding.centerTitle")}</h1>
-                <p className="text-xs text-gray-300 truncate">
-                  {account.organizationName ??
-                    partnerRecord?.partnerName ??
-                    (effectiveScope === "personal"
-                      ? t("partnerOnboarding.affiliateDashboardFallback")
-                      : t("partnerOnboarding.businessPartnerFallback"))}
-                </p>
-              </div>
-            </div>
-          </div>
-        </MobileHeaderGuard>
-
         <div
           className="px-4 max-w-2xl mx-auto space-y-4"
-          style={{ paddingTop: isDesktop ? "1.5rem" : "calc(env(safe-area-inset-top, 0px) + 5.5rem)" }}
+          style={{ paddingTop: "1rem" }}
         >
-
-          {isDesktop && (
+          <div className="flex items-center justify-between gap-3">
             <button
+              type="button"
               onClick={handleBack}
-              className="flex items-center gap-1.5 text-orange-400 text-sm font-medium mb-4"
+              className={
+                isDesktop
+                  ? "flex items-center gap-1.5 text-orange-400 text-sm font-medium"
+                  : "flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform"
+              }
             >
               <ArrowLeft className="h-4 w-4" />
               <BackNavigationLabel label={backLabel} />
             </button>
-          )}
-
-          <div className="flex justify-end">
             <WalkthroughPageButton />
           </div>
 

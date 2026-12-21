@@ -172,7 +172,65 @@ const organizationDashboardWalkthrough = makeWalkthrough("organization-dashboard
     "org-member-studio",
 ], 2);
 
+function studioWalkthrough(
+  id: string,
+  section: string,
+  targets: readonly string[],
+): PageWalkthrough {
+  const tour = makeWalkthrough(id, section, targets);
+  return {
+    ...tour,
+    steps: tour.steps.filter(step => step.id !== "how-it-works"),
+  };
+}
+
+const studioPortalTargets = [
+  "studio-portal-checkins",
+  "studio-portal-inbox",
+  "studio-portal-client-list",
+  "studio-portal-status",
+  "studio-portal-open",
+  "studio-portal-archive",
+  "studio-portal-archived",
+] as const;
+
+const studioTrainerDashboardWalkthrough = studioWalkthrough(
+  "studio-trainer-client-dashboard", "studioTrainerDashboard", [
+    "studio-client-overview",
+    "studio-client-health",
+    "studio-client-life-plan",
+    "studio-client-activity",
+    "studio-client-hydration",
+    "studio-client-composition",
+    "studio-client-weight",
+    "studio-client-macros",
+    "studio-client-save-targets",
+    "studio-client-meal-mode",
+    "studio-client-training",
+    "studio-client-protocols",
+    "studio-client-checkin",
+  ],
+);
+
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
+  "/pro/clients": studioWalkthrough(
+    "studio-trainer-pro-portal", "studioProPortal", studioPortalTargets,
+  ),
+  "/pro/physician-clients": studioWalkthrough(
+    "studio-physician-pro-portal", "studioProPortal", studioPortalTargets,
+  ),
+  "/care-team/trainer": studioWalkthrough(
+    "studio-trainer-care-team", "studioCareTeam", [
+      "studio-workspace-navigation",
+      "studio-workspace-switch",
+      "studio-care-navigation",
+      "studio-pro-portal-navigation",
+      "studio-care-explore",
+      "studio-care-availability",
+      "studio-care-open",
+      "studio-care-invite",
+    ],
+  ),
   "/hydration": makeWalkthrough("hydration", "hydration", [
     "hydration-tracker",
     "hydration-door-everyday",
@@ -310,6 +368,9 @@ export function getPageWalkthrough(
   path: string,
   partnerRevenueVariant?: string | null,
 ): PageWalkthrough | null {
+  if (/^\/pro\/clients\/[^/]+\/trainer$/.test(path)) {
+    return studioTrainerDashboardWalkthrough;
+  }
   if (path === "/business-center/affiliate/dashboard") {
     return partnerRevenueWalkthroughs.get(partnerRevenueVariant ?? "") ?? null;
   }
