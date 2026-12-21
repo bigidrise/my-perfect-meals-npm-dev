@@ -49,9 +49,10 @@ describe("organization-scoped Partner and Revenue Center", () => {
 
   test("new organizations receive an isolated zero-state shell", () => {
     expect(workspaceService).toContain("ensureOrganizationPartnerRevenueShell(tx");
-    expect(dashboard).toContain("This organization does not have a referral account yet.");
-    expect(dashboard).toContain("◌ Not Activated");
-    expect(dashboard).toContain('"Not completed"');
+    expect(dashboard).toContain('data-testid="partner-onboarding-checklist"');
+    expect(dashboard).toContain('data-testid="rewardful-setup-card"');
+    expect(dashboard).not.toContain("Partner Timeline");
+    expect(dashboard).not.toContain("Partner Playbook");
     expect(dashboard).not.toContain("Certified — link generating");
   });
 

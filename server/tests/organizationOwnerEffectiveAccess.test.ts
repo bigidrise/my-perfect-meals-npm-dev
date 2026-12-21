@@ -8,9 +8,7 @@ jest.mock("../db", () => ({
     select: () => ({
       from: () => ({
         innerJoin: () => ({
-          where: () => ({
-            limit: mockLimit,
-          }),
+          where: mockLimit,
         }),
       }),
     }),

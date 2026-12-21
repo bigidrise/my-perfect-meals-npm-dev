@@ -74,6 +74,8 @@ import {
 } from "../services/businessPilotActivationPolicy";
 import { organizationQuoteFromPrice, recordOrganizationCheckoutConsent } from "../services/organizationCheckoutConsent";
 import { organizationPaidContinuationEnabled, assertOrganizationPaidContinuationPurchaseAllowed, assertOrganizationContinuationPrice } from "../services/organizationPaidContinuationPolicy";
+import { resolveStripeRedirectOrigin } from "../services/stripeRedirectOrigin";
+import { recordDurableEnrollmentContinuationChoice } from "../services/organizationProTransitionExecutionService";
 
 function pilotBillingError(error: unknown, res: any) {
   if (!(error instanceof BusinessPilotActivationError)) return false;
@@ -389,13 +391,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
       `📋 Checkout request | plan=${lookupKey} | priceId=${priceId} | keyMode=${keyMode} | user=${userId}`,
     );
 
-    const appUrl =
-      process.env.PUBLIC_APP_URL ||
-      process.env.APP_URL ||
-      (process.env.RAILWAY_STATIC_URL
-        ? `https://${process.env.RAILWAY_STATIC_URL}`
-        : null) ||
-      "http://localhost:5000";
+    const appUrl = resolveStripeRedirectOrigin(process.env);
 
     const browserRewardfulReferralId =
       typeof body.rewardfulReferralId === "string" &&
@@ -933,7 +929,39 @@ router.post("/reconcile-checkout", requireAuth, async (req: any, res) => {
       userId: req.authUser.id,
       sessionId,
     });
-    return res.json(result);
+    let continuingMembership: {
+      planLookupKey: "mpm_premium" | "mpm_basic";
+      status: string;
+      businessId: string;
+    } | null = null;
+    if (result.status === "active" && result.planLookupKey === "clinical_business_monthly") {
+      try {
+        const retrieved = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
+        const plan = retrieved.metadata?.continuingMembershipPlan;
+        const bizId = retrieved.metadata?.businessId;
+        const subObj = typeof retrieved.subscription === "object" && retrieved.subscription ? retrieved.subscription : null;
+        const subId = typeof retrieved.subscription === "string" ? retrieved.subscription : subObj?.id ?? null;
+        const orgCustId = typeof retrieved.customer === "string" ? retrieved.customer : retrieved.customer?.id ?? null;
+        const periodEndSec = (subObj as any)?.current_period_end ?? (subObj as any)?.items?.data?.[0]?.current_period_end ?? null;
+        if ((plan === "mpm_premium" || plan === "mpm_basic") && bizId && subId && periodEndSec) {
+          const recorded = await recordDurableEnrollmentContinuationChoice({
+            userId: req.authUser.id,
+            businessId: bizId,
+            sourceOrgSubscriptionId: subId,
+            orgStripeCustomerId: orgCustId,
+            targetPlanKey: plan,
+            effectiveAt: new Date(periodEndSec * 1000),
+            stripe,
+          });
+          if (recorded) {
+            continuingMembership = { planLookupKey: plan, status: recorded.status, businessId: bizId };
+          }
+        }
+      } catch (contErr) {
+        console.warn("[stripe/reconcile-checkout] Non-fatal continuing membership recording warning:", contErr);
+      }
+    }
+    return res.json({ ...result, ...(continuingMembership ? { continuingMembership } : {}) });
   } catch (error: any) {
     const message = error?.message ?? "Subscription reconciliation failed";
     const forbidden = message.includes("does not belong")
@@ -1028,16 +1056,7 @@ router.post("/checkout/business", requireAuth, async (req, res) => {
     });
   }
 
-  const appUrl =
-    process.env.PUBLIC_APP_URL ||
-    process.env.APP_URL ||
-    (process.env.REPLIT_DEV_DOMAIN
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-      : null) ||
-    (process.env.RAILWAY_STATIC_URL
-      ? `https://${process.env.RAILWAY_STATIC_URL}`
-      : null) ||
-    "http://localhost:5000";
+  const appUrl = resolveStripeRedirectOrigin(process.env);
 
   try {
     assertStripeBillingOwnership(stripeKey);
@@ -1301,9 +1320,27 @@ router.post("/checkout/business", requireAuth, async (req, res) => {
     if (billingQuote) await recordOrganizationCheckoutConsent(
       reservedBusiness.reservationId!, reservedBusiness.id, userId, billingQuote,
     );
+    // Isolated Billing Sandbox ONLY: attach checkout to a pre-provisioned Stripe Test Clock
+    // Organization customer so end-of-billing-cycle expiration can be fast-forwarded in Test Mode.
+    // Unreachable in Production (!deployed) and outside BILLING_SANDBOX_MODE.
+    const sandboxOrgTestClockCustomerId =
+      !deployed &&
+      process.env.BILLING_SANDBOX_MODE === "true" &&
+      getStripeKeyMode(stripeKey) === "TEST" &&
+      process.env.BILLING_SANDBOX_ORG_TEST_CLOCK_BUSINESS_ID === reservedBusiness.id &&
+      process.env.BILLING_SANDBOX_ORG_TEST_CLOCK_CUSTOMER_ID?.startsWith("cus_")
+        ? process.env.BILLING_SANDBOX_ORG_TEST_CLOCK_CUSTOMER_ID
+        : undefined;
+    const requestedContinuingPlan =
+      req.body?.continuingMembership?.planLookupKey === "mpm_premium" ||
+      req.body?.continuingMembership?.planLookupKey === "mpm_basic" ||
+      req.body?.continuingMembership?.planLookupKey === "free"
+        ? (req.body.continuingMembership.planLookupKey as "mpm_premium" | "mpm_basic" | "free")
+        : undefined;
     const session = await billingCheckoutCreator(stripe, pool, {
       kind: "organization", ownerUserId: userId, scopeId: reservedBusiness.id,
     })({
+      ...(sandboxOrgTestClockCustomerId ? { customer: sandboxOrgTestClockCustomerId } : {}),
       mode: "subscription",
       line_items: [
         {
@@ -1315,6 +1352,7 @@ router.post("/checkout/business", requireAuth, async (req, res) => {
       cancel_url: `${appUrl}/business/setup`,
       metadata: {
         ...(billingQuote ? { billingTermsVersion: ORGANIZATION_BILLING_TERMS_VERSION } : {}),
+        ...(requestedContinuingPlan ? { continuingMembershipPlan: requestedContinuingPlan } : {}),
         userId,
         businessId: reservedBusiness.id,
         checkoutReservationId: reservedBusiness.reservationId,

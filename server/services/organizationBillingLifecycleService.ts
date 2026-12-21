@@ -10,6 +10,7 @@ import {
   persistVerifiedServiceSnapshot,
   verifySubscriptionBillingFacts,
 } from "./verifiedServiceBillingWriter";
+import { cancelPendingOrganizationTransitionsForReversal } from "./organizationProTransitionExecutionService";
 
 export type OrganizationRenewalAction = "end" | "keep";
 
@@ -217,6 +218,12 @@ export async function changeOrganizationRenewal(input: {
     const resolved = resolveServiceBillingStatus(identity, saved ?? null);
     requireVerified(resolved.state === (desired ? "ending" : "active") &&
       !!resolved.paidThrough);
+    if (input.action === "keep") {
+      await cancelPendingOrganizationTransitionsForReversal(tx, {
+        userId: input.ownerUserId,
+        businessId: input.businessId,
+      });
+    }
     return { state: resolved.state, paidThrough: resolved.paidThrough };
   });
 }

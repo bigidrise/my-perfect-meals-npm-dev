@@ -1917,7 +1917,9 @@ async function start() {
   // never caught by the React router. Required by Apple App Store and app stores.
   app.use(legalPagesRouter);
 
-  if (NODE_ENV === "development") {
+  if (process.env.BILLING_SANDBOX_STATIC_DIST) {
+    serveStatic(app, process.env.BILLING_SANDBOX_STATIC_DIST);
+  } else if (NODE_ENV === "development") {
     // Vite dev middleware for client with proper server instance
     await setupVite(app, server);
   } else {
@@ -1938,6 +1940,11 @@ if (startupMaintenanceEnabled()) {
 import('./services/reminderScheduler').then(({ startReminderScheduler }) => {
   startReminderScheduler();
 }).catch((err) => console.error('[index] Failed to start reminder scheduler:', err));
+
+// Organization-to-Personal continuing membership missed-webhook reconciler
+import('./services/organizationTransitionScheduler').then(({ startOrganizationTransitionReconciler }) => {
+  startOrganizationTransitionReconciler();
+}).catch((err) => console.error('[index] Failed to start organization transition reconciler:', err));
 
 // MPB Generated Meals — DB persistence for child meal cards + images
 setTimeout(async () => {

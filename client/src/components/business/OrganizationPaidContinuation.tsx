@@ -104,6 +104,10 @@ function OrganizationSubscriptionReview({
 
   const [quote, setQuote] = useState<OrganizationPriceQuote | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const [continuingChoice, setContinuingChoice] = useState<"mpm_premium" | "mpm_basic" | "free">("mpm_premium");
+  const selectContinuingChoice = (choice: "mpm_premium" | "mpm_basic" | "free") => {
+    setContinuingChoice(choice);
+  };
   const [error, setError] = useState<ContinuationError | null>(null);
   const errorMessage = error
     ? error.kind === "translation"
@@ -230,6 +234,9 @@ function OrganizationSubscriptionReview({
             accepted: true,
             priceId: quote.priceId,
             termsVersion: quote.termsVersion,
+          },
+          continuingMembership: {
+            planLookupKey: continuingChoice,
           },
         }),
       });
@@ -373,6 +380,43 @@ function OrganizationSubscriptionReview({
             <p className="text-sm leading-relaxed text-white/85">
               {t("organizationPaidContinuation.noAutomaticConversion")}
             </p>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-white/20 bg-white/5 p-4" data-testid="enrollment-continuing-membership">
+            <h4 className="font-semibold text-white">
+              {t("organizationAccess.enrollmentContinuationTitle")}
+            </h4>
+            <p className="text-xs leading-relaxed text-white/80">
+              {t("organizationAccess.enrollmentContinuationBody")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { key: "mpm_premium", label: t("organizationAccess.planPro"), price: t("organizationAccess.planProPrice"), rec: true },
+                  { key: "mpm_basic", label: t("organizationAccess.planEssential"), price: t("organizationAccess.planEssentialPrice"), rec: false },
+                  { key: "free", label: t("organizationAccess.planFree"), price: t("organizationAccess.planFreePrice"), rec: false },
+                ] as const
+              ).map((opt) => {
+                const selected = continuingChoice === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => selectContinuingChoice(opt.key)}
+                    data-testid={`enrollment-continuation-${opt.key}`}
+                    aria-pressed={selected}
+                    className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors ${
+                      selected
+                        ? "bg-orange-600 text-white border border-orange-400"
+                        : "bg-black/60 text-white/90 border border-white/25 hover:bg-white/15"
+                    }`}
+                  >
+                    {opt.label} · {opt.price}
+                    {opt.rec ? ` (${t("organizationAccess.planRecommended")})` : ""}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <label className="flex items-start gap-3 rounded-xl border border-white/20 p-3 text-sm leading-relaxed text-white/90">

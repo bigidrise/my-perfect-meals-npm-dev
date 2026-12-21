@@ -105,9 +105,11 @@ export function deriveOrganizationPartnerLifecycle(input: {
       ? eligibility.basis
       : eligibility?.code === "AUTHORIZED_ARRANGEMENT_REVIEW_REQUIRED"
         ? "authorized_arrangement_review_required"
-        : commercialState === "pilot_active"
-          ? "onboarding_pilot_active"
-          : "organization_paid_activation_required",
+        : eligibility?.code === "STRIPE_VERIFICATION_UNAVAILABLE"
+          ? "stripe_verification_unavailable"
+          : commercialState === "pilot_active"
+            ? "onboarding_pilot_active"
+            : "organization_paid_activation_required",
     commercialState,
   };
 }

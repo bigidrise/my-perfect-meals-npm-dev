@@ -1489,6 +1489,10 @@ async function initializeApp() {
         // Reminder System v2 — per-minute scheduler
         const { startReminderScheduler } = await import("./services/reminderScheduler");
         startReminderScheduler();
+
+        // Organization-to-Personal continuing membership missed-webhook reconciler
+        const { startOrganizationTransitionReconciler } = await import("./services/organizationTransitionScheduler");
+        startOrganizationTransitionReconciler();
       } catch (bgErr) {
         console.warn("⚠️ [BG] Background service warning:", bgErr);
       }

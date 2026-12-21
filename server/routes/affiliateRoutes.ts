@@ -186,6 +186,23 @@ async function personalAffiliateResponse(
   } catch {
     progression = null;
   }
+  let personalEligibility: {
+    enrollmentEligible: boolean;
+    code: string;
+    reason: string;
+  } | null = null;
+  try {
+    const elig = await checkPersonalAffiliateCommercialEligibility(userId, {
+      includeAcademy: false,
+    });
+    personalEligibility = {
+      enrollmentEligible: elig.enrollmentEligible,
+      code: elig.code,
+      reason: elig.reason,
+    };
+  } catch {
+    personalEligibility = null;
+  }
   if (!account) {
     return progression ? {
       scope: "personal" as const,
@@ -203,6 +220,7 @@ async function personalAffiliateResponse(
       hasLinkedRewardful: false,
       canManage: true,
       academyProgression: progression,
+      personalEligibility,
       organizationRewardfulTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
     } : null;
   }
@@ -231,6 +249,7 @@ async function personalAffiliateResponse(
     commercialAuthorizationCode: commercialAuth.code,
     canManage: true,
     academyProgression: progression,
+    personalEligibility,
     organizationRewardfulTerms: STANDARD_AFFILIATE_CAMPAIGN_TERMS,
   };
 }
@@ -246,14 +265,35 @@ function requireOrganizationPartnerManager(workspace: { organizationRole: string
 
 async function organizationAffiliateResponse(
   userId: string,
-  account: typeof userAffiliateAccounts.$inferSelect,
+  account: typeof userAffiliateAccounts.$inferSelect | null,
   workspace: {
     organizationId: string;
+    organizationName?: string | null;
     organizationRole: string;
     organizationRelationshipType: string;
   },
 ) {
-  const lifecycle = await resolveOrganizationPartnerLifecycle(workspace.organizationId, account);
+  let progression: Awaited<ReturnType<typeof getAcademyProgression>> | null = null;
+  try {
+    progression = await getAcademyProgression(userId);
+  } catch {
+    progression = null;
+  }
+  const readOnlyAccount = account ?? ({
+    organizationId: workspace.organizationId,
+    affiliateTrack: "business_affiliate",
+    requiredPhases: "phase_1_and_2",
+    phase1CompletedAt: null,
+    phase2CompletedAt: null,
+    rewardfulAffiliateId: null,
+    rewardfulState: "not_activated",
+    rewardfulReferralUrl: null,
+    rewardfulReferralToken: null,
+    rewardfulCampaignId: null,
+    activatedAt: null,
+  } as unknown as typeof userAffiliateAccounts.$inferSelect);
+
+  const lifecycle = await resolveOrganizationPartnerLifecycle(workspace.organizationId, readOnlyAccount);
   const canManage = ["owner", "admin"].includes(workspace.organizationRole);
   const [partner] = await db.select().from(partnerRecords).where(
     partnerRecordScope(workspace.organizationId),
@@ -267,7 +307,7 @@ async function organizationAffiliateResponse(
   } | null = null;
   let commissionTermsStatus: "approved_founding" | "existing_negotiated" | "pending_approval" = "pending_approval";
 
-  if (account.rewardfulAffiliateId && account.rewardfulCampaignId === FOUNDING_ORGANIZATION_CAMPAIGN.id) {
+  if (readOnlyAccount.rewardfulAffiliateId && readOnlyAccount.rewardfulCampaignId === FOUNDING_ORGANIZATION_CAMPAIGN.id) {
     if (
       partner?.commissionRate === FOUNDING_ORGANIZATION_CAMPAIGN.commissionRate &&
       partner.commissionMonths === FOUNDING_ORGANIZATION_CAMPAIGN.commissionMonths &&
@@ -277,7 +317,7 @@ async function organizationAffiliateResponse(
       commissionTermsStatus = "approved_founding";
     }
   } else if (
-    account.rewardfulAffiliateId &&
+    readOnlyAccount.rewardfulAffiliateId &&
     partner?.commissionRate != null &&
     partner?.commissionMonths != null
   ) {
@@ -287,12 +327,19 @@ async function organizationAffiliateResponse(
       commissionMonths: partner.commissionMonths,
     };
     commissionTermsStatus = "existing_negotiated";
-  } else if (!account.rewardfulAffiliateId) {
+  } else if (!readOnlyAccount.rewardfulAffiliateId) {
     const policy = resolveOrganizationCommissionPolicy(partner);
     if (policy.approved) {
       organizationRewardfulTerms = policy.terms;
       commissionTermsStatus = policy.status;
-    } else if (partner?.commissionRate != null && partner?.commissionMonths != null) {
+    } else if (
+      partner?.commissionRate != null &&
+      partner?.commissionMonths != null &&
+      (partner.acceptedAt != null || partner.status === "active")
+    ) {
+      // Only genuinely accepted or active negotiated agreements may surface as
+      // existing_negotiated; unactivated legacy shell defaults (e.g. 40% / 60m
+      // with status = not_activated and acceptedAt = null) stay pending_approval.
       organizationRewardfulTerms = {
         name: partner.referralCampaignName ?? "Partner Referral Agreement",
         commissionRate: partner.commissionRate,
@@ -302,29 +349,35 @@ async function organizationAffiliateResponse(
     }
   }
 
-  const commercialAuth = await authorizeAffiliateCommercialAction({
-    scope: "organization",
-    userId,
-    account,
-    workspace,
-    action: "view_referral_credentials",
-  });
-  const restrictedState = ["deleted", "disabled", "suspicious"].includes(account.rewardfulState ?? "");
-  const hasLinkedRewardful = Boolean(account.rewardfulAffiliateId) && !restrictedState;
+  const commercialAuth = account
+    ? await authorizeAffiliateCommercialAction({
+        scope: "organization",
+        userId,
+        account,
+        workspace,
+        action: "view_referral_credentials",
+      })
+    : {
+        authorized: false as const,
+        code: "AFFILIATE_NOT_ACTIVE",
+      };
+  const restrictedState = ["deleted", "disabled", "suspicious"].includes(readOnlyAccount.rewardfulState ?? "");
+  const hasLinkedRewardful = Boolean(readOnlyAccount.rewardfulAffiliateId) && !restrictedState;
   const exposeReferralCredentials = commercialAuth.authorized;
 
   return {
     scope: "organization" as const,
-    organizationId: account.organizationId,
-    affiliateTrack: account.affiliateTrack,
-    requiredPhases: account.requiredPhases,
-    phase1CompletedAt: account.phase1CompletedAt,
-    phase2CompletedAt: account.phase2CompletedAt,
-    rewardfulState: account.rewardfulState,
-    rewardfulReferralUrl: exposeReferralCredentials ? account.rewardfulReferralUrl : null,
-    rewardfulReferralToken: exposeReferralCredentials ? account.rewardfulReferralToken : null,
-    rewardfulCampaignId: account.rewardfulCampaignId,
-    activatedAt: account.activatedAt,
+    organizationId: workspace.organizationId,
+    organizationName: workspace.organizationName ?? null,
+    affiliateTrack: readOnlyAccount.affiliateTrack,
+    requiredPhases: readOnlyAccount.requiredPhases,
+    phase1CompletedAt: readOnlyAccount.phase1CompletedAt,
+    phase2CompletedAt: readOnlyAccount.phase2CompletedAt,
+    rewardfulState: readOnlyAccount.rewardfulState,
+    rewardfulReferralUrl: exposeReferralCredentials ? readOnlyAccount.rewardfulReferralUrl : null,
+    rewardfulReferralToken: exposeReferralCredentials ? readOnlyAccount.rewardfulReferralToken : null,
+    rewardfulCampaignId: readOnlyAccount.rewardfulCampaignId,
+    activatedAt: readOnlyAccount.activatedAt,
     isActive: exposeReferralCredentials,
     hasLinkedRewardful,
     commercialAuthorized: exposeReferralCredentials,
@@ -332,6 +385,7 @@ async function organizationAffiliateResponse(
     organizationRole: workspace.organizationRole,
     organizationRelationshipType: workspace.organizationRelationshipType,
     canManage,
+    academyProgression: progression,
     organizationRewardfulLifecycle: lifecycle,
     organizationRewardfulTerms,
     commissionTermsStatus,
@@ -864,7 +918,6 @@ router.get("/account", requireAuth, async (req, res) => {
     if (ctx.scope === "personal") {
       return res.json({ account: await personalAffiliateResponse(ctx.userId, ctx.account) });
     }
-    if (!ctx.account) return res.json({ account: null });
     return res.json({ account: await organizationAffiliateResponse(ctx.userId, ctx.account, ctx.workspace) });
   } catch (err: any) {
     console.error("[Affiliate] account error:", err);
@@ -875,14 +928,15 @@ router.get("/account", requireAuth, async (req, res) => {
 // ─── GET /api/affiliate/dashboard ─────────────────────────────────────────────
 // Returns the full affiliate account record for the partner dashboard page.
 // Same data as /account but unwrapped (no nesting) to match AffiliateDashboard expectations.
+// Read-only: returns a structured not_activated onboarding summary instead of a 404 dead end.
 router.get("/dashboard", requireAuth, async (req, res) => {
   try {
     const ctx = await resolveAffiliateContext(req);
     if (ctx.scope === "personal") {
-      if (!ctx.account) return res.status(404).json({ error: "No affiliate account found" });
-      return res.json(await personalAffiliateResponse(ctx.userId, ctx.account));
+      const payload = await personalAffiliateResponse(ctx.userId, ctx.account);
+      if (!payload) return res.status(404).json({ error: "No affiliate account found" });
+      return res.json(payload);
     }
-    if (!ctx.account) return res.status(404).json({ error: "No affiliate account found" });
     return res.json(await organizationAffiliateResponse(ctx.userId, ctx.account, ctx.workspace));
   } catch (err: any) {
     console.error("[Affiliate] dashboard error:", err);
@@ -2172,5 +2226,30 @@ export async function handleRewardfulWebhook(req: any, res: any) {
     return res.status(500).json({ error: "Webhook processing failed" });
   }
 }
+
+import {
+  getHistoricalOrganizationRevenue,
+  HistoricalOrganizationRevenueError,
+} from "../services/historicalOrganizationRevenueService";
+
+// GET /api/affiliate/historical-organizations/:businessId/revenue
+// Read-only historical commissions, payouts, and preserved agreement terms for
+// a verified former/current organization owner. Never exposes referral links,
+// promo codes, sharing tools, or active Rewardful SSO.
+router.get("/historical-organizations/:businessId/revenue", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
+  try {
+    const userId = (req as any).authUser?.id;
+    if (!userId) return res.status(401).json({ error: "Authentication required" });
+    const data = await getHistoricalOrganizationRevenue(userId, req.params.businessId);
+    return res.json(data);
+  } catch (err) {
+    if (err instanceof HistoricalOrganizationRevenueError) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
+    console.error("[Affiliate Historical Revenue] error:", err);
+    return res.status(500).json({ error: "Could not load historical organization revenue." });
+  }
+});
 
 export default router;

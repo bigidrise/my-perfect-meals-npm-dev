@@ -4,6 +4,7 @@ import { db } from "../db";
 import { sql } from "drizzle-orm";
 import { requireAuth } from "../middleware/requireAuth";
 import { requireProAccess } from "../middleware/requireProAccess";
+import { applyNonStackingTrialWindow } from "../services/complimentaryAccessPolicy";
 
 const router = Router();
 
@@ -268,13 +269,11 @@ router.post("/redeem/:token", requireAuth, async (req, res) => {
       // Step 3: Apply the benefit inside the same transaction so a failure here
       // rolls back the claim and usage increment together — no consumed slot without benefit.
       if (promo.type === "extended_trial") {
-        await tx.execute(sql`
-          UPDATE users
-          SET trial_ends_at = GREATEST(COALESCE(trial_ends_at, now()), now()) + (${promo.trial_days} || ' days')::interval,
-              trial_started_at = COALESCE(trial_started_at, now()),
-              updated_at = now()
-          WHERE id = ${userId}
-        `);
+        await applyNonStackingTrialWindow(tx, {
+          userId,
+          durationDays: Number(promo.trial_days),
+          source: "promotion",
+        });
       }
       // discount type: no DB write needed for the benefit — the promo code is
       // already stored on the redemption record and returned in the response.

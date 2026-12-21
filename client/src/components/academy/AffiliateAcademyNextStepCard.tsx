@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Award, ChevronRight, Sparkles, GraduationCap, ExternalLink } from "lucide-react";
 
 export interface PersonalAffiliateSummary {
+  scope?: "personal" | "organization";
   affiliateTrack?: string | null;
   isActive?: boolean;
   activatedAt?: string | null;
@@ -10,6 +11,7 @@ export interface PersonalAffiliateSummary {
 
 interface Props {
   affiliateAccount: PersonalAffiliateSummary | null;
+  scope?: "personal" | "organization";
   phase1Complete: boolean;
   phase2Complete: boolean;
   coreComplete: boolean;
@@ -19,10 +21,12 @@ interface Props {
 
 /**
  * Account-aware next-step card shown inside Academy pages for users enrolled
- * in the Affiliate & Creator Program. Never auto-activates an affiliate account.
+ * in the Affiliate & Creator Program or managing an Organization Partner account.
+ * Never auto-activates an affiliate account.
  */
 export function AffiliateAcademyNextStepCard({
   affiliateAccount,
+  scope,
   phase1Complete,
   phase2Complete,
   coreComplete,
@@ -31,7 +35,11 @@ export function AffiliateAcademyNextStepCard({
 }: Props) {
   const { t } = useTranslation();
 
-  if (!affiliateAccount?.affiliateTrack) return null;
+  const resolvedScope = scope ?? affiliateAccount?.scope ?? "personal";
+  const isOrganization = resolvedScope === "organization";
+
+  if (!affiliateAccount) return null;
+  if (!isOrganization && !affiliateAccount.affiliateTrack) return null;
 
   const isActive = Boolean(
     affiliateAccount.isActive ||
@@ -46,16 +54,32 @@ export function AffiliateAcademyNextStepCard({
   let accent: "emerald" | "orange" = "orange";
 
   if (isActive) {
-    title = t("academyAffiliateHandoff.activeTitle");
-    description = t("academyAffiliateHandoff.activeDescription");
-    ctaLabel = t("academyAffiliateHandoff.activeCta");
-    targetRoute = "/business-center/affiliate/dashboard?scope=personal&from=affiliate";
+    title = isOrganization
+      ? t("academyAffiliateHandoff.orgActiveTitle")
+      : t("academyAffiliateHandoff.activeTitle");
+    description = isOrganization
+      ? t("academyAffiliateHandoff.orgActiveDescription")
+      : t("academyAffiliateHandoff.activeDescription");
+    ctaLabel = isOrganization
+      ? t("academyAffiliateHandoff.orgActiveCta")
+      : t("academyAffiliateHandoff.activeCta");
+    targetRoute = isOrganization
+      ? "/business-center/affiliate/dashboard?scope=organization&from=business"
+      : "/business-center/affiliate/dashboard?scope=personal&from=affiliate";
     accent = "emerald";
   } else if (coreComplete || (phase1Complete && phase2Complete)) {
-    title = t("academyAffiliateHandoff.readyTitle");
-    description = t("academyAffiliateHandoff.readyDescription");
-    ctaLabel = t("academyAffiliateHandoff.readyCta");
-    targetRoute = "/business-center/affiliate";
+    title = isOrganization
+      ? t("academyAffiliateHandoff.orgReadyTitle")
+      : t("academyAffiliateHandoff.readyTitle");
+    description = isOrganization
+      ? t("academyAffiliateHandoff.orgReadyDescription")
+      : t("academyAffiliateHandoff.readyDescription");
+    ctaLabel = isOrganization
+      ? t("academyAffiliateHandoff.orgReadyCta")
+      : t("academyAffiliateHandoff.readyCta");
+    targetRoute = isOrganization
+      ? "/business-center/affiliate/dashboard?scope=organization&from=business"
+      : "/business-center/affiliate";
     accent = "emerald";
   } else if (phase1Complete && !phase2Complete) {
     title = t("academyAffiliateHandoff.phase2Title");
@@ -71,7 +95,7 @@ export function AffiliateAcademyNextStepCard({
 
   return (
     <div
-      data-testid="academy-affiliate-handoff"
+      data-testid={isOrganization ? "academy-organization-handoff" : "academy-affiliate-handoff"}
       className={`rounded-2xl border p-4 space-y-3 ${
         accent === "emerald"
           ? "bg-emerald-500/10 border-emerald-500/30"
@@ -98,7 +122,9 @@ export function AffiliateAcademyNextStepCard({
         </div>
         <div className="space-y-1 min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-widest text-orange-400">
-            {t("academyAffiliateHandoff.eyebrow")}
+            {isOrganization
+              ? t("academyAffiliateHandoff.orgEyebrow")
+              : t("academyAffiliateHandoff.eyebrow")}
           </p>
           <p className="text-sm font-bold text-white leading-snug">{title}</p>
           <p className="text-xs text-gray-200 leading-relaxed">{description}</p>
@@ -115,7 +141,9 @@ export function AffiliateAcademyNextStepCard({
       </button>
 
       <p className="text-xs text-gray-300 leading-relaxed">
-        {t("academyAffiliateHandoff.independentNote")}
+        {isOrganization
+          ? t("academyAffiliateHandoff.orgIndependentNote")
+          : t("academyAffiliateHandoff.independentNote")}
       </p>
     </div>
   );

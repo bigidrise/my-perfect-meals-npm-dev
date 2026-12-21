@@ -15,6 +15,10 @@ import { useHousehold } from "@/contexts/HouseholdContext";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { beginWorkflowSave, personalWorkflowSaveEnabled } from "@/lib/guidedJourney/workflow";
 import { GuidedWorkflowNextStep } from "@/components/guided/GuidedWorkflowNextStep";
+import {
+  getOnboardingPrimaryButtonClassName,
+  isOnboardingNextStepReady,
+} from "@/lib/onboardingStepValidation";
 import { OnboardingWelcome } from "@/components/guided/OnboardingWelcome";
 import { onboardingWelcomeEligible } from "@/lib/onboardingWelcomeEligibility";
 import { useConsumerOncologySelection } from "@/components/OncologySymptomSelector";
@@ -1616,32 +1620,45 @@ function AccountOnboardingV3() {
               {t("back")}
             </Button>
           )}
-          {step < TOTAL_STEPS ? (
-            <Button
-              onClick={handleNext}
-              disabled={
-              saving ||
-              (activeCaseStep === 6 && (nutritionPriorities.isLoading || Boolean(nutritionPriorities.error))) ||
-              (activeCaseStep === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice) ||
-              (activeCaseStep === 5 && !dietaryStyle) ||
-              (activeCaseStep === 5 && dietaryStyle === "custom" && !customDietInput.trim())
-            }
-              className="flex-1 bg-orange-500 active:bg-orange-700 text-white"
-            >
-              {saving
-                ? t("saving")
-                : activeCaseStep === 4 && !oncologyIntroAnswer
-                  ? t("skip")
-                  : activeCaseStep === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice
-                    ? t("selectPath")
-                    : t("next")}
-              {!saving && <ArrowRight className="w-4 h-4 ml-2" />}
-            </Button>
-          ) : (
+          {step < TOTAL_STEPS ? (() => {
+            const nextStepReady = isOnboardingNextStepReady({
+              activeCaseStep,
+              firstName,
+              lastName,
+              medicalConditions,
+              oncologyIntroAnswer,
+              oncologySupportIntentChoice,
+              dietaryStyle,
+              customDietInput,
+              nutritionPrioritiesLoading: nutritionPriorities.isLoading,
+              nutritionPrioritiesError: nutritionPriorities.error,
+              goalType,
+              flavorPreference,
+            });
+            const nextEnabled = !saving && nextStepReady;
+            return (
+              <Button
+                onClick={handleNext}
+                disabled={!nextEnabled}
+                data-testid="onboarding-next-button"
+                className={getOnboardingPrimaryButtonClassName(nextEnabled)}
+              >
+                {saving
+                  ? t("saving")
+                  : activeCaseStep === 4 && !oncologyIntroAnswer
+                    ? t("skip")
+                    : activeCaseStep === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice
+                      ? t("selectPath")
+                      : t("next")}
+                {!saving && <ArrowRight className="w-4 h-4 ml-2" />}
+              </Button>
+            );
+          })() : (
             <Button
               onClick={handleFinish}
               disabled={saving || !canFinish}
-              className="flex-1 bg-orange-500 active:bg-orange-700 text-white"
+              data-testid="onboarding-finish-button"
+              className={getOnboardingPrimaryButtonClassName(!saving && Boolean(canFinish))}
             >
               {saving ? t("settingUp") : t("startPlan")}
               {!saving && <ArrowRight className="w-4 h-4 ml-2" />}

@@ -63,6 +63,7 @@ export default function AcademyHome({ businessEntry = false }: { businessEntry?:
   const [status, setStatus] = useState<AcademyStatus | null>(null);
   const [progression, setProgression] = useState<AcademyProgression | null>(null);
   const [affiliateAccount, setAffiliateAccount] = useState<PersonalAffiliateSummary | null>(null);
+  const [orgAffiliateAccount, setOrgAffiliateAccount] = useState<PersonalAffiliateSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -76,12 +77,15 @@ export default function AcademyHome({ businessEntry = false }: { businessEntry?:
       apiRequest("/api/academy/platform-mastery/status"),
       apiRequest("/api/certifications/academy-progression").catch(() => null),
       apiRequest("/api/affiliate/account?scope=personal").catch(() => null),
+      apiRequest("/api/affiliate/account?scope=organization").catch(() => null),
     ])
-      .then(([acad, resolved, aff]) => {
+      .then(([acad, resolved, aff, orgAff]) => {
         setStatus(acad as AcademyStatus);
         setProgression(resolved as AcademyProgression | null);
         const acct = (aff as { account?: PersonalAffiliateSummary | null } | null)?.account ?? null;
+        const orgAcct = (orgAff as { account?: PersonalAffiliateSummary | null } | null)?.account ?? null;
         setAffiliateAccount(acct);
+        setOrgAffiliateAccount(orgAcct?.scope === "organization" ? orgAcct : null);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -685,18 +689,36 @@ export default function AcademyHome({ businessEntry = false }: { businessEntry?:
 
           <div className="px-5 pb-4 space-y-3">
             {!loading && (
-              <AffiliateAcademyNextStepCard
-                affiliateAccount={affiliateAccount}
-                phase1Complete={hasCompletedPlatformRequirement}
-                phase2Complete={isMarketingCertified}
-                coreComplete={isCoreCertified}
-                nextLessonRoute={
-                  nextLesson
-                    ? `/academy/platform-mastery/lesson/lesson-0${nextLesson.num}`
-                    : "/academy/platform-mastery/lesson/lesson-01"
-                }
-                onNavigate={(route) => setLocation(route)}
-              />
+              <>
+                <AffiliateAcademyNextStepCard
+                  affiliateAccount={affiliateAccount}
+                  scope="personal"
+                  phase1Complete={hasCompletedPlatformRequirement}
+                  phase2Complete={isMarketingCertified}
+                  coreComplete={isCoreCertified}
+                  nextLessonRoute={
+                    nextLesson
+                      ? `/academy/platform-mastery/lesson/lesson-0${nextLesson.num}`
+                      : "/academy/platform-mastery/lesson/lesson-01"
+                  }
+                  onNavigate={(route) => setLocation(route)}
+                />
+                {orgAffiliateAccount && (
+                  <AffiliateAcademyNextStepCard
+                    affiliateAccount={orgAffiliateAccount}
+                    scope="organization"
+                    phase1Complete={hasCompletedPlatformRequirement}
+                    phase2Complete={isMarketingCertified}
+                    coreComplete={isCoreCertified}
+                    nextLessonRoute={
+                      nextLesson
+                        ? `/academy/platform-mastery/lesson/lesson-0${nextLesson.num}`
+                        : "/academy/platform-mastery/lesson/lesson-01"
+                    }
+                    onNavigate={(route) => setLocation(route)}
+                  />
+                )}
+              </>
             )}
             {renderCertificationCTA()}
           </div>

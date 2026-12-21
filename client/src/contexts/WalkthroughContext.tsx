@@ -91,7 +91,32 @@ export function WalkthroughProvider({ children }: { children: ReactNode }) {
     ? String(user.id) : null;
 
   const path = location.split("?")[0];
-  const page = getPageWalkthrough(path);
+  const [partnerRevenueVariant, setPartnerRevenueVariant] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (path !== "/business-center/affiliate/dashboard") {
+      setPartnerRevenueVariant(null);
+      return;
+    }
+
+    const inspect = () => {
+      const variant = document.querySelector("[data-partner-revenue-tour]")
+        ?.getAttribute("data-partner-revenue-tour") ?? null;
+      setPartnerRevenueVariant(variant);
+    };
+
+    const observer = new MutationObserver(inspect);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-partner-revenue-tour"],
+    });
+    inspect();
+    return () => observer.disconnect();
+  }, [path]);
+
+  const page = getPageWalkthrough(path, partnerRevenueVariant);
 
   const [session, setSession] = useState<Session | null>(null);
   const [run, setRun] = useState<ActiveTour | null>(null);

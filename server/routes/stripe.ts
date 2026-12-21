@@ -5,6 +5,7 @@ import { users } from "../../shared/schema";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middleware/requireAuth";
 import { assertStripeBillingOwnership } from "../services/stripeRuntimePolicy";
+import { resolveStripeRedirectOrigin } from "../services/stripeRedirectOrigin";
 
 const router = express.Router();
 
@@ -50,7 +51,12 @@ router.post("/create-portal-session", requireAuth, async (req: any, res) => {
       return res.status(409).json({ error: "No verified Stripe customer is linked to this account" });
     }
 
-    const defaultReturnUrl = process.env.APP_SUCCESS_URL || `${req.protocol}://${req.get("host")}/settings/billing`;
+    const defaultReturnUrl =
+      process.env.BILLING_SANDBOX_MODE === "true" &&
+      process.env.REPLIT_DEPLOYMENT !== "1" &&
+      process.env.REPLIT_DEPLOYMENT !== "true"
+        ? `${resolveStripeRedirectOrigin(process.env)}/settings/billing`
+        : process.env.APP_SUCCESS_URL || `${req.protocol}://${req.get("host")}/settings/billing`;
 
     const portalSession = await getStripe().billingPortal.sessions.create({
       customer: customerId,

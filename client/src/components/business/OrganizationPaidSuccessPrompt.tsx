@@ -28,20 +28,20 @@ export default function OrganizationPaidSuccessPrompt({
       title={t("organizationPaidSuccess.title")}
       description={description}
       disableBodyScroll
-      className="border-orange-500/20"
+      className="bg-black text-white border border-orange-500/35 [&_h2]:text-white [&_p]:text-gray-200"
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-xl px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-xl bg-zinc-800 border border-white/20 px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             {t("organizationPaidSuccess.later")}
           </button>
           <button
             type="button"
             onClick={onContinue}
-            className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
+            className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
           >
             {hasLinkedRewardful ? t("organizationPaidSuccess.manage") : t("organizationPaidSuccess.setup")}
           </button>

@@ -33,8 +33,8 @@
       "proposedKey": "academyhome.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "0407e103d8b31316e58c6e036a96e637eb14045efca4026da84ddaba3d5e5c37",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
+      "sourceSha256": "ce5dd8cf4f9643c21368d9193c8264cc1cadcc119a23025f706c99ba57fc7aae",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -42,8 +42,8 @@
       "proposedKey": "academyhome.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "0407e103d8b31316e58c6e036a96e637eb14045efca4026da84ddaba3d5e5c37",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
+      "sourceSha256": "ce5dd8cf4f9643c21368d9193c8264cc1cadcc119a23025f706c99ba57fc7aae",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -65,8 +65,8 @@
       "proposedKey": "onboardingv3.not_a_medical_protocol",
       "text": "not a medical protocol",
       "disposition": "retired",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Founder-authorized retirement of obsolete pregnancy wording only; feature and current safeguards preserved.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Founder-authorized retirement of obsolete pregnancy wording only; feature and current safeguards preserved. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md"
     },
     {
@@ -75,8 +75,8 @@
       "proposedKey": "onboardingv3.not_a_medical_diagnosis",
       "text": "not a medical diagnosis",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
         "namespace": "onboarding",
@@ -91,8 +91,8 @@
       "proposedKey": "onboardingv3.not_a_treatment_plan",
       "text": ", not a treatment plan, and",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
         "namespace": "onboarding",
@@ -107,8 +107,8 @@
       "proposedKey": "onboardingv3.not_a_substitute_for",
       "text": "not a substitute for your doctor or endocrinologist's care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
         "namespace": "onboarding",
@@ -123,8 +123,8 @@
       "proposedKey": "onboardingv3.not_a_medical_protocol",
       "text": "not a medical protocol",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
         "namespace": "onboarding",
@@ -139,8 +139,8 @@
       "proposedKey": "onboardingv3.not_a_substitute_for_2",
       "text": "not a substitute for your doctor's care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
         "namespace": "onboarding",
@@ -155,8 +155,8 @@
       "proposedKey": "onboardingv3.not_a_diagnosis",
       "text": "not a diagnosis",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
         "namespace": "onboarding",
@@ -171,8 +171,8 @@
       "proposedKey": "onboardingv3.not_a_treatment_plan",
       "text": ", not a treatment plan, and",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
         "namespace": "onboarding",
@@ -187,8 +187,8 @@
       "proposedKey": "onboardingv3.not_a_substitute_for_3",
       "text": "not a substitute for your oncology team's medical care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "ea0102b635737460847301958f6264c5c659e5ce1f2f0647170eeddbca153eb4",
-      "reason": "Exact historical wording retained in a protected bilingual rich-text translation.",
+      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
         "namespace": "onboarding",
@@ -251,8 +251,8 @@
       "proposedKey": "businessdashboard.owns_the_client_relationship",
       "text": "owns the client relationship — the intake, the care plan, the coaching conversations, and the clinical decisions. MPM is the tool your team uses; you remain the professional of record. The Client Ownership Policy above determines what happens to those relationships if a team member leaves.",
       "disposition": "localized-display-owner",
-      "sourceSha256": "041e979ed102f038acaa25a5aeabecc27dbbc6490a8171419c456aa04b9f7c65",
-      "reason": "Founder-authorized commercial/legal wording localization ownership transfer: exact historical wording retained verbatim in translation:businessDashboard.organizationPolicies.organizationResponsibility with verified EN/ES fingerprints and bound t() call.",
+      "sourceSha256": "43b7f55b6a9cf904edc22ef207bc57550560d734484e14087cbeac99c261b70f",
+      "reason": "Founder-authorized commercial/legal wording localization ownership transfer: exact historical wording retained verbatim in translation:businessDashboard.organizationPolicies.organizationResponsibility with verified EN/ES fingerprints and bound t() call. Founder-approved renewed source review: commit 7512578a0 removed the duplicate RewardfulPayoutGuidance details block only. Existing care-plan wording remains unchanged.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
         "namespace": "translation",
@@ -266,8 +266,8 @@
       "proposedKey": "organizationpaidcontinuation.covers_this_organizations_business",
       "text": "Covers this Organization's business tools. It is not a personal Clinical subscription or a professional Studio subscription, and does not extend anyone's individual trial.",
       "disposition": "retired",
-      "sourceSha256": "98a75169e4327c9b5f3432f57c83dad7c08eda8410274e9377e054c34ff4c1d5",
-      "reason": "Founder-authorized controlled retirement of obsolete historical billing copy superseded by approved Organization subscription coverage copy (including eligible owner Clinical/Studio access without duplicate personal subscription). Commercial policy, pricing, and entitlements unchanged.",
+      "sourceSha256": "a07ed0c994ee49e92b528a72e91e67224edf7235696dd646a536c3ec577452f0",
+      "reason": "Founder-authorized controlled retirement of obsolete historical billing copy superseded by approved Organization subscription coverage copy (including eligible owner Clinical/Studio access without duplicate personal subscription). Commercial policy, pricing, and entitlements unchanged. Founder-approved renewed source review: commits 56251d336/0ed49012a added continuing-membership selection controls at lines 104 and 382 only. Existing line 49 business-tools disclaimer remains unchanged.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {

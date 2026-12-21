@@ -21,6 +21,10 @@ import { requireAuth } from "../middleware/requireAuth";
 import { requireProAccess } from "../middleware/requireProAccess";
 import { requireProOrOrgAdmin } from "../middleware/requireProOrOrgAdmin";
 import { requireAdmin } from "../middleware/requireAdmin";
+import {
+  applyNonStackingTrialWindow,
+  hasExistingPaidPersonalPlan,
+} from "../services/complimentaryAccessPolicy";
 import { sendBusinessInviteEmail } from "../services/emailService";
 import {
   normalizeEmailIdentity,
@@ -2171,20 +2175,22 @@ async function acceptBusinessInvitation(req: any, res: any) {
             // access is granted exactly once, in the same transaction that
             // activates the canonical ProCare relationship and consumes the invite.
             const [acceptingUser] = await tx
-              .select({ planLookupKey: users.planLookupKey })
+              .select({
+                planLookupKey: users.planLookupKey,
+                personalPlanLookupKey: users.personalPlanLookupKey,
+              })
               .from(users)
               .where(eq(users.id, userId))
               .limit(1);
-            const hasActivePaidPlan =
-              acceptingUser?.planLookupKey != null && acceptingUser.planLookupKey !== "";
+            const hasActivePaidPlan = hasExistingPaidPersonalPlan(acceptingUser ?? {});
 
             if (!hasActivePaidPlan) {
-              await tx.execute(
-                sql`UPDATE users
-                    SET trial_ends_at = GREATEST(COALESCE(trial_ends_at, '1970-01-01'::timestamptz), NOW() + (${trialDays}::text || ' days')::interval),
-                        trial_reminders_sent = CASE WHEN ${trialDays} > 7 THEN '{}'::text[] ELSE trial_reminders_sent END
-                    WHERE id = ${userId}`,
-              );
+              await applyNonStackingTrialWindow(tx, {
+                userId,
+                durationDays: trialDays,
+                source: "business_client_invite",
+                resetRemindersIfGt7Days: true,
+              });
             }
           },
           {
@@ -2436,17 +2442,14 @@ async function acceptBusinessInvitation(req: any, res: any) {
               ne(businessInvitations.id, lockedInvite.id),
             ))
             .limit(1);
-          const hasPaidEntitlement = Boolean(
-            lockedUser?.personalPlanLookupKey || lockedUser?.planLookupKey,
-          );
+          const hasPaidEntitlement = hasExistingPaidPersonalPlan(lockedUser ?? {});
           if (!hasPaidEntitlement && !priorGrant) {
-            await tx.execute(sql`UPDATE users
-              SET trial_ends_at = GREATEST(
-                COALESCE(trial_ends_at, '1970-01-01'::timestamptz),
-                NOW() + interval '30 days'
-              ),
-              trial_reminders_sent = '{}'::text[]
-              WHERE id = ${userId}`);
+            await applyNonStackingTrialWindow(tx, {
+              userId,
+              durationDays: 30,
+              source: "business_staff_invite",
+              resetRemindersIfGt7Days: true,
+            });
           }
         } else {
           // Legacy paid-business behavior: retain the personal snapshot used

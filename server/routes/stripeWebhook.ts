@@ -95,18 +95,61 @@ function eventObjectIdentity(event: Stripe.Event): {
   };
 }
 
+import { computeEffectiveAccess } from "../services/effectiveAccess";
+import {
+  executeScheduledOrganizationProTransition,
+  recordPersonalSetupAuthorizationFromWebhook,
+} from "../services/organizationProTransitionExecutionService";
+
 const CLINICAL_PLAN_KEYS = ["mpm_ultimate", "mpm_ultimate_monthly", "mpm_ultimate_plan_2999"];
 
 /**
- * Terminates all active ProCare relationships when a subscription is cancelled.
- * Called only on customer.subscription.deleted — after Stripe's retry cycle is exhausted.
+ * Terminates ONLY ProCare coaching/client relationships that actually depended
+ * on the cancelled subscription or organization.
  *
- * role="client" → finds all active coaches for this client, deactivates each link
- * role="coach"  → finds all active clients under this coach, deactivates each link
+ * Preserves:
+ * - Coaching relationships scoped to any other active organization (`sourceBusinessId !== cancelledBusinessId`)
+ * - Independent Studio / unscoped coaching relationships when the coach still holds
+ *   another active paid organization, verified paid Studio, or personal ProCare plan
+ * - Client relationships when the user still holds Clinical/Ultimate access from
+ *   another active paid organization, Studio, or personal subscription
  */
-async function terminateProCareRelationships(userId: string, role: "client" | "coach"): Promise<void> {
+export async function terminateDependentProCareRelationships(input: {
+  userId: string;
+  planKey: string;
+  isProCare?: boolean | null;
+  cancelledBusinessId?: string | null;
+}): Promise<{ deactivatedCount: number; preservedCount: number }> {
+  const { userId, planKey, isProCare, cancelledBusinessId } = input;
+  let deactivatedCount = 0;
+  let preservedCount = 0;
+
   try {
-    if (role === "client") {
+    const [currentUser] = await db
+      .select({
+        id: users.id,
+        planLookupKey: users.planLookupKey,
+        personalPlanLookupKey: users.personalPlanLookupKey,
+        isSandbox: users.isSandbox,
+        isFounder: users.isFounder,
+        isTester: users.isTester,
+        trialEndsAt: users.trialEndsAt,
+        trialAccessType: users.trialAccessType,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    const remainingAccess = currentUser
+      ? await computeEffectiveAccess(currentUser)
+      : null;
+
+    if (CLINICAL_PLAN_KEYS.includes(planKey) && isProCare) {
+      if (remainingAccess?.tier === "ultimate") {
+        console.log(`🛡️ [webhook] Clinical subscription cancelled for ${userId}, but remaining ultimate access preserves client ProCare links`);
+        return { deactivatedCount: 0, preservedCount: 0 };
+      }
+
       const activeLinks = await db
         .select({ proUserId: clientLinks.proUserId })
         .from(clientLinks)
@@ -115,29 +158,74 @@ async function terminateProCareRelationships(userId: string, role: "client" | "c
       for (const link of activeLinks) {
         try {
           await deactivateProCareClient(userId, link.proUserId, userId, "provider_revoke");
+          deactivatedCount += 1;
           console.log(`🔌 [webhook] ProCare terminated: client ${userId} ← coach ${link.proUserId} (Clinical subscription cancelled)`);
         } catch (err) {
           console.error(`⚠️ [webhook] Failed to deactivate link client=${userId} coach=${link.proUserId}:`, err);
         }
       }
-    } else {
-      const activeLinks = await db
-        .select({ clientUserId: clientLinks.clientUserId })
-        .from(clientLinks)
-        .where(and(eq(clientLinks.proUserId, userId), eq(clientLinks.active, true)));
+      return { deactivatedCount, preservedCount };
+    }
 
-      for (const link of activeLinks) {
-        try {
-          await deactivateProCareClient(link.clientUserId, userId, userId, "provider_revoke");
-          console.log(`🔌 [webhook] ProCare terminated: client ${link.clientUserId} ← coach ${userId} (ProCare subscription cancelled)`);
-        } catch (err) {
-          console.error(`⚠️ [webhook] Failed to deactivate link client=${link.clientUserId} coach=${userId}:`, err);
+    if (!isProCarePlanKey(planKey)) {
+      return { deactivatedCount, preservedCount };
+    }
+
+    const hasRemainingCoachAccess = Boolean(
+      remainingAccess?.sponsoredProCareAccess ||
+      remainingAccess?.pilotProCareAccess ||
+      (remainingAccess?.planLookupKey &&
+        isProCarePlanKey(remainingAccess.planLookupKey) &&
+        remainingAccess.planLookupKey !== "clinical_business_monthly"),
+    );
+
+    const activeLinks = await db
+      .select({
+        clientUserId: clientLinks.clientUserId,
+        sourceBusinessId: clientLinks.sourceBusinessId,
+      })
+      .from(clientLinks)
+      .where(and(eq(clientLinks.proUserId, userId), eq(clientLinks.active, true)));
+
+    for (const link of activeLinks) {
+      let shouldDeactivate = false;
+      if (planKey === "clinical_business_monthly") {
+        if (cancelledBusinessId && link.sourceBusinessId === cancelledBusinessId) {
+          shouldDeactivate = true;
+        } else if (link.sourceBusinessId != null && link.sourceBusinessId !== cancelledBusinessId) {
+          shouldDeactivate = false;
+        } else {
+          // Unscoped / Studio link: terminate only if no remaining provider entitlement exists
+          shouldDeactivate = !hasRemainingCoachAccess;
         }
+      } else {
+        // Non-organization ProCare plan cancelled: never terminate links owned by an active organization,
+        // and preserve unscoped links if another active paid organization or Studio remains.
+        if (link.sourceBusinessId != null) {
+          shouldDeactivate = false;
+        } else {
+          shouldDeactivate = !hasRemainingCoachAccess;
+        }
+      }
+
+      if (!shouldDeactivate) {
+        preservedCount += 1;
+        continue;
+      }
+
+      try {
+        await deactivateProCareClient(link.clientUserId, userId, userId, "provider_revoke");
+        deactivatedCount += 1;
+        console.log(`🔌 [webhook] ProCare terminated: client ${link.clientUserId} ← coach ${userId} (ProCare subscription cancelled)`);
+      } catch (err) {
+        console.error(`⚠️ [webhook] Failed to deactivate link client=${link.clientUserId} coach=${userId}:`, err);
       }
     }
   } catch (err) {
-    console.error(`⚠️ [webhook] terminateProCareRelationships failed for ${role} ${userId}:`, err);
+    console.error(`⚠️ [webhook] terminateDependentProCareRelationships failed for user ${userId}:`, err);
   }
+
+  return { deactivatedCount, preservedCount };
 }
 
 router.post("/", async (req, res) => {
@@ -259,6 +347,21 @@ router.post("/", async (req, res) => {
       // ── Payment completed: new subscription ──────────────────────────────
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+
+        if (
+          session.mode === "setup" &&
+          session.metadata?.purpose === "organization_pro_continuation"
+        ) {
+          const setupResult = await recordPersonalSetupAuthorizationFromWebhook({
+            session,
+            stripe,
+          });
+          console.log(
+            `[webhook] organization_pro_continuation setup completed: recorded=${setupResult.recorded} reason=${setupResult.reason}`,
+          );
+          processedUserId = session.metadata.userId ?? null;
+          break;
+        }
 
         const metadata = session.metadata || {};
         if (hasStudioBillingMetadata(metadata)) {
@@ -772,12 +875,26 @@ router.post("/", async (req, res) => {
         console.log(`⚠️ [webhook] customer.subscription.deleted — access revoked for customer ${customerId}`);
 
         const planKey = cancelledLookupKey;
-        if (CLINICAL_PLAN_KEYS.includes(planKey) && affectedUser.isProCare) {
-          console.log(`🔌 [webhook] Clinical cancelled — terminating ProCare client relationships for user ${affectedUser.id}`);
-          await terminateProCareRelationships(affectedUser.id, "client");
-        } else if (isProCarePlanKey(planKey)) {
-          console.log(`🔌 [webhook] ProCare cancelled — terminating all coach relationships for user ${affectedUser.id}`);
-          await terminateProCareRelationships(affectedUser.id, "coach");
+        const cancelledBusinessId =
+          cancelledLookupKey === "clinical_business_monthly" && "businessId" in cancellation
+            ? cancellation.businessId
+            : null;
+        await terminateDependentProCareRelationships({
+          userId: affectedUser.id,
+          planKey,
+          isProCare: affectedUser.isProCare,
+          cancelledBusinessId,
+        });
+        if (cancelledLookupKey === "clinical_business_monthly" && cancelledBusinessId) {
+          const transitionResult = await executeScheduledOrganizationProTransition({
+            userId: affectedUser.id,
+            businessId: cancelledBusinessId,
+            sourceOrgSubscriptionId: subscription.id,
+            stripe,
+          });
+          console.log(
+            `[webhook] organization Pro continuation evaluated for business=${cancelledBusinessId}: outcome=${transitionResult.outcome}`,
+          );
         }
         break;
       }

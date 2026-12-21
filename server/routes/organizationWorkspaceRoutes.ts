@@ -17,6 +17,7 @@ import {
 } from "../services/organizationBillingLifecycleService";
 import { changeStudioAddonAttachment, StudioAddonAttachmentError } from "../services/studioAddonAttachment";
 import { changeOrganizationOwnerAttachment, OrganizationOwnerAttachmentError } from "../services/organizationOwnerAttachment";
+import { resolveStripeRedirectOrigin } from "../services/stripeRedirectOrigin";
 
 const router = Router();
 
@@ -121,6 +122,109 @@ router.post("/organization-access/:businessId/addon/:action", requireAuth, async
     }
     console.error("[organization-attachment] unable to change owner attachment", error);
     return res.status(503).json({ error: "Unable to verify Organization access. No change was confirmed." });
+  }
+});
+
+import {
+  authorizeOrganizationProContinuation,
+  reconcilePersonalSetupAuthorizationForUser,
+  withdrawOrganizationContinuationTransition,
+  OrganizationProTransitionError,
+} from "../services/organizationProTransitionExecutionService";
+
+router.post("/organization-access/:businessId/pro-continuation", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const { businessId } = req.params;
+  const stripeKey = process.env.STRIPE_SECRET_KEY ?? "";
+  const deployed = process.env.REPLIT_DEPLOYMENT === "1" ||
+    process.env.REPLIT_DEPLOYMENT === "true";
+  if (process.env.SERVICE_BILLING_SNAPSHOTS_ENABLED !== "true" || !stripeKey ||
+      (!deployed && getStripeKeyMode(stripeKey) !== "TEST")) {
+    return res.status(503).json({ error: "Organization billing changes are not available." });
+  }
+  try {
+    assertStripeBillingOwnership(stripeKey);
+    const stripe = new Stripe(stripeKey, { apiVersion: "2025-10-29.clover" });
+    const originHeader = req.get("origin");
+    const requestOrigin = originHeader && /^https?:\/\//.test(originHeader)
+      ? originHeader
+      : `https://${req.get("host") || "myperfectmeals.com"}`;
+    const originUrl =
+      process.env.BILLING_SANDBOX_MODE === "true" &&
+      process.env.REPLIT_DEPLOYMENT !== "1" &&
+      process.env.REPLIT_DEPLOYMENT !== "true"
+        ? resolveStripeRedirectOrigin(process.env, requestOrigin)
+        : requestOrigin;
+    const requestedTargetPlan =
+      req.body?.targetPlanKey === "mpm_basic" ? "mpm_basic" : "mpm_premium";
+    const result = await authorizeOrganizationProContinuation({
+      userId: (req as any).authUser.id,
+      businessId,
+      originUrl,
+      targetPlanKey: requestedTargetPlan,
+      explicitConsent: req.body?.explicitConsent === true,
+      acknowledgedPriceUsd: Number(req.body?.acknowledgedPriceUsd),
+      acknowledgedEffectiveAt:
+        typeof req.body?.acknowledgedEffectiveAt === "string"
+          ? req.body.acknowledgedEffectiveAt
+          : null,
+      stripe,
+    });
+    return res.json({ transition: result });
+  } catch (error) {
+    if (error instanceof OrganizationProTransitionError) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    console.error("[organization-pro-continuation] error:", error);
+    return res.status(503).json({
+      error: "Unable to schedule continuing membership right now. No charge was made.",
+    });
+  }
+});
+
+router.post("/organization-access/:businessId/continuation/withdraw", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const { businessId } = req.params;
+  try {
+    const result = await withdrawOrganizationContinuationTransition({
+      userId: (req as any).authUser.id,
+      businessId,
+    });
+    return res.json({ withdrawn: result.withdrawnCount > 0, withdrawnCount: result.withdrawnCount });
+  } catch (error) {
+    console.error("[organization-continuation/withdraw] error:", error);
+    return res.status(503).json({ error: "Unable to update continuing membership right now." });
+  }
+});
+
+router.post("/organization-pro-continuation/reconcile", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const transitionId = typeof req.body?.transitionId === "string" ? req.body.transitionId.trim() : "";
+  const sessionId = typeof req.body?.sessionId === "string" ? req.body.sessionId.trim() : null;
+  if (!transitionId) {
+    return res.status(400).json({ error: "transitionId is required." });
+  }
+  const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
+  const deployed = process.env.REPLIT_DEPLOYMENT === "1" || process.env.REPLIT_DEPLOYMENT === "true";
+  if (!stripeKey || (!deployed && getStripeKeyMode(stripeKey) !== "TEST")) {
+    return res.status(503).json({ error: "Billing verification is unavailable in this environment." });
+  }
+  try {
+    assertStripeBillingOwnership(stripeKey);
+    const stripe = new Stripe(stripeKey, { apiVersion: "2025-10-29.clover" });
+    const result = await reconcilePersonalSetupAuthorizationForUser({
+      userId: (req as any).authUser.id,
+      transitionId,
+      sessionId,
+      stripe,
+    });
+    return res.json({ reconciliation: result });
+  } catch (error) {
+    if (error instanceof OrganizationProTransitionError) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    console.error("[organization-pro-continuation/reconcile] error:", error);
+    return res.status(503).json({ error: "Unable to verify Pro continuation authorization right now." });
   }
 });
 

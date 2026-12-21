@@ -22,9 +22,7 @@ jest.mock("../db", () => {
           if (table === businessMembers) {
             return {
               innerJoin: () => ({
-                where: () => ({
-                  limit: mockBusinessMembershipLimit,
-                }),
+                where: mockBusinessMembershipLimit,
               }),
             };
           }
