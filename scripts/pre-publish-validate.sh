@@ -475,9 +475,9 @@ DIST_DIR="client/dist"
 if [ ! -d "$DIST_DIR" ]; then
   warn "client/dist not found — run a build first to check bundle isolation"
 else
-  DEV_URL_PATTERN="spock\.replit\.dev\|my-perfect-meals-npm-dev\|\.replit\.dev"
-  HITS=$(grep -r "$DEV_URL_PATTERN" "$DIST_DIR" 2>/dev/null | grep -v "\.map$" | head -5 || true)
-  if [ -z "$HITS" ]; then
+  BUNDLE_CHECK_EXIT=0
+  HITS=$(node scripts/check-bundle-dev-urls.mjs "$DIST_DIR" 5 2>&1) || BUNDLE_CHECK_EXIT=$?
+  if [ "$BUNDLE_CHECK_EXIT" -eq 0 ] && [ -z "$HITS" ]; then
     pass "No dev URLs found in client/dist bundle"
   else
     fail "Dev URLs found in production bundle — environment isolation broken"
