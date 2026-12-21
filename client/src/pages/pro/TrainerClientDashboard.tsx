@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
@@ -38,9 +39,6 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { PillButton } from "@/components/ui/pill-button";
-import { useQuickTour } from "@/hooks/useQuickTour";
-import { QuickTourButton } from "@/components/guided/QuickTourButton";
 import { QuickTourModal, TourStep } from "@/components/guided/QuickTourModal";
 import { ProClientBanner } from "@/components/pro/ProClientBanner";
 import WeeklyWeightTrendCard from "@/components/pro/WeeklyWeightTrendCard";
@@ -62,7 +60,7 @@ const SECTION_EXPLAINERS: Record<string, TourStep[]> = {
       icon: "📊",
       title: "Macro Targets & Coaching Setup",
       description:
-        "Set the client's daily nutrition targets here. These drive meal generation across the platform.\n\nProtein, carbs, and fat numbers are yours to set based on the client's goals. If a clinical protocol is active, it shapes ingredient choices within your targets — it does not override your numbers.",
+        "Set the client's daily nutrition targets here. These drive meal generation across the platform.\n\nAdjust nutrition targets within your authorized coaching scope. Physician-managed restrictions and clinical safeguards must always be respected.",
     },
   ],
   mealMode: [
@@ -88,42 +86,9 @@ export default function TrainerClientDashboard() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
-  const TRAINER_DASHBOARD_TOUR_STEPS: TourStep[] = [
-    {
-      icon: "1",
-      title: t("pro.trainerDashboard.tour.step1Title"),
-      description: t("pro.trainerDashboard.tour.step1Desc"),
-    },
-    {
-      icon: "2",
-      title: t("pro.trainerDashboard.tour.step2Title"),
-      description: t("pro.trainerDashboard.tour.step2Desc"),
-    },
-    {
-      icon: "3",
-      title: t("pro.trainerDashboard.tour.step3Title"),
-      description: t("pro.trainerDashboard.tour.step3Desc"),
-    },
-    {
-      icon: "4",
-      title: t("pro.trainerDashboard.tour.step4Title"),
-      description: t("pro.trainerDashboard.tour.step4Desc"),
-    },
-    {
-      icon: "5",
-      title: t("pro.trainerDashboard.tour.step5Title"),
-      description: t("pro.trainerDashboard.tour.step5Desc"),
-    },
-    {
-      icon: "6",
-      title: t("pro.trainerDashboard.tour.step6Title"),
-      description: t("pro.trainerDashboard.tour.step6Desc"),
-    },
-  ];
   const [, params] = useRoute("/pro/clients/:id/trainer");
   const clientId = params?.id as string;
 
-  const quickTour = useQuickTour("trainer-client-dashboard");
   const [explainerStep, setExplainerStep] = useState<TourStep[] | null>(null);
 
   const [client, setClient] = useState(() => proStore.getClient(clientId));
@@ -616,7 +581,6 @@ export default function TrainerClientDashboard() {
             </h1>
             <p className="text-[11px] text-white/50 truncate">Set meal strategy, macros, and coaching direction.</p>
           </div>
-          <QuickTourButton onClick={quickTour.openTour} />
         </div>
         <ProClientBanner />
       </div>
@@ -626,12 +590,12 @@ export default function TrainerClientDashboard() {
         className="max-w-6xl mx-auto px-6 space-y-6 pb-16"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 8rem)" }}
       >
-        <div className="rounded-2xl p-6 bg-white/5 border border-white/20">
+        <div data-walkthrough-target="studio-client-overview" className="rounded-2xl p-6 bg-white/5 border border-white/20">
           <div className="flex items-center justify-between gap-3 mt-3">
             <p className="text-white/90 text-lg">
               {client?.name || "Client"}
             </p>
-            <PillButton onClick={quickTour.openTour} className="shrink-0">How to Use</PillButton>
+            <WalkthroughPageButton />
           </div>
           {resolvedClientUserId && clientGoal?.goalType && (
             <div className="mt-3 flex items-center gap-3 rounded-xl bg-orange-500/10 border border-orange-500/30 px-4 py-3">
@@ -653,7 +617,7 @@ export default function TrainerClientDashboard() {
         </div>
 
         {resolvedClientUserId && (activeProtocolLabel || recommendedProtocol || labs) && (
-          <Card className="bg-white/5 border border-teal-500/20">
+          <Card data-walkthrough-target="studio-client-health" className="bg-white/5 border border-teal-500/20">
             <CardHeader className="pb-2">
               <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
                 <Stethoscope className="h-4 w-4 text-teal-400" /> Health Context
@@ -793,24 +757,30 @@ export default function TrainerClientDashboard() {
         )}
 
         {resolvedClientUserId && (
-          <NutritionPersonalizationSummaryCard
-            summary={nutritionSummary}
-            isLoading={nutritionSummaryLoading}
-            defaultExpanded={false}
-            source="provided"
-          />
+          <div data-walkthrough-target="studio-client-life-plan">
+            <NutritionPersonalizationSummaryCard
+              summary={nutritionSummary}
+              isLoading={nutritionSummaryLoading}
+              defaultExpanded={false}
+              source="provided"
+            />
+          </div>
         )}
 
         {resolvedClientUserId && (
-          <ProClientComplianceSnapshot clientId={resolvedClientUserId} />
+          <div data-walkthrough-target="studio-client-activity">
+            <ProClientComplianceSnapshot clientId={resolvedClientUserId} />
+          </div>
         )}
 
         {resolvedClientUserId && (
-          <ProHydrationControls clientUserId={resolvedClientUserId} mode="trainer" />
+          <div data-walkthrough-target="studio-client-hydration">
+            <ProHydrationControls clientUserId={resolvedClientUserId} mode="trainer" />
+          </div>
         )}
 
         {resolvedClientUserId && bodyComp && (
-          <Card className="bg-white/5 border border-white/20">
+          <Card data-walkthrough-target="studio-client-composition" className="bg-white/5 border border-white/20">
             <CardHeader>
               <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
                 {t("pro.trainerDashboard.bodyComposition")}
@@ -844,10 +814,12 @@ export default function TrainerClientDashboard() {
         )}
 
         {resolvedClientUserId && (
-          <WeeklyWeightTrendCard clientId={resolvedClientUserId} />
+          <div data-walkthrough-target="studio-client-weight">
+            <WeeklyWeightTrendCard clientId={resolvedClientUserId} />
+          </div>
         )}
 
-        <Card className="bg-white/5 border border-white/20">
+        <Card data-walkthrough-target="studio-client-macros" className="bg-white/5 border border-white/20">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
               <Settings className="h-5 w-5" /> {t("pro.trainerDashboard.macroTargets")}
@@ -993,7 +965,7 @@ export default function TrainerClientDashboard() {
                 Unsaved changes — press Save Targets
               </p>
             )}
-            <div className="col-span-full flex gap-2">
+            <div data-walkthrough-target="studio-client-save-targets" className="col-span-full flex flex-wrap gap-2">
               <Button
                 onClick={saveTargets}
                 className={`border border-white/20 text-white active:bg-white/30 transition-all duration-300 ${isDirty ? "bg-lime-600 ring-2 ring-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.55)] animate-pulse" : "bg-lime-600"}`}
@@ -1066,7 +1038,7 @@ export default function TrainerClientDashboard() {
           </div>
         )}
 
-        <Card className="bg-white/5 border border-lime-500/30">
+        <Card data-walkthrough-target="studio-client-meal-mode" className="bg-white/5 border border-lime-500/30">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
               <Trophy className="h-5 w-5 text-lime-400" /> Meal Mode
@@ -1158,7 +1130,7 @@ export default function TrainerClientDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="bg-white/5 border border-lime-500/30">
+        <Card data-walkthrough-target="studio-client-training" className="bg-white/5 border border-lime-500/30">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
               <Dumbbell className="h-5 w-5 text-lime-400" /> Training View
@@ -1262,7 +1234,7 @@ export default function TrainerClientDashboard() {
           if (!!(macros?.flags as any)?.glp1Protocol || assignedBuilder === "glp1") activeProtocols.push("glp1");
 
           return (
-            <Card className="bg-white/5 border border-white/10">
+            <Card data-walkthrough-target="studio-client-protocols" className="bg-white/5 border border-white/10">
               <CardHeader>
                 <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
                   <Stethoscope className="h-5 w-5 text-white/50" />
@@ -1311,7 +1283,7 @@ export default function TrainerClientDashboard() {
         })()}
 
         {/* Schedule Check-In */}
-        <Card className="bg-white/5 border border-lime-500/30">
+        <Card data-walkthrough-target="studio-client-checkin" className="bg-white/5 border border-lime-500/30">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
               <CalendarCheck className="h-5 w-5 text-lime-400" /> Schedule Check-In
@@ -1414,14 +1386,6 @@ export default function TrainerClientDashboard() {
           </CardContent>
         </Card>
       </div>
-
-      <QuickTourModal
-        isOpen={quickTour.shouldShow}
-        onClose={quickTour.closeTour}
-        title={t("pro.trainerDashboard.tourTitle")}
-        steps={TRAINER_DASHBOARD_TOUR_STEPS}
-        onDisableAllTours={() => quickTour.setGlobalDisabled(true)}
-      />
 
       {explainerStep && (
         <QuickTourModal

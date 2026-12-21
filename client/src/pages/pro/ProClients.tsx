@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { lazy, Suspense, useState, useEffect, useRef, useCallback } from "react";
 import type { ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -8,9 +9,6 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { apiRequest } from "@/lib/apiRequest";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
-import { useQuickTour } from "@/hooks/useQuickTour";
-import { QuickTourButton } from "@/components/guided/QuickTourButton";
-import { QuickTourModal, TourStep } from "@/components/guided/QuickTourModal";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ClientProfile, ProRole, WorkspaceType, BuilderType } from "@/lib/proData";
 import {
@@ -467,29 +465,9 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
 
   const backPath = isPhysician ? "/care-team/physician" : "/care-team/trainer";
   const portalTitle = isPhysician
-    ? "Physicians Clinic Portal"
-    : "Trainer Studio Portal";
-  const entityLabel = isPhysician ? "patient" : "client";
+    ? t("clients.physicianPortalTitle")
+    : t("clients.trainerPortalTitle");
 
-  const quickTour = useQuickTour(`pro-clients-${resolvedWorkspace}`);
-
-  const PRO_CLIENTS_TOUR_STEPS: TourStep[] = [
-    {
-      icon: "1",
-      title: t("clients.tour.step1Title"),
-      description: t("clients.tour.step1Desc"),
-    },
-    {
-      icon: "2",
-      title: t("clients.tour.step2Title"),
-      description: t("clients.tour.step2Desc"),
-    },
-    {
-      icon: "3",
-      title: t("clients.tour.step3Title"),
-      description: t("clients.tour.step3Desc"),
-    },
-  ];
   const visibleClients: ClientProfile[] = syntheticSource
     ? syntheticSource.patients.map(patient => ({
         id: patient.id,
@@ -525,7 +503,6 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
           <h1 className="text-lg font-bold text-white flex-1 truncate min-w-0">{portalTitle}</h1>
           <div className="flex-shrink-0 flex items-center gap-2">
             {!syntheticSource && <Suspense fallback={null}><CheckInAlertPreferences /></Suspense>}
-            <QuickTourButton onClick={quickTour.openTour} />
           </div>
         </div>
       </div>
@@ -535,16 +512,26 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
         className="max-w-6xl mx-auto px-6 space-y-6"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
       >
+        {!syntheticSource && (
+          <div className="flex justify-end">
+            <WalkthroughPageButton />
+          </div>
+        )}
         {syntheticSource?.boundaryNotice}
         {!syntheticSource && <Suspense fallback={null}><PendingActivationQueue onActivated={() => syncDbClients()} /></Suspense>}
 
-        {!syntheticSource && <Suspense fallback={null}><CheckInOverviewPanel /></Suspense>}
+        {!syntheticSource && (
+          <div data-walkthrough-target="studio-portal-checkins" className="empty:hidden">
+            <Suspense fallback={null}><CheckInOverviewPanel /></Suspense>
+          </div>
+        )}
 
         {!syntheticSource && totalUnread > 0 && (
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             className="rounded-xl bg-orange-500/15 border border-orange-500/40 px-4 py-3 flex items-center gap-3 cursor-pointer active:scale-[0.98]"
+            data-walkthrough-target="studio-portal-inbox"
             onClick={() => setShowInbox(!showInbox)}
           >
             <div className="relative">
@@ -553,7 +540,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
             </div>
             <div className="flex-1">
               <p className="text-sm font-semibold text-orange-300">
-                {totalUnread} unread client message{totalUnread > 1 ? "s" : ""}
+                {t(totalUnread === 1 ? "clients.unreadMessage" : "clients.unreadMessages", { count: totalUnread })}
               </p>
               <p className="text-xs text-white/50">{t("clients.tapInbox")}</p>
             </div>
@@ -614,7 +601,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                               </span>
                             </div>
                             <p className="text-xs text-white/60 truncate mt-0.5">
-                              {msg.contentType === "voice" ? "Voice message" : msg.body}
+                              {msg.contentType === "voice" ? t("clients.voiceMessage") : msg.body}
                             </p>
                           </div>
                         </div>
@@ -629,6 +616,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
 
         {!syntheticSource && <div className="flex justify-end mb-2">
           <Button
+            data-walkthrough-target="studio-portal-archived"
             onClick={() => setShowArchived(!showArchived)}
             variant="outline"
             size="sm"
@@ -641,12 +629,12 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {(syntheticSource ? visibleClients : visibleClients.filter((c) => (showArchived ? c.archived : !c.archived)))
             .length === 0 ? (
-            <div className="text-white">
+            <div data-walkthrough-target="studio-portal-client-list" className="text-white">
               {syntheticSource?.loading ? "Loading synthetic patients…" : syntheticSource?.error
                 ? "Synthetic patient list unavailable."
                 : showArchived
-                ? `No archived ${entityLabel}s.`
-                : `No active ${entityLabel}s yet. Add one above.`}
+                ? t(isPhysician ? "clients.noArchivedPatients" : "clients.noArchivedClients")
+                : t(isPhysician ? "clients.noActivePatients" : "clients.noActiveClients")}
               {syntheticSource?.error && <p role="alert" className="mt-2 text-sm text-orange-100">{syntheticSource.error}</p>}
               {syntheticSource && <Button onClick={syntheticSource.onRefresh} variant="outline" size="sm" className="mt-3 bg-white/10 border-white/20 text-white">Retry synthetic list</Button>}
             </div>
@@ -660,6 +648,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                   <Card
                     key={c.id}
                     className={`bg-white/5 border transition-all ${clientUnread > 0 ? "border-orange-500/50 bg-orange-500/5" : "border-white/20"}`}
+                    data-walkthrough-target="studio-portal-client-list"
                     data-testid="pro-client-row"
                   >
                     <CardContent className="p-4 flex flex-col gap-3">
@@ -728,14 +717,15 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                               onClick={() => deleteClient(c.id, c.name)}
                               size="sm"
                               confirm
-                              confirmMessage={`Delete ${c.name} permanently? This will remove all data and cannot be undone.`}
-                              ariaLabel={`Permanently delete ${c.name}`}
+                              confirmMessage={t("clients.permanentDeleteConfirm", { name: c.name })}
+                              ariaLabel={t("clients.permanentDeleteLabel", { name: c.name })}
                               data-testid={`button-delete-client-${c.id}`}
                             />
                           </>
                         ) : (
                           <>
                             <Button
+                              data-walkthrough-target="studio-portal-archive"
                               onClick={() => setArchivePendingClient(c)}
                               variant="outline"
                               size="sm"
@@ -743,27 +733,28 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                               data-testid={`button-archive-client-${c.id}`}
                             >
                               <Archive className="h-4 w-4 mr-1" />
-                              Archive
+                              {t("clients.archive")}
                             </Button>
                             <Button
+                              data-walkthrough-target="studio-portal-open"
                               onClick={() => openFolder(c)}
                               size="sm"
                               className={`text-white active:scale-[0.98] ${clientUnread > 0 ? "bg-orange-500 hover:bg-orange-600" : "bg-purple-600"}`}
                               data-testid="button-open-client"
                             >
                               <FolderOpen className="h-4 w-4 mr-1" />
-                              Open{clientUnread > 0 ? ` (${clientUnread})` : ""}
+                              {t("clients.open")}{clientUnread > 0 ? ` (${clientUnread})` : ""}
                             </Button>
                           </>
                         )}
                       </div>
 
                       {(c.dbBacked || c.role || getBuilderBadge(c)) && (
-                        <div className="flex gap-2 flex-wrap">
+                        <div data-walkthrough-target="studio-portal-status" className="flex gap-2 flex-wrap">
                           {c.dbBacked && (
                             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-500/30 text-green-200 border border-green-400/30">
                               <LinkIcon className="h-3 w-3" />
-                              Linked
+                              {t("clients.linked")}
                             </div>
                           )}
                           {c.role && (
@@ -834,17 +825,9 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
         open={mobileGateOpen}
         onOpenChange={setMobileGateOpen}
         title={t("clients.desktopRequired")}
-        description="Client folders are designed for desktop or tablet view. Please use a wider screen, switch to desktop view, or rotate your device to landscape to open this folder."
+        description={t("clients.desktopRequiredDescription")}
         children={null}
       /></Suspense>}
-
-      {!syntheticSource && <QuickTourModal
-        isOpen={quickTour.shouldShow}
-        onClose={quickTour.closeTour}
-        title={t("clients.tourTitle")}
-        steps={PRO_CLIENTS_TOUR_STEPS}
-        onDisableAllTours={() => quickTour.setGlobalDisabled(true)}
-      />}
 
       {!syntheticSource && <Suspense fallback={null}><ProClientFolderModal
         client={folderClient}

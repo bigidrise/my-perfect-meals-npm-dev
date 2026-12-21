@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
@@ -21,9 +22,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
-import { useQuickTour } from "@/hooks/useQuickTour";
-import { QuickTourModal, TourStep } from "@/components/guided/QuickTourModal";
-import { QuickTourButton } from "@/components/guided/QuickTourButton";
 import { ProRole } from "@/lib/proData";
 import { careTeamRoleDisplayKey } from "@shared/professionalRoles";
 import { useAuth } from "@/contexts/AuthContext";
@@ -61,25 +59,6 @@ export default function CareTeamPage() {
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
-  const quickTour = useQuickTour("care-team");
-
-  const CARE_TEAM_TOUR_STEPS: TourStep[] = [
-    {
-      icon: "1",
-      title: t("trainerCareTeam.tour.inviteClients"),
-      description: t("trainerCareTeam.tour.inviteClientsDesc"),
-    },
-    {
-      icon: "2",
-      title: t("trainerCareTeam.tour.setAvailability"),
-      description: t("trainerCareTeam.tour.setAvailabilityDesc"),
-    },
-    {
-      icon: "3",
-      title: t("trainerCareTeam.tour.proPortal"),
-      description: t("trainerCareTeam.tour.proPortalDesc"),
-    },
-  ];
 
   useEffect(() => {
     if (!user) return;
@@ -247,7 +226,6 @@ export default function CareTeamPage() {
           <h1 className="text-base font-bold text-white flex-1 min-w-0 truncate">
             {t("trainerCareTeam.title")}
           </h1>
-          <QuickTourButton onClick={quickTour.openTour} />
         </div>
       </div>
       </MobileHeaderGuard>
@@ -256,8 +234,12 @@ export default function CareTeamPage() {
         className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6 pb-8"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
       >
+        <div className="flex justify-end">
+          <WalkthroughPageButton />
+        </div>
+
         {/* Platform Features */}
-        <GlassCard className="border border-orange-500/20">
+        <GlassCard data-walkthrough-target="studio-care-explore" className="border border-orange-500/20">
           <GlassCardContent className="p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -272,7 +254,7 @@ export default function CareTeamPage() {
         </GlassCard>
 
         {/* Availability Status */}
-        <GlassCard className="border border-white/10">
+        <GlassCard data-walkthrough-target="studio-care-availability" className="border border-white/10">
           <GlassCardContent className="p-4 space-y-3">
             <div className="flex items-center gap-2">
               {availStatus === "offline" ? (
@@ -328,7 +310,7 @@ export default function CareTeamPage() {
         </GlassCard>
 
         {/* Pro Portal CTA */}
-        <GlassCard className="border border-orange-400/30 bg-orange-900/10">
+        <GlassCard data-walkthrough-target="studio-care-open" className="border border-orange-400/30 bg-orange-900/10">
           <GlassCardContent className="p-4 flex items-center justify-between gap-4">
             <div>
               <p className="text-white font-semibold text-sm">{t("trainerCareTeam.studio.activeClients")}</p>
@@ -346,7 +328,7 @@ export default function CareTeamPage() {
 
         {/* Invite Client */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <GlassCard className="border-2 border-orange-500/40">
+          <GlassCard data-walkthrough-target="studio-care-invite" className="border-2 border-orange-500/40">
             <GlassCardContent className="p-6 space-y-4">
               <div className="flex items-center gap-2">
                 <Mail className="h-5 w-5 text-orange-600" />
@@ -363,16 +345,16 @@ export default function CareTeamPage() {
                     onValueChange={(v) => setRole(v as ProRole)}
                   >
                     <SelectTrigger className="bg-black/40 border-white/20 text-white">
-                      <SelectValue placeholder="Choose role" />
+                      <SelectValue placeholder={t("trainerCareTeam.invite.chooseRole")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="trainer">Trainer</SelectItem>
-                      <SelectItem value="doctor">Doctor</SelectItem>
-                      <SelectItem value="np">Nurse Practitioner</SelectItem>
-                      <SelectItem value="rn">RN</SelectItem>
-                      <SelectItem value="pa">PA</SelectItem>
-                      <SelectItem value="nutritionist">Nutritionist</SelectItem>
-                      <SelectItem value="dietitian">Dietitian</SelectItem>
+                      <SelectItem value="trainer">{t("careTeam.roles.trainer")}</SelectItem>
+                      <SelectItem value="doctor">{t("careTeam.roles.doctor")}</SelectItem>
+                      <SelectItem value="np">{t("careTeam.roles.np")}</SelectItem>
+                      <SelectItem value="rn">{t("careTeam.roles.rn")}</SelectItem>
+                      <SelectItem value="pa">{t("careTeam.roles.pa")}</SelectItem>
+                      <SelectItem value="nutritionist">{t("careTeam.roles.nutritionist")}</SelectItem>
+                      <SelectItem value="dietitian">{t("careTeam.roles.dietitian")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -417,14 +399,6 @@ export default function CareTeamPage() {
 
         <div className="h-8" />
       </div>
-
-      <QuickTourModal
-        isOpen={quickTour.shouldShow}
-        onClose={quickTour.closeTour}
-        title={t("trainerCareTeam.tourTitle")}
-        steps={CARE_TEAM_TOUR_STEPS}
-        onDisableAllTours={() => quickTour.setGlobalDisabled(true)}
-      />
     </motion.div>
   );
 }

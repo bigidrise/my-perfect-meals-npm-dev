@@ -1331,6 +1331,20 @@ button, a, [role="button"], .interactive {
   }
 }
 
+/* BusinessMobileLayout owns the single fixed top header (title + Personal Space).
+   Any nested /business-center/* sub-page header participates in normal page flow
+   below the shell header instead of painting over Personal Space or duplicating
+   top safe-area padding. */
+.business-mobile-shell main .fixed.top-0.z-40,
+.business-mobile-shell main .fixed.top-0.z-50 {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  z-index: 10 !important;
+  padding-top: 0 !important;
+}
+
 .desktop-content {
   --safe-area-inset-top: 0px;
   --safe-area-inset-bottom: 0px;

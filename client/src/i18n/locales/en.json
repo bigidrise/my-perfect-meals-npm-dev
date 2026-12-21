@@ -2107,6 +2107,23 @@
       "assignClinicalBuilder": "Assign Clinical Builder"
     },
     "clients": {
+      "physicianPortalTitle": "Physician Clinic Portal",
+      "trainerPortalTitle": "Trainer Studio Portal",
+      "noArchivedPatients": "No archived patients.",
+      "noArchivedClients": "No archived clients.",
+      "noActivePatients": "No active patients yet. Invite a patient from Care Team.",
+      "noActiveClients": "No active clients yet. Invite a client from Care Team.",
+      "archive": "Archive",
+      "open": "Open",
+      "linked": "Linked",
+      "unreadMessage": "{{count}} unread client message",
+      "unreadMessages": "{{count}} unread client messages",
+      "voiceMessage": "Voice message",
+      "permanentDeleteConfirm": "Delete {{name}} permanently? This will remove all data and cannot be undone.",
+      "permanentDeleteLabel": "Permanently delete {{name}}",
+      "desktopRequiredDescription": "Client folders are designed for desktop or tablet view. Please use a wider screen, switch to desktop view, or rotate your device to landscape to open this folder.",
+      "archiveTitle": "Archive {{name}}?",
+      "archiveBody": "Review this action before confirming. Archived clients are hidden from your active client list.",
       "archiveConfirm": "Archive this client?",
       "archiveSubtitle": "Archived clients will be hidden from your active client list.",
       "back": "Back",
@@ -2301,6 +2318,7 @@
       "portalButton": "Open Studio"
     },
     "invite": {
+      "chooseRole": "Choose role",
       "title": "Invite a Client",
       "roleLabel": "Professional role",
       "emailLabel": "Client email",
@@ -6531,6 +6549,124 @@
     }
   },
   "walkthrough": {
+    "studioTrainerDashboard": {
+      "studio-client-overview": {
+        "title": "Client overview",
+        "description": "Review the client's goals and current coaching direction."
+      },
+      "studio-client-health": {
+        "title": "Health Context",
+        "description": "Review active clinical protocols and available health information. This section is read-only for trainers."
+      },
+      "studio-client-life-plan": {
+        "title": "Nutrition Life Plan",
+        "description": "Understand the client's personalized nutrition targets and how their meals are planned."
+      },
+      "studio-client-activity": {
+        "title": "Nutrition Activity",
+        "description": "Review recorded nutrition activity, meal consistency and adherence to identify coaching opportunities."
+      },
+      "studio-client-hydration": {
+        "title": "Hydration Coaching",
+        "description": "Review hydration information and available coaching controls within your authorized scope."
+      },
+      "studio-client-composition": {
+        "title": "Body Composition",
+        "description": "Review recorded body composition measurements and goals when available."
+      },
+      "studio-client-weight": {
+        "title": "Weight Trends",
+        "description": "Review recorded weight trends over time to understand progress."
+      },
+      "studio-client-macros": {
+        "title": "Macro Targets",
+        "description": "Review and adjust permitted nutrition targets while respecting clinical restrictions and physician-managed plans."
+      },
+      "studio-client-save-targets": {
+        "title": "Save Nutrition Targets",
+        "description": "Save authorized target changes. The Biometrics button sends targets to the client's nutrition tracking tools."
+      },
+      "studio-client-meal-mode": {
+        "title": "Meal Mode",
+        "description": "Review the client's assigned meal mode. Clinical builder activation and physician-managed settings require appropriate clinical authorization."
+      },
+      "studio-client-training": {
+        "title": "Training View",
+        "description": "Open the client's assigned meal builder to support meal planning within their active restrictions."
+      },
+      "studio-client-protocols": {
+        "title": "System Protocols",
+        "description": "Understand the clinical rules already guiding meal planning. Trainers cannot modify clinical protocols from this section."
+      },
+      "studio-client-checkin": {
+        "title": "Schedule Check-In",
+        "description": "Choose a follow-up date and add coaching notes to support continued progress."
+      }
+    },
+    "studioProPortal": {
+      "studio-portal-checkins": {
+        "title": "Upcoming check-ins",
+        "description": "Review scheduled client check-ins and prepare for upcoming follow-ups."
+      },
+      "studio-portal-inbox": {
+        "title": "Client messages",
+        "description": "Review unread messages from your connected clients when they are available."
+      },
+      "studio-portal-client-list": {
+        "title": "Your client list",
+        "description": "Your successfully connected clients appear here. If the list is empty, return to Care Team to invite a client."
+      },
+      "studio-portal-status": {
+        "title": "Client status",
+        "description": "These labels identify the connection, professional role and assigned nutrition program when available."
+      },
+      "studio-portal-open": {
+        "title": "Open a client folder",
+        "description": "Open a client folder to review the authorized dashboard, plans and progress. If prompted on mobile, use a wider screen."
+      },
+      "studio-portal-archive": {
+        "title": "Archive a client",
+        "description": "Use Archive to remove a client from the active list after reviewing the confirmation. The walkthrough does not archive anyone."
+      },
+      "studio-portal-archived": {
+        "title": "Show archived",
+        "description": "Switch to archived clients when you need to review or restore an archived record."
+      }
+    },
+    "studioCareTeam": {
+      "studio-workspace-navigation": {
+        "title": "Your workspaces",
+        "description": "Personal Space is for your own nutrition. Studio Workspace is for supporting and managing your clients."
+      },
+      "studio-workspace-switch": {
+        "title": "Enter your Studio",
+        "description": "Switch to Studio Workspace to access your professional tools."
+      },
+      "studio-care-navigation": {
+        "title": "Care Team",
+        "description": "Manage your professional availability, explore platform features and invite clients from here."
+      },
+      "studio-pro-portal-navigation": {
+        "title": "Pro Portal",
+        "description": "Open the Pro Portal from the sidebar whenever you need to view or manage your connected clients."
+      },
+      "studio-care-explore": {
+        "title": "Explore features",
+        "description": "Learn how My Perfect Meals tools work so you can guide your clients through the platform."
+      },
+      "studio-care-availability": {
+        "title": "Availability status",
+        "description": "Set whether you are available, away or offline. You can also specify dates when you are away."
+      },
+      "studio-care-open": {
+        "title": "Open Studio",
+        "description": "View your connected clients in the Pro Portal. This button and the sidebar Pro Portal link lead to client management."
+      },
+      "studio-care-invite": {
+        "title": "Invite a client",
+        "description": "Select your professional role, enter the client's email and send an invitation. The client follows the enrollment instructions and enters their code. Successfully connected clients appear in your Pro Portal."
+      }
+    },
     "partnerRevenue": {
       "revenue-scope": {
         "title": "Choose your revenue account",
