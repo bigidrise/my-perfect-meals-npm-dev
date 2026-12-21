@@ -2664,6 +2664,12 @@ router.get("/check-status", requireAuth, async (req, res) => {
       return res.json({ exists: true, status: business.status, name: business.name, callerRole: "owner" });
     }
 
+    const [previousOwnedOrganization] = await db
+      .select({ id: businesses.id })
+      .from(businesses)
+      .where(eq(businesses.ownerUserId, userId))
+      .limit(1);
+
     // Check active admin membership so org admins are routed to the dashboard on login
     const [adminMembership] = await db
       .select({ businessId: businessMembers.businessId })
@@ -2684,11 +2690,15 @@ router.get("/check-status", requireAuth, async (req, res) => {
         .where(eq(businesses.id, adminMembership.businessId))
         .limit(1);
       if (adminBiz) {
-        return res.json({ exists: true, status: adminBiz.status, name: adminBiz.name, callerRole: "admin" });
+        return res.json({ exists: true, status: adminBiz.status, name: adminBiz.name, callerRole: "admin",
+          ...(previousOwnedOrganization ? { hasPreviousOrganization: true } : {}),
+        });
       }
     }
 
-    return res.json({ exists: false, status: null, name: null });
+    return res.json({ exists: false, status: null, name: null,
+      ...(previousOwnedOrganization ? { hasPreviousOrganization: true } : {}),
+    });
   } catch (err) {
     console.error("[business/check-status] error:", err);
     return res.status(500).json({ error: "Server error." });

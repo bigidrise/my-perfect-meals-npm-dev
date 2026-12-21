@@ -265,10 +265,9 @@ const pageWalkthroughs: Record<string, PageWalkthrough> = {
     "more-organization",
     "more-business",
     "more-client-access",
-    "more-studio-access",
-    "more-organization-access",
     "more-procare-connected",
     "more-procare-connect",
+    "more-studio-access",
     "more-security",
   ]),
   "/saved-meals": makeWalkthrough("favorites", "favorites", [

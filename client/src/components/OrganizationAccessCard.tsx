@@ -336,10 +336,12 @@ export function OrganizationAccessCard({
     <>
     <GlassCard className="border border-blue-400/30" data-testid="organization-access-card">
       <GlassCardContent className="space-y-3 p-5">
-        <div className="flex items-center gap-2">
-          <Building2 className="h-5 w-5 text-blue-400" aria-hidden="true" />
-          <h2 data-walkthrough-target="more-organization-access" className="text-lg font-bold text-white">{t("organizationAccess.title")}</h2>
-        </div>
+        {!organizationId && (
+          <div className="flex items-center gap-2">
+            <Building2 className="h-5 w-5 text-blue-400" aria-hidden="true" />
+            <h2 data-walkthrough-target="more-organization-access" className="text-lg font-bold text-white">{t("organizationAccess.title")}</h2>
+          </div>
+        )}
         {error ? (
           <p className="text-sm text-white/70" role="status">{t("organizationAccess.unavailable")}</p>
         ) : !status ? (

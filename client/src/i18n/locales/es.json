@@ -1333,6 +1333,7 @@
   "more": {
     "businessCard": {
       "openHub": "Abrir centro de organizaciones",
+      "recoveryDescription": "Gestiona organizaciones anteriores, vuelve a conectarlas o consulta los ingresos históricos",
       "openDashboard": "Abrir panel de la organización",
       "workspaceCount_one": "{{count}} organización · Selecciona un espacio de trabajo",
       "workspaceCount_other": "{{count}} organizaciones · Selecciona un espacio de trabajo",

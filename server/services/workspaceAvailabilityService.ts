@@ -194,6 +194,18 @@ export async function getStudioAccessStatus(userId: string): Promise<StudioAcces
     independentStudio.studioActive;
   studioAccess.canReconnectAddon = independentStudio.legacyToggleEligible &&
     independentStudio.studioDisconnected;
+
+  studioAccess.showStudioManagement = Boolean(
+    (ownedStudio?.id && isStudioProviderRole(user.professionalRole)) ||
+    independentStudio.hasSubscription ||
+    studioAccess.billing ||
+    studioAccess.canManageRenewal ||
+    studioAccess.canReconnect ||
+    studioAccess.canReconnectAddon ||
+    (studioAccess.authorized && studioAccess.canDisconnectAddon) ||
+    studioAccess.canStartStudioCheckout
+  );
+
   return studioAccess;
 }
 

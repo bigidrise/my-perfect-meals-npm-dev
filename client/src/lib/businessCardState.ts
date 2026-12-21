@@ -14,6 +14,7 @@ export type BusinessCardState =
   | ({ state: "active" } & BusinessCardDetails)
   | ({ state: "incomplete" } & BusinessCardDetails)
   | { state: "pilot-ready" }
+  | { state: "recovery" }
   | { state: "none" }
   | { state: "error" };
 
@@ -92,6 +93,9 @@ export async function resolveBusinessCardState(
     if (!statusRes.ok) return { state: "error" };
 
     const data = await statusRes.json();
+    if (data?.hasPreviousOrganization === true && data?.status !== "active") {
+      return { state: "recovery" };
+    }
     if (data?.exists === false) return { state: "none" };
     if (data?.exists !== true || !data?.name) return { state: "error" };
 
@@ -124,6 +128,12 @@ export function businessCardPresentation(state: BusinessCardState, t: TFunction)
         title: t("more.businessCard.completeSetup"),
         description: t("more.businessCard.setupBeforePayment", { name: state.name }),
         destination: "/business/start",
+      };
+    case "recovery":
+      return {
+        title: t("more.businessCard.openHub"),
+        description: t("more.businessCard.recoveryDescription"),
+        destination: "/business-organizations",
       };
     case "pilot-ready":
       return {

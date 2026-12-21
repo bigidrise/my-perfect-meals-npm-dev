@@ -1360,6 +1360,7 @@
   "more": {
     "businessCard": {
       "openHub": "Open Organization Hub",
+      "recoveryDescription": "Manage previous organizations, reconnect or view historical revenue",
       "openDashboard": "Open Organization Dashboard",
       "workspaceCount_one": "{{count}} organization · Choose a workspace",
       "workspaceCount_other": "{{count}} organizations · Choose a workspace",

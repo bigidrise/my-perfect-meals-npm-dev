@@ -66,6 +66,12 @@ export default function MorePage() {
   const isDesktop = useIsDesktop();
   const { t } = useTranslation("more");
   const { t: rootT } = useTranslation();
+  const [showOrganizationContinuationReturn] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("proContinuation") === "authorized" &&
+      Boolean(params.get("transitionId"));
+  });
+
   const isAdmin = user?.role === "admin";
   const userRole = user?.professionalRole || null;
 
@@ -621,8 +627,9 @@ export default function MorePage() {
               );
             })}
 
-            <StudioAccessCard userId={user?.id} />
-            <OrganizationAccessCard userId={user?.id} />
+            {showOrganizationContinuationReturn && (
+              <OrganizationAccessCard userId={user?.id} />
+            )}
             {isBusinessPilotOrganizationEntry(sessionStorage, IS_DEVELOPMENT, "/more", user?.id) && (
               <Button onClick={() => setLocation("/business/setup")}>{t("startOrganization")}</Button>
             )}
@@ -723,6 +730,8 @@ export default function MorePage() {
                 </GlassCardContent>
               </GlassCard>
             )}
+
+            <StudioAccessCard key={user?.id} userId={user?.id} />
 
             {/* Account Security — Two-Factor Authentication */}
             <div className="relative">
