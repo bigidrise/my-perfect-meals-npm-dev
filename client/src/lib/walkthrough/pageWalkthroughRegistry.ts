@@ -212,6 +212,27 @@ const studioTrainerDashboardWalkthrough = studioWalkthrough(
   ],
 );
 
+const studioClinicianDashboardWalkthrough = studioWalkthrough(
+  "studio-clinician-client-dashboard", "studioClinicianDashboard", [
+    "clinician-overview",
+    "clinician-protocols",
+    "clinician-labs",
+    "clinician-life-plan",
+    "clinician-activity",
+    "clinician-hydration",
+    "clinician-interventions",
+    "clinician-directive-review",
+    "clinician-composition",
+    "clinician-weight",
+    "clinician-macros",
+    "clinician-save-targets",
+    "clinician-context",
+    "clinician-builder",
+    "clinician-open-builder",
+    "clinician-followup",
+  ],
+);
+
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
   "/pro/clients": studioWalkthrough(
     "studio-trainer-pro-portal", "studioProPortal", studioPortalTargets,
@@ -369,6 +390,9 @@ export function getPageWalkthrough(
 ): PageWalkthrough | null {
   if (/^\/pro\/clients\/[^/]+\/trainer$/.test(path)) {
     return studioTrainerDashboardWalkthrough;
+  }
+  if (/^\/pro\/clients\/[^/]+\/clinician$/.test(path)) {
+    return studioClinicianDashboardWalkthrough;
   }
   if (path === "/business-center/affiliate/dashboard") {
     return partnerRevenueWalkthroughs.get(partnerRevenueVariant ?? "") ?? null;

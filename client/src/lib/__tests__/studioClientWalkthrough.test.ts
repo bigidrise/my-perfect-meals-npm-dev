@@ -5,6 +5,12 @@ const read = (path: string) => fs.readFileSync(path, "utf8");
 
 const cases = [
   {
+    route: "/pro/clients/test-client/clinician",
+    id: "studio-clinician-client-dashboard",
+    page: "client/src/pages/pro/ClinicianClientDashboard.tsx",
+    count: 16,
+  },
+  {
     route: "/pro/clients/test-client/trainer",
     id: "studio-trainer-client-dashboard",
     page: "client/src/pages/pro/TrainerClientDashboard.tsx",
@@ -63,14 +69,14 @@ describe("Studio client walkthroughs", () => {
   });
 
   test("does not attach trainer tour to clinician or builder routes", () => {
-    expect(getPageWalkthrough("/pro/clients/client-a/clinician"))
-      .toBeNull();
+    expect(getPageWalkthrough("/pro/clients/client-a/clinician")?.id)
+      .toBe("studio-clinician-client-dashboard");
     expect(getPageWalkthrough("/pro/clients/client-a/diabetic-builder"))
       .toBeNull();
   });
 
   test("preserves section help without the competing legacy page tour", () => {
-    const dashboard = read(cases[0].page);
+    const dashboard = read(cases.find(entry => entry.id === "studio-trainer-client-dashboard")!.page);
     expect(dashboard).toContain("<WalkthroughPageButton />");
     expect(dashboard).toContain("SECTION_EXPLAINERS");
     expect(dashboard).not.toContain("quickTour.openTour");

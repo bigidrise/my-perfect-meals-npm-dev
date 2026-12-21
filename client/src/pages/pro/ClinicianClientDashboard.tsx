@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
@@ -626,6 +627,16 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
     }
   };
 
+  const patientBuilderLabels: Record<ProfessionalBuilderKey, string> = {
+    weekly: t("pro.studioAssignedBuilder.weekly"),
+    general_nutrition: t("pro.studioAssignedBuilder.general"),
+    beach_body: t("pro.studioAssignedBuilder.performance"),
+    performance_competition: t("pro.studioAssignedBuilder.competition"),
+    anti_inflammatory: t("pro.studioAssignedBuilder.antiInflammatory"),
+    diabetic: t("pro.studioAssignedBuilder.diabetic"),
+    glp1: t("pro.studioAssignedBuilder.glp1"),
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -651,7 +662,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
               Physicians Clinic
             </h1>
           </div>
-          <QuickTourButton onClick={quickTour.openTour} />
+          {syntheticSource && <QuickTourButton onClick={quickTour.openTour} />}
         </div>
         {!syntheticSource && <ProClientBanner />}
       </div>
@@ -666,12 +677,12 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
           Test targets, clinical notes, starch strategy, Builder assignments, and follow-ups save locally.
           Live protocol review, hydration, compliance, weight history, patient messaging writes, and meal generation do not yet have isolated adapters and remain unavailable here.
         </p>}
-        <div className="rounded-2xl p-6 bg-white/5 border border-white/20">
+        <div data-walkthrough-target="clinician-overview" className="rounded-2xl p-6 bg-white/5 border border-white/20">
           <div className="flex items-center justify-between gap-3">
             <p className="text-white/90 text-lg font-semibold">
               {client?.name || "Patient"}
             </p>
-            <PillButton onClick={quickTour.openTour} className="shrink-0">How to Use</PillButton>
+            {syntheticSource ? <PillButton onClick={quickTour.openTour} className="shrink-0">How to Use</PillButton> : <WalkthroughPageButton />}
           </div>
           {activeProtocolLabel && (
             <div className="mt-2 inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
@@ -743,6 +754,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
 
         {/* Option C — ProCare Clinical Protocol Card */}
         {client && !syntheticSource && (
+          <div data-walkthrough-target="clinician-protocols">
           <ClinicalProtocolCard
             clientUserId={clientId}
             specialtyConditions={(client as any)?.specialtyConditions ?? []}
@@ -750,10 +762,11 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
             thyroidMedication={(client as any)?.thyroidMedication ?? null}
             onUpdate={() => { setClient({ ...proStore.getClient(clientId) } as any); }}
           />
+          </div>
         )}
 
         {(labs?.ldl != null || labs?.a1c != null || labs?.blood_pressure_systolic != null || labs?.ejection_fraction != null) && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div data-walkthrough-target="clinician-labs" className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
               <div className="text-xs text-red-300">LDL</div>
               <div className="text-lg font-semibold text-red-200">{labs?.ldl ?? "--"} <span className="text-xs font-normal text-red-300/70">mg/dL</span></div>
@@ -777,6 +790,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
         )}
 
         {nutritionSummary && (
+          <div data-walkthrough-target="clinician-life-plan">
           <NutritionPersonalizationSummaryCard
             summary={nutritionSummary}
             isLoading={nutritionSummaryLoading}
@@ -784,24 +798,67 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
             audience="clinical"
             source="provided"
           />
+          </div>
         )}
 
         {resolvedClientUserId && (
           <>
-            <ProClientComplianceSnapshot clientId={resolvedClientUserId} />
-            <ProHydrationControls clientUserId={resolvedClientUserId} mode="clinical" />
+            <div data-walkthrough-target="clinician-activity"><ProClientComplianceSnapshot clientId={resolvedClientUserId} /></div>
+            <div data-walkthrough-target="clinician-hydration"><ProHydrationControls clientUserId={resolvedClientUserId} mode="clinical" /></div>
           </>
         )}
 
         {/* ── CLINICAL INTERVENTION PANEL ──────────────────────────────────── */}
         {client && !syntheticSource && (
           <>
-            <ClinicalInterventionPanel clientUserId={clientId} />
-            <ClinicalDirectiveReviewPanel clientUserId={clientId} />
+            <div data-walkthrough-target="clinician-interventions"><ClinicalInterventionPanel clientUserId={clientId} /></div>
+            <div data-walkthrough-target="clinician-directive-review"><ClinicalDirectiveReviewPanel clientUserId={clientId} /></div>
           </>
         )}
 
-        <Card className="bg-white/5 border border-white/20">
+        <Card data-walkthrough-target="clinician-composition" className="bg-white/5 border border-white/20">
+          <CardHeader>
+            <CardTitle className="text-white/90 flex items-center gap-2 text-lg font-semibold">
+              <Ruler className="h-5 w-5" /> {t("pro.clinicianDashboard.bodyComposition")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {bodyComp ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="p-3 rounded-xl bg-black/25 border border-white/10">
+                    <div className="text-xs text-white/60">{t("pro.clinicianDashboard.bodyFat")}</div>
+                    <div className="text-lg font-bold text-white">{parseFloat(bodyComp.currentBodyFatPct).toFixed(1)}%</div>
+                  </div>
+                  {bodyComp.goalBodyFatPct && (
+                    <div className="p-3 rounded-xl bg-black/25 border border-white/10">
+                      <div className="text-xs text-white/60">Goal</div>
+                      <div className="text-lg font-bold text-blue-400">{parseFloat(bodyComp.goalBodyFatPct).toFixed(1)}%</div>
+                    </div>
+                  )}
+                  <div className="p-3 rounded-xl bg-black/25 border border-white/10">
+                    <div className="text-xs text-white/60">Scan Method</div>
+                    <div className="text-sm font-medium text-white">{bodyComp.scanMethod}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-white/50">
+                  <span>Last scan: {new Date(bodyComp.recordedAt).toLocaleDateString()}</span>
+                  {bodyCompSource && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
+                      recorded by {bodyCompSource}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-white/50 text-md">{t("pro.clinicianDashboard.noBodyComp")}</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {!syntheticSource && <div data-walkthrough-target="clinician-weight"><WeeklyWeightTrendCard clientId={client?.clientUserId || client?.userId || clientId} /></div>}
+
+        <Card data-walkthrough-target="clinician-macros" className="bg-white/5 border border-white/20">
           <CardHeader>
             <CardTitle className="text-white/90 flex items-center gap-2 text-lg font-semibold">
               <Settings className="h-5 w-5" /> {t("pro.clinicianDashboard.macroTargets")}
@@ -1048,7 +1105,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
               </p>
             )}
             <div className="col-span-full flex gap-2">
-              <Button onClick={saveTargets} disabled={oncologyDevelopment && (oncologySaving || oncologyLoadError || oncologySelection?.subjectId !== resolvedClientUserId)} className={`border border-white/20 text-white font-medium px-8 py-3 shadow-2xl transition-all duration-300 active:scale-[0.98] flex-1 ${isDirty ? "bg-lime-600 ring-2 ring-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.55)] animate-pulse" : "bg-lime-600"}`}>
+              <Button data-walkthrough-target="clinician-save-targets" onClick={saveTargets} disabled={oncologyDevelopment && (oncologySaving || oncologyLoadError || oncologySelection?.subjectId !== resolvedClientUserId)} className={`border border-white/20 text-white font-medium px-8 py-3 shadow-2xl transition-all duration-300 active:scale-[0.98] flex-1 ${isDirty ? "bg-lime-600 ring-2 ring-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.55)] animate-pulse" : "bg-lime-600"}`}>
                 {t("pro.clinicianDashboard.save")}
               </Button>
 
@@ -1056,7 +1113,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
           </CardContent>
         </Card>
 
-        <Card className="bg-white/5 border border-white/20">
+        <Card data-walkthrough-target="clinician-context" className="bg-white/5 border border-white/20">
           <CardHeader>
             <CardTitle className="text-white/90 flex items-center gap-2 text-lg font-semibold">
               <Stethoscope className="h-5 w-5" /> Clinical Context
@@ -1118,155 +1175,113 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
           </CardContent>
         </Card>
 
-        <Card className="bg-white/5 border border-white/20">
-          <CardHeader>
-            <CardTitle className="text-white/90 flex items-center gap-2 text-lg font-semibold">
-              <Ruler className="h-5 w-5" /> {t("pro.clinicianDashboard.bodyComposition")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {bodyComp ? (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                    <div className="text-xs text-white/60">{t("pro.clinicianDashboard.bodyFat")}</div>
-                    <div className="text-lg font-bold text-white">{parseFloat(bodyComp.currentBodyFatPct).toFixed(1)}%</div>
-                  </div>
-                  {bodyComp.goalBodyFatPct && (
-                    <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                      <div className="text-xs text-white/60">Goal</div>
-                      <div className="text-lg font-bold text-blue-400">{parseFloat(bodyComp.goalBodyFatPct).toFixed(1)}%</div>
-                    </div>
-                  )}
-                  <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                    <div className="text-xs text-white/60">Scan Method</div>
-                    <div className="text-sm font-medium text-white">{bodyComp.scanMethod}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-white/50">
-                  <span>Last scan: {new Date(bodyComp.recordedAt).toLocaleDateString()}</span>
-                  {bodyCompSource && (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
-                      recorded by {bodyCompSource}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <p className="text-white/50 text-md">{t("pro.clinicianDashboard.noBodyComp")}</p>
-            )}
-          </CardContent>
-        </Card>
 
-        {!syntheticSource && <WeeklyWeightTrendCard clientId={client?.clientUserId || client?.userId || clientId} />}
 
-        <Card className="bg-white/5 border border-teal-500/30">
+        <Card data-walkthrough-target="clinician-builder" className="bg-white/5 border border-lime-500/30">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
-              <Trophy className="h-5 w-5 text-teal-400" /> {t("pro.clinicianDashboard.assignClinicalBuilder")}
+              <Dumbbell className="h-5 w-5 text-lime-400" />
+              {t("pro.clinicianStudio.builderTitle")}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-white/70 text-sm">
-              Choose which meal builder this patient will use. The assignment is saved to their record.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {PHYSICIAN_BUILDER_KEYS.filter((k) => k !== "performance_competition" && k !== "weekly").map((key) => {
-                const entry = PROFESSIONAL_BUILDER_MAP[key];
-                const isActive = assignedBuilder === key;
-                return (
-                  <Button
-                    key={key}
-                    onClick={() => handlePhysicianBuilderAssignment(key)}
-                    className={`h-auto py-4 flex flex-col items-start gap-1 text-left transition-all duration-200 active:scale-[0.98] ${
-                      isActive
-                        ? "bg-teal-600 border-2 border-teal-400"
-                        : "bg-black/40 border border-white/20 hover:bg-black/60"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 w-full">
-                      {isActive && <Check className="h-4 w-4 flex-shrink-0" />}
-                      <span className="font-bold text-sm">{entry.label}</span>
-                    </div>
-                  </Button>
-                );
-              })}
+
+          <CardContent className="space-y-4">
+            <div className="rounded-xl bg-black/40 border border-white/20 p-4">
+              <p className="text-sm text-white/80">
+                {t("pro.studioAssignedBuilder.current")}
+              </p>
+              <p className="text-white font-semibold mt-1">
+                {assignedBuilder
+                  ? patientBuilderLabels[assignedBuilder] ?? t("pro.studioAssignedBuilder.unassigned")
+                  : t("pro.studioAssignedBuilder.unassigned")}
+              </p>
             </div>
-          </CardContent>
-        </Card>
 
-        <Card className="bg-white/5 border border-amber-500/30">
-          <CardHeader>
-            <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
-              <Dumbbell className="h-5 w-5 text-amber-400" /> Open Patient Builder
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-white/70 text-sm">
-              {activeProtocolLabel
-                ? `Open the ${activeProtocolLabel} builder for ${client?.name || "this patient"}.`
-                : "Assign a builder above, then open it here."}
-            </p>
+            <div className="space-y-3">
+              <p className="text-white font-semibold text-sm">
+                {t("pro.clinicianDashboard.assignClinicalBuilder")}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {PHYSICIAN_BUILDER_KEYS.filter((k) => k !== "performance_competition" && k !== "weekly").map((key) => {
+                  const isActive = assignedBuilder === key;
+                  return (
+                    <Button
+                      key={key}
+                      type="button"
+                      onClick={() => handlePhysicianBuilderAssignment(key)}
+                      className={`h-auto py-4 flex flex-col items-start gap-1 text-left transition-all duration-200 active:scale-[0.98] ${
+                        isActive
+                          ? "bg-lime-600 border-2 border-lime-400"
+                          : "bg-black/40 border border-white/20 hover:bg-black/60"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 w-full">
+                        {isActive && <Check className="h-4 w-4 flex-shrink-0" />}
+                        <span className="font-bold text-sm">{patientBuilderLabels[key]}</span>
+                      </div>
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+
             <Button
+              type="button"
+              data-walkthrough-target="clinician-open-builder"
+              disabled={!assignedBuilder}
               onClick={() => {
                 if (syntheticSource) {
-                  toast({ title: "Isolated Builder execution unavailable", description: "This synthetic patient cannot enter live meal-generation routes.", variant: "destructive" });
-                  return;
-                }
-                const entry = assignedBuilder ? PROFESSIONAL_BUILDER_MAP[assignedBuilder] : null;
-                if (!entry) {
-                  toast({ title: "No Builder Assigned", description: "Please assign a builder above first.", variant: "destructive" });
-                  return;
-                }
-                // Workspace identity guard — real UUID required.
-                // Never navigate with a proStore record ID; that would load the pro's own data.
-                const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-                if (!resolvedClientUserId || !UUID_RE.test(resolvedClientUserId)) {
                   toast({
-                    title: "Client not connected",
-                    description: "This client hasn't linked their account yet. Ask them to enter your access code in the app.",
+                    title: t("pro.clinicianStudio.syntheticUnavailable"),
+                    description: t("pro.clinicianStudio.syntheticUnavailableDesc"),
                     variant: "destructive",
                   });
                   return;
                 }
+
+                const entry = assignedBuilder &&
+                  Object.prototype.hasOwnProperty.call(PROFESSIONAL_BUILDER_MAP, assignedBuilder)
+                    ? PROFESSIONAL_BUILDER_MAP[assignedBuilder]
+                    : null;
+
+                if (!entry) return;
+
+                if (!resolvedClientUserId ||
+                    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resolvedClientUserId)) {
+                  toast({
+                    title: t("pro.clinicianStudio.notConnected"),
+                    description: t("pro.studioAssignedBuilder.notConnected"),
+                    variant: "destructive",
+                  });
+                  return;
+                }
+
                 localStorage.setItem("pro-client-id", resolvedClientUserId);
-                // Builders that have a hub: send the physician to the hub first so they
-                // can review/set patient parameters before entering the builder.
-                if (assignedBuilder === "diabetic") {
-                  setLocation("/diabetic-hub");
-                  return;
-                }
-                if (assignedBuilder === "glp1") {
-                  setLocation("/glp1-hub");
-                  return;
-                }
                 setLocation(`/pro/clients/${resolvedClientUserId}/${entry.proRoute}`);
               }}
-              className="w-full sm:w-[400px] bg-lime-600 border border-amber-400/30 text-white font-semibold rounded-xl shadow-lg active:scale-[0.98]"
+              className="w-full sm:w-[400px] bg-lime-600 border border-lime-400/30 text-white font-semibold rounded-xl shadow-lg active:scale-[0.98]"
             >
-              <LayoutGrid className="h-4 w-4 mr-2" />
-              {activeProtocolLabel
-                ? `Open ${activeProtocolLabel} Builder`
-                : "Assign Builder First"}
+              <Dumbbell className="h-4 w-4 mr-2" />
+              {t("pro.clinicianStudio.openBuilder")}
             </Button>
           </CardContent>
         </Card>
 
         {/* Schedule Follow-Up */}
-        <Card className="bg-white/5 border border-blue-500/30">
+        <Card data-walkthrough-target="clinician-followup" className="bg-white/5 border border-lime-500/30">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
-              <CalendarCheck className="h-5 w-5 text-blue-400" /> Schedule Follow-Up
+              <CalendarCheck className="h-5 w-5 text-lime-400" /> Schedule Follow-Up
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {(syntheticSource?.dashboard.followups ?? upcomingCheckIns).length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs text-blue-400 font-semibold uppercase tracking-wide">Upcoming Appointments</p>
+                <p className="text-xs text-lime-400 font-semibold uppercase tracking-wide">Upcoming Appointments</p>
                 {(syntheticSource?.dashboard.followups ?? upcomingCheckIns).map((ci) => (
-                  <div key={ci.id} className="p-3 rounded-xl bg-blue-900/20 border border-blue-400/30">
+                  <div key={ci.id} className="p-3 rounded-xl bg-lime-900/20 border border-lime-400/30">
                     <div className="flex items-center gap-3">
-                      <CalendarCheck className="h-4 w-4 text-blue-400 shrink-0" />
+                      <CalendarCheck className="h-4 w-4 text-lime-400 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-white">
                           {new Date(ci.dueAt).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
@@ -1283,7 +1298,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
                       </button>
                     </div>
                     <AddToCalendarButtons
-                      accentClass="text-blue-400/60"
+                      accentClass="text-lime-400/60"
                       event={{
                         title: `Follow-Up — ${client?.name || "Patient"}`,
                         startAt: new Date(ci.dueAt),
@@ -1319,7 +1334,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
                       onClick={() => setCtx({ ...ctx, followupDate: iso })}
                       className={`px-4 py-1.5 rounded-xl border text-sm font-semibold transition-all active:scale-[0.97] ${
                         ctx.followupDate === iso
-                          ? "bg-blue-600 border-blue-400 text-white"
+                          ? "bg-lime-600 border-lime-400 text-white"
                           : "bg-black/30 border-white/20 text-white/70"
                       }`}
                     >
@@ -1342,13 +1357,13 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
                 value={ctx.patientNote || ""}
                 onChange={(e) => setCtx({ ...ctx, patientNote: e.target.value })}
                 placeholder="Goals, focus areas, or session notes..."
-                className="w-full bg-white/5 border border-white/20 rounded-xl px-3 py-2 text-sm text-white placeholder:text-white/30 resize-none"
+                className="w-full bg-white/5 border border-white/20 rounded-xl px-3 py-2 text-sm text-white placeholder:text-white/60 resize-none"
                 rows={3}
               />
             </div>
             <Button
               onClick={scheduleFollowUp}
-              className="bg-blue-600 border border-blue-400/30 text-white active:scale-[0.98]"
+              className="bg-lime-600 border border-lime-400/30 text-white active:scale-[0.98]"
             >
               <CalendarCheck className="h-4 w-4 mr-2" />
               {t("pro.clinicianDashboard.scheduleFollowUpBtn")}
@@ -1357,13 +1372,13 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
         </Card>
       </div>
 
-      <QuickTourModal
+      {syntheticSource && <QuickTourModal
         isOpen={quickTour.shouldShow}
         onClose={quickTour.closeTour}
         title={t("pro.clinicianDashboard.tourTitle")}
         steps={CLINICIAN_DASHBOARD_TOUR_STEPS}
         onDisableAllTours={() => quickTour.setGlobalDisabled(true)}
-      />
+      />}
     </motion.div>
   );
 }

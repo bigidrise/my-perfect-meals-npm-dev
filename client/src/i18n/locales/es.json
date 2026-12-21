@@ -2043,6 +2043,13 @@
     "newOpportunities": "Se añaden nuevas oportunidades regularmente"
   },
   "pro": {
+    "clinicianStudio": {
+      "builderTitle": "Planificador de comidas del paciente",
+      "openBuilder": "Abrir planificador del paciente",
+      "notConnected": "Paciente no conectado",
+      "syntheticUnavailable": "Planificador aislado no disponible",
+      "syntheticUnavailableDesc": "Este paciente simulado no puede acceder a las funciones reales de generación de comidas."
+    },
     "studioAssignedBuilder": {
       "title": "Planificador de comidas del cliente",
       "current": "Planificador asignado actualmente",
@@ -6849,6 +6856,72 @@
     }
   },
   "walkthrough": {
+    "studioClinicianDashboard": {
+      "clinician-overview": {
+        "title": "Resumen del paciente",
+        "description": "Consulta el perfil y el contexto de salud del paciente."
+      },
+      "clinician-protocols": {
+        "title": "Protocolos clínicos",
+        "description": "Consulta la configuración clínica dentro de tu ámbito autorizado."
+      },
+      "clinician-labs": {
+        "title": "Resultados de laboratorio",
+        "description": "Consulta las mediciones clínicas disponibles."
+      },
+      "clinician-life-plan": {
+        "title": "Plan de vida nutricional",
+        "description": "Consulta el plan nutricional actual del paciente."
+      },
+      "clinician-activity": {
+        "title": "Actividad nutricional",
+        "description": "Consulta la actividad nutricional registrada y la adherencia."
+      },
+      "clinician-hydration": {
+        "title": "Hidratación",
+        "description": "Consulta la configuración de hidratación del paciente."
+      },
+      "clinician-interventions": {
+        "title": "Intervenciones clínicas",
+        "description": "Consulta las herramientas de intervención clínica disponibles."
+      },
+      "clinician-directive-review": {
+        "title": "Revisión de directrices",
+        "description": "Consulta las directrices clínicas dentro de tu ámbito autorizado."
+      },
+      "clinician-composition": {
+        "title": "Composición corporal",
+        "description": "Consulta las mediciones de composición corporal registradas."
+      },
+      "clinician-weight": {
+        "title": "Tendencia de peso",
+        "description": "Consulta los cambios de peso registrados a lo largo del tiempo."
+      },
+      "clinician-macros": {
+        "title": "Objetivos de macronutrientes",
+        "description": "Consulta y ajusta los objetivos nutricionales autorizados."
+      },
+      "clinician-save-targets": {
+        "title": "Guardar objetivos de macros",
+        "description": "Guarda los cambios autorizados en los objetivos del paciente."
+      },
+      "clinician-context": {
+        "title": "Contexto clínico",
+        "description": "Consulta y documenta el contexto clínico y las notas."
+      },
+      "clinician-builder": {
+        "title": "Planificador de comidas del paciente",
+        "description": "Consulta el planificador asignado y cámbialo cuando estés autorizado."
+      },
+      "clinician-open-builder": {
+        "title": "Abrir planificador del paciente",
+        "description": "Abre el planificador de comidas compartido asignado al paciente."
+      },
+      "clinician-followup": {
+        "title": "Programar seguimiento",
+        "description": "Elige una fecha de seguimiento y registra las notas de la cita."
+      }
+    },
     "studioTrainerDashboard": {
       "studio-client-overview": {
         "title": "Resumen del cliente",

@@ -2043,6 +2043,13 @@
     "currentStrategy": "Current Strategy"
   },
   "pro": {
+    "clinicianStudio": {
+      "builderTitle": "Patient's Meal Builder",
+      "openBuilder": "Open Patient's Builder",
+      "notConnected": "Patient not connected",
+      "syntheticUnavailable": "Isolated Builder execution unavailable",
+      "syntheticUnavailableDesc": "This synthetic patient cannot enter live meal-generation routes."
+    },
     "studioAssignedBuilder": {
       "title": "Client's Meal Builder",
       "current": "Current assigned builder",
@@ -6573,6 +6580,72 @@
     }
   },
   "walkthrough": {
+    "studioClinicianDashboard": {
+      "clinician-overview": {
+        "title": "Patient Overview",
+        "description": "Review the patient's profile and health context."
+      },
+      "clinician-protocols": {
+        "title": "Clinical Protocols",
+        "description": "Review clinical settings within your authorized scope."
+      },
+      "clinician-labs": {
+        "title": "Lab Results",
+        "description": "Review available clinical measurements."
+      },
+      "clinician-life-plan": {
+        "title": "Nutrition Life Plan",
+        "description": "Review the patient's current nutrition plan."
+      },
+      "clinician-activity": {
+        "title": "Nutrition Activity",
+        "description": "Review recorded nutrition activity and adherence."
+      },
+      "clinician-hydration": {
+        "title": "Hydration",
+        "description": "Review the patient's hydration settings."
+      },
+      "clinician-interventions": {
+        "title": "Clinical Interventions",
+        "description": "Review available clinical intervention tools."
+      },
+      "clinician-directive-review": {
+        "title": "Directive Review",
+        "description": "Review clinical directives within your authorized scope."
+      },
+      "clinician-composition": {
+        "title": "Body Composition",
+        "description": "Review recorded body composition measurements."
+      },
+      "clinician-weight": {
+        "title": "Weight Trend",
+        "description": "Review changes in recorded weight over time."
+      },
+      "clinician-macros": {
+        "title": "Macro Targets",
+        "description": "Review and adjust authorized nutrition targets."
+      },
+      "clinician-save-targets": {
+        "title": "Save Macro Targets",
+        "description": "Save authorized target changes to the patient's account."
+      },
+      "clinician-context": {
+        "title": "Clinical Context",
+        "description": "Review and document clinical context and notes."
+      },
+      "clinician-builder": {
+        "title": "Patient's Meal Builder",
+        "description": "Review the assigned builder and change it when authorized."
+      },
+      "clinician-open-builder": {
+        "title": "Open Patient's Builder",
+        "description": "Open the patient's assigned shared meal builder."
+      },
+      "clinician-followup": {
+        "title": "Schedule Follow-Up",
+        "description": "Choose a follow-up date and record appointment notes."
+      }
+    },
     "studioTrainerDashboard": {
       "studio-client-overview": {
         "title": "Client overview",
