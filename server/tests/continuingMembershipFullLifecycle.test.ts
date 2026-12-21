@@ -63,7 +63,7 @@ jest.mock("../db", () => ({
             if (patch.planLookupKey && mockUserRows[0]) {
               Object.assign(mockUserRows[0], patch);
             }
-            if (patch.status && mockTransitionRows[0] && !patch.planLookupKey) {
+            if ((patch.status || patch.effectiveAt) && mockTransitionRows[0] && !patch.planLookupKey) {
               Object.assign(mockTransitionRows[0], patch);
             }
             return Promise.resolve(undefined).then(resolve);
@@ -99,6 +99,7 @@ import {
   withdrawOrganizationContinuationTransition,
   cancelPendingOrganizationTransitionsForReversal,
   executeScheduledOrganizationProTransition,
+  reconcileDueOrganizationProTransitions,
   PRO_PAYMENT_ACTION_REQUIRED_NOTICE,
 } from "../services/organizationProTransitionExecutionService";
 
@@ -362,5 +363,50 @@ describe("Continuing Membership Full Lifecycle (Enrollment, Switching, Essential
     expect(mockTransitionRows[0].customerNoticeCode).toBe(PRO_PAYMENT_ACTION_REQUIRED_NOTICE);
     expect(mockUserRows[0].planLookupKey).toBeNull();
     expect(mockUserRows[0].personalPlanLookupKey).toBeNull();
+  });
+
+  it("7. normal monthly Organization renewals advance effectiveAt forward without premature charges or treating renewal as withdrawal", async () => {
+    const month1End = new Date("2027-01-20T22:50:58.000Z");
+    const month2EndSec = Math.floor(new Date("2027-02-20T22:50:58.000Z").getTime() / 1000);
+    mockTransitionRows.push({
+      id: "tr-renew",
+      userId: "user-1",
+      businessId: "biz-1",
+      sourceOrgSubscriptionId: "sub_org_renew",
+      personalStripeCustomerId: "cus_personal_1",
+      targetPlanKey: "mpm_premium",
+      recurringPriceCents: 2999,
+      transitionMode: "new_personal_setup",
+      effectiveAt: month1End,
+      status: "authorized_scheduled",
+      authorizedPaymentMethodId: "pm_personal_1",
+    });
+
+    const subsCreate = jest.fn();
+    selectCallIndex = 0;
+    selectQueue = [() => [mockTransitionRows[0]]];
+
+    const stats = await reconcileDueOrganizationProTransitions({
+      now: new Date("2027-01-21T00:00:00.000Z"),
+      stripe: {
+        subscriptions: {
+          retrieve: jest.fn(async () => ({
+            id: "sub_org_renew",
+            status: "active",
+            cancel_at_period_end: false,
+            current_period_end: month2EndSec,
+          })),
+          create: subsCreate,
+        },
+      } as any,
+    });
+
+    expect(stats.checked).toBe(1);
+    expect(stats.stillActiveDeferred).toBe(1);
+    expect(stats.reversed).toBe(0);
+    expect(stats.completed).toBe(0);
+    expect(subsCreate).not.toHaveBeenCalled();
+    expect(mockTransitionRows[0].status).toBe("authorized_scheduled");
+    expect(mockTransitionRows[0].effectiveAt.toISOString()).toBe("2027-02-20T22:50:58.000Z");
   });
 });

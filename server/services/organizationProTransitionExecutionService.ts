@@ -1035,7 +1035,30 @@ export async function reconcileDueOrganizationProTransitions(input: {
     try {
       const orgSub = await input.stripe.subscriptions.retrieve(row.sourceOrgSubscriptionId);
       if (orgSub.status === "active" && !orgSub.cancel_at_period_end) {
-        // Reversal occurred out-of-band in Stripe -> cancel scheduled Pro transition
+        const subPeriodEndSec =
+          (orgSub as any).current_period_end ??
+          orgSub.items?.data?.[0]?.current_period_end ??
+          null;
+        const nextPeriodEndMs =
+          typeof subPeriodEndSec === "number" && Number.isFinite(subPeriodEndSec)
+            ? subPeriodEndSec * 1000
+            : null;
+        if (nextPeriodEndMs !== null && nextPeriodEndMs > row.effectiveAt.getTime()) {
+          // Ordinary monthly Organization renewal advanced the billing cycle:
+          // preserve the customer's continuing-membership authorization, advance effectiveAt
+          // to the new paid-through date, and never charge prematurely.
+          const nextEffectiveAt = new Date(nextPeriodEndMs);
+          await db
+            .update(organizationMembershipTransitions)
+            .set({
+              effectiveAt: nextEffectiveAt,
+              updatedAt: new Date(),
+            })
+            .where(eq(organizationMembershipTransitions.id, row.id));
+          stats.stillActiveDeferred += 1;
+          continue;
+        }
+        // Reversal occurred out-of-band in Stripe within the same cycle -> cancel scheduled transition
         await db
           .update(organizationMembershipTransitions)
           .set({ status: "cancelled_by_reversal", updatedAt: new Date() })
