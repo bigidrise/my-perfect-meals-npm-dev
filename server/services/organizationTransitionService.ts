@@ -11,12 +11,60 @@
  */
 import { getTierForLookupKey, type PlanTier } from "../../shared/planFeatures";
 import type {
+  ContinuingMembershipOption,
   OrganizationCancellationPreview,
   OrganizationPostCancellationOutcome,
 } from "../../shared/serviceBilling";
 
 export const PRO_CONTINUATION_PLAN_KEY = "mpm_premium" as const;
 export const PRO_CONTINUATION_MONTHLY_PRICE_USD = 29.99 as const;
+export const ESSENTIAL_CONTINUATION_PLAN_KEY = "mpm_basic" as const;
+export const ESSENTIAL_CONTINUATION_MONTHLY_PRICE_USD = 19.99 as const;
+export const CONTINUATION_PLAN_PRICES_USD: Record<"mpm_premium" | "mpm_basic", number> = {
+  mpm_premium: PRO_CONTINUATION_MONTHLY_PRICE_USD,
+  mpm_basic: ESSENTIAL_CONTINUATION_MONTHLY_PRICE_USD,
+};
+export const CONTINUATION_PLAN_PRICES_CENTS: Record<"mpm_premium" | "mpm_basic", number> = {
+  mpm_premium: 2999,
+  mpm_basic: 1999,
+};
+export const PRO_CONTINUATION_CONSENT_VERSION = "org_pro_continuation_v1" as const;
+export const PRO_PAYMENT_ACTION_REQUIRED_NOTICE = "pro_continuation_payment_failed" as const;
+
+export function buildContinuingMembershipOptions(
+  paidThrough: string | null,
+  existingPersonalTier: PlanTier,
+): ContinuingMembershipOption[] {
+  return [
+    {
+      planLookupKey: "mpm_premium",
+      planLabel: "Pro",
+      monthlyPriceUsd: PRO_CONTINUATION_MONTHLY_PRICE_USD,
+      recommended: true,
+      requiresSeparatePaymentAuthorization: existingPersonalTier !== "basic",
+      affiliateMinimumPersonalTier: true,
+      billingStartDate: paidThrough,
+    },
+    {
+      planLookupKey: "mpm_basic",
+      planLabel: "Essential",
+      monthlyPriceUsd: ESSENTIAL_CONTINUATION_MONTHLY_PRICE_USD,
+      recommended: false,
+      requiresSeparatePaymentAuthorization: existingPersonalTier !== "basic",
+      affiliateMinimumPersonalTier: false,
+      billingStartDate: paidThrough,
+    },
+    {
+      planLookupKey: "free",
+      planLabel: "Free",
+      monthlyPriceUsd: 0,
+      recommended: false,
+      requiresSeparatePaymentAuthorization: false,
+      affiliateMinimumPersonalTier: false,
+      billingStartDate: paidThrough,
+    },
+  ];
+}
 
 export function computeDaysRemaining(
   paidThrough: string | null | undefined,
@@ -115,6 +163,10 @@ export function evaluateOrganizationCancellationTransition(
     existingPersonalPlanKey: sanitizedPersonalKey,
     existingPersonalTier,
     existingPersonalRequiresInPlaceUpgrade,
+    continuationOptions:
+      resultingOutcome === "pro_continuation_eligible"
+        ? buildContinuingMembershipOptions(input.paidThrough, existingPersonalTier)
+        : [],
     proContinuationOffer:
       resultingOutcome === "pro_continuation_eligible"
         ? {

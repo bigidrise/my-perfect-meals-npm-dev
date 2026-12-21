@@ -128,6 +128,7 @@ router.post("/organization-access/:businessId/addon/:action", requireAuth, async
 import {
   authorizeOrganizationProContinuation,
   reconcilePersonalSetupAuthorizationForUser,
+  withdrawOrganizationContinuationTransition,
   OrganizationProTransitionError,
 } from "../services/organizationProTransitionExecutionService";
 
@@ -154,10 +155,13 @@ router.post("/organization-access/:businessId/pro-continuation", requireAuth, as
       process.env.REPLIT_DEPLOYMENT !== "true"
         ? resolveStripeRedirectOrigin(process.env, requestOrigin)
         : requestOrigin;
+    const requestedTargetPlan =
+      req.body?.targetPlanKey === "mpm_basic" ? "mpm_basic" : "mpm_premium";
     const result = await authorizeOrganizationProContinuation({
       userId: (req as any).authUser.id,
       businessId,
       originUrl,
+      targetPlanKey: requestedTargetPlan,
       explicitConsent: req.body?.explicitConsent === true,
       acknowledgedPriceUsd: Number(req.body?.acknowledgedPriceUsd),
       acknowledgedEffectiveAt:
@@ -173,8 +177,23 @@ router.post("/organization-access/:businessId/pro-continuation", requireAuth, as
     }
     console.error("[organization-pro-continuation] error:", error);
     return res.status(503).json({
-      error: "Unable to schedule Pro continuation right now. No charge was made.",
+      error: "Unable to schedule continuing membership right now. No charge was made.",
     });
+  }
+});
+
+router.post("/organization-access/:businessId/continuation/withdraw", requireAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const { businessId } = req.params;
+  try {
+    const result = await withdrawOrganizationContinuationTransition({
+      userId: (req as any).authUser.id,
+      businessId,
+    });
+    return res.json({ withdrawn: result.withdrawnCount > 0, withdrawnCount: result.withdrawnCount });
+  } catch (error) {
+    console.error("[organization-continuation/withdraw] error:", error);
+    return res.status(503).json({ error: "Unable to update continuing membership right now." });
   }
 });
 

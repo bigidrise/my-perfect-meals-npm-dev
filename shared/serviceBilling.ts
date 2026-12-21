@@ -8,6 +8,18 @@ export interface ServiceBillingStatus {
   paidThrough: string | null;
 }
 
+export type ContinuingMembershipPlanKey = "mpm_premium" | "mpm_basic" | "free";
+
+export interface ContinuingMembershipOption {
+  planLookupKey: ContinuingMembershipPlanKey;
+  planLabel: "Pro" | "Essential" | "Free";
+  monthlyPriceUsd: number;
+  recommended: boolean;
+  requiresSeparatePaymentAuthorization: boolean;
+  affiliateMinimumPersonalTier: boolean;
+  billingStartDate: string | null;
+}
+
 export type OrganizationPostCancellationOutcome =
   | "preserved_by_other_organization"
   | "preserved_by_independent_studio"
@@ -25,7 +37,9 @@ export interface OrganizationCancellationPreview {
   existingPersonalTier: "free" | "basic" | "premium" | "ultimate";
   /** True when user has an existing Essential (basic) personal plan that should upgrade in place rather than creating a second personal subscription. */
   existingPersonalRequiresInPlaceUpgrade: boolean;
-  /** Optional $29.99/month Pro continuation details — populated ONLY when resultingOutcome === "pro_continuation_eligible". */
+  /** Continuing membership options (Pro $29.99, Essential $19.99, Free $0) when eligible. */
+  continuationOptions?: ContinuingMembershipOption[];
+  /** Optional $29.99/month Pro continuation details — preserved for backward compatibility. */
   proContinuationOffer: {
     planLookupKey: "mpm_premium";
     planLabel: "Pro";
@@ -53,11 +67,14 @@ export interface OrganizationAccessEntry {
   historicalRevenueBusinessId?: string | null;
   /** Server-computed cancellation & membership transition preview for active/ending owned paid organizations. */
   cancellationPreview?: OrganizationCancellationPreview | null;
-  /** Current state of any optional Pro continuation transition for this organization. */
+  /** Current state of any scheduled continuing membership transition for this organization. */
   proTransitionStatus?: {
     id: string;
     status: "pending_authorization" | "authorized_scheduled" | "payment_failed" | "completed";
+    targetPlanKey: "mpm_premium" | "mpm_basic";
+    recurringPriceCents: number;
     effectiveAt: string;
+    hasAuthorizedPaymentMethod?: boolean;
     failureCode?: string | null;
     customerNoticeCode?: string | null;
   } | null;

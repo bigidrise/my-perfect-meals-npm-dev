@@ -33,11 +33,13 @@ import {
   type OrganizationMembershipTransition,
 } from "../db/schema/organizationMembershipTransitions";
 import { users } from "@shared/schema";
-import { getEntitlementsForPlan } from "@shared/planFeatures";
+import { getEntitlementsForTier, getTierForLookupKey } from "@shared/planFeatures";
 import { STRIPE_PRICE_IDS } from "../config/stripePrices";
 import { readServiceBillingStatus, readVerifiedServiceBillingStatus } from "./serviceBillingStatus";
 import { isApprovedStudioPlanForType } from "./studioStripePlanCatalog";
 import {
+  CONTINUATION_PLAN_PRICES_CENTS,
+  CONTINUATION_PLAN_PRICES_USD,
   evaluateOrganizationCancellationTransition,
   PRO_CONTINUATION_MONTHLY_PRICE_USD,
   PRO_CONTINUATION_PLAN_KEY,
@@ -131,6 +133,7 @@ export async function authorizeOrganizationProContinuation(input: {
   userId: string;
   businessId: string;
   originUrl: string;
+  targetPlanKey?: "mpm_premium" | "mpm_basic";
   explicitConsent?: boolean;
   acknowledgedPriceUsd?: number;
   acknowledgedEffectiveAt?: string | null;
@@ -139,25 +142,33 @@ export async function authorizeOrganizationProContinuation(input: {
   transitionId: string;
   mode: "new_personal_setup" | "in_place_essential_upgrade";
   status: "pending_authorization" | "authorized_scheduled";
+  targetPlanKey: "mpm_premium" | "mpm_basic";
+  reusedPaymentMethod?: boolean;
   checkoutUrl: string | null;
   effectiveAt: string;
   monthlyPriceUsd: number;
   consentAcceptedAt: string;
 }> {
+  const targetPlanKey: "mpm_premium" | "mpm_basic" =
+    input.targetPlanKey === "mpm_basic" ? "mpm_basic" : PRO_CONTINUATION_PLAN_KEY;
+  const expectedPriceUsd = CONTINUATION_PLAN_PRICES_USD[targetPlanKey];
+  const expectedPriceCents = CONTINUATION_PLAN_PRICES_CENTS[targetPlanKey];
+  const planDisplayName = targetPlanKey === "mpm_basic" ? "Essential" : "Pro";
+
   if (
     input.explicitConsent !== true ||
-    Number(input.acknowledgedPriceUsd) !== PRO_CONTINUATION_MONTHLY_PRICE_USD
+    Number(input.acknowledgedPriceUsd) !== expectedPriceUsd
   ) {
     throw new OrganizationProTransitionError(
-      "Explicit customer consent acknowledging the $29.99/month recurring price and effective date is required.",
+      `Explicit customer consent acknowledging the $${expectedPriceUsd.toFixed(2)}/month recurring price and effective date is required.`,
       400,
       "CONSENT_REQUIRED",
     );
   }
-  const proPriceId = STRIPE_PRICE_IDS[PRO_CONTINUATION_PLAN_KEY];
-  if (!proPriceId) {
+  const targetPriceId = STRIPE_PRICE_IDS[targetPlanKey];
+  if (!targetPriceId) {
     throw new OrganizationProTransitionError(
-      "Pro continuation pricing is not configured.",
+      `${planDisplayName} continuation pricing is not configured.`,
       503,
       "PRO_PRICE_UNAVAILABLE",
     );
@@ -280,7 +291,19 @@ export async function authorizeOrganizationProContinuation(input: {
   const consentAcceptedAt = new Date();
   const idempotencyKey = `org-pro-transition:${input.userId}:${business.id}:${business.stripeSubscriptionId}`;
 
-  if (evaluation.preview.existingPersonalRequiresInPlaceUpgrade && userRow.stripeSubscriptionId) {
+  if (evaluation.preview.existingPersonalTier === "basic" && targetPlanKey === "mpm_basic") {
+    throw new OrganizationProTransitionError(
+      "Your existing Essential personal subscription will continue automatically without creating a duplicate plan.",
+      409,
+      "ALREADY_ON_ESSENTIAL",
+    );
+  }
+
+  if (
+    targetPlanKey === "mpm_premium" &&
+    evaluation.preview.existingPersonalRequiresInPlaceUpgrade &&
+    userRow.stripeSubscriptionId
+  ) {
     const [saved] = await db
       .insert(organizationMembershipTransitions)
       .values({
@@ -288,27 +311,29 @@ export async function authorizeOrganizationProContinuation(input: {
         businessId: business.id,
         sourceOrgSubscriptionId: business.stripeSubscriptionId,
         personalStripeCustomerId: personalCustomerId,
-        targetPlanKey: PRO_CONTINUATION_PLAN_KEY,
-        recurringPriceCents: 2999,
+        targetPlanKey,
+        recurringPriceCents: expectedPriceCents,
         transitionMode: "in_place_essential_upgrade",
         effectiveAt,
         status: "authorized_scheduled",
         existingPersonalSubscriptionId: userRow.stripeSubscriptionId,
         consentAcceptedAt,
         consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
-        consentRecurringPriceCents: 2999,
+        consentRecurringPriceCents: expectedPriceCents,
         consentEffectiveAt: effectiveAt,
         idempotencyKey,
       })
       .onConflictDoUpdate({
         target: organizationMembershipTransitions.idempotencyKey,
         set: {
+          targetPlanKey,
+          recurringPriceCents: expectedPriceCents,
           status: "authorized_scheduled",
           effectiveAt,
           existingPersonalSubscriptionId: userRow.stripeSubscriptionId,
           consentAcceptedAt,
           consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
-          consentRecurringPriceCents: 2999,
+          consentRecurringPriceCents: expectedPriceCents,
           consentEffectiveAt: effectiveAt,
           failureCode: null,
           customerNoticeCode: null,
@@ -321,9 +346,55 @@ export async function authorizeOrganizationProContinuation(input: {
       transitionId: saved.id,
       mode: "in_place_essential_upgrade",
       status: "authorized_scheduled",
+      targetPlanKey,
       checkoutUrl: null,
       effectiveAt: effectiveAt.toISOString(),
-      monthlyPriceUsd: PRO_CONTINUATION_MONTHLY_PRICE_USD,
+      monthlyPriceUsd: expectedPriceUsd,
+      consentAcceptedAt: consentAcceptedAt.toISOString(),
+    };
+  }
+
+  // If the user already authorized a verified personal payment method on this same
+  // organization transition, allow switching between Pro ($29.99) and Essential ($19.99)
+  // in place without forcing duplicate Stripe Setup Checkout.
+  const [existingAuthorized] = await db
+    .select()
+    .from(organizationMembershipTransitions)
+    .where(eq(organizationMembershipTransitions.idempotencyKey, idempotencyKey))
+    .limit(1);
+
+  if (
+    existingAuthorized &&
+    existingAuthorized.status === "authorized_scheduled" &&
+    existingAuthorized.authorizedPaymentMethodId &&
+    existingAuthorized.personalStripeCustomerId === personalCustomerId
+  ) {
+    const [updated] = await db
+      .update(organizationMembershipTransitions)
+      .set({
+        targetPlanKey,
+        recurringPriceCents: expectedPriceCents,
+        effectiveAt,
+        consentAcceptedAt,
+        consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
+        consentRecurringPriceCents: expectedPriceCents,
+        consentEffectiveAt: effectiveAt,
+        failureCode: null,
+        customerNoticeCode: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizationMembershipTransitions.id, existingAuthorized.id))
+      .returning();
+
+    return {
+      transitionId: updated.id,
+      mode: "new_personal_setup",
+      status: "authorized_scheduled",
+      targetPlanKey,
+      reusedPaymentMethod: true,
+      checkoutUrl: null,
+      effectiveAt: effectiveAt.toISOString(),
+      monthlyPriceUsd: expectedPriceUsd,
       consentAcceptedAt: consentAcceptedAt.toISOString(),
     };
   }
@@ -335,25 +406,27 @@ export async function authorizeOrganizationProContinuation(input: {
       businessId: business.id,
       sourceOrgSubscriptionId: business.stripeSubscriptionId,
       personalStripeCustomerId: personalCustomerId,
-      targetPlanKey: PRO_CONTINUATION_PLAN_KEY,
-      recurringPriceCents: 2999,
+      targetPlanKey,
+      recurringPriceCents: expectedPriceCents,
       transitionMode: "new_personal_setup",
       effectiveAt,
       status: "pending_authorization",
       consentAcceptedAt,
       consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
-      consentRecurringPriceCents: 2999,
+      consentRecurringPriceCents: expectedPriceCents,
       consentEffectiveAt: effectiveAt,
       idempotencyKey,
     })
     .onConflictDoUpdate({
       target: organizationMembershipTransitions.idempotencyKey,
       set: {
+        targetPlanKey,
+        recurringPriceCents: expectedPriceCents,
         effectiveAt,
         status: "pending_authorization",
         consentAcceptedAt,
         consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
-        consentRecurringPriceCents: 2999,
+        consentRecurringPriceCents: expectedPriceCents,
         consentEffectiveAt: effectiveAt,
         failureCode: null,
         customerNoticeCode: null,
@@ -374,7 +447,7 @@ export async function authorizeOrganizationProContinuation(input: {
       transitionId: transition.id,
       userId: input.userId,
       businessId: business.id,
-      targetPlanKey: PRO_CONTINUATION_PLAN_KEY,
+      targetPlanKey,
       consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
     },
   });
@@ -391,9 +464,10 @@ export async function authorizeOrganizationProContinuation(input: {
     transitionId: transition.id,
     mode: "new_personal_setup",
     status: "pending_authorization",
+    targetPlanKey,
     checkoutUrl: session.url ?? null,
     effectiveAt: effectiveAt.toISOString(),
-    monthlyPriceUsd: PRO_CONTINUATION_MONTHLY_PRICE_USD,
+    monthlyPriceUsd: expectedPriceUsd,
     consentAcceptedAt: consentAcceptedAt.toISOString(),
   };
 }
@@ -576,6 +650,18 @@ export async function cancelPendingOrganizationTransitionsForReversal(
 }
 
 /**
+ * Allows a customer to withdraw their scheduled paid continuation (switching to Free $0/mo)
+ * at any time before Organization expiration without affecting Organization access.
+ */
+export async function withdrawOrganizationContinuationTransition(input: {
+  userId: string;
+  businessId: string;
+}): Promise<{ withdrawnCount: number }> {
+  const res = await cancelPendingOrganizationTransitionsForReversal(db, input);
+  return { withdrawnCount: res.cancelledCount };
+}
+
+/**
  * Executes an `authorized_scheduled` $29.99/month Pro transition ONLY upon verified
  * organization expiration (`customer.subscription.deleted`).
  *
@@ -657,8 +743,10 @@ export async function executeScheduledOrganizationProTransition(input: {
     return { outcome: "cancelled_superseded" };
   }
 
-  const proPriceId = STRIPE_PRICE_IDS[PRO_CONTINUATION_PLAN_KEY];
-  if (!proPriceId) {
+  const resolvedPlanKey: "mpm_premium" | "mpm_basic" =
+    transition.targetPlanKey === "mpm_basic" ? "mpm_basic" : PRO_CONTINUATION_PLAN_KEY;
+  const targetPriceId = STRIPE_PRICE_IDS[resolvedPlanKey];
+  if (!targetPriceId) {
     await db
       .update(organizationMembershipTransitions)
       .set({
@@ -697,14 +785,14 @@ export async function executeScheduledOrganizationProTransition(input: {
       executedSub = await input.stripe.subscriptions.update(
         existingSub.id,
         {
-          items: [{ id: itemId, price: proPriceId }],
+          items: [{ id: itemId, price: targetPriceId }],
           proration_behavior: "create_prorations",
           payment_behavior: "error_if_incomplete",
           expand: ["latest_invoice"],
           metadata: {
             ...(existingSub.metadata ?? {}),
             userId: input.userId,
-            planLookupKey: PRO_CONTINUATION_PLAN_KEY,
+            planLookupKey: resolvedPlanKey,
             transitionId: transition.id,
           },
         },
@@ -720,13 +808,13 @@ export async function executeScheduledOrganizationProTransition(input: {
       executedSub = await input.stripe.subscriptions.create(
         {
           customer: transition.personalStripeCustomerId,
-          items: [{ price: proPriceId }],
+          items: [{ price: targetPriceId }],
           default_payment_method: transition.authorizedPaymentMethodId,
           payment_behavior: "error_if_incomplete",
           expand: ["latest_invoice"],
           metadata: {
             userId: input.userId,
-            planLookupKey: PRO_CONTINUATION_PLAN_KEY,
+            planLookupKey: resolvedPlanKey,
             transitionId: transition.id,
             sourceBusinessId: input.businessId,
           },
@@ -772,18 +860,18 @@ export async function executeScheduledOrganizationProTransition(input: {
       })
       .where(eq(organizationMembershipTransitions.id, transition.id));
 
-    // Persist verified Personal Pro entitlement immediately so missed/delayed webhooks
-    // cannot leave a paid user without Pro access. Never throw payment_failed after
+    // Persist verified continuing personal entitlement immediately so missed/delayed webhooks
+    // cannot leave a paid user without access. Never throw payment_failed after
     // Stripe has already succeeded and charged the verified subscription.
     try {
       await db
         .update(users)
         .set({
-          planLookupKey: PRO_CONTINUATION_PLAN_KEY,
-          personalPlanLookupKey: PRO_CONTINUATION_PLAN_KEY,
+          planLookupKey: resolvedPlanKey,
+          personalPlanLookupKey: resolvedPlanKey,
           stripeSubscriptionId: executedSub.id,
           subscriptionStatus: "active",
-          entitlements: getEntitlementsForPlan(PRO_CONTINUATION_PLAN_KEY),
+          entitlements: getEntitlementsForTier(getTierForLookupKey(resolvedPlanKey)),
         })
         .where(eq(users.id, input.userId));
     } catch {

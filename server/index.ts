@@ -1941,6 +1941,11 @@ import('./services/reminderScheduler').then(({ startReminderScheduler }) => {
   startReminderScheduler();
 }).catch((err) => console.error('[index] Failed to start reminder scheduler:', err));
 
+// Organization-to-Personal continuing membership missed-webhook reconciler
+import('./services/organizationTransitionScheduler').then(({ startOrganizationTransitionReconciler }) => {
+  startOrganizationTransitionReconciler();
+}).catch((err) => console.error('[index] Failed to start organization transition reconciler:', err));
+
 // MPB Generated Meals — DB persistence for child meal cards + images
 setTimeout(async () => {
   try {

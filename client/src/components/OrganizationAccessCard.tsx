@@ -89,9 +89,33 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
   const [confirmEnd, setConfirmEnd] = useState<OrganizationAccessEntry | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState<OrganizationAccessEntry | null>(null);
   const [proConsentChecked, setProConsentChecked] = useState(false);
+  const [selectedContinuationPlan, setSelectedContinuationPlan] = useState<"mpm_premium" | "mpm_basic" | "free">("mpm_premium");
 
-  async function scheduleProContinuation(organization: OrganizationAccessEntry) {
+  function openEndDialog(organization: OrganizationAccessEntry) {
+    let initialPlan: "mpm_premium" | "mpm_basic" | "free" = "mpm_premium";
+    if (organization.proTransitionStatus?.status === "authorized_scheduled") {
+      initialPlan = organization.proTransitionStatus.targetPlanKey === "mpm_basic" ? "mpm_basic" : "mpm_premium";
+    } else if (organization.businessId) {
+      try {
+        const saved = sessionStorage.getItem(`mpm.orgContinuationChoice.${organization.businessId}`);
+        if (saved === "mpm_basic" || saved === "free" || saved === "mpm_premium") {
+          initialPlan = saved;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setSelectedContinuationPlan(initialPlan);
+    setProConsentChecked(false);
+    setConfirmEnd(organization);
+  }
+
+  async function scheduleProContinuation(
+    organization: OrganizationAccessEntry,
+    targetPlanKey: "mpm_premium" | "mpm_basic" = selectedContinuationPlan === "mpm_basic" ? "mpm_basic" : "mpm_premium",
+  ) {
     if (!organization.businessId || !organization.paidThrough) return;
+    const acknowledgedPriceUsd = targetPlanKey === "mpm_basic" ? 19.99 : 29.99;
     setBusyBusinessId(organization.businessId);
     setActionError(null);
     try {
@@ -105,8 +129,9 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
             ...getAuthHeaders(),
           },
           body: JSON.stringify({
+            targetPlanKey,
             explicitConsent: true,
-            acknowledgedPriceUsd: 29.99,
+            acknowledgedPriceUsd,
             acknowledgedEffectiveAt: organization.paidThrough,
           }),
         },
@@ -125,6 +150,36 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
       setProConsentChecked(false);
     } catch (err) {
       setActionError({ context: "organizationCheckout", payload: getWorkspaceErrorPayload(err) });
+    } finally {
+      setBusyBusinessId(null);
+    }
+  }
+
+  async function withdrawContinuation(organization: OrganizationAccessEntry) {
+    if (!organization.businessId) return;
+    setBusyBusinessId(organization.businessId);
+    setActionError(null);
+    try {
+      const response = await fetch(
+        apiUrl(`/api/business/workspace/organization-access/${encodeURIComponent(organization.businessId)}/continuation/withdraw`),
+        {
+          method: "POST",
+          credentials: "include",
+          headers: getAuthHeaders(),
+        },
+      );
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw { workspaceApiError: true, payload: body };
+      }
+      try {
+        sessionStorage.setItem(`mpm.orgContinuationChoice.${organization.businessId}`, "free");
+      } catch {
+        // Ignore storage errors
+      }
+      setStatus(await loadStatus());
+    } catch (err) {
+      setActionError({ context: "organizationRenewal", payload: getWorkspaceErrorPayload(err) });
     } finally {
       setBusyBusinessId(null);
     }
@@ -317,11 +372,45 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                 {(organization.canManageRenewal || organization.canReconnect) && (
                   <p className="text-xs font-semibold text-white/80">{t("organizationAccess.subscriptionRenewal")}</p>
                 )}
+                {(organization.state === "active" || organization.state === "ending") && organization.paidThrough && (
+                  <div className="rounded-lg border border-white/10 bg-black/30 p-2.5 space-y-1 text-xs" data-testid="organization-billing-status-summary">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-gray-300">{t("organizationAccess.accessStatusLabel")}</span>
+                      <span className="font-semibold text-emerald-300">{t("organizationAccess.activePaid")}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-gray-300">{t("organizationAccess.renewalStatusLabel")}</span>
+                      <span className={`font-semibold ${organization.state === "ending" ? "text-amber-300" : "text-white"}`}>
+                        {organization.state === "ending"
+                          ? t("organizationAccess.renewalStatusEnding", {
+                              date: formatPaidThrough(organization.paidThrough, locale, t),
+                            })
+                          : t("organizationAccess.renewalStatusActive")}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-gray-300">{t("organizationAccess.paidThroughLabel")}</span>
+                      <span className="font-semibold text-white">
+                        {formatPaidThrough(organization.paidThrough, locale, t)}
+                      </span>
+                    </div>
+                    {organization.proTransitionStatus?.status === "authorized_scheduled" && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-1">
+                        <span className="text-gray-300">{t("organizationAccess.continuingMembershipLabel")}</span>
+                        <span className="font-semibold text-emerald-200">
+                          {organization.proTransitionStatus.targetPlanKey === "mpm_basic"
+                            ? `${t("organizationAccess.planEssential")} (${t("organizationAccess.planEssentialPrice")})`
+                            : `${t("organizationAccess.planPro")} (${t("organizationAccess.planProPrice")})`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {organization.canManageRenewal && organization.businessId &&
                   organization.state === "active" && organization.paidThrough && (
                   <Button type="button" disabled={busyBusinessId !== null}
                     className="h-11 w-full border border-red-500 bg-red-700 px-5 font-semibold text-white hover:bg-red-800 active:bg-red-900 focus-visible:ring-red-400 sm:w-auto"
-                    onClick={() => setConfirmEnd(organization)}
+                    onClick={() => openEndDialog(organization)}
                     data-testid="end-organization-access">
                     {t("organizationAccess.end")}
                   </Button>
@@ -344,11 +433,39 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                   </Button>
                 )}
                 {organization.proTransitionStatus?.status === "authorized_scheduled" && (
-                  <p className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200" data-testid="pro-transition-scheduled-banner">
-                    {t("organizationAccess.proScheduledBanner", {
-                      date: formatPaidThrough(organization.proTransitionStatus.effectiveAt, locale, t),
-                    })}
-                  </p>
+                  <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 space-y-2" data-testid="pro-transition-scheduled-banner">
+                    <p className="text-xs text-emerald-200">
+                      {t("organizationAccess.scheduledTransitionBanner", {
+                        plan: organization.proTransitionStatus.targetPlanKey === "mpm_basic"
+                          ? t("organizationAccess.planEssential")
+                          : t("organizationAccess.planPro"),
+                        price: organization.proTransitionStatus.targetPlanKey === "mpm_basic"
+                          ? t("organizationAccess.planEssentialPrice")
+                          : t("organizationAccess.planProPrice"),
+                        date: formatPaidThrough(organization.proTransitionStatus.effectiveAt, locale, t),
+                      })}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        disabled={busyBusinessId !== null}
+                        className="h-9 bg-orange-600 px-3 text-xs font-semibold text-white hover:bg-orange-500"
+                        onClick={() => openEndDialog(organization)}
+                        data-testid="change-continuation-selection"
+                      >
+                        {t("organizationAccess.changeContinuationButton")}
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={busyBusinessId !== null}
+                        className="h-9 border border-white/30 bg-black/70 px-3 text-xs font-semibold text-white hover:bg-zinc-900"
+                        onClick={() => void withdrawContinuation(organization)}
+                        data-testid="withdraw-continuation-button"
+                      >
+                        {t("organizationAccess.switchToFreeButton")}
+                      </Button>
+                    </div>
+                  </div>
                 )}
                 {organization.proTransitionStatus?.status === "payment_failed" && (
                   <div className="rounded-lg border border-red-400/40 bg-red-950/50 p-3 space-y-2" role="alert" data-testid="pro-transition-payment-failed-banner">
@@ -485,50 +602,149 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
           </div>
         )}
 
-        {confirmEnd?.cancellationPreview?.proContinuationOffer && (
-          <div className="rounded-xl border border-orange-400/35 bg-orange-500/10 p-3 space-y-2.5" data-testid="pro-continuation-offer-box">
-            <p className="text-xs font-bold uppercase tracking-wider text-orange-300">
-              {t("organizationAccess.proContinuationTitle")}
-            </p>
-            <p className="text-xs text-gray-200 leading-relaxed">
-              {t("organizationAccess.proContinuationBody", {
-                date: confirmEnd.paidThrough && Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
-                  ? formatPaidThrough(confirmEnd.paidThrough, locale, t)
-                  : t("organizationAccess.billingDateReview"),
-              })}
-            </p>
-            <p className="text-xs text-gray-300">
-              {confirmEnd.cancellationPreview.existingPersonalRequiresInPlaceUpgrade
-                ? t("organizationAccess.proContinuationInPlaceNote")
-                : t("organizationAccess.proContinuationOptionalNote")}
-            </p>
-            <label className="flex items-start gap-2.5 cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={proConsentChecked}
-                onChange={(e) => setProConsentChecked(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-white/40 bg-black accent-orange-500"
-                data-testid="pro-continuation-consent-checkbox"
-              />
-              <span className="text-xs text-white leading-snug">
-                {t("organizationAccess.proConsentLabel", {
-                  date: confirmEnd.paidThrough && Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
-                    ? formatPaidThrough(confirmEnd.paidThrough, locale, t)
-                    : t("organizationAccess.billingDateReview"),
+        {confirmEnd?.cancellationPreview?.proContinuationOffer && (() => {
+          const effectiveDateStr =
+            confirmEnd.paidThrough && Number.isFinite(new Date(confirmEnd.paidThrough).getTime())
+              ? formatPaidThrough(confirmEnd.paidThrough, locale, t)
+              : t("organizationAccess.billingDateReview");
+          const alreadyAuthorized =
+            confirmEnd.proTransitionStatus?.status === "authorized_scheduled" &&
+            Boolean(confirmEnd.proTransitionStatus.hasAuthorizedPaymentMethod);
+          const selectedPlanLabel =
+            selectedContinuationPlan === "mpm_premium"
+              ? t("organizationAccess.planPro")
+              : selectedContinuationPlan === "mpm_basic"
+                ? t("organizationAccess.planEssential")
+                : t("organizationAccess.planFree");
+          const selectedPlanPrice =
+            selectedContinuationPlan === "mpm_premium"
+              ? t("organizationAccess.planProPrice")
+              : selectedContinuationPlan === "mpm_basic"
+                ? t("organizationAccess.planEssentialPrice")
+                : t("organizationAccess.planFreePrice");
+          return (
+            <div className="rounded-xl border border-orange-400/35 bg-orange-500/10 p-3 space-y-2.5" data-testid="pro-continuation-offer-box">
+              <p className="text-xs font-bold uppercase tracking-wider text-orange-300">
+                {t("organizationAccess.chooseContinuingTitle")}
+              </p>
+              <p className="text-xs text-gray-200 leading-relaxed">
+                {t("organizationAccess.chooseContinuingSubtitle")}
+              </p>
+              <div className="flex flex-wrap gap-2" data-testid="continuing-membership-pills">
+                {(
+                  [
+                    { key: "mpm_premium", label: t("organizationAccess.planPro"), price: t("organizationAccess.planProPrice"), rec: true },
+                    { key: "mpm_basic", label: t("organizationAccess.planEssential"), price: t("organizationAccess.planEssentialPrice"), rec: false },
+                    { key: "free", label: t("organizationAccess.planFree"), price: t("organizationAccess.planFreePrice"), rec: false },
+                  ] as const
+                ).map((opt) => {
+                  const active = selectedContinuationPlan === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      disabled={busyBusinessId !== null}
+                      onClick={() => {
+                        setSelectedContinuationPlan(opt.key);
+                        setProConsentChecked(false);
+                      }}
+                      data-testid={`choose-continuation-${opt.key}`}
+                      aria-pressed={active}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        active
+                          ? "bg-orange-600 text-white border border-orange-400"
+                          : "bg-black/60 text-white/90 border border-white/25 hover:bg-white/15"
+                      }`}
+                    >
+                      {opt.label} · {opt.price}
+                      {opt.rec ? ` (${t("organizationAccess.planRecommended")})` : ""}
+                    </button>
+                  );
                 })}
-              </span>
-            </label>
-            <Button
-              type="button"
-              disabled={!proConsentChecked || busyBusinessId !== null}
-              className="h-10 w-full bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-500 disabled:opacity-50"
-              onClick={() => confirmEnd && void scheduleProContinuation(confirmEnd)}
-              data-testid="authorize-pro-continuation-button"
-            >
-              {busyBusinessId ? t("workspaceAccess.checking") : t("organizationAccess.authorizeProContinuation")}
-            </Button>
-          </div>
-        )}
+              </div>
+
+              <div className="rounded-lg border border-white/15 bg-black/40 p-2.5 space-y-1 text-xs" data-testid="continuing-membership-summary">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-gray-300">{t("organizationAccess.resultingMembershipLabel")}</span>
+                  <span className="font-semibold text-white">{selectedPlanLabel}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-gray-300">{t("organizationAccess.effectiveDateLabel")}</span>
+                  <span className="font-semibold text-white">{effectiveDateStr}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-gray-300">{t("organizationAccess.recurringPriceLabel")}</span>
+                  <span className="font-semibold text-white">{selectedPlanPrice}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-gray-300">{t("organizationAccess.amountDueTodayLabel")}</span>
+                  <span className="font-semibold text-emerald-300">{t("organizationAccess.amountDueTodayZero")}</span>
+                </div>
+              </div>
+
+              {alreadyAuthorized && selectedContinuationPlan !== "free" && (
+                <p className="text-xs text-emerald-200" data-testid="already-authorized-note">
+                  {t("organizationAccess.alreadyAuthorizedNote")}
+                </p>
+              )}
+
+              {selectedContinuationPlan === "free" ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-gray-200">{t("organizationAccess.freeFallbackSummary")}</p>
+                  {confirmEnd.proTransitionStatus?.status === "authorized_scheduled" && (
+                    <Button
+                      type="button"
+                      disabled={busyBusinessId !== null}
+                      className="h-9 w-full border border-white/30 bg-black/70 px-3 text-xs font-semibold text-white hover:bg-zinc-900"
+                      onClick={() => void withdrawContinuation(confirmEnd)}
+                      data-testid="modal-switch-to-free-button"
+                    >
+                      {t("organizationAccess.switchToFreeButton")}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <label className="flex items-start gap-2.5 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={proConsentChecked}
+                      onChange={(e) => setProConsentChecked(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-white/40 bg-black accent-orange-500"
+                      data-testid="pro-continuation-consent-checkbox"
+                    />
+                    <span className="text-xs text-white leading-snug">
+                      {t("organizationAccess.continuationConsentLabel", {
+                        plan: selectedPlanLabel,
+                        price: selectedPlanPrice,
+                        date: effectiveDateStr,
+                      })}
+                    </span>
+                  </label>
+                  <Button
+                    type="button"
+                    disabled={!proConsentChecked || busyBusinessId !== null}
+                    className="h-10 w-full bg-orange-600 px-4 text-xs font-semibold text-white hover:bg-orange-500 disabled:opacity-50"
+                    onClick={() =>
+                      confirmEnd &&
+                      void scheduleProContinuation(
+                        confirmEnd,
+                        selectedContinuationPlan === "mpm_basic" ? "mpm_basic" : "mpm_premium",
+                      )
+                    }
+                    data-testid="authorize-pro-continuation-button"
+                  >
+                    {busyBusinessId
+                      ? t("workspaceAccess.checking")
+                      : alreadyAuthorized
+                        ? t("organizationAccess.updateContinuationButton", { plan: selectedPlanLabel, price: selectedPlanPrice })
+                        : t("organizationAccess.authorizeContinuationButton", { plan: selectedPlanLabel, price: selectedPlanPrice })}
+                  </Button>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         <ul className="list-disc space-y-1.5 pl-5 text-xs text-gray-200">
           <li>{t("organizationAccess.endRenewal")}</li>
