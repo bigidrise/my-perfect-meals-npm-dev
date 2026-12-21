@@ -5592,8 +5592,10 @@
     "myPromoCodeLabel": "My Promo Code",
     "myQrCodeLabel": "My QR Code",
     "noBusinessOfferLinks": "No active Business Offer Links assigned yet.",
-    "orgContactNameLabel": "Organization contact name (required)",
-    "orgContactEmailLabel": "Organization business email (required)"
+    "orgContactNameLabel": "Organization contact full name — first & last (required)",
+    "orgContactEmailLabel": "Organization business email (required)",
+    "orgContactFullNameError": "Enter the contact’s full name (first and last name).",
+    "orgContactEmailError": "Enter a valid organization business email address."
   },
   "affiliateOverview": {
     "foundingFullTerm": "48-month estimate",

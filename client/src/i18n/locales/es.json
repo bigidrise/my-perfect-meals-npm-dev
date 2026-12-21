@@ -5868,8 +5868,10 @@
     "myPromoCodeLabel": "Mi código promocional",
     "myQrCodeLabel": "Mi código QR",
     "noBusinessOfferLinks": "Aún no hay enlaces de oferta comercial activos asignados.",
-    "orgContactNameLabel": "Nombre de contacto de la organización (obligatorio)",
-    "orgContactEmailLabel": "Correo electrónico comercial de la organización (obligatorio)"
+    "orgContactNameLabel": "Nombre completo del contacto de la organización — nombre y apellido (obligatorio)",
+    "orgContactEmailLabel": "Correo electrónico comercial de la organización (obligatorio)",
+    "orgContactFullNameError": "Ingresa el nombre completo del contacto (nombre y apellido).",
+    "orgContactEmailError": "Ingresa una dirección de correo electrónico comercial válida."
   },
   "affiliateOverview": {
     "foundingFullTerm": "Estimación de 48 meses",

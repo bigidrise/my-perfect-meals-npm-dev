@@ -446,13 +446,11 @@ describe("Task 3A — Academy-to-Affiliate Continuity & Dashboard Scope Navigati
         expect(screen.getByTestId("rewardful-setup-card")).toBeTruthy();
         expect(screen.getByTestId("commission-program-card")).toBeTruthy();
 
-        // Fill org contact fields
-        fireEvent.change(screen.getByPlaceholderText("Organization contact name"), {
-          target: { value: "Jane Owner" },
-        });
-        fireEvent.change(screen.getByPlaceholderText("Organization business email"), {
-          target: { value: "owner@foundingclinic.example" },
-        });
+        // Fill org contact fields (first test invalid single-word name -> inline error, no popup)
+        const nameInput = screen.getByLabelText(/Organization contact full name/i);
+        const emailInput = screen.getByLabelText(/Organization business email/i);
+        fireEvent.change(nameInput, { target: { value: "Jane" } });
+        fireEvent.change(emailInput, { target: { value: "owner@foundingclinic.example" } });
 
         // Submit button stays disabled until all 3 terms checkboxes are accepted
         const submitBtn = screen.getByRole("button", { name: /^Set Up Partner & Revenue$/i });
@@ -463,6 +461,24 @@ describe("Task 3A — Academy-to-Affiliate Continuity & Dashboard Scope Navigati
         checkboxes.forEach((cb) => fireEvent.click(cb));
         expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
 
+        // Single-word name fails inline validation without opening about:blank or calling API
+        fireEvent.click(submitBtn);
+        expect(screen.getByTestId("org-rewardful-setup-error")).toBeTruthy();
+        expect(window.open).not.toHaveBeenCalled();
+        expect(mockApiRequest).not.toHaveBeenCalledWith(
+          "/api/affiliate/organization/setup",
+          expect.anything(),
+        );
+
+        // Enter full name (first & last) and malformed email -> inline error, no popup
+        fireEvent.change(nameInput, { target: { value: "Jane Owner" } });
+        fireEvent.change(emailInput, { target: { value: "not-an-email" } });
+        fireEvent.click(submitBtn);
+        expect(screen.getByTestId("org-rewardful-setup-error")).toBeTruthy();
+        expect(window.open).not.toHaveBeenCalled();
+
+        // Enter valid email -> submits cleanly
+        fireEvent.change(emailInput, { target: { value: "owner@foundingclinic.example" } });
         fireEvent.click(submitBtn);
         await waitFor(() => {
           expect(mockApiRequest).toHaveBeenCalledWith(
@@ -536,10 +552,10 @@ describe("Task 3A — Academy-to-Affiliate Continuity & Dashboard Scope Navigati
       expect(screen.getByText(/Individual agreement subject to verification/i)).toBeTruthy();
 
       // Filling inputs and checking all 3 checkboxes STILL keeps submit disabled while blocked
-      fireEvent.change(screen.getByPlaceholderText("Organization contact name"), {
+      fireEvent.change(screen.getByLabelText(/Organization contact full name/i), {
         target: { value: "Jane Owner" },
       });
-      fireEvent.change(screen.getByPlaceholderText("Organization business email"), {
+      fireEvent.change(screen.getByLabelText(/Organization business email/i), {
         target: { value: "owner@blockedclinic.example" },
       });
       screen.getAllByRole("checkbox").forEach((cb) => fireEvent.click(cb));

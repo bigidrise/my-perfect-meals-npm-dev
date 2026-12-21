@@ -265,6 +265,7 @@ function AffiliateDashboardActive() {
   const [inviteSending, setInviteSending] = useState(false);
   const [organizationContactName, setOrganizationContactName] = useState("");
   const [organizationContactEmail, setOrganizationContactEmail] = useState("");
+  const [organizationSetupError, setOrganizationSetupError] = useState<string | null>(null);
   const [termsChecks, setTermsChecks] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [organizationSetupLoading, setOrganizationSetupLoading] = useState(false);
   const [personalActivateLoading, setPersonalActivateLoading] = useState(false);
@@ -279,6 +280,7 @@ function AffiliateDashboardActive() {
 
   useEffect(() => {
     setTermsChecks([false, false, false]);
+    setOrganizationSetupError(null);
   }, [activeScope]);
 
   usePageTitle(t("routeTitles.partnerRevenueCenter", { defaultValue: "Partner & Revenue Center" }));
@@ -492,19 +494,32 @@ function AffiliateDashboardActive() {
     body: Record<string, unknown>,
   ) => {
     if (organizationSetupLoading) return;
+    const contactName = String(body.contactName ?? "").trim();
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const nameParts = contactName.split(/\s+/).filter(Boolean);
+    if (nameParts.length < 2) {
+      setOrganizationSetupError(t("partnerOnboarding.orgContactFullNameError"));
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setOrganizationSetupError(t("partnerOnboarding.orgContactEmailError"));
+      return;
+    }
+
+    setOrganizationSetupError(null);
     setOrganizationSetupLoading(true);
     const win = openRewardfulLoadingWindow();
     try {
       const data = await apiRequest(path, {
         method: "POST",
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, contactName, email }),
         headers: { "Content-Type": "application/json" },
       }) as AffiliateAccount & { portalUrl?: string | null };
       setAccount(data);
       if (data.portalUrl && win) {
         win.location.href = data.portalUrl;
-      } else {
-        showRewardfulWindowError(win, "The organization account was linked, but Rewardful did not return a portal link yet.");
+      } else if (win && !win.closed) {
+        win.close();
       }
       toast({
         title: t("partnerOnboarding.setupStartedTitle"),
@@ -514,7 +529,10 @@ function AffiliateDashboardActive() {
       });
     } catch (error: any) {
       const description = resolveAffiliateError(error, error?.message ?? "Review the organization information and try again.");
-      showRewardfulWindowError(win, description);
+      if (win && !win.closed) {
+        win.close();
+      }
+      setOrganizationSetupError(description);
       toast({
         title: "Setup could not be completed",
         description,
@@ -523,7 +541,7 @@ function AffiliateDashboardActive() {
     } finally {
       setOrganizationSetupLoading(false);
     }
-  }, [organizationSetupLoading, toast, resolveAffiliateError]);
+  }, [organizationSetupLoading, toast, resolveAffiliateError, t]);
 
   const activatePersonalRewardful = useCallback(async () => {
     if (personalActivateLoading || !allTermsAccepted) return;
@@ -974,7 +992,10 @@ function AffiliateDashboardActive() {
                               <input
                                 id="org-rewardful-contact-name"
                                 value={organizationContactName}
-                                onChange={(event) => setOrganizationContactName(event.target.value)}
+                                onChange={(event) => {
+                                  setOrganizationContactName(event.target.value);
+                                  if (organizationSetupError) setOrganizationSetupError(null);
+                                }}
                                 autoComplete="name"
                                 className="w-full rounded-xl border-2 border-orange-400/55 bg-black/65 px-3.5 py-2.5 text-sm text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/40"
                               />
@@ -989,7 +1010,10 @@ function AffiliateDashboardActive() {
                               <input
                                 id="org-rewardful-contact-email"
                                 value={organizationContactEmail}
-                                onChange={(event) => setOrganizationContactEmail(event.target.value)}
+                                onChange={(event) => {
+                                  setOrganizationContactEmail(event.target.value);
+                                  if (organizationSetupError) setOrganizationSetupError(null);
+                                }}
                                 type="email"
                                 autoComplete="email"
                                 className="w-full rounded-xl border-2 border-orange-400/55 bg-black/65 px-3.5 py-2.5 text-sm text-white focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/40"
@@ -1024,6 +1048,15 @@ function AffiliateDashboardActive() {
                               </label>
                             ))}
                           </div>
+                          {organizationSetupError && (
+                            <p
+                              role="alert"
+                              data-testid="org-rewardful-setup-error"
+                              className="rounded-xl border border-red-500/40 bg-red-950/50 px-3.5 py-2.5 text-xs font-medium text-red-200"
+                            >
+                              {organizationSetupError}
+                            </p>
+                          )}
                           <button
                             type="button"
                             disabled={
