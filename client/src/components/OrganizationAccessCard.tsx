@@ -93,17 +93,11 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
 
   function openEndDialog(organization: OrganizationAccessEntry) {
     let initialPlan: "mpm_premium" | "mpm_basic" | "free" = "mpm_premium";
-    if (organization.proTransitionStatus?.status === "authorized_scheduled") {
+    if (
+      organization.proTransitionStatus?.status === "authorized_scheduled" ||
+      organization.proTransitionStatus?.status === "pending_authorization"
+    ) {
       initialPlan = organization.proTransitionStatus.targetPlanKey === "mpm_basic" ? "mpm_basic" : "mpm_premium";
-    } else if (organization.businessId) {
-      try {
-        const saved = sessionStorage.getItem(`mpm.orgContinuationChoice.${organization.businessId}`);
-        if (saved === "mpm_basic" || saved === "free" || saved === "mpm_premium") {
-          initialPlan = saved;
-        }
-      } catch {
-        // Ignore storage errors
-      }
     }
     setSelectedContinuationPlan(initialPlan);
     setProConsentChecked(false);
@@ -171,11 +165,6 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
       if (!response.ok) {
         const body = await response.json().catch(() => null);
         throw { workspaceApiError: true, payload: body };
-      }
-      try {
-        sessionStorage.setItem(`mpm.orgContinuationChoice.${organization.businessId}`, "free");
-      } catch {
-        // Ignore storage errors
       }
       setStatus(await loadStatus());
     } catch (err) {
@@ -431,6 +420,40 @@ export function OrganizationAccessCard({ userId }: { userId: string | undefined 
                     data-testid="reconnect-organization">
                     {busyBusinessId === organization.businessId ? t("workspaceAccess.checking") : t("organizationAccess.restartSubscription")}
                   </Button>
+                )}
+                {organization.proTransitionStatus?.status === "pending_authorization" && (
+                  <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 p-3 space-y-2" data-testid="pro-transition-pending-banner">
+                    <p className="text-xs text-amber-200">
+                      {t("organizationAccess.pendingAuthorizationBanner", {
+                        plan: organization.proTransitionStatus.targetPlanKey === "mpm_basic"
+                          ? t("organizationAccess.planEssential")
+                          : t("organizationAccess.planPro"),
+                        price: organization.proTransitionStatus.targetPlanKey === "mpm_basic"
+                          ? t("organizationAccess.planEssentialPrice")
+                          : t("organizationAccess.planProPrice"),
+                      })}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        disabled={busyBusinessId !== null}
+                        className="h-9 bg-orange-600 px-3 text-xs font-semibold text-white hover:bg-orange-500"
+                        onClick={() => openEndDialog(organization)}
+                        data-testid="complete-personal-payment-setup"
+                      >
+                        {t("organizationAccess.completePersonalSetupButton")}
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={busyBusinessId !== null}
+                        className="h-9 border border-white/30 bg-black/70 px-3 text-xs font-semibold text-white hover:bg-zinc-900"
+                        onClick={() => void withdrawContinuation(organization)}
+                        data-testid="withdraw-pending-continuation-button"
+                      >
+                        {t("organizationAccess.switchToFreeButton")}
+                      </Button>
+                    </div>
+                  </div>
                 )}
                 {organization.proTransitionStatus?.status === "authorized_scheduled" && (
                   <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 space-y-2" data-testid="pro-transition-scheduled-banner">

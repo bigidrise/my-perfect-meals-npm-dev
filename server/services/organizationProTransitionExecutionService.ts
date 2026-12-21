@@ -650,6 +650,101 @@ export async function cancelPendingOrganizationTransitionsForReversal(
 }
 
 /**
+ * Durably records a customer's paid Organization enrollment continuing-membership selection
+ * (`mpm_premium` or `mpm_basic`) in `organization_membership_transitions` on the server so it
+ * survives logout, browser storage clearing, and switching devices.
+ *
+ * Strictly enforces separate personal Stripe customer ownership (`users.stripe_customer_id`)
+ * and marks the row `pending_authorization` until separate personal Stripe Setup Checkout
+ * succeeds. Never charges prematurely and never creates a trial.
+ */
+export async function recordDurableEnrollmentContinuationChoice(input: {
+  userId: string;
+  businessId: string;
+  sourceOrgSubscriptionId: string;
+  orgStripeCustomerId: string | null;
+  targetPlanKey: "mpm_premium" | "mpm_basic";
+  effectiveAt: Date;
+  stripe: Pick<Stripe, "customers">;
+}): Promise<{ transitionId: string; status: string; targetPlanKey: "mpm_premium" | "mpm_basic" } | null> {
+  const [userRow] = await db
+    .select({ id: users.id, email: users.email, stripeCustomerId: users.stripeCustomerId })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
+  if (!userRow) return null;
+
+  let personalCustomerId = userRow.stripeCustomerId?.trim() || null;
+  if (personalCustomerId && input.orgStripeCustomerId && personalCustomerId === input.orgStripeCustomerId) {
+    throw new OrganizationProTransitionError(
+      "Personal and Organization Stripe customers must remain separate.",
+      409,
+      "BILLING_PARTITION_CONFLICT",
+    );
+  }
+  if (!personalCustomerId) {
+    const created = await input.stripe.customers.create({
+      email: userRow.email || undefined,
+      metadata: { userId: input.userId, billingPartition: "personal" },
+    });
+    personalCustomerId = created.id;
+    await db
+      .update(users)
+      .set({ stripeCustomerId: personalCustomerId })
+      .where(and(eq(users.id, input.userId), sql`${users.stripeCustomerId} IS NULL`));
+  }
+
+  const priceCents = CONTINUATION_PLAN_PRICES_CENTS[input.targetPlanKey];
+  const consentAcceptedAt = new Date();
+  const idempotencyKey = `org-pro-transition:${input.userId}:${input.businessId}:${input.sourceOrgSubscriptionId}`;
+
+  const [existing] = await db
+    .select({ id: organizationMembershipTransitions.id, status: organizationMembershipTransitions.status })
+    .from(organizationMembershipTransitions)
+    .where(eq(organizationMembershipTransitions.idempotencyKey, idempotencyKey))
+    .limit(1);
+
+  if (existing && (existing.status === "authorized_scheduled" || existing.status === "completed")) {
+    return { transitionId: existing.id, status: existing.status, targetPlanKey: input.targetPlanKey };
+  }
+
+  const [saved] = await db
+    .insert(organizationMembershipTransitions)
+    .values({
+      userId: input.userId,
+      businessId: input.businessId,
+      sourceOrgSubscriptionId: input.sourceOrgSubscriptionId,
+      personalStripeCustomerId: personalCustomerId,
+      targetPlanKey: input.targetPlanKey,
+      recurringPriceCents: priceCents,
+      transitionMode: "new_personal_setup",
+      effectiveAt: input.effectiveAt,
+      status: "pending_authorization",
+      consentAcceptedAt,
+      consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
+      consentRecurringPriceCents: priceCents,
+      consentEffectiveAt: input.effectiveAt,
+      idempotencyKey,
+    })
+    .onConflictDoUpdate({
+      target: organizationMembershipTransitions.idempotencyKey,
+      set: {
+        targetPlanKey: input.targetPlanKey,
+        recurringPriceCents: priceCents,
+        effectiveAt: input.effectiveAt,
+        consentAcceptedAt,
+        consentVersion: PRO_CONTINUATION_CONSENT_VERSION,
+        consentRecurringPriceCents: priceCents,
+        consentEffectiveAt: input.effectiveAt,
+        updatedAt: new Date(),
+      },
+    })
+    .returning({ id: organizationMembershipTransitions.id, status: organizationMembershipTransitions.status });
+
+  return { transitionId: saved.id, status: saved.status, targetPlanKey: input.targetPlanKey };
+}
+
+/**
  * Allows a customer to withdraw their scheduled paid continuation (switching to Free $0/mo)
  * at any time before Organization expiration without affecting Organization access.
  */

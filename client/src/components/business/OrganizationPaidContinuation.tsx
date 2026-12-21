@@ -104,22 +104,9 @@ function OrganizationSubscriptionReview({
 
   const [quote, setQuote] = useState<OrganizationPriceQuote | null>(null);
   const [accepted, setAccepted] = useState(false);
-  const [continuingChoice, setContinuingChoice] = useState<"mpm_premium" | "mpm_basic" | "free">(() => {
-    try {
-      const saved = sessionStorage.getItem(`mpm.orgContinuationChoice.${businessId}`);
-      if (saved === "mpm_basic" || saved === "free" || saved === "mpm_premium") return saved;
-    } catch {
-      // Ignore storage errors
-    }
-    return "mpm_premium";
-  });
+  const [continuingChoice, setContinuingChoice] = useState<"mpm_premium" | "mpm_basic" | "free">("mpm_premium");
   const selectContinuingChoice = (choice: "mpm_premium" | "mpm_basic" | "free") => {
     setContinuingChoice(choice);
-    try {
-      sessionStorage.setItem(`mpm.orgContinuationChoice.${businessId}`, choice);
-    } catch {
-      // Ignore storage errors
-    }
   };
   const [error, setError] = useState<ContinuationError | null>(null);
   const errorMessage = error
@@ -247,6 +234,9 @@ function OrganizationSubscriptionReview({
             accepted: true,
             priceId: quote.priceId,
             termsVersion: quote.termsVersion,
+          },
+          continuingMembership: {
+            planLookupKey: continuingChoice,
           },
         }),
       });
