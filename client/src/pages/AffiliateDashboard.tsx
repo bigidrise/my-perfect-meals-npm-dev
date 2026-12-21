@@ -507,7 +507,7 @@ function AffiliateDashboardActive() {
         showRewardfulWindowError(win, "The organization account was linked, but Rewardful did not return a portal link yet.");
       }
       toast({
-        title: "Partner & Revenue setup started",
+        title: t("partnerOnboarding.setupStartedTitle"),
         description: data.portalUrl
           ? "Rewardful opened so you can complete payout setup."
           : "The organization account is linked. You can open Rewardful from this page.",
@@ -542,7 +542,7 @@ function AffiliateDashboardActive() {
         win.close();
       }
       toast({
-        title: "Affiliate account activated",
+        title: t("partnerOnboarding.accountActivatedTitle"),
         description: data.portalUrl
           ? "Rewardful opened so you can complete payout setup."
           : "Your personal Rewardful account is now active.",
@@ -551,7 +551,7 @@ function AffiliateDashboardActive() {
       const description = resolveAffiliateError(error, error?.message ?? "Could not activate your affiliate account.");
       showRewardfulWindowError(win, description);
       toast({
-        title: "Activation could not be completed",
+        title: t("partnerOnboarding.activationFailedTitle"),
         description,
         variant: "destructive",
       });
@@ -605,7 +605,7 @@ function AffiliateDashboardActive() {
                 <ArrowLeft className="h-4 w-4" />
                 <BackNavigationLabel />
               </button>
-              <h1 className="text-base font-bold">Partner &amp; Revenue Center</h1>
+              <h1 className="text-base font-bold">{t("partnerOnboarding.centerTitle")}</h1>
             </div>
           </div>
         </MobileHeaderGuard>
@@ -642,7 +642,7 @@ function AffiliateDashboardActive() {
                         onClick={() => window.location.reload()}
                         className="rounded-xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white"
                       >
-                        Retry
+                        {t("partnerOnboarding.retryCta")}
                       </button>
                     )}
                   </div>
@@ -696,9 +696,13 @@ function AffiliateDashboardActive() {
                 <BackNavigationLabel label={backLabel} />
               </button>
               <div className="flex-1 min-w-0">
-                <h1 className="text-base font-bold text-white">Partner &amp; Revenue Center</h1>
+                <h1 className="text-base font-bold text-white">{t("partnerOnboarding.centerTitle")}</h1>
                 <p className="text-xs text-gray-300 truncate">
-                  {account.organizationName ?? partnerRecord?.partnerName ?? (effectiveScope === "personal" ? "Affiliate Dashboard" : "Business Partner")}
+                  {account.organizationName ??
+                    partnerRecord?.partnerName ??
+                    (effectiveScope === "personal"
+                      ? t("partnerOnboarding.affiliateDashboardFallback")
+                      : t("partnerOnboarding.businessPartnerFallback"))}
                 </p>
               </div>
             </div>
@@ -1103,7 +1107,7 @@ function AffiliateDashboardActive() {
                     <CardLabel>Rewardful setup</CardLabel>
                     <p className="text-sm font-bold text-white">Organization account linked</p>
                     <p className="mt-2 text-xs leading-relaxed text-gray-200">
-                      Rewardful setup is in progress. Open the Rewardful portal to finish payout settings and activation.
+                      {t("partnerOnboarding.setupInProgressBody")}
                     </p>
                     {account.hasLinkedRewardful && account.canManage && (
                       <button
@@ -1126,7 +1130,7 @@ function AffiliateDashboardActive() {
                       <div>
                         <p className="text-sm font-bold text-white">Add your payout account</p>
                         <p className="text-xs text-gray-200 mt-0.5 leading-relaxed">
-                          Open Rewardful to connect your bank account or PayPal for commission payouts.
+                          {t("partnerOnboarding.addPayoutAccountBody")}
                         </p>
                       </div>
                     </div>
@@ -1145,7 +1149,7 @@ function AffiliateDashboardActive() {
                         className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 text-white text-xs font-semibold active:scale-[0.98] transition-all"
                       >
                         {copiedDesktopUrl ? <Check className="h-3.5 w-3.5 text-green-400" /> : <Copy className="h-3.5 w-3.5" />}
-                        {copiedDesktopUrl ? "Link Copied!" : "Copy Page Link for Desktop"}
+                        {copiedDesktopUrl ? "Link Copied!" : t("partnerOnboarding.copyPageLinkDesktop")}
                       </button>
                     )}
                   </Card>
@@ -1159,7 +1163,7 @@ function AffiliateDashboardActive() {
                         <div className="h-8 w-8 rounded-lg bg-orange-500/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
                           <Link2 className="h-4 w-4 text-orange-400" />
                         </div>
-                        <CardLabel>My Referral Link</CardLabel>
+                        <CardLabel>{t("partnerOnboarding.myReferralLinkLabel")}</CardLabel>
                       </div>
 
                       {account.rewardfulReferralUrl && (
@@ -1171,7 +1175,8 @@ function AffiliateDashboardActive() {
                               </p>
                               {account.rewardfulReferralToken && (
                                 <p className="text-xs text-gray-300 mt-1.5">
-                                  Token: <span className="text-orange-400 font-bold">{account.rewardfulReferralToken}</span>
+                                  {t("partnerOnboarding.referralTokenLabel")}{" "}
+                                  <span className="text-orange-400 font-bold">{account.rewardfulReferralToken}</span>
                                 </p>
                               )}
                             </div>
@@ -1194,7 +1199,7 @@ function AffiliateDashboardActive() {
                                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 text-white font-semibold text-sm active:scale-[0.97] transition-all"
                               >
                                 <Send className="h-4 w-4" />
-                                Invite Someone
+                                {t("partnerOnboarding.inviteSomeoneCta")}
                               </button>
                             </div>
                           </div>
@@ -1202,7 +1207,7 @@ function AffiliateDashboardActive() {
                           {/* My Promo Code — when assigned */}
                           {partnerRecord?.promoCode && (
                             <div data-walkthrough-target="revenue-promo" className="mb-3 pt-3 border-t border-white/10">
-                              <p className="text-xs text-gray-300 mb-1.5">My Promo Code</p>
+                              <p className="text-xs text-gray-300 mb-1.5">{t("partnerOnboarding.myPromoCodeLabel")}</p>
                               <div className="flex items-center justify-between gap-3">
                                 <p className="text-sm font-black text-orange-400 tracking-widest">{partnerRecord.promoCode}</p>
                                 <button
@@ -1223,7 +1228,7 @@ function AffiliateDashboardActive() {
 
                           {/* My QR Code */}
                           <div data-walkthrough-target="revenue-qr" className="pt-3 border-t border-white/10">
-                            <p className="text-xs text-gray-300 mb-1.5">My QR Code</p>
+                            <p className="text-xs text-gray-300 mb-1.5">{t("partnerOnboarding.myQrCodeLabel")}</p>
                             <button
                               onClick={() => setShowQR((v) => !v)}
                               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 text-white font-semibold text-sm active:scale-[0.97] transition-all"
@@ -1317,7 +1322,7 @@ function AffiliateDashboardActive() {
                                 </div>
                               ) : (
                                 <p className="rounded-xl bg-white/5 border border-white/10 p-3 text-xs text-gray-300">
-                                  No active Business Offer Links assigned yet.
+                                  {t("partnerOnboarding.noBusinessOfferLinks")}
                                 </p>
                               )}
                             </div>
@@ -1413,7 +1418,7 @@ function AffiliateDashboardActive() {
                   <div className="p-2 rounded-xl bg-orange-500/20 border border-orange-500/30">
                     <Users className="h-4 w-4 text-orange-400" />
                   </div>
-                  <h2 className="text-base font-bold text-white">Invite Someone</h2>
+                  <h2 className="text-base font-bold text-white">{t("partnerOnboarding.inviteSomeoneCta")}</h2>
                 </div>
                 <button
                   onClick={() => setShowInvite(false)}
