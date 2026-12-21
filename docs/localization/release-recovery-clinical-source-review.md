@@ -126,3 +126,16 @@ reviewed by the founder on December 17, 2026:
   Current EN/ES disclaimers and clinical safeguards are preserved unchanged.
   This records founder authorization of source dispositions only and does not
   claim independent legal or clinical certification.
+
+
+## December 21, 2026 — Organization dashboard layout review
+
+- Source: `client/src/pages/BusinessDashboard.tsx`
+- Baseline: `3a4ef1e63`
+- Previous SHA-256: `43b7f55b6a9cf904edc22ef207bc57550560d734484e14087cbeac99c261b70f`
+- Reviewed SHA-256: `4e25008ccbe00cab17c727cc6560a3ef409f8aaa5399baad4fe101356b2f82b4`
+- Partner & Revenue Center and education callout moved verbatim.
+- Organization-specific access dropdown added using an existing localization key.
+- Existing bound `t()` call and protected EN/ES resource fingerprints independently verified unchanged.
+- No change to protected wording, client ownership policy, clinical authority, or commercial entitlements.
+- Existing localized-display-owner disposition retained; no new wording approval claimed.

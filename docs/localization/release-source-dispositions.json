@@ -251,8 +251,8 @@
       "proposedKey": "businessdashboard.owns_the_client_relationship",
       "text": "owns the client relationship — the intake, the care plan, the coaching conversations, and the clinical decisions. MPM is the tool your team uses; you remain the professional of record. The Client Ownership Policy above determines what happens to those relationships if a team member leaves.",
       "disposition": "localized-display-owner",
-      "sourceSha256": "43b7f55b6a9cf904edc22ef207bc57550560d734484e14087cbeac99c261b70f",
-      "reason": "Founder-authorized commercial/legal wording localization ownership transfer: exact historical wording retained verbatim in translation:businessDashboard.organizationPolicies.organizationResponsibility with verified EN/ES fingerprints and bound t() call. Founder-approved renewed source review: commit 7512578a0 removed the duplicate RewardfulPayoutGuidance details block only. Existing care-plan wording remains unchanged.",
+      "sourceSha256": "4e25008ccbe00cab17c727cc6560a3ef409f8aaa5399baad4fe101356b2f82b4",
+      "reason": "Founder-authorized commercial/legal wording localization ownership transfer: exact historical wording retained verbatim in translation:businessDashboard.organizationPolicies.organizationResponsibility with verified EN/ES fingerprints and bound t() call. Founder-approved renewed source review: commit 7512578a0 removed the duplicate RewardfulPayoutGuidance details block only. Existing care-plan wording remains unchanged. December 21, 2026 source-only layout review: Partner & Revenue Center moved verbatim and a localized organization-specific access dropdown added. Protected EN/ES wording and its bound translation call remain unchanged.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
         "namespace": "translation",

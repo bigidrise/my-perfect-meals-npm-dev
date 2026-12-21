@@ -9,7 +9,7 @@ import { getProviderStudioReadiness } from "../services/procareStudioReadiness";
 import { randomBytes, randomUUID } from "crypto";
 import Stripe from "../services/isolatedStripeClient";
 import { db } from "../db";
-import { eq, and, ne, sql, isNull, gt, or, inArray } from "drizzle-orm";
+import { eq, and, ne, sql, isNull, isNotNull, gt, or, inArray } from "drizzle-orm";
 import {
   businessAccessGrants,
   businesses,
@@ -2667,7 +2667,15 @@ router.get("/check-status", requireAuth, async (req, res) => {
     const [previousOwnedOrganization] = await db
       .select({ id: businesses.id })
       .from(businesses)
-      .where(eq(businesses.ownerUserId, userId))
+      .where(and(
+        eq(businesses.ownerUserId, userId),
+        or(
+          ne(businesses.status, "pending_billing"),
+          isNotNull(businesses.commercialAccessMode),
+          isNotNull(businesses.stripeSubscriptionId),
+          isNotNull(businesses.ownerWorkspaceDisconnectedAt),
+        ),
+      ))
       .limit(1);
 
     // Check active admin membership so org admins are routed to the dashboard on login

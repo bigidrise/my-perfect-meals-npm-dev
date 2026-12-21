@@ -8,7 +8,7 @@ import { db } from "../db";
 import { studios } from "../db/schema/studio";
 import { discoverAuthorizedWorkspaces } from "./organizationWorkspaceService";
 import { computeEffectiveAccess } from "./effectiveAccess";
-import { resolveStudioAccessStatus } from "./studioAccessStatus";
+import { resolveStudioAccessStatus, shouldShowStudioManagement } from "./studioAccessStatus";
 import { isAcademyRequired } from "../middleware/requirePhase1Cert";
 import { isStudioProviderRole } from "./procareStudioReadiness";
 import { getAcademyProgression } from "./academyProgression";
@@ -195,15 +195,11 @@ export async function getStudioAccessStatus(userId: string): Promise<StudioAcces
   studioAccess.canReconnectAddon = independentStudio.legacyToggleEligible &&
     independentStudio.studioDisconnected;
 
-  studioAccess.showStudioManagement = Boolean(
-    (ownedStudio?.id && isStudioProviderRole(user.professionalRole)) ||
-    independentStudio.hasSubscription ||
-    studioAccess.billing ||
-    studioAccess.canManageRenewal ||
-    studioAccess.canReconnect ||
-    studioAccess.canReconnectAddon ||
-    (studioAccess.authorized && studioAccess.canDisconnectAddon) ||
-    studioAccess.canStartStudioCheckout
+  studioAccess.showStudioManagement = shouldShowStudioManagement(
+    studioAccess,
+    ownedStudio?.id,
+    user.professionalRole,
+    independentStudio.hasSubscription,
   );
 
   return studioAccess;
