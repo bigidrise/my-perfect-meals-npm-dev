@@ -33,8 +33,8 @@
       "proposedKey": "academyhome.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "0407e103d8b31316e58c6e036a96e637eb14045efca4026da84ddaba3d5e5c37",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
+      "sourceSha256": "ce5dd8cf4f9643c21368d9193c8264cc1cadcc119a23025f706c99ba57fc7aae",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -42,8 +42,8 @@
       "proposedKey": "academyhome.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "0407e103d8b31316e58c6e036a96e637eb14045efca4026da84ddaba3d5e5c37",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit cd99bfe73 changed ordinary interface headings only. Original fingerprint verified and retired wording remains absent. No new clinical wording approval granted.",
+      "sourceSha256": "ce5dd8cf4f9643c21368d9193c8264cc1cadcc119a23025f706c99ba57fc7aae",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
