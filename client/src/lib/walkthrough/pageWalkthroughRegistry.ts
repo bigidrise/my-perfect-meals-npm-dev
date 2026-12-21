@@ -233,6 +233,17 @@ const studioClinicianDashboardWalkthrough = studioWalkthrough(
   ],
 );
 
+const studioCareTeamTargets = [
+  "studio-workspace-navigation",
+  "studio-workspace-switch",
+  "studio-care-navigation",
+  "studio-pro-portal-navigation",
+  "studio-care-explore",
+  "studio-care-availability",
+  "studio-care-open",
+  "studio-care-invite",
+];
+
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
   "/pro/clients": studioWalkthrough(
     "studio-trainer-pro-portal", "studioProPortal", studioPortalTargets,
@@ -241,16 +252,10 @@ const pageWalkthroughs: Record<string, PageWalkthrough> = {
     "studio-physician-pro-portal", "studioProPortal", studioPortalTargets,
   ),
   "/care-team/trainer": studioWalkthrough(
-    "studio-trainer-care-team", "studioCareTeam", [
-      "studio-workspace-navigation",
-      "studio-workspace-switch",
-      "studio-care-navigation",
-      "studio-pro-portal-navigation",
-      "studio-care-explore",
-      "studio-care-availability",
-      "studio-care-open",
-      "studio-care-invite",
-    ],
+    "studio-trainer-care-team", "studioCareTeam", studioCareTeamTargets,
+  ),
+  "/care-team/physician": studioWalkthrough(
+    "studio-physician-care-team", "studioCareTeam", studioCareTeamTargets,
   ),
   "/hydration": makeWalkthrough("hydration", "hydration", [
     "hydration-tracker",

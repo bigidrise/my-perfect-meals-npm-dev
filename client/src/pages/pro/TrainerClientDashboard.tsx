@@ -20,6 +20,7 @@ import {
 } from "@/lib/professionalBuilderMap";
 import { linkUserToClient, ensureClientMapping } from "@/lib/macroResolver";
 import { StudioStarchGamePlan } from "@/components/pro/StudioStarchGamePlan";
+import CycleProtocolControl from "@/components/pro/CycleProtocolControl";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { apiUrl } from "@/lib/resolveApiBase";
 import {
@@ -93,6 +94,18 @@ export default function TrainerClientDashboard() {
   const [client, setClient] = useState(() => proStore.getClient(clientId));
   const resolvedClientUserId = resolveVerifiedProClientUserId(client, clientId);
   const { protocols: effectiveIndicatorProtocols } = useEffectiveClinicalProtocols(resolvedClientUserId);
+  const [fetchedStudioId, setFetchedStudioId] = useState<string | null>(null);
+  const resolvedStudioId = client?.studioId || fetchedStudioId;
+  useEffect(() => {
+    if (client?.studioId || !resolvedClientUserId) return;
+    let active = true;
+    apiRequest("/api/studios/my-studio")
+      .then((res: any) => {
+        if (active && res?.studio?.id) setFetchedStudioId(res.studio.id);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [client?.studioId, resolvedClientUserId]);
   const activeClientUserIdRef = useRef<string | null>(resolvedClientUserId);
   activeClientUserIdRef.current = resolvedClientUserId;
   const [macros, setMacros] = useState<Targets>(() => proStore.getTargets(clientId));
@@ -929,6 +942,14 @@ export default function TrainerClientDashboard() {
             </div>
           </CardContent>
         </Card>
+
+        {resolvedClientUserId && resolvedStudioId && (
+          <Card className="bg-white/5 border border-white/20">
+            <CardContent className="p-4">
+              <CycleProtocolControl studioId={resolvedStudioId} clientUserId={resolvedClientUserId} />
+            </CardContent>
+          </Card>
+        )}
 
         {client?.builderSource === "clinical" && (
           <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30">

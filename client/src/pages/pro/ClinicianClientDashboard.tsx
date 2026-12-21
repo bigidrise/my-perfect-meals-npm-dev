@@ -59,6 +59,7 @@ import { ONCOLOGY_SYMPTOM_OPTIONS, type OncologySupportSelection } from "@shared
 import { oncologyDevelopmentReviewEnabled } from "@/lib/oncologyDevelopmentGate";
 import { loadOncologySupportSelection, saveOncologySupportSelection } from "@/lib/oncologySupportSelectionClient";
 import { StudioStarchGamePlan } from "@/components/pro/StudioStarchGamePlan";
+import CycleProtocolControl from "@/components/pro/CycleProtocolControl";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import type { DevelopmentDashboardSource } from "@/lib/developmentPhysicianStudio";
 import type { StudioStarchState } from "@shared/starchPreferences";
@@ -160,6 +161,18 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
 
   // Must be defined BEFORE any useEffect that references it in deps or body.
   const resolvedClientUserId = syntheticSource ? null : resolveVerifiedProClientUserId(client, clientId);
+  const [fetchedStudioId, setFetchedStudioId] = useState<string | null>(null);
+  const resolvedStudioId = syntheticSource ? null : client?.studioId || fetchedStudioId;
+  useEffect(() => {
+    if (syntheticSource || client?.studioId || !resolvedClientUserId) return;
+    let active = true;
+    apiRequest("/api/studios/my-studio")
+      .then((res: any) => {
+        if (active && res?.studio?.id) setFetchedStudioId(res.studio.id);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [syntheticSource, client?.studioId, resolvedClientUserId]);
   const { protocols: effectiveIndicatorProtocols } = useEffectiveClinicalProtocols(resolvedClientUserId);
   const syntheticStarchState: StudioStarchState | undefined = syntheticSource ? {
     clientUserId: clientId,
@@ -1112,6 +1125,14 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
             </div>
           </CardContent>
         </Card>
+
+        {!syntheticSource && resolvedClientUserId && resolvedStudioId && (
+          <Card className="bg-white/5 border border-white/20">
+            <CardContent className="p-4">
+              <CycleProtocolControl studioId={resolvedStudioId} clientUserId={resolvedClientUserId} />
+            </CardContent>
+          </Card>
+        )}
 
         <Card data-walkthrough-target="clinician-context" className="bg-white/5 border border-white/20">
           <CardHeader>

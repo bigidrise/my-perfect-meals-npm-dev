@@ -14,7 +14,6 @@ import ProClientWeightSnapshot from "@/components/pro/ProClientWeightSnapshot";
 import ProClientLabsSnapshot from "@/components/pro/ProClientLabsSnapshot";
 import ProClientComplianceSnapshot from "@/components/pro/ProClientComplianceSnapshot";
 import ProClientProgramHistory from "@/components/pro/ProClientProgramHistory";
-import CycleProtocolControl from "@/components/pro/CycleProtocolControl";
 import ProNutritionStrategyCard from "@/components/pro/ProNutritionStrategyCard";
 import ProBloodGlucosePanel from "@/components/pro/ProBloodGlucosePanel";
 import StudioVideoMessageComposer from "@/components/pro/StudioVideoMessageComposer";
@@ -261,7 +260,6 @@ export default function ProClientFolderModal({
   const folderTour = useQuickTour("client-folder");
 
   const [glp1PhysicianActive, setGlp1PhysicianActive] = useState(false);
-  const [glp1Saving, setGlp1Saving] = useState(false);
 
   const resolutionScope = JSON.stringify([user?.id, client?.email, client?.clientUserId, client?.userId, client?.studioId]);
   const [resolvedClient, setResolvedClient] = useState<{ scope: string; id: string } | null>(null);
@@ -1258,52 +1256,6 @@ export default function ProClientFolderModal({
             );
           })()}
 
-          {/* Physician-only GLP-1 assignment panel */}
-          {isPhysician && clientId && (
-            <div className={`rounded-lg border px-3 py-2.5 mb-1 ${glp1PhysicianActive ? "border-orange-500/40 bg-orange-500/10" : "border-white/10 bg-zinc-800/40"}`}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-white/80 flex items-center gap-1.5">
-                    <span>💉</span>
-                    Metabolic Medication Protocol
-                    {glp1PhysicianActive && <span className="text-orange-400 font-bold">· Active</span>}
-                  </p>
-                  <p className="text-[10px] text-white/45 leading-snug mt-0.5">
-                    {glp1PhysicianActive
-                      ? "Physician-assigned. Meal generation stacks metabolic medication satiety guidance with diabetic builder."
-                      : "Assign to activate metabolic medication-aware meal generation for this client."}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={!!syntheticSource || glp1Saving}
-                  onClick={async () => {
-                    if (!clientId) return;
-                    setGlp1Saving(true);
-                    try {
-                      const next = !glp1PhysicianActive;
-                      const res = await fetch(apiUrl(`/api/pro/glp1-protocol/${clientId}`), {
-                        method: "PUT",
-                        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-                        credentials: "include",
-                        body: JSON.stringify({ enabled: next }),
-                      });
-                      if (res.ok) setGlp1PhysicianActive(next);
-                    } catch {}
-                    setGlp1Saving(false);
-                  }}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-[0.97] border ${
-                    glp1PhysicianActive
-                      ? "bg-orange-600 border-orange-400 text-white"
-                      : "bg-black/40 border-orange-900/40 text-orange-300/80 hover:bg-orange-950/40"
-                  } ${glp1Saving ? "opacity-50 cursor-not-allowed" : ""}`}
-                >
-                  {glp1Saving ? "Saving…" : glp1PhysicianActive ? "Remove Protocol" : "Assign Protocol"}
-                </button>
-              </div>
-            </div>
-          )}
-
           {clientGoal?.goalType && (
             <div className="flex items-center gap-2.5 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-2">
               <span className="text-base">
@@ -1621,10 +1573,6 @@ export default function ProClientFolderModal({
             {clientId && isPhysician && <ProClientLabsSnapshot clientId={clientId} />}
 
             {clientId && <ProNutritionStrategyCard clientId={clientId} isPhysician={isPhysician} />}
-
-            {clientId && studioId && (
-              <CycleProtocolControl studioId={studioId} clientUserId={clientId} />
-            )}
 
             <Button
               className="w-full justify-between bg-purple-600 text-white hover:bg-purple-700"

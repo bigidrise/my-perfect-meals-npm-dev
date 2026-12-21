@@ -5,10 +5,12 @@ import { getPageWalkthrough } from "../walkthrough/pageWalkthroughRegistry";
 const read = (file: string) =>
   fs.readFileSync(path.resolve(file), "utf8");
 
-const page = read("client/src/pages/care-team/TrainerCareTeam.tsx");
+const page = read("client/src/components/pro/StudioCareTeam.tsx");
+const trainerWrapper = read("client/src/pages/care-team/TrainerCareTeam.tsx");
+const physicianWrapper = read("client/src/pages/care-team/PhysicianCareTeam.tsx");
 const sidebar = read("client/src/layout/DesktopLayout.tsx");
 
-describe("Trainer Studio Care Team walkthrough", () => {
+describe("Studio Care Team walkthrough", () => {
   const expected = [
     "studio-workspace-navigation",
     "studio-workspace-switch",
@@ -20,9 +22,17 @@ describe("Trainer Studio Care Team walkthrough", () => {
     "studio-care-invite",
   ];
 
-  test("registers the professional walkthrough in the approved order", () => {
-    const tour = getPageWalkthrough("/care-team/trainer");
-    expect(tour?.steps.map(step => step.id)).toEqual(expected);
+  test.each(["/care-team/trainer", "/care-team/physician"])(
+    "registers the professional walkthrough in the approved order on %s",
+    route => {
+      const tour = getPageWalkthrough(route);
+      expect(tour?.steps.map(step => step.id)).toEqual(expected);
+    },
+  );
+
+  test("both TrainerCareTeam and PhysicianCareTeam delegate to StudioCareTeam", () => {
+    expect(trainerWrapper).toContain("StudioCareTeam");
+    expect(physicianWrapper).toContain("StudioCareTeam");
   });
 
   test("does not register the professional tour on consumer Care Team", () => {
