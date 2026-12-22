@@ -1,3 +1,4 @@
+import { providerLicenseSql } from "../providerLicense";
 import { pool } from "../../db";
 import { detectLegacyGLP1ActivationSources, type GLP1ActivationSource } from "./activationSources";
 import { assertStrictOwner, type StrictOwnerScope } from "../nutritionResolutionContext";
@@ -75,7 +76,7 @@ async function readCurrentSources(
                AND sm.status='active' AND sm.is_archived=false
                AND st.owner_user_id=s.owner_user_id
                AND st.type='clinic' AND st.status='active'
-               AND st.verification_status='verified'
+               AND ${providerLicenseSql("st")}
            ))
         )`,
     [subject.id],

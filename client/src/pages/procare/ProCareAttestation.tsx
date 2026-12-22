@@ -40,11 +40,12 @@ export default function ProCareAttestation() {
   const requestStatus = useProfessionalOnboarding(user?.id);
   const search = useSearch();
   const explicitLegal = new URLSearchParams(search).get("legalOnly") === "true";
-  const established = user?.isProCare && isCanonicalPractitionerRole(user.professionalRole);
+  const established = isCanonicalPractitionerRole(user?.professionalRole);
   if (established && professionalRequestsEnabled && !explicitLegal) {
     if (requestStatus.isLoading) return <p role="status">Loading professional request status…</p>;
     if (requestStatus.error) return <div role="alert">Unable to load request status. <Button onClick={() => void requestStatus.refetch()}>Retry</Button></div>;
-    if (requestStatus.data?.request) return <ProfessionalRequestReview />;
+    const request = requestStatus.data?.request;
+    if (request && request.state !== "approved") return <ProfessionalRequestReview />;
   }
   return established
     ? <EstablishedProfessionalLegalContinuation key={user?.id} />
@@ -69,7 +70,6 @@ function EstablishedProfessionalLegalContinuation() {
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const isExistingProfessionalRecovery =
-    !!user?.isProCare &&
     !!user?.professionalRole &&
     user.professionalRole !== "business";
 

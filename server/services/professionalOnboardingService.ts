@@ -11,6 +11,8 @@ export interface ProfessionalRequestTransaction {
   create(userId: string): Promise<ProfessionalIdentityRequest>;
   save(row: ProfessionalIdentityRequest): Promise<ProfessionalIdentityRequest>;
   event(row: ProfessionalIdentityRequest, kind: ProfessionalLifecycleEvent, changedFields: string[]): Promise<void>;
+  /** Gives an account with no professional role the role it declared. */
+  declare(row: ProfessionalIdentityRequest): Promise<ProfessionalIdentityRequest>;
 }
 export interface ProfessionalRequestRepository {
   transaction<T>(work: (tx: ProfessionalRequestTransaction) => Promise<T>): Promise<T>;
@@ -18,8 +20,9 @@ export interface ProfessionalRequestRepository {
 const draftKeys = ["requestedRole", "professionalCategory", "credentialType", "credentialBody", "credentialNumber", "credentialYear"] as const;
 
 /**
- * Deliberately has NO identity/entitlement/verification/legal/training writer.
- * The only mutation capabilities are this account's request and its ledger.
+ * Submitting records the self-declared role and license details for an account
+ * that has no professional role yet. Changing an existing role still goes to
+ * review. It grants no entitlement, agreement, training or relationship.
  */
 export function createProfessionalOnboardingService(repository: ProfessionalRequestRepository) {
   async function operation(
@@ -56,6 +59,10 @@ export function createProfessionalOnboardingService(repository: ProfessionalRequ
           if (!validation.success) throw new ProfessionalRequestError(400, "REQUEST_INCOMPLETE", validation.error.issues.map(issue => issue.message).join(" "));
           row = await tx.save({ ...row, state: "submitted", revision: row.revision + 1, submittedAt: new Date().toISOString() });
           await tx.event(row, "request_submitted", []);
+          if (!account.professionalRole) {
+            row = await tx.declare(row);
+            return { accountId: userId, currentAuthorizedRole: row.requestedRole, request: row, decisionAvailable: false };
+          }
         } else {
           const patch: ProfessionalDraftFields = {};
           const changed: string[] = [];

@@ -2,13 +2,12 @@ jest.mock("../db", () => ({ db: {} }));
 import { createProfessionalAccessProvisioner } from "../services/professionalAccessProvisioning";
 
 function setup(overrides: Record<string, unknown> = {}) {
-  const facts = { role: "physician" as string | null, isProCare: false, demo: false, pending: false, agreements: true, entitled: true, ...overrides };
+  const facts = { role: "physician" as string | null, isProCare: false, demo: false, agreements: true, entitled: true, ...overrides };
   const enable = jest.fn(async () => undefined);
   const agreements = jest.fn(async () => facts.agreements);
   const provision = createProfessionalAccessProvisioner({
     account: async id => ({ id, professionalRole: facts.role, isProCare: facts.isProCare }),
     demoRestricted: async () => facts.demo,
-    credentialReviewPending: async () => facts.pending,
     agreementsCurrent: agreements,
     entitled: async () => facts.entitled,
     enable,
@@ -28,7 +27,6 @@ test.each([
   ["business identity", { role: "business" }],
   ["already provisioned", { isProCare: true }],
   ["demonstration account", { demo: true }],
-  ["unverified license", { pending: true }],
   ["missing agreements", { agreements: false }],
   ["no entitlement", { entitled: false }],
 ])("%s is never provisioned", async (_label, facts) => {

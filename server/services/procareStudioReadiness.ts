@@ -9,8 +9,6 @@ import { providerHasProCareStudioAccess } from "./procareProviderAccess";
 import { ensureStudioForTrainer, type EnsuredStudio } from "./studioBridge";
 import { provisionProfessionalAccess } from "./professionalAccessProvisioning";
 import { getAcademyProgression } from "./academyProgression";
-import { isClinicalPractitionerRole } from "@shared/professionalRoles";
-import { identityRequiresIndependentCredentialReview } from "./professionalIdentityCredentialBoundary";
 
 export const STUDIO_PROVIDER_ROLES = CANONICAL_PRACTITIONER_ROLES;
 
@@ -26,9 +24,7 @@ export type ProviderStudioReadinessCode =
   | "PROCARE_ACCESS_REQUIRED"
   | "PHASE1_CERT_REQUIRED"
   | "PHASE2_TRAINING_REQUIRED"
-  | "LEGAL_REACCEPT_REQUIRED"
-  | "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED";
-// Credential evidence for a changed licensed identity is never inherited.
+  | "LEGAL_REACCEPT_REQUIRED";
 
 export interface ProviderStudioReadiness {
   ok: boolean;
@@ -102,10 +98,6 @@ export async function getProviderStudioReadiness(
       message: "An active ProCare provider subscription is required before inviting clients.",
     };
   }
-  if (isClinicalPractitionerRole(provider.professionalRole) && await identityRequiresIndependentCredentialReview(providerUserId)) {
-    return { ok: false, code: "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED", message: "The approved licensed identity requires independent credential verification; old Studio verification does not verify this identity." };
-  }
-
   const progression = await getAcademyProgression(providerUserId);
   if (!progression.phase1.complete) {
     return {

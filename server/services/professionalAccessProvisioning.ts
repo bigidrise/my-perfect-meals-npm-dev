@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { users } from "@shared/schema";
-import { isCanonicalPractitionerRole, isClinicalPractitionerRole } from "@shared/professionalRoles";
+import { isCanonicalPractitionerRole } from "@shared/professionalRoles";
 import { isProCarePlanKey } from "@shared/planFeatures";
 import { db } from "../db";
 
@@ -12,7 +12,6 @@ export interface ProvisioningAccount {
 export interface ProvisioningDependencies {
   account(userId: string): Promise<ProvisioningAccount | null>;
   demoRestricted(userId: string): Promise<boolean>;
-  credentialReviewPending(userId: string): Promise<boolean>;
   agreementsCurrent(userId: string, flow: "professional" | "physician"): Promise<boolean>;
   entitled(userId: string): Promise<boolean>;
   enable(userId: string): Promise<void>;
@@ -29,8 +28,6 @@ export function createProfessionalAccessProvisioner(deps: ProvisioningDependenci
     if (!account || account.isProCare === true) return false;
     if (!isCanonicalPractitionerRole(account.professionalRole)) return false;
     if (await deps.demoRestricted(userId)) return false;
-    if (isClinicalPractitionerRole(account.professionalRole) &&
-        await deps.credentialReviewPending(userId)) return false;
     const flow = account.professionalRole === "physician" ? "physician" : "professional";
     if (!await deps.agreementsCurrent(userId, flow)) return false;
     if (!await deps.entitled(userId)) return false;
@@ -46,8 +43,6 @@ export const provisionProfessionalAccess = createProfessionalAccessProvisioner({
   }).from(users).where(eq(users.id, id)).limit(1))[0] ?? null,
   demoRestricted: async id =>
     !!await (await import("./demoProfessionalRepository")).readDemoRestriction(id),
-  credentialReviewPending: async id =>
-    (await import("./professionalIdentityCredentialBoundary")).identityRequiresIndependentCredentialReview(id),
   agreementsCurrent: async (id, flow) => {
     const { checkLegalAcceptance } = await import("./legalCheck");
     const [attestation, agreements] = await Promise.all([

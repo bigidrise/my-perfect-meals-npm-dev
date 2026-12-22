@@ -1,16 +1,9 @@
 ---
-name: Independent professional credential clearance
-description: Evidence binding, activation separation, erasure and release boundaries for licensed-role credential decisions.
+name: Professional license policy
+description: Founder decided license numbers are recorded, not verified; independent credential clearance no longer gates access.
 ---
+A clinician enters a license number and state and is responsible for their accuracy. No verification or admin approval is required to become a new professional or to use Studio and clinical tools. Changing an account's existing role still goes to review.
 
-Credential clearance is a separate genuine administrative review, never an identity approval, pilot grant, demo exemption or provider activation.
+**Why:** The founder ruled that trainers need no license, so the platform should not verify physicians' either; misrepresentation is the physician's responsibility.
 
-**Why:** Newly approved licensed identities intentionally needed independent clearance, but the staged review system initially had no authorized completion writer. The user authorized only this missing workflow, not account repairs or weakened readiness.
-
-**How to apply:** Require a current authenticated administrator MFA proof, reject self-review and demo-only issuers/subjects, record explicit basis and evidence validity, and retain the append-only decision history. Bind clearance to the approved identity event, approved claims, persisted credential fields and subject security epoch. Changed evidence/identity/security or expired validity requires a fresh review; rejection/pending supersedes prior verification.
-
-Do not bind license validity to Organization selection or the provider activation flag.
-
-**Why:** Those are independent gates; activating a properly reviewed provider must not invalidate the credential decision just obtained. They also never manufacture credential evidence.
-
-**How to apply:** Preserve legal, Academy, entitlement, activation, Studio and clinical-access requirements separately. Erasure removes identifying evidence; missing/redacted evidence must fail closed instead of reconstructing approval. Keep the explicit migration and Development-only review/UI release boundaries until separately approved for Production.
+**How to apply:** Do not reintroduce a verification wait, and never label a recorded license "verified" in data or copy. Agreements, training, entitlement, client relationship and consent gates are separate and unchanged. The credential review tooling still exists but is informational.

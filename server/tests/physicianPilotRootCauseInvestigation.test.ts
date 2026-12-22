@@ -95,11 +95,9 @@ test("Doctor Test's persisted Business identity is rejected even with commercial
   expect(mockStudios).toHaveLength(1);
 });
 test.each([
-  ["credential review", "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED"],
   ["Academy", "PHASE1_CERT_REQUIRED"],
   ["legal acceptance", "LEGAL_REACCEPT_REQUIRED"],
 ])("an active commercial pilot never bypasses %s", async (gate, code) => {
-  if (gate === "credential review") mockCredentialReview = true;
   if (gate === "Academy") mockAcademy = false;
   if (gate === "legal acceptance") mockLegal = false;
   expect(await getProviderStudioReadiness(mockProvider.id)).toMatchObject({ ok: false, code });

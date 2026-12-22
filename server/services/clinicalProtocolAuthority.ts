@@ -1,3 +1,4 @@
+import { hasLicenseOnFile } from "./providerLicense";
 import { and, eq, desc, inArray } from "drizzle-orm";
 import { db } from "../db";
 import { users } from "@shared/schema";
@@ -78,6 +79,7 @@ export async function resolveClinicalProtocolAuthority(userId: string): Promise<
     type: studios.type, assignedBuilder: studioMemberships.assignedBuilder,
     id: studioMemberships.id, studioId: studios.id, ownerUserId: studios.ownerUserId,
     professionalRole: users.professionalRole, verificationStatus: studios.verificationStatus,
+    credentialNumber: users.credentialNumber,
   }).from(studioMemberships)
     .innerJoin(studios, eq(studios.id, studioMemberships.studioId))
     .innerJoin(users, eq(users.id, studios.ownerUserId))
@@ -100,7 +102,7 @@ export async function resolveClinicalProtocolAuthority(userId: string): Promise<
     memberships: memberships.map(membership => ({
       ...membership,
       verifiedAssignment: membership.type === "clinic" &&
-        membership.professionalRole === "physician" && membership.verificationStatus === "verified" &&
+        membership.professionalRole === "physician" && hasLicenseOnFile(membership) &&
         (() => {
           const assignment = assignments.find(a => a.studioId === membership.studioId && a.entityId === membership.id);
           return !!assignment && assignment.actorUserId === membership.ownerUserId &&

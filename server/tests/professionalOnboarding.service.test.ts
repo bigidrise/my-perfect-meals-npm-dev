@@ -28,23 +28,25 @@ describe("Stage 1 professional request lifecycle — isolated memory only", () =
     const remounted = createProfessionalOnboardingService(memory.repository);
     expect((await remounted.status("account-a")).request).toEqual(row);
   });
-  test.each(CANONICAL_PRACTITIONER_ROLES)("submitting %s is a request, never identity/verification/entitlement", async role => {
-    const before = structuredClone(memory.accounts);
+  test.each(CANONICAL_PRACTITIONER_ROLES)("submitting %s establishes the declared role without review, and nothing else", async role => {
     const row = await ready("account-a", role);
     const submitted = await service.submit("account-a", { revision: row.revision });
-    expect(submitted.currentAuthorizedRole).toBeNull();
-    expect(submitted.decisionAvailable).toBe(false);
-    expect(submitted.request?.requestedRole).toBe(role);
-    expect(submitted.request?.state).toBe("submitted");
-    expect(JSON.stringify([...memory.accounts])).toBe(JSON.stringify([...before]));
+    expect(submitted.currentAuthorizedRole).toBe(role);
+    expect(submitted.request?.state).toBe("approved");
+    expect(memory.accounts.get("account-a")).toMatchObject({ professionalRole: role, isProCare: false, trained: false, legal: [], credentialVerified: false });
   });
-  test("concurrent submission and stale-revision replay return the same result with one submit event", async () => {
+  test("an account that already has a role is not changed by submitting", async () => {
+    memory.accounts.get("account-a")!.professionalRole = "business";
+    const row = await ready("account-a", "physician");
+    const submitted = await service.submit("account-a", { revision: row.revision });
+    expect(submitted.request?.state).toBe("submitted");
+    expect(memory.accounts.get("account-a")!.professionalRole).toBe("business");
+  });
+  test("concurrent submission and stale-revision replay declare the role once", async () => {
     const row = await ready();
-    const before = structuredClone(memory.accounts);
     const results = await Promise.all([service.submit("account-a", { revision: row.revision }), service.submit("account-a", { revision: row.revision }), service.submit("account-a", { revision: 0 })]);
     expect(results[0]).toEqual(results[1]); expect(results[1]).toEqual(results[2]);
     expect(memory.events.filter(event => event.kind === "request_submitted")).toHaveLength(1);
-    expect(JSON.stringify([...memory.accounts])).toBe(JSON.stringify([...before]));
   });
   test("other account status/resume never returns this account's request", async () => {
     const row = await ready();

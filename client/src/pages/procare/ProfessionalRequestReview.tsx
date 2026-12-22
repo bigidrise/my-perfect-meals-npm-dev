@@ -14,7 +14,7 @@ const roleLabels: Record<string, string> = {
 };
 
 export default function ProfessionalRequestReview() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [, navigate] = useLocation();
   const status = useProfessionalOnboarding(user?.id);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -49,7 +49,11 @@ export default function ProfessionalRequestReview() {
     if (!status.data?.request || !acknowledged || busy) return;
     setBusy(true); setError("");
     try {
-      await status.submit(status.data.request.revision, status.data.request.id);
+      const result = await status.submit(status.data.request.revision, status.data.request.id);
+      if (result.request?.state === "approved") {
+        await refreshUser();
+        navigate("/procare-attestation");
+      }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to submit your request."); }
     finally { setBusy(false); }
   }
@@ -73,7 +77,7 @@ export default function ProfessionalRequestReview() {
             {user && <p>Current authorized identity: {status.data?.currentAuthorizedRole || "No practitioner identity"}</p>}
           </div>}
           <div className="rounded-2xl border border-amber-400/30 p-5 text-sm text-amber-100">
-            Submitting does not verify credentials, complete Academy training, accept professional agreements, activate a subscription, grant Studio or clinical access, or establish organization or Care Team authority.
+            Your license details are recorded, not verified, and you are responsible for their accuracy. Professional agreements, Academy training and professional access are still required.
           </div>
           {decided ? <div className="space-y-3">
             <h2 role="status" className="text-xl font-semibold">{savedRequest.state === "approved" ? "Identity approved — readiness is separate" : savedRequest.state === "rejected" ? "Request rejected — identity unchanged" : "Corrections requested — identity unchanged"}</h2>
@@ -93,7 +97,7 @@ export default function ProfessionalRequestReview() {
             <Button onClick={() => navigate("/more")}><BackNavigationLabel label="Return to your account" /></Button>
           </div> : user ? <>
             {request && !status.isLoading && !status.error ? <>
-              <label className="flex gap-3 text-sm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />I understand this submits a request only and does not change my account access.</label>
+              <label className="flex gap-3 text-sm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />I confirm this information is accurate.</label>
               <Button className="w-full bg-blue-600" disabled={!acknowledged || busy} onClick={submit}>{busy ? "Submitting…" : "Submit application"}</Button>
             </> : !status.isLoading && !status.error && <Button onClick={() => navigate("/procare-identity")}>Enter professional information</Button>}
           </> : <Button className="w-full bg-blue-600" onClick={() => {

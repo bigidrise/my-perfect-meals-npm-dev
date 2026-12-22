@@ -38,7 +38,8 @@ describe("Stage 1 own-account HTTP boundary — mocked session and repository", 
     const replay = await request(app).post(base + "/submit").set("x-test-session-account", "account-a").send(body);
     expect(submitted.status).toBe(200); expect(replay.body).toEqual(submitted.body);
     expect((await request(app).get(base).set("x-test-session-account", "account-a")).body).toEqual(submitted.body);
-    expect(JSON.stringify([...memory.accounts])).toBe(JSON.stringify([...before]));
+    expect(memory.accounts.get("account-a")).toMatchObject({ professionalRole: "trainer", isProCare: false });
+    expect(memory.accounts.get("account-b")).toEqual(before.get("account-b"));
   });
   test("query account selection is rejected rather than returning somebody else's request", async () => {
     expect((await request(app).get(base + "?userId=account-b").set("x-test-session-account", "account-a")).status).toBe(400);

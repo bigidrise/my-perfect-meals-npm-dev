@@ -1,3 +1,4 @@
+import { providerLicenseCondition } from "../services/providerLicense";
 import { Router, Request, Response, NextFunction } from "express";
 import express from "express";
 import { db, pool } from "../db";
@@ -995,7 +996,7 @@ router.put("/oncology-support/:clientUserId", requireAuth, requireProAccess, req
             eq(studios.ownerUserId, requesterId),
             eq(studios.type, "clinic"),
             eq(studios.status, "active"),
-            eq(studios.verificationStatus, "verified")
+            providerLicenseCondition()
           )
         )
         .limit(1);
