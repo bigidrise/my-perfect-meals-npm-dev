@@ -92,8 +92,8 @@ describe("Unified Professional Studio — Phase 1", () => {
 
     expect(en.syntheticOnly).toBe("Development · Synthetic patients only");
     expect(es.syntheticOnly).toBe("Desarrollo · Solo pacientes ficticios");
-    expect(en.isolationNotice).toContain("Live patients, shared records, credentials, and billing remain isolated");
-    expect(es.isolationNotice).toContain("permanecen aislados");
+    expect(en.isolationNotice).toContain("Live patients, shared records, credentials, and billing remain inaccessible");
+    expect(es.isolationNotice).toContain("No se puede acceder a pacientes reales, registros compartidos, credenciales ni facturación");
     expect(en.testUnavailable).toBe("Not available in the Development test workspace");
     expect(es.testUnavailable).toBe("No disponible en el espacio de prueba de desarrollo");
     expect(adapter).toContain("Acknowledge synthetic-only use");

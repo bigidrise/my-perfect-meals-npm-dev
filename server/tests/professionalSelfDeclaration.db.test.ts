@@ -1,4 +1,4 @@
-/** Real onboarding SQL on a throwaway database: a license number establishes the role. */
+/** Real onboarding SQL on a throwaway database: sign-up stores no license; the license rule is unchanged. */
 import { drizzle } from "drizzle-orm/node-postgres";
 import { disposablePostgres } from "./helpers/disposablePostgres";
 import { runProfessionalOnboardingMigration } from "../db/migrations/runProfessionalOnboardingMigration";
@@ -22,7 +22,7 @@ beforeAll(async () => {
 }, 90000);
 afterAll(async () => { await pg?.close(); });
 
-test("submitting a license number makes the account a physician and satisfies the license rule", async () => {
+test("physician sign-up stores no license and clinical functions stay restricted", async () => {
   const service = createProfessionalOnboardingService(professionalOnboardingRepository);
   const draft = (await service.resume("doc")).request!;
   const saved = (await service.update("doc", { revision: draft.revision, requestedRole: "physician",
@@ -30,12 +30,10 @@ test("submitting a license number makes the account a physician and satisfies th
   const result = await service.submit("doc", { revision: saved.revision });
   expect(result).toMatchObject({ currentAuthorizedRole: "physician", request: { state: "approved" } });
   expect((await pg.client.query("SELECT professional_role, credential_number FROM users")).rows[0])
-    .toEqual({ professional_role: "physician", credential_number: "TEST-0000" });
+    .toEqual({ professional_role: "physician", credential_number: null });
   await pg.client.query("CREATE TABLE studios (owner_user_id varchar, verification_status text)");
   await pg.client.query("INSERT INTO studios VALUES ('doc','pending')");
   const gate = await import("../services/licenseGate");
-  expect(await gate.clinicalFunctionNeedsLicense("doc", "physician")).toBe(false);
-  await pg.client.query("UPDATE users SET credential_number=NULL");
   expect(await gate.clinicalFunctionNeedsLicense("doc", "physician")).toBe(true);
   expect(await gate.clinicalFunctionNeedsLicense("doc", "trainer")).toBe(false);
   await pg.client.query("UPDATE users SET credential_number='TEST-0000'");

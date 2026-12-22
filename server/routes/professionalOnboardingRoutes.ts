@@ -13,9 +13,6 @@ export function createProfessionalOnboardingRouter(repository: ProfessionalReque
   const service = createProfessionalOnboardingService(repository);
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store");
-    if (process.env.NODE_ENV === "production" || ["1", "true"].includes(process.env.REPLIT_DEPLOYMENT ?? "")) {
-      return res.status(404).json({ code: "PROFESSIONAL_REQUESTS_NOT_ENABLED", error: "Professional requests are not enabled in this environment." });
-    }
     next();
   });
   router.use(requireAuth);

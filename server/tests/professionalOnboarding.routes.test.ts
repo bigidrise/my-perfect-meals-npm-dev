@@ -67,11 +67,19 @@ describe("Stage 1 own-account HTTP boundary — mocked session and repository", 
     expect(response.status).toBe(503); expect(response.body.code).toBe("REQUEST_STORAGE_UNAVAILABLE");
     expect(memory.requests.size).toBe(0); spy.mockRestore();
   });
-  test("production runtime rejects Stage 1 endpoints before authentication", async () => {
-    const previous = process.env.NODE_ENV;
+  test("published runtime serves sign-up to the signed-in account only", async () => {
+    const previous = { env: process.env.NODE_ENV, deployment: process.env.REPLIT_DEPLOYMENT };
     process.env.NODE_ENV = "production";
-    try { expect((await request(app).post(base + "/draft").set("x-test-session-account", "account-a").send({})).status).toBe(404); }
-    finally { process.env.NODE_ENV = previous; }
-    expect(memory.requests.size).toBe(0);
+    process.env.REPLIT_DEPLOYMENT = "1";
+    try {
+      expect((await request(app).post(base + "/draft").send({})).status).toBe(401);
+      expect(memory.requests.size).toBe(0);
+      expect((await request(app).post(base + "/draft").set("x-test-session-account", "account-a").send({})).status).toBe(200);
+      expect(memory.requests.size).toBe(1);
+    } finally {
+      process.env.NODE_ENV = previous.env;
+      if (previous.deployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+      else process.env.REPLIT_DEPLOYMENT = previous.deployment;
+    }
   });
 });

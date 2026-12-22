@@ -3,7 +3,10 @@ import { professionalDraftFields, type ProfessionalDraftFields, type Professiona
 import { resolveCareTeamRequestedRole } from "@shared/professionalRoles";
 import { clearProCareSignupData } from "./auth";
 
-export const professionalRequestsEnabled = import.meta.env.DEV;
+// Professional sign-up runs in every environment.
+export const professionalRequestsEnabled = true;
+// The founder's request review tool stays Development-only.
+export const professionalReviewToolsEnabled = import.meta.env.DEV;
 
 // Anonymous input buffer only. Never hydrate an authenticated draft from this
 // automatically: it may belong to a previous person using the same browser.
