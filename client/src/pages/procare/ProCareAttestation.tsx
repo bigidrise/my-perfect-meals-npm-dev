@@ -24,7 +24,6 @@ type ProfessionalCategory = "certified" | "experienced" | "non_certified";
 
 // CLINICAL — do not translate without legal review
 const ATTESTATION_V1 = {
-  certified: "By continuing, you attest that the credential information you provided is accurate and current. All professional credentials submitted through My Perfect Meals are subject to manual verification by our team. Your account will be marked as Pending until your credentials are confirmed. Verified providers are marked accordingly and any misrepresentation of credentials will result in immediate removal.",
   experienced: "By continuing, you acknowledge that you are responsible for the guidance you provide to clients. You acknowledge that you are not currently maintaining an active professional certification and that My Perfect Meals does not verify experience-based credentials. You are responsible for the accuracy of any professional background you represent.",
   non_certified: "By continuing, you acknowledge that you are not currently a licensed or certified healthcare or fitness professional and that you will not represent yourself as one within the platform. You are responsible for the guidance you provide to clients.",
 };
@@ -138,7 +137,9 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
     </select>
   </div>;
 
-  const attestationText = ATTESTATION_V1[category];
+  const attestationText = category === "certified"
+    ? t("procareOnboarding.credentialAttestation")
+    : ATTESTATION_V1[category];
 
   const acceptAttestationInDB = async () => {
     const res = await fetch(apiUrl("/api/legal/accept"), {
@@ -224,8 +225,8 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
-      <div className="flex-1 overflow-y-auto px-4 pb-32">
+    <div className="min-h-screen lg:min-h-0 bg-black text-white flex flex-col">
+      <div className="flex-1 overflow-y-auto px-4 pb-32 lg:pb-6">
         <div className="pt-6 pb-2">
           <button
             onClick={() => setLocation("/procare-identity")}
@@ -330,7 +331,7 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent">
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent lg:static lg:mx-auto lg:w-full lg:max-w-lg lg:mt-2 lg:bg-none">
         <Button
           onClick={handleContinue}
           disabled={!accepted || upgrading}

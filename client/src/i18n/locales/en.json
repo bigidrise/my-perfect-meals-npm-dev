@@ -2442,7 +2442,7 @@
       "exploreTools": "Explore the meal builders and tools",
       "experienceAsClient": "Experience the app as your clients will",
       "personalExperienceQuote": "\"You can't confidently guide someone through an experience you haven't had yourself.\"",
-      "experienceCompleteTitle": "You've Experienced My Perfect Meals as a User",
+      "experienceCompleteTitle": "Begin Your Professional Training",
       "experienceCompleteDesc": "You now understand what your clients will experience. Next, you'll learn how to use every feature professionally so you can confidently guide them.",
       "majorFeatures": "Every major feature of the platform",
       "clientPersonalization": "How to personalize nutrition for each client",
@@ -6462,6 +6462,7 @@
     "invalidRecovery": "The payment recovery destination could not be verified. Contact support before paying again."
   },
   "procareOnboarding": {
+    "credentialAttestation": "By continuing, you attest that any credential information you provide is accurate and current. My Perfect Meals records self-reported credentials. Submission does not establish verified provider status. Credential details are optional during registration. Applicable professional access requirements must be met before managing clients. Misrepresentation of credentials will result in immediate removal.",
     "loading": "Loading…",
     "loadError": "We couldn't load your professional details. Please try again.",
     "retry": "Retry",

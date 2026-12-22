@@ -223,8 +223,8 @@ export default function ProCareIdentity() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
-      <div className="flex-1 overflow-y-auto px-4 pb-32">
+    <div className="min-h-screen lg:min-h-0 bg-black text-white flex flex-col">
+      <div className="flex-1 overflow-y-auto px-4 pb-32 lg:pb-6">
 
         {/* Header */}
         <div className="pt-6 pb-2">
@@ -452,7 +452,7 @@ export default function ProCareIdentity() {
         if (fields) hydrate(fields);
       }}>Use locally entered information</Button>}
       {/* Fixed Bottom CTA */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent">
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent lg:static lg:mx-auto lg:w-full lg:max-w-lg lg:mt-2 lg:bg-none">
         <Button
           onClick={handleContinue}
           disabled={!canContinue || saving || (!!user && (onboarding.isLoading || !!onboarding.error || !onboarding.data?.request)) || !professionalRequestsEnabled}

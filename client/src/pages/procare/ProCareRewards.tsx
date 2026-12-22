@@ -90,8 +90,8 @@ export default function ProCareRewards() {
   const [systemExpanded, setSystemExpanded] = useState(false);
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
-      <div className="flex-1 overflow-y-auto px-4 pb-32">
+    <div className="min-h-screen lg:min-h-0 bg-black text-white flex flex-col">
+      <div className="flex-1 overflow-y-auto px-4 pb-32 lg:pb-6">
         <div className="pt-6 pb-2">
           <button
             onClick={() => setLocation("/procare-identity")}
@@ -219,7 +219,7 @@ export default function ProCareRewards() {
       </div>
 
       {/* Fixed Bottom CTA */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent">
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent lg:static lg:mx-auto lg:w-full lg:max-w-lg lg:mt-2 lg:bg-none">
         <Button
           onClick={() => setLocation("/procare-attestation")}
           className="w-full h-14 text-md font-semibold rounded-2xl bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg transition-all duration-200 flex items-center justify-center gap-2 active:scale-[0.98]"

@@ -2501,7 +2501,7 @@
       "exploreTools": "Explore los creadores de comidas y las herramientas",
       "experienceAsClient": "Experimente la aplicación tal como lo harán sus clientes",
       "personalExperienceQuote": "\"No puede guiar a alguien con confianza a través de una experiencia que usted mismo no ha vivido.\"",
-      "experienceCompleteTitle": "Ya ha experimentado My Perfect Meals como usuario",
+      "experienceCompleteTitle": "Comienza tu formación profesional",
       "experienceCompleteDesc": "Ahora comprende lo que experimentarán sus clientes. A continuación, aprenderá a utilizar cada función de manera profesional para poder orientarlos con confianza.",
       "majorFeatures": "Todas las funciones principales de la plataforma",
       "clientPersonalization": "Cómo personalizar la nutrición para cada cliente",
@@ -6738,6 +6738,7 @@
     "invalidRecovery": "No se pudo verificar el destino de recuperación del pago. Contacta con soporte antes de volver a pagar."
   },
   "procareOnboarding": {
+    "credentialAttestation": "Al continuar, declara que cualquier información sobre credenciales que proporcione es correcta y está actualizada. My Perfect Meals registra las credenciales declaradas por el usuario. Presentarlas no otorga la condición de profesional verificado. Los datos de las credenciales son opcionales durante el registro. Debe cumplir los requisitos de acceso profesional aplicables antes de gestionar clientes. La tergiversación de credenciales dará lugar a la eliminación inmediata.",
     "loading": "Cargando…",
     "loadError": "No pudimos cargar tus datos profesionales. Inténtalo de nuevo.",
     "retry": "Reintentar",
