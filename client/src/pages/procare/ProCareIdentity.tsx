@@ -18,11 +18,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
 import { readLocalProfessionalDraft, professionalRequestsEnabled } from "@/lib/professionalOnboarding";
 import { clearProCareSignupData } from "@/lib/auth";
+import { isAwaitingLicense } from "@shared/professionalOnboarding";
 
 type ProfessionalRole = CanonicalPractitionerRole | null;
 type ProfessionalCategory = "certified" | "experienced" | "non_certified";
 
-// Roles that REQUIRE a license number + state to continue
+// Roles with optional license information during registration
 const LICENSED_ROLES: readonly ProfessionalRole[] = CLINICAL_PRACTITIONER_ROLES;
 
 const TRAINER_CERT_BODIES = [
@@ -103,7 +104,7 @@ export default function ProCareIdentity() {
   const [showCertDropdown, setShowCertDropdown] = useState(false);
   const certDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Licensed-role fields (required for physician / dietitian / NP-PA)
+  // Licensed-role fields (optional during registration)
   const [licenseNumber, setLicenseNumber] = useState("");
   const [licenseState, setLicenseState]   = useState("");
   const [credentialType, setCredentialType] = useState(""); // e.g. MD, DO, RD, RDN, NP, PA
@@ -125,7 +126,8 @@ export default function ProCareIdentity() {
     if (!user || !professionalRequestsEnabled || onboarding.isLoading || onboarding.error) return;
     if (!onboarding.data?.request) {
       void onboarding.resume().catch(cause => setSaveError(cause.message));
-    } else if (onboarding.data.request.state !== "draft") {
+    } else if (onboarding.data.request.state !== "draft" &&
+        !isAwaitingLicense(onboarding.data.request, onboarding.data.currentAuthorizedRole)) {
       setLocation("/procare-attestation");
     } else {
       hydrate(onboarding.data.request);
@@ -159,14 +161,12 @@ export default function ProCareIdentity() {
   }, [showCertDropdown]);
 
   // ── canContinue logic ──────────────────────────────────────────────────────
-  // Physician / Dietitian / NP-PA: REQUIRE license number + license state
+  // Physician / Dietitian / NP-PA: license information may be provided later
   // Trainer / Coach: NO license required — cert body is optional
   const canContinue = (() => {
     if (!role || !selected) return false;
     if (selected !== "certified") return true; // experience / non-cert paths: no docs needed
-    if (isLicensedRole) {
-      return licenseNumber.trim().length > 0 && licenseState.trim().length > 0;
-    }
+
     return true; // trainer certified path: all fields optional
   })();
 
@@ -186,7 +186,7 @@ export default function ProCareIdentity() {
           credentialYear: !isLicensedRole && selected === "certified" ? certYear.trim() || null : null,
         }, request.revision, request.id);
         clearProCareSignupData();
-        setLocation("/procare-rewards");
+        setLocation("/procare-attestation");
       } catch (cause) { setSaveError(cause instanceof Error ? cause.message : "Unable to save your draft."); }
       finally { setSaving(false); }
       return;
@@ -216,7 +216,7 @@ export default function ProCareIdentity() {
       localStorage.removeItem("procare_credential_year");
     }
 
-    setLocation("/procare-rewards");
+    setLocation("/procare-attestation");
   };
 
   return (
@@ -305,16 +305,16 @@ export default function ProCareIdentity() {
 
         {/* ════════════════════════════════════════════════════════════
             CREDENTIAL ENTRY — LICENSED ROLES (Physician / Dietitian / NP-PA)
-            License number + state are REQUIRED
+            License number + state are OPTIONAL during registration
         ════════════════════════════════════════════════════════════ */}
         {role && isLicensedRole && selected === "certified" && (
           <div className="space-y-4 p-4 rounded-xl border border-blue-400/20 bg-blue-900/10">
             <h3 className="text-sm font-semibold text-blue-400 mb-1">License Information</h3>
 
-            {/* License Number — REQUIRED */}
+            {/* License Number — OPTIONAL */}
             <div>
               <label className="text-xs text-white/50 mb-1 block">
-                License Number <span className="text-red-400">*</span>
+                {t("procareLicenseRegistration.number")}
               </label>
               <Input
                 value={licenseNumber}
@@ -328,10 +328,10 @@ export default function ProCareIdentity() {
               />
             </div>
 
-            {/* License State — REQUIRED */}
+            {/* License State — OPTIONAL */}
             <div>
               <label className="text-xs text-white/50 mb-1 block">
-                License State <span className="text-red-400">*</span>
+                {t("procareLicenseRegistration.state")}
               </label>
               <Input
                 value={licenseState}

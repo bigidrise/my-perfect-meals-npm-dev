@@ -6460,6 +6460,52 @@
     "invalidCheckout": "The checkout destination could not be verified. Review your billing status before making another payment.",
     "invalidRecovery": "The payment recovery destination could not be verified. Contact support before paying again."
   },
+  "procareOnboarding": {
+    "loading": "Loading…",
+    "loadError": "We couldn't load your professional details. Please try again.",
+    "retry": "Retry",
+    "roles": {
+      "trainer": "Trainer / Coach",
+      "physician": "Physician",
+      "dietitian": "Dietitian / Nutritionist",
+      "nurse_practitioner": "Nurse Practitioner / PA"
+    },
+    "license": "License",
+    "notProvided": "Not provided",
+    "editDetails": "Edit my details",
+    "licenseLater": "You can continue now and add your license number and state later. Patient tools stay off until you do.",
+    "confirmAndContinue": "Confirm and Continue",
+    "continueTraining": "Continue to Training",
+    "addLicense": "Add License Details",
+    "openAcademy": "Open the Academy",
+    "returnToAccount": "Return to My Account",
+    "status": {
+      "awaitingLicense": {
+        "title": "Add your license when you're ready",
+        "body": "Your account setup and Academy training are open. Patient tools stay off until you add your license number and state."
+      },
+      "received": {
+        "title": "We received your details",
+        "body": "Your current access has not changed."
+      },
+      "needsCorrection": {
+        "title": "Please update your details",
+        "body": "Your current access has not changed."
+      },
+      "rejected": {
+        "title": "Your application was not accepted",
+        "body": "Your current access has not changed."
+      },
+      "unavailable": {
+        "title": "Professional sign-up is not available yet",
+        "body": "Your account has not changed."
+      }
+    }
+  },
+  "procareLicenseRegistration": {
+    "number": "License Number (optional)",
+    "state": "License State (optional)"
+  },
   "workspaceChooser": {
     "restrictions": {
       "PHYSICIAN_AUTHORITY_UNVERIFIED": "Clinical access requires verified practitioner identity and credentials.",

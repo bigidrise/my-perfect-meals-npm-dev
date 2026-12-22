@@ -4,7 +4,7 @@ import { registerSessionProbeRoutes } from "./authSessionProbe";
 import { db } from "../db";
 import { businessInvitations } from "../db/schema/business";
 import { trialAccessInvites, users } from "@shared/schema";
-import { isCanonicalPractitionerRole, isClinicalPractitionerRole } from "@shared/professionalRoles";
+import { isCanonicalPractitionerRole } from "@shared/professionalRoles";
 import { eq, sql, and, or, isNotNull, gt, isNull } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -259,15 +259,8 @@ router.post("/api/auth/signup", async (req, res) => {
       if (!validCategories.includes(procare.professionalCategory)) {
         return res.status(400).json({ error: "Invalid professional category" });
       }
-      // Licensed roles (physician / dietitian / NP-PA) must supply license number + state
-      if (isClinicalPractitionerRole(procare.professionalRole) && procare.professionalCategory === "certified") {
-        if (!procare.credentialNumber?.trim()) {
-          return res.status(400).json({ error: "License number is required for licensed professionals" });
-        }
-        if (!procare.credentialBody?.trim()) {
-          return res.status(400).json({ error: "License state is required for licensed professionals" });
-        }
-      }
+      // License details are optional here; the role is established later, and
+      // only for a clinician who has supplied them.
       // Do not activate ProCare here. This unauthenticated endpoint cannot
       // create legal acceptance records on the user's behalf. The authenticated
       // professional identity and verified billing paths retain their authority.

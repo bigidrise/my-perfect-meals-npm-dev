@@ -11250,6 +11250,10 @@ Provide a single exceptional meal recommendation in JSON format with the followi
   app.use("/api", bodyCompositionRoutes);
 
   // Add meal boards routes
+  // Agreements must stay above the meal-board router: its router-level Essential
+  // gate applies to every later /api request, which blocked new applicants.
+  const legalRoutes = (await import("./routes/legalRoutes")).default;
+  app.use("/api/legal", legalRoutes);
   const mealBoardsRoutes = (await import("./routes/mealBoards")).default;
   app.use("/api", mealBoardsRoutes);
 
@@ -11304,8 +11308,6 @@ Provide a single exceptional meal recommendation in JSON format with the followi
   // requireAuth is applied per-route inside cycleProtocolRoutes —
   // do NOT add it here at the bare /api prefix (blocks login and all other public endpoints).
   app.use("/api", cycleProtocolRoutes);
-  const legalRoutes = (await import("./routes/legalRoutes")).default;
-  app.use("/api/legal", legalRoutes);
 
   app.use("/api/founders", foundersRoutes);
   app.use("/api/physician-reports", requireAuth, requireMfa, requirePremiumAccess, physicianReportsRoutes);

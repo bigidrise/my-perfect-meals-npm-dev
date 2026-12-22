@@ -1,5 +1,5 @@
 import type { ProfessionalDraftFields, ProfessionalIdentityRequest, ProfessionalOnboardingStatus, ProfessionalLifecycleEvent } from "@shared/professionalOnboarding";
-import { completeProfessionalDraft } from "@shared/professionalOnboarding";
+import { completeProfessionalDraft, hasIncompleteClinicalCredentials, isAwaitingLicense } from "@shared/professionalOnboarding";
 
 export class ProfessionalRequestError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -47,19 +47,25 @@ export function createProfessionalOnboardingService(repository: ProfessionalRequ
         if (!row || (input?.requestId && row.id !== input.requestId)) {
           throw new ProfessionalRequestError(404, "REQUEST_NOT_FOUND", "Your onboarding request was not found.");
         }
-        if (row.state !== "draft") {
+        // An applicant who registered without a license can supply it later.
+        const addingLicense = action === "update" && isAwaitingLicense(row, account.professionalRole);
+        if (row.state !== "draft" && !addingLicense) {
           if (action === "update") throw new ProfessionalRequestError(409, "REQUEST_ALREADY_SUBMITTED", "This request is read-only. Resume a request needing correction before editing.");
           return { accountId: userId, currentAuthorizedRole: account.professionalRole, request: row, decisionAvailable: false };
         }
         if (input?.revision !== row.revision) {
           throw new ProfessionalRequestError(409, "DRAFT_VERSION_CONFLICT", "This draft changed on another page or device. Reload to resume its current version.");
         }
+        if (addingLicense) {
+          row = await tx.save({ ...row, state: "draft", submittedAt: null, revision: row.revision + 1 });
+          await tx.event(row, "correction_resumed", ["state"]);
+        }
         if (action === "submit") {
           const validation = completeProfessionalDraft.safeParse(row);
           if (!validation.success) throw new ProfessionalRequestError(400, "REQUEST_INCOMPLETE", validation.error.issues.map(issue => issue.message).join(" "));
           row = await tx.save({ ...row, state: "submitted", revision: row.revision + 1, submittedAt: new Date().toISOString() });
           await tx.event(row, "request_submitted", []);
-          if (!account.professionalRole) {
+          if (!account.professionalRole && !hasIncompleteClinicalCredentials(row)) {
             row = await tx.declare(row);
             return { accountId: userId, currentAuthorizedRole: row.requestedRole, request: row, decisionAvailable: false };
           }

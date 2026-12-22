@@ -21,6 +21,11 @@ jest.mock("@/lib/queryClient", () => ({
   apiRequest: (...args: any[]) => mockApiRequest(...args)
 }));
 
+jest.mock("@/hooks/useProfessionalOnboarding", () => ({
+  useProfessionalOnboarding: () => ({ data: undefined, isLoading: false })
+}));
+jest.mock("@/lib/professionalOnboarding", () => ({ professionalRequestsEnabled: true }));
+
 const stageKeys = [
   [
     "step1Badge", "step1Title", "step1Desc",

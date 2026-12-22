@@ -4,6 +4,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/queryClient";
 import { ArrowRight, CheckCircle2, User, GraduationCap, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
+import { professionalRequestsEnabled } from "@/lib/professionalOnboarding";
+import { isAwaitingLicense } from "@shared/professionalOnboarding";
 
 interface CertStatus {
   phase1Complete: boolean;
@@ -20,10 +23,15 @@ export default function ProfessionalOnboardingBridge() {
     loading: true,
   });
 
-  useEffect(() => {
-    if (!user) return;
+  const status = useProfessionalOnboarding(user?.id);
+  const awaitingLicense = !!user && !user.professionalRole &&
+    isAwaitingLicense(status.data?.request, status.data?.currentAuthorizedRole);
+  const checkingRequest = !!user && !user.professionalRole && professionalRequestsEnabled && status.isLoading;
 
-    if (!user.professionalRole) {
+  useEffect(() => {
+    if (!user || checkingRequest) return;
+
+    if (!user.professionalRole && !awaitingLicense) {
       setLocation("/dashboard");
       return;
     }
@@ -50,7 +58,7 @@ export default function ProfessionalOnboardingBridge() {
           (p2Res.value as any)?.certification?.status === "completed" &&
           !!(p2Res.value as any)?.certification?.completedAt;
 
-        if (phase1Complete && phase2Complete) {
+        if (phase1Complete && phase2Complete && user.professionalRole) {
           const route =
             user.professionalRole === "physician"
               ? "/pro/physician-clients"
@@ -64,7 +72,7 @@ export default function ProfessionalOnboardingBridge() {
         setCertStatus({ phase1Complete: false, phase2Complete: false, loading: false });
       }
     })();
-  }, [user]);
+  }, [user, awaitingLicense, checkingRequest]);
 
   if (certStatus.loading) {
     return (
@@ -85,7 +93,24 @@ export default function ProfessionalOnboardingBridge() {
     return <CertPhase1Step onStart={() => setLocation("/academy/platform-mastery")} />;
   }
 
+  // No role until the license is supplied, so no professional workspace yet.
+  if (awaitingLicense) return <AddLicenseStep onStart={() => setLocation("/procare-identity")} onAcademy={() => setLocation("/academy")} />;
+
   return <CertPhase2Step onStart={() => setLocation("/certifications/procare_certification")} />;
+}
+
+function AddLicenseStep({ onStart, onAcademy }: { onStart: () => void; onAcademy: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="min-h-screen bg-black text-white px-4 pt-16 pb-24">
+      <div className="max-w-lg mx-auto space-y-4">
+        <h1 className="text-2xl font-black">{t("procareOnboarding.status.awaitingLicense.title")}</h1>
+        <p className="text-white/80">{t("procareOnboarding.status.awaitingLicense.body")}</p>
+        <button onClick={onStart} className="w-full h-14 font-bold rounded-2xl bg-orange-600 text-white active:scale-[0.98]">{t("procareOnboarding.addLicense")}</button>
+        <button onClick={onAcademy} className="w-full h-14 font-bold rounded-2xl bg-white/10 text-white active:scale-[0.98]">{t("procareOnboarding.openAcademy")}</button>
+      </div>
+    </div>
+  );
 }
 
 function PersonalOnboardingStep({ onStart }: { onStart: () => void }) {

@@ -6736,6 +6736,52 @@
     "invalidCheckout": "No se pudo verificar el destino del pago. Revisa tu estado de facturación antes de realizar otro pago.",
     "invalidRecovery": "No se pudo verificar el destino de recuperación del pago. Contacta con soporte antes de volver a pagar."
   },
+  "procareOnboarding": {
+    "loading": "Cargando…",
+    "loadError": "No pudimos cargar tus datos profesionales. Inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "roles": {
+      "trainer": "Entrenador / Coach",
+      "physician": "Médico",
+      "dietitian": "Dietista / Nutricionista",
+      "nurse_practitioner": "Enfermero practicante / PA"
+    },
+    "license": "Licencia",
+    "notProvided": "No indicada",
+    "editDetails": "Editar mis datos",
+    "licenseLater": "Puedes continuar ahora y añadir más tarde tu número y estado de licencia. Las herramientas para pacientes permanecen desactivadas hasta entonces.",
+    "confirmAndContinue": "Confirmar y continuar",
+    "continueTraining": "Continuar con la formación",
+    "addLicense": "Añadir datos de licencia",
+    "openAcademy": "Abrir la Academia",
+    "returnToAccount": "Volver a mi cuenta",
+    "status": {
+      "awaitingLicense": {
+        "title": "Añade tu licencia cuando quieras",
+        "body": "La configuración de tu cuenta y la formación de la Academia están disponibles. Las herramientas para pacientes permanecen desactivadas hasta que añadas tu número y estado de licencia."
+      },
+      "received": {
+        "title": "Hemos recibido tus datos",
+        "body": "Tu acceso actual no ha cambiado."
+      },
+      "needsCorrection": {
+        "title": "Actualiza tus datos",
+        "body": "Tu acceso actual no ha cambiado."
+      },
+      "rejected": {
+        "title": "Tu solicitud no fue aceptada",
+        "body": "Tu acceso actual no ha cambiado."
+      },
+      "unavailable": {
+        "title": "El registro profesional aún no está disponible",
+        "body": "Tu cuenta no ha cambiado."
+      }
+    }
+  },
+  "procareLicenseRegistration": {
+    "number": "Número de licencia (opcional)",
+    "state": "Estado de la licencia (opcional)"
+  },
   "workspaceChooser": {
     "restrictions": {
       "PHYSICIAN_AUTHORITY_UNVERIFIED": "El acceso clínico requiere verificar la identidad y las credenciales profesionales.",
