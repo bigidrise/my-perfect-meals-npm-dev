@@ -1,3 +1,4 @@
+import { notEndedMembership } from "../services/connectedMembership";
 // server/routes/checkInSchedules.ts
 // CRUD for check-in schedules + alert preferences
 // Coaches POST a schedule when they set a follow-up date.
@@ -48,6 +49,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
       and(
         eq(studioMemberships.studioId, studioId),
         eq(studioMemberships.clientUserId, clientUserId),
+        notEndedMembership(),
       )
     )
     .limit(1);
@@ -155,6 +157,11 @@ router.get("/all", requireAuth, async (req: Request, res: Response) => {
     })
     .from(checkInSchedules)
     .leftJoin(users, eq(checkInSchedules.clientUserId, users.id))
+    .innerJoin(studioMemberships, and(
+      eq(studioMemberships.studioId, checkInSchedules.studioId),
+      eq(studioMemberships.clientUserId, checkInSchedules.clientUserId),
+      notEndedMembership(),
+    ))
     .where(
       and(
         eq(checkInSchedules.studioId, studioId),
@@ -200,6 +207,7 @@ router.get("/", requireAuth, async (req: Request, res: Response) => {
           and(
             eq(studioMemberships.studioId, proStudioId),
             eq(studioMemberships.clientUserId, clientId),
+            notEndedMembership(),
           )
         )
         .limit(1);

@@ -379,6 +379,27 @@ describe("Task 3A — Academy-to-Affiliate Continuity & Dashboard Scope Navigati
       );
     });
 
+    test.each(["physician", "trainer"])("A %s with a ready Studio can open it from the revenue page", async (professionalRole) => {
+      mockLocationPath = "/business-center/affiliate/dashboard";
+      mockSearch = "?scope=organization";
+      mockAuthState = { user: { ...mockAuthState.user, professionalRole }, loading: false };
+      const destination = professionalRole === "physician" ? "/pro/physician-clients" : "/pro/clients";
+      global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ availability: {
+        personal: { available: true, destination: "/dashboard" },
+        organization: { available: true, destination: "/business-dashboard", organizations: [] },
+        studio: { available: true, destination, readiness: "ready" },
+      } }) })) as any;
+      const account = { scope: "organization", organizationName: "Clinic", affiliateTrack: "business_affiliate", isActive: false };
+      mockApiRequest.mockImplementation((url: string) => {
+        if (url.startsWith("/api/affiliate/dashboard")) return Promise.resolve(account);
+        if (url.startsWith("/api/affiliate/account")) return Promise.resolve({ account });
+        return Promise.resolve({});
+      });
+      render(<AffiliateDashboard />);
+      fireEvent.click(await screen.findByRole("button", { name: "Open My Studio" }));
+      expect(mockSetLocation).toHaveBeenCalledWith(destination);
+    });
+
     test("Organization onboarding requires Academy completion and explicit termsAccepted: true before submitting /api/affiliate/organization/setup", async () => {
       mockLocationPath = "/business-center/affiliate/dashboard";
       mockSearch = "?scope=organization&from=business";

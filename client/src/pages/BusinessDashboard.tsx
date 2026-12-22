@@ -49,6 +49,7 @@ import {
 import OrganizationInvitationsAccess from "@/components/business/OrganizationInvitationsAccess";
 import OrganizationPaidContinuation from "@/components/business/OrganizationPaidContinuation";
 import OrganizationPaidOnboarding from "@/components/business/OrganizationPaidOnboarding";
+import { OrganizationAccessCard } from "@/components/OrganizationAccessCard";
 import BusinessPilotWindowNotice from "@/components/business/BusinessPilotWindowNotice";
 import GuidedBusinessPilot from "@/components/business/GuidedBusinessPilot";
 
@@ -1474,6 +1475,27 @@ export default function BusinessDashboard() {
           );
         })()}
 
+        {/* Partner & Revenue Center */}
+        <button data-walkthrough-target="org-revenue"
+          className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-gradient-to-r from-orange-600/15 via-orange-600/10 to-transparent border border-orange-500/25 active:opacity-80 transition-opacity text-left"
+          onClick={() => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business")}
+        >
+          <div className="w-9 h-9 rounded-full bg-orange-600/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
+            <DollarSign className="w-5 h-5 text-orange-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-white text-sm font-semibold">{t("businessDashboard.overview.partnerRevenue")}</p>
+            <p className="text-white/75 text-xs mt-0.5">{t("businessDashboard.overview.partnerSubtitle")}</p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-white/30 flex-shrink-0" />
+        </button>
+
+        <InfoCallout title={t("businessDashboard.partnerEducation.title")}>
+          <p>{t("businessDashboard.partnerEducation.referrals")}</p>
+          <p className="mt-1.5">{t("businessDashboard.partnerEducation.promoCodes")}</p>
+        </InfoCallout>
+
+
         {/* Business Name */}
         <Card data-walkthrough-target="org-business-name" className="bg-white/5 border border-orange-500/20 text-white p-4">
           <div className="flex items-center justify-between">
@@ -1528,6 +1550,23 @@ export default function BusinessDashboard() {
             </p>
           </div>
         )}
+
+        <details
+          key={`${user?.id}:${ownerData.workspace.organizationId}`}
+          className="rounded-2xl bg-black/35 border border-orange-500/20 p-4"
+        >
+          <summary className="flex items-center gap-2 cursor-pointer text-white font-semibold">
+            <Building2 className="w-5 h-5 text-orange-400 shrink-0" />
+            {t("organizationAccess.title")}
+            <ChevronDown className="w-4 h-4 ml-auto text-orange-300" />
+          </summary>
+          <div className="mt-4">
+            <OrganizationAccessCard
+              userId={user?.id}
+              organizationId={ownerData.workspace.organizationId}
+            />
+          </div>
+        </details>
 
         {/* Organization overview */}
         {!isAdminView && <OrganizationPaidOnboarding userId={user?.id ?? ""} organizationId={ownerData.workspace.organizationId} paidActivationVerified={ownerData.commercialAccess?.paidActivationVerified === true} affiliate={affiliateSummary} onOpenPartnerRevenue={() => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business")} />}
@@ -1624,27 +1663,6 @@ export default function BusinessDashboard() {
             )}
           </div>
         </div>
-
-        {/* Partner & Revenue Center */}
-        <button data-walkthrough-target="org-revenue"
-          className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-gradient-to-r from-orange-600/15 via-orange-600/10 to-transparent border border-orange-500/25 active:opacity-80 transition-opacity text-left"
-          onClick={() => setLocation("/business-center/affiliate/dashboard?scope=organization&from=business")}
-        >
-          <div className="w-9 h-9 rounded-full bg-orange-600/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
-            <DollarSign className="w-5 h-5 text-orange-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-white text-sm font-semibold">{t("businessDashboard.overview.partnerRevenue")}</p>
-            <p className="text-white/75 text-xs mt-0.5">{t("businessDashboard.overview.partnerSubtitle")}</p>
-          </div>
-          <ChevronRight className="w-4 h-4 text-white/30 flex-shrink-0" />
-        </button>
-
-        <InfoCallout title={t("businessDashboard.partnerEducation.title")}>
-          <p>{t("businessDashboard.partnerEducation.referrals")}</p>
-          <p className="mt-1.5">{t("businessDashboard.partnerEducation.promoCodes")}</p>
-        </InfoCallout>
-
 
         {/* Acquisition Source — shown only when recorded */}
         {ownerData?.signupSource && (

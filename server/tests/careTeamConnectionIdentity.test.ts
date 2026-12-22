@@ -201,7 +201,7 @@ test.each(["client_invites", "professional_invites"] as const)("%s: gates and cr
   expect(res.status).toBe(200);
   expect(mockProviderAccess).toHaveBeenCalledWith(expect.objectContaining({ id: professional.id, professionalRole: "physician" }));
   expect(mockLegal).toHaveBeenCalledWith(client.id, "patient_physician");
-  expect(mockActivate).toHaveBeenCalledWith(client.id, professional.id, "invitation_care_invite", expect.any(Function), null);
+  expect(mockActivate).toHaveBeenCalledWith(client.id, professional.id, "invitation_care_invite", expect.any(Function), null, null);
   expect(res.body.member).toMatchObject({ userId: client.id, proUserId: professional.id, status: "active" });
   expect(invitation.accepted).toBe(true);
   // Activation is mocked; the invitation transaction itself must not rewrite
@@ -242,7 +242,7 @@ test("client-created invitation uses effective access instead of the client's ra
   mockBuildAccess.mockResolvedValueOnce({ ...client, planLookupKey: "mpm_ultimate_monthly", accessTier: "PAID_FULL" });
   arrange("client_invites");
   expect((await connect()).status).toBe(200);
-  expect(mockActivate).toHaveBeenCalledWith(client.id, professional.id, "invitation_care_invite", expect.any(Function), null);
+  expect(mockActivate).toHaveBeenCalledWith(client.id, professional.id, "invitation_care_invite", expect.any(Function), null, null);
 });
 
 test.each(["client_invites", "professional_invites"] as const)("%s: provider subscription failures still block activation", async direction => {
@@ -328,7 +328,7 @@ test("standalone Business Studio invitations do not inherit unrelated Organizati
   expect(created.locationId).toBeUndefined();
   mockActor = client;
   expect((await connect({ code: created.inviteCode })).status).toBe(200);
-  expect(mockActivate).toHaveBeenCalledWith(client.id, professional.id, "invitation_care_invite", expect.any(Function), null);
+  expect(mockActivate).toHaveBeenCalledWith(client.id, professional.id, "invitation_care_invite", expect.any(Function), null, null);
 });
 
 test("a business-only caller can invite a provider as a client but gains no provider privileges", async () => {
@@ -394,7 +394,7 @@ test.each(["client_invites", "professional_invites"] as const)("%s: organization
   expect((await connect()).status).toBe(200);
   const attribution = { organizationId: "organization", locationId: "location", sourceBusinessId: "business", partnerRecordId: "partner" };
   expect(mockValidateAttribution).toHaveBeenCalledWith(attribution);
-  expect(mockActivate).toHaveBeenCalledWith(client.id, professional.id, "invitation_care_invite", expect.any(Function), attribution);
+  expect(mockActivate).toHaveBeenCalledWith(client.id, professional.id, "invitation_care_invite", expect.any(Function), attribution, null);
 });
 
 test("access-code acceptance keeps its established client/professional direction", async () => {

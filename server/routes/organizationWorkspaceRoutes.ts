@@ -9,6 +9,7 @@ import { getStudioAccessStatus, getWorkspaceAvailability } from "../services/wor
 import { getOrganizationAccessStatus } from "../services/organizationAccessStatus";
 import Stripe from "../services/isolatedStripeClient";
 import { requireAuth } from "../middleware/requireAuth";
+import { provisionProfessionalAccess } from "../services/professionalAccessProvisioning";
 import { assertStripeBillingOwnership, getStripeKeyMode } from "../services/stripeRuntimePolicy";
 import { changeStudioRenewal, StudioBillingReviewError } from "../services/studioRenewalService";
 import {
@@ -37,7 +38,12 @@ router.get("/availability", async (req, res) => {
 router.get("/studio-access", async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
   try {
-    return res.json({ studioAccess: await getStudioAccessStatus((req as any).authUser.id) });
+    const userId = (req as any).authUser.id;
+    // Finishes provisioning for an already-qualified professional, whichever of
+    // approval, agreements or entitlement was completed last.
+    await provisionProfessionalAccess(userId)
+      .catch(error => console.error("[studio-access] provisioning skipped:", error));
+    return res.json({ studioAccess: await getStudioAccessStatus(userId) });
   } catch (error) {
     console.error("[studio-access] error:", error);
     return res.status(500).json({ error: "Could not load Studio access." });

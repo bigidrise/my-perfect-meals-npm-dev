@@ -4,6 +4,7 @@ import { CalendarCheck, ChevronDown, ChevronUp, CheckCircle2, Loader2 } from "lu
 import { getAuthHeaders } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { useToast } from "@/hooks/use-toast";
+import type { StudioCheckInSource } from "@/lib/studioAdapters";
 
 interface CheckInRow {
   id: string;
@@ -36,7 +37,7 @@ function isOverdue(dateStr: string): boolean {
   return new Date(dateStr).getTime() < Date.now();
 }
 
-export default function CheckInOverviewPanel() {
+export default function CheckInOverviewPanel({ source }: { source?: StudioCheckInSource } = {}) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [schedules, setSchedules] = useState<CheckInRow[]>([]);
@@ -46,6 +47,10 @@ export default function CheckInOverviewPanel() {
   const fetchSchedules = useCallback(async () => {
     setLoading(true);
     try {
+      if (source) {
+        setSchedules(await source.load());
+        return;
+      }
       const res = await fetch(apiUrl("/api/check-in-schedules/all"), {
         headers: getAuthHeaders(),
       });
@@ -57,7 +62,7 @@ export default function CheckInOverviewPanel() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, source]);
 
   const handleToggle = () => {
     const next = !open;
@@ -70,11 +75,14 @@ export default function CheckInOverviewPanel() {
   const markDone = async (id: string) => {
     setMarkingDone((prev) => new Set(prev).add(id));
     try {
-      const res = await fetch(apiUrl(`/api/check-in-schedules/${id}/done`), {
-        method: "PATCH",
-        headers: getAuthHeaders(),
-      });
-      if (!res.ok) throw new Error("Failed");
+      if (source) await source.markDone(id);
+      else {
+        const res = await fetch(apiUrl(`/api/check-in-schedules/${id}/done`), {
+          method: "PATCH",
+          headers: getAuthHeaders(),
+        });
+        if (!res.ok) throw new Error("Failed");
+      }
       setSchedules((prev) => prev.filter((s) => s.id !== id));
       toast({ title: "Done", description: "Check-in marked as complete." });
     } catch {

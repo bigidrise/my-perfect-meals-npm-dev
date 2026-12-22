@@ -12,6 +12,8 @@ import { proStore, Targets, ClinicalContext, ClinicalAdvisory, WorkspaceType } f
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiRequest } from "@/lib/apiRequest";
+import { resolveVerifiedProClientUserId } from "@/lib/proClientIdentity";
+import { saveStudioMacroTargets, notifyStudioMacroTargetsChanged } from "@/lib/dailyLimits";
 import ClinicalAdvisoryDrawer from "@/components/pro/ClinicalAdvisoryDrawer";
 import WorkspaceSelectionModal from "@/components/pro/WorkspaceSelectionModal";
 import {
@@ -62,6 +64,7 @@ function getRoleLabel(role: ProRole): string {
 
 export default function ProClientDashboard() {
   const { t } = useTranslation("pro");
+  const { t: rootT } = useTranslation();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const quickTour = useQuickTour("pro-client-dashboard");
@@ -157,38 +160,34 @@ export default function ProClientDashboard() {
   const roleLabel = getRoleLabel(role);
 
   const saveTargets = async () => {
+    const dbUserId = resolveVerifiedProClientUserId(client, clientId);
+
+    if (!dbUserId) {
+      proStore.setTargets(clientId, targets);
+      notifyStudioMacroTargetsChanged();
+      toast({
+        title: rootT("pro.studioMacroSave.localOnly"),
+        description: rootT("pro.studioMacroSave.localOnlyDesc"),
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      await saveStudioMacroTargets(dbUserId, targets);
+    } catch (error) {
+      console.error("Studio macro save failed:", error);
+      toast({
+        title: rootT("pro.studioMacroSave.failed"),
+        description: rootT("pro.studioMacroSave.retry"),
+        variant: "destructive",
+      });
+      return;
+    }
+
     proStore.setTargets(clientId, targets);
-
-    const totalCarbs = (targets.starchyCarbs || 0) + (targets.fibrousCarbs || 0);
-    const totalCal = (targets.protein * 4) + (totalCarbs * 4) + (targets.fat * 9);
-    const dbUserId = client?.clientUserId || client?.userId;
-
-    if (dbUserId) {
-      try {
-        await apiRequest(`/api/users/${dbUserId}/macro-targets`, {
-          method: "POST",
-          body: JSON.stringify({
-            calories: totalCal,
-            protein_g: targets.protein,
-            carbs_g: totalCarbs,
-            fat_g: targets.fat,
-          }),
-        }).catch((e: unknown) => {
-          console.error("Failed to sync macro targets to database:", e);
-        });
-      } catch (e) {
-        console.error("Failed to sync macro targets to database:", e);
-      }
-    }
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("mpm:targetsUpdated"));
-    }
-
-    toast({
-      title: "Targets saved",
-      description: "Macro targets updated successfully.",
-    });
+    notifyStudioMacroTargetsChanged();
+    toast({ title: rootT("pro.studioMacroSave.saved") });
   };
 
   const saveContext = () => {
@@ -609,64 +608,9 @@ export default function ProClientDashboard() {
                 className="bg-lime-600 border border-white/20 text-white active:bg-white/30"
                 data-testid="button-save-macros"
               >
-                Save Targets
+                {rootT("pro.studioMacroSave.save")}
               </Button>
-              <Button
-                onClick={async () => {
-                  const totalCarbs = (targets.starchyCarbs || 0) + (targets.fibrousCarbs || 0);
-                  const calcKcal = (targets.protein || 0) * 4 + totalCarbs * 4 + (targets.fat || 0) * 9;
-                  
-                  if (calcKcal < 100) {
-                    toast({
-                      title: "Cannot Set Empty Macros",
-                      description: "Please set macro targets first",
-                      variant: "destructive",
-                    });
-                    return;
-                  }
 
-                  try {
-                    // Save macros to localStorage AND database for this client
-                    const { setMacroTargets } = await import(
-                      "@/lib/dailyLimits"
-                    );
-                    await setMacroTargets(
-                      {
-                        calories: calcKcal,
-                        protein_g: targets.protein,
-                        carbs_g: totalCarbs,
-                        fat_g: targets.fat,
-                      },
-                      clientId,
-                    );
-
-                    // Link the client ID for ProCare integration
-                    const { linkUserToClient } = await import(
-                      "@/lib/macroResolver"
-                    );
-                    linkUserToClient(clientId, clientId);
-
-                    toast({
-                      title: "✅ Macros Set to Biometrics!",
-                      description: `${calcKcal} kcal coach-set targets saved for ${client?.name}`,
-                    });
-
-                    
-                  } catch (error) {
-                    console.error("Failed to set macros:", error);
-                    toast({
-                      title: "Failed to Set Macros",
-                      description: "Please try again",
-                      variant: "destructive",
-                    });
-                  }
-                }}
-                className="bg-black hover:bg-black text-white font-bold px-8 text-lg py-3 shadow-2xl transition-all duration-200 flash-border"
-                data-testid="button-send-macros-to-biometrics"
-              >
-                <Target className="h-5 w-5 mr-2" />
-                Send Macros to Biometrics
-              </Button>
             </div>
           </CardContent>
         </Card>

@@ -3,6 +3,7 @@ import { studios, studioBilling, studioMemberships } from "../db/schema/studio";
 import { users } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 import { logClientActivity } from "./activityLog";
+import { developmentStripeIsolated } from "./developmentStripeIsolation";
 import {
   assertProfessionalClientCapacityInTx,
   ClientCapacityError,
@@ -62,12 +63,16 @@ export async function ensureStudioForTrainer(trainerUserId: string): Promise<Ens
     if (!studio) return null;
 
     // Ensure historical Studios recover their required internal billing row.
-    // This creates no external payment or Stripe subscription.
-    await db.insert(studioBilling).values({
-      studioId: studio.id,
-      planCode: studio.type === "clinic" ? "clinic_69" : "studio_59",
-      status: "trialing",
-    }).onConflictDoNothing();
+    // This creates no external payment or Stripe subscription. The Development
+    // billing safeguard rejects the statement itself, so Development skips it
+    // instead of failing Studio setup; a published runtime recovers the row.
+    if (!developmentStripeIsolated()) {
+      await db.insert(studioBilling).values({
+        studioId: studio.id,
+        planCode: studio.type === "clinic" ? "clinic_69" : "studio_59",
+        status: "trialing",
+      }).onConflictDoNothing();
+    }
 
     if (newStudio) {
       console.log(`🏗️ [StudioBridge] Auto-created ${studioType}`);
@@ -122,6 +127,9 @@ export async function ensureStudioMembership(
           clientUserId,
         });
       }
+
+      // Ended relationships return only through an accepted Care Team invitation.
+      if (existing && (existing.isArchived || existing.status === "revoked")) return null;
 
       if (existing) {
         if (existing.studioId === studioId) {

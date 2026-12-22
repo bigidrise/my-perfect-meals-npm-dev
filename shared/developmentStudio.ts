@@ -28,6 +28,8 @@ export const developmentDashboardInput = z.object({
   }).strict(),
   assignedBuilder: z.enum(["weekly", "diabetic", "glp1", "anti_inflammatory", "beach_body", "general_nutrition", "performance_competition"]).optional(),
   starchPreferences: studioStarchPreferencesSchema.optional(),
+  /** Test-roster state only; never read by live ProCare. */
+  archived: z.boolean().optional(),
   followups: z.array(z.object({
     id: z.string().uuid(), dueAt: z.string().datetime(), done: z.boolean(),
     note: z.string().max(8000).nullable(), coachDisplayName: z.literal("Development physician"),

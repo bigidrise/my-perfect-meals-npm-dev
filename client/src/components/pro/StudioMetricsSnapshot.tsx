@@ -1,3 +1,4 @@
+import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { apiRequest } from "@/lib/apiRequest";
@@ -61,6 +62,8 @@ function DeltaBadge({ delta }: { delta: number }) {
 
 export default function StudioMetricsSnapshot({ clientId }: StudioMetricsSnapshotProps) {
   const { t } = useConsumerCopy();
+  const isolatedRead = useIsolatedClientReader();
+  const read = isolatedRead ?? apiRequest;
   const [todayMacros, setTodayMacros] = useState<MacroTotals | null>(null);
   const [dbTargets, setDbTargets] = useState<DbMacroTargets | null>(null);
   const [bodyComp, setBodyComp] = useState<BodyCompEntry | null>(null);
@@ -83,9 +86,9 @@ export default function StudioMetricsSnapshot({ clientId }: StudioMetricsSnapsho
     try {
       const { start, end } = todayRange();
       const [macroResult, bodyCompResult, targetsResult] = await Promise.allSettled([
-        apiRequest(`/api/users/${clientId}/macros?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`),
-        apiRequest(`/api/users/${clientId}/body-composition/latest`),
-        apiRequest(`/api/users/${clientId}/macro-targets`),
+        read(`/api/users/${clientId}/macros?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`),
+        read(`/api/users/${clientId}/body-composition/latest`),
+        read(`/api/users/${clientId}/macro-targets`),
       ]);
 
       if (!isCurrent()) return;
@@ -146,7 +149,7 @@ export default function StudioMetricsSnapshot({ clientId }: StudioMetricsSnapsho
         setRefreshing(false);
       }
     }
-  }, [clientId]);
+  }, [clientId, isolatedRead]);
 
   useEffect(() => {
     fetchData();

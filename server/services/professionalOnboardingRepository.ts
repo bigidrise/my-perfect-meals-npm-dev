@@ -1,8 +1,9 @@
+import { SELF_DECLARED_DECISION } from "./licenseGate";
 import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../db";
 import type { ProfessionalIdentityRequest } from "@shared/professionalOnboarding";
-import type { ProfessionalRequestRepository, ProfessionalRequestTransaction } from "./professionalOnboardingService";
+import { ProfessionalRequestError, type ProfessionalRequestRepository, type ProfessionalRequestTransaction } from "./professionalOnboardingService";
 
 type DatabaseTransaction = { execute(query: SQL): Promise<unknown> };
 const columns = sql.raw(`id, owner_user_id AS "ownerUserId", requested_role AS "requestedRole",
@@ -36,6 +37,28 @@ function adapter(tx: DatabaseTransaction): ProfessionalRequestTransaction {
             credential_number = ${row.credentialNumber}, credential_year = ${row.credentialYear},
             state = ${row.state}, revision = ${row.revision}, submitted_at = ${row.submittedAt}, updated_at = now()
         WHERE id = ${row.id} AND owner_user_id = ${row.ownerUserId} RETURNING ${columns}`))[0];
+    },
+    async declare(row) {
+      const [account] = await rows<{ id: string }>(tx, sql`UPDATE users SET professional_role = ${row.requestedRole},
+          professional_category = ${row.professionalCategory}, credential_type = ${row.credentialType},
+          credential_body = ${row.credentialBody}, credential_number = ${row.credentialNumber},
+          credential_year = ${row.credentialYear}
+        WHERE id = ${row.ownerUserId} AND professional_role IS NULL RETURNING id`);
+      if (!account) throw new ProfessionalRequestError(409, "TARGET_IDENTITY_CHANGED", "Account identity changed. Reload and try again.");
+      const approved = (await rows<ProfessionalIdentityRequest>(tx, sql`UPDATE professional_identity_requests
+        SET state = 'approved', revision = revision + 1, decided_at = now(), updated_at = now(),
+            decision_reason = ${SELF_DECLARED_DECISION}
+        WHERE id = ${row.id} AND state = 'submitted' RETURNING ${columns}`))[0];
+      await tx.execute(sql`INSERT INTO professional_identity_events
+        (id, request_id, actor_user_id, event_type, request_revision, metadata)
+        VALUES (${randomUUID()}, ${row.id}, ${row.ownerUserId}, 'identity_approved', ${approved.revision},
+          ${JSON.stringify({ selfDeclared: true, approvedIdentity: row.requestedRole, roleChanged: true })}::jsonb)`);
+      return approved;
+    },
+    async recordLicense(row) {
+      await tx.execute(sql`UPDATE users SET credential_number = ${row.credentialNumber}, credential_body = ${row.credentialBody}
+        WHERE id = ${row.ownerUserId}`);
+      return this.save(row);
     },
     async event(row, kind, changedFields) {
       await tx.execute(sql`INSERT INTO professional_identity_events

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Building2, ChevronRight, CircleHelp, Loader2, MapPin, Plus, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { OrganizationAccessCard } from "@/components/OrganizationAccessCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOrganizationQuickStart } from "@/hooks/useOrganizationQuickStart";
 import { OrganizationQuickStartModal } from "@/components/business/OrganizationQuickStartModal";
@@ -273,6 +274,16 @@ export default function OrganizationHub() {
           >
             <Plus className="h-4 w-4" /> {tr("addOrganization")}
           </button>
+        )}
+        {!loading && user?.id && (
+          <OrganizationAccessCard
+            key={user.id}
+            userId={user.id}
+            excludedOrganizationIds={organizations
+              .filter((organization) => organization.locations.length > 0)
+              .map((organization) => organization.id)}
+            hideWhenEmpty
+          />
         )}
       </main>
       <OrganizationQuickStartModal

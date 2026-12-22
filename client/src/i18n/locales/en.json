@@ -1,4 +1,23 @@
 {
+  "devToolsCopy": {
+    "countryMarket": "Country / Market",
+    "measurementSystem": "Measurement System",
+    "automatic": "Automatic — Country Default",
+    "usCustomary": "US Customary",
+    "metric": "Metric",
+    "timezone": "Timezone (IANA)",
+    "extractedLinks": "Extracted Links:",
+    "navigator": "Dev Navigator"
+  },
+  "studioConnectionCopy": {
+    "syntheticOnly": "Development · Synthetic patients only",
+    "isolationNotice": "Live patients, shared records, credentials, and billing remain inaccessible. Test changes are saved only in this Development workspace.",
+    "testUnavailable": "Not available in the Development test workspace",
+    "notLinked": "Not available — client account not linked",
+    "testFolderNotice": "Development test folder. Provider notes save to this test workspace. Sending or deleting messages, translation, voice and video are not available here.",
+    "invitationAccepted": "Invitation accepted! Welcome to the Studio.",
+    "retry": "Retry"
+  },
   "builderCalendar": {
     "loading": "Loading your meal calendar…",
     "loadFailed": "Unable to load the meal calendar. Please try again.",
@@ -1360,6 +1379,7 @@
   "more": {
     "businessCard": {
       "openHub": "Open Organization Hub",
+      "recoveryDescription": "Manage previous organizations, reconnect or view historical revenue",
       "openDashboard": "Open Organization Dashboard",
       "workspaceCount_one": "{{count}} organization · Choose a workspace",
       "workspaceCount_other": "{{count}} organizations · Choose a workspace",
@@ -1417,7 +1437,7 @@
     "physicianLock": "Physician ProCare is available to licensed physicians.",
     "trainerLock": "Trainer ProCare is available to certified trainers and coaches.",
     "connectedHeading": "ProCare Connected",
-    "connectedDesc": "Your provider can view and manage your nutrition plan based on the permissions you've set. You can disconnect at any time — reconnecting requires a new access code from your provider.",
+    "connectedDesc": "Your provider can view and manage your nutrition plan based on the permissions you've set. You can disconnect at any time — reconnecting requires a new Care Team invitation that you accept.",
     "disconnectBtn": "Disconnect from {{name}}",
     "connectHeading": "Connect With Your Provider",
     "connectDesc": "Use your provider's access code to link your account with your coach, trainer, or physician through the ProCare system.",
@@ -1436,7 +1456,7 @@
     "physicianRole": "Physician / Medical Provider",
     "physicianRoleDesc": "Licensed physicians, nurse practitioners, and healthcare providers",
     "disconnectConfirm": "Disconnect?",
-    "disconnectDesc": "This will remove your ProCare connection with {{name}}. Your history is preserved — to reconnect, you'll need a new access code from your provider.",
+    "disconnectDesc": "This ends your ProCare connection with {{name}} immediately. Your history is preserved. To reconnect, you'll need a new Care Team invitation.",
     "disconnectYes": "Yes, Disconnect",
     "disconnecting": "Disconnecting…",
     "errorDisconnect": "Failed to disconnect. Please try again.",
@@ -2042,6 +2062,36 @@
     "currentStrategy": "Current Strategy"
   },
   "pro": {
+    "clinicianStudio": {
+      "builderTitle": "Patient's Meal Builder",
+      "openBuilder": "Open Patient's Builder",
+      "notConnected": "Patient not connected",
+      "syntheticUnavailable": "Isolated Builder execution unavailable",
+      "syntheticUnavailableDesc": "This synthetic patient cannot enter live meal-generation routes."
+    },
+    "studioAssignedBuilder": {
+      "title": "Client's Meal Builder",
+      "current": "Current assigned builder",
+      "open": "Open Client's Builder",
+      "unassigned": "No builder assigned",
+      "noBuilder": "This client does not have an assigned meal builder.",
+      "notConnected": "The client must connect their account before you can open their builder.",
+      "weekly": "Weekly Meal Board",
+      "general": "General Nutrition",
+      "performance": "Performance Nutrition Builder",
+      "competition": "Performance & Competition",
+      "antiInflammatory": "Anti-Inflammatory",
+      "diabetic": "Diabetic",
+      "glp1": "Metabolic Medication"
+    },
+    "studioMacroSave": {
+      "save": "Save Macro Targets",
+      "saved": "Macro targets saved",
+      "failed": "Unable to save macro targets",
+      "retry": "Your changes were not confirmed. Please try again.",
+      "localOnly": "Saved on this device only",
+      "localOnlyDesc": "The client's account must be linked before targets can be synchronized."
+    },
     "trainerDashboard": {
       "carbs": "Carbs",
       "fat": "Fat",
@@ -2109,11 +2159,11 @@
     "clients": {
       "physicianPortalTitle": "Physician Clinic Portal",
       "trainerPortalTitle": "Trainer Studio Portal",
-      "noArchivedPatients": "No archived patients.",
-      "noArchivedClients": "No archived clients.",
+      "noArchivedPatients": "No former patients.",
+      "noArchivedClients": "No former clients.",
       "noActivePatients": "No active patients yet. Invite a patient from Care Team.",
       "noActiveClients": "No active clients yet. Invite a client from Care Team.",
-      "archive": "Archive",
+      "archive": "Disconnect",
       "open": "Open",
       "linked": "Linked",
       "unreadMessage": "{{count}} unread client message",
@@ -2122,20 +2172,24 @@
       "permanentDeleteConfirm": "Delete {{name}} permanently? This will remove all data and cannot be undone.",
       "permanentDeleteLabel": "Permanently delete {{name}}",
       "desktopRequiredDescription": "Client folders are designed for desktop or tablet view. Please use a wider screen, switch to desktop view, or rotate your device to landscape to open this folder.",
-      "archiveTitle": "Archive {{name}}?",
-      "archiveBody": "Review this action before confirming. Archived clients are hidden from your active client list.",
-      "archiveConfirm": "Archive this client?",
-      "archiveSubtitle": "Archived clients will be hidden from your active client list.",
+      "archiveTitle": "Disconnect {{name}}?",
+      "archiveBody": "This ends your connection with {{name}} immediately. You will lose access to their records. Their name and relationship dates remain in your former-client list. To reconnect, send a new Care Team invitation that they accept.",
+      "archiveConfirm": "Disconnect",
+      "archiveSubtitle": "The client's personal account remains intact.",
       "back": "Back",
       "cancel": "Cancel",
       "desktopRequired": "Please use a desktop browser to manage clients.",
-      "hideArchived": "Hide archived",
+      "hideArchived": "Active Clients",
       "inboxEmpty": "No messages yet",
       "inboxLoading": "Loading messages…",
       "inboxSubtitle": "Recent messages",
       "inboxTitle": "Client Inbox",
-      "restore": "Restore",
-      "showArchived": "Show archived",
+      "archiveSuccess": "Client disconnected.",
+      "archiveFailed": "Could not disconnect the client. Please try again.",
+      "archivedRecord": "Former client",
+      "disconnectedOn": "Disconnected: {{date}}",
+      "archivedLoadFailed": "Former clients could not be loaded.",
+      "showArchived": "Former Clients",
       "tapInbox": "Tap a message to open the client’s folder.",
       "tourTitle": "Clients Tour",
       "tour": {
@@ -2180,7 +2234,7 @@
         "step1Title": "Patient Overview",
         "step1Desc": "See all your connected patients and their current nutrition status.",
         "step2Title": "Clinical Tools",
-        "step2Desc": "Access clinical builders, lab data, and protocol assignments.",
+        "step2Desc": "Access available clinical tools within your authorized scope.",
         "step3Title": "Care Coordination",
         "step3Desc": "Coordinate care with nurses, dietitians, and other professionals on your team.",
         "step4Title": "Get Started",
@@ -2408,7 +2462,7 @@
       "exploreTools": "Explore the meal builders and tools",
       "experienceAsClient": "Experience the app as your clients will",
       "personalExperienceQuote": "\"You can't confidently guide someone through an experience you haven't had yourself.\"",
-      "experienceCompleteTitle": "You've Experienced My Perfect Meals as a User",
+      "experienceCompleteTitle": "Begin Your Professional Training",
       "experienceCompleteDesc": "You now understand what your clients will experience. Next, you'll learn how to use every feature professionally so you can confidently guide them.",
       "majorFeatures": "Every major feature of the platform",
       "clientPersonalization": "How to personalize nutrition for each client",
@@ -5180,6 +5234,7 @@
     "errorLoadDetails": "Could not load invitation details. Please try again.",
     "errorLoadDetailsNetwork": "Could not load invitation details. Please check your connection and try again.",
     "errorConnectionIssue": "Connection error. Please check your connection and try again.",
+    "errorFreshInvitation": "This invitation was sent before your connection ended. Ask your provider to send a new Care Team invitation.",
     "errorGenericFallback": "Something went wrong. Please try again.",
     "labelStudio": "Studio",
     "labelClinic": "Clinic",
@@ -5540,6 +5595,7 @@
     "orgIndependentNote": "Organization referral setup uses your organization's own commercial eligibility and Rewardful identity."
   },
   "partnerOnboarding": {
+    "openMyStudio": "Open My Studio",
     "eyebrow": "Get Started",
     "headingPersonal": "Affiliate Onboarding",
     "headingOrganization": "Business Partner Onboarding",
@@ -6039,7 +6095,8 @@
       "PHASE1_CERT_REQUIRED": "Complete Phase 1 — Platform Mastery in My Perfect Meals Academy before inviting clients.",
       "PHASE2_TRAINING_REQUIRED": "Complete Phase 2 ProCare Training in My Perfect Meals Academy before inviting clients.",
       "LEGAL_REACCEPT_REQUIRED": "Review and accept all required professional legal documents before inviting clients.",
-      "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "The approved professional identity requires independent credential verification. Previous Studio verification does not verify this identity.",
+      "LICENSE_REQUIRED": "This function is not available with your current professional access.",
+      "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "This function is not available with your current professional access.",
       "PRO_REQUIRED": "Your account does not currently have the required access for this organization action. Verify your organization membership and access before continuing.",
       "INVALID_CAPACITY": "Enter a valid enrollment capacity.",
       "PILOT_ENROLLMENT_CLOSED": "Enrollment for this pilot program is closed.",
@@ -6425,11 +6482,50 @@
     "invalidCheckout": "The checkout destination could not be verified. Review your billing status before making another payment.",
     "invalidRecovery": "The payment recovery destination could not be verified. Contact support before paying again."
   },
+  "procareOnboarding": {
+    "credentialAttestation": "By continuing, you attest that any credential information you provide is accurate and current. My Perfect Meals records self-reported credentials. Submission does not establish verified provider status. Credential details are optional during registration. Applicable professional access requirements must be met before managing clients. Misrepresentation of credentials will result in immediate removal.",
+    "loading": "Loading…",
+    "loadError": "We couldn't load your professional details. Please try again.",
+    "retry": "Retry",
+    "roles": {
+      "trainer": "Trainer / Coach",
+      "physician": "Physician",
+      "dietitian": "Dietitian / Nutritionist",
+      "nurse_practitioner": "Nurse Practitioner / PA"
+    },
+    "license": "License",
+    "notProvided": "Not provided",
+    "editDetails": "Edit my details",
+    "confirmAndContinue": "Confirm and Continue",
+    "returnToAccount": "Return to My Account",
+    "status": {
+      "received": {
+        "title": "We received your details",
+        "body": "Your current access has not changed."
+      },
+      "needsCorrection": {
+        "title": "Please update your details",
+        "body": "Your current access has not changed."
+      },
+      "rejected": {
+        "title": "Your application was not accepted",
+        "body": "Your current access has not changed."
+      },
+      "unavailable": {
+        "title": "Professional sign-up is not available yet",
+        "body": "Your account has not changed."
+      }
+    }
+  },
+  "procareLicenseRegistration": {
+    "number": "License Number (optional)",
+    "state": "License State (optional)"
+  },
   "workspaceChooser": {
     "restrictions": {
-      "PHYSICIAN_AUTHORITY_UNVERIFIED": "Your existing Clinic is recognized. The account's stored professional identity is not Physician. A separately approved practitioner identity and applicable credential review are required before clinical access can be established. No role or patient permissions have been changed.",
-      "DEVELOPMENT_DEMO_RESTRICTED": "Your existing Clinic is recognized. This account remains restricted to Development test use; workspace discovery does not authorize access to live patient records.",
-      "DEVELOPMENT_METADATA_ONLY": "Existing workspaces are recognized. Workspace data and patient records remain restricted in this Development session.",
+      "PHYSICIAN_AUTHORITY_UNVERIFIED": "This function is not available with your current professional access.",
+      "DEVELOPMENT_DEMO_RESTRICTED": "Development test account — live patient records are restricted.",
+      "DEVELOPMENT_METADATA_ONLY": "Development test session — live workspace and patient data are restricted.",
       "unknown": "Workspace access is restricted and requires review. Contact support before continuing."
     },
     "selectionFailed": "Could not open this Organization Location. Review your workspace access before trying again."
@@ -6549,6 +6645,72 @@
     }
   },
   "walkthrough": {
+    "studioClinicianDashboard": {
+      "clinician-overview": {
+        "title": "Patient Overview",
+        "description": "Review the patient's profile and health context."
+      },
+      "clinician-protocols": {
+        "title": "Clinical Protocols",
+        "description": "Review clinical settings within your authorized scope."
+      },
+      "clinician-labs": {
+        "title": "Lab Results",
+        "description": "Review available clinical measurements."
+      },
+      "clinician-life-plan": {
+        "title": "Nutrition Life Plan",
+        "description": "Review the patient's current nutrition plan."
+      },
+      "clinician-activity": {
+        "title": "Nutrition Activity",
+        "description": "Review recorded nutrition activity and adherence."
+      },
+      "clinician-hydration": {
+        "title": "Hydration",
+        "description": "Review the patient's hydration settings."
+      },
+      "clinician-interventions": {
+        "title": "Clinical Interventions",
+        "description": "Review available clinical intervention tools."
+      },
+      "clinician-directive-review": {
+        "title": "Directive Review",
+        "description": "Review clinical directives within your authorized scope."
+      },
+      "clinician-composition": {
+        "title": "Body Composition",
+        "description": "Review recorded body composition measurements."
+      },
+      "clinician-weight": {
+        "title": "Weight Trend",
+        "description": "Review changes in recorded weight over time."
+      },
+      "clinician-macros": {
+        "title": "Macro Targets",
+        "description": "Review and adjust authorized nutrition targets."
+      },
+      "clinician-save-targets": {
+        "title": "Save Macro Targets",
+        "description": "Save authorized target changes to the patient's account."
+      },
+      "clinician-context": {
+        "title": "Clinical Context",
+        "description": "Review and document clinical context and notes."
+      },
+      "clinician-builder": {
+        "title": "Patient's Meal Builder",
+        "description": "Review the assigned builder and change it when authorized."
+      },
+      "clinician-open-builder": {
+        "title": "Open Patient's Builder",
+        "description": "Open the patient's assigned shared meal builder."
+      },
+      "clinician-followup": {
+        "title": "Schedule Follow-Up",
+        "description": "Choose a follow-up date and record appointment notes."
+      }
+    },
     "studioTrainerDashboard": {
       "studio-client-overview": {
         "title": "Client overview",
@@ -6584,14 +6746,14 @@
       },
       "studio-client-save-targets": {
         "title": "Save Nutrition Targets",
-        "description": "Save authorized target changes. The Biometrics button sends targets to the client's nutrition tracking tools."
+        "description": "Save authorized macro targets to the client's account."
       },
       "studio-client-meal-mode": {
-        "title": "Meal Mode",
-        "description": "Review the client's assigned meal mode. Clinical builder activation and physician-managed settings require appropriate clinical authorization."
+        "title": "Client's Meal Builder",
+        "description": "Review the client's assigned meal builder. Trainers cannot change the assignment."
       },
       "studio-client-training": {
-        "title": "Training View",
+        "title": "Open Client's Builder",
         "description": "Open the client's assigned meal builder to support meal planning within their active restrictions."
       },
       "studio-client-protocols": {
@@ -6625,12 +6787,12 @@
         "description": "Open a client folder to review the authorized dashboard, plans and progress. If prompted on mobile, use a wider screen."
       },
       "studio-portal-archive": {
-        "title": "Archive a client",
-        "description": "Use Archive to remove a client from the active list after reviewing the confirmation. The walkthrough does not archive anyone."
+        "title": "Disconnect a client",
+        "description": "Disconnecting ends access to the client's records immediately. Their name remains in Former Clients. The walkthrough does not disconnect anyone."
       },
       "studio-portal-archived": {
-        "title": "Show archived",
-        "description": "Switch to archived clients when you need to review or restore an archived record."
+        "title": "Former Clients",
+        "description": "View people you previously worked with. To reconnect, send a new invitation from Care Team."
       }
     },
     "studioCareTeam": {

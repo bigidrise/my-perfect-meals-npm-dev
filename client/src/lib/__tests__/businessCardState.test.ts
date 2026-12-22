@@ -253,3 +253,59 @@ describe("Pending pilot discovery", () => {
     expect(request).toHaveBeenCalledWith("/api/business/check-status");
   });
 });
+
+
+describe("Historical organization recovery", () => {
+  test("retains Hub access for previous owners with no active organization", async () => {
+    const responses = [
+      response({}, 404),
+      response({}, 403),
+      response({}, 404),
+      response({
+        exists: false,
+        status: null,
+        name: null,
+        hasPreviousOrganization: true,
+      }),
+    ];
+
+    const state = await resolveBusinessCardState(
+      async () => responses.shift()!,
+    );
+
+    expect(state).toEqual({ state: "recovery" });
+    expect(businessCardPresentation(state, english)).toEqual({
+      title: "Open Organization Hub",
+      description: "Manage previous organizations, reconnect or view historical revenue",
+      destination: "/business-organizations",
+    });
+    expect(businessCardPresentation(state, spanish)).toEqual({
+      title: "Abrir centro de organizaciones",
+      description: "Gestiona organizaciones anteriores, vuelve a conectarlas o consulta los ingresos históricos",
+      destination: "/business-organizations",
+    });
+  });
+
+  test("preserves active organization navigation with historical ownership", async () => {
+    const responses = [
+      response({}, 404),
+      response({}, 403),
+      response({}, 404),
+      response({
+        exists: true,
+        status: "active",
+        name: "Current Organization",
+        callerRole: "admin",
+        hasPreviousOrganization: true,
+      }),
+    ];
+
+    const state = await resolveBusinessCardState(
+      async () => responses.shift()!,
+    );
+
+    expect(state.state).toBe("active");
+    expect(businessCardPresentation(state, english).destination)
+      .toBe("/business-organizations");
+  });
+});

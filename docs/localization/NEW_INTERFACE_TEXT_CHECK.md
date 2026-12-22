@@ -145,6 +145,26 @@ a technical/data exemption. Applied decisions remain visible in output.
 Source hashes and review documentation are engineering safeguards, not a
 substitute for code review or clinical approval.
 
+## Approving protected interface wording
+
+`protected-wording-approvals.json` records product approval of specific
+protected interface wording. It is not clinical or legal certification.
+
+- One entry per finding: `owner`, `kind` (`resource`, `connection` or
+  `property:message`), `text` (the reported key or source text), optional
+  `occurrences` (default 1), `enSha256`, `esSha256`, `approvedBy`, `approvedOn`,
+  `expiresOn` (at most one year), `scope: "product-interface-wording"` and
+  `evidence`, a review record under `docs/localization/` containing the exact
+  English and Spanish. Server messages also need `spanish`.
+- The check fails if any entry is incomplete, expired, mismatched, missing its
+  record or usage, or if its wording changed. Renew the review and the entry.
+- Each new use of approved wording needs its own entry.
+- A clinical-registry string can be approved for reuse only when the identical
+  English/Spanish pair already exists in the comparison base. New or changed
+  clinical translations still require clinical review.
+- Missing translations and unconnected interface text cannot be approved here.
+  All other gates still apply.
+
 ## Limits and verification scope
 
 The guard parses changed non-test `.ts/.tsx/.js/.jsx` application source under

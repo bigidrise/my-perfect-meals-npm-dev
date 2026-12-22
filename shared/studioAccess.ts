@@ -12,6 +12,8 @@ export type StudioAccessState =
 export interface StudioAccessStatus {
   state: StudioAccessState;
   studioId?: string | null;
+  /** Display eligibility only; never grants Studio authorization. */
+  showStudioManagement?: boolean;
   sources: StudioAccessSource[];
   studioActive: boolean;
   studioReady: boolean;

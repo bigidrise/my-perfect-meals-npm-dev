@@ -1,3 +1,4 @@
+import { isCompleteStudioMacroWrite, macroPreferenceWrite } from "../services/studioMacroWritePolicy";
 // server/routes/manualMacros.ts
 import express from "express";
 import { db } from "../db";
@@ -435,6 +436,19 @@ router.post("/users/:userId/macro-targets", requireAuth, async (req, res) => {
     }
 
     const authUserId = (req as AuthenticatedRequest).authUser?.id ?? null;
+    const isProfessionalSave = authUserId !== userId;
+
+    // Studio target edits must include the complete carbohydrate allocation.
+    // Never clear split targets because an older professional UI omitted them.
+    if (isProfessionalSave && !isCompleteStudioMacroWrite({
+      calories, protein_g, carbs_g, fat_g, starchyCarbs_g, fibrousCarbs_g,
+    })) {
+      return res.status(400).json({
+        error: "Professional macro saves require complete valid targets and carbohydrate allocation.",
+        code: "INCOMPLETE_STUDIO_MACRO_TARGETS",
+      });
+    }
+
     const selfSavePrescriptionDate =
       authUserId === userId ? todayInTimezone(await getUserTimezone(userId)) : null;
 
@@ -448,11 +462,11 @@ router.post("/users/:userId/macro-targets", requireAuth, async (req, res) => {
           dailyFatTarget: fat_g,
           dailyStarchyCarbsTarget: typeof starchyCarbs_g === 'number' ? starchyCarbs_g : null,
           dailyFibrousCarbsTarget: typeof fibrousCarbs_g === 'number' ? fibrousCarbs_g : null,
-          macroCutIntensity: typeof cutIntensity === 'string' ? cutIntensity : 'standard',
-          macroCutStyle: typeof cutStyle === 'string' ? cutStyle : null,
-          macroCycleMode: typeof cycleMode === 'string' ? cycleMode : 'none',
-          macroCycleDayType: typeof cycleDayType === 'string' ? cycleDayType : null,
-          macroMealsPerDay: typeof mealsPerDay === 'number' ? mealsPerDay : null,
+          // Professional macro edits must not reset the client's independent
+          // meal-count or training-cycle preferences.
+          ...macroPreferenceWrite(isProfessionalSave, {
+            cutIntensity, cutStyle, cycleMode, cycleDayType, mealsPerDay,
+          }),
         })
         .where(eq(users.id, userId))
         .returning();

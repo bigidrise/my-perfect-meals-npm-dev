@@ -40,6 +40,7 @@ jest.mock("../db", () => ({
       mockTransaction();
 
       return callback({
+        execute: async () => ({ rows: [] }),
         select: () => ({
           from: (table: any) => ({
             where: () => {

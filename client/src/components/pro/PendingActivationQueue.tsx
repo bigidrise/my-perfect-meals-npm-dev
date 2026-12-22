@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, AlertTriangle, Clock, UserCheck } from "lucide-react";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
+import type { StudioActivationSource } from "@/lib/studioAdapters";
 
 interface PendingClient {
   clientUserId: string;
@@ -14,35 +15,38 @@ interface PendingClient {
 
 interface Props {
   onActivated: (clientUserId: string) => void;
+  source?: StudioActivationSource;
 }
 
-export default function PendingActivationQueue({ onActivated }: Props) {
+export default function PendingActivationQueue({ onActivated, source }: Props) {
   const [clients, setClients] = useState<PendingClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [activating, setActivating] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(apiUrl("/api/coaching/queue/new-clients"), {
-      headers: { ...getAuthHeaders() },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
+    const request = source
+      ? source.load().then((clients) => ({ clients }))
+      : fetch(apiUrl("/api/coaching/queue/new-clients"), { headers: { ...getAuthHeaders() } })
+          .then((r) => (r.ok ? r.json() : null));
+    request
+      .then((data: any) => {
         if (data?.clients) {
           setClients(data.clients.filter((c: PendingClient) => c.status === "invited"));
         }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [source]);
 
   const handleActivate = async (clientUserId: string) => {
     setActivating(clientUserId);
     try {
-      const res = await fetch(apiUrl(`/api/coaching/activate-client/${clientUserId}`), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-      });
-      const data = await res.json();
+      const data = source
+        ? await source.activate(clientUserId).then(() => ({ ok: true }))
+        : await (await fetch(apiUrl(`/api/coaching/activate-client/${clientUserId}`), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          })).json();
       if (data.ok) {
         setClients((prev) => prev.filter((c) => c.clientUserId !== clientUserId));
         onActivated(clientUserId);

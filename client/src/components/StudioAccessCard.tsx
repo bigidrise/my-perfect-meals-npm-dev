@@ -288,14 +288,28 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
     billing?.state === "active" && !!billing.paidThrough;
   const canKeep = access?.canManageRenewal === true && access.state === "active" &&
     billing?.state === "ending" && !!billing.paidThrough;
+  if (access?.showStudioManagement !== true) {
+    return null;
+  }
+
+  if (!error && !actionError && access?.state === "inactive" &&
+      !access.canManageRenewal && !access.canReconnect &&
+      !access.canStartStudioCheckout && !access.canDisconnectAddon &&
+      !access.canReconnectAddon) {
+    return null;
+  }
+
   return (
     <>
     <GlassCard className="border border-orange-400/30" data-testid="studio-access-card">
       <GlassCardContent className="space-y-2 p-5">
-        <div className="flex items-center gap-2">
-          <BriefcaseBusiness className="h-5 w-5 text-orange-400" aria-hidden="true" />
-          <h2 data-walkthrough-target="more-studio-access" className="text-lg font-bold text-white">{t("studioAccess.title")}</h2>
-        </div>
+        <details>
+          <summary data-walkthrough-target="more-studio-access" className="flex cursor-pointer items-center gap-2 font-semibold text-white">
+            <BriefcaseBusiness className="h-5 w-5 text-orange-400" aria-hidden="true" />
+            {t("studioAccess.title")}
+            <span aria-hidden="true" className="ml-auto text-orange-300">⌄</span>
+          </summary>
+          <div className="space-y-2 pt-4">
         <p className={`w-fit rounded-full px-3 py-1 text-sm font-semibold ${
           !error && access?.canReconnectAddon
             ? "bg-red-800 text-white"
@@ -361,6 +375,8 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
           <p className="text-xs text-white/80">{t("studioAccess.organizationResponsibilities")}</p>
         )}
         <p className="text-xs text-white/80">{t("studioAccess.personalSeparate")}</p>
+          </div>
+        </details>
       </GlassCardContent>
     </GlassCard>
     <ConfirmationModal

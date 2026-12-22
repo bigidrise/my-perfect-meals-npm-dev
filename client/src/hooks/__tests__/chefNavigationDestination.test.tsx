@@ -54,3 +54,5 @@ test.each(["mobile", "desktop"])("%s Ask Chef logo matches the dashboard and pre
   expect(mockNavigate).toHaveBeenCalledWith("/coach-corner/home");
   expect(mockCopilot).not.toHaveBeenCalled();
 });
+
+jest.mock("@/lib/developmentAuthRoutes", () => ({ IS_DEVELOPMENT: false }));

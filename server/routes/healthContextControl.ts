@@ -1,3 +1,4 @@
+import { providerLicenseSql } from "../services/providerLicense";
 import { Router } from "express";
 import { z } from "zod";
 import { db, pool } from "../db";
@@ -326,7 +327,7 @@ export default function healthContextControlRouter() {
            AND p.source_kind='provider' AND p.status='active'
            AND sm.client_user_id=$1 AND sm.status='active' AND sm.is_archived=false
            AND s.owner_user_id=$2 AND s.type='clinic' AND s.status='active'
-           AND s.verification_status='verified'
+           AND ${providerLicenseSql("s")}
          ORDER BY p.created_at, d.created_at, d.id`,
         [subjectId, actorId],
       );
@@ -338,7 +339,7 @@ export default function healthContextControlRouter() {
          WHERE p.subject_user_id=$1 AND p.source_kind='legacy_migrated'
            AND p.status='pending_review' AND sm.status='active' AND sm.is_archived=false
            AND s.owner_user_id=$2 AND s.type='clinic' AND s.status='active'
-           AND s.verification_status='verified'
+           AND ${providerLicenseSql("s")}
          ORDER BY p.id, sm.id`,
         [subjectId, actorId],
       );

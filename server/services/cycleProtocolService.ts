@@ -1,7 +1,8 @@
+import { notEndedMembership } from "./connectedMembership";
 import { db } from "../db";
 import { clientCycleProtocols, clientNotes, studioMemberships, type StrategyType } from "../db/schema/studio";
 import { users } from "../../shared/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { logClientActivity } from "./activityLog";
 import { pushToUser } from "./pushNotify";
 
@@ -192,7 +193,7 @@ export async function markStrategyViewed(
   const [membership] = await db
     .select({ studioId: studioMemberships.studioId })
     .from(studioMemberships)
-    .where(eq(studioMemberships.clientUserId, clientUserId))
+    .where(and(eq(studioMemberships.clientUserId, clientUserId), notEndedMembership()))
     .limit(1);
 
   if (membership) {

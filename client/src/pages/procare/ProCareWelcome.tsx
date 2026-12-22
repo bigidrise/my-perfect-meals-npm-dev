@@ -105,7 +105,7 @@ export default function ProCareWelcome() {
   );
 
   return (
-    <div className={`bg-gradient-to-br from-black/60 via-orange-600 to-black/80 text-white ${isDesktop ? "pb-8" : "min-h-screen flex flex-col"}`}>
+    <div className={`bg-gradient-to-br from-black/60 via-orange-600 to-black/80 text-white ${isDesktop ? "pb-8" : "min-h-screen lg:min-h-0 flex flex-col"}`}>
       {/* Scrollable content */}
       <div className={isDesktop ? "max-w-2xl mx-auto px-4 py-6" : "flex-1 overflow-y-auto px-4 pb-36"}>
         {!isDesktop && <div className="pt-10 pb-2" />}
@@ -196,7 +196,7 @@ export default function ProCareWelcome() {
 
       {/* CTA fixed on mobile */}
       {!isDesktop && (
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent">
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent lg:static lg:mx-auto lg:w-full lg:max-w-lg lg:mt-2 lg:bg-none">
           {cta}
         </div>
       )}

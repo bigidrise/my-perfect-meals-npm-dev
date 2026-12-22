@@ -9,7 +9,7 @@ import { getProviderStudioReadiness } from "../services/procareStudioReadiness";
 import { randomBytes, randomUUID } from "crypto";
 import Stripe from "../services/isolatedStripeClient";
 import { db } from "../db";
-import { eq, and, ne, sql, isNull, gt, or, inArray } from "drizzle-orm";
+import { eq, and, ne, sql, isNull, isNotNull, gt, or, inArray } from "drizzle-orm";
 import {
   businessAccessGrants,
   businesses,
@@ -2199,9 +2199,14 @@ async function acceptBusinessInvitation(req: any, res: any) {
             sourceBusinessId: invite.sourceBusinessId ?? business.id,
             partnerRecordId: invite.partnerRecordId ?? null,
           },
+          // An invite older than a disconnection can never reconnect it.
+          invite.createdAt ?? null,
         );
       } catch (error) {
         if (error instanceof ActivationError) {
+          if (error.code === "FRESH_INVITATION_REQUIRED") {
+            return res.status(409).json({ error: error.message, code: error.code, messageEs: error.messageEs });
+          }
           const isRelationshipConflict =
             error.code === "CLIENT_ALREADY_HAS_ACTIVE_PROFESSIONAL"
             || error.code === "ATTRIBUTION_CONFLICT";
@@ -2664,6 +2669,20 @@ router.get("/check-status", requireAuth, async (req, res) => {
       return res.json({ exists: true, status: business.status, name: business.name, callerRole: "owner" });
     }
 
+    const [previousOwnedOrganization] = await db
+      .select({ id: businesses.id })
+      .from(businesses)
+      .where(and(
+        eq(businesses.ownerUserId, userId),
+        or(
+          ne(businesses.status, "pending_billing"),
+          isNotNull(businesses.commercialAccessMode),
+          isNotNull(businesses.stripeSubscriptionId),
+          isNotNull(businesses.ownerWorkspaceDisconnectedAt),
+        ),
+      ))
+      .limit(1);
+
     // Check active admin membership so org admins are routed to the dashboard on login
     const [adminMembership] = await db
       .select({ businessId: businessMembers.businessId })
@@ -2684,11 +2703,15 @@ router.get("/check-status", requireAuth, async (req, res) => {
         .where(eq(businesses.id, adminMembership.businessId))
         .limit(1);
       if (adminBiz) {
-        return res.json({ exists: true, status: adminBiz.status, name: adminBiz.name, callerRole: "admin" });
+        return res.json({ exists: true, status: adminBiz.status, name: adminBiz.name, callerRole: "admin",
+          ...(previousOwnedOrganization ? { hasPreviousOrganization: true } : {}),
+        });
       }
     }
 
-    return res.json({ exists: false, status: null, name: null });
+    return res.json({ exists: false, status: null, name: null,
+      ...(previousOwnedOrganization ? { hasPreviousOrganization: true } : {}),
+    });
   } catch (err) {
     console.error("[business/check-status] error:", err);
     return res.status(500).json({ error: "Server error." });

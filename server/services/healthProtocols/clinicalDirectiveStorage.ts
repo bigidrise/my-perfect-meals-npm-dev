@@ -1,3 +1,4 @@
+import { providerLicenseSql } from "../providerLicense";
 import { pool } from "../../db";
 import type { PoolClient } from "pg";
 import {
@@ -23,7 +24,7 @@ async function lockVerifiedMembership(client: PoolClient, input: Pick<ProviderWr
     `SELECT sm.id FROM studio_memberships sm JOIN studios s ON s.id=sm.studio_id
      WHERE sm.id=$1 AND sm.client_user_id=$2 AND sm.status='active'
        AND sm.is_archived=false AND s.owner_user_id=$3 AND s.type='clinic'
-       AND s.status='active' AND s.verification_status='verified'
+       AND s.status='active' AND ${providerLicenseSql("s")}
      FOR UPDATE OF sm, s`,
     [input.membershipId, input.subjectUserId, input.actorUserId],
   );
@@ -43,7 +44,7 @@ async function lockVerifiedProviderSource(client: PoolClient, input: ProviderWri
        AND p.care_relationship_id=$4 AND p.evidence_ref='membership:' || sm.id::text
        AND sm.client_user_id=$2 AND sm.status='active' AND sm.is_archived=false
        AND s.owner_user_id=$3 AND s.type='clinic' AND s.status='active'
-       AND s.verification_status='verified'
+       AND ${providerLicenseSql("s")}
      FOR UPDATE OF p`,
     [input.sourceId, input.subjectUserId, input.actorUserId, input.membershipId],
   );

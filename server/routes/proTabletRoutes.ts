@@ -1,9 +1,11 @@
+import { notEndedMembership } from "../services/connectedMembership";
 import { Router, Request, Response } from "express";
 import { db } from "../db";
 import {
   clientNotes,
   studioMessageViewerDeletions,
   studios,
+  studioMemberships,
   studioVideoMedia,
   studioVideoMessages,
 } from "../db/schema/studio";
@@ -649,7 +651,7 @@ router.get("/unread-summary", async (req: Request, res: Response) => {
       return { clients: [], totalUnread: 0 };
     }
 
-    const result = await db.execute(developmentClientConversationEnabled()
+    const unreadQuery = developmentClientConversationEnabled()
       ? developmentProUnreadQuery(studioId, authUser.id)
       : sql`
       SELECT
@@ -673,6 +675,16 @@ router.get("/unread-summary", async (req: Request, res: Response) => {
             AND hidden.client_note_id = cn.id
         )
       GROUP BY cn.client_user_id
+    `;
+    // Disconnected clients never appear in a provider's unread totals.
+    const result = await db.execute(sql`
+      SELECT * FROM (${unreadQuery}) AS unread
+      WHERE EXISTS (
+        SELECT 1 FROM studio_memberships member
+        WHERE member.studio_id = ${studioId}
+          AND member.client_user_id = unread."clientUserId"
+          AND member.status <> 'revoked' AND member.is_archived = false
+      )
     `);
 
     const clients = (result.rows as any[]).map((r: any) => ({
@@ -720,6 +732,10 @@ router.get("/all-messages", async (req: Request, res: Response) => {
         eq(clientNotes.studioId, studioId),
         eq(clientNotes.entryType, "message"),
         eq(clientNotes.sender, "client"),
+        inArray(clientNotes.clientUserId, db
+          .select({ clientUserId: studioMemberships.clientUserId })
+          .from(studioMemberships)
+          .where(and(eq(studioMemberships.studioId, studioId), notEndedMembership()))),
         notExists(
           db
             .select({ id: studioMessageViewerDeletions.id })
@@ -1205,6 +1221,12 @@ router.get("/audio/:entryId", async (req: Request, res: Response) => {
     WHERE id = ${entryId}
       AND studio_id = ${studioId}
       AND content_type = 'voice'
+      AND EXISTS (
+        SELECT 1 FROM studio_memberships member
+        WHERE member.studio_id = client_notes.studio_id
+          AND member.client_user_id = client_notes.client_user_id
+          AND member.status <> 'revoked' AND member.is_archived = false
+      )
       AND NOT EXISTS (
         SELECT 1
         FROM studio_message_viewer_deletions hidden

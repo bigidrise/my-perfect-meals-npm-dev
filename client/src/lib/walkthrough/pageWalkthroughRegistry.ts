@@ -162,9 +162,9 @@ const businessCenterWalkthrough = makeWalkthrough("business-center", "businessCe
 const organizationDashboardWalkthrough = makeWalkthrough("organization-dashboard", "organizationDashboard", [
     "org-workspace",
     "org-invitations",
+    "org-revenue",
     "org-business-name",
     "org-team",
-    "org-revenue",
     "org-success",
     "org-policies",
     "org-member-welcome",
@@ -212,6 +212,38 @@ const studioTrainerDashboardWalkthrough = studioWalkthrough(
   ],
 );
 
+const studioClinicianDashboardWalkthrough = studioWalkthrough(
+  "studio-clinician-client-dashboard", "studioClinicianDashboard", [
+    "clinician-overview",
+    "clinician-protocols",
+    "clinician-labs",
+    "clinician-life-plan",
+    "clinician-activity",
+    "clinician-hydration",
+    "clinician-interventions",
+    "clinician-directive-review",
+    "clinician-composition",
+    "clinician-weight",
+    "clinician-macros",
+    "clinician-save-targets",
+    "clinician-context",
+    "clinician-builder",
+    "clinician-open-builder",
+    "clinician-followup",
+  ],
+);
+
+const studioCareTeamTargets = [
+  "studio-workspace-navigation",
+  "studio-workspace-switch",
+  "studio-care-navigation",
+  "studio-pro-portal-navigation",
+  "studio-care-explore",
+  "studio-care-availability",
+  "studio-care-open",
+  "studio-care-invite",
+];
+
 const pageWalkthroughs: Record<string, PageWalkthrough> = {
   "/pro/clients": studioWalkthrough(
     "studio-trainer-pro-portal", "studioProPortal", studioPortalTargets,
@@ -220,16 +252,10 @@ const pageWalkthroughs: Record<string, PageWalkthrough> = {
     "studio-physician-pro-portal", "studioProPortal", studioPortalTargets,
   ),
   "/care-team/trainer": studioWalkthrough(
-    "studio-trainer-care-team", "studioCareTeam", [
-      "studio-workspace-navigation",
-      "studio-workspace-switch",
-      "studio-care-navigation",
-      "studio-pro-portal-navigation",
-      "studio-care-explore",
-      "studio-care-availability",
-      "studio-care-open",
-      "studio-care-invite",
-    ],
+    "studio-trainer-care-team", "studioCareTeam", studioCareTeamTargets,
+  ),
+  "/care-team/physician": studioWalkthrough(
+    "studio-physician-care-team", "studioCareTeam", studioCareTeamTargets,
   ),
   "/hydration": makeWalkthrough("hydration", "hydration", [
     "hydration-tracker",
@@ -265,10 +291,9 @@ const pageWalkthroughs: Record<string, PageWalkthrough> = {
     "more-organization",
     "more-business",
     "more-client-access",
-    "more-studio-access",
-    "more-organization-access",
     "more-procare-connected",
     "more-procare-connect",
+    "more-studio-access",
     "more-security",
   ]),
   "/saved-meals": makeWalkthrough("favorites", "favorites", [
@@ -370,6 +395,9 @@ export function getPageWalkthrough(
 ): PageWalkthrough | null {
   if (/^\/pro\/clients\/[^/]+\/trainer$/.test(path)) {
     return studioTrainerDashboardWalkthrough;
+  }
+  if (/^\/pro\/clients\/[^/]+\/clinician$/.test(path)) {
+    return studioClinicianDashboardWalkthrough;
   }
   if (path === "/business-center/affiliate/dashboard") {
     return partnerRevenueWalkthroughs.get(partnerRevenueVariant ?? "") ?? null;

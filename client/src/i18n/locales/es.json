@@ -1,4 +1,23 @@
 {
+  "devToolsCopy": {
+    "countryMarket": "País / Mercado",
+    "measurementSystem": "Sistema de medición",
+    "automatic": "Automático — Predeterminado del país",
+    "usCustomary": "Sistema estadounidense",
+    "metric": "Sistema métrico",
+    "timezone": "Zona horaria (IANA)",
+    "extractedLinks": "Enlaces extraídos:",
+    "navigator": "Navegador de desarrollo"
+  },
+  "studioConnectionCopy": {
+    "syntheticOnly": "Desarrollo · Solo pacientes ficticios",
+    "isolationNotice": "No se puede acceder a pacientes reales, registros compartidos, credenciales ni facturación. Los cambios de prueba se guardan únicamente en este espacio de desarrollo.",
+    "testUnavailable": "No disponible en el espacio de prueba de desarrollo",
+    "notLinked": "No disponible: la cuenta del cliente no está vinculada",
+    "testFolderNotice": "Carpeta de prueba de desarrollo. Las notas del profesional se guardan en este espacio de prueba. Aquí no se pueden enviar ni eliminar mensajes ni utilizar traducción, voz o video.",
+    "invitationAccepted": "¡Invitación aceptada! Te damos la bienvenida al Studio.",
+    "retry": "Reintentar"
+  },
   "builderCalendar": {
     "loading": "Cargando tu calendario de comidas…",
     "loadFailed": "No se pudo cargar el calendario de comidas. Inténtalo de nuevo.",
@@ -1333,6 +1352,7 @@
   "more": {
     "businessCard": {
       "openHub": "Abrir centro de organizaciones",
+      "recoveryDescription": "Gestiona organizaciones anteriores, vuelve a conectarlas o consulta los ingresos históricos",
       "openDashboard": "Abrir panel de la organización",
       "workspaceCount_one": "{{count}} organización · Selecciona un espacio de trabajo",
       "workspaceCount_other": "{{count}} organizaciones · Selecciona un espacio de trabajo",
@@ -1390,7 +1410,7 @@
     "physicianLock": "Physician ProCare está disponible para médicos con licencia.",
     "trainerLock": "Trainer ProCare está disponible para entrenadores y coaches certificados.",
     "connectedHeading": "ProCare Conectado",
-    "connectedDesc": "Tu proveedor puede ver y gestionar tu plan nutricional según los permisos que hayas establecido. Puedes desconectarte en cualquier momento — para reconectarte necesitarás un nuevo código de acceso de tu proveedor.",
+    "connectedDesc": "Tu proveedor puede ver y gestionar tu plan de nutrición según los permisos que hayas establecido. Puedes desconectarte en cualquier momento; para reconectarte necesitas una nueva invitación del equipo de cuidado que tú aceptes.",
     "disconnectBtn": "Desconectar de {{name}}",
     "connectHeading": "Conectar con tu Proveedor",
     "connectDesc": "Usa el código de acceso de tu proveedor para vincular tu cuenta con tu entrenador, instructor o médico a través del sistema ProCare.",
@@ -1409,7 +1429,7 @@
     "physicianRole": "Médico / Proveedor de Salud",
     "physicianRoleDesc": "Médicos con licencia, enfermeros practicantes y proveedores de atención médica",
     "disconnectConfirm": "¿Desconectar?",
-    "disconnectDesc": "Esto eliminará tu conexión ProCare con {{name}}. Tu historial se conserva — para reconectarte necesitarás un nuevo código de acceso de tu proveedor.",
+    "disconnectDesc": "Esto termina de inmediato tu conexión ProCare con {{name}}. Tu historial se conserva. Para reconectarte necesitarás una nueva invitación del equipo de cuidado.",
     "disconnectYes": "Sí, Desconectar",
     "disconnecting": "Desconectando…",
     "errorDisconnect": "Error al desconectar. Por favor intenta de nuevo.",
@@ -2042,6 +2062,36 @@
     "newOpportunities": "Se añaden nuevas oportunidades regularmente"
   },
   "pro": {
+    "clinicianStudio": {
+      "builderTitle": "Planificador de comidas del paciente",
+      "openBuilder": "Abrir planificador del paciente",
+      "notConnected": "Paciente no conectado",
+      "syntheticUnavailable": "Planificador aislado no disponible",
+      "syntheticUnavailableDesc": "Este paciente simulado no puede acceder a las funciones reales de generación de comidas."
+    },
+    "studioAssignedBuilder": {
+      "title": "Planificador de comidas del cliente",
+      "current": "Planificador asignado actualmente",
+      "open": "Abrir planificador del cliente",
+      "unassigned": "Sin planificador asignado",
+      "noBuilder": "Este cliente no tiene un planificador de comidas asignado.",
+      "notConnected": "El cliente debe conectar su cuenta antes de que puedas abrir su planificador.",
+      "weekly": "Planificador semanal de comidas",
+      "general": "Nutrición general",
+      "performance": "Planificador de nutrición deportiva",
+      "competition": "Rendimiento y competición",
+      "antiInflammatory": "Antiinflamatorio",
+      "diabetic": "Diabetes",
+      "glp1": "Medicación metabólica"
+    },
+    "studioMacroSave": {
+      "save": "Guardar objetivos de macros",
+      "saved": "Objetivos de macros guardados",
+      "failed": "No se pudieron guardar los objetivos de macros",
+      "retry": "No se confirmaron tus cambios. Inténtalo de nuevo.",
+      "localOnly": "Guardado solo en este dispositivo",
+      "localOnlyDesc": "La cuenta del cliente debe estar vinculada para sincronizar los objetivos."
+    },
     "trainerDashboard": {
       "carbs": "Carbohidratos",
       "fat": "Grasas",
@@ -2109,11 +2159,11 @@
     "clients": {
       "physicianPortalTitle": "Portal de la clínica médica",
       "trainerPortalTitle": "Portal de Studio del entrenador",
-      "noArchivedPatients": "No hay pacientes archivados.",
-      "noArchivedClients": "No hay clientes archivados.",
+      "noArchivedPatients": "No hay pacientes anteriores.",
+      "noArchivedClients": "No hay clientes anteriores.",
       "noActivePatients": "Aún no hay pacientes activos. Invita a un paciente desde el equipo de atención.",
       "noActiveClients": "Aún no hay clientes activos. Invita a un cliente desde el equipo de atención.",
-      "archive": "Archivar",
+      "archive": "Desconectar",
       "open": "Abrir",
       "linked": "Vinculado",
       "unreadMessage": "{{count}} mensaje de cliente sin leer",
@@ -2122,20 +2172,24 @@
       "permanentDeleteConfirm": "¿Eliminar permanentemente a {{name}}? Se eliminarán todos los datos y no se podrá deshacer.",
       "permanentDeleteLabel": "Eliminar permanentemente a {{name}}",
       "desktopRequiredDescription": "Las carpetas de clientes están diseñadas para ordenadores o tabletas. Utiliza una pantalla más amplia, la vista de escritorio o gira el dispositivo a modo horizontal para abrir esta carpeta.",
-      "archiveTitle": "¿Archivar a {{name}}?",
-      "archiveBody": "Revisa esta acción antes de confirmar. Los clientes archivados se ocultan de tu lista activa.",
-      "archiveConfirm": "¿Archivar este cliente?",
-      "archiveSubtitle": "Los clientes archivados se ocultarán de su lista de clientes activos.",
+      "archiveTitle": "¿Desconectar a {{name}}?",
+      "archiveBody": "Esto termina inmediatamente tu conexión con {{name}}. Perderás el acceso a sus registros. Su nombre y las fechas de la relación permanecerán en tu lista de clientes anteriores. Para volver a conectar, envía una nueva invitación del equipo de cuidado que la persona acepte.",
+      "archiveConfirm": "Desconectar",
+      "archiveSubtitle": "La cuenta personal del cliente permanece intacta.",
       "back": "Atrás",
       "cancel": "Cancelar",
       "desktopRequired": "Utilice un navegador de escritorio para gestionar clientes.",
-      "hideArchived": "Ocultar archivados",
+      "hideArchived": "Clientes activos",
       "inboxEmpty": "Aún no hay mensajes",
       "inboxLoading": "Cargando mensajes…",
       "inboxSubtitle": "Mensajes recientes",
       "inboxTitle": "Bandeja de entrada del cliente",
-      "restore": "Restaurar",
-      "showArchived": "Mostrar archivados",
+      "archiveSuccess": "Cliente desconectado.",
+      "archiveFailed": "No se pudo desconectar al cliente. Inténtalo de nuevo.",
+      "archivedRecord": "Cliente anterior",
+      "disconnectedOn": "Desconectado: {{date}}",
+      "archivedLoadFailed": "No se pudo cargar la lista de clientes anteriores.",
+      "showArchived": "Clientes anteriores",
       "tapInbox": "Toque un mensaje para abrir la carpeta del cliente.",
       "tourTitle": "Tour de clientes",
       "tour": {
@@ -2180,7 +2234,7 @@
         "step1Title": "Resumen del paciente",
         "step1Desc": "Vea a todos sus pacientes conectados y su estado nutricional actual.",
         "step2Title": "Herramientas clínicas",
-        "step2Desc": "Acceda a creadores clínicos, datos de laboratorio y asignaciones de protocolos.",
+        "step2Desc": "Acceda a las herramientas clínicas disponibles dentro de su ámbito autorizado.",
         "step3Title": "Coordinación de cuidados",
         "step3Desc": "Coordine el cuidado con enfermeros, dietistas y otros profesionales de su equipo.",
         "step4Title": "Comenzar",
@@ -2467,7 +2521,7 @@
       "exploreTools": "Explore los creadores de comidas y las herramientas",
       "experienceAsClient": "Experimente la aplicación tal como lo harán sus clientes",
       "personalExperienceQuote": "\"No puede guiar a alguien con confianza a través de una experiencia que usted mismo no ha vivido.\"",
-      "experienceCompleteTitle": "Ya ha experimentado My Perfect Meals como usuario",
+      "experienceCompleteTitle": "Comienza tu formación profesional",
       "experienceCompleteDesc": "Ahora comprende lo que experimentarán sus clientes. A continuación, aprenderá a utilizar cada función de manera profesional para poder orientarlos con confianza.",
       "majorFeatures": "Todas las funciones principales de la plataforma",
       "clientPersonalization": "Cómo personalizar la nutrición para cada cliente",
@@ -2722,6 +2776,7 @@
       "portalButton": "Abrir Studio"
     },
     "invite": {
+      "chooseRole": "Elegir rol",
       "title": "Invitar a un cliente",
       "roleLabel": "Rol profesional",
       "emailLabel": "Correo electrónico del cliente",
@@ -5427,6 +5482,7 @@
     "errorLoadDetails": "Could not load invitation details. Please try again.",
     "errorLoadDetailsNetwork": "Could not load invitation details. Please check your connection and try again.",
     "errorConnectionIssue": "Connection error. Please check your connection and try again.",
+    "errorFreshInvitation": "Esta invitación se envió antes de que terminara tu conexión. Pide a tu proveedor que envíe una nueva invitación del equipo de cuidado.",
     "errorGenericFallback": "Something went wrong. Please try again.",
     "connecting": "Conectándote al estudio…",
     "tokenNotFound": "No se encontró el token de invitación. Por favor, utiliza el enlace de tu correo electrónico de invitación.",
@@ -5816,6 +5872,7 @@
     "orgIndependentNote": "La configuración de referidos de la organización utiliza la elegibilidad comercial e identidad de Rewardful de tu organización."
   },
   "partnerOnboarding": {
+    "openMyStudio": "Abrir mi Studio",
     "eyebrow": "Primeros Pasos",
     "headingPersonal": "Incorporación de Afiliado",
     "headingOrganization": "Incorporación de Socio Comercial",
@@ -6315,7 +6372,8 @@
       "PHASE1_CERT_REQUIRED": "Completa la Fase 1 — Dominio de la plataforma en My Perfect Meals Academy antes de invitar clientes.",
       "PHASE2_TRAINING_REQUIRED": "Completa la formación ProCare de la Fase 2 en My Perfect Meals Academy antes de invitar clientes.",
       "LEGAL_REACCEPT_REQUIRED": "Revisa y acepta todos los documentos legales profesionales requeridos antes de invitar clientes.",
-      "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "La identidad profesional aprobada requiere una verificación independiente de credenciales. La verificación anterior de Studio no valida esta identidad.",
+      "LICENSE_REQUIRED": "Esta función no está disponible con tu acceso profesional actual.",
+      "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "Esta función no está disponible con tu acceso profesional actual.",
       "PRO_REQUIRED": "Tu cuenta no dispone actualmente del acceso requerido para esta acción de la organización. Verifica tu membresía y acceso a la organización antes de continuar.",
       "INVALID_CAPACITY": "Introduce una capacidad de inscripción válida.",
       "PILOT_ENROLLMENT_CLOSED": "La inscripción en este programa piloto está cerrada.",
@@ -6701,11 +6759,50 @@
     "invalidCheckout": "No se pudo verificar el destino del pago. Revisa tu estado de facturación antes de realizar otro pago.",
     "invalidRecovery": "No se pudo verificar el destino de recuperación del pago. Contacta con soporte antes de volver a pagar."
   },
+  "procareOnboarding": {
+    "credentialAttestation": "Al continuar, declara que cualquier información sobre credenciales que proporcione es correcta y está actualizada. My Perfect Meals registra las credenciales declaradas por el usuario. Presentarlas no otorga la condición de profesional verificado. Los datos de las credenciales son opcionales durante el registro. Debe cumplir los requisitos de acceso profesional aplicables antes de gestionar clientes. La tergiversación de credenciales dará lugar a la eliminación inmediata.",
+    "loading": "Cargando…",
+    "loadError": "No pudimos cargar tus datos profesionales. Inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "roles": {
+      "trainer": "Entrenador / Coach",
+      "physician": "Médico",
+      "dietitian": "Dietista / Nutricionista",
+      "nurse_practitioner": "Enfermero practicante / PA"
+    },
+    "license": "Licencia",
+    "notProvided": "No indicada",
+    "editDetails": "Editar mis datos",
+    "confirmAndContinue": "Confirmar y continuar",
+    "returnToAccount": "Volver a mi cuenta",
+    "status": {
+      "received": {
+        "title": "Hemos recibido tus datos",
+        "body": "Tu acceso actual no ha cambiado."
+      },
+      "needsCorrection": {
+        "title": "Actualiza tus datos",
+        "body": "Tu acceso actual no ha cambiado."
+      },
+      "rejected": {
+        "title": "Tu solicitud no fue aceptada",
+        "body": "Tu acceso actual no ha cambiado."
+      },
+      "unavailable": {
+        "title": "El registro profesional aún no está disponible",
+        "body": "Tu cuenta no ha cambiado."
+      }
+    }
+  },
+  "procareLicenseRegistration": {
+    "number": "Número de licencia (opcional)",
+    "state": "Estado de la licencia (opcional)"
+  },
   "workspaceChooser": {
     "restrictions": {
-      "PHYSICIAN_AUTHORITY_UNVERIFIED": "Se reconoce tu clínica existente. La identidad profesional registrada en esta cuenta no corresponde a un médico. Se requiere una identidad profesional aprobada por separado y la revisión de las credenciales correspondientes antes de establecer el acceso clínico. No se han modificado los roles ni los permisos de acceso a pacientes.",
-      "DEVELOPMENT_DEMO_RESTRICTED": "Se reconoce tu clínica existente. Esta cuenta sigue limitada a pruebas en el entorno de desarrollo. El reconocimiento de espacios de trabajo no autoriza el acceso a expedientes reales de pacientes.",
-      "DEVELOPMENT_METADATA_ONLY": "Se reconocen los espacios de trabajo existentes. Los datos de estos espacios y los expedientes de pacientes permanecen restringidos durante esta sesión de desarrollo.",
+      "PHYSICIAN_AUTHORITY_UNVERIFIED": "Esta función no está disponible con tu acceso profesional actual.",
+      "DEVELOPMENT_DEMO_RESTRICTED": "Cuenta de prueba — los registros reales de pacientes están restringidos.",
+      "DEVELOPMENT_METADATA_ONLY": "Sesión de prueba — los datos reales del espacio de trabajo y de pacientes están restringidos.",
       "unknown": "El acceso al espacio de trabajo está restringido y requiere revisión. Comunícate con soporte antes de continuar."
     },
     "selectionFailed": "No se pudo abrir esta ubicación de la organización. Revisa tu acceso al espacio de trabajo antes de intentarlo de nuevo."
@@ -6825,6 +6922,72 @@
     }
   },
   "walkthrough": {
+    "studioClinicianDashboard": {
+      "clinician-overview": {
+        "title": "Resumen del paciente",
+        "description": "Consulta el perfil y el contexto de salud del paciente."
+      },
+      "clinician-protocols": {
+        "title": "Protocolos clínicos",
+        "description": "Consulta la configuración clínica dentro de tu ámbito autorizado."
+      },
+      "clinician-labs": {
+        "title": "Resultados de laboratorio",
+        "description": "Consulta las mediciones clínicas disponibles."
+      },
+      "clinician-life-plan": {
+        "title": "Plan de vida nutricional",
+        "description": "Consulta el plan nutricional actual del paciente."
+      },
+      "clinician-activity": {
+        "title": "Actividad nutricional",
+        "description": "Consulta la actividad nutricional registrada y la adherencia."
+      },
+      "clinician-hydration": {
+        "title": "Hidratación",
+        "description": "Consulta la configuración de hidratación del paciente."
+      },
+      "clinician-interventions": {
+        "title": "Intervenciones clínicas",
+        "description": "Consulta las herramientas de intervención clínica disponibles."
+      },
+      "clinician-directive-review": {
+        "title": "Revisión de directrices",
+        "description": "Consulta las directrices clínicas dentro de tu ámbito autorizado."
+      },
+      "clinician-composition": {
+        "title": "Composición corporal",
+        "description": "Consulta las mediciones de composición corporal registradas."
+      },
+      "clinician-weight": {
+        "title": "Tendencia de peso",
+        "description": "Consulta los cambios de peso registrados a lo largo del tiempo."
+      },
+      "clinician-macros": {
+        "title": "Objetivos de macronutrientes",
+        "description": "Consulta y ajusta los objetivos nutricionales autorizados."
+      },
+      "clinician-save-targets": {
+        "title": "Guardar objetivos de macros",
+        "description": "Guarda los cambios autorizados en los objetivos del paciente."
+      },
+      "clinician-context": {
+        "title": "Contexto clínico",
+        "description": "Consulta y documenta el contexto clínico y las notas."
+      },
+      "clinician-builder": {
+        "title": "Planificador de comidas del paciente",
+        "description": "Consulta el planificador asignado y cámbialo cuando estés autorizado."
+      },
+      "clinician-open-builder": {
+        "title": "Abrir planificador del paciente",
+        "description": "Abre el planificador de comidas compartido asignado al paciente."
+      },
+      "clinician-followup": {
+        "title": "Programar seguimiento",
+        "description": "Elige una fecha de seguimiento y registra las notas de la cita."
+      }
+    },
     "studioTrainerDashboard": {
       "studio-client-overview": {
         "title": "Resumen del cliente",
@@ -6860,14 +7023,14 @@
       },
       "studio-client-save-targets": {
         "title": "Guardar objetivos nutricionales",
-        "description": "Guarda los cambios autorizados. El botón de biometría envía los objetivos a las herramientas de seguimiento nutricional del cliente."
+        "description": "Guarda los objetivos de macros autorizados en la cuenta del cliente."
       },
       "studio-client-meal-mode": {
-        "title": "Modo de comidas",
-        "description": "Consulta el modo de comidas asignado. La activación de planificadores clínicos y los cambios gestionados por el médico requieren autorización clínica."
+        "title": "Planificador de comidas del cliente",
+        "description": "Consulta el planificador asignado al cliente. Los entrenadores no pueden cambiar la asignación."
       },
       "studio-client-training": {
-        "title": "Vista de entrenamiento",
+        "title": "Abrir planificador del cliente",
         "description": "Abre el planificador asignado al cliente para ayudarle a organizar sus comidas respetando las restricciones activas."
       },
       "studio-client-protocols": {
@@ -6901,12 +7064,12 @@
         "description": "Abre la carpeta para consultar el panel autorizado, los planes y el progreso. Si el móvil te lo solicita, utiliza una pantalla más amplia."
       },
       "studio-portal-archive": {
-        "title": "Archivar un cliente",
-        "description": "Utiliza Archivar para retirar un cliente de la lista activa después de revisar la confirmación. La guía no archiva a nadie."
+        "title": "Desconectar a un cliente",
+        "description": "Al desconectar, termina inmediatamente el acceso a los registros del cliente. Su nombre permanece en Clientes anteriores. El recorrido no desconecta a nadie."
       },
       "studio-portal-archived": {
-        "title": "Mostrar archivados",
-        "description": "Consulta los clientes archivados cuando necesites revisar o restaurar un registro."
+        "title": "Clientes anteriores",
+        "description": "Consulta las personas con las que trabajaste anteriormente. Para volver a conectar, envía una nueva invitación desde el equipo de cuidado."
       }
     },
     "studioCareTeam": {

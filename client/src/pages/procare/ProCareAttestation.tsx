@@ -14,16 +14,16 @@ import {
   readProfessionalLegalRecovery,
 } from "@/lib/professionalLegalRecovery";
 import { isCanonicalPractitionerRole } from "@shared/professionalRoles";
+import { type ProfessionalIdentityRequest } from "@shared/professionalOnboarding";
 import ProfessionalRequestReview from "./ProfessionalRequestReview";
 import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
-import { professionalRequestsEnabled } from "@/lib/professionalOnboarding";
+import { professionalRequestsEnabled, readLocalProfessionalDraft } from "@/lib/professionalOnboarding";
 import { professionalAgreementsAreCurrent } from "@/lib/professionalLegalStatus";
 
 type ProfessionalCategory = "certified" | "experienced" | "non_certified";
 
 // CLINICAL — do not translate without legal review
 const ATTESTATION_V1 = {
-  certified: "By continuing, you attest that the credential information you provided is accurate and current. All professional credentials submitted through My Perfect Meals are subject to manual verification by our team. Your account will be marked as Pending until your credentials are confirmed. Verified providers are marked accordingly and any misrepresentation of credentials will result in immediate removal.",
   experienced: "By continuing, you acknowledge that you are responsible for the guidance you provide to clients. You acknowledge that you are not currently maintaining an active professional certification and that My Perfect Meals does not verify experience-based credentials. You are responsible for the accuracy of any professional background you represent.",
   non_certified: "By continuing, you acknowledge that you are not currently a licensed or certified healthcare or fitness professional and that you will not represent yourself as one within the platform. You are responsible for the guidance you provide to clients.",
 };
@@ -39,47 +39,66 @@ export default function ProCareAttestation() {
   const { user } = useAuth();
   const requestStatus = useProfessionalOnboarding(user?.id);
   const search = useSearch();
-  const explicitLegal = new URLSearchParams(search).get("legalOnly") === "true";
-  const established = user?.isProCare && isCanonicalPractitionerRole(user.professionalRole);
-  if (established && professionalRequestsEnabled && !explicitLegal) {
-    if (requestStatus.isLoading) return <p role="status">Loading professional request status…</p>;
-    if (requestStatus.error) return <div role="alert">Unable to load request status. <Button onClick={() => void requestStatus.refetch()}>Retry</Button></div>;
-    if (requestStatus.data?.request) return <ProfessionalRequestReview />;
+  const { t } = useTranslation();
+  const legalOnly = new URLSearchParams(search).get("legalOnly") === "true" ||
+    !!readProfessionalLegalRecovery(search, user?.id);
+  const applying = !!user && professionalRequestsEnabled && !legalOnly;
+  if (applying && requestStatus.isLoading) return <p role="status" className="p-6 text-white">{t("procareOnboarding.loading")}</p>;
+  if (applying && requestStatus.error) return <div role="alert" className="p-6 text-white">
+    <p className="mb-3">{t("procareOnboarding.loadError")}</p>
+    <Button onClick={() => void requestStatus.refetch()}>{t("procareOnboarding.retry")}</Button>
+  </div>;
+  const request = applying ? requestStatus.data?.request ?? null : null;
+  if (request && (request.state === "submitted" || request.state === "rejected" || request.state === "needs_correction")) {
+    return <ProfessionalRequestReview />;
   }
-  return established
-    ? <EstablishedProfessionalLegalContinuation key={user?.id} />
-    : <ProfessionalRequestReview />;
+  if (user && !legalOnly && !professionalRequestsEnabled && !isCanonicalPractitionerRole(user.professionalRole)) {
+    return <ProfessionalRequestReview />;
+  }
+  return <ProfessionalConfirmation key={user?.id} request={request} />;
 }
 
-// Preserve the existing actual legal-only continuation. An application never
-// invokes this path or writes legal evidence.
-function EstablishedProfessionalLegalContinuation() {
+// The single confirm-and-submit step. Agreements are recorded first; a saved
+// professional draft is submitted only after they are current.
+function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRequest | null }) {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const { user, refreshUser } = useAuth();
+  const onboarding = useProfessionalOnboarding(user?.id);
   const { t } = useTranslation();
   const [accepted, setAccepted] = useState(false);
-  const [category, setCategory] = useState<ProfessionalCategory | null>(null);
+  const [chosenCategory, setCategory] = useState<ProfessionalCategory | null>(null);
   const [upgrading, setUpgrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showProfessionalModal, setShowProfessionalModal] = useState(false);
+  const [destination, setDestination] = useState<string | null>(null);
+
+  // Leave only once the app holds the role. Navigating in the same tick let the
+  // route guards see the old account and send new professionals elsewhere.
+  useEffect(() => {
+    if (destination && isCanonicalPractitionerRole(user?.professionalRole)) setLocation(destination);
+  }, [destination, user?.professionalRole]);
 
   const isLoggedIn = !!user;
   const recovery = readProfessionalLegalRecovery(search, user?.id);
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const draft = request?.state === "draft" ? request : null;
   const isExistingProfessionalRecovery =
-    !!user?.isProCare &&
+    !draft &&
     !!user?.professionalRole &&
     user.professionalRole !== "business";
 
-  const professionalRole =
-    isExistingProfessionalRecovery
-      ? user!.professionalRole as "trainer" | "physician"
-      : (localStorage.getItem("procare_role") as "trainer" | "physician" | null) ||
-        user?.professionalRole ||
-        "trainer";
+  const anonymous = !user ? readLocalProfessionalDraft() : null;
+  const details = draft ?? request ?? anonymous;
+  const professionalRole: string =
+    draft?.requestedRole ||
+    (isCanonicalPractitionerRole(user?.professionalRole) ? user!.professionalRole! : null) ||
+    details?.requestedRole ||
+    "trainer";
   const proFlow = professionalRole === "physician" ? "physician" : "professional";
+  const needsIdentity = !isExistingProfessionalRecovery && !isCanonicalPractitionerRole(user?.professionalRole) &&
+    !(details?.requestedRole && details?.professionalCategory) && !recovery;
   const recoveryActionLabel = recovery?.action === "client-invite"
     ? "your client invitation"
     : recovery?.action === "studio-creation"
@@ -87,14 +106,22 @@ function EstablishedProfessionalLegalContinuation() {
       : "your professional workspace";
 
   useEffect(() => {
-    const stored = (
-      isExistingProfessionalRecovery
-        ? user?.professionalCategory
-        : localStorage.getItem("procare_category") || user?.professionalCategory
-    ) as ProfessionalCategory | null;
-    setCategory(stored && Object.hasOwn(CATEGORY_LABELS, stored) ? stored : null);
-    setAccepted(false);
-  }, [setLocation, user?.professionalCategory, isExistingProfessionalRecovery]);
+    if (needsIdentity) setLocation("/procare-identity");
+  }, [needsIdentity, setLocation]);
+
+  // Read the saved answer during render: a fallback <select> that mounts and is
+  // removed one frame later crashed this page in an instrumented browser.
+  const storedCategory = (
+    draft?.professionalCategory ||
+    (isExistingProfessionalRecovery
+      ? user?.professionalCategory
+      : anonymous?.professionalCategory || user?.professionalCategory || request?.professionalCategory)
+  ) as ProfessionalCategory | null | undefined;
+  const category = storedCategory && Object.hasOwn(CATEGORY_LABELS, storedCategory) ? storedCategory : chosenCategory;
+
+  useEffect(() => { setAccepted(false); }, [category]);
+
+  if (needsIdentity) return null;
 
   if (!category) return <div className="mx-auto max-w-lg p-6 text-white">
     <label htmlFor="professional-legal-category">{t("Choose your professional category to review the attestation")}</label>
@@ -108,7 +135,9 @@ function EstablishedProfessionalLegalContinuation() {
     </select>
   </div>;
 
-  const attestationText = ATTESTATION_V1[category];
+  const attestationText = category === "certified"
+    ? t("procareOnboarding.credentialAttestation")
+    : ATTESTATION_V1[category];
 
   const acceptAttestationInDB = async () => {
     const res = await fetch(apiUrl("/api/legal/accept"), {
@@ -144,16 +173,26 @@ function EstablishedProfessionalLegalContinuation() {
     if (!active.current) return;
     await refreshUser();
     if (!active.current) return;
-    const returnTo = recovery?.returnTo ||
-      (professionalRole === "physician" ? "/care-team/physician" : "/care-team/trainer");
+    if (draft) {
+      const result = await onboarding.submit(draft.revision, draft.id);
+      // An account that already has a different role stays submitted for
+      // review; this page then shows that status.
+      if (result.request?.state !== "approved") return;
+      // Must be a new read: an earlier in-flight one predates the new role.
+      await refreshUser({ fresh: true });
+    }
+    const returnTo = recovery?.returnTo || (request
+      ? "/professional-onboarding-bridge"
+      : professionalRole === "physician" ? "/care-team/physician" : "/care-team/trainer");
     clearProfessionalLegalRecovery();
-    setLocation(returnTo);
+    setDestination(returnTo);
   };
 
   const handleContinue = async () => {
     if (!accepted) return;
 
     localStorage.setItem("procare_entry_path", category);
+    if (!isLoggedIn) localStorage.setItem("procare_category", category);
 
     if (isLoggedIn) {
       setUpgrading(true);
@@ -184,11 +223,11 @@ function EstablishedProfessionalLegalContinuation() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
-      <div className="flex-1 overflow-y-auto px-4 pb-32">
+    <div className="min-h-screen lg:min-h-0 bg-black text-white flex flex-col">
+      <div className="flex-1 overflow-y-auto px-4 pb-32 lg:pb-6">
         <div className="pt-6 pb-2">
           <button
-            onClick={() => setLocation("/procare-rewards")}
+            onClick={() => setLocation("/procare-identity")}
             className="flex items-center gap-1 text-white/60 text-sm mb-4 active:scale-[0.98]"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -232,6 +271,12 @@ function EstablishedProfessionalLegalContinuation() {
             <span className="text-xs text-white/50">{t("procare.attestation.categoryLabel")}</span>
           </div>
           <p className="text-sm font-semibold">{CATEGORY_LABELS[category]}</p>
+          <p className="mt-2 text-sm text-white/80">{t(`procareOnboarding.roles.${professionalRole}`)}</p>
+          {details && <>
+            <button type="button" className="mt-2 text-sm underline text-blue-300" onClick={() => setLocation("/procare-identity")}>
+              {t("procareOnboarding.editDetails")}
+            </button>
+          </>}
         </div>
 
         <div className="mb-6 p-5 rounded-xl border border-blue-400/20 bg-blue-900/10">
@@ -268,20 +313,6 @@ function EstablishedProfessionalLegalContinuation() {
           </div>
         )}
 
-        {category === "certified" && (
-          <div className="mt-4 p-4 rounded-xl bg-amber-900/20 border border-amber-500/30">
-            <div className="flex items-start gap-2">
-              <div className="w-2 h-2 rounded-full bg-amber-400 mt-1.5 shrink-0 animate-pulse" />
-              <div>
-                <p className="text-xs font-semibold text-amber-300 mb-1">{t("procare.attestation.pendingVerification")}</p>
-                <p className="text-xs text-amber-200/70 leading-relaxed">
-                  Your account will be active immediately, but will show as <strong>Pending</strong> until our team manually confirms your credentials. Physicians and licensed providers are prioritized for verification. You will not be endorsed as a Verified Provider until this is complete.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
         <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-blue-900/20 to-indigo-900/20 border border-blue-400/10">
           <p className="text-xs text-white/50 text-center">
             {t("procare.attestation.platformSafety")}
@@ -289,7 +320,7 @@ function EstablishedProfessionalLegalContinuation() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent">
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent lg:static lg:mx-auto lg:w-full lg:max-w-lg lg:mt-2 lg:bg-none">
         <Button
           onClick={handleContinue}
           disabled={!accepted || upgrading}
@@ -299,6 +330,11 @@ function EstablishedProfessionalLegalContinuation() {
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
               {t("procare.attestation.upgrading")}
+            </>
+          ) : draft ? (
+            <>
+              {t("procareOnboarding.confirmAndContinue")}
+              <ArrowRight className="w-5 h-5" />
             </>
           ) : isExistingProfessionalRecovery ? (
             <>

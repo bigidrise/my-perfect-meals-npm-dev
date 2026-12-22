@@ -22,6 +22,7 @@ import {
   fetchWorkspaceAvailability,
 } from "@/lib/workspaceAvailability";
 import { deriveStudioNavigationAccess } from "@/lib/studioNavigationAccess";
+import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 
 interface Props {
   children: ReactNode;
@@ -77,6 +78,11 @@ export default function DesktopLayout({ children }: Props) {
   const studioNavigation = deriveStudioNavigationAccess(
     availability,
     user?.professionalRole,
+    {
+      development: IS_DEVELOPMENT,
+      operatingStatus: user?.operatingStatus,
+      physicianInterface: user?.developmentPhysicianStudioInterface,
+    },
   );
 
   const proUnreadCount = useProUnreadCount();
@@ -255,7 +261,7 @@ export default function DesktopLayout({ children }: Props) {
                   }`}
                 >
                   <Briefcase className="w-4 h-4 shrink-0" />
-                  {availability?.studio.kind === "clinic" ? "Clinic" : t("studioWorkspace")}
+                  {t("studioWorkspace")}
                 </button>
               )}
 

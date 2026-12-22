@@ -8,6 +8,7 @@ import { motion } from "framer-motion";
 import { useLocation, useRoute } from "wouter";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiRequest } from "@/lib/queryClient";
+import { saveStudioMacroTargets, notifyStudioMacroTargetsChanged } from "@/lib/dailyLimits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,12 +16,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { proStore, Targets, ClinicalContext, BuilderType, StarchStrategy } from "@/lib/proData";
 import {
   PROFESSIONAL_BUILDER_MAP,
-  getBuilderKeys,
   type ProfessionalBuilderKey,
 } from "@/lib/professionalBuilderMap";
-import { assignBuilderToClient } from "@/lib/assignBuilderToClient";
 import { linkUserToClient, ensureClientMapping } from "@/lib/macroResolver";
 import { StudioStarchGamePlan } from "@/components/pro/StudioStarchGamePlan";
+import CycleProtocolControl from "@/components/pro/CycleProtocolControl";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { apiUrl } from "@/lib/resolveApiBase";
 import {
@@ -94,6 +94,18 @@ export default function TrainerClientDashboard() {
   const [client, setClient] = useState(() => proStore.getClient(clientId));
   const resolvedClientUserId = resolveVerifiedProClientUserId(client, clientId);
   const { protocols: effectiveIndicatorProtocols } = useEffectiveClinicalProtocols(resolvedClientUserId);
+  const [fetchedStudioId, setFetchedStudioId] = useState<string | null>(null);
+  const resolvedStudioId = client?.studioId || fetchedStudioId;
+  useEffect(() => {
+    if (client?.studioId || !resolvedClientUserId) return;
+    let active = true;
+    apiRequest("/api/studios/my-studio")
+      .then((res: any) => {
+        if (active && res?.studio?.id) setFetchedStudioId(res.studio.id);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [client?.studioId, resolvedClientUserId]);
   const activeClientUserIdRef = useRef<string | null>(resolvedClientUserId);
   activeClientUserIdRef.current = resolvedClientUserId;
   const [macros, setMacros] = useState<Targets>(() => proStore.getTargets(clientId));
@@ -211,7 +223,7 @@ export default function TrainerClientDashboard() {
   // Step 3: Prefill macro targets from the canonical API on first visit.
   // If proStore already has coach-set targets for this client, those are shown instead.
   useEffect(() => {
-    if (!resolvedClientUserId || resolvedClientUserId === clientId) return;
+    if (!resolvedClientUserId) return;
     if (proStore.hasTargets(clientId)) return;
     apiRequest(`/api/users/${resolvedClientUserId}/macro-targets`)
       .then((data) => {
@@ -228,8 +240,8 @@ export default function TrainerClientDashboard() {
           ...prev,
           protein: data.protein_g || prev.protein,
           fat: data.fat_g || prev.fat,
-          starchyCarbs: data.starchyCarbs_g || prev.starchyCarbs,
-          fibrousCarbs: data.fibrousCarbs_g || prev.fibrousCarbs,
+          starchyCarbs: data.starchyCarbs_g ?? prev.starchyCarbs,
+          fibrousCarbs: data.fibrousCarbs_g ?? prev.fibrousCarbs,
         }));
       })
       .catch(() => {});
@@ -363,86 +375,43 @@ export default function TrainerClientDashboard() {
   }, [clientId, fetchBodyComp]);
 
   const saveTargets = async () => {
-    proStore.setTargets(clientId, macros);
+    const dbUserId = resolvedClientUserId;
 
-    const totalCarbs = (macros.starchyCarbs || 0) + (macros.fibrousCarbs || 0);
-    const totalCal = (macros.protein * 4) + (totalCarbs * 4) + (macros.fat * 9);
-    const dbUserId = client?.clientUserId || client?.userId;
-
-    // If the client hasn't linked their account yet, dbUserId will be the
-    // local proStore ID (not a real DB user ID). We save to proStore only
-    // and warn the trainer — we do NOT silently fire a doomed DB request.
-    if (!dbUserId || dbUserId === clientId) {
+    if (!dbUserId) {
+      proStore.setTargets(clientId, macros);
       linkUserToClient(clientId, clientId);
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("mpm:targetsUpdated"));
-      }
+      notifyStudioMacroTargetsChanged();
       setIsDirty(false);
       toast({
-        title: t("pro.trainerDashboard.save"),
-        description: "This client hasn't linked their account yet. Targets are saved on your device — they'll sync to the client once they enter their access code.",
+        title: t("pro.studioMacroSave.localOnly"),
+        description: t("pro.studioMacroSave.localOnlyDesc"),
         variant: "destructive",
       });
       return;
     }
 
-    // Client is linked — persist to their DB account
     try {
-      await apiRequest(`/api/users/${dbUserId}/macro-targets`, {
-        method: "POST",
-        body: JSON.stringify({
-          calories: totalCal,
-          protein_g: macros.protein,
-          carbs_g: totalCarbs,
-          fat_g: macros.fat,
-          starchyCarbs_g: macros.starchyCarbs,
-          fibrousCarbs_g: macros.fibrousCarbs,
-        }),
-      });
-    } catch (e) {
+      await saveStudioMacroTargets(dbUserId, macros);
+    } catch (error) {
+      console.error("Studio macro save failed:", error);
       toast({
-        title: "Failed to save targets",
-        description: e instanceof Error ? e.message : "Could not sync targets to client's account. Please try again.",
+        title: t("pro.studioMacroSave.failed"),
+        description: t("pro.studioMacroSave.retry"),
         variant: "destructive",
       });
       return;
     }
 
-    // Mirror to localStorage so RemainingMacrosFooter resolves targets
-    // across sessions without needing "Send Macros to Biometrics" separately
-    try {
-      const { setMacroTargets } = await import("@/lib/dailyLimits");
-      await setMacroTargets(
-        {
-          calories: totalCal,
-          protein_g: macros.protein,
-          carbs_g: totalCarbs,
-          fat_g: macros.fat,
-          starchyCarbs_g: macros.starchyCarbs,
-          fibrousCarbs_g: macros.fibrousCarbs,
-        },
-        dbUserId,
-      );
-    } catch (e) {
-      // localStorage mirror failed — not fatal, DB already saved
-      console.warn("Failed to mirror macro targets to localStorage:", e);
-    }
-
-    // Link both the proStore clientId and the real user ID so builders
-    // can resolve targets regardless of which ID appears in the route
+    proStore.setTargets(clientId, macros);
     linkUserToClient(clientId, clientId);
+
     if (resolvedClientUserId && resolvedClientUserId !== clientId) {
       linkUserToClient(resolvedClientUserId, clientId);
     }
 
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("mpm:targetsUpdated"));
-    }
+    notifyStudioMacroTargetsChanged();
     setIsDirty(false);
-    toast({
-      title: t("pro.trainerDashboard.saved"),
-      description: "Macro targets synced to client's account.",
-    });
+    toast({ title: t("pro.studioMacroSave.saved") });
   };
 
   const saveContext = () => {
@@ -522,37 +491,34 @@ export default function TrainerClientDashboard() {
     }
   };
 
-  const TRAINER_MEAL_MODE_KEYS = getBuilderKeys("trainer");
+  const builderKey = assignedBuilder as ProfessionalBuilderKey | undefined;
+  const activeBuilder = builderKey &&
+    Object.prototype.hasOwnProperty.call(PROFESSIONAL_BUILDER_MAP, builderKey)
+      ? PROFESSIONAL_BUILDER_MAP[builderKey]
+      : null;
 
-  const handleBuilderAssignment = async (builderKey: ProfessionalBuilderKey) => {
-    if (!resolvedClientUserId) {
-      toast({
-        title: "Cannot Assign",
-        description: "This client hasn't connected their account yet. They need to enter the access code first.",
-        variant: "destructive",
-      });
-      return;
-    }
-    const result = await assignBuilderToClient({
-      builderKey,
-      clientId,
-      clientUserId: resolvedClientUserId,
-      studioId: client?.studioId,
-      clientName: client?.name,
-    });
-    if (result.success) {
-      setAssignedBuilder(builderKey as BuilderType);
-      toast({
-        title: "Builder Assigned",
-        description: `${PROFESSIONAL_BUILDER_MAP[builderKey].label} builder assigned to ${client?.name}.`,
-      });
-    } else {
-      toast({
-        title: "Assignment Failed",
-        description: result.error || "Could not assign builder to client.",
-        variant: "destructive",
-      });
-    }
+  const builderLabels = {
+    weekly: t("pro.studioAssignedBuilder.weekly"),
+    general_nutrition: t("pro.studioAssignedBuilder.general"),
+    beach_body: t("pro.studioAssignedBuilder.performance"),
+    performance_competition: t("pro.studioAssignedBuilder.competition"),
+    anti_inflammatory: t("pro.studioAssignedBuilder.antiInflammatory"),
+    diabetic: t("pro.studioAssignedBuilder.diabetic"),
+    glp1: t("pro.studioAssignedBuilder.glp1"),
+  };
+
+  const canOpenBuilder = Boolean(
+    activeBuilder &&
+    resolvedClientUserId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resolvedClientUserId)
+  );
+
+  const openClientBuilder = () => {
+    if (!activeBuilder || !resolvedClientUserId || !canOpenBuilder) return;
+
+    ensureClientMapping(resolvedClientUserId, clientId);
+    localStorage.setItem("pro-client-id", resolvedClientUserId);
+    setLocation(`/pro/clients/${resolvedClientUserId}/${activeBuilder.proRoute}`);
   };
 
   return (
@@ -970,60 +936,20 @@ export default function TrainerClientDashboard() {
                 onClick={saveTargets}
                 className={`border border-white/20 text-white active:bg-white/30 transition-all duration-300 ${isDirty ? "bg-lime-600 ring-2 ring-orange-400 shadow-[0_0_16px_rgba(251,146,60,0.55)] animate-pulse" : "bg-lime-600"}`}
               >
-                {t("pro.trainerDashboard.save")}
+                {t("pro.studioMacroSave.save")}
               </Button>
-              <Button
-                onClick={async () => {
-                  const totalCarbs =
-                    (macros.starchyCarbs || 0) + (macros.fibrousCarbs || 0);
-                  const calcKcal =
-                    (macros.protein || 0) * 4 + totalCarbs * 4 + (macros.fat || 0) * 9;
 
-                  if (calcKcal < 100) {
-                    toast({
-                      title: "Cannot Set Empty Macros",
-                      description: "Please set macro targets first",
-                      variant: "destructive",
-                    });
-                    return;
-                  }
-
-                  try {
-                    const { setMacroTargets } = await import(
-                      "@/lib/dailyLimits"
-                    );
-                    await setMacroTargets(
-                      {
-                        calories: calcKcal,
-                        protein_g: macros.protein,
-                        carbs_g: totalCarbs,
-                        fat_g: macros.fat,
-                      },
-                      clientId,
-                    );
-
-                    linkUserToClient(clientId, clientId);
-
-                    toast({
-                      title: "Macros Set to Biometrics!",
-                      description: `${calcKcal} kcal coach-set targets saved for ${client?.name}`,
-                    });
-                  } catch (error) {
-                    console.error("Failed to set macros:", error);
-                    toast({
-                      title: "Failed to Set Macros",
-                      description: "Please try again",
-                      variant: "destructive",
-                    });
-                  }
-                }}
-                className="bg-black hover:bg-black text-white font-semibold px-8 text-sm py-3 shadow-2xl transition-all duration-200 flash-border"
-              >
-                Send Macros to Biometrics
-              </Button>
             </div>
           </CardContent>
         </Card>
+
+        {resolvedClientUserId && resolvedStudioId && (
+          <Card className="bg-white/5 border border-white/20">
+            <CardContent className="p-4">
+              <CycleProtocolControl studioId={resolvedStudioId} clientUserId={resolvedClientUserId} />
+            </CardContent>
+          </Card>
+        )}
 
         {client?.builderSource === "clinical" && (
           <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
@@ -1041,146 +967,41 @@ export default function TrainerClientDashboard() {
         <Card data-walkthrough-target="studio-client-meal-mode" className="bg-white/5 border border-lime-500/30">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
-              <Trophy className="h-5 w-5 text-lime-400" /> Meal Mode
-              {client?.builderSource === "clinical" && (
-                <span title="Physician-managed — see advisory above">
-                  <AlertTriangle className="h-4 w-4 text-amber-400 ml-1" />
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setExplainerStep(SECTION_EXPLAINERS.mealMode)}
-                className="ml-auto text-white/30 hover:text-white/50 transition-colors"
-                aria-label="Learn about Meal Mode"
-              >
-                <HelpCircle className="h-4 w-4" />
-              </button>
+              <Dumbbell className="h-5 w-5 text-lime-400" />
+              {t("pro.studioAssignedBuilder.title")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-white/70 text-sm">
-              Select the coaching style for this client's meal plan.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Trainer-assignable builders */}
-              {TRAINER_MEAL_MODE_KEYS.filter((k) => k !== "performance_competition").map((key) => {
-                const entry = PROFESSIONAL_BUILDER_MAP[key];
-                const isActive = assignedBuilder === key || (key === "general_nutrition" && assignedBuilder === "weekly");
-                return (
-                  <Button
-                    key={key}
-                    onClick={() => handleBuilderAssignment(key)}
-                    className={`h-auto py-4 flex flex-col items-start gap-1 text-left transition-all duration-200 active:scale-[0.98] ${
-                      isActive
-                        ? "bg-lime-600 border-2 border-lime-400"
-                        : "bg-black/40 border border-white/20 hover:bg-black/60"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 w-full">
-                      {isActive && <Check className="h-4 w-4 flex-shrink-0" />}
-                      <span className="font-bold text-sm">{entry.label}</span>
-                    </div>
-                    <span className="text-xs text-white/60 font-normal leading-snug line-clamp-2 w-full">{entry.description}</span>
-                  </Button>
-                );
-              })}
-              {/* Medical builders — physician activates/deactivates; trainer can view and coach inside */}
-              {(["diabetic", "glp1"] as ProfessionalBuilderKey[]).map((key) => {
-                const entry = PROFESSIONAL_BUILDER_MAP[key];
-                const isActive = assignedBuilder === key;
-                const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-                const handleMedicalBuilderOpen = isActive ? () => {
-                  if (!resolvedClientUserId || !UUID_RE.test(resolvedClientUserId)) {
-                    toast({
-                      title: "Client not connected",
-                      description: "This client hasn't linked their account yet. Ask them to enter your access code in the app.",
-                      variant: "destructive",
-                    });
-                    return;
-                  }
-                  ensureClientMapping(resolvedClientUserId, clientId);
-                  localStorage.setItem("pro-client-id", resolvedClientUserId);
-                  setLocation(`/pro/clients/${resolvedClientUserId}/${entry.proRoute}`);
-                } : undefined;
-                return (
-                  <div
-                    key={key}
-                    onClick={handleMedicalBuilderOpen}
-                    className={`h-auto py-4 px-4 flex flex-col items-start gap-1 rounded-md border transition-all duration-200 ${
-                      isActive
-                        ? "bg-lime-600/20 border-lime-500/40 cursor-pointer active:scale-[0.98]"
-                        : "bg-black/20 border-white/10 cursor-default"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 w-full">
-                      {isActive && <Check className="h-4 w-4 flex-shrink-0 text-lime-400" />}
-                      <span className={`font-bold text-sm ${isActive ? "text-white" : "text-white/50"}`}>{entry.label}</span>
-                      <span className="ml-auto text-[10px] px-1.5 py-0.5 bg-amber-900/40 text-amber-400 rounded-full border border-amber-500/30 flex-shrink-0">
-                        Physician
-                      </span>
-                    </div>
-                    <span className={`text-xs font-normal leading-snug line-clamp-2 w-full ${isActive ? "text-white/60" : "text-white/30"}`}>{entry.description}</span>
-                    <span className="text-[10px] text-amber-400/70 mt-0.5">
-                      {isActive ? "Tap to open builder — activation managed by physician" : "Activation managed by physician"}
-                    </span>
-                  </div>
-                );
-              })}
+            <div className="rounded-xl bg-black/40 border border-white/20 p-4">
+              <p className="text-sm text-white/80">
+                {t("pro.studioAssignedBuilder.current")}
+              </p>
+              <p className="text-white font-semibold mt-1">
+                {activeBuilder
+                  ? builderLabels[activeBuilder.key]
+                  : t("pro.studioAssignedBuilder.unassigned")}
+              </p>
             </div>
-          </CardContent>
-        </Card>
 
-        <Card data-walkthrough-target="studio-client-training" className="bg-white/5 border border-lime-500/30">
-          <CardHeader>
-            <CardTitle className="text-white flex items-center gap-2 text-lg font-semibold">
-              <Dumbbell className="h-5 w-5 text-lime-400" /> Training View
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-white/70 text-sm">
-              {assignedBuilder
-                ? `Open the training view for ${client?.name || "this client"} and build meals within the active Meal Mode.`
-                : `Select a Meal Mode above first, then open the training view here.`}
-            </p>
-            <Button
-              onClick={() => {
-                // weekly is infrastructure — always fall back to general_nutrition for trainer routing
-                const effectiveKey = (assignedBuilder === "weekly" ? "general_nutrition" : assignedBuilder) as ProfessionalBuilderKey;
-                const entry = effectiveKey ? PROFESSIONAL_BUILDER_MAP[effectiveKey] : null;
-                if (!entry) {
-                  toast({
-                    title: "No Meal Mode Selected",
-                    description: "Please select a Meal Mode for this client first.",
-                    variant: "destructive",
-                  });
-                  return;
-                }
-                // Workspace identity guard — real UUID required.
-                // Never navigate with a proStore record ID; that would load the pro's own data.
-                const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-                if (!resolvedClientUserId || !UUID_RE.test(resolvedClientUserId)) {
-                  toast({
-                    title: "Client not connected",
-                    description: "This client hasn't linked their account yet. Ask them to enter your access code in the app.",
-                    variant: "destructive",
-                  });
-                  return;
-                }
-                ensureClientMapping(resolvedClientUserId, clientId);
-                localStorage.setItem("pro-client-id", resolvedClientUserId);
-                // Builders that have a hub: send the trainer to the hub first so they
-                // can set client parameters before going into the builder.
-                if (effectiveKey === "beach_body") {
-                  setLocation("/performance");
-                  return;
-                }
-                setLocation(`/pro/clients/${resolvedClientUserId}/${entry.proRoute}`);
-              }}
-              className="w-full sm:w-[400px] bg-lime-600 border border-lime-400/30 text-white font-semibold rounded-xl shadow-lg active:scale-[0.98]"
-            >
-              <Dumbbell className="h-4 w-4 mr-2" />
-              {assignedBuilder ? "Open Training View" : "Select Meal Mode First"}
-            </Button>
+            {!canOpenBuilder && (
+              <p className="text-sm text-white/80">
+                {activeBuilder
+                  ? t("pro.studioAssignedBuilder.notConnected")
+                  : t("pro.studioAssignedBuilder.noBuilder")}
+              </p>
+            )}
+
+            <div data-walkthrough-target="studio-client-training">
+              <Button
+                type="button"
+                disabled={!canOpenBuilder}
+                onClick={openClientBuilder}
+                className="w-full sm:w-[400px] bg-lime-600 border border-lime-400/30 text-white font-semibold rounded-xl shadow-lg active:scale-[0.98]"
+              >
+                <Dumbbell className="h-4 w-4 mr-2" />
+                {t("pro.studioAssignedBuilder.open")}
+              </Button>
+            </div>
           </CardContent>
         </Card>
 

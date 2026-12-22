@@ -22,7 +22,7 @@ import { clearProCareSignupData } from "@/lib/auth";
 type ProfessionalRole = CanonicalPractitionerRole | null;
 type ProfessionalCategory = "certified" | "experienced" | "non_certified";
 
-// Roles that REQUIRE a license number + state to continue
+// Roles with optional license information during registration
 const LICENSED_ROLES: readonly ProfessionalRole[] = CLINICAL_PRACTITIONER_ROLES;
 
 const TRAINER_CERT_BODIES = [
@@ -103,24 +103,19 @@ export default function ProCareIdentity() {
   const [showCertDropdown, setShowCertDropdown] = useState(false);
   const certDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Licensed-role fields (required for physician / dietitian / NP-PA)
-  const [licenseNumber, setLicenseNumber] = useState("");
-  const [licenseState, setLicenseState]   = useState("");
-  const [credentialType, setCredentialType] = useState(""); // e.g. MD, DO, RD, RDN, NP, PA
+  // Licensed-role fields (optional during registration)
 
   function hydrate(fields: NonNullable<ReturnType<typeof readLocalProfessionalDraft>>) {
     setRole(fields.requestedRole ?? null);
     setSelected(fields.professionalCategory ?? null);
     setCertBody(fields.credentialBody ?? ""); setCertNumber(fields.credentialNumber ?? "");
     setCertYear(fields.credentialYear ?? "");
-    setLicenseNumber(fields.credentialNumber ?? ""); setLicenseState(fields.credentialBody ?? "");
-    setCredentialType(fields.credentialType ?? "");
   }
   useEffect(() => {
     if (formAccount.current !== user?.id) {
       formAccount.current = user?.id;
       setRole(null); setSelected(null); setCertBody(""); setCertNumber(""); setCertYear("");
-      setLicenseNumber(""); setLicenseState(""); setCredentialType(""); setSaveError("");
+      setSaveError("");
     }
     if (!user || !professionalRequestsEnabled || onboarding.isLoading || onboarding.error) return;
     if (!onboarding.data?.request) {
@@ -159,16 +154,9 @@ export default function ProCareIdentity() {
   }, [showCertDropdown]);
 
   // ── canContinue logic ──────────────────────────────────────────────────────
-  // Physician / Dietitian / NP-PA: REQUIRE license number + license state
+  // Physician / Dietitian / NP-PA: license information may be provided later
   // Trainer / Coach: NO license required — cert body is optional
-  const canContinue = (() => {
-    if (!role || !selected) return false;
-    if (selected !== "certified") return true; // experience / non-cert paths: no docs needed
-    if (isLicensedRole) {
-      return licenseNumber.trim().length > 0 && licenseState.trim().length > 0;
-    }
-    return true; // trainer certified path: all fields optional
-  })();
+  const canContinue = Boolean(role && selected);
 
   const handleContinue = async () => {
     if (!canContinue || !selected || !role) return;
@@ -180,13 +168,13 @@ export default function ProCareIdentity() {
       try {
         await onboarding.save({
           requestedRole: role, professionalCategory: selected,
-          credentialNumber: selected === "certified" ? (isLicensedRole ? licenseNumber : certNumber).trim() || null : null,
-          credentialBody: selected === "certified" ? (isLicensedRole ? licenseState : certBody).trim() || null : null,
-          credentialType: isLicensedRole ? credentialType.trim() || null : null,
+          credentialNumber: selected === "certified" ? (!isLicensedRole ? certNumber : "").trim() || null : null,
+          credentialBody: selected === "certified" ? (!isLicensedRole ? certBody : "").trim() || null : null,
+          credentialType: null,
           credentialYear: !isLicensedRole && selected === "certified" ? certYear.trim() || null : null,
         }, request.revision, request.id);
         clearProCareSignupData();
-        setLocation("/procare-rewards");
+        setLocation("/procare-attestation");
       } catch (cause) { setSaveError(cause instanceof Error ? cause.message : "Unable to save your draft."); }
       finally { setSaving(false); }
       return;
@@ -197,31 +185,18 @@ export default function ProCareIdentity() {
     localStorage.setItem("procare_role", role);
     localStorage.setItem("procare_category", selected);
 
-    if (selected === "certified") {
-      if (isLicensedRole) {
-        // Licensed roles: store license number in credentialNumber, state in credentialBody
-        localStorage.setItem("procare_credential_number", licenseNumber.trim());
-        localStorage.setItem("procare_credential_body",   licenseState.trim());
-        if (credentialType.trim()) localStorage.setItem("procare_credential_type", credentialType.trim());
-      } else {
-        // Trainer: store optional cert body
-        if (certBody.trim())   localStorage.setItem("procare_credential_body",   certBody.trim());
-        if (certNumber.trim()) localStorage.setItem("procare_credential_number", certNumber.trim());
-        if (certYear.trim())   localStorage.setItem("procare_credential_year",   certYear.trim());
-      }
-    } else {
-      localStorage.removeItem("procare_credential_type");
-      localStorage.removeItem("procare_credential_body");
-      localStorage.removeItem("procare_credential_number");
-      localStorage.removeItem("procare_credential_year");
+    if (selected === "certified" && !isLicensedRole) {
+      if (certBody.trim()) localStorage.setItem("procare_credential_body", certBody.trim());
+      if (certNumber.trim()) localStorage.setItem("procare_credential_number", certNumber.trim());
+      if (certYear.trim()) localStorage.setItem("procare_credential_year", certYear.trim());
     }
 
-    setLocation("/procare-rewards");
+    setLocation("/procare-attestation");
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
-      <div className="flex-1 overflow-y-auto px-4 pb-32">
+    <div className="min-h-screen lg:min-h-0 bg-black text-white flex flex-col">
+      <div className="flex-1 overflow-y-auto px-4 pb-32 lg:pb-6">
 
         {/* Header */}
         <div className="pt-6 pb-2">
@@ -245,6 +220,7 @@ export default function ProCareIdentity() {
           </div>
         </div>
 
+        {<>
         {/* ── Role Selection ── */}
         <p className="text-xs text-white/50 uppercase tracking-wider mb-3 px-1">Your Professional Role</p>
         <div className="space-y-2 mb-6">
@@ -303,64 +279,7 @@ export default function ProCareIdentity() {
           </>
         )}
 
-        {/* ════════════════════════════════════════════════════════════
-            CREDENTIAL ENTRY — LICENSED ROLES (Physician / Dietitian / NP-PA)
-            License number + state are REQUIRED
-        ════════════════════════════════════════════════════════════ */}
-        {role && isLicensedRole && selected === "certified" && (
-          <div className="space-y-4 p-4 rounded-xl border border-blue-400/20 bg-blue-900/10">
-            <h3 className="text-sm font-semibold text-blue-400 mb-1">License Information</h3>
-
-            {/* License Number — REQUIRED */}
-            <div>
-              <label className="text-xs text-white/50 mb-1 block">
-                License Number <span className="text-red-400">*</span>
-              </label>
-              <Input
-                value={licenseNumber}
-                onChange={(e) => setLicenseNumber(e.target.value)}
-                placeholder={
-                  role === "physician"          ? "e.g. MD-123456 or NPI number" :
-                  role === "dietitian"          ? "e.g. RD-789012 or state license #" :
-                                                 "e.g. NP-345678 or DEA number"
-                }
-                className="bg-white/5 border-white/20 text-white placeholder:text-white/30"
-              />
-            </div>
-
-            {/* License State — REQUIRED */}
-            <div>
-              <label className="text-xs text-white/50 mb-1 block">
-                License State <span className="text-red-400">*</span>
-              </label>
-              <Input
-                value={licenseState}
-                onChange={(e) => setLicenseState(e.target.value.toUpperCase().slice(0, 2))}
-                placeholder="e.g. CA, TX, NY"
-                maxLength={2}
-                className="bg-white/5 border-white/20 text-white placeholder:text-white/30 uppercase"
-              />
-            </div>
-
-            {/* Professional Credentials — optional but helpful */}
-            <div>
-              <label className="text-xs text-white/50 mb-1 block">
-                Professional Credentials{" "}
-                <span className="text-white/30">(optional — e.g. MD, DO, RD, RDN, NP, PA)</span>
-              </label>
-              <Input
-                value={credentialType}
-                onChange={(e) => setCredentialType(e.target.value)}
-                placeholder={
-                  role === "physician"           ? "e.g. MD, DO, FACP" :
-                  role === "dietitian"           ? "e.g. RD, RDN, LD" :
-                                                  "e.g. NP, PA-C, APRN"
-                }
-                className="bg-white/5 border-white/20 text-white placeholder:text-white/30"
-              />
-            </div>
-          </div>
-        )}
+        </>}
 
         {/* ════════════════════════════════════════════════════════════
             CREDENTIAL ENTRY — TRAINER / COACH
@@ -446,7 +365,7 @@ export default function ProCareIdentity() {
         if (fields) hydrate(fields);
       }}>Use locally entered information</Button>}
       {/* Fixed Bottom CTA */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent">
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black via-black/95 to-transparent lg:static lg:mx-auto lg:w-full lg:max-w-lg lg:mt-2 lg:bg-none">
         <Button
           onClick={handleContinue}
           disabled={!canContinue || saving || (!!user && (onboarding.isLoading || !!onboarding.error || !onboarding.data?.request)) || !professionalRequestsEnabled}

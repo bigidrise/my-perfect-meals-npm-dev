@@ -4894,6 +4894,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!(await verifyPhysicianClientAccess(physicianId, clientUserId))) {
           return res.status(403).json({ error: "No active physician relationship for this client" });
         }
+        const { clinicalFunctionNeedsLicense, LICENSE_REQUIRED_MESSAGE } = await import("./services/licenseGate");
+        if (await clinicalFunctionNeedsLicense(physicianId, authReq.authUser.professionalRole)) {
+          return res.status(403).json({ code: "LICENSE_REQUIRED", error: LICENSE_REQUIRED_MESSAGE });
+        }
       } catch (error) {
         const { handleOrgIsolationError } = await import("./lib/orgIsolation");
         if (handleOrgIsolationError(error, res)) return;
@@ -4939,6 +4943,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const { verifyPhysicianClientAccess } = await import("./services/procareAccessService");
         if (!(await verifyPhysicianClientAccess(physicianId, clientUserId))) {
           return res.status(403).json({ error: "No active physician relationship for this client" });
+        }
+        const { clinicalFunctionNeedsLicense, LICENSE_REQUIRED_MESSAGE } = await import("./services/licenseGate");
+        if (await clinicalFunctionNeedsLicense(physicianId, authReq.authUser.professionalRole)) {
+          return res.status(403).json({ code: "LICENSE_REQUIRED", error: LICENSE_REQUIRED_MESSAGE });
         }
       } catch (error) {
         const { handleOrgIsolationError } = await import("./lib/orgIsolation");
@@ -5551,8 +5559,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // ===== Pro Builder Assignment (Trainer/Coach Only) =====
-  // Allows coaches/admins to assign pro builders to clients
+  // ===== Verified Clinical Builder Assignment =====
+  // Professional reassignment requires verified clinical authority.
   app.post("/api/pro/assign-builder", requireAuth, requirePremiumAccess, async (req: any, res) => {
     try {
       const authReq = req as AuthenticatedRequest;
@@ -5578,14 +5586,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (trainerId === clientId || !await canReadClinicalProtocolIndicators(trainerId, clientId)) {
         return res.status(403).json({ error: "An exact active client relationship is required." });
       }
-      if (["weekly", "diabetic", "glp1", "anti_inflammatory"].includes(builder)) {
-        const { verifyClinicalAccess } = await import("./utils/verifyClinicalAccess");
-        const [space] = await db.select({ type: studios.type }).from(studios)
-          .where(eq(studios.ownerUserId, trainerId)).limit(1);
-        if (trainer.professionalRole !== "physician" || space?.type !== "clinic" ||
-            !await verifyClinicalAccess(trainerId, clientId)) {
-          return res.status(403).json({ error: "Verified physician clinical authority is required." });
-        }
+      // Assigned builder changes are clinical management operations.
+      // Trainers may open the client's active builder, but may not replace it.
+      const { verifyClinicalAccess } = await import("./utils/verifyClinicalAccess");
+      const [space] = await db.select({ type: studios.type }).from(studios)
+        .where(eq(studios.ownerUserId, trainerId)).limit(1);
+      if (trainer.professionalRole !== "physician" || space?.type !== "clinic" ||
+          !await verifyClinicalAccess(trainerId, clientId)) {
+        return res.status(403).json({ error: "Verified physician clinical authority is required." });
       }
 
       const result = await assignBuilder(trainerId, clientId, builder);
@@ -11250,6 +11258,10 @@ Provide a single exceptional meal recommendation in JSON format with the followi
   app.use("/api", bodyCompositionRoutes);
 
   // Add meal boards routes
+  // Agreements must stay above the meal-board router: its router-level Essential
+  // gate applies to every later /api request, which blocked new applicants.
+  const legalRoutes = (await import("./routes/legalRoutes")).default;
+  app.use("/api/legal", legalRoutes);
   const mealBoardsRoutes = (await import("./routes/mealBoards")).default;
   app.use("/api", mealBoardsRoutes);
 
@@ -11304,8 +11316,6 @@ Provide a single exceptional meal recommendation in JSON format with the followi
   // requireAuth is applied per-route inside cycleProtocolRoutes —
   // do NOT add it here at the bare /api prefix (blocks login and all other public endpoints).
   app.use("/api", cycleProtocolRoutes);
-  const legalRoutes = (await import("./routes/legalRoutes")).default;
-  app.use("/api/legal", legalRoutes);
 
   app.use("/api/founders", foundersRoutes);
   app.use("/api/physician-reports", requireAuth, requireMfa, requirePremiumAccess, physicianReportsRoutes);

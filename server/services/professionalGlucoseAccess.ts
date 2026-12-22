@@ -1,3 +1,4 @@
+import { hasLicenseOnFile } from "./providerLicense";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { users } from "@shared/schema";
 import { getCurrentVersion } from "@shared/legalDocuments";
@@ -38,7 +39,7 @@ function hasVerifiedCredential(provider: {
   credentialNumber: string | null;
   verificationStatus: string | null;
 }): boolean {
-  if (provider.verificationStatus !== "verified") return false;
+  if (!hasLicenseOnFile(provider)) return false;
   if (provider.professionalRole === "physician") return true;
   if (provider.professionalRole !== "dietitian") return false;
   return (
