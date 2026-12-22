@@ -6,6 +6,7 @@ import { createProfessionalOnboardingService, ProfessionalRequestError, type Pro
 import { professionalOnboardingRepository } from "../services/professionalOnboardingRepository";
 import { getProfessionalIdentityReadiness } from "../services/professionalIdentityReadiness";
 import { isMfaVerifiedForUser } from "../lib/sessionSecurity";
+import { invalidatePrefix } from "../services/queryCache";
 
 export function createProfessionalOnboardingRouter(repository: ProfessionalRequestRepository) {
   const router = Router();
@@ -33,6 +34,8 @@ export function createProfessionalOnboardingRouter(repository: ProfessionalReque
           : action === "resume" ? await service.resume(id)
           : action === "update" ? await service.update(id, parsed.data as ProfessionalDraftFields & { revision: number; requestId?: string })
           : await service.submit(id, parsed.data as { revision: number; requestId?: string });
+        // The profile is cached briefly; a new role or license must show at once.
+        if (action !== "status") invalidatePrefix(`profile:${id}`);
         res.json(result);
       } catch (error) {
         if (error instanceof ProfessionalRequestError) return res.status(error.status).json({ code: error.code, error: error.message });

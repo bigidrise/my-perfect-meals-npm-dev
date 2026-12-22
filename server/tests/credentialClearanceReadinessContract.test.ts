@@ -1,4 +1,5 @@
 let mockActive = true, mockEntitled = true, mockPhase1 = true, mockTraining = true, mockLegal = true, mockCleared = true;
+jest.mock("../services/licenseGate", () => ({ patientAccessNeedsLicense: async () => false }));
 jest.mock("../db", () => ({ db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => [{
   id: "fictional-clinician", role: "coach", isProCare: mockActive, professionalRole: "physician",
 }] }) }) }) } }));

@@ -6074,6 +6074,7 @@
       "PHASE1_CERT_REQUIRED": "Complete Phase 1 — Platform Mastery in My Perfect Meals Academy before inviting clients.",
       "PHASE2_TRAINING_REQUIRED": "Complete Phase 2 ProCare Training in My Perfect Meals Academy before inviting clients.",
       "LEGAL_REACCEPT_REQUIRED": "Review and accept all required professional legal documents before inviting clients.",
+      "LICENSE_REQUIRED": "Add your license number before inviting or managing patients.",
       "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "The approved professional identity requires independent credential verification. Previous Studio verification does not verify this identity.",
       "PRO_REQUIRED": "Your account does not currently have the required access for this organization action. Verify your organization membership and access before continuing.",
       "INVALID_CAPACITY": "Enter a valid enrollment capacity.",
@@ -6473,17 +6474,11 @@
     "license": "License",
     "notProvided": "Not provided",
     "editDetails": "Edit my details",
-    "licenseLater": "You can continue now and add your license number and state later. Patient tools stay off until you do.",
+    "licenseLater": "You can add your license later. You can't invite or manage patients until you do.",
     "confirmAndContinue": "Confirm and Continue",
-    "continueTraining": "Continue to Training",
     "addLicense": "Add License Details",
-    "openAcademy": "Open the Academy",
     "returnToAccount": "Return to My Account",
     "status": {
-      "awaitingLicense": {
-        "title": "Add your license when you're ready",
-        "body": "Your account setup and Academy training are open. Patient tools stay off until you add your license number and state."
-      },
       "received": {
         "title": "We received your details",
         "body": "Your current access has not changed."

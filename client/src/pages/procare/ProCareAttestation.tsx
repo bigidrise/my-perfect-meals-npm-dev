@@ -14,7 +14,7 @@ import {
   readProfessionalLegalRecovery,
 } from "@/lib/professionalLegalRecovery";
 import { isCanonicalPractitionerRole, isClinicalPractitionerRole } from "@shared/professionalRoles";
-import { hasIncompleteClinicalCredentials, type ProfessionalIdentityRequest } from "@shared/professionalOnboarding";
+import { isMissingLicense, type ProfessionalIdentityRequest } from "@shared/professionalOnboarding";
 import ProfessionalRequestReview from "./ProfessionalRequestReview";
 import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
 import { professionalRequestsEnabled, readLocalProfessionalDraft } from "@/lib/professionalOnboarding";
@@ -72,6 +72,13 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
   const [upgrading, setUpgrading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showProfessionalModal, setShowProfessionalModal] = useState(false);
+  const [destination, setDestination] = useState<string | null>(null);
+
+  // Leave only once the app holds the role. Navigating in the same tick let the
+  // route guards see the old account and send new professionals elsewhere.
+  useEffect(() => {
+    if (destination && isCanonicalPractitionerRole(user?.professionalRole)) setLocation(destination);
+  }, [destination, user?.professionalRole]);
 
   const isLoggedIn = !!user;
   const recovery = readProfessionalLegalRecovery(search, user?.id);
@@ -92,7 +99,7 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
     "trainer";
   const proFlow = professionalRole === "physician" ? "physician" : "professional";
   const isClinical = isClinicalPractitionerRole(professionalRole);
-  const missingLicense = !!details && hasIncompleteClinicalCredentials(details);
+  const missingLicense = !!details && isMissingLicense(professionalRole, details.credentialNumber);
   const needsIdentity = !isExistingProfessionalRecovery && !isCanonicalPractitionerRole(user?.professionalRole) &&
     !(details?.requestedRole && details?.professionalCategory) && !recovery;
   const recoveryActionLabel = recovery?.action === "client-invite"
@@ -169,8 +176,8 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
     if (!active.current) return;
     if (draft) {
       const result = await onboarding.submit(draft.revision, draft.id);
-      // A clinician without license details, or an account that already has a
-      // role, stays submitted; this page then shows that status.
+      // An account that already has a different role stays submitted for
+      // review; this page then shows that status.
       if (result.request?.state !== "approved") return;
       // Must be a new read: an earlier in-flight one predates the new role.
       await refreshUser({ fresh: true });
@@ -179,10 +186,7 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
       ? "/professional-onboarding-bridge"
       : professionalRole === "physician" ? "/care-team/physician" : "/care-team/trainer");
     clearProfessionalLegalRecovery();
-    // A newly granted role must reach every part of the app; an in-app hop left
-    // the next screen on a spinner, so load it fresh.
-    if (draft) window.location.assign(returnTo);
-    else setLocation(returnTo);
+    setDestination(returnTo);
   };
 
   const handleContinue = async () => {

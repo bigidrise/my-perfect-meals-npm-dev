@@ -32,18 +32,8 @@ export const completeProfessionalDraft = professionalDraftFields.extend({
 
 export type ProfessionalDraftFields = z.infer<typeof professionalDraftFields>;
 
-/** A clinician needs both details before the role (and any clinical authority) is established. */
-export function hasIncompleteClinicalCredentials(fields: ProfessionalDraftFields): boolean {
-  return isClinicalPractitionerRole(fields.requestedRole) &&
-    (!fields.credentialNumber?.trim() || !fields.credentialBody?.trim());
-}
-
-/** Registered without license details and holding no role yet: the applicant may still add them. */
-export function isAwaitingLicense(
-  request: (ProfessionalDraftFields & { state: string }) | null | undefined,
-  currentRole: string | null | undefined,
-): boolean {
-  return !!request && request.state === "submitted" && !currentRole && hasIncompleteClinicalCredentials(request);
+export function isMissingLicense(role: unknown, credentialNumber: string | null | undefined): boolean {
+  return isClinicalPractitionerRole(role) && !credentialNumber?.trim();
 }
 export interface ProfessionalIdentityRequest extends Required<ProfessionalDraftFields> {
   id: string;

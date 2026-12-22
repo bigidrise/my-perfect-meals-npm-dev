@@ -27,6 +27,13 @@ describe("Stage 1 own-account HTTP boundary — mocked session and repository", 
   test("caller-supplied user header cannot authenticate", async () => {
     expect((await request(app).get(base).set("x-user-id", "account-a")).status).toBe(401);
   });
+  test("a submitted sign-up clears the cached profile", async () => {
+    const cache = await import("../services/queryCache");
+    const read = (value: string) => cache.getOrSet("profile:account-b", 15000, async () => value);
+    await read("before");
+    await request(app).post(base + "/draft").set("x-test-session-account", "account-b").send({});
+    expect(await read("after")).toBe("after");
+  });
   test("create/save/get/submit/replay use the authenticated actor only", async () => {
     const before = structuredClone(memory.accounts);
     const resumed = await request(app).post(base + "/draft").set("x-test-session-account", "account-a").send({});

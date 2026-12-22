@@ -1,3 +1,5 @@
+import { users } from "@shared/schema";
+import { patientAccessNeedsLicense } from "./licenseGate";
 /**
  * procareAccessService.ts
  *
@@ -43,6 +45,9 @@ export async function verifyPhysicianClientAccess(
   // 0. Org isolation — must be checked before any data access.
   //    Throws OrgIsolationError if the two users belong to different orgs.
   await assertSameOrg(physicianId, clientId);
+  const [physician] = await db.select({ professionalRole: users.professionalRole })
+    .from(users).where(eq(users.id, physicianId)).limit(1);
+  if (await patientAccessNeedsLicense(physicianId, physician?.professionalRole)) return false;
 
   // 1. Direct clientLink — the primary ProCare relationship table.
   const links = await db

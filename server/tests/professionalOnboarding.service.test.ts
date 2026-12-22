@@ -102,19 +102,6 @@ describe("Stage 1 professional request lifecycle — isolated memory only", () =
   test.each(["credentialNumber", "credentialBody"] as const)("clinical registration permits missing %s", field => {
     expect(completeProfessionalDraft.safeParse({ requestedRole: "physician", professionalCategory: "certified", [field]: null }).success).toBe(true);
   });
-  test("registration without a license does not authorize a physician identity", async () => {
-    const draft = (await service.resume("account-a")).request!;
-    const updated = (await service.update("account-a", {
-      requestedRole: "physician",
-      professionalCategory: "certified",
-      credentialNumber: null,
-      credentialBody: null,
-      revision: draft.revision,
-    })).request!;
-    const result = await service.submit("account-a", { revision: updated.revision });
-    expect(result.currentAuthorizedRole).toBeNull();
-    expect(result.request?.state).toBe("submitted");
-  });
   test("incomplete draft cannot be submitted", async () => {
     await service.resume("account-a");
     await expect(service.submit("account-a", { revision: 0 })).rejects.toMatchObject({ code: "REQUEST_INCOMPLETE" });

@@ -18,7 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
 import { readLocalProfessionalDraft, professionalRequestsEnabled } from "@/lib/professionalOnboarding";
 import { clearProCareSignupData } from "@/lib/auth";
-import { isAwaitingLicense } from "@shared/professionalOnboarding";
+import { isMissingLicense } from "@shared/professionalOnboarding";
 
 type ProfessionalRole = CanonicalPractitionerRole | null;
 type ProfessionalCategory = "certified" | "experienced" | "non_certified";
@@ -127,7 +127,7 @@ export default function ProCareIdentity() {
     if (!onboarding.data?.request) {
       void onboarding.resume().catch(cause => setSaveError(cause.message));
     } else if (onboarding.data.request.state !== "draft" &&
-        !isAwaitingLicense(onboarding.data.request, onboarding.data.currentAuthorizedRole)) {
+        !isMissingLicense(onboarding.data.currentAuthorizedRole, onboarding.data.request.credentialNumber)) {
       setLocation("/procare-attestation");
     } else {
       hydrate(onboarding.data.request);
@@ -141,6 +141,8 @@ export default function ProCareIdentity() {
   }, [user?.id]);
 
   const isLicensedRole = LICENSED_ROLES.includes(role);
+  // Signed up already: only the license details are still open.
+  const addingLicense = onboarding.data?.request?.state === "approved";
 
   // Licensed roles are always "certified" — auto-select and lock
   useEffect(() => {
@@ -167,6 +169,7 @@ export default function ProCareIdentity() {
     if (!role || !selected) return false;
     if (selected !== "certified") return true; // experience / non-cert paths: no docs needed
 
+    if (addingLicense) return licenseNumber.trim().length > 0;
     return true; // trainer certified path: all fields optional
   })();
 
@@ -186,7 +189,7 @@ export default function ProCareIdentity() {
           credentialYear: !isLicensedRole && selected === "certified" ? certYear.trim() || null : null,
         }, request.revision, request.id);
         clearProCareSignupData();
-        setLocation("/procare-attestation");
+        setLocation(addingLicense ? "/professional-onboarding-bridge" : "/procare-attestation");
       } catch (cause) { setSaveError(cause instanceof Error ? cause.message : "Unable to save your draft."); }
       finally { setSaving(false); }
       return;
@@ -245,6 +248,7 @@ export default function ProCareIdentity() {
           </div>
         </div>
 
+        {!addingLicense && <>
         {/* ── Role Selection ── */}
         <p className="text-xs text-white/50 uppercase tracking-wider mb-3 px-1">Your Professional Role</p>
         <div className="space-y-2 mb-6">
@@ -302,6 +306,8 @@ export default function ProCareIdentity() {
             </div>
           </>
         )}
+
+        </>}
 
         {/* ════════════════════════════════════════════════════════════
             CREDENTIAL ENTRY — LICENSED ROLES (Physician / Dietitian / NP-PA)

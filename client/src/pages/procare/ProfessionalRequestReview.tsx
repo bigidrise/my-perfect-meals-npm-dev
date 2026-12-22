@@ -5,7 +5,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
 import { professionalRequestsEnabled } from "@/lib/professionalOnboarding";
-import { isAwaitingLicense } from "@shared/professionalOnboarding";
 
 // Status shown only when a submitted application did not establish the role.
 // Review records and tooling stay server-side and in Admin.
@@ -17,7 +16,6 @@ export default function ProfessionalRequestReview() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = status.data?.request;
-  const awaitingLicense = isAwaitingLicense(request, status.data?.currentAuthorizedRole);
 
   async function resumeCorrection() {
     setBusy(true); setError("");
@@ -27,7 +25,6 @@ export default function ProfessionalRequestReview() {
   }
 
   const view = !professionalRequestsEnabled ? "unavailable"
-    : awaitingLicense ? "awaitingLicense"
     : request?.state === "needs_correction" ? "needsCorrection"
     : request?.state === "rejected" ? "rejected" : "received";
 
@@ -40,12 +37,8 @@ export default function ProfessionalRequestReview() {
           {request?.decisionReason && (view === "needsCorrection" || view === "rejected") &&
             <p className="text-white/80">{request.decisionReason}</p>}
           {(error || status.error) && <p role="alert" className="text-red-300">{error || t("procareOnboarding.loadError")}</p>}
-          {view === "awaitingLicense" && <>
-            <Button className="w-full bg-orange-600 text-white" onClick={() => navigate("/professional-onboarding-bridge")}>{t("procareOnboarding.continueTraining")}</Button>
-            <Button className="w-full bg-white/10 text-white" onClick={() => navigate("/procare-identity")}>{t("procareOnboarding.addLicense")}</Button>
-          </>}
           {view === "needsCorrection" && <Button className="w-full bg-orange-600 text-white" disabled={busy} onClick={resumeCorrection}>{t("procareOnboarding.editDetails")}</Button>}
-          {view !== "awaitingLicense" && <Button className="w-full bg-white/10 text-white" onClick={() => navigate("/more")}>{t("procareOnboarding.returnToAccount")}</Button>}
+          <Button className="w-full bg-white/10 text-white" onClick={() => navigate("/more")}>{t("procareOnboarding.returnToAccount")}</Button>
         </>}
       </div>
     </div>

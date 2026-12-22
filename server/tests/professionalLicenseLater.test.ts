@@ -2,31 +2,18 @@
 import { createProfessionalOnboardingService } from "../services/professionalOnboardingService";
 import { professionalRequestMemory } from "./helpers/professionalRequestMemory";
 
-test("license added later establishes the role only once both details exist", async () => {
+test("a physician gets the role at sign-up without a license and records it later", async () => {
   const memory = professionalRequestMemory();
-  const service = createProfessionalOnboardingService(memory.repository);
-  const draft = (await service.resume("account-a")).request!;
-  const first = (await service.update("account-a", { revision: draft.revision, requestedRole: "physician", professionalCategory: "certified" })).request!;
-  const waiting = await service.submit("account-a", { revision: first.revision });
-  expect(waiting.currentAuthorizedRole).toBeNull();
-
-  const added = await service.update("account-a", { revision: waiting.request!.revision, credentialNumber: "TEST-0000", credentialBody: "IL" });
-  expect(added.request!.state).toBe("draft");
-  expect(memory.accounts.get("account-a")!.professionalRole).toBeNull();
-
-  const done = await service.submit("account-a", { revision: added.request!.revision });
-  expect(done.currentAuthorizedRole).toBe("physician");
-  expect(memory.accounts.get("account-a")).toMatchObject({ isProCare: false, trained: false, legal: [] });
-});
-
-test("a submitted request with complete details stays read-only", async () => {
-  const memory = professionalRequestMemory();
-  memory.accounts.get("account-a")!.professionalRole = "business";
   const service = createProfessionalOnboardingService(memory.repository);
   const draft = (await service.resume("account-a")).request!;
   const saved = (await service.update("account-a", { revision: draft.revision, requestedRole: "physician", professionalCategory: "certified" })).request!;
-  const sent = (await service.submit("account-a", { revision: saved.revision })).request!;
-  await expect(service.update("account-a", { revision: sent.revision, credentialNumber: "TEST-0000" }))
+  const signedUp = await service.submit("account-a", { revision: saved.revision });
+  expect(signedUp.currentAuthorizedRole).toBe("physician");
+
+  const added = await service.update("account-a", { revision: signedUp.request!.revision, requestedRole: "trainer", credentialNumber: "TEST-0000", credentialBody: "IL" });
+  expect(added.request).toMatchObject({ state: "approved", requestedRole: "physician", credentialNumber: "TEST-0000" });
+  expect(memory.accounts.get("account-a")).toMatchObject({ professionalRole: "physician", credentialNumber: "TEST-0000", isProCare: false, trained: false });
+  await expect(service.update("account-a", { revision: added.request!.revision, credentialNumber: "OTHER" }))
     .rejects.toMatchObject({ code: "REQUEST_ALREADY_SUBMITTED" });
 });
 

@@ -1,3 +1,4 @@
+import { LICENSE_REQUIRED_MESSAGE, patientAccessNeedsLicense } from "../services/licenseGate";
 import { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "./requireAuth";
 import { canAccessProCareStudio, isProCarePlanKey } from "@shared/planFeatures";
@@ -35,6 +36,10 @@ export function requireProCareAccess(
   }
 
   return Promise.resolve().then(async () => {
+    if (await patientAccessNeedsLicense(authReq.authUser.id, authReq.authUser.professionalRole)) {
+      res.status(403).json({ code: "LICENSE_REQUIRED", error: LICENSE_REQUIRED_MESSAGE });
+      return null;
+    }
     return readIndependentStudioAccess(authReq.authUser.id);
   }).then((independent) => {
     if (!independent) return;

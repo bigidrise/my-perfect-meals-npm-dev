@@ -6,7 +6,7 @@ import { ArrowRight, CheckCircle2, User, GraduationCap, Loader2 } from "lucide-r
 import { useTranslation } from "react-i18next";
 import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
 import { professionalRequestsEnabled } from "@/lib/professionalOnboarding";
-import { isAwaitingLicense } from "@shared/professionalOnboarding";
+import { isMissingLicense } from "@shared/professionalOnboarding";
 
 interface CertStatus {
   phase1Complete: boolean;
@@ -17,6 +17,7 @@ interface CertStatus {
 export default function ProfessionalOnboardingBridge() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [certStatus, setCertStatus] = useState<CertStatus>({
     phase1Complete: false,
     phase2Complete: false,
@@ -24,14 +25,14 @@ export default function ProfessionalOnboardingBridge() {
   });
 
   const status = useProfessionalOnboarding(user?.id);
-  const awaitingLicense = !!user && !user.professionalRole &&
-    isAwaitingLicense(status.data?.request, status.data?.currentAuthorizedRole);
-  const checkingRequest = !!user && !user.professionalRole && professionalRequestsEnabled && status.isLoading;
+  const request = status.data?.request;
+  const missingLicense = request?.state === "approved" &&
+    isMissingLicense(user?.professionalRole, request.credentialNumber);
 
   useEffect(() => {
-    if (!user || checkingRequest) return;
+    if (!user) return;
 
-    if (!user.professionalRole && !awaitingLicense) {
+    if (!user.professionalRole) {
       setLocation("/dashboard");
       return;
     }
@@ -58,7 +59,7 @@ export default function ProfessionalOnboardingBridge() {
           (p2Res.value as any)?.certification?.status === "completed" &&
           !!(p2Res.value as any)?.certification?.completedAt;
 
-        if (phase1Complete && phase2Complete && user.professionalRole) {
+        if (phase1Complete && phase2Complete) {
           const route =
             user.professionalRole === "physician"
               ? "/pro/physician-clients"
@@ -72,7 +73,7 @@ export default function ProfessionalOnboardingBridge() {
         setCertStatus({ phase1Complete: false, phase2Complete: false, loading: false });
       }
     })();
-  }, [user, awaitingLicense, checkingRequest]);
+  }, [user]);
 
   if (certStatus.loading) {
     return (
@@ -85,32 +86,19 @@ export default function ProfessionalOnboardingBridge() {
   const personalDone = !!user?.onboardingCompletedAt;
   const phase1Done = certStatus.phase1Complete;
 
-  if (!personalDone) {
-    return <PersonalOnboardingStep onStart={() => setLocation("/onboarding")} />;
-  }
+  const step = !personalDone
+    ? <PersonalOnboardingStep onStart={() => setLocation("/onboarding")} />
+    : !phase1Done
+      ? <CertPhase1Step onStart={() => setLocation("/academy/platform-mastery")} />
+      : <CertPhase2Step onStart={() => setLocation("/certifications/procare_certification")} />;
 
-  if (!phase1Done) {
-    return <CertPhase1Step onStart={() => setLocation("/academy/platform-mastery")} />;
-  }
-
-  // No role until the license is supplied, so no professional workspace yet.
-  if (awaitingLicense) return <AddLicenseStep onStart={() => setLocation("/procare-identity")} onAcademy={() => setLocation("/academy")} />;
-
-  return <CertPhase2Step onStart={() => setLocation("/certifications/procare_certification")} />;
-}
-
-function AddLicenseStep({ onStart, onAcademy }: { onStart: () => void; onAcademy: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <div className="min-h-screen bg-black text-white px-4 pt-16 pb-24">
-      <div className="max-w-lg mx-auto space-y-4">
-        <h1 className="text-2xl font-black">{t("procareOnboarding.status.awaitingLicense.title")}</h1>
-        <p className="text-white/80">{t("procareOnboarding.status.awaitingLicense.body")}</p>
-        <button onClick={onStart} className="w-full h-14 font-bold rounded-2xl bg-orange-600 text-white active:scale-[0.98]">{t("procareOnboarding.addLicense")}</button>
-        <button onClick={onAcademy} className="w-full h-14 font-bold rounded-2xl bg-white/10 text-white active:scale-[0.98]">{t("procareOnboarding.openAcademy")}</button>
-      </div>
-    </div>
-  );
+  return <>
+    {missingLicense && <button type="button" onClick={() => setLocation("/procare-identity")}
+      className="fixed right-3 top-3 z-20 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white">
+      {t("procareOnboarding.addLicense")}
+    </button>}
+    {step}
+  </>;
 }
 
 function PersonalOnboardingStep({ onStart }: { onStart: () => void }) {

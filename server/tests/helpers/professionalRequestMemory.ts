@@ -44,6 +44,11 @@ export function professionalRequestMemory() {
             requests.set(row.ownerUserId, structuredClone(approved));
             return approved;
           },
+          async recordLicense(row) {
+            accounts.set(row.ownerUserId, { ...accounts.get(row.ownerUserId), credentialNumber: row.credentialNumber });
+            requests.set(row.ownerUserId, structuredClone(row));
+            return structuredClone(row);
+          },
           async event(row, kind, changedFields) {
             if (failEvent) { failEvent = false; throw new Error("Synthetic ledger failure"); }
             events.push({ requestId: row.id, revision: row.revision, kind, changedFields });

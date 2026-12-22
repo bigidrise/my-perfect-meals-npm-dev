@@ -1,5 +1,5 @@
 import type { ProfessionalDraftFields, ProfessionalIdentityRequest, ProfessionalOnboardingStatus, ProfessionalLifecycleEvent } from "@shared/professionalOnboarding";
-import { completeProfessionalDraft, hasIncompleteClinicalCredentials, isAwaitingLicense } from "@shared/professionalOnboarding";
+import { completeProfessionalDraft, isMissingLicense } from "@shared/professionalOnboarding";
 
 export class ProfessionalRequestError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -13,6 +13,8 @@ export interface ProfessionalRequestTransaction {
   event(row: ProfessionalIdentityRequest, kind: ProfessionalLifecycleEvent, changedFields: string[]): Promise<void>;
   /** Gives an account with no professional role the role it declared. */
   declare(row: ProfessionalIdentityRequest): Promise<ProfessionalIdentityRequest>;
+  /** Stores license details supplied after sign-up. */
+  recordLicense(row: ProfessionalIdentityRequest): Promise<ProfessionalIdentityRequest>;
 }
 export interface ProfessionalRequestRepository {
   transaction<T>(work: (tx: ProfessionalRequestTransaction) => Promise<T>): Promise<T>;
@@ -47,25 +49,30 @@ export function createProfessionalOnboardingService(repository: ProfessionalRequ
         if (!row || (input?.requestId && row.id !== input.requestId)) {
           throw new ProfessionalRequestError(404, "REQUEST_NOT_FOUND", "Your onboarding request was not found.");
         }
-        // An applicant who registered without a license can supply it later.
-        const addingLicense = action === "update" && isAwaitingLicense(row, account.professionalRole);
-        if (row.state !== "draft" && !addingLicense) {
+        // A clinician who signed up without a license records it here later.
+        if (action === "update" && row.state === "approved" &&
+            isMissingLicense(account.professionalRole, row.credentialNumber) && input?.credentialNumber?.trim()) {
+          if (input.revision !== row.revision) {
+            throw new ProfessionalRequestError(409, "DRAFT_VERSION_CONFLICT", "This changed on another page or device. Reload and try again.");
+          }
+          row = await tx.recordLicense({ ...row, credentialNumber: input.credentialNumber.trim(),
+            credentialBody: input.credentialBody?.trim() || row.credentialBody, revision: row.revision + 1 });
+          await tx.event(row, "draft_updated", ["credentialNumber", "credentialBody"]);
+          return { accountId: userId, currentAuthorizedRole: account.professionalRole, request: row, decisionAvailable: false };
+        }
+        if (row.state !== "draft") {
           if (action === "update") throw new ProfessionalRequestError(409, "REQUEST_ALREADY_SUBMITTED", "This request is read-only. Resume a request needing correction before editing.");
           return { accountId: userId, currentAuthorizedRole: account.professionalRole, request: row, decisionAvailable: false };
         }
         if (input?.revision !== row.revision) {
           throw new ProfessionalRequestError(409, "DRAFT_VERSION_CONFLICT", "This draft changed on another page or device. Reload to resume its current version.");
         }
-        if (addingLicense) {
-          row = await tx.save({ ...row, state: "draft", submittedAt: null, revision: row.revision + 1 });
-          await tx.event(row, "correction_resumed", ["state"]);
-        }
         if (action === "submit") {
           const validation = completeProfessionalDraft.safeParse(row);
           if (!validation.success) throw new ProfessionalRequestError(400, "REQUEST_INCOMPLETE", validation.error.issues.map(issue => issue.message).join(" "));
           row = await tx.save({ ...row, state: "submitted", revision: row.revision + 1, submittedAt: new Date().toISOString() });
           await tx.event(row, "request_submitted", []);
-          if (!account.professionalRole && !hasIncompleteClinicalCredentials(row)) {
+          if (!account.professionalRole) {
             row = await tx.declare(row);
             return { accountId: userId, currentAuthorizedRole: row.requestedRole, request: row, decisionAvailable: false };
           }

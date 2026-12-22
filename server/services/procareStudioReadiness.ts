@@ -9,6 +9,7 @@ import { providerHasProCareStudioAccess } from "./procareProviderAccess";
 import { ensureStudioForTrainer, type EnsuredStudio } from "./studioBridge";
 import { provisionProfessionalAccess } from "./professionalAccessProvisioning";
 import { getAcademyProgression } from "./academyProgression";
+import { LICENSE_REQUIRED_MESSAGE, patientAccessNeedsLicense } from "./licenseGate";
 
 export const STUDIO_PROVIDER_ROLES = CANONICAL_PRACTITIONER_ROLES;
 
@@ -24,7 +25,8 @@ export type ProviderStudioReadinessCode =
   | "PROCARE_ACCESS_REQUIRED"
   | "PHASE1_CERT_REQUIRED"
   | "PHASE2_TRAINING_REQUIRED"
-  | "LEGAL_REACCEPT_REQUIRED";
+  | "LEGAL_REACCEPT_REQUIRED"
+  | "LICENSE_REQUIRED";
 
 export interface ProviderStudioReadiness {
   ok: boolean;
@@ -130,6 +132,10 @@ export async function getProviderStudioReadiness(
       flow: legalFlow,
       missing,
     };
+  }
+
+  if (await patientAccessNeedsLicense(providerUserId, provider.professionalRole)) {
+    return { ok: false, code: "LICENSE_REQUIRED", message: LICENSE_REQUIRED_MESSAGE };
   }
 
   return { ok: true };
