@@ -54,6 +54,7 @@ import {
   type UserExtrasForSummary,
 } from "../services/nutritionSummary/buildNutritionSummary";
 import { filterNutritionSummaryForProvider } from "../services/procareClientDataPolicy";
+import { clinicalFunctionNeedsLicense } from "../services/licenseGate";
 import {
   professionalGlucosePeriodSchema,
   type ProfessionalGlucoseContext,
@@ -1688,14 +1689,17 @@ router.get("/clients/:clientId/nutrition-summary", requireAuth, requireProAccess
       foodInclusionPriorities:  userRow?.foodInclusionPriorities  ?? null,
     };
 
+    // Without a license a physician sees the same coaching view as a Trainer.
+    const clinicalRole = await clinicalFunctionNeedsLicense(callerId, callerUser.professionalRole)
+      ? null : callerUser.professionalRole;
     const summary = filterNutritionSummaryForProvider(
       buildNutritionSummary(envelope, {
         ...extras,
-        latestGlucose: callerUser.professionalRole === "physician"
+        latestGlucose: clinicalRole === "physician"
           ? extras.latestGlucose
           : null,
       }),
-      callerUser.professionalRole,
+      clinicalRole,
     );
 
     logAudit({

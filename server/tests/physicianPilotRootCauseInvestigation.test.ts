@@ -36,7 +36,6 @@ const mockDatabase: any = {
     },
   }),
 };
-jest.mock("../services/licenseGate", () => ({ patientAccessNeedsLicense: async () => false }));
 jest.mock("../db", () => ({ db: mockDatabase }));
 jest.mock("../services/procareProviderAccess", () => ({ providerHasProCareStudioAccess: async () => mockAccess }));
 jest.mock("../services/legalCheck", () => ({ checkLegalAcceptance: async () => ({ allAccepted: mockLegal, missing: mockLegal ? [] : ["fixture-current-agreement"] }) }));

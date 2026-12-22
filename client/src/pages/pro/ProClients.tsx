@@ -90,8 +90,6 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
   const [toast, setToast] = useState<string | null>(null);
   const prevTotalUnread = useRef(0);
   const [loadError, setLoadError] = useState("");
-  // Set only by the server's own answer, so it clears once a license is on file.
-  const [needsLicense, setNeedsLicense] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isMobile = useIsMobile();
@@ -209,11 +207,8 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
       );
       if (!clientsRes.ok) {
         console.warn(`[ProClients] clients fetch failed: ${clientsRes.status}`);
-        const failure = clientsRes.status === 403 ? await clientsRes.json().catch(() => null) : null;
-        setNeedsLicense(failure?.code === "LICENSE_REQUIRED");
         return;
       }
-      setNeedsLicense(false);
       const { clients: dbClients } = await clientsRes.json();
       if (!dbClients) {
         console.warn("[ProClients] DB returned invalid response for workspace:", resolvedWorkspace);
@@ -561,21 +556,6 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
           <WalkthroughPageButton />
         </div>
         {notice}
-        {needsLicense && (
-          <div className="rounded-xl border border-white/15 bg-black/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-white">{t("clients.licenseTitle")}</p>
-              <p className="text-sm text-white/80">{t("clients.licenseBody")}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setLocation("/procare-identity")}
-              className="shrink-0 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white active:scale-[0.98]"
-            >
-              {t("clients.licenseAction")}
-            </button>
-          </div>
-        )}
         {loadError && <p role="alert" className="text-sm text-orange-100">{loadError}</p>}
         <Suspense fallback={null}><PendingActivationQueue source={adapter?.activation} onActivated={() => { if (!adapter) syncDbClients(); }} /></Suspense>
 

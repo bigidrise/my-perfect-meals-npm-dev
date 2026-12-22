@@ -34,10 +34,10 @@ test("submitting a license number makes the account a physician and satisfies th
   await pg.client.query("CREATE TABLE studios (owner_user_id varchar, verification_status text)");
   await pg.client.query("INSERT INTO studios VALUES ('doc','pending')");
   const gate = await import("../services/licenseGate");
-  expect(await gate.patientAccessNeedsLicense("doc", "physician")).toBe(false);
+  expect(await gate.clinicalFunctionNeedsLicense("doc", "physician")).toBe(false);
   await pg.client.query("UPDATE users SET credential_number=NULL");
-  expect(await gate.patientAccessNeedsLicense("doc", "physician")).toBe(true);
-  expect(await gate.patientAccessNeedsLicense("doc", "trainer")).toBe(false);
+  expect(await gate.clinicalFunctionNeedsLicense("doc", "physician")).toBe(true);
+  expect(await gate.clinicalFunctionNeedsLicense("doc", "trainer")).toBe(false);
   await pg.client.query("UPDATE users SET credential_number='TEST-0000'");
   const licensed = () => pg.client.query(`SELECT 1 FROM studios s WHERE ${providerLicenseSql("s")}`);
   expect((await licensed()).rowCount).toBe(1);

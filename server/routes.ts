@@ -4894,6 +4894,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!(await verifyPhysicianClientAccess(physicianId, clientUserId))) {
           return res.status(403).json({ error: "No active physician relationship for this client" });
         }
+        const { clinicalFunctionNeedsLicense, LICENSE_REQUIRED_MESSAGE } = await import("./services/licenseGate");
+        if (await clinicalFunctionNeedsLicense(physicianId, authReq.authUser.professionalRole)) {
+          return res.status(403).json({ code: "LICENSE_REQUIRED", error: LICENSE_REQUIRED_MESSAGE });
+        }
       } catch (error) {
         const { handleOrgIsolationError } = await import("./lib/orgIsolation");
         if (handleOrgIsolationError(error, res)) return;
@@ -4939,6 +4943,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const { verifyPhysicianClientAccess } = await import("./services/procareAccessService");
         if (!(await verifyPhysicianClientAccess(physicianId, clientUserId))) {
           return res.status(403).json({ error: "No active physician relationship for this client" });
+        }
+        const { clinicalFunctionNeedsLicense, LICENSE_REQUIRED_MESSAGE } = await import("./services/licenseGate");
+        if (await clinicalFunctionNeedsLicense(physicianId, authReq.authUser.professionalRole)) {
+          return res.status(403).json({ code: "LICENSE_REQUIRED", error: LICENSE_REQUIRED_MESSAGE });
         }
       } catch (error) {
         const { handleOrgIsolationError } = await import("./lib/orgIsolation");

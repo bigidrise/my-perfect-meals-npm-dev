@@ -9,7 +9,6 @@ import { providerHasProCareStudioAccess } from "./procareProviderAccess";
 import { ensureStudioForTrainer, type EnsuredStudio } from "./studioBridge";
 import { provisionProfessionalAccess } from "./professionalAccessProvisioning";
 import { getAcademyProgression } from "./academyProgression";
-import { LICENSE_REQUIRED_MESSAGE, patientAccessNeedsLicense } from "./licenseGate";
 
 export const STUDIO_PROVIDER_ROLES = CANONICAL_PRACTITIONER_ROLES;
 
@@ -25,8 +24,7 @@ export type ProviderStudioReadinessCode =
   | "PROCARE_ACCESS_REQUIRED"
   | "PHASE1_CERT_REQUIRED"
   | "PHASE2_TRAINING_REQUIRED"
-  | "LEGAL_REACCEPT_REQUIRED"
-  | "LICENSE_REQUIRED";
+  | "LEGAL_REACCEPT_REQUIRED";
 
 export interface ProviderStudioReadiness {
   ok: boolean;
@@ -54,7 +52,7 @@ export async function readOwnedBusinessStudio(providerUserId: string) {
  */
 export async function getProviderStudioReadiness(
   providerUserId: string,
-  options: { requireTraining?: boolean; requireSubscription?: boolean; workspaceSetupOnly?: boolean } = {},
+  options: { requireTraining?: boolean; requireSubscription?: boolean } = {},
 ): Promise<ProviderStudioReadiness> {
   const [provider] = await db
     .select({
@@ -134,16 +132,12 @@ export async function getProviderStudioReadiness(
     };
   }
 
-  if (!options.workspaceSetupOnly && await patientAccessNeedsLicense(providerUserId, provider.professionalRole)) {
-    return { ok: false, code: "LICENSE_REQUIRED", message: LICENSE_REQUIRED_MESSAGE };
-  }
-
   return { ok: true };
 }
 
 export async function ensureProviderStudioReady(
   providerUserId: string,
-  options: { requireTraining?: boolean; workspaceSetupOnly?: boolean } = {},
+  options: { requireTraining?: boolean } = {},
 ): Promise<ProviderStudioProvisionResult> {
   await provisionProfessionalAccess(providerUserId);
   const readiness = await getProviderStudioReadiness(providerUserId, options);
@@ -205,7 +199,7 @@ export async function backfillEligibleProviderStudios(
 
   for (const provider of eligibleCandidates) {
     try {
-      const result = await ensureProviderStudioReady(provider.id, { workspaceSetupOnly: true });
+      const result = await ensureProviderStudioReady(provider.id);
       if (!result.ok || !result.studio) {
         summary.skipped += 1;
         console.warn(`[ProCareStudioBackfill] Skipped provider ${provider.id}: ${result.code ?? "NOT_READY"}`);

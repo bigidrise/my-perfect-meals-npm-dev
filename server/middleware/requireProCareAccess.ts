@@ -1,4 +1,3 @@
-import { LICENSE_REQUIRED_MESSAGE, patientAccessNeedsLicense } from "../services/licenseGate";
 import { Request, Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "./requireAuth";
 import { canAccessProCareStudio, isProCarePlanKey } from "@shared/planFeatures";
@@ -23,19 +22,6 @@ import { isClinicalPractitionerRole } from "@shared/professionalRoles";
 
 const BILLING_ENFORCED = process.env.BILLING_ENFORCED === "true";
 
-// Workspace setup is not patient management. Only these exact owner-scoped
-// Studio metadata operations may proceed without license details.
-export function isStudioSetupRequest(req: Request): boolean {
-  if (req.baseUrl !== "/api/studios") return false;
-  return (
-    (req.method === "GET" && req.path === "/my-studio") ||
-    (req.method === "POST" && req.path === "/") ||
-    (req.method === "PATCH" &&
-      /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.path))
-  );
-}
-
-
 export function requireProCareAccess(
   req: Request,
   res: Response,
@@ -48,13 +34,7 @@ export function requireProCareAccess(
     return;
   }
 
-  return Promise.resolve().then(async () => {
-    if (!isStudioSetupRequest(req) && await patientAccessNeedsLicense(authReq.authUser.id, authReq.authUser.professionalRole)) {
-      res.status(403).json({ code: "LICENSE_REQUIRED", error: LICENSE_REQUIRED_MESSAGE });
-      return null;
-    }
-    return readIndependentStudioAccess(authReq.authUser.id);
-  }).then((independent) => {
+  return readIndependentStudioAccess(authReq.authUser.id).then((independent) => {
     if (!independent) return;
     // Disconnecting an owned legacy Studio closes its workspace even when the
     // owner also holds Personal, pilot, or internal professional authority.
