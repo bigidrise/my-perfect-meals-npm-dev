@@ -139,3 +139,22 @@ reviewed by the founder on December 17, 2026:
 - Existing bound `t()` call and protected EN/ES resource fingerprints independently verified unchanged.
 - No change to protected wording, client ownership policy, clinical authority, or commercial entitlements.
 - Existing localized-display-owner disposition retained; no new wording approval claimed.
+
+## December 22, 2026 — Partner Programs layout source renewal
+
+- Source: `client/src/pages/PartnerProgramsHub.tsx`
+- Previously reviewed source: `a6c2349fe`
+- Change: header positioning and walkthrough control layout only.
+- Existing delegated PartnershipsLandingView fingerprint unchanged.
+- Existing exact EN/ES heading resource values unchanged.
+- Current source matches GitHub Production.
+- No new clinical wording approval or clinical certification is claimed.
+
+
+## December 22, 2026 — Studio source review
+
+- Redundant physician-managed tooltip removed.
+- Existing visible medical authorization warning preserved.
+- Development isolation notice localized in English and Spanish.
+- Explicit exclusion of live patient data, credentials and billing preserved.
+- These are source and presentation reviews, not independent clinical certification.

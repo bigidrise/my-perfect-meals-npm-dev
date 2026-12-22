@@ -108,7 +108,7 @@ export default function ProClientComplianceSnapshot({ clientId }: ProClientCompl
       <div className="bg-white/5 rounded-lg p-3 border border-white/10">
         <h4 className="text-xs font-medium text-white/60 mb-1">{t("Nutrition Activity")}</h4>
         <p className="text-[10px] text-white/30 italic">
-          {isolatedRead ? "Not available in the Development test workspace" : "Not available — client account not linked"}
+          {isolatedRead ? t("studioConnectionCopy.testUnavailable") : t("studioConnectionCopy.notLinked")}
         </p>
       </div>
     );

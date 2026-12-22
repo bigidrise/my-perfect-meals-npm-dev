@@ -215,7 +215,7 @@
       "proposedKey": "partnerprogramshub.healthcare_clinical_partnerships",
       "text": "Healthcare & Clinical Partnerships",
       "disposition": "localized-display-owner",
-      "sourceSha256": "8a9bb75b8d8df286d1edc53db403c982a2a5426c8ae7a11bd65cb022886a3013",
+      "sourceSha256": "de71bf5413e65c7b037ab276098fd5395caac6e3bb629a000725a511190e547a",
       "reason": "Founder-authorized delegated localization ownership transfer: PartnerProgramsHub imports and renders PartnershipsLandingView, which owns the exact English/Spanish heading via translation:partnershipsLanding.additional.healthcare. Not new clinical wording approval.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "delegatedOwner": {
@@ -594,6 +594,24 @@
         "key": "glp1Hub.saveErrorTitle"
       },
       "reason": "Founder-approved relocation to bilingual translation key glp1Hub.saveErrorTitle (EN exact match, ES verified).",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/pages/pro/TrainerClientDashboard.tsx",
+      "proposedKey": "trainerclientdashboard.physicianmanaged_see_advisory_above",
+      "text": "Physician-managed — see advisory above",
+      "disposition": "retired",
+      "sourceSha256": "44cee241266bda0ac65afbc5e550d1ce85542039c22e0ba5e57cb56c1ad1fdc9",
+      "reason": "Redundant tooltip retired during the assigned-builder layout change. The visible Physician-Managed Meal Mode advisory and medical authorization warning remain present.",
+      "evidence": "docs/localization/release-recovery-clinical-source-review.md"
+    },
+    {
+      "file": "client/src/components/pro/DevelopmentPhysicianStudio.tsx",
+      "proposedKey": "developmentphysicianstudio.original_physician_studio_live",
+      "text": "Original Physician Studio. Live patients, shared records, credentials, and billing remain inaccessible. Test changes are saved only in this Development workspace.",
+      "disposition": "retired",
+      "sourceSha256": "50ec904e462305a68e008d39d474901978941b6eb280cc9066c63e451ad121c8",
+      "reason": "Legacy Development Studio notice superseded by a bilingual isolation notice. The prohibition on access to live patients, shared records, credentials and billing remains explicit.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     }
   ]

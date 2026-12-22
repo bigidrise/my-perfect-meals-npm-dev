@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { resolveLanguagePreference } from "@/i18n/languagePreference";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -71,6 +72,7 @@ function isUsableContext(context: DemoContext | null, accountId: string): contex
 }
 
 export default function DemoPhysicianWorkspace({ fallback }: { fallback?: ReactNode }) {
+  const { t } = useTranslation();
   const { user, loading: authLoading, refreshUser, setUser } = useAuth();
   const [location, setLocation] = useLocation();
   const page = useMemo(() => demoPhysicianPage(location), [location]);
@@ -740,7 +742,7 @@ export default function DemoPhysicianWorkspace({ fallback }: { fallback?: ReactN
     {boundaryNotice}
     {patientsLoading && <p role="status" className="text-white">Loading test patients…</p>}
     {patientsError && <p role="alert" className="text-red-200">{patientsError}{" "}
-      <button type="button" className="underline" onClick={() => void refreshPatients()}>Retry</button></p>}
+      <button type="button" className="underline" onClick={() => void refreshPatients()}>{t("studioConnectionCopy.retry")}</button></p>}
   </>;
   if (page.kind === "home" || page.kind === "portal" || page.kind === "unavailable") {
     return <PhysicianPortal studioHome={page.kind !== "portal"} notice={<>

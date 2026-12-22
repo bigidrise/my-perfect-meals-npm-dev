@@ -1176,8 +1176,7 @@ export default function ProClientFolderModal({
 
         <div className="space-y-3 overflow-y-auto flex-1 pt-2 px-4 pb-4">
           {syntheticSource && <p role="status" className="rounded-lg border border-orange-300/30 p-3 text-xs">
-            Development test folder. Provider notes save to this test workspace. Sending or deleting messages,
-            translation, voice and video are not available here.
+            {t("studioConnectionCopy.testFolderNotice")}
             {testLimitation && <span role="alert" className="mt-1 block font-semibold text-orange-200">{testLimitation}</span>}
           </p>}
           <div className="flex flex-wrap gap-2">

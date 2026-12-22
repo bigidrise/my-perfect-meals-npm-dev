@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,6 +16,7 @@ import type { DevelopmentDashboard } from "@shared/developmentStudio";
 
 /** Data adapter only: renders the unified Studio components, never a replacement Studio. */
 export default function DevelopmentPhysicianStudio() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [location, navigate] = useLocation();
   const [context, setContext] = useState<DemoContext | null>(null);
@@ -138,10 +140,10 @@ export default function DevelopmentPhysicianStudio() {
     >
       <div className="min-w-0">
         <p className="text-sm font-semibold">
-          {context.clinic?.name} · Development · Synthetic patients only
+          {context.clinic?.name} · {t("studioConnectionCopy.syntheticOnly")}
         </p>
         <p className="text-xs text-white/75">
-          Live patients, shared records, credentials, and billing remain isolated. Test changes save only in this Development workspace.
+          {t("studioConnectionCopy.isolationNotice")}
         </p>
       </div>
       {context.acknowledgmentRequired && (

@@ -3,7 +3,7 @@ import { isClinicalPractitionerRole } from "@shared/professionalRoles";
 import { db } from "../db";
 
 export const SELF_DECLARED_DECISION = "Self-declared. License details recorded, not verified.";
-export const LICENSE_REQUIRED_MESSAGE = "Add your license number to use clinical functions.";
+export const LICENSE_REQUIRED_MESSAGE = "This function is not available with your current professional access.";
 
 /**
  * Restricted clinical functions only. A self-declared clinician without a

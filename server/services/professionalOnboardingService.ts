@@ -1,5 +1,6 @@
 import type { ProfessionalDraftFields, ProfessionalIdentityRequest, ProfessionalOnboardingStatus, ProfessionalLifecycleEvent } from "@shared/professionalOnboarding";
-import { completeProfessionalDraft, isMissingLicense } from "@shared/professionalOnboarding";
+import { completeProfessionalDraft } from "@shared/professionalOnboarding";
+import { isClinicalPractitionerRole } from "@shared/professionalRoles";
 
 export class ProfessionalRequestError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -49,17 +50,6 @@ export function createProfessionalOnboardingService(repository: ProfessionalRequ
         if (!row || (input?.requestId && row.id !== input.requestId)) {
           throw new ProfessionalRequestError(404, "REQUEST_NOT_FOUND", "Your onboarding request was not found.");
         }
-        // A clinician who signed up without a license records it here later.
-        if (action === "update" && row.state === "approved" &&
-            isMissingLicense(account.professionalRole, row.credentialNumber) && input?.credentialNumber?.trim()) {
-          if (input.revision !== row.revision) {
-            throw new ProfessionalRequestError(409, "DRAFT_VERSION_CONFLICT", "This changed on another page or device. Reload and try again.");
-          }
-          row = await tx.recordLicense({ ...row, credentialNumber: input.credentialNumber.trim(),
-            credentialBody: input.credentialBody?.trim() || row.credentialBody, revision: row.revision + 1 });
-          await tx.event(row, "draft_updated", ["credentialNumber", "credentialBody"]);
-          return { accountId: userId, currentAuthorizedRole: account.professionalRole, request: row, decisionAvailable: false };
-        }
         if (row.state !== "draft") {
           if (action === "update") throw new ProfessionalRequestError(409, "REQUEST_ALREADY_SUBMITTED", "This request is read-only. Resume a request needing correction before editing.");
           return { accountId: userId, currentAuthorizedRole: account.professionalRole, request: row, decisionAvailable: false };
@@ -68,6 +58,10 @@ export function createProfessionalOnboardingService(repository: ProfessionalRequ
           throw new ProfessionalRequestError(409, "DRAFT_VERSION_CONFLICT", "This draft changed on another page or device. Reload to resume its current version.");
         }
         if (action === "submit") {
+          if (isClinicalPractitionerRole(row.requestedRole)) {
+            row = { ...row, credentialType: null, credentialBody: null,
+              credentialNumber: null, credentialYear: null };
+          }
           const validation = completeProfessionalDraft.safeParse(row);
           if (!validation.success) throw new ProfessionalRequestError(400, "REQUEST_INCOMPLETE", validation.error.issues.map(issue => issue.message).join(" "));
           row = await tx.save({ ...row, state: "submitted", revision: row.revision + 1, submittedAt: new Date().toISOString() });
@@ -83,6 +77,16 @@ export function createProfessionalOnboardingService(repository: ProfessionalRequ
             if (input && Object.prototype.hasOwnProperty.call(input, key)) {
               const value = input[key] === "" ? null : input[key]!;
               if (row[key] !== value) { patch[key] = value as never; changed.push(key); }
+            }
+          }
+          const requestedRole = patch.requestedRole === undefined
+            ? row.requestedRole : patch.requestedRole;
+          if (isClinicalPractitionerRole(requestedRole)) {
+            for (const key of ["credentialType", "credentialBody", "credentialNumber", "credentialYear"] as const) {
+              if (row[key] !== null || patch[key] != null) {
+                patch[key] = null;
+                if (!changed.includes(key)) changed.push(key);
+              }
             }
           }
           if (changed.length) {

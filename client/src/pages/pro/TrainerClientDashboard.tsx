@@ -985,9 +985,9 @@ export default function TrainerClientDashboard() {
 
             {!canOpenBuilder && (
               <p className="text-sm text-white/80">
-                {t(activeBuilder
-                  ? "pro.studioAssignedBuilder.notConnected"
-                  : "pro.studioAssignedBuilder.noBuilder")}
+                {activeBuilder
+                  ? t("pro.studioAssignedBuilder.notConnected")
+                  : t("pro.studioAssignedBuilder.noBuilder")}
               </p>
             )}
 

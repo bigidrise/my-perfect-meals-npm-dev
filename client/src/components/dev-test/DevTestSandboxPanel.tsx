@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useEffect, useCallback } from "react";
 import {
   Mail,
@@ -90,6 +91,7 @@ export default function DevTestSandboxPanel({
   initialTab = "runner",
   onStatusChange,
 }: DevTestSandboxPanelProps) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<"runner" | "controls" | "inbox">(initialTab);
   const [status, setStatus] = useState<DevTestStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -675,7 +677,7 @@ export default function DevTestSandboxPanel({
                 </p>
 
                 <label className="block space-y-1 text-sm text-white">
-                  <span>Country / Market</span>
+                  <span>{t("devToolsCopy.countryMarket")}</span>
                   <select
                     value={regionalCountry}
                     disabled={Boolean(busy)}
@@ -691,21 +693,21 @@ export default function DevTestSandboxPanel({
                 </label>
 
                 <label className="block space-y-1 text-sm text-white">
-                  <span>Measurement System</span>
+                  <span>{t("devToolsCopy.measurementSystem")}</span>
                   <select
                     value={regionalMeasurement}
                     disabled={Boolean(busy)}
                     onChange={(e) => setRegionalMeasurement(e.target.value as "auto" | "imperial" | "metric")}
                     className="w-full rounded-lg bg-black border border-white/20 px-3 py-2 text-sm text-white"
                   >
-                    <option value="auto">Automatic — Country Default</option>
-                    <option value="imperial">US Customary</option>
-                    <option value="metric">Metric</option>
+                    <option value="auto">{t("devToolsCopy.automatic")}</option>
+                    <option value="imperial">{t("devToolsCopy.usCustomary")}</option>
+                    <option value="metric">{t("devToolsCopy.metric")}</option>
                   </select>
                 </label>
 
                 <label className="block space-y-1 text-sm text-white">
-                  <span>Timezone (IANA)</span>
+                  <span>{t("devToolsCopy.timezone")}</span>
                   <input
                     value={regionalTimezone}
                     disabled={Boolean(busy)}
@@ -985,7 +987,7 @@ export default function DevTestSandboxPanel({
 
                   {selectedEmail.links.length > 0 && (
                     <div className="space-y-1">
-                      <div className="text-[11px] font-semibold text-orange-300">Extracted Links:</div>
+                      <div className="text-[11px] font-semibold text-orange-300">{t("devToolsCopy.extractedLinks")}</div>
                       <div className="flex flex-wrap gap-1.5">
                         {selectedEmail.links.map((link) => {
                           const isSameOrigin = link.href.startsWith("/") || link.href.includes(window.location.host);

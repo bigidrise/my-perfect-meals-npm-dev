@@ -1,4 +1,23 @@
 {
+  "devToolsCopy": {
+    "countryMarket": "País / Mercado",
+    "measurementSystem": "Sistema de medición",
+    "automatic": "Automático — Predeterminado del país",
+    "usCustomary": "Sistema estadounidense",
+    "metric": "Sistema métrico",
+    "timezone": "Zona horaria (IANA)",
+    "extractedLinks": "Enlaces extraídos:",
+    "navigator": "Navegador de desarrollo"
+  },
+  "studioConnectionCopy": {
+    "syntheticOnly": "Desarrollo · Solo pacientes ficticios",
+    "isolationNotice": "No se puede acceder a pacientes reales, registros compartidos, credenciales ni facturación. Los cambios de prueba se guardan únicamente en este espacio de desarrollo.",
+    "testUnavailable": "No disponible en el espacio de prueba de desarrollo",
+    "notLinked": "No disponible: la cuenta del cliente no está vinculada",
+    "testFolderNotice": "Carpeta de prueba de desarrollo. Las notas del profesional se guardan en este espacio de prueba. Aquí no se pueden enviar ni eliminar mensajes ni utilizar traducción, voz o video.",
+    "invitationAccepted": "¡Invitación aceptada! Te damos la bienvenida al Studio.",
+    "retry": "Reintentar"
+  },
   "builderCalendar": {
     "loading": "Cargando tu calendario de comidas…",
     "loadFailed": "No se pudo cargar el calendario de comidas. Inténtalo de nuevo.",
@@ -2757,6 +2776,7 @@
       "portalButton": "Abrir Studio"
     },
     "invite": {
+      "chooseRole": "Elegir rol",
       "title": "Invitar a un cliente",
       "roleLabel": "Rol profesional",
       "emailLabel": "Correo electrónico del cliente",
@@ -6352,8 +6372,8 @@
       "PHASE1_CERT_REQUIRED": "Completa la Fase 1 — Dominio de la plataforma en My Perfect Meals Academy antes de invitar clientes.",
       "PHASE2_TRAINING_REQUIRED": "Completa la formación ProCare de la Fase 2 en My Perfect Meals Academy antes de invitar clientes.",
       "LEGAL_REACCEPT_REQUIRED": "Revisa y acepta todos los documentos legales profesionales requeridos antes de invitar clientes.",
-      "LICENSE_REQUIRED": "Agrega tu número de licencia para usar las funciones clínicas.",
-      "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "La identidad profesional aprobada requiere una verificación independiente de credenciales. La verificación anterior de Studio no valida esta identidad.",
+      "LICENSE_REQUIRED": "Esta función no está disponible con tu acceso profesional actual.",
+      "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "Esta función no está disponible con tu acceso profesional actual.",
       "PRO_REQUIRED": "Tu cuenta no dispone actualmente del acceso requerido para esta acción de la organización. Verifica tu membresía y acceso a la organización antes de continuar.",
       "INVALID_CAPACITY": "Introduce una capacidad de inscripción válida.",
       "PILOT_ENROLLMENT_CLOSED": "La inscripción en este programa piloto está cerrada.",
@@ -6753,9 +6773,7 @@
     "license": "Licencia",
     "notProvided": "No indicada",
     "editDetails": "Editar mis datos",
-    "licenseLater": "Los datos de la licencia son opcionales. Las funciones clínicas permanecen bloqueadas hasta que agregues una licencia.",
     "confirmAndContinue": "Confirmar y continuar",
-    "addLicense": "Añadir datos de licencia",
     "returnToAccount": "Volver a mi cuenta",
     "status": {
       "received": {
@@ -6782,7 +6800,7 @@
   },
   "workspaceChooser": {
     "restrictions": {
-      "PHYSICIAN_AUTHORITY_UNVERIFIED": "El acceso clínico requiere verificar la identidad y las credenciales profesionales.",
+      "PHYSICIAN_AUTHORITY_UNVERIFIED": "Esta función no está disponible con tu acceso profesional actual.",
       "DEVELOPMENT_DEMO_RESTRICTED": "Cuenta de prueba — los registros reales de pacientes están restringidos.",
       "DEVELOPMENT_METADATA_ONLY": "Sesión de prueba — los datos reales del espacio de trabajo y de pacientes están restringidos.",
       "unknown": "El acceso al espacio de trabajo está restringido y requiere revisión. Comunícate con soporte antes de continuar."

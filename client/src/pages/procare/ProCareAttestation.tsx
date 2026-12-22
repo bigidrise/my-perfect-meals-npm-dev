@@ -13,8 +13,8 @@ import {
   clearProfessionalLegalRecovery,
   readProfessionalLegalRecovery,
 } from "@/lib/professionalLegalRecovery";
-import { isCanonicalPractitionerRole, isClinicalPractitionerRole } from "@shared/professionalRoles";
-import { isMissingLicense, type ProfessionalIdentityRequest } from "@shared/professionalOnboarding";
+import { isCanonicalPractitionerRole } from "@shared/professionalRoles";
+import { type ProfessionalIdentityRequest } from "@shared/professionalOnboarding";
 import ProfessionalRequestReview from "./ProfessionalRequestReview";
 import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
 import { professionalRequestsEnabled, readLocalProfessionalDraft } from "@/lib/professionalOnboarding";
@@ -97,8 +97,6 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
     details?.requestedRole ||
     "trainer";
   const proFlow = professionalRole === "physician" ? "physician" : "professional";
-  const isClinical = isClinicalPractitionerRole(professionalRole);
-  const missingLicense = !!details && isMissingLicense(professionalRole, details.credentialNumber);
   const needsIdentity = !isExistingProfessionalRecovery && !isCanonicalPractitionerRole(user?.professionalRole) &&
     !(details?.requestedRole && details?.professionalCategory) && !recovery;
   const recoveryActionLabel = recovery?.action === "client-invite"
@@ -275,9 +273,6 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
           <p className="text-sm font-semibold">{CATEGORY_LABELS[category]}</p>
           <p className="mt-2 text-sm text-white/80">{t(`procareOnboarding.roles.${professionalRole}`)}</p>
           {details && <>
-            {isClinical && <p className="text-sm text-white/80">
-              {t("procareOnboarding.license")}: {[details.credentialNumber, details.credentialBody].filter(Boolean).join(" · ") || t("procareOnboarding.notProvided")}
-            </p>}
             <button type="button" className="mt-2 text-sm underline text-blue-300" onClick={() => setLocation("/procare-identity")}>
               {t("procareOnboarding.editDetails")}
             </button>
@@ -315,12 +310,6 @@ function ProfessionalConfirmation({ request }: { request: ProfessionalIdentityRe
         {error && (
           <div className="mt-4 p-3 rounded-xl border border-red-400/30 bg-red-900/20">
             <p className="text-sm text-red-300">{error}</p>
-          </div>
-        )}
-
-        {missingLicense && (
-          <div className="mt-4 p-4 rounded-xl bg-amber-900/20 border border-amber-500/30">
-            <p className="text-sm text-amber-100">{t("procareOnboarding.licenseLater")}</p>
           </div>
         )}
 

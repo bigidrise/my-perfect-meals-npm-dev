@@ -84,7 +84,18 @@ describe("Unified Professional Studio — Phase 1", () => {
     expect(adapter).not.toContain("getDemoMessages");
 
     // Safety notice & isolation retained
-    expect(adapter).toContain("Synthetic patients only");
+    expect(adapter).toContain('t("studioConnectionCopy.syntheticOnly")');
+    expect(adapter).toContain('t("studioConnectionCopy.isolationNotice")');
+
+    const en = JSON.parse(read("client/src/i18n/locales/en.json")).studioConnectionCopy;
+    const es = JSON.parse(read("client/src/i18n/locales/es.json")).studioConnectionCopy;
+
+    expect(en.syntheticOnly).toBe("Development · Synthetic patients only");
+    expect(es.syntheticOnly).toBe("Desarrollo · Solo pacientes ficticios");
+    expect(en.isolationNotice).toContain("Live patients, shared records, credentials, and billing remain isolated");
+    expect(es.isolationNotice).toContain("permanecen aislados");
+    expect(en.testUnavailable).toBe("Not available in the Development test workspace");
+    expect(es.testUnavailable).toBe("No disponible en el espacio de prueba de desarrollo");
     expect(adapter).toContain("Acknowledge synthetic-only use");
     expect(adapter).toContain("authorizedDevelopmentStudio");
   });

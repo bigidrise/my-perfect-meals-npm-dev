@@ -34,8 +34,8 @@ const stageKeys = [
     "personalExperienceQuote", "step1Button"
   ],
   [
-    "step2Title", "step2Excellent",
-    "experienceCompleteTitle", "experienceCompleteDesc",
+    "step2Title",
+    "experienceCompleteTitle",
     "step2Badge", "step2Phase1Title", "step2Phase1Desc",
     "majorFeatures", "clientPersonalization", "responsibleAI",
     "clientSetup", "mealBoardsTracking", "step2Button"
@@ -110,6 +110,11 @@ test.each(["en", "es"])("%s renders and navigates all three onboarding stages", 
       expect((await screen.findAllByText(expected)).length).toBeGreaterThan(0);
     }
 
+    if (stage === 1) {
+      expect(screen.queryByText(i18n.t("procare.bridge.experienceCompleteDesc"))).not.toBeInTheDocument();
+      expect(screen.queryByText(i18n.t("procare.bridge.step2Excellent"))).not.toBeInTheDocument();
+    }
+
     const button = screen.getByRole("button", {
       name: i18n.t(`procare.bridge.step${stage + 1}Button`)
     });
@@ -128,7 +133,7 @@ test("the mounted bridge responds to language changes without restarting onboard
   render(<ProfessionalOnboardingBridge />);
 
   expect(await screen.findByText(
-    "You've Experienced My Perfect Meals as a User"
+    "Begin Your Professional Training"
   )).toBeInTheDocument();
 
   const requestCount = mockApiRequest.mock.calls.length;
@@ -138,7 +143,7 @@ test("the mounted bridge responds to language changes without restarting onboard
   });
 
   expect(await screen.findByText(
-    "Ya ha experimentado My Perfect Meals como usuario"
+    "Comienza tu formación profesional"
   )).toBeInTheDocument();
 
   await act(async () => {
@@ -146,7 +151,7 @@ test("the mounted bridge responds to language changes without restarting onboard
   });
 
   expect(await screen.findByText(
-    "You've Experienced My Perfect Meals as a User"
+    "Begin Your Professional Training"
   )).toBeInTheDocument();
 
   expect(mockApiRequest.mock.calls.length).toBe(requestCount);

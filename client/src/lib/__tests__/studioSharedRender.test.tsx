@@ -152,7 +152,7 @@ describe("Client Folder", () => {
     );
     for (const text of ["Active Macro Targets", "Today's Logged vs Target", "Program Adjustments",
       "No weight data logged by client", "Blood Glucose", "No lab data on file",
-      "Not available in the Development test workspace"]) {
+      "studioConnectionCopy.testUnavailable"]) {
       expect(await screen.findByText(text)).toBeInTheDocument();
     }
     expect(screen.queryByText("Current Nutrition Strategy")).not.toBeInTheDocument();

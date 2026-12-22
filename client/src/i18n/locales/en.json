@@ -1,4 +1,23 @@
 {
+  "devToolsCopy": {
+    "countryMarket": "Country / Market",
+    "measurementSystem": "Measurement System",
+    "automatic": "Automatic — Country Default",
+    "usCustomary": "US Customary",
+    "metric": "Metric",
+    "timezone": "Timezone (IANA)",
+    "extractedLinks": "Extracted Links:",
+    "navigator": "Dev Navigator"
+  },
+  "studioConnectionCopy": {
+    "syntheticOnly": "Development · Synthetic patients only",
+    "isolationNotice": "Live patients, shared records, credentials, and billing remain inaccessible. Test changes are saved only in this Development workspace.",
+    "testUnavailable": "Not available in the Development test workspace",
+    "notLinked": "Not available — client account not linked",
+    "testFolderNotice": "Development test folder. Provider notes save to this test workspace. Sending or deleting messages, translation, voice and video are not available here.",
+    "invitationAccepted": "Invitation accepted! Welcome to the Studio.",
+    "retry": "Retry"
+  },
   "builderCalendar": {
     "loading": "Loading your meal calendar…",
     "loadFailed": "Unable to load the meal calendar. Please try again.",
@@ -6076,8 +6095,8 @@
       "PHASE1_CERT_REQUIRED": "Complete Phase 1 — Platform Mastery in My Perfect Meals Academy before inviting clients.",
       "PHASE2_TRAINING_REQUIRED": "Complete Phase 2 ProCare Training in My Perfect Meals Academy before inviting clients.",
       "LEGAL_REACCEPT_REQUIRED": "Review and accept all required professional legal documents before inviting clients.",
-      "LICENSE_REQUIRED": "Add your license number to use clinical functions.",
-      "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "The approved professional identity requires independent credential verification. Previous Studio verification does not verify this identity.",
+      "LICENSE_REQUIRED": "This function is not available with your current professional access.",
+      "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED": "This function is not available with your current professional access.",
       "PRO_REQUIRED": "Your account does not currently have the required access for this organization action. Verify your organization membership and access before continuing.",
       "INVALID_CAPACITY": "Enter a valid enrollment capacity.",
       "PILOT_ENROLLMENT_CLOSED": "Enrollment for this pilot program is closed.",
@@ -6477,9 +6496,7 @@
     "license": "License",
     "notProvided": "Not provided",
     "editDetails": "Edit my details",
-    "licenseLater": "License details are optional. Clinical functions stay locked until a license is added.",
     "confirmAndContinue": "Confirm and Continue",
-    "addLicense": "Add License Details",
     "returnToAccount": "Return to My Account",
     "status": {
       "received": {
@@ -6506,7 +6523,7 @@
   },
   "workspaceChooser": {
     "restrictions": {
-      "PHYSICIAN_AUTHORITY_UNVERIFIED": "Clinical access requires verified practitioner identity and credentials.",
+      "PHYSICIAN_AUTHORITY_UNVERIFIED": "This function is not available with your current professional access.",
       "DEVELOPMENT_DEMO_RESTRICTED": "Development test account — live patient records are restricted.",
       "DEVELOPMENT_METADATA_ONLY": "Development test session — live workspace and patient data are restricted.",
       "unknown": "Workspace access is restricted and requires review. Contact support before continuing."

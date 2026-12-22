@@ -4,9 +4,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/queryClient";
 import { ArrowRight, CheckCircle2, User, GraduationCap, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useProfessionalOnboarding } from "@/hooks/useProfessionalOnboarding";
-import { professionalRequestsEnabled } from "@/lib/professionalOnboarding";
-import { isMissingLicense } from "@shared/professionalOnboarding";
 
 interface CertStatus {
   phase1Complete: boolean;
@@ -23,11 +20,6 @@ export default function ProfessionalOnboardingBridge() {
     phase2Complete: false,
     loading: true,
   });
-
-  const status = useProfessionalOnboarding(user?.id);
-  const request = status.data?.request;
-  const missingLicense = request?.state === "approved" &&
-    isMissingLicense(user?.professionalRole, request.credentialNumber);
 
   useEffect(() => {
     if (!user) return;
@@ -92,13 +84,7 @@ export default function ProfessionalOnboardingBridge() {
       ? <CertPhase1Step onStart={() => setLocation("/academy/platform-mastery")} />
       : <CertPhase2Step onStart={() => setLocation("/certifications/procare_certification")} />;
 
-  return <>
-    {missingLicense && <button type="button" onClick={() => setLocation("/procare-identity")}
-      className="fixed right-3 top-3 z-20 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold text-white">
-      {t("procareOnboarding.addLicense")}
-    </button>}
-    {step}
-  </>;
+  return step;
 }
 
 function PersonalOnboardingStep({ onStart }: { onStart: () => void }) {

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
@@ -479,6 +480,7 @@ function ProDashboardPreview({ onNavigate }: { onNavigate: (path: string) => voi
 }
 
 export default function DevNavigator() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [devTestInitialTab, setDevTestInitialTab] = useState<"runner" | "controls" | "inbox">("runner");
   const [devTestStatus, setDevTestStatus] = useState<DevTestStatusResponse | null>(null);
@@ -570,7 +572,7 @@ export default function DevNavigator() {
           setOpen(true);
         }}
         className={`${"relative shrink-0"} w-9 h-9 rounded-full bg-amber-600 text-white flex items-center justify-center shadow-lg active:scale-[0.95]`}
-        aria-label="Dev Navigator"
+        aria-label={t("devToolsCopy.navigator")}
       >
         <Wrench className="w-4 h-4" />
       </button>
@@ -669,7 +671,7 @@ export default function DevNavigator() {
       <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 bg-black/90 backdrop-blur border-b border-white/10">
         <div className="flex items-center gap-2">
           <Wrench className="w-4 h-4 text-amber-500" />
-          <span className="text-white font-semibold text-sm">Dev Navigator</span>
+          <span className="text-white font-semibold text-sm">{t("devToolsCopy.navigator")}</span>
           <span className="text-[10px] bg-amber-600/30 text-amber-400 px-1.5 py-0.5 rounded-full">DEV ONLY</span>
         </div>
         <button

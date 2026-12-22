@@ -125,7 +125,7 @@ export default function StudioCareTeam({
               body: JSON.stringify({ code: codeFromUrl }),
             });
             setMembers((prev) => [response.member, ...prev]);
-            alert("✅ Successfully accepted invitation! Welcome to the Studio.");
+            alert(t("studioConnectionCopy.invitationAccepted"));
             window.history.replaceState({}, "", "/care-team");
           } catch (e: any) {
             setError(e?.message ?? t("trainerCareTeam.errors.loadFailed"));
@@ -265,7 +265,7 @@ export default function StudioCareTeam({
           <div className="px-4 py-3 flex items-center gap-2">
             <Users className="h-5 w-5 text-orange-500 flex-shrink-0" />
             <h1 className="text-base font-bold text-white flex-1 min-w-0 truncate">
-              {t(`${ns}.title`)}
+              {(isClinician ? t("physicianCareTeam.title") : t("trainerCareTeam.title"))}
             </h1>
           </div>
         </div>
