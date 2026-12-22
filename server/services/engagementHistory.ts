@@ -33,11 +33,12 @@ export async function recordEngagementEnd(
     ? sql`m.status NOT IN ('invited', 'revoked') AND m.is_archived = false`
     : sql`(m.status = 'revoked' OR m.is_archived = true)
         AND NOT EXISTS (SELECT 1 FROM studio_engagement_history h
-          WHERE h.studio_id = m.studio_id AND h.client_user_id = m.client_user_id)`;
+          WHERE h.studio_id = m.studio_id AND h.client_user_id = m.client_user_id
+            AND h.started_at = COALESCE(m.joined_at, m.created_at))`;
   await executor.execute(sql`
     INSERT INTO studio_engagement_history
-      (studio_id, client_user_id, membership_id, client_name, assigned_builder, workspace, started_at, ended_at, end_source)
-    SELECT m.studio_id, m.client_user_id, m.id, ${displayName}, m.assigned_builder, m.workspace,
+      (studio_id, client_user_id, membership_id, client_name, workspace, started_at, ended_at, end_source)
+    SELECT m.studio_id, m.client_user_id, m.id, ${displayName}, m.workspace,
       COALESCE(m.joined_at, m.created_at), ${input.state === "live" ? sql`now()` : sql`m.updated_at`}, ${input.source}
     FROM studio_memberships m JOIN users u ON u.id = m.client_user_id
     WHERE m.studio_id = ${input.studioId} AND m.client_user_id = ${input.clientUserId} AND ${state}
@@ -57,18 +58,21 @@ export async function lastEngagementEnd(
       SELECT MAX(ended_at) AS ended_at FROM studio_engagement_history
       WHERE studio_id = ${studioId} AND client_user_id = ${clientUserId}`));
   }
-  if (!found[0]?.ended_at) {
+  {
     found.push(...await rows(executor, sql`
       SELECT updated_at AS ended_at FROM studio_memberships
       WHERE studio_id = ${studioId} AND client_user_id = ${clientUserId}
         AND (status = 'revoked' OR is_archived = true)`));
   }
-  const value = found.find(row => row?.ended_at)?.ended_at;
-  return value ? new Date(value) : null;
+  const value = found
+    .filter(row => row?.ended_at)
+    .map(row => new Date(row.ended_at).getTime())
+    .sort((a, b) => b - a)[0];
+  return value !== undefined ? new Date(value) : null;
 }
 
 export interface ArchivedEngagement {
-  id: string; clientName: string; assignedBuilder: string | null; endedAt: string;
+  id: string; clientName: string; endedAt: string;
 }
 
 /** Latest ended engagement per client who is not currently connected to this Studio. */
@@ -79,22 +83,23 @@ export async function listArchivedEngagements(
 ): Promise<ArchivedEngagement[]> {
   const ready = await engagementHistoryReady(executor);
   const history = ready
-    ? sql`SELECT id, client_user_id, client_name, assigned_builder, workspace, ended_at
+    ? sql`SELECT id, client_user_id, client_name, workspace, ended_at
           FROM studio_engagement_history WHERE studio_id = ${studioId}
           UNION ALL`
     : sql``;
   const unrecorded = ready
     ? sql`AND NOT EXISTS (SELECT 1 FROM studio_engagement_history h
-          WHERE h.studio_id = m.studio_id AND h.client_user_id = m.client_user_id)`
+          WHERE h.studio_id = m.studio_id AND h.client_user_id = m.client_user_id
+            AND h.started_at = COALESCE(m.joined_at, m.created_at))`
     : sql``;
   const found = await rows(executor, sql`
-    SELECT DISTINCT ON (e.client_user_id) e.id, e.client_name, e.assigned_builder, e.ended_at
+    SELECT DISTINCT ON (e.client_user_id) e.id, e.client_name, e.ended_at
     FROM (
       ${history}
-      SELECT m.id, m.client_user_id, ${displayName}, m.assigned_builder, m.workspace, m.updated_at
+      SELECT m.id, m.client_user_id, ${displayName}, m.workspace, m.updated_at
       FROM studio_memberships m JOIN users u ON u.id = m.client_user_id
       WHERE m.studio_id = ${studioId} AND (m.status = 'revoked' OR m.is_archived = true) ${unrecorded}
-    ) AS e(id, client_user_id, client_name, assigned_builder, workspace, ended_at)
+    ) AS e(id, client_user_id, client_name, workspace, ended_at)
     WHERE e.workspace = ${workspace}
       AND NOT EXISTS (SELECT 1 FROM studio_memberships a
         WHERE a.studio_id = ${studioId} AND a.client_user_id = e.client_user_id
@@ -104,7 +109,7 @@ export async function listArchivedEngagements(
   return found
     .map(row => ({
       id: String(row.id), clientName: row.client_name,
-      assignedBuilder: row.assigned_builder ?? null, endedAt: new Date(row.ended_at).toISOString(),
+      endedAt: new Date(row.ended_at).toISOString(),
     }))
     .sort((a, b) => b.endedAt.localeCompare(a.endedAt));
 }

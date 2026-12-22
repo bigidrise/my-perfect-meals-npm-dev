@@ -2140,11 +2140,11 @@
     "clients": {
       "physicianPortalTitle": "Physician Clinic Portal",
       "trainerPortalTitle": "Trainer Studio Portal",
-      "noArchivedPatients": "No archived patients.",
-      "noArchivedClients": "No archived clients.",
+      "noArchivedPatients": "No former patients.",
+      "noArchivedClients": "No former clients.",
       "noActivePatients": "No active patients yet. Invite a patient from Care Team.",
       "noActiveClients": "No active clients yet. Invite a client from Care Team.",
-      "archive": "Archive",
+      "archive": "Disconnect",
       "open": "Open",
       "linked": "Linked",
       "unreadMessage": "{{count}} unread client message",
@@ -2153,23 +2153,24 @@
       "permanentDeleteConfirm": "Delete {{name}} permanently? This will remove all data and cannot be undone.",
       "permanentDeleteLabel": "Permanently delete {{name}}",
       "desktopRequiredDescription": "Client folders are designed for desktop or tablet view. Please use a wider screen, switch to desktop view, or rotate your device to landscape to open this folder.",
-      "archiveTitle": "Archive {{name}}?",
-      "archiveBody": "This ends your connection with {{name}} now. You will lose access to their current records and only an archived record is kept. To reconnect, send a new Care Team invitation that they accept.",
-      "archiveConfirm": "Archive and disconnect",
-      "archiveSubtitle": "Archiving disconnects this client immediately.",
+      "archiveTitle": "Disconnect {{name}}?",
+      "archiveBody": "This ends your connection with {{name}} immediately. You will lose access to their records. Their name and relationship dates remain in your former-client list. To reconnect, send a new Care Team invitation that they accept.",
+      "archiveConfirm": "Disconnect",
+      "archiveSubtitle": "The client's personal account remains intact.",
       "back": "Back",
       "cancel": "Cancel",
       "desktopRequired": "Please use a desktop browser to manage clients.",
-      "hideArchived": "Hide archived",
+      "hideArchived": "Active Clients",
       "inboxEmpty": "No messages yet",
       "inboxLoading": "Loading messages…",
       "inboxSubtitle": "Recent messages",
       "inboxTitle": "Client Inbox",
-      "archiveSuccess": "Client disconnected and archived.",
-      "archiveFailed": "Archive failed. The client is still connected. Please try again.",
-      "archivedRecord": "Disconnected. Reconnect with a new Care Team invitation.",
-      "archivedLoadFailed": "Archived records could not be loaded.",
-      "showArchived": "Show archived",
+      "archiveSuccess": "Client disconnected.",
+      "archiveFailed": "Could not disconnect the client. Please try again.",
+      "archivedRecord": "Former client",
+      "disconnectedOn": "Disconnected: {{date}}",
+      "archivedLoadFailed": "Former clients could not be loaded.",
+      "showArchived": "Former Clients",
       "tapInbox": "Tap a message to open the client’s folder.",
       "tourTitle": "Clients Tour",
       "tour": {
@@ -6769,12 +6770,12 @@
         "description": "Open a client folder to review the authorized dashboard, plans and progress. If prompted on mobile, use a wider screen."
       },
       "studio-portal-archive": {
-        "title": "Archive a client",
-        "description": "Archive disconnects a client immediately and keeps an archived record. Review the confirmation first. The walkthrough does not archive anyone."
+        "title": "Disconnect a client",
+        "description": "Disconnecting ends access to the client's records immediately. Their name remains in Former Clients. The walkthrough does not disconnect anyone."
       },
       "studio-portal-archived": {
-        "title": "Show archived",
-        "description": "Switch to archived records. They cannot be restored; to reconnect, send a new invitation from Care Team."
+        "title": "Former Clients",
+        "description": "View people you previously worked with. To reconnect, send a new invitation from Care Team."
       }
     },
     "studioCareTeam": {

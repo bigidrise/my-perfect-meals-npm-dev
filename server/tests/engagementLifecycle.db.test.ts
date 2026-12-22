@@ -126,7 +126,11 @@ describe.each(["provider_archive", "client_self_disconnect", "provider_revoke"] 
     expect((await one("SELECT active FROM client_links")).active).toBe(false);
     expect((await one("SELECT status FROM care_team_member")).status).toBe("revoked");
     expect(await history()).toHaveLength(1);
-    expect(await archived(studioA)).toEqual([expect.objectContaining({ clientName: C })]);
+    expect(await archived(studioA)).toEqual([{
+      id: expect.any(String),
+      clientName: C,
+      endedAt: expect.any(String),
+    }]);
 
     // No invitation, an old one, and login reconciliation all stay disconnected.
     for (const issued of [undefined, null, issuedBeforeEnd]) {
@@ -241,4 +245,21 @@ test("account erasure removes that client's history", async () => {
   await pg.client.query("DELETE FROM users WHERE id=$1", [C]);
   expect(await history()).toEqual([]);
   await pg.client.query("ALTER TABLE users DROP CONSTRAINT users_pk_check");
+});
+
+
+test("migration preserves existing former clients without clinical information", async () => {
+  await reset({ installHistory: false });
+  await connect();
+  await deactivateProCareClient(C, A, A, "provider_archive");
+
+  await runStudioEngagementHistoryMigration(mockDb);
+  await runStudioEngagementHistoryMigration(mockDb);
+
+  expect(await history()).toHaveLength(1);
+  expect(await archived(studioA)).toEqual([{
+    id: expect.any(String),
+    clientName: C,
+    endedAt: expect.any(String),
+  }]);
 });

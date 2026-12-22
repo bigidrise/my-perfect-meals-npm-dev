@@ -2140,11 +2140,11 @@
     "clients": {
       "physicianPortalTitle": "Portal de la clínica médica",
       "trainerPortalTitle": "Portal de Studio del entrenador",
-      "noArchivedPatients": "No hay pacientes archivados.",
-      "noArchivedClients": "No hay clientes archivados.",
+      "noArchivedPatients": "No hay pacientes anteriores.",
+      "noArchivedClients": "No hay clientes anteriores.",
       "noActivePatients": "Aún no hay pacientes activos. Invita a un paciente desde el equipo de atención.",
       "noActiveClients": "Aún no hay clientes activos. Invita a un cliente desde el equipo de atención.",
-      "archive": "Archivar",
+      "archive": "Desconectar",
       "open": "Abrir",
       "linked": "Vinculado",
       "unreadMessage": "{{count}} mensaje de cliente sin leer",
@@ -2153,23 +2153,24 @@
       "permanentDeleteConfirm": "¿Eliminar permanentemente a {{name}}? Se eliminarán todos los datos y no se podrá deshacer.",
       "permanentDeleteLabel": "Eliminar permanentemente a {{name}}",
       "desktopRequiredDescription": "Las carpetas de clientes están diseñadas para ordenadores o tabletas. Utiliza una pantalla más amplia, la vista de escritorio o gira el dispositivo a modo horizontal para abrir esta carpeta.",
-      "archiveTitle": "¿Archivar a {{name}}?",
-      "archiveBody": "Esto termina ahora tu conexión con {{name}}. Perderás el acceso a sus registros actuales y solo se conservará un registro archivado. Para reconectarse, envía una nueva invitación del equipo de cuidado que la persona acepte.",
-      "archiveConfirm": "Archivar y desconectar",
-      "archiveSubtitle": "Al archivar, este cliente se desconecta de inmediato.",
+      "archiveTitle": "¿Desconectar a {{name}}?",
+      "archiveBody": "Esto termina inmediatamente tu conexión con {{name}}. Perderás el acceso a sus registros. Su nombre y las fechas de la relación permanecerán en tu lista de clientes anteriores. Para volver a conectar, envía una nueva invitación del equipo de cuidado que la persona acepte.",
+      "archiveConfirm": "Desconectar",
+      "archiveSubtitle": "La cuenta personal del cliente permanece intacta.",
       "back": "Atrás",
       "cancel": "Cancelar",
       "desktopRequired": "Utilice un navegador de escritorio para gestionar clientes.",
-      "hideArchived": "Ocultar archivados",
+      "hideArchived": "Clientes activos",
       "inboxEmpty": "Aún no hay mensajes",
       "inboxLoading": "Cargando mensajes…",
       "inboxSubtitle": "Mensajes recientes",
       "inboxTitle": "Bandeja de entrada del cliente",
-      "archiveSuccess": "Cliente desconectado y archivado.",
-      "archiveFailed": "No se pudo archivar. El cliente sigue conectado. Inténtalo de nuevo.",
-      "archivedRecord": "Desconectado. Para reconectar, envía una nueva invitación del equipo de cuidado.",
-      "archivedLoadFailed": "No se pudieron cargar los registros archivados.",
-      "showArchived": "Mostrar archivados",
+      "archiveSuccess": "Cliente desconectado.",
+      "archiveFailed": "No se pudo desconectar al cliente. Inténtalo de nuevo.",
+      "archivedRecord": "Cliente anterior",
+      "disconnectedOn": "Desconectado: {{date}}",
+      "archivedLoadFailed": "No se pudo cargar la lista de clientes anteriores.",
+      "showArchived": "Clientes anteriores",
       "tapInbox": "Toque un mensaje para abrir la carpeta del cliente.",
       "tourTitle": "Tour de clientes",
       "tour": {
@@ -7045,12 +7046,12 @@
         "description": "Abre la carpeta para consultar el panel autorizado, los planes y el progreso. Si el móvil te lo solicita, utiliza una pantalla más amplia."
       },
       "studio-portal-archive": {
-        "title": "Archivar un cliente",
-        "description": "Archivar desconecta de inmediato a un cliente y conserva un registro archivado. Revisa primero la confirmación. El recorrido no archiva a nadie."
+        "title": "Desconectar a un cliente",
+        "description": "Al desconectar, termina inmediatamente el acceso a los registros del cliente. Su nombre permanece en Clientes anteriores. El recorrido no desconecta a nadie."
       },
       "studio-portal-archived": {
-        "title": "Mostrar archivados",
-        "description": "Cambia a los registros archivados. No se pueden restaurar; para reconectar, envía una nueva invitación desde el equipo de cuidado."
+        "title": "Clientes anteriores",
+        "description": "Consulta las personas con las que trabajaste anteriormente. Para volver a conectar, envía una nueva invitación desde el equipo de cuidado."
       }
     },
     "studioCareTeam": {

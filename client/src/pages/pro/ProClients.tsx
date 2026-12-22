@@ -354,7 +354,7 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
         workspace: resolvedWorkspace,
         archived: true,
         dbBacked: true,
-        ...(e.assignedBuilder ? { assignedBuilder: e.assignedBuilder } : {}),
+        endedAt: e.endedAt,
       })));
       setEngagementsFailed(false);
     } catch {
@@ -726,7 +726,14 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
                       <div className="flex items-center gap-2">
                         {c.archived ? (
                           adapter || c.dbBacked || c.clientUserId ? (
-                            <p className="text-sm text-gray-300">{t("clients.archivedRecord")}</p>
+                            <div className="text-sm text-gray-200">
+                              {t("clients.archivedRecord")}
+                              {c.endedAt && (
+                                <p className="mt-1">
+                                  {t("clients.disconnectedOn", { date: c.endedAt.slice(0, 10) })}
+                                </p>
+                              )}
+                            </div>
                           ) : (
                             <TrashButton
                               onClick={() => deleteClient(c.id, c.name)}
@@ -764,7 +771,7 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
                         )}
                       </div>
 
-                      {(c.dbBacked || c.role || getBuilderBadge(c)) && (
+                      {!c.archived && (c.dbBacked || c.role || getBuilderBadge(c)) && (
                         <div data-walkthrough-target="studio-portal-status" className="flex gap-2 flex-wrap">
                           {c.dbBacked && !c.archived && (
                             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-500/30 text-green-200 border border-green-400/30">

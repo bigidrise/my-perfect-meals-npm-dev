@@ -27,6 +27,7 @@ export type ClientProfile = {
   notes?: string;
   role?: ProRole;
   archived?: boolean;
+  endedAt?: string;
   workspace?: WorkspaceType;
   assignedBuilder?: BuilderType;
   builderSource?: "clinical" | "trainer" | "manual";

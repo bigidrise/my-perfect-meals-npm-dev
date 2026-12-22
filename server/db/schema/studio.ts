@@ -101,7 +101,6 @@ export const studioEngagementHistory = pgTable("studio_engagement_history", {
   clientUserId: text("client_user_id").notNull(),
   membershipId: uuid("membership_id").notNull(),
   clientName: text("client_name").notNull(),
-  assignedBuilder: text("assigned_builder"),
   workspace: text("workspace").notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
   endedAt: timestamp("ended_at", { withTimezone: true }).notNull(),
