@@ -1418,7 +1418,7 @@
     "physicianLock": "Physician ProCare is available to licensed physicians.",
     "trainerLock": "Trainer ProCare is available to certified trainers and coaches.",
     "connectedHeading": "ProCare Connected",
-    "connectedDesc": "Your provider can view and manage your nutrition plan based on the permissions you've set. You can disconnect at any time — reconnecting requires a new access code from your provider.",
+    "connectedDesc": "Your provider can view and manage your nutrition plan based on the permissions you've set. You can disconnect at any time — reconnecting requires a new Care Team invitation that you accept.",
     "disconnectBtn": "Disconnect from {{name}}",
     "connectHeading": "Connect With Your Provider",
     "connectDesc": "Use your provider's access code to link your account with your coach, trainer, or physician through the ProCare system.",
@@ -1437,7 +1437,7 @@
     "physicianRole": "Physician / Medical Provider",
     "physicianRoleDesc": "Licensed physicians, nurse practitioners, and healthcare providers",
     "disconnectConfirm": "Disconnect?",
-    "disconnectDesc": "This will remove your ProCare connection with {{name}}. Your history is preserved — to reconnect, you'll need a new access code from your provider.",
+    "disconnectDesc": "This ends your ProCare connection with {{name}} immediately. Your history is preserved. To reconnect, you'll need a new Care Team invitation.",
     "disconnectYes": "Yes, Disconnect",
     "disconnecting": "Disconnecting…",
     "errorDisconnect": "Failed to disconnect. Please try again.",
@@ -2154,9 +2154,9 @@
       "permanentDeleteLabel": "Permanently delete {{name}}",
       "desktopRequiredDescription": "Client folders are designed for desktop or tablet view. Please use a wider screen, switch to desktop view, or rotate your device to landscape to open this folder.",
       "archiveTitle": "Archive {{name}}?",
-      "archiveBody": "Review this action before confirming. Archived clients are hidden from your active client list.",
-      "archiveConfirm": "Archive this client?",
-      "archiveSubtitle": "Archived clients will be hidden from your active client list.",
+      "archiveBody": "This ends your connection with {{name}} now. You will lose access to their current records and only an archived record is kept. To reconnect, send a new Care Team invitation that they accept.",
+      "archiveConfirm": "Archive and disconnect",
+      "archiveSubtitle": "Archiving disconnects this client immediately.",
       "back": "Back",
       "cancel": "Cancel",
       "desktopRequired": "Please use a desktop browser to manage clients.",
@@ -2165,7 +2165,10 @@
       "inboxLoading": "Loading messages…",
       "inboxSubtitle": "Recent messages",
       "inboxTitle": "Client Inbox",
-      "restore": "Restore",
+      "archiveSuccess": "Client disconnected and archived.",
+      "archiveFailed": "Archive failed. The client is still connected. Please try again.",
+      "archivedRecord": "Disconnected. Reconnect with a new Care Team invitation.",
+      "archivedLoadFailed": "Archived records could not be loaded.",
       "showArchived": "Show archived",
       "tapInbox": "Tap a message to open the client’s folder.",
       "tourTitle": "Clients Tour",
@@ -5211,6 +5214,7 @@
     "errorLoadDetails": "Could not load invitation details. Please try again.",
     "errorLoadDetailsNetwork": "Could not load invitation details. Please check your connection and try again.",
     "errorConnectionIssue": "Connection error. Please check your connection and try again.",
+    "errorFreshInvitation": "This invitation was sent before your connection ended. Ask your provider to send a new Care Team invitation.",
     "errorGenericFallback": "Something went wrong. Please try again.",
     "labelStudio": "Studio",
     "labelClinic": "Clinic",
@@ -6723,11 +6727,11 @@
       },
       "studio-portal-archive": {
         "title": "Archive a client",
-        "description": "Use Archive to remove a client from the active list after reviewing the confirmation. The walkthrough does not archive anyone."
+        "description": "Archive disconnects a client immediately and keeps an archived record. Review the confirmation first. The walkthrough does not archive anyone."
       },
       "studio-portal-archived": {
         "title": "Show archived",
-        "description": "Switch to archived clients when you need to review or restore an archived record."
+        "description": "Switch to archived records. They cannot be restored; to reconnect, send a new invitation from Care Team."
       }
     },
     "studioCareTeam": {

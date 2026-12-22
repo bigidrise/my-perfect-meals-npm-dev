@@ -41,7 +41,6 @@ export interface StudioRosterAdapter {
   inbox(): Promise<StudioRosterMessage[]>;
   markRead(clientId: string): void;
   archive(clientId: string): Promise<void>;
-  restore(clientId: string): Promise<void>;
   remove(clientId: string): Promise<void>;
   protocolFlags(clientId: string): Record<string, boolean | undefined> | undefined;
   checkIns: StudioCheckInSource;

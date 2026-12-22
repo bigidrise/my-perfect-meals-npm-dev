@@ -1,3 +1,4 @@
+import { notEndedMembership } from "../services/connectedMembership";
 import { Router, Request, Response } from "express";
 import { db } from "../db";
 import {
@@ -107,7 +108,7 @@ async function getStudioIdByMembership(clientUserId: string): Promise<string | n
   const [membership] = await db
     .select({ studioId: studioMemberships.studioId })
     .from(studioMemberships)
-    .where(eq(studioMemberships.clientUserId, clientUserId))
+    .where(and(eq(studioMemberships.clientUserId, clientUserId), notEndedMembership()))
     .limit(1);
   return membership?.studioId ?? null;
 }

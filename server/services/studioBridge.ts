@@ -123,6 +123,9 @@ export async function ensureStudioMembership(
         });
       }
 
+      // Ended relationships return only through an accepted Care Team invitation.
+      if (existing && (existing.isArchived || existing.status === "revoked")) return null;
+
       if (existing) {
         if (existing.studioId === studioId) {
           if (existing.workspace !== workspace || existing.status !== "active" || existing.isArchived) {

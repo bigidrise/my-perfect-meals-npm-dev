@@ -130,7 +130,11 @@ export function createDemoProfessionalService(repository: DemoRepository, clock 
         if (invitation!.state === "revoked") deny("DEMO_INVITATION_REVOKED");
         if (invitation!.state === "accepted") return invitation!;
         const next: DemoCareInvitation = { ...invitation!, state: "accepted", acceptedAt: clock().toISOString() };
-        await tx.saveInvitation(record, next);
+        const connected = await tx.saveInvitation(record, next);
+        // A fresh acceptance is the only way out of the test archive.
+        if (connected.developmentDashboard?.archived && tx.saveDevelopmentDashboard) {
+          await tx.saveDevelopmentDashboard(connected, { ...connected.developmentDashboard, archived: false }, connected.revision);
+        }
         return next;
       });
     },
@@ -276,7 +280,16 @@ export function createDemoProfessionalService(repository: DemoRepository, clock 
       return repository.transaction(async tx => {
         const { patient: record, grant } = await patient(tx, userId, workspaceId, id, "clinical.write");
         if (grant.authority !== "development_founder" || !tx.saveDevelopmentDashboard) deny("DEVELOPMENT_DEMO_ONLY");
+        const wasArchived = !!record.developmentDashboard?.archived;
+        if (wasArchived && !parsed.data.dashboard.archived) {
+          throw new ProfessionalRequestError(409, "DEMO_RESTORE_NOT_ALLOWED", "Archived test patients reconnect only through a new invitation.");
+        }
         const saved = await tx.saveDevelopmentDashboard(record, parsed.data.dashboard, parsed.data.revision);
+        // Archiving ends the connection, so the old accepted invitation cannot be reused.
+        if (!wasArchived && parsed.data.dashboard.archived && saved.connectionInvitation) {
+          const ended = await tx.saveInvitation(saved, { ...saved.connectionInvitation, state: "revoked", revokedAt: clock().toISOString() });
+          return { dashboard: ended.developmentDashboard!, revision: ended.revision };
+        }
         return { dashboard: saved.developmentDashboard!, revision: saved.revision };
       });
     },

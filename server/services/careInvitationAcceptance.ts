@@ -67,7 +67,9 @@ function sameScope(record: any, scope: ProCareAttribution | null) {
 const accepted = (invite: StoredCareInvitation) =>
   invite.source === "care_invite" ? invite.row.accepted : !!invite.row.acceptedAt;
 
-export async function acceptStoredCareInvitation(invite: StoredCareInvitation, actorId: string) {
+/** `explicit: false` (login auto-accept) can never reconnect an ended relationship. */
+export async function acceptStoredCareInvitation(invite: StoredCareInvitation, actorId: string,
+  { explicit = true }: { explicit?: boolean } = {}) {
   const row = invite.row;
   // Identity/email binding precedes ALL provisioning and relationship writes.
   const identity = await resolveEmailIdentityForUser(actorId);
@@ -226,7 +228,7 @@ export async function acceptStoredCareInvitation(invite: StoredCareInvitation, a
         await tx.update(table).set(invite.source === "care_invite"
           ? { accepted: true, acceptedByUserId: actorId, providerUserId: provider.id, clientUserId: client.id }
           : { acceptedAt: new Date(), acceptedByUserId: actorId, providerUserId: provider.id, clientUserId: client.id }).where(eq(table.id, row.id));
-      }, scope);
+      }, scope, explicit && row.createdAt ? new Date(row.createdAt) : null);
     return { ...activation, member: member! };
   } catch (error) {
     if (error instanceof ActivationError) {

@@ -11,9 +11,9 @@ import { nanoid } from "nanoid";
 import { logClientActivity, logClientActivityForStudioMember } from "../services/activityLog";
 import { sendCareTeamInvite } from "../services/emailService";
 import { pushToUser } from "../services/pushNotify";
-import { activateProCareClient, deactivateProCareClient, ActivationError } from "../services/procareActivation";
+import { deactivateProCareClient } from "../services/procareActivation";
+import { lastEngagementEnd, listArchivedEngagements } from "../services/engagementHistory";
 import { assignBuilder, isValidBuilder, VALID_BUILDERS } from "../services/builderAssignment";
-import { checkLegalAcceptance } from "../services/legalCheck";
 import { AuthenticatedRequest } from "../middleware/requireAuth";
 import { assertSameOrg, handleOrgIsolationError } from "../lib/orgIsolation";
 import { logAudit, getClientIp } from "../lib/auditLog";
@@ -194,6 +194,25 @@ router.get("/:studioId/clients", async (req, res) => {
   }
 });
 
+/** History only: a name and dates. It opens no client records. */
+router.get("/:studioId/clients/archived", async (req, res) => {
+  try {
+    const userId = await getUserId(req);
+    if (!userId) return res.status(401).json({ error: "Authentication required" });
+    const { studioId } = req.params;
+    const [studio] = await db
+      .select()
+      .from(studios)
+      .where(and(eq(studios.id, studioId), eq(studios.ownerUserId, userId)));
+    if (!studio) return res.status(404).json({ error: "Studio not found" });
+    const workspace = (req.query.workspace as string) || "trainer";
+    res.json({ engagements: await listArchivedEngagements(db, studioId, workspace) });
+  } catch (error) {
+    console.error("Error fetching archived clients:", error);
+    res.status(500).json({ error: "Failed to fetch archived clients" });
+  }
+});
+
 router.patch("/:studioId/clients/:clientUserId/archive", async (req, res) => {
   try {
     const userId = await getUserId(req);
@@ -210,77 +229,34 @@ router.patch("/:studioId/clients/:clientUserId/archive", async (req, res) => {
       if (handleOrgIsolationError(err, res)) return; throw err;
     }
 
+    const [membership] = await db
+      .select({ id: studioMemberships.id })
+      .from(studioMemberships)
+      .where(and(eq(studioMemberships.studioId, studioId), eq(studioMemberships.clientUserId, clientUserId)));
+    if (!membership) {
+      // A repeat after the client moved on is already disconnected.
+      if (await lastEngagementEnd(db, studioId, clientUserId)) return res.json({ success: true });
+      return res.status(404).json({ error: "Client not found in studio" });
+    }
+
     // Archive = full ProCare disconnect (deactivates all 3 invariant records atomically)
     await deactivateProCareClient(clientUserId, userId, userId, "provider_archive");
 
     res.json({ success: true });
   } catch (err) {
-    if (err instanceof ActivationError && err.code === "STUDIO_NOT_FOUND") {
-      // Studio may not exist yet — fall back to just marking the membership archived
-      const { studioId, clientUserId } = req.params;
-      await db
-        .update(studioMemberships)
-        .set({ isArchived: true, status: "revoked", updatedAt: new Date() })
-        .where(and(
-          eq(studioMemberships.studioId, studioId),
-          eq(studioMemberships.clientUserId, clientUserId),
-        ));
-      return res.json({ success: true });
-    }
     console.error("Error archiving client:", err);
     res.status(500).json({ error: "Failed to archive client" });
   }
 });
 
-router.patch("/:studioId/clients/:clientUserId/restore", async (req, res) => {
-  try {
-    const userId = await getUserId(req);
-    if (!userId) return res.status(401).json({ error: "Authentication required" });
-    const { studioId, clientUserId } = req.params;
-
-    const [studio] = await db
-      .select()
-      .from(studios)
-      .where(and(eq(studios.id, studioId), eq(studios.ownerUserId, userId)));
-    if (!studio) return res.status(404).json({ error: "Studio not found" });
-
-    try { await assertSameOrg(userId, clientUserId); } catch (err) {
-      if (handleOrgIsolationError(err, res)) return; throw err;
-    }
-
-    // For physician studios (clinic type), verify the patient has current legal acceptance
-    // before restoring the relationship. On a normal lifecycle the docs are already accepted,
-    // so this check passes silently. If the original connection bypassed the gate (legacy),
-    // the patient must complete acceptance through the normal connect flow first.
-    if (studio.type === "clinic") {
-      const legalCheck = await checkLegalAcceptance(clientUserId, "patient_physician");
-      if (!legalCheck.allAccepted) {
-        return res.status(409).json({
-          code: "LEGAL_ACCEPTANCE_REQUIRED",
-          missing: legalCheck.missing,
-          flow: "patient_physician",
-          error: "Patient must accept all required legal documents before this connection can be restored.",
-        });
-      }
-    }
-
-    await activateProCareClient(clientUserId, userId, "provider_unarchive");
-
-    console.log(`♻️ [StudioRestore] Client ${clientUserId} fully reactivated by pro ${userId} (studio ${studioId})`);
-    res.json({ success: true });
-  } catch (error) {
-    if (error instanceof ActivationError) {
-      return res.status(409).json({
-        code: error.code,
-        error: error.message,
-        message: error.message,
-        ...(error.messageEs ? { messageEs: error.messageEs } : {}),
-        ...(error.details ?? {}),
-      });
-    }
-    console.error("Error restoring client:", error);
-    res.status(500).json({ error: "Failed to restore client" });
-  }
+/** Kept so older app versions get a clear refusal instead of a silent 404. */
+router.patch("/:studioId/clients/:clientUserId/restore", (_req, res) => {
+  res.status(410).json({
+    code: "FRESH_INVITATION_REQUIRED",
+    error: "Restoring a client is no longer available. Send a new Care Team invitation.",
+    message: "Restoring a client is no longer available. Send a new Care Team invitation.",
+    messageEs: "Ya no se puede restaurar un cliente. Envía una nueva invitación del equipo de cuidado.",
+  });
 });
 
 router.post("/:studioId/invite", async (req, res) => {

@@ -161,3 +161,4 @@
 - [From Scratch recipe package](from-scratch-recipe-package.md) — Recipe Maker entry opens staged preparation and one saved recipe; prove saving and retrieval before building the new workflow.
 - [Universal protocol direction](universal-nutrition-protocol-direction.md) — reuse shared systems; specify Phase 1 before implementation; preserve oncology and keep shadow authority inactive.
 - [Nutrition intelligence and decision transparency](nutrition-intelligence-transparency.md) — adapt rather than reject (~95-96% engineering target); explain actual system decisions via one shared mechanism; evaluate validator completion impact.
+- [ProCare relationship ending](procare-relationship-ending.md) — no manual restore; fresh accepted invitation only; history migration needs release approval.

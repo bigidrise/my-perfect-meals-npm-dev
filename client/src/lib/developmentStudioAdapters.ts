@@ -73,8 +73,10 @@ export function createDevelopmentRosterAdapter(options: {
   return {
     async load() {
       const rows = await Promise.all(patients.map(async patient => {
-        const [saved, invitation, inbox, detail] = await Promise.all([
-          dashboard(patient.id),
+        const saved = await dashboard(patient.id);
+        // Archived means disconnected: read nothing else about this patient.
+        if (saved?.dashboard.archived) return { patient, saved, invitation: null, inbox: [], latest: undefined };
+        const [invitation, inbox, detail] = await Promise.all([
           apiRequest<{ invitation: DemoCareInvitation | null }>(invitationPath(workspaceId, patient.id)),
           patientMessages(patient),
           getDemoPatient(workspaceId, patient.id),
@@ -98,18 +100,19 @@ export function createDevelopmentRosterAdapter(options: {
         }])),
       };
     },
-    inbox: async () => (await Promise.all(patients.map(patientMessages))).flat(),
+    inbox: async () => (await Promise.all(patients.map(async patient =>
+      (await dashboard(patient.id))?.dashboard.archived ? [] : patientMessages(patient)))).flat(),
     markRead(patientId) {
       globalThis.sessionStorage?.setItem(seenKey, JSON.stringify([...new Set([...seen(), patientId])]));
     },
     archive: id => update(id, current => ({ ...current, archived: true })),
-    restore: id => update(id, current => ({ ...current, archived: false })),
     remove: unavailable("Permanently deleting a test patient"),
     protocolFlags: id => flags[id],
     checkIns: {
       async load() {
         const all = await Promise.all(patients.map(async patient => {
           const saved = await dashboard(patient.id);
+          if (saved?.dashboard.archived) return [];
           return (saved?.dashboard.followups ?? []).filter(row => !row.done).map(row => ({
             id: row.id, clientUserId: patient.id, clientName: patient.label, dueAt: row.dueAt, note: row.note, done: row.done,
           }));

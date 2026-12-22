@@ -2199,9 +2199,14 @@ async function acceptBusinessInvitation(req: any, res: any) {
             sourceBusinessId: invite.sourceBusinessId ?? business.id,
             partnerRecordId: invite.partnerRecordId ?? null,
           },
+          // An invite older than a disconnection can never reconnect it.
+          invite.createdAt ?? null,
         );
       } catch (error) {
         if (error instanceof ActivationError) {
+          if (error.code === "FRESH_INVITATION_REQUIRED") {
+            return res.status(409).json({ error: error.message, code: error.code, messageEs: error.messageEs });
+          }
           const isRelationshipConflict =
             error.code === "CLIENT_ALREADY_HAS_ACTIVE_PROFESSIONAL"
             || error.code === "ATTRIBUTION_CONFLICT";

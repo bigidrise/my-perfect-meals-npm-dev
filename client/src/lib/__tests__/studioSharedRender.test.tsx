@@ -128,14 +128,16 @@ describe("Client roster", () => {
     onlySynthetic();
   });
 
-  test("Development archive and restore persist to the test dashboard", async () => {
+  test("Development archive persists, is listed, and offers no restore", async () => {
     render(<ProClients workspace="clinician" adapter={roster()} />);
     fireEvent.click(await screen.findByRole("button", { name: /clients.archive$/ }));
     fireEvent.click(screen.getByText("clients.archiveConfirm"));
     await waitFor(() => expect(mockDashboard.archived).toBe(true));
     fireEvent.click(screen.getByText("clients.showArchived"));
-    fireEvent.click(await screen.findByRole("button", { name: /clients.restore/ }));
-    await waitFor(() => expect(mockDashboard.archived).toBe(false));
+    expect(await screen.findByText("clients.archivedRecord")).toBeInTheDocument();
+    for (const name of [/restore/i, /clients.open/]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
     onlySynthetic();
   });
 });

@@ -1391,7 +1391,7 @@
     "physicianLock": "Physician ProCare está disponible para médicos con licencia.",
     "trainerLock": "Trainer ProCare está disponible para entrenadores y coaches certificados.",
     "connectedHeading": "ProCare Conectado",
-    "connectedDesc": "Tu proveedor puede ver y gestionar tu plan nutricional según los permisos que hayas establecido. Puedes desconectarte en cualquier momento — para reconectarte necesitarás un nuevo código de acceso de tu proveedor.",
+    "connectedDesc": "Tu proveedor puede ver y gestionar tu plan de nutrición según los permisos que hayas establecido. Puedes desconectarte en cualquier momento; para reconectarte necesitas una nueva invitación del equipo de cuidado que tú aceptes.",
     "disconnectBtn": "Desconectar de {{name}}",
     "connectHeading": "Conectar con tu Proveedor",
     "connectDesc": "Usa el código de acceso de tu proveedor para vincular tu cuenta con tu entrenador, instructor o médico a través del sistema ProCare.",
@@ -1410,7 +1410,7 @@
     "physicianRole": "Médico / Proveedor de Salud",
     "physicianRoleDesc": "Médicos con licencia, enfermeros practicantes y proveedores de atención médica",
     "disconnectConfirm": "¿Desconectar?",
-    "disconnectDesc": "Esto eliminará tu conexión ProCare con {{name}}. Tu historial se conserva — para reconectarte necesitarás un nuevo código de acceso de tu proveedor.",
+    "disconnectDesc": "Esto termina de inmediato tu conexión ProCare con {{name}}. Tu historial se conserva. Para reconectarte necesitarás una nueva invitación del equipo de cuidado.",
     "disconnectYes": "Sí, Desconectar",
     "disconnecting": "Desconectando…",
     "errorDisconnect": "Error al desconectar. Por favor intenta de nuevo.",
@@ -2154,9 +2154,9 @@
       "permanentDeleteLabel": "Eliminar permanentemente a {{name}}",
       "desktopRequiredDescription": "Las carpetas de clientes están diseñadas para ordenadores o tabletas. Utiliza una pantalla más amplia, la vista de escritorio o gira el dispositivo a modo horizontal para abrir esta carpeta.",
       "archiveTitle": "¿Archivar a {{name}}?",
-      "archiveBody": "Revisa esta acción antes de confirmar. Los clientes archivados se ocultan de tu lista activa.",
-      "archiveConfirm": "¿Archivar este cliente?",
-      "archiveSubtitle": "Los clientes archivados se ocultarán de su lista de clientes activos.",
+      "archiveBody": "Esto termina ahora tu conexión con {{name}}. Perderás el acceso a sus registros actuales y solo se conservará un registro archivado. Para reconectarse, envía una nueva invitación del equipo de cuidado que la persona acepte.",
+      "archiveConfirm": "Archivar y desconectar",
+      "archiveSubtitle": "Al archivar, este cliente se desconecta de inmediato.",
       "back": "Atrás",
       "cancel": "Cancelar",
       "desktopRequired": "Utilice un navegador de escritorio para gestionar clientes.",
@@ -2165,7 +2165,10 @@
       "inboxLoading": "Cargando mensajes…",
       "inboxSubtitle": "Mensajes recientes",
       "inboxTitle": "Bandeja de entrada del cliente",
-      "restore": "Restaurar",
+      "archiveSuccess": "Cliente desconectado y archivado.",
+      "archiveFailed": "No se pudo archivar. El cliente sigue conectado. Inténtalo de nuevo.",
+      "archivedRecord": "Desconectado. Para reconectar, envía una nueva invitación del equipo de cuidado.",
+      "archivedLoadFailed": "No se pudieron cargar los registros archivados.",
       "showArchived": "Mostrar archivados",
       "tapInbox": "Toque un mensaje para abrir la carpeta del cliente.",
       "tourTitle": "Tour de clientes",
@@ -5458,6 +5461,7 @@
     "errorLoadDetails": "Could not load invitation details. Please try again.",
     "errorLoadDetailsNetwork": "Could not load invitation details. Please check your connection and try again.",
     "errorConnectionIssue": "Connection error. Please check your connection and try again.",
+    "errorFreshInvitation": "Esta invitación se envió antes de que terminara tu conexión. Pide a tu proveedor que envíe una nueva invitación del equipo de cuidado.",
     "errorGenericFallback": "Something went wrong. Please try again.",
     "connecting": "Conectándote al estudio…",
     "tokenNotFound": "No se encontró el token de invitación. Por favor, utiliza el enlace de tu correo electrónico de invitación.",
@@ -6999,11 +7003,11 @@
       },
       "studio-portal-archive": {
         "title": "Archivar un cliente",
-        "description": "Utiliza Archivar para retirar un cliente de la lista activa después de revisar la confirmación. La guía no archiva a nadie."
+        "description": "Archivar desconecta de inmediato a un cliente y conserva un registro archivado. Revisa primero la confirmación. El recorrido no archiva a nadie."
       },
       "studio-portal-archived": {
         "title": "Mostrar archivados",
-        "description": "Consulta los clientes archivados cuando necesites revisar o restaurar un registro."
+        "description": "Cambia a los registros archivados. No se pueden restaurar; para reconectar, envía una nueva invitación desde el equipo de cuidado."
       }
     },
     "studioCareTeam": {

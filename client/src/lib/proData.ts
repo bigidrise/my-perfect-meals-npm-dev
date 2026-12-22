@@ -310,14 +310,6 @@ export const proStore = {
     }
   },
   
-  restoreClient(id: string) {
-    const client = state.clients.find(c => c.id === id);
-    if (client) {
-      client.archived = false;
-      saveState(state);
-    }
-  },
-  
   deleteClient(id: string) {
     // Record tombstone keys BEFORE removing the client so we can look them up
     const dying = state.clients.find(c => c.id === id);

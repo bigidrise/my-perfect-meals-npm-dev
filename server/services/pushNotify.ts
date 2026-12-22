@@ -1,3 +1,4 @@
+import { notEndedMembership } from "./connectedMembership";
 import { sendPushToSubscription } from "./push";
 import { db } from "../db";
 import { users } from "../../shared/schema";
@@ -52,7 +53,7 @@ export async function pushToCoachOfClient(clientUserId: string, payload: PushPay
       .select({ ownerUserId: studios.ownerUserId })
       .from(studioMemberships)
       .innerJoin(studios, eq(studios.id, studioMemberships.studioId))
-      .where(eq(studioMemberships.clientUserId, clientUserId))
+      .where(and(eq(studioMemberships.clientUserId, clientUserId), notEndedMembership()))
       .limit(1);
 
     if (rows.length > 0) {

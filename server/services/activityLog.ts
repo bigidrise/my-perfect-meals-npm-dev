@@ -1,6 +1,7 @@
+import { notEndedMembership } from "./connectedMembership";
 import { db } from "../db";
 import { clientActivityLog, studioMemberships } from "../db/schema/studio";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 type ActivityAction =
   | "membership_created" | "membership_activated" | "membership_paused" | "membership_disconnected"
@@ -52,7 +53,7 @@ export async function logClientActivityForStudioMember(
     const [membership] = await db
       .select()
       .from(studioMemberships)
-      .where(eq(studioMemberships.clientUserId, clientUserId));
+      .where(and(eq(studioMemberships.clientUserId, clientUserId), notEndedMembership()));
 
     if (!membership) return false;
 

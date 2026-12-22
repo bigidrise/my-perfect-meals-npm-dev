@@ -14,7 +14,6 @@ import type { ClientProfile, ProRole, WorkspaceType, BuilderType } from "@/lib/p
 import {
   ArrowLeft,
   Archive,
-  RotateCcw,
   LinkIcon,
   FolderOpen,
   MessageSquare,
@@ -71,6 +70,11 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
   const proStoreRef = useRef<(typeof import("@/lib/proData"))["proStore"] | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [dbSynced, setDbSynced] = useState(false);
+  // Server history of ended engagements. Never cached locally, never openable.
+  const [engagements, setEngagements] = useState<ClientProfile[]>([]);
+  const [engagementsFailed, setEngagementsFailed] = useState(false);
+  const studioIdRef = useRef<string | null>(null);
+  const archivingRef = useRef(new Set<string>());
   const [folderClient, setFolderClient] = useState<ClientProfile | null>(null);
   const [folderOpen, setFolderOpen] = useState(false);
   const [archivePendingClient, setArchivePendingClient] = useState<ClientProfile | null>(null);
@@ -194,6 +198,9 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
         return;
       }
 
+      studioIdRef.current = studio.id;
+      await loadEngagements(studio.id);
+
       const clientsRes = await fetch(
         apiUrl(`/api/studios/${studio.id}/clients?workspace=${resolvedWorkspace}`),
         { headers },
@@ -231,10 +238,6 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
       const localClients = proStore.listClients(resolvedWorkspace);
 
       for (const dbClient of dbClients) {
-        if (proStore.isClientTombstoned(dbClient.clientUserId, dbClient.email)) {
-          continue;
-        }
-
         const builderMap: Record<string, BuilderType> = {
           weekly: "weekly",
           diabetic: "diabetic",
@@ -342,43 +345,58 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
     }
   }
 
-  const runAdapterAction = async (action: Promise<void>) => {
+  async function loadEngagements(studioId: string) {
     try {
-      await action;
-      await loadFromAdapter();
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "That change could not be saved.");
+      const data = await apiRequest(`/api/studios/${studioId}/clients/archived?workspace=${resolvedWorkspace}`);
+      setEngagements((data.engagements ?? []).map((e: any): ClientProfile => ({
+        id: `engagement-${e.id}`,
+        name: e.clientName,
+        workspace: resolvedWorkspace,
+        archived: true,
+        dbBacked: true,
+        ...(e.assignedBuilder ? { assignedBuilder: e.assignedBuilder } : {}),
+      })));
+      setEngagementsFailed(false);
+    } catch {
+      setEngagementsFailed(true);
     }
-  };
+  }
 
+  // Nothing changes on screen until the server confirms the disconnection.
   const archiveClient = async (id: string) => {
-    if (adapter) return runAdapterAction(adapter.archive(id));
-    const { proStore } = await import("@/lib/proData");
-    proStore.archiveClient(id);
-    setClients([...proStore.listClients(resolvedWorkspace)]);
-    const client = proStore.getClient(id);
-    if (client?.studioId && client?.clientUserId) {
-      try {
-        await apiRequest(`/api/studios/${client.studioId}/clients/${client.clientUserId}/archive`, { method: "PATCH" });
-      } catch { }
+    if (archivingRef.current.has(id)) return;
+    archivingRef.current.add(id);
+    try {
+      if (adapter) {
+        await adapter.archive(id);
+        await loadFromAdapter();
+      } else {
+        const { proStore } = await import("@/lib/proData");
+        const client = proStore.getClient(id);
+        const userId = client?.clientUserId ?? client?.userId;
+        if (userId) {
+          const studioId = client?.studioId ?? studioIdRef.current;
+          if (!studioId) throw new Error("Studio unavailable");
+          await apiRequest(`/api/studios/${studioId}/clients/${userId}/archive`, { method: "PATCH" });
+          // Removed without a tombstone so a later re-invitation can reappear.
+          proStore.saveClients(proStore.listClients().filter((c) => c.id !== id));
+          setClients([...proStore.listClients(resolvedWorkspace)]);
+          await loadEngagements(studioId);
+        } else {
+          proStore.archiveClient(id);
+          setClients([...proStore.listClients(resolvedWorkspace)]);
+        }
+      }
+      showToast(t("clients.archiveSuccess"));
+    } catch {
+      showToast(t("clients.archiveFailed"));
+    } finally {
+      archivingRef.current.delete(id);
     }
   };
 
-  const restoreClient = async (id: string) => {
-    if (adapter) return runAdapterAction(adapter.restore(id));
-    const { proStore } = await import("@/lib/proData");
-    proStore.restoreClient(id);
-    setClients([...proStore.listClients(resolvedWorkspace)]);
-    const client = proStore.getClient(id);
-    if (client?.studioId && client?.clientUserId) {
-      try {
-        await apiRequest(`/api/studios/${client.studioId}/clients/${client.clientUserId}/restore`, { method: "PATCH" });
-      } catch { }
-    }
-  };
-
+  /** Local-only records that never had a server relationship. */
   const deleteClient = async (id: string, _name: string) => {
-    if (adapter) return runAdapterAction(adapter.remove(id));
     const { proStore } = await import("@/lib/proData");
     proStore.deleteClient(id);
     setClients([...proStore.listClients(resolvedWorkspace)]);
@@ -491,6 +509,10 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
     };
     return labels[context] ?? "Recorded";
   }
+
+  const visibleClients = showArchived
+    ? [...engagements, ...clients.filter((c) => c.archived && (adapter || !(c.clientUserId ?? c.userId)))]
+    : clients.filter((c) => !c.archived);
 
   const backPath = isPhysician ? "/care-team/physician" : "/care-team/trainer";
   const portalTitle = isPhysician
@@ -642,17 +664,19 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {clients.filter((c) => (showArchived ? c.archived : !c.archived)).length === 0 ? (
+          {showArchived && engagementsFailed && (
+            <p role="alert" className="text-sm text-orange-100">{t("clients.archivedLoadFailed")}</p>
+          )}
+          {visibleClients.length === 0 ? (
             <div data-walkthrough-target="studio-portal-client-list" className="text-white">
               {showArchived
                 ? t(isPhysician ? "clients.noArchivedPatients" : "clients.noArchivedClients")
                 : t(isPhysician ? "clients.noActivePatients" : "clients.noActiveClients")}
             </div>
           ) : (
-            clients
-              .filter((c) => (showArchived ? c.archived : !c.archived))
+            visibleClients
               .map((c) => {
-                const clientUnread = c.clientUserId ? (unreadMap[c.clientUserId] || 0) : 0;
+                const clientUnread = !c.archived && c.clientUserId ? (unreadMap[c.clientUserId] || 0) : 0;
                 return (
                   <Card
                     key={c.id}
@@ -675,7 +699,7 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
                         )}
                       </div>
 
-                        {isPhysician && c.clientUserId && glucoseSummaries[c.clientUserId] && (
+                        {isPhysician && !c.archived && c.clientUserId && glucoseSummaries[c.clientUserId] && (
                          <div className="rounded-lg border border-orange-500/25 bg-orange-500/10 px-3 py-2">
                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                              <span className="text-sm font-bold text-white">
@@ -701,17 +725,9 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
 
                       <div className="flex items-center gap-2">
                         {c.archived ? (
-                          <>
-                            <Button
-                              onClick={() => restoreClient(c.id)}
-                              variant="outline"
-                              size="sm"
-                              className="bg-green-600/20 border-green-500/30 text-green-300"
-                              data-testid={`button-restore-client-${c.id}`}
-                            >
-                              <RotateCcw className="h-4 w-4 mr-1" />
-                              {t("clients.restore")}
-                            </Button>
+                          adapter || c.dbBacked || c.clientUserId ? (
+                            <p className="text-sm text-gray-300">{t("clients.archivedRecord")}</p>
+                          ) : (
                             <TrashButton
                               onClick={() => deleteClient(c.id, c.name)}
                               size="sm"
@@ -720,7 +736,7 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
                               ariaLabel={t("clients.permanentDeleteLabel", { name: c.name })}
                               data-testid={`button-delete-client-${c.id}`}
                             />
-                          </>
+                          )
                         ) : (
                           <>
                             <Button
@@ -750,7 +766,7 @@ export default function ProClients({ workspace, adapter, notice }: ProClientsPro
 
                       {(c.dbBacked || c.role || getBuilderBadge(c)) && (
                         <div data-walkthrough-target="studio-portal-status" className="flex gap-2 flex-wrap">
-                          {c.dbBacked && (
+                          {c.dbBacked && !c.archived && (
                             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-500/30 text-green-200 border border-green-400/30">
                               <LinkIcon className="h-3 w-3" />
                               {t("clients.linked")}

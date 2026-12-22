@@ -1,3 +1,4 @@
+import { notEndedMembership } from "../services/connectedMembership";
 import { Router, Request, Response } from "express";
 import Stripe from "../services/isolatedStripeClient";
 import { db } from "../db";
@@ -252,6 +253,10 @@ router.post("/activate-client/:clientId", requireAuth, requireEmailService, asyn
         return { kind: "already_active" as const };
       }
 
+      if (membership[0].isArchived || membership[0].status === "revoked") {
+        return { kind: "ended" as const };
+      }
+
       const [studioRow] = await tx
         .select({ id: studios.id, ownerUserId: studios.ownerUserId, type: studios.type })
         .from(studios)
@@ -288,6 +293,13 @@ router.post("/activate-client/:clientId", requireAuth, requireEmailService, asyn
 
     if (activationOutcome.kind === "not_found") {
       return res.status(404).json({ ok: false, error: "Client membership not found" });
+    }
+    if (activationOutcome.kind === "ended") {
+      return res.status(409).json({
+        ok: false,
+        code: "FRESH_INVITATION_REQUIRED",
+        error: "This connection ended. Send a new Care Team invitation to reconnect.",
+      });
     }
     if (activationOutcome.kind === "already_active") {
       return res.status(200).json({ ok: true, alreadyActive: true });
@@ -359,7 +371,7 @@ router.get("/queue/new-clients", requireAuth, async (req: Request, res: Response
         createdAt: studioMemberships.createdAt,
       })
       .from(studioMemberships)
-      .where(eq(studioMemberships.studioId, coach.studioId));
+      .where(and(eq(studioMemberships.studioId, coach.studioId), notEndedMembership()));
 
     const clientIds = memberships.map((m) => m.clientUserId);
 
