@@ -29,8 +29,7 @@ export default defineConfig({
   root: path.resolve(import.meta.dirname, "client"),
   // Keep the live preview's optimized modules separate from build/test tooling.
   // A distinct URL also invalidates browser-cached imports from the old cache.
-  // A second, isolated Development instance supplies its own cache directory.
-  cacheDir: process.env.MPM_VITE_CACHE_DIR || path.resolve(import.meta.dirname, "node_modules", ".vite-development"),
+  cacheDir: path.resolve(import.meta.dirname, "node_modules", ".vite-development"),
   build: {
     outDir: path.resolve(import.meta.dirname, "client", "dist"),
     emptyOutDir: true,

@@ -7,6 +7,7 @@ import { logAudit } from "../lib/auditLog";
 import { checkLegalAcceptance } from "./legalCheck";
 import { providerHasProCareStudioAccess } from "./procareProviderAccess";
 import { ensureStudioForTrainer, type EnsuredStudio } from "./studioBridge";
+import { provisionProfessionalAccess } from "./professionalAccessProvisioning";
 import { getAcademyProgression } from "./academyProgression";
 import { isClinicalPractitionerRole } from "@shared/professionalRoles";
 import { identityRequiresIndependentCredentialReview } from "./professionalIdentityCredentialBoundary";
@@ -146,6 +147,7 @@ export async function ensureProviderStudioReady(
   providerUserId: string,
   options: { requireTraining?: boolean } = {},
 ): Promise<ProviderStudioProvisionResult> {
+  await provisionProfessionalAccess(providerUserId);
   const readiness = await getProviderStudioReadiness(providerUserId, options);
   if (!readiness.ok) return readiness;
 
