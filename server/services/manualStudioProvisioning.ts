@@ -43,7 +43,7 @@ export async function provisionManualStudio(ownerUserId: string, input: ManualSt
     }
     // The global readiness reader sees the locked, committed identity. A role
     // transition cannot occur between these checks and the provisioning commit.
-    const readiness = await getProviderStudioReadiness(ownerUserId);
+    const readiness = await getProviderStudioReadiness(ownerUserId, { workspaceSetupOnly: true });
     if (!readiness.ok) {
       throw new ManualStudioProvisioningError(403, readiness.code ?? "PROVIDER_ROLE_REQUIRED",
         readiness.message ?? "Professional setup is required.", readiness);

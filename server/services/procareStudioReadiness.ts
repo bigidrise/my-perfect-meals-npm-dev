@@ -54,7 +54,7 @@ export async function readOwnedBusinessStudio(providerUserId: string) {
  */
 export async function getProviderStudioReadiness(
   providerUserId: string,
-  options: { requireTraining?: boolean; requireSubscription?: boolean } = {},
+  options: { requireTraining?: boolean; requireSubscription?: boolean; workspaceSetupOnly?: boolean } = {},
 ): Promise<ProviderStudioReadiness> {
   const [provider] = await db
     .select({
@@ -134,7 +134,7 @@ export async function getProviderStudioReadiness(
     };
   }
 
-  if (await patientAccessNeedsLicense(providerUserId, provider.professionalRole)) {
+  if (!options.workspaceSetupOnly && await patientAccessNeedsLicense(providerUserId, provider.professionalRole)) {
     return { ok: false, code: "LICENSE_REQUIRED", message: LICENSE_REQUIRED_MESSAGE };
   }
 
@@ -143,7 +143,7 @@ export async function getProviderStudioReadiness(
 
 export async function ensureProviderStudioReady(
   providerUserId: string,
-  options: { requireTraining?: boolean } = {},
+  options: { requireTraining?: boolean; workspaceSetupOnly?: boolean } = {},
 ): Promise<ProviderStudioProvisionResult> {
   await provisionProfessionalAccess(providerUserId);
   const readiness = await getProviderStudioReadiness(providerUserId, options);
@@ -205,7 +205,7 @@ export async function backfillEligibleProviderStudios(
 
   for (const provider of eligibleCandidates) {
     try {
-      const result = await ensureProviderStudioReady(provider.id);
+      const result = await ensureProviderStudioReady(provider.id, { workspaceSetupOnly: true });
       if (!result.ok || !result.studio) {
         summary.skipped += 1;
         console.warn(`[ProCareStudioBackfill] Skipped provider ${provider.id}: ${result.code ?? "NOT_READY"}`);
