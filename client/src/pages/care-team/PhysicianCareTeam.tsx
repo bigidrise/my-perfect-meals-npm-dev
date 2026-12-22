@@ -1,10 +1,5 @@
-import type { ReactNode } from "react";
-import StudioCareTeam from "@/components/pro/StudioCareTeam";
+import StudioCareTeam, { type StudioCareTeamProps } from "@/components/pro/StudioCareTeam";
 
-export default function PhysicianCareTeamPage({
-  syntheticContent,
-}: {
-  syntheticContent?: ReactNode;
-} = {}) {
-  return <StudioCareTeam workspace="clinician" syntheticContent={syntheticContent} />;
+export default function PhysicianCareTeamPage({ adapter, notice }: Pick<StudioCareTeamProps, "adapter" | "notice"> = {}) {
+  return <StudioCareTeam workspace="clinician" adapter={adapter} notice={notice} />;
 }

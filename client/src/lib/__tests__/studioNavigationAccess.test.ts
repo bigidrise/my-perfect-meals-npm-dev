@@ -21,6 +21,53 @@ function availability(
 }
 
 describe("Studio navigation access", () => {
+  it("exposes isolated physician navigation without requiring live clinical readiness", () => {
+    const access = deriveStudioNavigationAccess(availability({
+      destination: "/pro-portal",
+      readiness: "professional_setup_required",
+      kind: "clinic",
+    }), null, {
+      development: true,
+      operatingStatus: "demo_only",
+      physicianInterface: "original",
+    });
+
+    expect(access).toEqual({
+      studioVisible: true,
+      studioDestination: "/pro/physician-clients",
+      proPortalVisible: true,
+      proPortalDestination: "/pro/physician-clients",
+      careTeamVisible: true,
+      careTeamDestination: "/care-team/physician",
+    });
+  });
+
+  it.each([
+    { development: false, operatingStatus: "demo_only", physicianInterface: "original" },
+    { development: true, operatingStatus: null, physicianInterface: "original" },
+    { development: true, operatingStatus: "demo_only", physicianInterface: null },
+  ])("does not expose isolated navigation outside its designated presentation context: %p", (presentation) => {
+    const access = deriveStudioNavigationAccess(availability({
+      destination: "/pro-portal",
+      readiness: "professional_setup_required",
+      kind: "clinic",
+    }), null, presentation);
+
+    expect(access.careTeamVisible).toBe(false);
+    expect(access.proPortalVisible).toBe(false);
+  });
+
+  it("does not expose isolated navigation before workspace discovery", () => {
+    const access = deriveStudioNavigationAccess(null, null, {
+      development: true,
+      operatingStatus: "demo_only",
+      physicianInterface: "original",
+    });
+
+    expect(access.careTeamVisible).toBe(false);
+    expect(access.proPortalVisible).toBe(false);
+  });
+
   it.each(["general_nutrition", "legacy_provider", null])(
     "keeps an authorized Studio and its Care Team visible for atypical role %p",
     (role) => {

@@ -1,3 +1,4 @@
+import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
@@ -37,9 +38,11 @@ function MacroDiff({ label, prev, curr }: { label: string; prev: number | null; 
 }
 
 export default function ProClientProgramHistory({ clientId }: { clientId: string }) {
+  const isolatedRead = useIsolatedClientReader();
   const { data, isLoading, isError } = useQuery<{ history: ProgramEntry[] }>({
     queryKey: ["pro-program-history", clientId],
     queryFn: async () => {
+      if (isolatedRead) return isolatedRead(`/api/pro/clients/${clientId}/program-history`);
       const res = await fetch(apiUrl(`/api/pro/clients/${clientId}/program-history`), {
         headers: { ...getAuthHeaders() },
         credentials: "include",

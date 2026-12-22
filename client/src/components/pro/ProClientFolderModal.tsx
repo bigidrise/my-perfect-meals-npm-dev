@@ -1,3 +1,4 @@
+import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
 import { isClinicalIndicatorActive } from "@shared/clinicalProtocolIdentity";
@@ -260,6 +261,7 @@ export default function ProClientFolderModal({
   const folderTour = useQuickTour("client-folder");
 
   const [glp1PhysicianActive, setGlp1PhysicianActive] = useState(false);
+  const [testLimitation, setTestLimitation] = useState("");
 
   const resolutionScope = JSON.stringify([user?.id, client?.email, client?.clientUserId, client?.userId, client?.studioId]);
   const [resolvedClient, setResolvedClient] = useState<{ scope: string; id: string } | null>(null);
@@ -270,6 +272,9 @@ export default function ProClientFolderModal({
   const { protocols: effectiveIndicatorProtocols } = useEffectiveClinicalProtocols(open ? clientId : null);
   const studioId = resolvedStudioId || client?.studioId || null;
   const hasDbBackedId = !!(client?.clientUserId || client?.userId);
+  // Test folders show the same panels, but only when an isolated reader is present.
+  const isolatedRead = useIsolatedClientReader();
+  const panelClientId = syntheticSource ? (isolatedRead ? client?.id ?? null : null) : clientId;
 
   useEffect(() => {
     translationGeneration.current++;
@@ -649,6 +654,7 @@ export default function ProClientFolderModal({
   };
 
   const handleDeleteEntry = async (entry: TabletEntry) => {
+    if (syntheticSource) { setTestLimitation("Nothing was deleted. Deleting is not available in this test folder."); return; }
     if (!clientId) return;
     try {
       const res = await fetch(apiUrl(`/api/pro/tablet/${clientId}/entry/${entry.id}`), {
@@ -1170,8 +1176,9 @@ export default function ProClientFolderModal({
 
         <div className="space-y-3 overflow-y-auto flex-1 pt-2 px-4 pb-4">
           {syntheticSource && <p role="status" className="rounded-lg border border-orange-300/30 p-3 text-xs">
-            Development synthetic folder. Messages are read-only; provider notes save locally.
-            Live metrics, protocol execution, translation, voice, and video are unavailable.
+            Development test folder. Provider notes save to this test workspace. Sending or deleting messages,
+            translation, voice and video are not available here.
+            {testLimitation && <span role="alert" className="mt-1 block font-semibold text-orange-200">{testLimitation}</span>}
           </p>}
           <div className="flex flex-wrap gap-2">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
@@ -1560,19 +1567,19 @@ export default function ProClientFolderModal({
               )}
             </div>
 
-            {clientId && <StudioMetricsSnapshot clientId={clientId} />}
+            {panelClientId && <StudioMetricsSnapshot clientId={panelClientId} />}
 
-            {clientId && <ProClientComplianceSnapshot clientId={clientId} />}
+            {panelClientId && <ProClientComplianceSnapshot clientId={panelClientId} />}
 
-            {clientId && <ProClientProgramHistory clientId={clientId} />}
+            {panelClientId && <ProClientProgramHistory clientId={panelClientId} />}
 
-            {clientId && <ProClientWeightSnapshot clientId={clientId} />}
+            {panelClientId && <ProClientWeightSnapshot clientId={panelClientId} />}
 
-            {clientId && isPhysician && <ProBloodGlucosePanel clientId={clientId} />}
+            {panelClientId && isPhysician && <ProBloodGlucosePanel clientId={panelClientId} />}
 
-            {clientId && isPhysician && <ProClientLabsSnapshot clientId={clientId} />}
+            {panelClientId && isPhysician && <ProClientLabsSnapshot clientId={panelClientId} />}
 
-            {clientId && <ProNutritionStrategyCard clientId={clientId} isPhysician={isPhysician} />}
+            {panelClientId && <ProNutritionStrategyCard clientId={panelClientId} isPhysician={isPhysician} />}
 
             <Button
               className="w-full justify-between bg-purple-600 text-white hover:bg-purple-700"

@@ -6458,9 +6458,9 @@
   },
   "workspaceChooser": {
     "restrictions": {
-      "PHYSICIAN_AUTHORITY_UNVERIFIED": "Your existing Clinic is recognized. The account's stored professional identity is not Physician. A separately approved practitioner identity and applicable credential review are required before clinical access can be established. No role or patient permissions have been changed.",
-      "DEVELOPMENT_DEMO_RESTRICTED": "Your existing Clinic is recognized. This account remains restricted to Development test use; workspace discovery does not authorize access to live patient records.",
-      "DEVELOPMENT_METADATA_ONLY": "Existing workspaces are recognized. Workspace data and patient records remain restricted in this Development session.",
+      "PHYSICIAN_AUTHORITY_UNVERIFIED": "Clinical access requires verified practitioner identity and credentials.",
+      "DEVELOPMENT_DEMO_RESTRICTED": "Development test account — live patient records are restricted.",
+      "DEVELOPMENT_METADATA_ONLY": "Development test session — live workspace and patient data are restricted.",
       "unknown": "Workspace access is restricted and requires review. Contact support before continuing."
     },
     "selectionFailed": "Could not open this Organization Location. Review your workspace access before trying again."

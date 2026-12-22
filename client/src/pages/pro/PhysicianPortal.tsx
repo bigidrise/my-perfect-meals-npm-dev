@@ -3,16 +3,16 @@ import StudioPortal from "@/components/pro/StudioPortal";
 
 export default function PhysicianPortal({
   studioHome = false,
-  syntheticContent,
+  notice,
 }: {
   studioHome?: boolean;
-  syntheticContent?: ReactNode;
+  notice?: ReactNode;
 } = {}) {
   return (
     <StudioPortal
       workspace="clinician"
       studioHome={studioHome}
-      syntheticContent={syntheticContent}
+      notice={notice}
     />
   );
 }

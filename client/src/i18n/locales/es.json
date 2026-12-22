@@ -6734,9 +6734,9 @@
   },
   "workspaceChooser": {
     "restrictions": {
-      "PHYSICIAN_AUTHORITY_UNVERIFIED": "Se reconoce tu clínica existente. La identidad profesional registrada en esta cuenta no corresponde a un médico. Se requiere una identidad profesional aprobada por separado y la revisión de las credenciales correspondientes antes de establecer el acceso clínico. No se han modificado los roles ni los permisos de acceso a pacientes.",
-      "DEVELOPMENT_DEMO_RESTRICTED": "Se reconoce tu clínica existente. Esta cuenta sigue limitada a pruebas en el entorno de desarrollo. El reconocimiento de espacios de trabajo no autoriza el acceso a expedientes reales de pacientes.",
-      "DEVELOPMENT_METADATA_ONLY": "Se reconocen los espacios de trabajo existentes. Los datos de estos espacios y los expedientes de pacientes permanecen restringidos durante esta sesión de desarrollo.",
+      "PHYSICIAN_AUTHORITY_UNVERIFIED": "El acceso clínico requiere verificar la identidad y las credenciales profesionales.",
+      "DEVELOPMENT_DEMO_RESTRICTED": "Cuenta de prueba — los registros reales de pacientes están restringidos.",
+      "DEVELOPMENT_METADATA_ONLY": "Sesión de prueba — los datos reales del espacio de trabajo y de pacientes están restringidos.",
       "unknown": "El acceso al espacio de trabajo está restringido y requiere revisión. Comunícate con soporte antes de continuar."
     },
     "selectionFailed": "No se pudo abrir esta ubicación de la organización. Revisa tu acceso al espacio de trabajo antes de intentarlo de nuevo."

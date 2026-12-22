@@ -1223,7 +1223,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
                 {t("pro.clinicianDashboard.assignClinicalBuilder")}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {PHYSICIAN_BUILDER_KEYS.filter((k) => k !== "performance_competition" && k !== "weekly").map((key) => {
+                {PHYSICIAN_BUILDER_KEYS.filter((k) => k !== "performance_competition" && k !== "weekly" && k !== "beach_body").map((key) => {
                   const isActive = assignedBuilder === key;
                   return (
                     <Button

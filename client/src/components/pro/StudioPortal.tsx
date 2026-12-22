@@ -13,13 +13,13 @@ import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 export interface StudioPortalProps {
   workspace?: "trainer" | "clinician";
   studioHome?: boolean;
-  syntheticContent?: ReactNode;
+  notice?: ReactNode;
 }
 
 export default function StudioPortal({
   workspace = "trainer",
   studioHome = false,
-  syntheticContent,
+  notice,
 }: StudioPortalProps = {}) {
   const [, setLocation] = useLocation();
   const quickTour = useQuickTour("pro-portal");
@@ -46,7 +46,6 @@ export default function StudioPortal({
     : tTrainer("tourTitle");
 
   const rosterPath = isClinician ? "/pro/physician-clients" : "/pro/clients";
-  const careTeamPath = isClinician ? "/care-team/physician" : "/care-team/trainer";
 
   const tourSteps: TourStep[] = isClinician
     ? [
@@ -107,7 +106,7 @@ export default function StudioPortal({
         className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6 pb-8"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
       >
-        {syntheticContent}
+        {notice}
 
         <Card className="bg-black/30 backdrop-blur-lg border-white/20">
           <CardHeader>
@@ -115,25 +114,13 @@ export default function StudioPortal({
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              <p className="text-white/80">
-                {syntheticContent !== undefined
-                  ? "Open your Care Team or select a synthetic patient to review their dashboard. Patient records and invitations stay inside this test workspace."
-                  : comingSoonText}
-              </p>
+              <p className="text-white/80">{comingSoonText}</p>
               <Button
                 onClick={() => setLocation(rosterPath)}
                 className="w-full bg-orange-600 hover:bg-orange-700 text-white"
               >
                 {viewClientsLabel}
               </Button>
-              {syntheticContent !== undefined && (
-                <Button
-                  onClick={() => setLocation(careTeamPath)}
-                  className="w-full bg-white/10 border border-white/20 text-white hover:bg-white/20"
-                >
-                  Open Care Team
-                </Button>
-              )}
             </div>
           </CardContent>
         </Card>

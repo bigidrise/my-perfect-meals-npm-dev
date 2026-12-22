@@ -8,6 +8,7 @@ import { developmentStudioLoadingEnabled } from "@/lib/developmentStudioLoading"
 import { currentStudioNavigation } from "@/lib/studioTransition";
 import { StudioTransitionPanel } from "@/components/pro/DevelopmentStudioGuard";
 import DemoCareInvitation from "@/components/pro/DemoCareInvitation";
+import { createDevelopmentCareTeamAdapter, createDevelopmentRosterAdapter } from "@/lib/developmentStudioAdapters";
 import ProClients from "@/pages/pro/ProClients";
 import PhysicianPortal from "@/pages/pro/PhysicianPortal";
 import PhysicianCareTeam from "@/pages/care-team/PhysicianCareTeam";
@@ -281,6 +282,22 @@ export default function DemoPhysicianWorkspace({ fallback }: { fallback?: ReactN
     if (!canReadPatients || !context) return;
     void refreshPatients();
   }, [canReadPatients, context?.workspace.id, refreshPatients]);
+
+  // Both adapters are always supplied, so the shared pages never reach live APIs here.
+  const careTeamAdapter = useMemo(
+    () => createDevelopmentCareTeamAdapter(context?.workspace.id ?? "", canUseDemo ? patients : []),
+    [context?.workspace.id, canUseDemo, patients],
+  );
+  const rosterAdapter = useMemo(
+    () => createDevelopmentRosterAdapter({
+      workspaceId: context?.workspace.id ?? "",
+      patients: canReadPatients ? patients : [],
+      dashboards: false,
+      messages: canReadMessages,
+      openClient: id => setLocation(demoPhysicianClientPath(id)),
+    }),
+    [context?.workspace.id, canReadPatients, canReadMessages, patients, setLocation],
+  );
 
   const selectPatient = useCallback((id: string) => {
     detailEpoch.current += 1;
@@ -719,33 +736,22 @@ export default function DemoPhysicianWorkspace({ fallback }: { fallback?: ReactN
       />
     </div>
   );
+  const studioNotice = <>
+    {boundaryNotice}
+    {patientsLoading && <p role="status" className="text-white">Loading test patients…</p>}
+    {patientsError && <p role="alert" className="text-red-200">{patientsError}{" "}
+      <button type="button" className="underline" onClick={() => void refreshPatients()}>Retry</button></p>}
+  </>;
   if (page.kind === "home" || page.kind === "portal" || page.kind === "unavailable") {
-    return <PhysicianPortal studioHome={page.kind !== "portal"} syntheticContent={<>
-      {boundaryNotice}
+    return <PhysicianPortal studioHome={page.kind !== "portal"} notice={<>
+      {studioNotice}
       {page.kind === "unavailable" && <p role="status" className="rounded-xl border border-white/20 p-4 text-white">
         This page is not available in the synthetic Physician workspace. Use the Studio navigation above; live patient tools remain isolated.
       </p>}
     </>} />;
   }
   if (page.kind === "care-team") {
-    return <PhysicianCareTeam syntheticContent={<>
-      {boundaryNotice}
-      <section aria-label="Synthetic Care Team" className="space-y-4">
-        <h2 className="text-xl font-semibold text-white">Your Care Team — test patients</h2>
-        <p className="text-sm text-white/70">Invitations and Care Team connections below are simulated in this workspace. No real invitations are sent.</p>
-        {patientsLoading && <p role="status" className="text-white">Loading test patients…</p>}
-        {patientsError && <p role="alert" className="text-red-200">{patientsError}</p>}
-        <button type="button" onClick={() => void refreshPatients()} disabled={!canUseDemo || patientsLoading}
-          className="min-h-11 rounded-lg border border-white/30 px-4 text-white disabled:opacity-50">Refresh Care Team</button>
-        {patients.map(item => <article key={item.id} className="space-y-3 rounded-xl border border-white/20 bg-black/20 p-4">
-          <h3 className="font-semibold text-white">{item.label}</h3>
-          <p className="text-sm text-white/60">{item.scenario}</p>
-          <button type="button" onClick={() => setLocation(demoPhysicianClientPath(item.id))}
-            className="min-h-11 rounded-lg bg-purple-600 px-4 text-white">Open Client Dashboard</button>
-          {canUseDemo && <DemoCareInvitation workspaceId={context.workspace.id} patientId={item.id} />}
-        </article>)}
-      </section>
-    </>} />;
+    return <PhysicianCareTeam adapter={careTeamAdapter} notice={studioNotice} />;
   }
   if (page.kind === "client") {
     const authorizedPatient = canReadPatients && patients.some(item => item.id === page.patientId);
@@ -763,21 +769,5 @@ export default function DemoPhysicianWorkspace({ fallback }: { fallback?: ReactN
       </div>
     </main>;
   }
-  return (
-    <ProClients
-      workspace="clinician"
-      syntheticSource={{
-        patients,
-        selectedPatientId: selectedId,
-        loading: patientsLoading,
-        error: patientsError,
-        onRefresh: () => void refreshPatients(),
-        onSelect: id => {
-          if (canUseDemo && patients.some(item => item.id === id)) setLocation(demoPhysicianClientPath(id));
-        },
-        patientDetail: null,
-        boundaryNotice,
-      }}
-    />
-  );
+  return <ProClients workspace="clinician" adapter={rosterAdapter} notice={studioNotice} />;
 }

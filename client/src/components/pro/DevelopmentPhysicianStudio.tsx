@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import StudioPortal from "./StudioPortal";
@@ -6,7 +6,7 @@ import StudioCareTeam from "./StudioCareTeam";
 import ProClients from "@/pages/pro/ProClients";
 import ClinicianClientDashboard from "@/pages/pro/ClinicianClientDashboard";
 import DevelopmentPatientFolder from "./DevelopmentPatientFolder";
-import DemoCareInvitation from "./DemoCareInvitation";
+import { createDevelopmentCareTeamAdapter, createDevelopmentRosterAdapter } from "@/lib/developmentStudioAdapters";
 import { StudioLoadingPanel } from "./StudioLoadingPanel";
 import { acknowledgeDemoOnly, getDemoContext, getDemoPatients } from "@/lib/demoProfessional";
 import { authorizedDevelopmentStudio, readDevelopmentDashboard, writeDevelopmentDashboard, type DevelopmentDashboardResult } from "@/lib/developmentPhysicianStudio";
@@ -24,7 +24,6 @@ export default function DevelopmentPhysicianStudio() {
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const saveInFlight = useRef(false);
-  const [folderId, setFolderId] = useState<string | null>(null);
   const patientId = /^\/pro\/clients\/([^/]+)\/clinician$/.exec(location)?.[1];
   const current = useRef(true);
   const saved = useRef<DevelopmentDashboardResult | null>(null);
@@ -92,6 +91,28 @@ export default function DevelopmentPhysicianStudio() {
   };
 
   const refresh = () => setRetry((n) => n + 1);
+
+  const workspaceId = context?.workspace.id ?? "";
+  const careTeamAdapter = useMemo(
+    () => createDevelopmentCareTeamAdapter(workspaceId, patients),
+    [workspaceId, patients],
+  );
+  const canReadMessages = !!context?.grant.capabilities.includes("messages.read");
+  const rosterAdapter = useMemo(
+    () => createDevelopmentRosterAdapter({
+      workspaceId,
+      patients,
+      dashboards: true,
+      messages: canReadMessages,
+      renderFolder: ({ client, onClose }) => {
+        const patient = patients.find((p) => p.id === client.id);
+        return patient ? (
+          <DevelopmentPatientFolder key={patient.id} workspaceId={workspaceId} patient={patient} onClose={onClose} navigate={navigate} />
+        ) : null;
+      },
+    }),
+    [workspaceId, patients, canReadMessages, navigate],
+  );
 
   if (loading) {
     return (
@@ -162,68 +183,12 @@ export default function DevelopmentPhysicianStudio() {
   }
 
   if (["/pro-portal", "/pro/physician"].includes(location) || context.acknowledgmentRequired) {
-    return <StudioPortal workspace="clinician" syntheticContent={notice} />;
+    return <StudioPortal workspace="clinician" notice={notice} />;
   }
 
   if (location.startsWith("/care-team")) {
-    return (
-      <StudioCareTeam
-        workspace="clinician"
-        syntheticContent={
-          <>
-            {notice}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {patients.map((p) => (
-                <article
-                  key={p.id}
-                  className="rounded-xl border border-white/15 bg-black/30 backdrop-blur-lg p-4 space-y-3 text-white"
-                >
-                  <div>
-                    <h2 className="text-base font-semibold">{p.label}</h2>
-                    <p className="text-xs text-white/70 mt-0.5">{p.scenario}</p>
-                  </div>
-                  <DemoCareInvitation workspaceId={context.workspace.id} patientId={p.id} />
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/pro/clients/${p.id}/clinician`)}
-                    className="w-full rounded-lg bg-orange-600 hover:bg-orange-700 px-3 py-2 text-xs font-semibold text-white"
-                  >
-                    Open Client Dashboard
-                  </button>
-                </article>
-              ))}
-            </div>
-          </>
-        }
-      />
-    );
+    return <StudioCareTeam workspace="clinician" adapter={careTeamAdapter} notice={notice} />;
   }
 
-  const folderPatient = patients.find((p) => p.id === folderId);
-  return (
-    <>
-      <ProClients
-        workspace="clinician"
-        syntheticSource={{
-          patients,
-          selectedPatientId: "",
-          loading: false,
-          error: "",
-          onRefresh: refresh,
-          onSelect: setFolderId,
-          patientDetail: null,
-          boundaryNotice: notice,
-        }}
-      />
-      {folderPatient && (
-        <DevelopmentPatientFolder
-          key={folderPatient.id}
-          workspaceId={context.workspace.id}
-          patient={folderPatient}
-          onClose={() => setFolderId(null)}
-          navigate={navigate}
-        />
-      )}
-    </>
-  );
+  return <ProClients workspace="clinician" adapter={rosterAdapter} notice={notice} />;
 }

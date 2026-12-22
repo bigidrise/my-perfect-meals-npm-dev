@@ -22,6 +22,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/queryClient";
 import { ProRole } from "@/lib/proData";
 import { fetchWorkspaceAvailability } from "@/lib/workspaceAvailability";
+import type { StudioCareTeamAdapter } from "@/lib/studioAdapters";
 
 type Permissions = {
   canViewMacros: boolean;
@@ -50,22 +51,24 @@ const DEFAULT_PERMS: Record<ProRole, Permissions> = {
 
 export interface StudioCareTeamProps {
   workspace?: "trainer" | "clinician";
-  syntheticContent?: ReactNode;
+  /** Replaces data and actions only; the layout is identical with or without it. */
+  adapter?: StudioCareTeamAdapter;
+  notice?: ReactNode;
 }
 
 export default function StudioCareTeam({
   workspace = "trainer",
-  syntheticContent,
+  adapter,
+  notice,
 }: StudioCareTeamProps = {}) {
   const isClinician = workspace === "clinician";
-  const synthetic = syntheticContent !== undefined;
   const ns = isClinician ? "physicianCareTeam" : "trainerCareTeam";
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
 
   useEffect(() => {
-    if (!user || synthetic) return;
+    if (!user || adapter) return;
     if (isClinician) {
       const isAdmin = user.role === "admin";
       const isPhysician = user.professionalRole === "physician";
@@ -92,7 +95,7 @@ export default function StudioCareTeam({
     return () => {
       active = false;
     };
-  }, [user, user?.id, isClinician, setLocation, synthetic]);
+  }, [user, user?.id, isClinician, setLocation, adapter]);
 
   const defaultRole: ProRole = isClinician ? "doctor" : "trainer";
   const [, setMembers] = useState<CareMember[]>([]);
@@ -104,7 +107,7 @@ export default function StudioCareTeam({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (synthetic) return;
+    if (adapter) return;
     let mounted = true;
     (async () => {
       try {
@@ -125,11 +128,11 @@ export default function StudioCareTeam({
             alert("✅ Successfully accepted invitation! Welcome to the Studio.");
             window.history.replaceState({}, "", "/care-team");
           } catch (e: any) {
-            setError(e?.message ?? t(`${ns}.errors.loadFailed`));
+            setError(e?.message ?? t("trainerCareTeam.errors.loadFailed"));
           }
         }
       } catch (e: any) {
-        if (mounted) setError(e?.message ?? t(`${ns}.errors.loadFailed`));
+        if (mounted) setError(e?.message ?? t("trainerCareTeam.errors.loadFailed"));
       } finally {
         if (mounted) setLoading(false);
       }
@@ -137,22 +140,26 @@ export default function StudioCareTeam({
     return () => {
       mounted = false;
     };
-  }, [synthetic, ns, t]);
+  }, [adapter, t]);
 
   useEffect(() => {
     setPerms(DEFAULT_PERMS[role]);
   }, [role]);
 
   async function inviteByEmail() {
-    if (synthetic) return;
     setError(null);
     setSuccessMsg(null);
     if (!invEmail.trim()) {
-      setError(t(`${ns}.errors.emailRequired`));
+      setError(t("trainerCareTeam.errors.emailRequired"));
       return;
     }
     try {
       setLoading(true);
+      if (adapter) {
+        setSuccessMsg(await adapter.invite({ email: invEmail, role }));
+        setInvEmail("");
+        return;
+      }
       const response = await apiRequest("/api/care-team/invite", {
         method: "POST",
         body: JSON.stringify({ email: invEmail, role, permissions: perms }),
@@ -161,13 +168,10 @@ export default function StudioCareTeam({
       const sentTo = invEmail;
       setInvEmail("");
       setError(null);
-      setSuccessMsg(t(`${ns}.toast.invitationSent`, { email: sentTo }));
+      setSuccessMsg(t("trainerCareTeam.toast.invitationSent", { email: sentTo }));
       setTimeout(() => setSuccessMsg(null), 6000);
     } catch (e: any) {
-      const fallbackKey = isClinician
-        ? "physicianCareTeam.errors.inviteFailed"
-        : "trainerCareTeam.errors.sendInviteFailed";
-      setError(e?.message ?? t(fallbackKey));
+      setError(e?.message ?? t("trainerCareTeam.errors.sendInviteFailed"));
     } finally {
       setLoading(false);
     }
@@ -196,67 +200,51 @@ export default function StudioCareTeam({
     if (user?.backAt) setBackAtInput(user.backAt.slice(0, 10));
   }, [user?.availabilityStatus, user?.backAt]);
 
+  const persistAvailability = useCallback(
+    async (input: { status: string; backAt: string | null; awayFrom: string | null }) => {
+      if (adapter) return adapter.saveAvailability(input);
+      await apiRequest("/api/professionals/me/availability", { method: "PATCH", body: JSON.stringify(input) });
+    },
+    [adapter],
+  );
+
   const updateAvailability = useCallback(
     async (status: AvailStatus) => {
-      if (synthetic) return;
+      const previous = availStatus;
+      setError(null);
       setAvailStatus(status);
       setAvailSaving(true);
       setAvailSaved(false);
       try {
-        await apiRequest("/api/professionals/me/availability", {
-          method: "PATCH",
-          body: JSON.stringify({
-            status,
-            backAt: backAtInput || null,
-            awayFrom: awayFromInput || null,
-          }),
-        });
+        await persistAvailability({ status, backAt: backAtInput || null, awayFrom: awayFromInput || null });
         setAvailSaved(true);
         setTimeout(() => setAvailSaved(false), 3000);
-      } catch {
-        setError(t(`${ns}.errors.availabilityFailed`));
+      } catch (e: any) {
+        setAvailStatus(previous);
+        setError(adapter ? e.message : t("trainerCareTeam.errors.availabilityFailed"));
       } finally {
         setAvailSaving(false);
       }
     },
-    [backAtInput, awayFromInput, synthetic, ns, t],
+    [availStatus, backAtInput, awayFromInput, persistAvailability, adapter, t],
   );
 
   const saveBackAt = useCallback(async () => {
-    if (synthetic) return;
+    setError(null);
     setAvailSaving(true);
     setAvailSaved(false);
     try {
-      await apiRequest("/api/professionals/me/availability", {
-        method: "PATCH",
-        body: JSON.stringify({
-          status: availStatus,
-          backAt: backAtInput || null,
-          awayFrom: awayFromInput || null,
-        }),
-      });
+      await persistAvailability({ status: availStatus, backAt: backAtInput || null, awayFrom: awayFromInput || null });
       setAvailSaved(true);
       setTimeout(() => setAvailSaved(false), 3000);
-    } catch {
-      setError(t(`${ns}.errors.saveDatesFailed`));
+    } catch (e: any) {
+      setError(adapter ? e.message : t("trainerCareTeam.errors.saveDatesFailed"));
     } finally {
       setAvailSaving(false);
     }
-  }, [availStatus, backAtInput, awayFromInput, synthetic, ns, t]);
+  }, [availStatus, backAtInput, awayFromInput, persistAvailability, adapter, t]);
 
   const rosterPath = isClinician ? "/pro/physician-clients" : "/pro/clients";
-  const activeHeadingKey = isClinician
-    ? "physicianCareTeam.clinic.activePatients"
-    : "trainerCareTeam.studio.activeClients";
-  const viewAndManageKey = isClinician
-    ? "physicianCareTeam.clinic.viewAndManage"
-    : "trainerCareTeam.studio.viewAndManage";
-  const portalButtonKey = isClinician
-    ? "physicianCareTeam.clinic.portalButton"
-    : "trainerCareTeam.studio.portalButton";
-  const rolePlaceholderKey = isClinician
-    ? "physicianCareTeam.invite.rolePlaceholder"
-    : "trainerCareTeam.invite.chooseRole";
 
   return (
     <motion.div
@@ -265,7 +253,7 @@ export default function StudioCareTeam({
       transition={{ duration: 0.6 }}
       className="min-h-screen bg-gradient-to-br from-black/60 via-orange-600 to-black/80 pb-safe-nav"
     >
-      {isClinician && !synthetic && (
+      {isClinician && !adapter && (
         <ProfessionalIntroOverlay type="physician" onEnter={() => {}} />
       )}
 
@@ -287,10 +275,8 @@ export default function StudioCareTeam({
         className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6 pb-8"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
       >
-        {syntheticContent}
+        {notice}
 
-        {!synthetic && (
-          <>
             <div className="flex justify-end">
               <WalkthroughPageButton />
             </div>
@@ -304,14 +290,14 @@ export default function StudioCareTeam({
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white">
-                      {t(`${ns}.platform.explore`)}
+                      {t(`trainerCareTeam.platform.explore`)}
                     </p>
                     <p className="text-xs text-white/50 mt-0.5 leading-snug">
-                      {t(`${ns}.platform.description`)}
+                      {t(`trainerCareTeam.platform.description`)}
                     </p>
                   </div>
                   <PillButton onClick={() => setLocation("/learn")} className="shrink-0">
-                    {t(`${ns}.platform.button`)}
+                    {t(`trainerCareTeam.platform.button`)}
                   </PillButton>
                 </div>
               </GlassCardContent>
@@ -330,16 +316,16 @@ export default function StudioCareTeam({
                     <Wifi className="h-4 w-4 text-orange-400" />
                   )}
                   <h2 className="text-base font-bold text-white">
-                    {t(`${ns}.availability.title`)}
+                    {t(`trainerCareTeam.availability.title`)}
                   </h2>
                   {availSaving && (
                     <span className="text-xs text-white/40 ml-auto">
-                      {t(`${ns}.availability.saving`)}
+                      {t(`trainerCareTeam.availability.saving`)}
                     </span>
                   )}
                   {!availSaving && availSaved && (
                     <span className="text-xs text-green-400 ml-auto">
-                      {t(`${ns}.availability.saved`)}
+                      {t(`trainerCareTeam.availability.saved`)}
                     </span>
                   )}
                 </div>
@@ -352,10 +338,10 @@ export default function StudioCareTeam({
                       onClick={() => updateAvailability(s)}
                     >
                       {s === "available"
-                        ? t(`${ns}.availability.available`)
+                        ? t(`trainerCareTeam.availability.available`)
                         : s === "away"
-                        ? t(`${ns}.availability.away`)
-                        : t(`${ns}.availability.offline`)}
+                        ? t(`trainerCareTeam.availability.away`)
+                        : t(`trainerCareTeam.availability.offline`)}
                     </PillButton>
                   ))}
                 </div>
@@ -363,7 +349,7 @@ export default function StudioCareTeam({
                   <div className="flex flex-col gap-2 pt-1">
                     <div className="flex items-center gap-2">
                       <label className="text-xs text-white/60 w-12 shrink-0">
-                        {t(`${ns}.availability.from`)}
+                        {t(`trainerCareTeam.availability.from`)}
                       </label>
                       <Input
                         type="date"
@@ -375,7 +361,7 @@ export default function StudioCareTeam({
                     </div>
                     <div className="flex items-center gap-2">
                       <label className="text-xs text-white/60 w-12 shrink-0">
-                        {t(`${ns}.availability.until`)}
+                        {t(`trainerCareTeam.availability.until`)}
                       </label>
                       <Input
                         type="date"
@@ -389,9 +375,6 @@ export default function StudioCareTeam({
                 )}
               </GlassCardContent>
             </GlassCard>
-          </>
-        )}
-
         {/* Pro Portal CTA */}
         <GlassCard
           data-walkthrough-target="studio-care-open"
@@ -399,8 +382,8 @@ export default function StudioCareTeam({
         >
           <GlassCardContent className="p-4 flex items-center justify-between gap-4">
             <div>
-              <p className="text-white font-semibold text-sm">{t(activeHeadingKey)}</p>
-              <p className="text-white/60 text-xs mt-0.5">{t(viewAndManageKey)}</p>
+              <p className="text-white font-semibold text-sm">{t("trainerCareTeam.studio.activeClients")}</p>
+              <p className="text-white/60 text-xs mt-0.5">{t("trainerCareTeam.studio.viewAndManage")}</p>
             </div>
             <Button
               onClick={() => setLocation(rosterPath)}
@@ -408,13 +391,12 @@ export default function StudioCareTeam({
               data-testid="button-open-pro-portal"
             >
               <ExternalLink className="h-4 w-4 mr-2" />
-              {t(portalButtonKey)}
+              {t("trainerCareTeam.studio.portalButton")}
             </Button>
           </GlassCardContent>
         </GlassCard>
 
         {/* Invite Client / Patient */}
-        {!synthetic && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <GlassCard
               data-walkthrough-target="studio-care-invite"
@@ -424,19 +406,19 @@ export default function StudioCareTeam({
                 <div className="flex items-center gap-2">
                   <Mail className="h-5 w-5 text-orange-600" />
                   <h2 className="text-xl font-bold text-white">
-                    {t(`${ns}.invite.title`)}
+                    {t(`trainerCareTeam.invite.title`)}
                   </h2>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-white/80">{t(`${ns}.invite.roleLabel`)}</Label>
+                    <Label className="text-white/80">{t(`trainerCareTeam.invite.roleLabel`)}</Label>
                     <Select
                       value={role}
                       onValueChange={(v) => setRole(v as ProRole)}
                     >
                       <SelectTrigger className="bg-black/40 border-white/20 text-white">
-                        <SelectValue placeholder={t(rolePlaceholderKey)} />
+                        <SelectValue placeholder={t("trainerCareTeam.invite.chooseRole")} />
                       </SelectTrigger>
                       <SelectContent>
                         {!isClinician && (
@@ -445,33 +427,33 @@ export default function StudioCareTeam({
                           </SelectItem>
                         )}
                         <SelectItem value="doctor">
-                          {t(isClinician ? "physicianCareTeam.roles.doctor" : "careTeam.roles.doctor")}
+                          {t("careTeam.roles.doctor")}
                         </SelectItem>
                         <SelectItem value="np">
-                          {t(isClinician ? "physicianCareTeam.roles.np" : "careTeam.roles.np")}
+                          {t("careTeam.roles.np")}
                         </SelectItem>
                         <SelectItem value="rn">
-                          {t(isClinician ? "physicianCareTeam.roles.rn" : "careTeam.roles.rn")}
+                          {t("careTeam.roles.rn")}
                         </SelectItem>
                         <SelectItem value="pa">
-                          {t(isClinician ? "physicianCareTeam.roles.pa" : "careTeam.roles.pa")}
+                          {t("careTeam.roles.pa")}
                         </SelectItem>
                         <SelectItem value="nutritionist">
-                          {t(isClinician ? "physicianCareTeam.roles.nutritionist" : "careTeam.roles.nutritionist")}
+                          {t("careTeam.roles.nutritionist")}
                         </SelectItem>
                         <SelectItem value="dietitian">
-                          {t(isClinician ? "physicianCareTeam.roles.dietitian" : "careTeam.roles.dietitian")}
+                          {t("careTeam.roles.dietitian")}
                         </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div>
-                    <Label className="text-white/80">{t(`${ns}.invite.emailLabel`)}</Label>
+                    <Label className="text-white/80">{t(`trainerCareTeam.invite.emailLabel`)}</Label>
                     <Input
                       type="email"
                       value={invEmail}
                       onChange={(e) => setInvEmail(e.target.value)}
-                      placeholder={t(`${ns}.invite.emailPlaceholder`)}
+                      placeholder={adapter?.emailPlaceholder ?? t("trainerCareTeam.invite.emailPlaceholder")}
                       autoComplete="off"
                       className="bg-black/40 text-white border-white/20 placeholder:text-white/40"
                       data-testid="input-invite-email"
@@ -486,12 +468,11 @@ export default function StudioCareTeam({
                   data-testid="button-send-invite"
                 >
                   <UserPlus2 className="h-4 w-4 mr-2" />
-                  {t(`${ns}.invite.sendInvite`)}
+                  {t(`trainerCareTeam.invite.sendInvite`)}
                 </Button>
               </GlassCardContent>
             </GlassCard>
           </div>
-        )}
 
         {successMsg && (
           <div className="rounded-xl border border-green-500/50 bg-green-900/30 text-green-100 p-3">

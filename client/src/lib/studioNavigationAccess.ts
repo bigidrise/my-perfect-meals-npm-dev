@@ -12,7 +12,33 @@ export interface StudioNavigationAccess {
 export function deriveStudioNavigationAccess(
   availability: WorkspaceAvailability | null,
   professionalRole: string | null | undefined,
+  presentation?: {
+    development: boolean;
+    operatingStatus?: string | null;
+    physicianInterface?: string | null;
+  },
 ): StudioNavigationAccess {
+  // Navigation only. These destinations are handled by the isolated
+  // Development physician adapter, which independently verifies its grant.
+  // Never treat this presentation marker as live clinical authorization.
+  const isolatedPhysicianNavigation =
+    presentation?.development === true &&
+    presentation.operatingStatus === "demo_only" &&
+    presentation.physicianInterface === "original" &&
+    availability?.studio.available === true &&
+    availability.studio.kind === "clinic";
+
+  if (isolatedPhysicianNavigation) {
+    return {
+      studioVisible: true,
+      studioDestination: "/pro/physician-clients",
+      proPortalVisible: true,
+      proPortalDestination: "/pro/physician-clients",
+      careTeamVisible: true,
+      careTeamDestination: "/care-team/physician",
+    };
+  }
+
   const studioVisible =
     availability?.studio.available === true &&
     typeof availability.studio.destination === "string";

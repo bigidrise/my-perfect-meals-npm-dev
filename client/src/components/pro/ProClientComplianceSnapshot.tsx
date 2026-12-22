@@ -1,3 +1,4 @@
+import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/apiRequest";
@@ -76,11 +77,12 @@ function BehaviorRow({
 
 export default function ProClientComplianceSnapshot({ clientId }: ProClientComplianceSnapshotProps) {
   const { t } = useConsumerCopy();
+  const isolatedRead = useIsolatedClientReader();
   const { data, isLoading, isError } = useQuery<ActivitySummary | null>({
     queryKey: ["proClientCompliance", clientId],
     queryFn: async () => {
       try {
-        return await apiRequest(`/api/users/${clientId}/compliance`);
+        return await (isolatedRead ?? apiRequest)(`/api/users/${clientId}/compliance`);
       } catch {
         return null;
       }
@@ -106,7 +108,7 @@ export default function ProClientComplianceSnapshot({ clientId }: ProClientCompl
       <div className="bg-white/5 rounded-lg p-3 border border-white/10">
         <h4 className="text-xs font-medium text-white/60 mb-1">{t("Nutrition Activity")}</h4>
         <p className="text-[10px] text-white/30 italic">
-          Not available — client account not linked
+          {isolatedRead ? "Not available in the Development test workspace" : "Not available — client account not linked"}
         </p>
       </div>
     );

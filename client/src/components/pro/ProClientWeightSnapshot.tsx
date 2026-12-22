@@ -1,3 +1,4 @@
+import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { convertWeightLbsDisplay } from "@shared/units";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { useTranslation } from "react-i18next";
@@ -135,6 +136,7 @@ export default function ProClientWeightSnapshot({ clientId }: ProClientWeightSna
 
 function AccountClientWeightSnapshot({ clientId }: ProClientWeightSnapshotProps) {
   const { t } = useTranslation("measurementPreferences");
+  const isolatedRead = useIsolatedClientReader();
   const system = useMeasurementSystem();
   const displayWeight = (value: number) => convertWeightLbsDisplay(value, system);
   const [weightHistory, setWeightHistory] = useState<WeightRow[]>([]);
@@ -153,10 +155,10 @@ function AccountClientWeightSnapshot({ clientId }: ProClientWeightSnapshotProps)
       setError(null);
       try {
         const headers: Record<string, string> = { ...getAuthHeaders() };
-        const res = await fetch(
-          apiUrl(`/api/pro/clients/${clientId}/biometrics/weight?range=365d`),
-          { headers, credentials: "include" },
-        );
+        const path = `/api/pro/clients/${clientId}/biometrics/weight?range=365d`;
+        const res = isolatedRead
+          ? { ok: true, json: async () => isolatedRead(path) }
+          : await fetch(apiUrl(path), { headers, credentials: "include" });
 
         if (cancelled) return;
 
@@ -185,7 +187,7 @@ function AccountClientWeightSnapshot({ clientId }: ProClientWeightSnapshotProps)
 
     fetchWeight();
     return () => { cancelled = true; };
-  }, [clientId]);
+  }, [clientId, isolatedRead]);
 
   const dailyData = useMemo(() => buildDailyData(weightHistory), [weightHistory]);
   const weeklyData = useMemo(() => buildWeeklyData(weightHistory), [weightHistory]);

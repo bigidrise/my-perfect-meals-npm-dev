@@ -31,8 +31,8 @@ describe("Unified Professional Studio — Phase 1", () => {
     expect(shared).toContain("<WalkthroughPageButton />");
     expect(shared).toContain('"/pro/clients"');
     expect(shared).toContain('"/pro/physician-clients"');
-    // Synthetic isolation preserved: live endpoints gated behind !synthetic
-    expect(shared).toContain("if (synthetic) return;");
+    // Synthetic isolation preserved: an adapter replaces every live call
+    expect(shared).toContain("if (adapter) return;");
   });
 
   test("Client Folder preserves read-only snapshots, messaging/audio/video and private notes, without nutrition write controls", () => {

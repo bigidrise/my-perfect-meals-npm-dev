@@ -9,6 +9,7 @@ import {
   fetchWorkspaceAvailability,
 } from "@/lib/workspaceAvailability";
 import { deriveStudioNavigationAccess } from "@/lib/studioNavigationAccess";
+import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 
 export default function StudioBottomNav() {
   const [location, setLocation] = useLocation();
@@ -38,6 +39,11 @@ export default function StudioBottomNav() {
   const studioNavigation = deriveStudioNavigationAccess(
     availability,
     user?.professionalRole,
+    {
+      development: IS_DEVELOPMENT,
+      operatingStatus: user?.operatingStatus,
+      physicianInterface: user?.developmentPhysicianStudioInterface,
+    },
   );
 
   const isActive = (path: string) => location.startsWith(path);
