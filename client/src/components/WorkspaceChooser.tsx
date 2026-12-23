@@ -8,6 +8,7 @@ import type {
   WorkspaceOrganizationAvailability,
 } from "@shared/workspaceAvailability";
 import { getAuthHeaders } from "@/lib/auth";
+import { clearAllDashboardSnapshots } from "@/lib/businessDashboardCache";
 import {
   fetchWorkspaceAvailability,
 } from "@/lib/workspaceAvailability";
@@ -74,6 +75,8 @@ export function WorkspaceChooser({
         setError("selection");
         return;
       }
+      // Selection changed here: drop saved dashboard copies rather than guess which is current.
+      clearAllDashboardSnapshots();
       onSelected?.();
       setLocation("/business-dashboard");
     } catch {

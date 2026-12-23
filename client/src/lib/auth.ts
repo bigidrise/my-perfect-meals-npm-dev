@@ -5,6 +5,7 @@ import type { AccountProfessionalRole, CanonicalPractitionerRole } from "@shared
 import { apiUrl } from '@/lib/resolveApiBase';
 import { Capacitor } from '@capacitor/core';
 import { clearNutritionCache } from '../hooks/nutritionStateCache';
+import { clearAllDashboardSnapshots } from './businessDashboardCache';
 import { storeLanguagePreference, readLanguagePreference, isCustomerLanguage } from "@/i18n/languagePreference";
 
 export type MealBuilderType = "weekly" | "diabetic" | "glp1" | "anti_inflammatory" | "beach_body" | "general_nutrition" | "performance_competition";
@@ -718,6 +719,7 @@ export function logout(): void {
   localStorage.removeItem("coachMode");
   localStorage.removeItem("mpm.hasSeenWelcome");
   clearNutritionCache();
+  clearAllDashboardSnapshots();
 }
 
 export function getCurrentUser(): User | null {

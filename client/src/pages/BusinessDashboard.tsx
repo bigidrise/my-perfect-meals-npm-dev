@@ -46,6 +46,12 @@ import {
   HelpCircle,
   MapPin,
 } from "lucide-react";
+import {
+  clearDashboardSnapshot,
+  noteWorkspaceSelected,
+  readDashboardSnapshot,
+  writeDashboardSnapshot,
+} from "@/lib/businessDashboardCache";
 import OrganizationInvitationsAccess from "@/components/business/OrganizationInvitationsAccess";
 import OrganizationPaidContinuation from "@/components/business/OrganizationPaidContinuation";
 import OrganizationPaidOnboarding from "@/components/business/OrganizationPaidOnboarding";
@@ -155,8 +161,6 @@ interface OrganizationAffiliateSummary {
 }
 
 const DEFAULT_BUSINESS_NAME = "My Business Team";
-const DASHBOARD_SNAPSHOT_TTL_MS = 10 * 60 * 1000;
-
 interface DashboardSnapshot {
   userId: string;
   savedAt: number;
@@ -166,61 +170,6 @@ interface DashboardSnapshot {
   memberData: MembershipData | null;
   viewMode: "owner" | "admin" | "member" | "none" | null;
   affiliateSummary: OrganizationAffiliateSummary | null;
-}
-
-const dashboardSnapshotMemory = new Map<string, DashboardSnapshot>();
-
-function readDashboardSnapshot(userId?: string): DashboardSnapshot | null {
-  if (!userId) return null;
-  const now = Date.now();
-  const mem = dashboardSnapshotMemory.get(userId);
-  if (mem && now - mem.savedAt < DASHBOARD_SNAPSHOT_TTL_MS) return mem;
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(`mpm.businessDashboard.snapshot.${userId}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as DashboardSnapshot;
-    if (
-      !parsed ||
-      parsed.userId !== userId ||
-      typeof parsed.savedAt !== "number" ||
-      now - parsed.savedAt >= DASHBOARD_SNAPSHOT_TTL_MS ||
-      !parsed.viewMode ||
-      parsed.viewMode === "none"
-    ) {
-      window.sessionStorage.removeItem(`mpm.businessDashboard.snapshot.${userId}`);
-      return null;
-    }
-    dashboardSnapshotMemory.set(userId, parsed);
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeDashboardSnapshot(snapshot: DashboardSnapshot): void {
-  if (!snapshot.userId) return;
-  dashboardSnapshotMemory.set(snapshot.userId, snapshot);
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(
-      `mpm.businessDashboard.snapshot.${snapshot.userId}`,
-      JSON.stringify(snapshot),
-    );
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function clearDashboardSnapshot(userId?: string): void {
-  if (!userId) return;
-  dashboardSnapshotMemory.delete(userId);
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(`mpm.businessDashboard.snapshot.${userId}`);
-  } catch {
-    // Ignore storage errors
-  }
 }
 
 export default function BusinessDashboard() {
@@ -280,7 +229,7 @@ export default function BusinessDashboard() {
   const fromCheckout = params.get("checkout") === "success";
   const checkoutSessionId = params.get("session_id");
 
-  const cachedSnapshot = !fromCheckout ? readDashboardSnapshot(user?.id) : null;
+  const cachedSnapshot = !fromCheckout ? readDashboardSnapshot<DashboardSnapshot>(user?.id) : null;
   const [ownerData, setOwnerData] = useState<BusinessData | null>(cachedSnapshot?.ownerData ?? null);
   const [memberData, setMemberData] = useState<MembershipData | null>(cachedSnapshot?.memberData ?? null);
   // viewMode === null means the membership API has not yet responded.
@@ -503,7 +452,7 @@ export default function BusinessDashboard() {
         .then((summary) => {
           if (seq === fetchSeqRef.current) {
             setAffiliateSummary(summary);
-            const existing = readDashboardSnapshot(user?.id);
+            const existing = readDashboardSnapshot<DashboardSnapshot>(user?.id);
             if (existing) {
               writeDashboardSnapshot({ ...existing, affiliateSummary: summary, savedAt: Date.now() });
             }
@@ -534,7 +483,7 @@ export default function BusinessDashboard() {
             ownerData: json,
             memberData: null,
             viewMode: resolvedMode,
-            affiliateSummary: readDashboardSnapshot(user.id)?.affiliateSummary ?? null,
+            affiliateSummary: readDashboardSnapshot<DashboardSnapshot>(user.id)?.affiliateSummary ?? null,
           });
         }
         return true;
@@ -605,12 +554,21 @@ export default function BusinessDashboard() {
       });
       const body = await response.json();
       if (!response.ok) throw body;
-      clearDashboardSnapshot(user?.id);
+      noteWorkspaceSelected(user?.id, organizationId, locationId);
+      // Show this location's saved copy at once, if any, while it refreshes.
+      const saved = readDashboardSnapshot<DashboardSnapshot>(user?.id);
       setActiveWorkspace(body.workspace);
       setOwnerData(null);
       setMemberData(null);
       setAffiliateSummary(null);
-      setLoading(true);
+      if (saved) {
+        setOwnerData(saved.ownerData);
+        setMemberData(saved.memberData);
+        setAffiliateSummary(saved.affiliateSummary);
+        setViewMode(saved.viewMode);
+      } else {
+        setLoading(true);
+      }
       const found = await fetchData();
       if (!found) throw new Error(t("businessDashboard.notifications.workspaceLoadFailed"));
     } catch (error: any) {

@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { getAuthHeaders } from "@/lib/auth";
+import { noteWorkspaceSelected } from "@/lib/businessDashboardCache";
 import { localizeBusinessApiError } from "@/lib/businessApiErrors";
 import BusinessPilotWindowNotice from "@/components/business/BusinessPilotWindowNotice";
 import { ArrowLeft, Building2, Users, ChevronRight, Loader2, CheckCircle } from "lucide-react";
@@ -508,6 +509,7 @@ export default function BusinessSetup() {
         return;
       }
 
+      noteWorkspaceSelected(user?.id, workspace.organizationId, workspace.locationId);
       workspaceRecoveryRef.current = null;
       setRecoveryContext(null);
       setLocation("/business-dashboard");
