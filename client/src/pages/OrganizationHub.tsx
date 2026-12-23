@@ -337,7 +337,7 @@ export default function OrganizationHub() {
 
         {archiveError && (
           <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
-            {tr("archiveFailed")}
+            {translateHeading("organizationHub.archiveFailed")}
           </div>
         )}
 
@@ -365,7 +365,7 @@ export default function OrganizationHub() {
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         disabled={archivingId !== null}
-                        aria-label={tr("actions", { name: organization.name })}
+                        aria-label={translateHeading("organizationHub.actions", { name: organization.name })}
                         className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg bg-white/10 text-white disabled:opacity-50"
                       >
                         {archivingId === organization.id
@@ -374,9 +374,9 @@ export default function OrganizationHub() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="max-w-[16rem] border-white/20 bg-zinc-950 text-white">
                         <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => void setArchived(organization.id, true)}>
-                          <Archive className="h-4 w-4" /> {tr("archive")}
+                          <Archive className="h-4 w-4" /> {translateHeading("organizationHub.archive")}
                         </DropdownMenuItem>
-                        <p className="px-2 pb-1.5 text-xs text-gray-300">{tr("archiveNote")}</p>
+                        <p className="px-2 pb-1.5 text-xs text-gray-300">{translateHeading("organizationHub.archiveNote")}</p>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
@@ -428,10 +428,10 @@ export default function OrganizationHub() {
           <details className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
               <Archive className="h-4 w-4 text-blue-300" />
-              {tr("archivedTitle", { total: archivedList.length })}
+              {translateHeading("organizationHub.archivedTitle", { total: archivedList.length })}
               <ChevronDown className="ml-auto h-4 w-4" />
             </summary>
-            <p className="mt-1 text-xs text-gray-300">{tr("archiveNote")}</p>
+            <p className="mt-1 text-xs text-gray-300">{translateHeading("organizationHub.archiveNote")}</p>
             <ul className="mt-3 space-y-2">
               {archivedList.map((organization) => (
                 <li key={organization.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 p-3">
@@ -445,7 +445,7 @@ export default function OrganizationHub() {
                     onClick={() => void setArchived(organization.id, false)}
                     className="h-11 flex-shrink-0 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
                   >
-                    {tr("restore")}
+                    {translateHeading("organizationHub.restore")}
                   </button>
                 </li>
               ))}
