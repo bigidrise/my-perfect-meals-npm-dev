@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
+import { preloadBusinessDashboardChunk } from "@/lib/businessDashboardCache";
 import {
   Building2,
   CircleGauge,
@@ -136,6 +137,8 @@ export default function BusinessMobileLayout({
               <Link
                 key={path}
                 href={path}
+                onTouchStart={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
+                onFocus={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium transition-colors ${
                   active ? "text-orange-400" : "text-white/50"
                 }`}

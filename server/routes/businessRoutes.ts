@@ -917,10 +917,12 @@ type Capability = "admin_or_owner" | "owner_only";
 async function resolveSelectedBusiness(req: any): Promise<{
   business: typeof businesses.$inferSelect;
   organizationId: string;
+  organizationName: string;
   locationId: string;
   locationName: string;
   organizationRole: string;
   locationRole: string;
+  workspaceOptions?: Awaited<ReturnType<typeof resolveActiveWorkspace>>["availableWorkspaces"];
 }> {
   const userId = req.authUser?.id as string;
   const sessionSelection =
@@ -931,11 +933,30 @@ async function resolveSelectedBusiness(req: any): Promise<{
           locationId: req.session.activeLocationId,
         }
       : null;
-  const context = await resolveActiveWorkspace(userId, sessionSelection);
-  const matches = await db
-    .select()
-    .from(businesses)
-    .where(eq(businesses.organizationId, context.organizationId));
+  let context: Awaited<ReturnType<typeof resolveActiveWorkspace>>;
+  let matches: Array<typeof businesses.$inferSelect>;
+  if (sessionSelection) {
+    const [resolvedContext, prefetchedMatches] = await Promise.all([
+      resolveActiveWorkspace(userId, sessionSelection),
+      db
+        .select()
+        .from(businesses)
+        .where(eq(businesses.organizationId, sessionSelection.organizationId)),
+    ]);
+    context = resolvedContext;
+    matches = context.organizationId === sessionSelection.organizationId
+      ? prefetchedMatches
+      : await db
+          .select()
+          .from(businesses)
+          .where(eq(businesses.organizationId, context.organizationId));
+  } else {
+    context = await resolveActiveWorkspace(userId, sessionSelection);
+    matches = await db
+      .select()
+      .from(businesses)
+      .where(eq(businesses.organizationId, context.organizationId));
+  }
   if (matches.length !== 1) {
     throw new WorkspaceContextError(
       "The selected Organization does not have one canonical Business account.",
@@ -946,10 +967,12 @@ async function resolveSelectedBusiness(req: any): Promise<{
   return {
     business: matches[0],
     organizationId: context.organizationId,
+    organizationName: context.organizationName,
     locationId: context.locationId,
     locationName: context.locationName,
     organizationRole: context.organizationRole,
     locationRole: context.locationRole,
+    workspaceOptions: context.availableWorkspaces,
   };
 }
 
@@ -1009,7 +1032,19 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
     if (!resolved) {
       return res.status(404).json({ error: "No business account found." });
     }
-    const { business, callerRole, organizationId, locationId, locationName } = resolved;
+    const {
+      business,
+      callerRole,
+      organizationId,
+      organizationName,
+      locationId,
+      locationName,
+      workspaceOptions,
+    } = resolved;
+    if (req.session) {
+      req.session.activeOrganizationId = organizationId;
+      req.session.activeLocationId = locationId;
+    }
 
     const now = new Date();
     const { organizations } = await import("../db/schema/organizations");
@@ -1161,7 +1196,8 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
         startedAt: business.commercialAccessStartedAt,
         endsAt: business.commercialAccessEndsAt,
       },
-      workspace: { organizationId, locationId, locationName },
+      workspace: { organizationId, organizationName, locationId, locationName },
+      ...(Array.isArray(workspaceOptions) ? { workspaceOptions } : {}),
       pilot: pilot ? {
         ...pilot,
         pilotStartAt: business.commercialAccessStartedAt,

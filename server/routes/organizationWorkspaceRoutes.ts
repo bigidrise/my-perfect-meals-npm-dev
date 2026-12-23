@@ -304,9 +304,10 @@ router.get("/active", async (req, res) => {
       (req as any).authUser.id,
       sessionSelection(req),
     );
+    const { availableWorkspaces: _availableWorkspaces, ...workspace } = context;
     req.session.activeOrganizationId = context.organizationId;
     req.session.activeLocationId = context.locationId;
-    return res.json({ workspace: context });
+    return res.json({ workspace });
   } catch (error) {
     if (
       error instanceof WorkspaceContextError

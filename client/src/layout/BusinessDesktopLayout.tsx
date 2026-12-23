@@ -10,6 +10,7 @@ import {
   Megaphone,
 } from "lucide-react";
 import DesktopHeader from "./DesktopHeader";
+import { preloadBusinessDashboardChunk } from "@/lib/businessDashboardCache";
 
 export const BUSINESS_NAV = [
   {
@@ -79,6 +80,8 @@ export default function BusinessDesktopLayout({
               <Link
                 key={path}
                 href={path}
+                onMouseEnter={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
+                onFocus={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
                   active
                     ? "bg-orange-500/15 font-medium text-orange-400"

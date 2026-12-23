@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 import {
+  awaitInFlightBusinessDashboardPrefetch,
   clearAllDashboardSnapshots, clearDashboardSnapshot, noteWorkspaceSelected,
   prefetchBusinessDashboard, readDashboardSnapshot, writeDashboardSnapshot,
 } from "../businessDashboardCache";
@@ -67,4 +68,38 @@ test.each([403, 404])("lost access (%s) removes the saved owner view", async sta
   (fetch as jest.Mock).mockResolvedValueOnce(reply(status, {}));
   await prefetch();
   expect(readDashboardSnapshot("a")).toBeNull();
+});
+
+test("re-selecting the same active workspace reuses an in-flight prefetch without duplicate fetch", async () => {
+  let releaseMine!: (value: unknown) => void;
+  (fetch as jest.Mock)
+    .mockReturnValueOnce(new Promise(resolve => { releaseMine = resolve; }))
+    .mockResolvedValueOnce(reply(200, { canManage: true }));
+  noteWorkspaceSelected("a", "o1", "l1");
+  const pending = prefetch();
+  // Clicking the already-selected workspace must not cancel the in-flight prefetch.
+  noteWorkspaceSelected("a", "o1", "l1");
+  const awaited = awaitInFlightBusinessDashboardPrefetch<any>("a");
+  releaseMine(reply(200, {
+    callerRole: "owner",
+    workspace: { organizationId: "o1", organizationName: "Org 1", locationId: "l1", locationName: "Main" },
+    workspaceOptions: [{ id: "o1", name: "Org 1", role: "owner", locations: [] }],
+  }));
+  const reused = await awaited;
+  await pending;
+  expect(reused?.viewMode).toBe("owner");
+  expect(reused?.activeWorkspace?.organizationName).toBe("Org 1");
+  expect(fetch).toHaveBeenCalledTimes(2); // 1x /mine + 1x /affiliate
+});
+
+test("switching to a different workspace ignores an in-flight prefetch for the old one", async () => {
+  let releaseMine!: (value: unknown) => void;
+  (fetch as jest.Mock).mockReturnValueOnce(new Promise(resolve => { releaseMine = resolve; }));
+  noteWorkspaceSelected("a", "o1", "l1");
+  const pending = prefetch();
+  noteWorkspaceSelected("a", "o2", "l2");
+  const reused = await awaitInFlightBusinessDashboardPrefetch<any>("a");
+  expect(reused).toBeNull();
+  releaseMine(reply(200, { callerRole: "owner", workspace: workspace("o1", "l1") }));
+  await pending;
 });

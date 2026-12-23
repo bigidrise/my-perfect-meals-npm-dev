@@ -7,7 +7,11 @@ import { OrganizationAccessCard } from "@/components/OrganizationAccessCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOrganizationQuickStart } from "@/hooks/useOrganizationQuickStart";
 import { getAuthHeaders } from "@/lib/auth";
-import { noteWorkspaceSelected, prefetchBusinessDashboard } from "@/lib/businessDashboardCache";
+import {
+  noteWorkspaceSelected,
+  prefetchBusinessDashboard,
+  preloadBusinessDashboardChunk,
+} from "@/lib/businessDashboardCache";
 import { OrganizationQuickStartModal } from "@/components/business/OrganizationQuickStartModal";
 import {
   clearOrganizationQuickStartJourney,
@@ -54,6 +58,8 @@ export default function OrganizationHub() {
 
   useEffect(() => {
     let active = true;
+    // Start loading the dashboard page code right away in parallel with Hub data.
+    preloadBusinessDashboardChunk();
     Promise.all([
       fetch("/api/business/workspace/options", { credentials: "include" }),
       fetch("/api/business/workspaces", { credentials: "include" }),
@@ -74,8 +80,8 @@ export default function OrganizationHub() {
         const current = activeData?.workspace;
         setSelectedKey(current ? `${current.organizationId}:${current.locationId}` : null);
         if (current && user?.id) {
-          // Have the dashboard and its page code ready before it is opened.
-          void import("@/pages/BusinessDashboard").catch(() => {});
+          // Record the active workspace first so clicking it reuses the in-flight prefetch.
+          noteWorkspaceSelected(user.id, current.organizationId, current.locationId);
           void prefetchBusinessDashboard({
             userId: user.id,
             workspaceOptions: workspaceData?.organizations ?? [],
