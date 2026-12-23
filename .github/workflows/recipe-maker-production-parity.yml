@@ -32,4 +32,6 @@ jobs:
         run: npm ci --no-audit --progress=false
 
       - name: Verify Recipe Maker parity
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npx jest client/src/lib/__tests__/recipeMakerCaptureLayout.test.ts --runInBand --no-coverage

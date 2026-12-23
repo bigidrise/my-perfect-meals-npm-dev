@@ -6127,6 +6127,12 @@
     "navigation": "Navegación del espacio empresarial"
   },
   "organizationHub": {
+    "archive": "Archivar",
+    "restore": "Restaurar",
+    "actions": "Opciones de {{name}}",
+    "archivedTitle": "Organizaciones archivadas ({{total}})",
+    "archiveNote": "Solo cambia tu lista. La membresía y la facturación no cambian.",
+    "archiveFailed": "No pudimos actualizar tu lista de organizaciones. Inténtalo de nuevo.",
     "title": "Tus organizaciones",
     "description": "Cada espacio de trabajo mantiene sus propias invitaciones, equipo, clientes, ubicaciones, políticas e informes.",
     "loading": "Cargando organizaciones",
