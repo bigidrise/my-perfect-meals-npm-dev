@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { lazy, Suspense, useState, useEffect, useRef, useCallback } from "react";
 import type { ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -8,15 +9,11 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { apiRequest } from "@/lib/apiRequest";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
-import { useQuickTour } from "@/hooks/useQuickTour";
-import { QuickTourButton } from "@/components/guided/QuickTourButton";
-import { QuickTourModal, TourStep } from "@/components/guided/QuickTourModal";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ClientProfile, ProRole, WorkspaceType, BuilderType } from "@/lib/proData";
 import {
   ArrowLeft,
   Archive,
-  RotateCcw,
   LinkIcon,
   FolderOpen,
   MessageSquare,
@@ -35,6 +32,7 @@ const InformationModal = lazy(() => import("@/components/ui/universal-modal").th
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import { resolveClinicalProtocolLabel } from "@shared/clinical/clinicalModeResolver";
 import type { ProfessionalGlucoseClientSummary } from "@shared/professionalGlucose";
+import type { StudioRosterAdapter } from "@/lib/studioAdapters";
 
 interface UnreadClient {
   clientUserId: string;
@@ -55,19 +53,12 @@ interface AggregatedMessage {
 
 interface ProClientsProps {
   workspace?: WorkspaceType;
-  syntheticSource?: {
-    patients: Array<{ id: string; label: string; scenario: string }>;
-    selectedPatientId: string;
-    loading: boolean;
-    error: string;
-    onRefresh: () => void;
-    onSelect: (patientId: string) => void;
-    patientDetail: ReactNode;
-    boundaryNotice: ReactNode;
-  };
+  /** Replaces data and actions only; the roster renders identically with or without it. */
+  adapter?: StudioRosterAdapter;
+  notice?: ReactNode;
 }
 
-export default function ProClients({ workspace, syntheticSource }: ProClientsProps = {}) {
+export default function ProClients({ workspace, adapter, notice }: ProClientsProps = {}) {
   const { t } = useTranslation("pro");
   const resolvedWorkspace = workspace || "trainer";
   const isPhysician = resolvedWorkspace === "clinician";
@@ -79,6 +70,11 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
   const proStoreRef = useRef<(typeof import("@/lib/proData"))["proStore"] | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [dbSynced, setDbSynced] = useState(false);
+  // Server history of ended engagements. Never cached locally, never openable.
+  const [engagements, setEngagements] = useState<ClientProfile[]>([]);
+  const [engagementsFailed, setEngagementsFailed] = useState(false);
+  const studioIdRef = useRef<string | null>(null);
+  const archivingRef = useRef(new Set<string>());
   const [folderClient, setFolderClient] = useState<ClientProfile | null>(null);
   const [folderOpen, setFolderOpen] = useState(false);
   const [archivePendingClient, setArchivePendingClient] = useState<ClientProfile | null>(null);
@@ -93,6 +89,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
   const [inboxLoading, setInboxLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const prevTotalUnread = useRef(0);
+  const [loadError, setLoadError] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isMobile = useIsMobile();
@@ -105,7 +102,22 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
     toastTimer.current = setTimeout(() => setToast(null), 5000);
   }, []);
 
+  const loadFromAdapter = useCallback(async () => {
+    if (!adapter) return;
+    try {
+      const snapshot = await adapter.load();
+      setClients(snapshot.clients);
+      setUnreadMap(snapshot.unread);
+      setTotalUnread(Object.values(snapshot.unread).reduce((sum, n) => sum + n, 0));
+      setGlucoseSummaries(snapshot.glucose);
+      setLoadError("");
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : "The client list could not be loaded.");
+    }
+  }, [adapter]);
+
   const fetchUnreadSummary = useCallback(async () => {
+    if (adapter) return loadFromAdapter();
     try {
       const headers: Record<string, string> = { ...getAuthHeaders() };
       const res = await fetch(apiUrl("/api/pro/tablet/unread-summary"), { headers });
@@ -126,11 +138,15 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
       prevTotalUnread.current = total;
     } catch {
     }
-  }, [showToast]);
+  }, [showToast, adapter, loadFromAdapter]);
 
   const fetchInboxMessages = useCallback(async () => {
     setInboxLoading(true);
     try {
+      if (adapter) {
+        setInboxMessages(await adapter.inbox());
+        return;
+      }
       const headers: Record<string, string> = { ...getAuthHeaders() };
       const res = await fetch(apiUrl("/api/pro/tablet/all-messages"), { headers });
       if (!res.ok) return;
@@ -140,10 +156,13 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
     } finally {
       setInboxLoading(false);
     }
-  }, []);
+  }, [adapter]);
 
   useEffect(() => {
-    if (syntheticSource) return;
+    if (adapter) {
+      void loadFromAdapter();
+      return;
+    }
     let active = true;
     void import("@/lib/proData").then(({ proStore }) => {
       if (!active) return;
@@ -154,14 +173,13 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
     fetchUnreadSummary();
     const interval = setInterval(fetchUnreadSummary, 30000);
     return () => { active = false; clearInterval(interval); };
-  }, [fetchUnreadSummary, syntheticSource, resolvedWorkspace]);
+  }, [fetchUnreadSummary, adapter, loadFromAdapter, resolvedWorkspace]);
 
   useEffect(() => {
-    if (syntheticSource) return;
     if (showInbox) {
       fetchInboxMessages();
     }
-  }, [showInbox, fetchInboxMessages, syntheticSource]);
+  }, [showInbox, fetchInboxMessages]);
 
   async function syncDbClients() {
     try {
@@ -179,6 +197,9 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
         console.warn("[ProClients] my-studio returned null studio");
         return;
       }
+
+      studioIdRef.current = studio.id;
+      await loadEngagements(studio.id);
 
       const clientsRes = await fetch(
         apiUrl(`/api/studios/${studio.id}/clients?workspace=${resolvedWorkspace}`),
@@ -217,10 +238,6 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
       const localClients = proStore.listClients(resolvedWorkspace);
 
       for (const dbClient of dbClients) {
-        if (proStore.isClientTombstoned(dbClient.clientUserId, dbClient.email)) {
-          continue;
-        }
-
         const builderMap: Record<string, BuilderType> = {
           weekly: "weekly",
           diabetic: "diabetic",
@@ -328,30 +345,57 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
     }
   }
 
+  async function loadEngagements(studioId: string) {
+    try {
+      const data = await apiRequest(`/api/studios/${studioId}/clients/archived?workspace=${resolvedWorkspace}`);
+      setEngagements((data.engagements ?? []).map((e: any): ClientProfile => ({
+        id: `engagement-${e.id}`,
+        name: e.clientName,
+        workspace: resolvedWorkspace,
+        archived: true,
+        dbBacked: true,
+        endedAt: e.endedAt,
+      })));
+      setEngagementsFailed(false);
+    } catch {
+      setEngagementsFailed(true);
+    }
+  }
+
+  // Nothing changes on screen until the server confirms the disconnection.
   const archiveClient = async (id: string) => {
-    const { proStore } = await import("@/lib/proData");
-    proStore.archiveClient(id);
-    setClients([...proStore.listClients(resolvedWorkspace)]);
-    const client = proStore.getClient(id);
-    if (client?.studioId && client?.clientUserId) {
-      try {
-        await apiRequest(`/api/studios/${client.studioId}/clients/${client.clientUserId}/archive`, { method: "PATCH" });
-      } catch { }
+    if (archivingRef.current.has(id)) return;
+    archivingRef.current.add(id);
+    try {
+      if (adapter) {
+        await adapter.archive(id);
+        await loadFromAdapter();
+      } else {
+        const { proStore } = await import("@/lib/proData");
+        const client = proStore.getClient(id);
+        const userId = client?.clientUserId ?? client?.userId;
+        if (userId) {
+          const studioId = client?.studioId ?? studioIdRef.current;
+          if (!studioId) throw new Error("Studio unavailable");
+          await apiRequest(`/api/studios/${studioId}/clients/${userId}/archive`, { method: "PATCH" });
+          // Removed without a tombstone so a later re-invitation can reappear.
+          proStore.saveClients(proStore.listClients().filter((c) => c.id !== id));
+          setClients([...proStore.listClients(resolvedWorkspace)]);
+          await loadEngagements(studioId);
+        } else {
+          proStore.archiveClient(id);
+          setClients([...proStore.listClients(resolvedWorkspace)]);
+        }
+      }
+      showToast(t("clients.archiveSuccess"));
+    } catch {
+      showToast(t("clients.archiveFailed"));
+    } finally {
+      archivingRef.current.delete(id);
     }
   };
 
-  const restoreClient = async (id: string) => {
-    const { proStore } = await import("@/lib/proData");
-    proStore.restoreClient(id);
-    setClients([...proStore.listClients(resolvedWorkspace)]);
-    const client = proStore.getClient(id);
-    if (client?.studioId && client?.clientUserId) {
-      try {
-        await apiRequest(`/api/studios/${client.studioId}/clients/${client.clientUserId}/restore`, { method: "PATCH" });
-      } catch { }
-    }
-  };
-
+  /** Local-only records that never had a server relationship. */
   const deleteClient = async (id: string, _name: string) => {
     const { proStore } = await import("@/lib/proData");
     proStore.deleteClient(id);
@@ -363,12 +407,13 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
   };
 
   const openFolder = async (c: ClientProfile) => {
-    if (syntheticSource) {
-      syntheticSource.onSelect(c.id);
-      return;
-    }
     if (isMobile) {
       setMobileGateOpen(true);
+      return;
+    }
+    adapter?.markRead(c.id);
+    if (adapter?.openClient) {
+      adapter.openClient(c.id);
       return;
     }
     if (!c.clientUserId && !c.userId && c.email) {
@@ -432,8 +477,8 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
     if (!raw) return null;
     const isAntiInflammatory = raw === 'anti_inflammatory' || raw === 'anti-inflammatory';
     if (isAntiInflammatory) {
-      const targets = proStoreRef.current?.getTargets(c.id);
-      return resolveClinicalProtocolLabel(targets?.flags);
+      const flags = adapter ? adapter.protocolFlags(c.id) : proStoreRef.current?.getTargets(c.id)?.flags;
+      return resolveClinicalProtocolLabel(flags);
     }
     return (
       BUILDER_LABELS[raw] ||
@@ -465,41 +510,14 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
     return labels[context] ?? "Recorded";
   }
 
+  const visibleClients = showArchived
+    ? [...engagements, ...clients.filter((c) => c.archived && (adapter || !(c.clientUserId ?? c.userId)))]
+    : clients.filter((c) => !c.archived);
+
   const backPath = isPhysician ? "/care-team/physician" : "/care-team/trainer";
   const portalTitle = isPhysician
-    ? "Physicians Clinic Portal"
-    : "Trainer Studio Portal";
-  const entityLabel = isPhysician ? "patient" : "client";
-
-  const quickTour = useQuickTour(`pro-clients-${resolvedWorkspace}`);
-
-  const PRO_CLIENTS_TOUR_STEPS: TourStep[] = [
-    {
-      icon: "1",
-      title: t("clients.tour.step1Title"),
-      description: t("clients.tour.step1Desc"),
-    },
-    {
-      icon: "2",
-      title: t("clients.tour.step2Title"),
-      description: t("clients.tour.step2Desc"),
-    },
-    {
-      icon: "3",
-      title: t("clients.tour.step3Title"),
-      description: t("clients.tour.step3Desc"),
-    },
-  ];
-  const visibleClients: ClientProfile[] = syntheticSource
-    ? syntheticSource.patients.map(patient => ({
-        id: patient.id,
-        name: patient.label,
-        notes: patient.scenario,
-        role: "doctor",
-        workspace: "clinician",
-        archived: false,
-      }))
-    : clients;
+    ? t("clients.physicianPortalTitle")
+    : t("clients.trainerPortalTitle");
 
   return (
     <motion.div
@@ -524,8 +542,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
           </button>
           <h1 className="text-lg font-bold text-white flex-1 truncate min-w-0">{portalTitle}</h1>
           <div className="flex-shrink-0 flex items-center gap-2">
-            {!syntheticSource && <Suspense fallback={null}><CheckInAlertPreferences /></Suspense>}
-            <QuickTourButton onClick={quickTour.openTour} />
+            <Suspense fallback={null}><CheckInAlertPreferences source={adapter?.alerts} /></Suspense>
           </div>
         </div>
       </div>
@@ -535,16 +552,23 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
         className="max-w-6xl mx-auto px-6 space-y-6"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
       >
-        {syntheticSource?.boundaryNotice}
-        {!syntheticSource && <Suspense fallback={null}><PendingActivationQueue onActivated={() => syncDbClients()} /></Suspense>}
+        <div className="flex justify-end">
+          <WalkthroughPageButton />
+        </div>
+        {notice}
+        {loadError && <p role="alert" className="text-sm text-orange-100">{loadError}</p>}
+        <Suspense fallback={null}><PendingActivationQueue source={adapter?.activation} onActivated={() => { if (!adapter) syncDbClients(); }} /></Suspense>
 
-        {!syntheticSource && <Suspense fallback={null}><CheckInOverviewPanel /></Suspense>}
+        <div data-walkthrough-target="studio-portal-checkins" className="empty:hidden">
+          <Suspense fallback={null}><CheckInOverviewPanel source={adapter?.checkIns} /></Suspense>
+        </div>
 
-        {!syntheticSource && totalUnread > 0 && (
+        {totalUnread > 0 && (
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             className="rounded-xl bg-orange-500/15 border border-orange-500/40 px-4 py-3 flex items-center gap-3 cursor-pointer active:scale-[0.98]"
+            data-walkthrough-target="studio-portal-inbox"
             onClick={() => setShowInbox(!showInbox)}
           >
             <div className="relative">
@@ -553,7 +577,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
             </div>
             <div className="flex-1">
               <p className="text-sm font-semibold text-orange-300">
-                {totalUnread} unread client message{totalUnread > 1 ? "s" : ""}
+                {t(totalUnread === 1 ? "clients.unreadMessage" : "clients.unreadMessages", { count: totalUnread })}
               </p>
               <p className="text-xs text-white/50">{t("clients.tapInbox")}</p>
             </div>
@@ -566,7 +590,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
         )}
 
         <AnimatePresence>
-          {!syntheticSource && showInbox && (
+          {showInbox && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
@@ -610,11 +634,11 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                                 <span className="w-1.5 h-1.5 rounded-full bg-orange-500 flex-shrink-0" />
                               )}
                               <span className="ml-auto text-xs text-white/40 flex-shrink-0">
-                                {formatRelativeTime(msg.createdAt)}
+                                {msg.createdAt ? formatRelativeTime(msg.createdAt) : ""}
                               </span>
                             </div>
                             <p className="text-xs text-white/60 truncate mt-0.5">
-                              {msg.contentType === "voice" ? "Voice message" : msg.body}
+                              {msg.contentType === "voice" ? t("clients.voiceMessage") : msg.body}
                             </p>
                           </div>
                         </div>
@@ -627,8 +651,9 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
           )}
         </AnimatePresence>
 
-        {!syntheticSource && <div className="flex justify-end mb-2">
+        <div className="flex justify-end mb-2">
           <Button
+            data-walkthrough-target="studio-portal-archived"
             onClick={() => setShowArchived(!showArchived)}
             variant="outline"
             size="sm"
@@ -636,30 +661,27 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
           >
             {showArchived ? t("clients.hideArchived") : t("clients.showArchived")}
           </Button>
-        </div>}
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {(syntheticSource ? visibleClients : visibleClients.filter((c) => (showArchived ? c.archived : !c.archived)))
-            .length === 0 ? (
-            <div className="text-white">
-              {syntheticSource?.loading ? "Loading synthetic patients…" : syntheticSource?.error
-                ? "Synthetic patient list unavailable."
-                : showArchived
-                ? `No archived ${entityLabel}s.`
-                : `No active ${entityLabel}s yet. Add one above.`}
-              {syntheticSource?.error && <p role="alert" className="mt-2 text-sm text-orange-100">{syntheticSource.error}</p>}
-              {syntheticSource && <Button onClick={syntheticSource.onRefresh} variant="outline" size="sm" className="mt-3 bg-white/10 border-white/20 text-white">Retry synthetic list</Button>}
+          {showArchived && engagementsFailed && (
+            <p role="alert" className="text-sm text-orange-100">{t("clients.archivedLoadFailed")}</p>
+          )}
+          {visibleClients.length === 0 ? (
+            <div data-walkthrough-target="studio-portal-client-list" className="text-white">
+              {showArchived
+                ? t(isPhysician ? "clients.noArchivedPatients" : "clients.noArchivedClients")
+                : t(isPhysician ? "clients.noActivePatients" : "clients.noActiveClients")}
             </div>
           ) : (
             visibleClients
-              .filter((c) => (showArchived ? c.archived : !c.archived))
               .map((c) => {
-                const clientUnread = !syntheticSource && c.clientUserId ? (unreadMap[c.clientUserId] || 0) : 0;
-                const syntheticPatient = syntheticSource?.patients.find(patient => patient.id === c.id);
+                const clientUnread = !c.archived && c.clientUserId ? (unreadMap[c.clientUserId] || 0) : 0;
                 return (
                   <Card
                     key={c.id}
                     className={`bg-white/5 border transition-all ${clientUnread > 0 ? "border-orange-500/50 bg-orange-500/5" : "border-white/20"}`}
+                    data-walkthrough-target="studio-portal-client-list"
                     data-testid="pro-client-row"
                   >
                     <CardContent className="p-4 flex flex-col gap-3">
@@ -677,7 +699,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                         )}
                       </div>
 
-                        {isPhysician && !syntheticSource && c.clientUserId && glucoseSummaries[c.clientUserId] && (
+                        {isPhysician && !c.archived && c.clientUserId && glucoseSummaries[c.clientUserId] && (
                          <div className="rounded-lg border border-orange-500/25 bg-orange-500/10 px-3 py-2">
                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                              <span className="text-sm font-bold text-white">
@@ -702,40 +724,30 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                        )}
 
                       <div className="flex items-center gap-2">
-                        {syntheticSource ? (
-                          <Button
-                            onClick={() => syntheticSource.onSelect(c.id)}
-                            size="sm"
-                            className={`text-white active:scale-[0.98] ${syntheticSource.selectedPatientId === c.id ? "bg-orange-600" : "bg-purple-600"}`}
-                            data-testid="button-open-client"
-                          >
-                            <FolderOpen className="h-4 w-4 mr-1" />
-                            {syntheticSource.selectedPatientId === c.id ? "Viewing" : "Open"}
-                          </Button>
-                        ) : c.archived ? (
-                          <>
-                            <Button
-                              onClick={() => restoreClient(c.id)}
-                              variant="outline"
-                              size="sm"
-                              className="bg-green-600/20 border-green-500/30 text-green-300"
-                              data-testid={`button-restore-client-${c.id}`}
-                            >
-                              <RotateCcw className="h-4 w-4 mr-1" />
-                              {t("clients.restore")}
-                            </Button>
+                        {c.archived ? (
+                          adapter || c.dbBacked || c.clientUserId ? (
+                            <div className="text-sm text-gray-200">
+                              {t("clients.archivedRecord")}
+                              {c.endedAt && (
+                                <p className="mt-1">
+                                  {t("clients.disconnectedOn", { date: c.endedAt.slice(0, 10) })}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
                             <TrashButton
                               onClick={() => deleteClient(c.id, c.name)}
                               size="sm"
                               confirm
-                              confirmMessage={`Delete ${c.name} permanently? This will remove all data and cannot be undone.`}
-                              ariaLabel={`Permanently delete ${c.name}`}
+                              confirmMessage={t("clients.permanentDeleteConfirm", { name: c.name })}
+                              ariaLabel={t("clients.permanentDeleteLabel", { name: c.name })}
                               data-testid={`button-delete-client-${c.id}`}
                             />
-                          </>
+                          )
                         ) : (
                           <>
                             <Button
+                              data-walkthrough-target="studio-portal-archive"
                               onClick={() => setArchivePendingClient(c)}
                               variant="outline"
                               size="sm"
@@ -743,27 +755,28 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                               data-testid={`button-archive-client-${c.id}`}
                             >
                               <Archive className="h-4 w-4 mr-1" />
-                              Archive
+                              {t("clients.archive")}
                             </Button>
                             <Button
+                              data-walkthrough-target="studio-portal-open"
                               onClick={() => openFolder(c)}
                               size="sm"
                               className={`text-white active:scale-[0.98] ${clientUnread > 0 ? "bg-orange-500 hover:bg-orange-600" : "bg-purple-600"}`}
                               data-testid="button-open-client"
                             >
                               <FolderOpen className="h-4 w-4 mr-1" />
-                              Open{clientUnread > 0 ? ` (${clientUnread})` : ""}
+                              {t("clients.open")}{clientUnread > 0 ? ` (${clientUnread})` : ""}
                             </Button>
                           </>
                         )}
                       </div>
 
-                      {(c.dbBacked || c.role || getBuilderBadge(c)) && (
-                        <div className="flex gap-2 flex-wrap">
-                          {c.dbBacked && (
+                      {!c.archived && (c.dbBacked || c.role || getBuilderBadge(c)) && (
+                        <div data-walkthrough-target="studio-portal-status" className="flex gap-2 flex-wrap">
+                          {c.dbBacked && !c.archived && (
                             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-500/30 text-green-200 border border-green-400/30">
                               <LinkIcon className="h-3 w-3" />
-                              Linked
+                              {t("clients.linked")}
                             </div>
                           )}
                           {c.role && (
@@ -790,23 +803,12 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
                           )}
                         </div>
                       )}
-                      {syntheticSource && syntheticPatient && (
-                        <div className="border-t border-white/10 pt-2 text-xs leading-5 text-white/65">
-                          <span className="mr-2 rounded-full border border-emerald-200/40 bg-emerald-300/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-100">Synthetic</span>
-                          {syntheticPatient.scenario}
-                        </div>
-                      )}
                     </CardContent>
                   </Card>
                 );
               })
           )}
         </div>
-        {syntheticSource && (
-          <section className="mt-6" aria-label="Synthetic patient detail">
-            {syntheticSource.patientDetail}
-          </section>
-        )}
       </div>
 
       <AnimatePresence>
@@ -830,23 +832,18 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
         )}
       </AnimatePresence>
 
-      {!syntheticSource && <Suspense fallback={null}><InformationModal
+      <Suspense fallback={null}><InformationModal
         open={mobileGateOpen}
         onOpenChange={setMobileGateOpen}
         title={t("clients.desktopRequired")}
-        description="Client folders are designed for desktop or tablet view. Please use a wider screen, switch to desktop view, or rotate your device to landscape to open this folder."
+        description={t("clients.desktopRequiredDescription")}
         children={null}
-      /></Suspense>}
+      /></Suspense>
 
-      {!syntheticSource && <QuickTourModal
-        isOpen={quickTour.shouldShow}
-        onClose={quickTour.closeTour}
-        title={t("clients.tourTitle")}
-        steps={PRO_CLIENTS_TOUR_STEPS}
-        onDisableAllTours={() => quickTour.setGlobalDisabled(true)}
-      />}
-
-      {!syntheticSource && <Suspense fallback={null}><ProClientFolderModal
+      {adapter ? (folderOpen && folderClient && adapter.renderFolder?.({
+        client: folderClient,
+        onClose: () => { setFolderOpen(false); void loadFromAdapter(); },
+      })) : <Suspense fallback={null}><ProClientFolderModal
         client={folderClient}
         open={folderOpen}
         onOpenChange={(open) => {
@@ -859,7 +856,7 @@ export default function ProClients({ workspace, syntheticSource }: ProClientsPro
         isPhysician={isPhysician}
       /></Suspense>}
 
-      {!syntheticSource && archivePendingClient && (
+      {archivePendingClient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
           <div className="bg-zinc-900 border border-white/10 rounded-2xl p-6 max-w-sm w-full flex flex-col gap-4 shadow-2xl">
             <div className="flex items-center gap-3">

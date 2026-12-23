@@ -26,7 +26,6 @@ import {
   type PlatformMasteryLesson,
 } from "@/data/platformMasteryLessons";
 import { NarrationBar } from "@/components/NarrationBar";
-import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
 
 // ── Lesson → Narration converter ─────────────────────────────────────────────
@@ -515,7 +514,6 @@ export default function LessonReader() {
   const params = useParams<{ lessonId: string }>();
   const lessonId = params.lessonId ?? "";
   const { user } = useAuth();
-  const isDesktop = useIsDesktop();
 
   const lesson = getLessonById(lessonId);
 
@@ -641,18 +639,10 @@ export default function LessonReader() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
-      {/* Lesson header — fixed on desktop (flush under DesktopHeader), sticky on mobile */}
+      {/* Lesson header — sticky flush at top of viewport (mobile) or DesktopLayout main (desktop) */}
       <div
-        className={
-          isDesktop
-            ? "fixed left-0 md:left-60 right-0 z-40 bg-black/55 backdrop-blur-md border-b border-white/10"
-            : "sticky top-0 z-20 bg-black/55 backdrop-blur-md border-b border-white/10"
-        }
-        style={
-          isDesktop
-            ? { top: "calc(env(safe-area-inset-top, 0px) + 56px)" }
-            : { paddingTop: "env(safe-area-inset-top, 0px)" }
-        }
+        className="sticky top-0 z-20 bg-black/55 backdrop-blur-md border-b border-white/10"
+        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
         <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
           <AcademyBackButton onClick={() => setLocation("/academy")} label="Academy" />
@@ -692,9 +682,6 @@ export default function LessonReader() {
           )}
         </div>
       </div>
-
-      {/* Desktop spacer — pushes content below the fixed banner (banner is ~h-12) */}
-      {isDesktop && <div className="h-12" />}
 
       <div className="px-4 max-w-2xl mx-auto space-y-5 pt-5">
         {/* Lesson header card */}
@@ -971,13 +958,23 @@ export default function LessonReader() {
             if (!next) {
               // Last lesson — go to Platform Mastery dashboard to claim cert
               return (
-                <button
-                  onClick={() => setLocation("/academy/platform-mastery")}
-                  className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-orange-600 text-white font-bold text-sm active:scale-[0.98] transition-transform"
-                >
-                  <BackNavigationLabel label="Back to Dashboard" />
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+                <div className="space-y-2.5">
+                  <button
+                    onClick={() =>
+                      setLocation("/business-center/affiliate/marketing/certification")
+                    }
+                    className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-orange-600 text-white font-bold text-sm active:scale-[0.98] transition-transform"
+                  >
+                    <span>Continue to Phase 2: Marketing &amp; Coaching</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setLocation("/academy/platform-mastery")}
+                    className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-white/10 text-white font-semibold text-xs active:scale-[0.98] transition-transform"
+                  >
+                    <span>View Platform Mastery Progress</span>
+                  </button>
+                </div>
               );
             }
 

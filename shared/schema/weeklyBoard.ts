@@ -24,12 +24,12 @@ export const MealSchema = z.object({
   ingredients: z.array(IngredientSchema).optional(),
   instructions: InstructionsSchema,
   nutrition: z.object({
-    calories: z.number(),
-    protein: z.number(),
-    carbs: z.number(),
-    fat: z.number(),
-    starchyCarbs: z.number().optional(),
-    fibrousCarbs: z.number().optional(),
+    calories: z.number().nullish(),
+    protein: z.number().nullish(),
+    carbs: z.number().nullish(),
+    fat: z.number().nullish(),
+    starchyCarbs: z.number().nullish(),
+    fibrousCarbs: z.number().nullish(),
   }).optional(),
   badges: z.array(z.string()).optional(),
   technique: z.string().optional(),
@@ -48,12 +48,12 @@ export const MealSchema = z.object({
   difficulty: z.string().optional(),
   medicalBadges: z.array(z.any()).optional(),
   // Top-level macro fields (alternative to nutrition object)
-  calories: z.number().optional(),
-  protein: z.number().optional(),
-  carbs: z.number().optional(),
-  fat: z.number().optional(),
-  starchyCarbs: z.number().optional(),
-  fibrousCarbs: z.number().optional(),
+  calories: z.number().nullish(),
+  protein: z.number().nullish(),
+  carbs: z.number().nullish(),
+  fat: z.number().nullish(),
+  starchyCarbs: z.number().nullish(),
+  fibrousCarbs: z.number().nullish(),
 }).passthrough();
 
 export type Meal = z.infer<typeof MealSchema>;

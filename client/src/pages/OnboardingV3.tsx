@@ -1,4 +1,5 @@
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
+import { PREGNANCY_PAGE_VISIBLE } from "@shared/familyFeatureVisibility";
 import "@/styles/entry-readability.css";
 import { entryReadabilityClassName } from "@/styles/entryReadabilityGate";
 import { useState, useEffect, useRef } from "react";
@@ -14,6 +15,10 @@ import { useHousehold } from "@/contexts/HouseholdContext";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { beginWorkflowSave, personalWorkflowSaveEnabled } from "@/lib/guidedJourney/workflow";
 import { GuidedWorkflowNextStep } from "@/components/guided/GuidedWorkflowNextStep";
+import {
+  getOnboardingPrimaryButtonClassName,
+  isOnboardingNextStepReady,
+} from "@/lib/onboardingStepValidation";
 import { OnboardingWelcome } from "@/components/guided/OnboardingWelcome";
 import { onboardingWelcomeEligible } from "@/lib/onboardingWelcomeEligibility";
 import { useConsumerOncologySelection } from "@/components/OncologySymptomSelector";
@@ -22,6 +27,7 @@ import { oncologyDevelopmentReviewEnabled } from "@/lib/oncologyDevelopmentGate"
 import { getAuthHeaders, getCurrentUser } from "@/lib/auth";
 import { measurementPreference, type MeasurementPreference } from "@shared/units";
 import { saveMeasurementPreferences } from "@/lib/measurementPreferences";
+import { consumePostOnboardingReturnTo } from "@/lib/safeReturnTo";
 import { MeasurementPreferencesControls } from "@/components/profile/MeasurementPreferencesControls";
 import { useTranslation as useMeasurementTranslation, Trans } from "react-i18next";
 import { apiUrl } from "@/lib/resolveApiBase";
@@ -30,6 +36,7 @@ import { PillButton } from "@/components/ui/pill-button";
 import { HealthContextControls } from "@/components/profile/HealthContextControls";
 import { ConsumerHealthContextSection } from "@/components/profile/ConsumerHealthContextSection";
 import { persistOnboardingHealthInformation } from "@/lib/onboardingHealthPersistence";
+import { resolveOncologyActivation } from "@shared/oncologyActivation";
 import { captureException } from "@/lib/sentry";
 import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
 import { computeTrialDays } from "@shared/trialDays";
@@ -37,13 +44,21 @@ import { NutritionPrioritiesSelector } from "@/components/NutritionPrioritiesSel
 import { useAdultNutritionPriorities } from "@/hooks/useNutritionPriorities";
 import { readOnboardingResumeStep, writeOnboardingResumeStep, clearOnboardingResume } from "@/lib/onboardingResume";
 
-const RESUME_FLOW_VERSION = "nutrition-priorities-v1";
+// Paused per founder request until dedicated trainer support is staffed;
+// flip to true to restore the 11-step flow with treatment-related nutrition support.
+const SHOW_ONCOLOGY_ONBOARDING_STEP = false;
+const ACTIVE_STEPS = SHOW_ONCOLOGY_ONBOARDING_STEP
+  ? ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const)
+  : ([1, 2, 3, 5, 6, 7, 8, 9, 10, 11] as const);
+const RESUME_FLOW_VERSION = SHOW_ONCOLOGY_ONBOARDING_STEP
+  ? "nutrition-priorities-v1"
+  : "nutrition-priorities-v2";
 
-const TOTAL_STEPS = 11;
+const TOTAL_STEPS = ACTIVE_STEPS.length;
 const RESUME_FLOW = { flowVersion: RESUME_FLOW_VERSION, totalSteps: TOTAL_STEPS };
 
 const CUISINE_OPTIONS = [
-  "American", "Mexican", "Italian", "Indian", "Chinese",
+  "American", "Soul Food", "Mexican", "Italian", "Indian", "Chinese",
   "Japanese", "Mediterranean", "Thai", "Korean", "Middle Eastern",
 ];
 
@@ -178,7 +193,7 @@ function AccountOnboardingV3() {
   const { refreshUser, user, loading } = useAuth();
   const { activeProfileId: guidedHouseholdProfileId } = useHousehold();
   const welcomeExperiment = onboardingWelcomeEligible(IS_DEVELOPMENT, loading, user);
-  const oncologySelection = useConsumerOncologySelection(user?.oncologySupportContext);
+  const oncologySelection = useConsumerOncologySelection(user?.oncologySupportContext, user?.id);
   const oncologyDevelopment = oncologyDevelopmentReviewEnabled();
   const [oncologySymptomsOpen, setOncologySymptomsOpen] = useState(false);
   const { toast } = useToast();
@@ -227,6 +242,7 @@ function AccountOnboardingV3() {
   const [measurementSystem, setMeasurementSystem] = useState<MeasurementPreference>("auto");
   const nutritionPriorities = useAdultNutritionPriorities(user?.id);
 
+  const activeCaseStep = ACTIVE_STEPS[step - 1] ?? 1;
   const progress = (step / TOTAL_STEPS) * 100;
 
   useEffect(() => {
@@ -258,8 +274,14 @@ function AccountOnboardingV3() {
     if (user.allergies?.length) setAllergies(user.allergies);
     if (user.avoidedFoods?.length) setAvoidedFoods(user.avoidedFoods);
     if (user.medicalConditions?.length) setMedicalConditions(user.medicalConditions);
-    if ((user as any).specialtyConditions?.length) setSpecialtyConditions((user as any).specialtyConditions);
-    else if (user.specialtyCondition) setSpecialtyConditions([user.specialtyCondition]);
+    const restoredConditions: string[] =
+      (user as any).specialtyConditions?.length
+        ? (user as any).specialtyConditions
+        : user.specialtyCondition ? [user.specialtyCondition] : [];
+    const restoredOncology = resolveOncologyActivation(user);
+    setSpecialtyConditions(restoredOncology.active
+      ? [...new Set([...restoredConditions, "oncology-support"])]
+      : restoredConditions.filter(condition => condition !== "oncology-support"));
     if (user.oncologySupportIntent) {
       setOncologyIntroAnswer("yes");
       setOncologySupportIntentChoice(user.oncologySupportIntent);
@@ -285,7 +307,17 @@ function AccountOnboardingV3() {
         v === "sugar" ? "regular_sugar" : v === "avoid" ? "avoid_sweeteners" : v === "monk-fruit" ? "monk_fruit" : v;
       setSweetenerPreferences(user.sweetenerPreferences.map(normalizeSweetener));
     }
-    if (user.cuisinePreference) setCuisinePreference(user.cuisinePreference);
+    if (user.cuisinePreference) {
+      const normalizedCuisine = user.cuisinePreference.toLowerCase().trim();
+      setCuisinePreference(normalizedCuisine);
+      if (!PRESET_CUISINES_LOWER.includes(normalizedCuisine)) {
+        const displayCuisine = normalizedCuisine.replace(/\b\w/g, (c) => c.toUpperCase());
+        setCustomCuisineInput(displayCuisine);
+      }
+    }
+    if ((user as any).cuisineIntensity) {
+      setCuisineIntensity((user as any).cuisineIntensity);
+    }
     if (user.preferredBuilder) setSelectedBuilder(user.preferredBuilder);
     setMeasurementSystem(measurementPreference(user.measurementSystem));
     if ((user as any).countryCode) setCountryCode((user as any).countryCode);
@@ -391,7 +423,7 @@ function AccountOnboardingV3() {
   const handleNext = async () => {
     setSaving(true);
     try {
-      switch (step) {
+      switch (activeCaseStep) {
         case 1:
           if (!firstName.trim() || !lastName.trim()) {
             toast({ title: t("Please enter your first and last name"), variant: "destructive" });
@@ -414,11 +446,25 @@ function AccountOnboardingV3() {
             setSaving(false);
             return;
           }
+          const healthSavingAccountId = user?.id;
+          const assertHealthSavingAccount = () => {
+            if (!healthSavingAccountId || getCurrentUser()?.id !== healthSavingAccountId) {
+              throw new Error("Could not save your health information. Please try again.");
+            }
+          };
+          assertHealthSavingAccount();
+          let oncologyRefreshNotified = false;
           await persistOnboardingHealthInformation({
             medicalConditions, specialtyConditions, thyroidType,
+            ...(user && !oncologySelection.readOnly &&
+                resolveOncologyActivation(user).active !==
+                  specialtyConditions.includes("oncology-support")
+              ? { oncologyEnabled: specialtyConditions.includes("oncology-support") }
+              : {}),
             ...(import.meta.env.DEV ? {
               currentGlp1Use,
               saveCurrentGlp1Use: async (currentUse: boolean) => {
+                assertHealthSavingAccount();
                 const response = await fetchWithTimeout(apiUrl("/api/health-context/glp1/current-use"), {
                   method: "PUT",
                   headers: { "Content-Type": "application/json", ...getAuthHeaders() },
@@ -427,19 +473,43 @@ function AccountOnboardingV3() {
                 if (!response.ok) throw new Error("Could not save current GLP-1 medication use. Please retry.");
               },
             } : {}),
+            refreshUser: async () => {
+              const accountId = user?.id;
+              if (!accountId || getCurrentUser()?.id !== accountId) {
+                throw new Error("transient:account-changed");
+              }
+
+              const refreshed = await refreshUser({ fresh: true });
+
+              if (refreshed?.id !== accountId ||
+                  getCurrentUser()?.id !== accountId) {
+                throw new Error("transient:account-refresh-unverified");
+              }
+
+              window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
+              oncologyRefreshNotified = true;
+              return refreshed;
+            },
             ...(oncologyDevelopment ? {
-              oncologySupport: oncologySelection.payload(), refreshUser,
+              oncologySupport: oncologySelection.payload(),
               skipUnchangedOwnedSpecialty: oncologySelection.readOnly &&
                 JSON.stringify([...specialtyConditions].sort()) === JSON.stringify([...(user?.specialtyConditions ?? (user?.specialtyCondition ? [user.specialtyCondition] : []))].sort()),
             } : {}),
             saveMedical: (conditions) => saveProfile({ medicalConditions: conditions }, "medical_conditions"),
-            patch: (path, body) => fetchWithTimeout(apiUrl(path), {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-              body: JSON.stringify(body),
-            }),
+            patch: (path, body) => {
+              assertHealthSavingAccount();
+
+              return fetchWithTimeout(apiUrl(path), {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+                body: JSON.stringify(body),
+              });
+            },
           });
-          if (oncologyDevelopment) window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
+          assertHealthSavingAccount();
+          if (oncologyDevelopment && !oncologyRefreshNotified) {
+            window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
+          }
           break;
         case 4: {
           const intent = oncologyIntroAnswer === "yes" ? oncologySupportIntentChoice : null;
@@ -604,7 +674,7 @@ function AccountOnboardingV3() {
         }
         setShowTrialModal(true);
       } else {
-        setLocation("/macro-counter?from=onboarding");
+        setLocation(consumePostOnboardingReturnTo() || "/macro-counter?from=onboarding");
       }
     } catch (err: any) {
       const msg = err?.message || "Something went wrong. Please try again.";
@@ -627,7 +697,7 @@ function AccountOnboardingV3() {
   const canFinish = selectedBuilder && pin.length === 4 && pin === confirmPin;
 
   const renderPage = () => {
-    switch (step) {
+    switch (activeCaseStep) {
       case 1:
         return (
           <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
@@ -884,7 +954,7 @@ function AccountOnboardingV3() {
                       );
                     }}
                   >
-                    {profileT("clinicalConditionLabels." + opt.value, { defaultValue: opt.label })}{opt.value === "pregnancy-support" && !PREGNANCY_CUSTOMER_AVAILABLE ? " — " + t("Coming Soon (Clinical)") : ""}
+                    {profileT("clinicalConditionLabels." + opt.value, { defaultValue: opt.label })}{opt.value === "pregnancy-support" && !PREGNANCY_PAGE_VISIBLE ? " — " + t("Coming Soon (Clinical)") : ""}
                   </PillButton>
                 ))}
               </div>
@@ -893,8 +963,8 @@ function AccountOnboardingV3() {
                   <div className="flex items-start gap-2">
                     <span className="text-pink-400 text-base mt-0.5">🩷</span>
                     <div>
-                      <p className="text-pink-300 text-xs font-semibold mb-1">My Perfect Pregnancy — {PREGNANCY_CUSTOMER_AVAILABLE ? t("Nutritional Guidance Only") : t("Coming Soon (Clinical)")}</p>
-                      <p className="text-white/70 text-xs leading-relaxed">
+                      <p className="text-pink-300 text-sm lg:text-xs font-semibold mb-1">{profileT("clinicalConditionLabels.pregnancy-support").replace("🩷 ", "")} — {PREGNANCY_PAGE_VISIBLE ? profileT("nutritionalGuidanceOnly") : t("Coming Soon (Clinical)")}</p>
+                      <p className="text-white text-sm lg:text-xs leading-relaxed">
                         {PREGNANCY_CUSTOMER_AVAILABLE ? t("General nutrition education only. Daily calorie and macro targets are not pregnancy-adjusted; follow your healthcare provider's guidance.") : t(PREGNANCY_PAUSE_MESSAGE)}
                       </p>
                     </div>
@@ -947,10 +1017,10 @@ function AccountOnboardingV3() {
               )}
               {oncologyDevelopment && (specialtyConditions.includes("oncology-support") || (oncologySelection.readOnly && oncologySelection.enabled)) && (
                 <>
-                  <OncologySymptomSummary symptoms={oncologySelection.symptoms} onReview={() => setOncologySymptomsOpen(true)}
+                  <OncologySymptomSummary profileValues={oncologySelection.profileValues} onReview={() => setOncologySymptomsOpen(true)}
                     readOnly={oncologySelection.readOnly} error={oncologySelection.error} />
                   <OncologySymptomDialog open={oncologySymptomsOpen} onOpenChange={setOncologySymptomsOpen}
-                    symptoms={oncologySelection.symptoms} onChange={oncologySelection.setSymptoms}
+                    profileValues={oncologySelection.profileValues} onFieldChange={oncologySelection.setProfileField}
                     readOnly={oncologySelection.readOnly} error={oncologySelection.error}
                     saveHint={t("Continue onboarding to save these choices.")} />
                 </>
@@ -1296,6 +1366,17 @@ function AccountOnboardingV3() {
                   {t(cuisine)}
                 </PillButton>
               ))}
+              {cuisinePreference && !PRESET_CUISINES_LOWER.includes(cuisinePreference) && (
+                <PillButton
+                  active
+                  onClick={() => {
+                    setCuisinePreference("");
+                    setCustomCuisineInput("");
+                  }}
+                >
+                  {cuisinePreference.replace(/\b\w/g, (c) => c.toUpperCase())}
+                </PillButton>
+              )}
               <PillButton
                 active={!!customCuisineInput || (!PRESET_CUISINES_LOWER.includes(cuisinePreference) && !!cuisinePreference)}
                 onClick={() => {}}
@@ -1392,17 +1473,26 @@ function AccountOnboardingV3() {
                   }`}
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
-                      <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
                         <h3 className={`font-semibold ${selectedBuilder === builder.id ? "text-orange-300" : "text-white"}`}>
                           {t(builder.name)}
                         </h3>
                         <p className="text-white/60 text-sm mt-1">{t(builder.description)}</p>
                       </div>
                       {builder.id === recommended && (
-                        <span className="text-xs bg-orange-500/30 text-orange-300 px-2 py-1 rounded-full whitespace-nowrap ml-2">
+                        <PillButton
+                          type="button"
+                          active
+                          variant="amber"
+                          className="shrink-0 mt-0.5"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedBuilder(builder.id);
+                          }}
+                        >
                           {t("Recommended")}
-                        </span>
+                        </PillButton>
                       )}
                     </div>
                   </CardContent>
@@ -1495,7 +1585,7 @@ function AccountOnboardingV3() {
                 className="w-full bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white font-semibold"
                 onClick={() => {
                   setShowTrialModal(false);
-                  setLocation("/macro-counter?from=onboarding");
+                  setLocation(consumePostOnboardingReturnTo() || "/macro-counter?from=onboarding");
                 }}
               >
                 {t("Let's Go →")}
@@ -1530,32 +1620,45 @@ function AccountOnboardingV3() {
               {t("back")}
             </Button>
           )}
-          {step < TOTAL_STEPS ? (
-            <Button
-              onClick={handleNext}
-              disabled={
-              saving ||
-              (step === 6 && (nutritionPriorities.isLoading || Boolean(nutritionPriorities.error))) ||
-              (step === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice) ||
-              (step === 5 && !dietaryStyle) ||
-              (step === 5 && dietaryStyle === "custom" && !customDietInput.trim())
-            }
-              className="flex-1 bg-orange-500 active:bg-orange-700 text-white"
-            >
-              {saving
-                ? t("saving")
-                : step === 4 && !oncologyIntroAnswer
-                  ? t("skip")
-                  : step === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice
-                    ? t("selectPath")
-                    : t("next")}
-              {!saving && <ArrowRight className="w-4 h-4 ml-2" />}
-            </Button>
-          ) : (
+          {step < TOTAL_STEPS ? (() => {
+            const nextStepReady = isOnboardingNextStepReady({
+              activeCaseStep,
+              firstName,
+              lastName,
+              medicalConditions,
+              oncologyIntroAnswer,
+              oncologySupportIntentChoice,
+              dietaryStyle,
+              customDietInput,
+              nutritionPrioritiesLoading: nutritionPriorities.isLoading,
+              nutritionPrioritiesError: nutritionPriorities.error,
+              goalType,
+              flavorPreference,
+            });
+            const nextEnabled = !saving && nextStepReady;
+            return (
+              <Button
+                onClick={handleNext}
+                disabled={!nextEnabled}
+                data-testid="onboarding-next-button"
+                className={getOnboardingPrimaryButtonClassName(nextEnabled)}
+              >
+                {saving
+                  ? t("saving")
+                  : activeCaseStep === 4 && !oncologyIntroAnswer
+                    ? t("skip")
+                    : activeCaseStep === 4 && oncologyIntroAnswer === "yes" && !oncologySupportIntentChoice
+                      ? t("selectPath")
+                      : t("next")}
+                {!saving && <ArrowRight className="w-4 h-4 ml-2" />}
+              </Button>
+            );
+          })() : (
             <Button
               onClick={handleFinish}
               disabled={saving || !canFinish}
-              className="flex-1 bg-orange-500 active:bg-orange-700 text-white"
+              data-testid="onboarding-finish-button"
+              className={getOnboardingPrimaryButtonClassName(!saving && Boolean(canFinish))}
             >
               {saving ? t("settingUp") : t("startPlan")}
               {!saving && <ArrowRight className="w-4 h-4 ml-2" />}

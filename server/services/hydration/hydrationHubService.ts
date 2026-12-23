@@ -124,12 +124,17 @@ export async function getHydrationHubState(input: {
       ORDER BY updated_at DESC
     `),
     db.execute(sql`
-      SELECT id, barrier_code AS "barrierCode", option_key AS "optionKey", title,
-             description, destination_type AS "destinationType",
-             destination_ref AS "destinationRef", created_at AS "createdAt"
-      FROM hydration_hub_interventions
-      WHERE user_id = ${input.subjectUserId}
-      ORDER BY created_at DESC LIMIT 8
+      SELECT *
+      FROM (
+        SELECT DISTINCT ON (option_key)
+               id, barrier_code AS "barrierCode", option_key AS "optionKey", title,
+               description, destination_type AS "destinationType",
+               destination_ref AS "destinationRef", created_at AS "createdAt"
+        FROM hydration_hub_interventions
+        WHERE user_id = ${input.subjectUserId}
+        ORDER BY option_key, created_at DESC, id DESC
+      ) AS latest_options
+      ORDER BY "createdAt" DESC, id DESC LIMIT 8
     `),
     db.execute(sql`
       SELECT event_type AS "eventType", COUNT(*)::int AS count
@@ -178,6 +183,15 @@ export async function getHydrationHubState(input: {
     onNutritionContextResolved: context => { nutritionContext = context; },
   });
   const centerMs = performance.now() - centerStartedAt;
+  const seenOptionKeys = new Set<unknown>();
+  const uniqueInterventions = (
+    interventionResult.rows as Array<Record<string, unknown>>
+  ).filter(row => {
+    if (seenOptionKeys.has(row.optionKey)) return false;
+    seenOptionKeys.add(row.optionKey);
+    return true;
+  });
+
   const result = {
     ...centerState,
     projections: {
@@ -213,7 +227,7 @@ export async function getHydrationHubState(input: {
         : null,
       barriers: (barrierResult.rows as Array<{ barrierCode: string; note: string | null }>).map((row) => ({ barrierCode: row.barrierCode, note: row.note })),
     },
-    interventions: (interventionResult.rows as Array<Record<string, unknown>>).map((row) => adaptHydrationOption({
+    interventions: uniqueInterventions.map((row) => adaptHydrationOption({
       ...row,
       createdAt: new Date(row.createdAt as string).toISOString(),
     }, nutritionContext?.envelope)),
@@ -308,7 +322,9 @@ export async function createHydrationHelp(input: {
   }
   const nutritionContext = oncologySymptomPriorityEnabled()
     ? await getActiveNutritionContext(input.userId) : undefined;
-  const selected = input.barriers.length ? input.barriers : ["forgetting" as const];
+  const selected = input.barriers.length
+    ? [...new Set(input.barriers)]
+    : ["forgetting" as const];
   const options = selected.flatMap((barrierCode) => (OPTIONS[barrierCode] || []).map((option) => ({ barrierCode, ...option }))).slice(0, 6);
   const created = [];
   for (const option of options) {

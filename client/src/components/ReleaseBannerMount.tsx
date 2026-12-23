@@ -12,10 +12,12 @@ const ACCOUNT_ENTRY_PATHS = [
   "/procare-identity", "/procare-attestation", "/professional-onboarding-bridge",
   "/pilot/activate", "/activate/business-pilot",
   "/join", "/business/start", "/business/setup",
+  "/partners",
 ];
 
 export function suppressReleaseBanner(path: string): boolean {
   const pathname = path.split(/[?#]/, 1)[0];
+  if (pathname === "/academy") return true;
   return ACCOUNT_ENTRY_PATHS.some(route => pathname === route || pathname.startsWith(`${route}/`));
 }
 

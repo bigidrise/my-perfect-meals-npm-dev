@@ -16,7 +16,7 @@ export function MeasurementPreferencesControls({ value, country, onChange, onCou
   const systemLabels = { auto: t("auto"), imperial: t("imperial"), metric: t("metric") };
   const countryLabels = {
     US: t("country_US"), CA: t("country_CA"), AU: t("country_AU"),
-    UK: t("country_UK"), NZ: t("country_NZ"),
+    UK: t("country_UK"), NZ: t("country_NZ"), IN: t("country_IN"),
   };
   const selectedCountry = MEASUREMENT_COUNTRIES.includes(country as typeof MEASUREMENT_COUNTRIES[number])
     ? country as typeof MEASUREMENT_COUNTRIES[number] : "US";

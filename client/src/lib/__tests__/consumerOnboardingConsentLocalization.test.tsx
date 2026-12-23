@@ -31,10 +31,10 @@ beforeEach(() => {
   });
 });
 
-test("all 32 source/Spanish pairs exactly match the founder-approved comparison", () => {
-  expect(Object.keys(approvedConsumerOnboardingSpanish)).toHaveLength(32);
+test("all 12 source/Spanish pairs exactly match the founder-approved comparison", () => {
+  expect(Object.keys(approvedConsumerOnboardingSpanish)).toHaveLength(12);
   expect(createHash("sha256").update(JSON.stringify(Object.entries(approvedConsumerOnboardingSpanish))).digest("hex"))
-    .toBe("5af6a721f633a5997fa09b37119787314547b812484110e65745c809d299dc95");
+    .toBe("20bb0d09681a3e2a56e93670342cb6ce0bb811b4258d5197e02b4b5ca24bad8a");
   for (const [english, spanish] of Object.entries(approvedConsumerOnboardingSpanish)) {
     expect(consumerEnglish[english]).toBe(english);
     expect(consumerSpanish[english]).toBe(spanish);

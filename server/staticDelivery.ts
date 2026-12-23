@@ -125,6 +125,24 @@ export function createStaticFileMiddleware(distPath: string) {
   ];
 }
 
+/**
+ * Match production's image caching for the three static dashboard hero assets
+ * in Vite preview, without caching development source or unrelated public files.
+ */
+export function registerDashboardHeroRoutes(app: Express, publicPath: string): void {
+  for (const size of [512, 768, 1024]) {
+    const fileName = `dashboard-chef-community-hero-${size}.webp`;
+    app.get(`/images/${fileName}`, (_req, res, next) => {
+      const filePath = path.join(publicPath, "images", fileName);
+      res.sendFile(filePath, {
+        headers: { "Cache-Control": cacheControlForStaticFile(filePath) },
+      }, (error) => {
+        if (error) next(error);
+      });
+    });
+  }
+}
+
 export function registerFreshMetadataRoutes(app: Express, distPath: string): void {
   for (const metadataFile of ["version.json", "release-manifest.json"]) {
     app.get(`/${metadataFile}`, (_req, res, next) => {

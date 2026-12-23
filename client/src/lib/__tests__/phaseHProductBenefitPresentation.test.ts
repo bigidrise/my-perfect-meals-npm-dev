@@ -51,7 +51,8 @@ test("calculates deterministic absolute and percentage differences with authoriz
     originLabel: "Cardiac Support protocol",
     labelKey: "Lower sodium",
   });
-  expect(formatProductBenefitNumber(66.7, "es-MX")).toBe("66,7");
+  expect(formatProductBenefitNumber(66.7, "es-MX")).toBe("66.7");
+  expect(formatProductBenefitNumber(66.7, "es-ES")).toBe("66,7");
 });
 
 test("limits display to two benefits and suppresses mismatched identities or invalid evidence", () => {
@@ -295,4 +296,12 @@ test("insignificant comparative benefits do not suppress valid observations", ()
   expect(presentProductNutritionalObservations(
     [observation()], "candidate-key", [insignificant],
   )).toHaveLength(1);
+});
+
+test("product benefit measurements share the catalog precision standard", () => {
+  expect(formatProductBenefitNumber(12.5)).toBe("12.5");
+  expect(formatProductBenefitNumber(2.0833333333333)).toBe("2.1");
+  expect(formatProductBenefitNumber(4.1666666666667)).toBe("4.2");
+  expect(formatProductBenefitNumber(0.004)).toBe("0.004");
+  expect(formatProductBenefitNumber(0)).toBe("0");
 });

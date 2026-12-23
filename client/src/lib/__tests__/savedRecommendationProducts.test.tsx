@@ -106,15 +106,22 @@ test.each(["en", "es"])("all three surfaces and both catalog layouts preserve de
         source={surface === "coach" ? "grocery-coach" : "scanner"} query="Pasta sauce" educationalFooter=""
         renderAction={() => <button onClick={() => select(product)}>Existing Choose Action</button>} />));
     const label = language === "es" ? "Menos sodio" : "Lower sodium";
-    expect(screen.getByText(label)).toBeInTheDocument();
-    expect(screen.getByText(language === "es" ? "Más proteína" : "Higher protein")).toBeInTheDocument();
-    expect(screen.queryByText(language === "es" ? "Más fibra" : "Higher fiber")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("product-nutritional-benefits")).not.toBeInTheDocument();
     const title = screen.getByText("Original Brand Original Product");
-    const labels = screen.getByTestId("product-nutritional-benefits");
-    expect(title.parentElement?.contains(labels)).toBe(true);
-    expect(title.compareDocumentPosition(labels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const summary = screen.getByTestId("product-nutrient-summary");
+    expect(title.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summary).not.toHaveTextContent(label);
+    expect(summary).not.toHaveTextContent(language === "es" ? "Más proteína" : "Higher protein");
     const detail = view.container.querySelector("details");
+    expect(detail).not.toBeNull();
     expect(detail).not.toHaveAttribute("open");
+    const evidence = screen.getByTestId("product-nutritional-benefit-details");
+    expect(detail?.contains(evidence)).toBe(true);
+    expect(evidence).toHaveTextContent(label);
+    expect(evidence).toHaveTextContent(language === "es" ? "Más proteína" : "Higher protein");
+    expect(evidence).not.toHaveTextContent(language === "es" ? "Más fibra" : "Higher fiber");
+    expect(evidence).toHaveTextContent("Reference Brand Product");
+    expect(evidence).toHaveTextContent("source-fact, reference-fact");
     expect(view.container).toHaveTextContent("TOMATOES, OLIVE OIL");
     expect(view.container).not.toHaveTextContent("An exact catalog product with ingredient and nutrition information is available for comparison.");
     fireEvent.click(screen.getAllByRole("button").find(button => button.textContent?.includes("Choose") ||
@@ -240,7 +247,7 @@ test("Shopping saves exact UPC, variant and supporting facts without selecting t
   });
   expect(onCommit).not.toHaveBeenCalled();
   expect(JSON.stringify(input)).toBe(before);
-  expect(screen.getByText(/Original amount: 2 tbsp/)).toBeInTheDocument();
+  expect(screen.queryByText(/Original amount: 2 tbsp/)).not.toBeInTheDocument();
   expect(button).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -911,3 +918,68 @@ test("a late attachment response cannot update the next account's card or cache"
   expect(queryClient.getQueryData<{ items: any[] }>(["/api/saved-groceries", "fixture-b"])?.items).toEqual([]);
   expect(post).not.toHaveBeenCalled();
 });
+
+
+test("pending product addition blocks repeated clicks until completion", async () => {
+  mockAnalysisLanguage = "en";
+  let complete!: (value: boolean) => void;
+  const onAdd = jest.fn(() => new Promise<boolean>(resolve => {
+    complete = resolve;
+  }));
+
+  render(wrap(<BetterAlternativesSection
+    alternatives={alternatives}
+    query="Juice"
+    educationalFooter={warning}
+    onAddToList={onAdd}
+  />));
+
+  const button = screen.getAllByRole("button", { name: "Add" })[0];
+  fireEvent.click(button);
+  fireEvent.click(button);
+
+  expect(onAdd).toHaveBeenCalledTimes(1);
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("aria-busy", "true");
+
+  await act(async () => { complete(true); });
+
+  expect(button).toHaveTextContent("ingredientSheet.added");
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("aria-busy", "false");
+});
+
+test.each(["rejected", "failed"])(
+  "a %s product addition never displays success and permits retry",
+  async outcome => {
+    mockAnalysisLanguage = "en";
+    const onAdd = jest.fn();
+    if (outcome === "rejected") {
+      onAdd.mockResolvedValueOnce(false);
+    } else {
+      onAdd.mockRejectedValueOnce(new Error("Fixture addition failure"));
+    }
+    onAdd.mockResolvedValueOnce(true);
+
+    render(wrap(<BetterAlternativesSection
+      alternatives={alternatives}
+      query="Juice"
+      educationalFooter={warning}
+      onAddToList={onAdd}
+    />));
+
+    const button = screen.getAllByRole("button", { name: "Add" })[0];
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(button).toHaveTextContent("Add");
+    expect(button).not.toHaveTextContent("ingredientSheet.added");
+
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(button).toHaveTextContent("ingredientSheet.added")
+    );
+    expect(onAdd).toHaveBeenCalledTimes(2);
+  }
+);

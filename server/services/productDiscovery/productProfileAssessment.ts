@@ -37,8 +37,7 @@ export function projectCurrentShoppingAssessments<T extends { ingredientMetadata
 export async function currentShoppingAssessments<T extends { ingredientMetadata?: any }>(
   userId: string, rows: T[],
 ): Promise<T[]> {
-  if (process.env.NODE_ENV !== "development" || process.env.REPLIT_DEPLOYMENT ||
-      !rows.some(row => ["eligible_at_evaluation", "profile_matched"].includes(
+  if (!rows.some(row => ["eligible_at_evaluation", "profile_matched"].includes(
         row.ingredientMetadata?.selectedProduct?.assessment?.status))) return rows;
   let subject: ProductSubjectSnapshot | null = null;
   try {

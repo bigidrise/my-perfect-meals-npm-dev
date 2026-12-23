@@ -2,6 +2,8 @@ import { Resend } from 'resend';
 import { PROCARE_INVITATION_VALIDITY_DAYS } from "../lib/procareInvitationExpiry";
 
 import { isClinicalPractitionerRole, resolveCareTeamRequestedRole } from "@shared/professionalRoles";
+import { tryCaptureDevEmail } from "./devEmailInbox";
+import { isDevTestHarnessEnabled } from "./devTestGuard";
 
 const EMAIL_FROM = 'My Perfect Meals <noreply@mail.myperfectmeals.com>';
 
@@ -143,14 +145,39 @@ export async function sendTrialStartEmail({
   }
 }
 
-let resend: Resend | null = null;
+let rawResend: Resend | null = null;
 
 if (process.env.RESEND_API_KEY) {
-  resend = new Resend(process.env.RESEND_API_KEY);
+  rawResend = new Resend(process.env.RESEND_API_KEY);
   console.log('✅ Resend email service initialized');
 } else {
   console.log('⚠️ RESEND_API_KEY not found - Care Team invites disabled');
 }
+
+// Development-only interceptor proxy: captures disposable test emails into the
+// Development Test Inbox without external delivery, while keeping Production
+// identical to calling rawResend directly.
+const resend: Resend | null =
+  rawResend || isDevTestHarnessEnabled()
+    ? ({
+        emails: {
+          send: async (payload: any, options?: any) => {
+            const captured = tryCaptureDevEmail({
+              from: payload?.from,
+              to: payload?.to,
+              subject: payload?.subject,
+              html: payload?.html,
+              text: payload?.text,
+            });
+            if (captured) return captured;
+            if (!rawResend) {
+              return { data: null, error: { message: "RESEND_API_KEY not configured", name: "missing_api_key" } };
+            }
+            return rawResend.emails.send(payload, options);
+          },
+        },
+      } as unknown as Resend)
+    : null;
 
 export async function sendRewardfulConnectionConfirmationEmail({
   to,

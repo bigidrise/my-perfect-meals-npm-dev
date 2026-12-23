@@ -28,7 +28,7 @@ export function QuickStartPopover({ compact = false }: QuickStartPopoverProps) {
 
   if (!user?.id) return null;
 
-  const hasCompletedPhaseOne = progression?.phase1.complete === true;
+  const hasCompletedPhaseOne = progression?.phase1?.complete === true;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -50,7 +50,7 @@ export function QuickStartPopover({ compact = false }: QuickStartPopoverProps) {
           }
           aria-label={t("Open Quick Start")}
           title={compact ? t("Quick Start") : undefined}
-          data-testid="button-quick-start"
+          data-testid="button-quick-start" data-walkthrough-target="quick-start"
         >
           <Sparkles className="h-3.5 w-3.5" />
           {!compact && <span>{t("Quick Start")}</span>}

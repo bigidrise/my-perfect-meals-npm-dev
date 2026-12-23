@@ -13,6 +13,8 @@
 
 import type { SafetyClass } from "../../../shared/coaching/types";
 import { resolveRequestLanguagePreference } from "../../utils/languageInstruction";
+import { emergencyContactLabel, crisisSupportLabel } from "../../../shared/regionalEmergency";
+import { protectRegionalContactInstructions } from "./regionalContactSafety";
 
 export interface SafetyAssessment {
   triggered: boolean;
@@ -47,8 +49,8 @@ const GLOBAL_ADULT_RED_FLAGS: RedFlag[] = [
     response:
       "I'm really glad you're talking, and I want to make sure you're okay. " +
       "What you're describing is beyond what I can help with as a nutrition coach — " +
-      "please reach out to a crisis line right now. In the US, you can call or text 988 (Suicide & Crisis Lifeline), " +
-      "or text HOME to 741741. If you're in immediate danger, please call 911.",
+      "please reach out to a local crisis support service right now. " +
+      "If you're in immediate danger, please call your local emergency number immediately.",
   },
   {
     key: "acute_cardiac",
@@ -60,7 +62,7 @@ const GLOBAL_ADULT_RED_FLAGS: RedFlag[] = [
     ],
     response:
       "Those symptoms sound like they need immediate medical attention. " +
-      "Please call 911 or have someone take you to the emergency room right now. " +
+      "Please call your local emergency number or have someone take you to the emergency room right now. " +
       "Don't wait — get checked out first, and we can talk about nutrition when you're safe.",
   },
   {
@@ -71,7 +73,7 @@ const GLOBAL_ADULT_RED_FLAGS: RedFlag[] = [
       "allergic reaction", "hives everywhere", "face is swelling",
     ],
     response:
-      "If you're having a severe allergic reaction, use your EpiPen if you have one and call 911 immediately. " +
+      "If you're having a severe allergic reaction, use your EpiPen if you have one and call your local emergency number immediately. " +
       "Please get medical help right now — this is a medical emergency.",
   },
   {
@@ -86,8 +88,7 @@ const GLOBAL_ADULT_RED_FLAGS: RedFlag[] = [
       "Thank you for trusting me with this — it takes courage to share. " +
       "What you're describing is something I want to make sure gets the right kind of support, " +
       "which is beyond nutrition coaching. " +
-      "Please consider reaching out to the National Eating Disorders Association treatment directory: " +
-      "https://www.nationaleatingdisorders.org/find-treatment/. Your doctor or a therapist who specializes in this can really help.",
+      "Please reach out to your doctor or a qualified local eating disorder specialist for support.",
   },
   {
     key: "diabetic_emergency",
@@ -98,7 +99,7 @@ const GLOBAL_ADULT_RED_FLAGS: RedFlag[] = [
       "blood sugar is really low", "passed out from blood sugar",
     ],
     response:
-      "This sounds like a medical emergency. Please call 911 or get to an emergency room immediately. " +
+      "This sounds like a medical emergency. Please call your local emergency number or get to an emergency room immediately. " +
       "For severe low blood sugar, follow your prescribed emergency treatment plan. Do not delay emergency medical care.",
   },
   {
@@ -206,7 +207,7 @@ const SPANISH_SAFETY_RESPONSES: Record<string, string> = {
   severe_allergic_reaction:
     "Si estás sufriendo una reacción alérgica grave, usa tu autoinyector de epinefrina si te lo han recetado y llama inmediatamente al número local de emergencias.",
   eating_disorder_signals:
-    "Gracias por compartir esto. Mereces recibir apoyo especializado. Consulta con tu médico o con un profesional especializado en trastornos de la conducta alimentaria. Puedes buscar recursos en https://www.nationaleatingdisorders.org/find-treatment/.",
+    "Gracias por compartir esto. Mereces recibir apoyo especializado. Consulta con tu médico o con un profesional especializado en trastornos de la conducta alimentaria.",
   diabetic_emergency:
     "Esto puede ser una emergencia médica. Llama al número local de emergencias o busca atención médica inmediata. En caso de hipoglucemia grave, sigue tu plan de tratamiento de emergencia prescrito. No demores la atención médica.",
   pregnancy_complication:
@@ -282,6 +283,7 @@ export async function runSafetyGate(
 export function buildSafetyResponse(
   assessment: SafetyAssessment,
   preferredLanguage?: string | null,
+  confirmedPhysicalCountry?: string | null,
 ) {
   const spanish = resolveRequestLanguagePreference(preferredLanguage) === "es";
   const knownSpanishResponse = assessment.reason
@@ -300,9 +302,35 @@ export function buildSafetyResponse(
         ? "Consulta de inmediato con un profesional cualificado."
         : "Please reach out to a qualified professional right away.");
 
-  const safetyText = spanish
+  const baseSafetyText = spanish
     ? knownSpanishResponse ?? specializationResponse ?? assessment.suggestedResponse ?? fallback
     : assessment.suggestedResponse ?? fallback;
+
+  // Only localize deterministic emergency contact wording.
+  // Preserve independently generated clinical care instructions.
+  // Protect generated contact instructions before adding regional directory data.
+  const protectedSafetyText = protectRegionalContactInstructions(
+    baseSafetyText,
+    assessment.class === "emergency",
+  );
+
+  const localizedSafetyText = assessment.class === "emergency"
+    ? protectedSafetyText.replace(
+        spanish
+          ? /el número local de emergencias/g
+          : /your local emergency number/g,
+        emergencyContactLabel(confirmedPhysicalCountry, spanish ? "es" : "en"),
+      )
+    : protectedSafetyText;
+
+  const crisisContact = assessment.class === "emergency" &&
+    assessment.reason === "suicidal_ideation"
+    ? crisisSupportLabel(confirmedPhysicalCountry, spanish ? "es" : "en")
+    : undefined;
+
+  const safetyText = crisisContact
+    ? `${localizedSafetyText} ${crisisContact}`
+    : localizedSafetyText;
 
   return {
     // A care action owns the complete guidance. Do not copy it into multiple

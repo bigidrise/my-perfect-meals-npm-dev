@@ -1,3 +1,4 @@
+import { boundedPreviousProductKeys } from "../../shared/productRefresh";
 import { isPregnancyRecommendationPause, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
 import express from "express";
 import OpenAI from "openai";
@@ -747,7 +748,13 @@ router.post("/product-advisor", async (req, res) => {
         const matches = shoppingIngredient
           ? await (await import("../services/productDiscovery/findShoppingProductRecommendationsDevelopment"))
             .findShoppingProductRecommendationsDevelopment(userId, shoppingIngredient,
-              ...(req.body.findNewOptions === true ? [{ findNewOptions: true }] as const : [] as const))
+              {
+                useSharedWorkflow: true,
+                ...(req.body.findNewOptions === true ? {
+                  findNewOptions: true,
+                  previousProductKeys: boundedPreviousProductKeys(req.body.previousProductKeys),
+                } : {}),
+              })
           : await findProductDevelopment(userId, ingredients[0]);
         if (shoppingIngredient && "lookupTiming" in matches) {
           console.info("[SmartShopping/Development]", JSON.stringify({

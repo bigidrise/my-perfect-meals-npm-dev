@@ -1,3 +1,4 @@
+import { LogMacrosLabel } from "@/components/LogMacrosLabel";
 // client/src/components/TemplateMealCard.tsx
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -168,7 +169,7 @@ export function TemplateMealCard({
               onClick={() => onSendToMacros()}
               disabled={!macroDataAvailable(meal)} // Centralized macro check
             >
-              Log to Macros
+              <LogMacrosLabel />
             </Button>
           )}
         </div>

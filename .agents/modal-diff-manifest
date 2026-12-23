@@ -1,0 +1,10 @@
+completed_at=2026-12-17T22:37:38Z
+threshold_met=false
+any_above_threshold=1
+compared=21
+expected_pairs=21
+primitive_hash_universal_modal=b21e28ed44b0b54de438f52f8990781adb15aae91a8fddc9a257461455b3b837
+primitive_hash_dialog=2ac90c6d1b87c62f977d0d6027ffe1255dccc157bde5aacaa5ab3d8062b7f932
+before_dir=docs/screenshots/modal-diff/before
+after_dir=docs/screenshots/modal-diff/after
+diff_dir=docs/screenshots/modal-diff/diff

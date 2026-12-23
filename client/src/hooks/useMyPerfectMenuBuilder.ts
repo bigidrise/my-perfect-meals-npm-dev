@@ -8,7 +8,14 @@ import type { MyPerfectMenuBuilderContext } from "@shared/builderNamespaces";
 export function useMyPerfectMenuBuilder(subjectUserId?: string) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const query = useQuery<{ builder: MyPerfectMenuBuilderContext }>({
+  const query = useQuery<{
+    builder: MyPerfectMenuBuilderContext;
+    subject: {
+      id: string;
+      kind: "user" | "household";
+      label?: string | null;
+    };
+  }>({
     queryKey: ["my-perfect-menu-effective-builder", user?.id, subjectUserId ?? null],
     queryFn: async () => {
       const params = subjectUserId ? `?subjectUserId=${encodeURIComponent(subjectUserId)}` : "";

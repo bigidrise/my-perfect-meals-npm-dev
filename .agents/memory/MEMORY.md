@@ -122,8 +122,8 @@
 - [Organization and practitioner identity](organization-practitioner-identity.md) — ownership never replaces occupation; Business-only identities are legitimate and cannot be inferred into practitioners.
 - [Demo practitioner boundary](demo-practitioner-boundary.md) — approved canonical persona plus demo-only status; synthetic data only, never fabricated clinical verification.
 - [Professional erasure policy](professional-erasure-policy.md) — minimize personal lifecycle data; reviewer erasure preserves other applications; no six-year retention assumption.
-- [Professional credential clearance](professional-credential-clearance.md) — bind genuine MFA-reviewed evidence to current identity; activation, pilots and demos remain separate.
-- [Grocery Coach workflow](grocery-coach-meal-card-workflow.md) — automatic Favorites/card continuity and Development-only, user-initiated packaged-product discovery.
+- [Professional license policy](professional-credential-clearance.md) — license number recorded, not verified; no approval wait for new professionals.
+- [Grocery Coach workflow](grocery-coach-meal-card-workflow.md) — automatic Favorites/card continuity and runtime-equivalent, user-initiated approved product discovery.
 - [Development scope protection](development-scope-regression-protection.md) — no Development-only runtime restrictions; release approval stays separate; preserve agreed scope and existing behavior.
 - [Focused Jest execution](focused-jest-execution.md) — use isolated test transpilation and a separate type gate to avoid loading the entire project twice.
 - [Studio loading release boundary](studio-loading-release-boundary.md) — loading corrections are Development-only; permission caching and restart/release need separate approval.
@@ -159,3 +159,7 @@
 - [Restaurant cuisine correction](restaurant-cuisine-fidelity-boundary.md) — Development-only pending review; saved guidance, explicit cuisine, restaurant evidence and display language stay separate.
 - [Measurement preference authority](measurement-preference-authority.md) — country-based Auto and manual units stay independent of language; display changes never rewrite canonical data or product evidence.
 - [From Scratch recipe package](from-scratch-recipe-package.md) — Recipe Maker entry opens staged preparation and one saved recipe; prove saving and retrieval before building the new workflow.
+- [Universal protocol direction](universal-nutrition-protocol-direction.md) — reuse shared systems; specify Phase 1 before implementation; preserve oncology and keep shadow authority inactive.
+- [Nutrition intelligence and decision transparency](nutrition-intelligence-transparency.md) — adapt rather than reject (~95-96% engineering target); explain actual system decisions via one shared mechanism; evaluate validator completion impact.
+- [ProCare relationship ending](procare-relationship-ending.md) — no manual restore; fresh accepted invitation only; history migration needs release approval.
+- [Tests can write the shared database](tests-can-write-shared-database.md) — never run the whole server test folder against the app DATABASE_URL.

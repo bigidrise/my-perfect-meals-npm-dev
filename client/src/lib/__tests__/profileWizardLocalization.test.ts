@@ -44,6 +44,26 @@ describe("Edit Profile configuration and display-only localization", () => {
     expect(profileDisplayLabel(translate, "sweetener", canonical.sweetener)).toBe("Monk Fruit");
   });
 
+  function hasLocalizedCatalogEntry(catalog: unknown, key: string): boolean {
+    let value: unknown = catalog;
+    for (const segment of key.split(".")) {
+      if (typeof value !== "object" || value === null || !Object.hasOwn(value, segment)) {
+        return false;
+      }
+      value = (value as Record<string, unknown>)[segment];
+    }
+    return typeof value === "string" && value.trim().length > 0;
+  }
+
+  test("validates nested localization keys without accepting missing entries", () => {
+    const key = "clinicalConditionLabels.pregnancy-support";
+    expect(hasLocalizedCatalogEntry(en.editProfile, key)).toBe(true);
+    expect(hasLocalizedCatalogEntry(es.editProfile, key)).toBe(true);
+    expect(hasLocalizedCatalogEntry(es.editProfile, "clinicalConditionLabels.nonexistent")).toBe(false);
+    expect(hasLocalizedCatalogEntry(es.editProfile, "clinicalConditionLabels")).toBe(false);
+    expect(hasLocalizedCatalogEntry({ example: "" }, "example")).toBe(false);
+  });
+
   test("all static source-key copy has a Spanish catalog entry", () => {
     const files = [
       "client/src/pages/profile/EditProfilePage.tsx",
@@ -62,11 +82,14 @@ describe("Edit Profile configuration and display-only localization", () => {
           const key = node.arguments[0].text;
           if (Object.hasOwn(consumerEnglish, key)) {
             if (!consumerSpanish[key]) missing.push(`${file}: ${key}`);
-          } else if (!key.includes(":") && !(es.editProfile as Record<string, unknown>)[key]) {
+          } else if (!key.includes(":") && (
+            !hasLocalizedCatalogEntry(en.editProfile, key) ||
+            !hasLocalizedCatalogEntry(es.editProfile, key)
+          )) {
             missing.push(`${file}: ${key}`);
           }
         }
-        if (ts.isJsxText(node) && /[A-Za-z]{2}/.test(node.text) && node.text.trim() !== "My Perfect Pregnancy —") {
+        if (ts.isJsxText(node) && /[A-Za-z]{2}/.test(node.text)) {
           missing.push(`${file}: untranslated JSX ${node.text.trim()}`);
         }
         ts.forEachChild(node, visit);

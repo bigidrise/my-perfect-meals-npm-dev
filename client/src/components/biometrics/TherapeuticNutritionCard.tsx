@@ -516,7 +516,7 @@ export default function TherapeuticNutritionCard() {
     <>
       <Card className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-2xl shadow-xl">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-white text-xl flex items-center gap-2">
+          <CardTitle data-walkthrough-target="biometrics-therapeutic" className="text-white text-xl flex items-center gap-2">
             <Dna className="w-5 h-5 text-teal-400" />
             {t("therapeuticCard.title")}
             {isActive && (
@@ -526,7 +526,7 @@ export default function TherapeuticNutritionCard() {
             )}
           </CardTitle>
           {lastSaved && (
-            <span className="text-[10px] text-white/30 shrink-0">{t("therapeuticCard.last", { date: lastSaved })}</span>
+            <span className="text-sm text-white shrink-0">{t("therapeuticCard.last", { date: lastSaved })}</span>
           )}
         </CardHeader>
 
@@ -537,7 +537,7 @@ export default function TherapeuticNutritionCard() {
             </div>
           ) : (
             <>
-              <p className="text-[11px] text-white/35 leading-relaxed pb-1">
+              <p className="text-sm text-white leading-relaxed pb-1">
                 {t("therapeuticCard.intro")}
               </p>
 
@@ -740,7 +740,7 @@ export default function TherapeuticNutritionCard() {
                 )}
               </div>
 
-              <p className="text-[10px] text-white/25 leading-relaxed text-center pt-1">
+              <p className="text-sm text-white leading-relaxed text-center pt-1">
                 {t("therapeuticCard.footerNote")}
               </p>
             </>

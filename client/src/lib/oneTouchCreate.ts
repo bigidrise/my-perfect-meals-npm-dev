@@ -175,3 +175,25 @@ export async function requestOneTouchMeals<T>(
   }
   return { meals: payload.meals as T[], contextFingerprint: payload.contextFingerprint };
 }
+
+export async function requestCravingMenuMeals<T>(
+  request: OneTouchRequest,
+  signal?: AbortSignal,
+): Promise<{ meals: T[]; contextFingerprint: string }> {
+  const response = await fetch(apiUrl("/api/one-touch-create/craving-meals"), {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(request),
+    signal,
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || payload.message || "We couldn't finish creating your craving meals. Please try again.");
+  }
+  if (!Array.isArray(payload.meals) || payload.meals.length === 0 ||
+    !validFingerprint(payload.contextFingerprint)) {
+    throw new Error("We couldn't finish creating your craving meals. Please try again.");
+  }
+  return { meals: payload.meals as T[], contextFingerprint: payload.contextFingerprint };
+}

@@ -56,3 +56,56 @@ it("handles Fridge Rescue flat totals and dessert batch slices without multiplyi
     protein: 40, carbs: 20, fat: 10, calories: 330,
   });
 });
+
+
+it.each([1, 2, 4, 6])("preserves fractional nutrition throughout the one-serving logging handoff for %i servings", async servings => {
+  const expected = {
+    calories: 296.75,
+    protein: 35.25,
+    carbs: 20.33,
+    fat: 8.33,
+    starchyCarbs: 15,
+    fibrousCarbs: 5.33,
+  };
+
+  const nutrition = Object.fromEntries(
+    Object.entries(expected).map(([key, value]) => [key, value * servings])
+  );
+
+  const snapshot = mealMacroSnapshot({ nutrition, servings });
+
+  for (const [key, value] of Object.entries(expected)) {
+    expect(snapshot[key as keyof typeof expected]).toBeCloseTo(value, 8);
+  }
+
+  setQuickView({
+    ...snapshot,
+    source: "saved_meal",
+    dateISO: "2026-10-08",
+  });
+
+  const preview = getQuickView();
+  expect(preview).not.toBeNull();
+
+  const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+  global.fetch = fetchMock;
+
+  await logMacros({
+    calories: preview!.calories,
+    protein: preview!.protein,
+    carbohydrates: preview!.carbs,
+    fat: preview!.fat,
+    starchyCarbs: preview!.starchyCarbs,
+    fibrousCarbs: preview!.fibrousCarbs,
+    source: "saved_meal",
+  });
+
+  const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+
+  expect(body.kcal).toBeCloseTo(expected.calories, 8);
+  expect(body.protein).toBeCloseTo(expected.protein, 8);
+  expect(body.carbs).toBeCloseTo(expected.carbs, 8);
+  expect(body.fat).toBeCloseTo(expected.fat, 8);
+  expect(body.starchyCarbs).toBeCloseTo(expected.starchyCarbs, 8);
+  expect(body.fibrousCarbs).toBeCloseTo(expected.fibrousCarbs, 8);
+});

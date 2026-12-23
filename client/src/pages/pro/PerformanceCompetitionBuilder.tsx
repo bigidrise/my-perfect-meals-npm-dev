@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
@@ -53,6 +54,7 @@ import { useNutritionBudget } from "@/hooks/useNutritionBudget";
 import { DailyTargetsCard } from "@/components/biometrics/DailyTargetsCard";
 import { ProTipCard } from "@/components/ProTipCard";
 import { useAuth } from "@/contexts/AuthContext";
+import { BuilderCalendarBoundary, useBuilderTimezone } from "@/components/BuilderCalendarBoundary";
 import { lockDay, isDayLocked } from "@/lib/lockedDays";
 import WeeklyOverviewModal from "@/components/WeeklyOverviewModal";
 import BuilderShoppingBar from "@/components/BuilderShoppingBar";
@@ -129,6 +131,16 @@ interface AthleteBoardProps {
 }
 
 export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
+  const [, proParams] = useRoute("/pro/clients/:id/performance-competition-builder");
+  return (
+    <BuilderCalendarBoundary clientId={proParams?.id}>
+      <AthleteBoardContent mode={mode} />
+    </BuilderCalendarBoundary>
+  );
+}
+
+function AthleteBoardContent({ mode = "athlete" }: AthleteBoardProps) {
+  const nutritionTimezone = useBuilderTimezone();
   const { t, i18n } = useTranslation();
   usePageTitle(t("performanceCompetitionBuilder.pageTitle"));
   const [, setLocation] = useLocation();
@@ -203,8 +215,8 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
     : null;
   const [weekStartISO, setWeekStartISO] =
     React.useState<string>(initialDestinationDate
-      ? getWeekStartFromDate(initialDestinationDate, "America/Chicago")
-      : getWeekStartISOInTZ("America/Chicago"));
+      ? getWeekStartFromDate(initialDestinationDate, nutritionTimezone)
+      : getWeekStartISOInTZ(nutritionTimezone));
   const {
     board: hookBoard,
     loading: hookLoading,
@@ -461,18 +473,18 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
   // Generate week dates
   // CHICAGO CALENDAR FIX v1.0: Using safe weekDatesInTZ with noon UTC anchor
   const weekDatesList = useMemo(() => {
-    return weekStartISO ? weekDatesInTZ(weekStartISO, "America/Chicago") : [];
+    return weekStartISO ? weekDatesInTZ(weekStartISO, nutritionTimezone) : [];
   }, [weekStartISO]);
 
   // Set initial active day when week loads
   // CHICAGO CALENDAR FIX v1.0: Default to today if in current week, otherwise Monday
   useEffect(() => {
     if (weekDatesList.length > 0 && !activeDayISO) {
-      const todayISO = getTodayISOSafe("America/Chicago");
+      const todayISO = getTodayISOSafe(nutritionTimezone);
       const todayInWeek = weekDatesList.find((d) => d === todayISO);
       setActiveDayISO(todayInWeek ?? weekDatesList[0]);
     }
-  }, [weekDatesList, activeDayISO]);
+  }, [weekDatesList, activeDayISO, nutritionTimezone]);
 
   // Broadcast the active day to the shared performance date signal.
   // This keeps macroResolver, biometrics, and the Hub all in sync with
@@ -769,13 +781,13 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
 
   const onPrevWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(prevWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(prevWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   const onNextWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(nextWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(nextWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   async function quickAdd(
     list: "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6",
@@ -924,8 +936,9 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
         <div className="mb-6 border-zinc-800 bg-zinc-900/60 backdrop-blur rounded-2xl">
           <div className="px-4 py-4 flex flex-col gap-3">
             {/* Week Dates (centered) */}
+            <div className="flex justify-end"><WalkthroughPageButton /></div>
             <div className="flex justify-center">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3" data-walkthrough-target="builder-week-navigation">
                 <button
                   type="button"
                   onClick={onPrevWeek}
@@ -987,7 +1000,7 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
             {/* ROW 4.5: Active Clinical Supports */}
             {scConditions.length > 0 && (
               <div className="flex justify-center">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs" data-walkthrough-target="builder-clinical-supports">
                   <span className="font-medium text-white/70"><ClinicalSupportLabel label="Active Clinical Supports:" /></span>
                   {[
                     { key: "anti-inflammatory", label: "Anti-Inflammatory", isActive: scConditions.includes('anti-inflammatory') || scConditions.includes('anti_inflammatory'),                                                                         activeColor: "text-green-400",   dotColor: "bg-green-400",   dotGlow: "shadow-[0_0_4px_rgba(74,222,128,0.8)]"   },
@@ -1011,7 +1024,7 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
             {/* ROW 4.6: Hormonal & Metabolic */}
             {scConditions.length > 0 && (
               <div className="flex justify-center">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs" data-walkthrough-target="builder-hormonal-supports">
                   <span className="font-medium text-white/70"><ClinicalSupportLabel label="Hormonal & Metabolic:" /></span>
                   {[
                     { key: "hashimotos",         label: "Hashimoto's",        activeColor: "text-teal-300",   dotColor: "bg-teal-300",   dotGlow: "shadow-[0_0_4px_rgba(94,234,212,0.9)]"  },
@@ -1051,7 +1064,7 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
                   variant="emerald"
                   className="px-3"
                   glow="emerald"
-                  data-wt="wmb-save-week-button"
+                  data-wt="wmb-save-week-button" data-walkthrough-target="builder-save-plan"
                 >
                   {justSaved ? <Check className="h-3 w-3" /> : <Save className="h-3 w-3" />}
                 </PillButton>
@@ -1063,7 +1076,7 @@ export default function AthleteBoard({ mode = "athlete" }: AthleteBoardProps) {
               <div className="inline-flex flex-col items-center gap-1">
                 <PillButton
                   onClick={() => setShowDuplicateDayModal(true)}
-                  data-testid="duplicate-button"
+                  data-testid="duplicate-button" data-walkthrough-target="builder-duplicate"
                   active={true}
                   variant="sky"
                   className="px-3"

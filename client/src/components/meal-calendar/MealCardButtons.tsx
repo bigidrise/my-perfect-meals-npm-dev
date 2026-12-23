@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { LogMacrosLabel } from "@/components/LogMacrosLabel";
 import { useLocation } from 'wouter';
 import { useMealActions } from '@/hooks/useMealActions';
 import { setReplaceCtx } from '@/lib/replacementContext';
@@ -34,7 +35,7 @@ export default function MealCardButtons({ mealInstanceId }: { mealInstanceId: st
         onClick={() => logMutation.mutate({ id: mealInstanceId })} 
         disabled={logMutation.isPending}
       >
-        Log Meal
+        <LogMacrosLabel />
       </Button>
       <Button 
         size="sm" 

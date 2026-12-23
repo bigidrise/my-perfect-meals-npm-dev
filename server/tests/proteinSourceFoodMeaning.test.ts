@@ -147,3 +147,100 @@ describe("Development protein-source FoodMeaning", () => {
       .toContain("FOOD IDENTITY — PROTEIN SOURCE");
   });
 });
+
+describe("Spanish explicit protein-source FoodMeaning", () => {
+  test.each([
+    ["tocino de pavo", "turkey", "turkey bacon"],
+    ["salchicha de pollo", "chicken", "chicken sausage"],
+    ["jamón de pavo", "turkey", "turkey ham"],
+    ["jamon de pavo", "turkey", "turkey ham"],
+    ["tocino de res", "beef", "beef bacon"],
+    ["chorizo de pavo", "turkey", "turkey chorizo"],
+    ["tocino de cerdo", "pork", "pork bacon"],
+    ["salchicha de cerdo", "pork", "pork sausage"],
+  ])("recognizes %s as an explicit protein identity",
+    (ingredient, source, canonicalName) => {
+      const identities =
+        resolveExplicitProteinFoodMeanings(ingredient);
+
+      expect(identities).toHaveLength(1);
+      expect(identities[0].proteinSource).toBe(source);
+      expect(identities[0].meaning.concept.canonicalName)
+        .toBe(canonicalName);
+      expect(identities[0].meaning.originalText)
+        .toBe(ingredient);
+      expect(identities[0].meaning.concept.source)
+        .toBe("semantic_inference");
+    }
+  );
+
+  test.each([
+    "tocino",
+    "salchicha",
+    "jamón",
+    "tocino sabor a pavo",
+    "tocino de\npavo",
+    `tocino de${" ".repeat(500)}pavo`,
+  ])("does not infer an unspecified protein source: %s",
+    ingredient => {
+      expect(resolveExplicitProteinFoodMeanings(ingredient))
+        .toEqual([]);
+    }
+  );
+
+  test("preserves separate ingredients and mixed languages", () => {
+    expect(proteinSourceIngredientText(
+      "tocino de pavo | pork fat | chicken sausage"
+    )).toBe("turkey | pork fat | chicken");
+  });
+
+  test("preserves additional Spanish pork ingredients", () => {
+    expect(proteinSourceIngredientText(
+      "tocino de pavo con grasa de cerdo"
+    )).toBe("turkey con grasa de cerdo");
+  });
+});
+
+describe("Bilingual protein-source boundary protection", () => {
+  test.each([
+    ["panceta de pavo", "turkey"],
+    ["salchichas de pollo", "chicken"],
+    ["jamón de vacuno", "beef"],
+    ["chorizo de ternera", "veal"],
+    ["salchicha de cordero", "lamb"],
+    ["jamón de pato", "duck"],
+    ["tocino de puerco", "pork"],
+    ["TOCINO DE PAVO", "turkey"],
+  ])("recognizes additional explicit vocabulary: %s",
+    (ingredient, source) => {
+      const identities =
+        resolveExplicitProteinFoodMeanings(ingredient);
+
+      expect(identities).toHaveLength(1);
+      expect(identities[0].proteinSource).toBe(source);
+      expect(identities[0].start).toBe(0);
+      expect(identities[0].end).toBe(ingredient.length);
+    }
+  );
+
+  test.each([
+    "turkey chorizo de cerdo",
+    "chicken salami de puerco",
+    "pork chorizo de pavo",
+    "beef pepperoni de cerdo",
+  ])("preserves ambiguous overlapping identities: %s",
+    ingredient => {
+      expect(resolveExplicitProteinFoodMeanings(ingredient))
+        .toEqual([]);
+
+      expect(proteinSourceIngredientText(ingredient))
+        .toBe(ingredient);
+    }
+  );
+
+  test("preserves independent non-overlapping identities", () => {
+    expect(proteinSourceIngredientText(
+      "turkey bacon | salchicha de pollo | tocino de cerdo"
+    )).toBe("turkey | chicken | pork");
+  });
+});

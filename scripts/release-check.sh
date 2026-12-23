@@ -86,6 +86,14 @@ echo "╚═══════════════════════�
 # ──────────────────────────────────────────────────
 header "0. Supported Build and Type Contracts"
 
+if npm run check:translation-verification; then
+  pass "Protected translation verification contracts passed"
+else
+  fail "Protected translation verification contracts failed"
+  exit 1
+fi
+
+
 if npm run build:client; then
   pass "Client production build completed"
 else

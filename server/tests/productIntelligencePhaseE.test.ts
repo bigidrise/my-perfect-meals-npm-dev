@@ -100,7 +100,7 @@ test.each([
   ["oncology-support", "Oncology protocol"], ["thyroid-support", "Thyroid support"],
   ["hormone-optimization", "Hormone optimization"], ["menopause", "Menopause support"],
   ["perimenopause", "Perimenopause support"], ["metabolic-recovery", "Metabolic Recovery"],
-  ["performance-nutrition", "Performance Nutrition"], ["competition-prep", "Competition Preparation"],
+  ["competition-prep", "Competition Preparation"],
   ["alpha-gal-syndrome", "Alpha-gal support"],
 ])("resolved %s appears in the visible profile", (id, label) => {
   const envelope = { ...buildGuestEnvelope(), resolvedProtocolIds: [id], hasDiabetes: id === "diabetes",
@@ -109,11 +109,39 @@ test.each([
   expect(deriveProtocolCards(envelope).length).toBeLessThanOrEqual(6);
 });
 
-test("pregnancy stays paused and genuine performance/hormone flags are not diagnosed as wrong activation", () => {
+test("pregnancy and ordinary Performance Nutrition stay excluded from product profiles while hormone optimization remains active", () => {
   const e = { ...buildGuestEnvelope(), performanceNutrition: true, hormoneOptimization: true,
-    resolvedProtocolIds: ["pregnancy-support"] };
-  expect(buildAnalysisProfile(e)).toEqual(expect.arrayContaining(["Performance Nutrition", "Hormone optimization"]));
+    resolvedProtocolIds: ["pregnancy-support", "performance-nutrition"] };
+  expect(buildAnalysisProfile(e)).toContain("Hormone optimization");
+  expect(buildAnalysisProfile(e)).not.toContain("Performance Nutrition");
   expect(buildAnalysisProfile(e)).not.toContain("Pregnancy support");
+  expect(deriveProtocolCards(e).map(c => c.protocolKey)).not.toContain("performance-nutrition");
+  expect(e.performanceNutrition).toBe(true);
+  expect(e.resolvedProtocolIds).toContain("performance-nutrition");
+});
+
+test("product prompts exclude ordinary Performance Nutrition without removing other guidance", () => {
+  const performance = "🏋️ PERFORMANCE NUTRITION PROTOCOL — MANDATORY: Increase protein.";
+  const cardiac = "CARDIAC PROTOCOL: Reduce sodium.";
+  const competition = "COMPETITION PREP: Maintain adequate energy.";
+  const e = {
+    ...buildGuestEnvelope(),
+    performanceNutrition: true,
+    resolvedProtocolIds: ["performance-nutrition", "cardiac", "competition-prep"],
+    medicalOptimization: ["performance-nutrition", "Reduce sodium."],
+    conditionGuidanceBlocks: [performance, cardiac, competition],
+  };
+  const context = buildCompactProtocolContext(e);
+  expect(context).not.toContain(performance);
+  expect(context).not.toContain("performance-nutrition");
+  expect(context).toContain("Medical optimization goals: Reduce sodium.");
+  expect(e.medicalOptimization).toContain("performance-nutrition");
+  expect(context).toContain(cardiac);
+  expect(context).toContain(competition);
+  expect(buildAnalysisProfile(e)).not.toContain("Performance Nutrition");
+  expect(buildAnalysisProfile(e)).toContain("Cardiac protocol");
+  expect(buildAnalysisProfile(e)).toContain("Competition Preparation");
+  expect(e.conditionGuidanceBlocks).toContain(performance);
 });
 
 test.each([
@@ -135,6 +163,43 @@ function sources(e = envelope()) {
       diet: { stored: e.dietaryIdentity, source: "profile" }, safety: { allergies: e.allergies, avoidedFoods: [], dislikedFoods: [] },
       nutrition: null, nutritionPriorities: { selectedPriorityIds: ["fiber_rich_foods"] }, gaps: [] } as any; } };
 }
+test("shared product authority excludes Performance Nutrition while retaining independent priorities", async () => {
+  const performance = "🏋️ PERFORMANCE NUTRITION PROTOCOL — MANDATORY: Increase protein.";
+  const cardiac = "CARDIAC PROTOCOL: Reduce sodium.";
+  const e = {
+    ...envelope(),
+    performanceNutrition: true,
+    resolvedProtocolIds: ["performance-nutrition", "cardiac"],
+    medicalOptimization: ["performance-nutrition", "Increase fiber."],
+    conditionGuidanceBlocks: [performance, cardiac],
+  };
+  const request = {
+    actorUserId: e.userId,
+    subjectUserId: e.userId,
+    subjectKind: "account" as const,
+    dateISO: "2026-11-30",
+    includeShoppingGuidance: true,
+  };
+  const resolved = await resolveProductSubjectAuthority(request, sources(e));
+
+  expect(resolved.status).toBe("resolved");
+  expect(resolved.profileFactors).not.toContain("Performance Nutrition");
+  expect(resolved.profileFactors).toContain("Cardiac protocol");
+  expect(resolved.profileFactors).toContain("Fiber-Rich Foods");
+  expect(resolved.shoppingGuidance).not.toContain(performance);
+  expect(resolved.shoppingGuidance).not.toContain("performance-nutrition");
+  expect(resolved.medicalOptimizationNames).not.toContain("performance-nutrition");
+  expect(resolved.medicalOptimizationNames).toContain("Increase fiber.");
+  expect(resolved.shoppingPrioritySources?.map(s => s.guidance)).not.toContain("performance-nutrition");
+  expect(e.medicalOptimization).toContain("performance-nutrition");
+  expect(resolved.shoppingGuidance).toContain(cardiac);
+  expect(choices(resolved)).not.toContain("higher:protein");
+  expect(choices(resolved)).toContain("lower:sodium");
+  expect(choices(resolved)).toContain("higher:fiber");
+  expect(e.performanceNutrition).toBe(true);
+  expect(e.conditionGuidanceBlocks).toContain(performance);
+});
+
 function adapter(records: SourceProductRecord[]): ProductEvidenceAdapter {
   return { source: "usda_branded", async search() {
     return { references: records.map(r => ({ source: r.source, sourceRecordId: r.sourceRecordId })), nextCursor: null };

@@ -3,16 +3,16 @@ import type { GLP1Guardrails } from "../../../shared/glp1-schema";
 
 export type GLP1Preset = {
   id: string;
-  label: string;
-  description: string;
+  labelKey: string;
+  descriptionKey: string;
   values: GLP1Guardrails;
 };
 
 export const glp1Presets: GLP1Preset[] = [
   {
     id: "intro_titration",
-    label: "Intro / Up-Titration",
-    description: "Smallest meals, lowest fat — early dose stage.",
+    labelKey: "glp1Hub.presetIntroName",
+    descriptionKey: "glp1Hub.presetIntroDescription",
     values: {
       maxMealVolumeMl: 250,
       proteinMinG: 25,
@@ -27,8 +27,8 @@ export const glp1Presets: GLP1Preset[] = [
   },
   {
     id: "maintenance",
-    label: "Maintenance",
-    description: "Stable dose, balanced macros, steady hydration.",
+    labelKey: "glp1Hub.presetMaintenanceName",
+    descriptionKey: "glp1Hub.presetMaintenanceDescription",
     values: {
       maxMealVolumeMl: 300,
       proteinMinG: 30,
@@ -43,8 +43,8 @@ export const glp1Presets: GLP1Preset[] = [
   },
   {
     id: "muscle_preserve",
-    label: "Refeed / Strength Focus",
-    description: "Higher protein for lean-mass preservation.",
+    labelKey: "glp1Hub.presetStrengthName",
+    descriptionKey: "glp1Hub.presetStrengthDescription",
     values: {
       maxMealVolumeMl: 350,
       proteinMinG: 40,

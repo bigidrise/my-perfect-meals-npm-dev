@@ -22,6 +22,7 @@ import {
 import { shoppingProductOptionsEnabled } from "@/lib/shoppingProductOptionsGate";
 import { shoppingMetadataEnabled } from "@/lib/shoppingMetadataGate";
 import { buildConsolidatedItems, ConsolidatedItem } from "@/lib/shoppingConsolidation";
+import { formatGroundMeatLeanRatio } from "@shared/ingredientSpecificationStandard";
 import { Button } from "@/components/ui/button";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { Input } from "@/components/ui/input";
@@ -39,7 +40,7 @@ import { MACRO_SOURCES, getMacroSourceBySlug } from "@/lib/macroSourcesConfig";
 import { ShoppingQuantity } from "@/components/shopping/ShoppingQuantity";
 import AddOtherItems from "@/components/AddOtherItems";
 import { readOtherItems, addOtherItem } from "@/stores/otherItemsStore";
-import { GROCERY_RETAILERS, type GroceryRetailerId } from "@/lib/groceryRetailers";
+import { getGroceryRetailers, type GroceryRetailerId } from "@/lib/groceryRetailers";
 import GroceryExportModal from "@/components/shopping/GroceryExportModal";
 import { formatQuantity } from "@/lib/formatQuantity";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
@@ -107,6 +108,8 @@ export default function ShoppingListMasterView() {
   const { t } = useTranslation("shopping");
   const categoryLabels = useFoodCategoryLabels();
   const { user } = useAuth();
+  const shoppingCountry = user?.countryCode ?? "US";
+  const regionalRetailers = getGroceryRetailers(shoppingCountry);
   const { requestUpgrade } = useUpgradeModal();
   const measurementSystem = useMeasurementSystem();
   const entitlements: string[] = (user as any)?.entitlements || [];
@@ -202,12 +205,14 @@ export default function ShoppingListMasterView() {
     currentSelection: ShoppingProductSelection | null;
     sessionKey: string;
   } | null>(null);
+  const [productPickerLoading, setProductPickerLoading] = useState(false);
   const productPickerEnabled = shoppingProductOptionsEnabled;
   const productPickerSessionKey = `${user?.id || "guest"}:${JSON.stringify(user ?? null)}`;
   const previousProductSession = useRef(productPickerSessionKey);
   useEffect(() => {
     if (previousProductSession.current !== productPickerSessionKey) {
       previousProductSession.current = productPickerSessionKey;
+      setProductPickerLoading(false);
       setProductPickerTarget(null);
     }
   }, [productPickerSessionKey]);
@@ -222,7 +227,10 @@ export default function ShoppingListMasterView() {
         return false;
       }
     });
-    if (!stillSameRequest) setProductPickerTarget(null);
+    if (!stillSameRequest) {
+      setProductPickerLoading(false);
+      setProductPickerTarget(null);
+    }
   }, [items, productPickerTarget]);
 
   const persistScan = useCallback((result: IngredientScanResult) => {
@@ -358,13 +366,14 @@ export default function ShoppingListMasterView() {
   const handleShoppingScan = () => setScanModalOpen(true);
 
   const openProductPicker = useCallback((row: ConsolidatedItem) => {
-    if (!productPickerEnabled) return;
+    if (!productPickerEnabled || productPickerTarget || productPickerLoading) return;
     if (!hasProductPickerAccess) {
-      requestUpgrade({ requiredTier: "pro", featureName: "See Product Options" });
+      requestUpgrade({ requiredTier: "pro", featureName: "Find Brands" });
       return;
     }
     const ingredient = shoppingIngredientFor(row);
     if (!ingredient) return;
+    setProductPickerLoading(true);
     setProductPickerTarget({
       ids: row.allIds,
       sessionKey: productPickerSessionKey,
@@ -374,7 +383,7 @@ export default function ShoppingListMasterView() {
         ? { ingredient, product: row.ingredientMetadata.selectedProduct }
         : null,
     });
-  }, [productPickerEnabled, hasProductPickerAccess, requestUpgrade, productPickerSessionKey, measurementSystem]);
+  }, [productPickerEnabled, hasProductPickerAccess, requestUpgrade, productPickerSessionKey, measurementSystem, productPickerTarget, productPickerLoading]);
 
   const commitProductChoice = useCallback(async (selection: ShoppingProductSelection | null, reference = false) => {
     const target = productPickerTarget;
@@ -388,6 +397,7 @@ export default function ShoppingListMasterView() {
       catch { return false; }
     });
     if (!targetIsCurrent) {
+      setProductPickerLoading(false);
       setProductPickerTarget(null);
       throw new Error("Shopping row changed before the choice could be saved");
     }
@@ -499,10 +509,10 @@ export default function ShoppingListMasterView() {
 
     const sections = [];
     if (mealItems.length > 0) {
-      sections.push("Meal Ingredients:\n" + mealItems.join("\n"));
+      sections.push(t("Meal Ingredients:") + "\n" + mealItems.join("\n"));
     }
     if (otherItems.length > 0) {
-      sections.push("Other Items:\n" + otherItems.join("\n"));
+      sections.push(t("Other Items:") + "\n" + otherItems.join("\n"));
     }
 
     const text = sections.join("\n\n");
@@ -521,14 +531,27 @@ export default function ShoppingListMasterView() {
       el.style.opacity = "0";
       document.body.appendChild(el);
       el.select();
-      document.execCommand("copy");
-      document.body.removeChild(el);
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      } finally {
+        document.body.removeChild(el);
+      }
+      if (!copied) {
+        toast({
+          title: t("Unable to copy shopping list"),
+          variant: "destructive",
+        });
+        return;
+      }
       toast({
         title: t("Copied to clipboard"),
         description: t("{{count}} items copied", { count: totalCount }),
       });
     }
-  }, [items, toast]);
+  }, [items, toast, t, measurementSystem]);
 
   // Consolidated unchecked: one row per unique ingredient, quantities summed
   const uncheckedItems = useMemo(() => {
@@ -927,8 +950,26 @@ export default function ShoppingListMasterView() {
           prefillName={addOtherPrefill}
           onPrefillConsumed={() => setAddOtherPrefill(undefined)}
         />
+        {uncheckedItems.length > 0 && regionalRetailers.length === 0 && (
+          <div className="rounded-2xl border border-orange-400/20 bg-black/40 p-4 space-y-3">
+            <div className="text-white font-semibold text-base">
+              {t("Shop Locally")}
+            </div>
+            <p className="text-white text-sm">
+              {t("Copy your shopping list to use with your preferred grocery store.")}
+            </p>
+            <Button
+              data-testid="regional-shopping-copy"
+              onClick={onCopyToClipboard}
+              className="w-full bg-orange-600 hover:bg-orange-700 text-white h-11"
+            >
+              {t("Copy Shopping List")}
+            </Button>
+          </div>
+        )}
+
         {/* Order Groceries Online — all screen sizes */}
-        {uncheckedItems.length > 0 && (
+        {uncheckedItems.length > 0 && regionalRetailers.length > 0 && (
           <>
             <div className="rounded-2xl border border-orange-400/20 bg-black/40 backdrop-blur p-4 space-y-3">
               <div className="flex items-center gap-2">
@@ -943,7 +984,7 @@ export default function ShoppingListMasterView() {
                 <ExternalLink className="h-4 w-4 text-white/30 flex-shrink-0" />
               </div>
               <div className="flex flex-col gap-2">
-                {GROCERY_RETAILERS.map((retailer) => (
+                {regionalRetailers.map((retailer) => (
                   <Button
                     key={retailer.id}
                     data-testid={`grocery-delivery-${retailer.id}`}
@@ -1145,14 +1186,16 @@ export default function ShoppingListMasterView() {
                           <div className="shopping-item-content min-w-0 flex-1">
                             <div className={`shopping-item-name text-white ${item.isChecked ? "line-through" : ""}`}>
                               {shoppingProductActionsDevelopmentEnabled && item.ingredientMetadata?.selectedProduct
-                                ? groceryProductLabel({ productName: item.ingredientMetadata.selectedProduct.name, brand: item.ingredientMetadata.selectedProduct.brand }) : item.name}
+                                ? groceryProductLabel({ productName: item.ingredientMetadata.selectedProduct.name, brand: item.ingredientMetadata.selectedProduct.brand }) : formatGroundMeatLeanRatio(item.name)}
                             </div>
                             <SmartShoppingProductChoice
                               item={item}
                               enabled={productPickerEnabled}
                               hasAccess={hasProductPickerAccess}
+                              loading={productPickerLoading && !!productPickerTarget &&
+                                productPickerTarget.ids.some(id => item.allIds.includes(id))}
                               onChoose={() => openProductPicker(item as ConsolidatedItem)}
-                              onUpgrade={() => requestUpgrade({ requiredTier: "pro", featureName: "See Product Options" })}
+                              onUpgrade={() => requestUpgrade({ requiredTier: "pro", featureName: "Find Brands" })}
                               onClear={() => clearProductChoice(item as ConsolidatedItem)}
                             />
                           </div>
@@ -1234,14 +1277,16 @@ export default function ShoppingListMasterView() {
                               <div className="shopping-item-content min-w-0 flex-1">
                                 <div className="shopping-item-name text-white line-through">
                                   {shoppingProductActionsDevelopmentEnabled && item.ingredientMetadata?.selectedProduct
-                                    ? groceryProductLabel({ productName: item.ingredientMetadata.selectedProduct.name, brand: item.ingredientMetadata.selectedProduct.brand }) : item.name}
+                                    ? groceryProductLabel({ productName: item.ingredientMetadata.selectedProduct.name, brand: item.ingredientMetadata.selectedProduct.brand }) : formatGroundMeatLeanRatio(item.name)}
                                 </div>
                                 <SmartShoppingProductChoice
                                   item={item}
                                   enabled={productPickerEnabled}
                                   hasAccess={hasProductPickerAccess}
+                              loading={productPickerLoading && !!productPickerTarget &&
+                                productPickerTarget.ids.some(id => item.allIds.includes(id))}
                                   onChoose={() => openProductPicker(item as ConsolidatedItem)}
-                                  onUpgrade={() => requestUpgrade({ requiredTier: "pro", featureName: "See Product Options" })}
+                                  onUpgrade={() => requestUpgrade({ requiredTier: "pro", featureName: "Find Brands" })}
                                   onClear={() => clearProductChoice(item as ConsolidatedItem)}
                                 />
                               </div>
@@ -1300,6 +1345,7 @@ export default function ShoppingListMasterView() {
         <IngredientIntelligenceSheet
           key={`shopping-analysis:${user?.id || "signed-out"}`}
           open={shoppingSheetOpen && scanOwner === (user?.id ?? null)}
+          observationsInDetails
           hideSaveAction={!!evidenceTarget}
           savedContext={evidenceTarget && shoppingSheetResult ? <SavedGroceryEvidenceUpdate
             key={`${user?.id}:${evidenceTarget.id}`}
@@ -1356,6 +1402,7 @@ export default function ShoppingListMasterView() {
           <GroceryExportModal
             items={items}
             defaultRetailerId={groceryExportRetailer}
+            countryCode={shoppingCountry}
             onClose={() => setGroceryExportOpen(false)}
           />
         )}
@@ -1525,7 +1572,13 @@ export default function ShoppingListMasterView() {
         {productPickerTarget && productPickerEnabled && (
           <ShoppingProductPicker
             open
-            onOpenChange={(open) => { if (!open) setProductPickerTarget(null); }}
+            onOpenChange={(open) => {
+              if (!open) {
+                setProductPickerLoading(false);
+                setProductPickerTarget(null);
+              }
+            }}
+            onLoadingChange={setProductPickerLoading}
             ingredient={productPickerTarget.ingredient}
             quantityLabel={productPickerTarget.quantityLabel}
             sessionKey={productPickerSessionKey}

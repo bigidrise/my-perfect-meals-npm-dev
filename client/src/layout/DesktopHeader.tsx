@@ -61,11 +61,15 @@ const ROUTE_KEY_MAP: Record<string, string> = {
   "/beach-body-meal-board": "performanceBuilder",
   "/diabetic-hub": "diabeticHub",
   "/diabetes-support": "diabetesSupport",
+  "/diabetic-builder": "diabeticBuilder",
   "/diabetic-menu-builder": "diabeticBuilder",
   "/glp1-hub": "metabolicHub",
+  "/glp1-builder": "metabolicBuilder",
   "/glp1-meal-builder": "metabolicBuilder",
   "/glp1-meals-tracking": "metabolicTracking",
+  "/anti-inflammatory-builder": "antiInflammatoryBuilder",
   "/anti-inflammatory-menu-builder": "antiInflammatoryBuilder",
+  "/general-nutrition-builder": "generalNutritionBuilder",
   "/social-hub": "mealsAwayFromHome",
   "/social-hub/find": "findMeals",
   "/social-hub/restaurant-guide": "restaurantGuide",
@@ -80,15 +84,20 @@ const ROUTE_KEY_MAP: Record<string, string> = {
   "/business-center/partners": "partnerPrograms",
   "/business-center/academy": "academy",
   "/business-center/affiliate": "partnerProgram",
+  "/business-center/affiliate/dashboard": "partnerRevenueCenter",
   "/business-center/partners/manage": "partnerManagement",
   "/business-dashboard": "organizationDashboard",
   "/business/dashboard": "organizationDashboard",
+  "/business/start": "businessPilot",
+  "/business/setup": "organizationSetup",
   "/partner-center": "partnerCenter",
   "/affiliate-dashboard": "partnerRevenueCenter",
   "/creator-studio": "creatorBrandStudio",
   "/business-center/white-label": "whiteLabelSolutions",
   "/business-center/how-partnerships-work": "howPartnershipsWork",
   "/business-center/founding-partner": "foundingPartnerProgram",
+  "/business-center/founding-business": "foundingBusinessProgram",
+  "/business-center/founding-affiliate": "foundingBusinessProgram",
   "/business-center/industry": "industryPartnerships",
   "/business-center/healthcare": "healthcarePartnerships",
   "/org-success-center": "organizationSuccessCenter",
@@ -189,9 +198,9 @@ export default function DesktopHeader() {
   const planBadge = getPlanLabel(user);
 
   return (
-    <header className="h-14 shrink-0 bg-black/40 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-6">
-      <div className="flex items-center gap-3">
-        <h1 className="text-lg font-semibold text-white">{title}</h1>
+    <header className="relative z-30 h-14 shrink-0 bg-black/40 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-6">
+      <div className="flex min-w-0 items-center gap-3">
+        <h1 className="truncate text-lg font-semibold text-white">{title}</h1>
       </div>
 
       <div className="flex items-center gap-3">

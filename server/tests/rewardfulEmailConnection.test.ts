@@ -60,21 +60,19 @@ describe("Development-only Rewardful email connection", () => {
     expect(confirmRoute).toContain("isNull(userAffiliateAccounts.rewardfulAffiliateId)");
   });
 
-  test("client keeps create, email connection, exact-ID fallback, and payout management separate", () => {
+  test("client keeps create, existing-account review guidance, and payout management separate without Dev-only forks", () => {
     expect(dashboard).toContain("Create New Rewardful Account");
-    expect(dashboard).toContain("Connect Existing Rewardful Account");
-    expect(dashboard).toContain("Business email used with Rewardful");
-    expect(dashboard).toContain("Finding an account does not attach it");
-    expect(dashboard).toContain("Exact affiliate ID fallback");
-    expect(dashboard).toContain("/api/affiliate/organization/attach-existing");
+    expect(dashboard).toContain("termsAccepted: true");
+    expect(dashboard).toContain("partnerOnboarding.existingAccountTitle");
+    expect(dashboard).not.toContain("IS_DEVELOPMENT");
+    expect(dashboard).not.toContain("/api/affiliate/organization/attach-existing");
     expect(confirmationPage).toContain("/api/affiliate/organization/attach-existing/confirm");
     expect(payoutGuidance).toContain("Set Up / Manage Payouts in Rewardful");
   });
 
-  test("MPM does not collect payout credentials and Academy remains unrelated", () => {
+  test("MPM does not collect payout credentials", () => {
     const combined = `${routes}\n${dashboard}\n${confirmationPage}`;
     expect(combined).not.toMatch(/routingNumber|bankAccountNumber|paypalEmail|wiseEmail/);
     expect(routes).not.toContain("userCertifications");
-    expect(routes).not.toContain("academy");
   });
 });

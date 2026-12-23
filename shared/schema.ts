@@ -1,3 +1,4 @@
+import type { SupportedCountryCode } from "./regionalConfig";
 // shared/schema/index.ts
 export * from "../server/db/schema/demoProfessional";
 /*
@@ -27,6 +28,7 @@ This prevents silent data corruption.
 import { pgTable, varchar, boolean, serial, integer, timestamp, jsonb, index, uniqueIndex, pgEnum, uuid, text, decimal, real, time, date, numeric, unique, check, primaryKey } from "drizzle-orm/pg-core";
 import { sql, relations } from "drizzle-orm";
 import type { AccountProfessionalRole } from "./professionalRoles";
+import type { StoredOncologySupportContext } from "./oncologyProfile";
 import type { ShoppingIngredientMetadata } from "./shoppingIngredientMetadata";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod"
@@ -448,7 +450,7 @@ export const users = pgTable("users", {
   // International / Metric Support
   // Keep the database default unchanged; new signup supplies Auto explicitly.
   measurementSystem: text("measurement_system").$type<"auto"|"imperial"|"metric">().default("imperial"),
-  countryCode: text("country_code").$type<"US"|"CA"|"AU"|"UK"|"NZ">().default("US"),
+  countryCode: text("country_code").$type<SupportedCountryCode>().default("US"),
   // Language Preference — "auto" = use device language (navigator.language), explicit BCP-47 = user override
   preferredLanguage: text("preferred_language").default("auto"),
   // ProCare Professional Onboarding - Phase 1
@@ -476,17 +478,7 @@ export const users = pgTable("users", {
   // Canonical Cancer Support Nutrition context (oncology_support_v1).
   // ProCare owns clinician records; Development-only consumer saves may edit
   // self-owned records. Disabling preserves answers; enabled governs activation.
-  oncologySupportContext: jsonb("oncology_support_context").$type<{
-    enabled: boolean;
-    symptoms: Array<"low_appetite" | "nausea" | "mouth_sensitivity" | "fatigue_low_prep" | "gi_sensitivity">;
-    emphasis: { highProteinNutrientDensity: boolean };
-    // Ownership fields — part of the Protocol Ownership Model
-    source: "physician" | "self";
-    locked: boolean;          // true while physician connection is active
-    ownerName: string | null; // display name of whoever set it
-    updatedBy: string | null;
-    updatedAt: string | null;
-  }>(),
+  oncologySupportContext: jsonb("oncology_support_context").$type<StoredOncologySupportContext>(),
   // Oncology Support Onboarding Intent — user-captured during onboarding (NOT a clinical protocol toggle)
   // null = user skipped this step. Set only by the user themselves during onboarding or in settings.
   oncologySupportIntent: text("oncology_support_intent").$type<"own_provider" | "request_support" | "self_directed">(),

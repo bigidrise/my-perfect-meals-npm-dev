@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../../lib/aiModelPolicy";
 /**
  * Follow-up Worker — Phase 5
  *
@@ -267,14 +268,12 @@ async function generateFollowupMessage(params: {
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o",
+      ...getAIChatParameters("coaching", { maxCompletionTokens: 1200 }),
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      temperature: 0.4,
-      max_tokens: 1200,
     });
     const raw = completion.choices[0]?.message?.content ?? "{}";
     return JSON.parse(raw) as FollowupLLMResponse;

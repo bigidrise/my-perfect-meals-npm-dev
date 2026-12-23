@@ -37,3 +37,24 @@ export function safeBoardCacheWrite(key: string, value: string): void {
     }
   }
 }
+
+/**
+ * Invalidate cached weekly-board snapshots and local drafts for a given week
+ * after an out-of-band server mutation (such as "Add to Plan" from a creator).
+ * Ensures the meal planner renders fresh server data immediately on navigation
+ * instead of a stale localStorage snapshot or draft.
+ */
+export function invalidateBoardCacheForWeek(weekStartISO?: string): void {
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (!k.startsWith(BOARD_CACHE_NS) && !k.startsWith(DRAFT_NS)) continue;
+      if (!weekStartISO || k.includes(weekStartISO)) {
+        toRemove.push(k);
+      }
+    }
+    for (const k of toRemove) localStorage.removeItem(k);
+  } catch {}
+}

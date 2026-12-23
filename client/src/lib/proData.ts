@@ -27,6 +27,7 @@ export type ClientProfile = {
   notes?: string;
   role?: ProRole;
   archived?: boolean;
+  endedAt?: string;
   workspace?: WorkspaceType;
   assignedBuilder?: BuilderType;
   builderSource?: "clinical" | "trainer" | "manual";
@@ -306,14 +307,6 @@ export const proStore = {
     const client = state.clients.find(c => c.id === id);
     if (client) {
       client.archived = true;
-      saveState(state);
-    }
-  },
-  
-  restoreClient(id: string) {
-    const client = state.clients.find(c => c.id === id);
-    if (client) {
-      client.archived = false;
       saveState(state);
     }
   },

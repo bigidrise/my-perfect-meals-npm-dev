@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useEffectiveClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
@@ -25,7 +26,6 @@ import {
   removeMealFromCurrentWeek,
   getCurrentWeekBoard,
   getWeekBoardByDate,
-  putWeekBoard,
   type WeekBoard,
   getDayLists,
   setDayLists,
@@ -46,6 +46,7 @@ import { lockDay, isDayLocked } from "@/lib/lockedDays";
 import { setQuickView } from "@/lib/macrosQuickView";
 import { getMacroTargets } from "@/lib/dailyLimits";
 import { useAuth } from "@/contexts/AuthContext";
+import { BuilderCalendarBoundary, useBuilderTimezone } from "@/components/BuilderCalendarBoundary";
 import WeeklyOverviewModal from "@/components/WeeklyOverviewModal";
 import BuilderShoppingBar from "@/components/BuilderShoppingBar";
 import { useOnboardingProfile } from "@/hooks/useOnboardingProfile";
@@ -92,7 +93,7 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import ShoppingListPreviewModal from "@/components/ShoppingListPreviewModal";
 import { useWeeklyBoard } from "@/hooks/useWeeklyBoard";
 import { BUILDER_NS } from "@shared/builderNamespaces";
-import { setActiveBuilderNs } from "@/lib/activeBuilderNs";
+import { setActiveBuilderNs, getInitialBuilderWeekStart, readInitialDestinationDate } from "@/lib/activeBuilderNs";
 // CHICAGO CALENDAR FIX v1.0: getMondayISO replaced with getWeekStartISOInTZ from midnight.ts
 import { v4 as uuidv4 } from "uuid";
 import MealPremadePicker from "@/components/pickers/MealPremadePicker";
@@ -138,6 +139,20 @@ import { isClinicalOrAbove } from "@/lib/subscriptionCheck";
 // Using noon UTC anchor pattern to prevent day-shift bugs
 
 export default function AntiInflammatoryMenuBuilder() {
+  const [, calendarParams0] = useRoute("/pro/clients/:id/anti-inflammatory-builder");
+  const [, calendarParams1] = useRoute("/pro/clients/:id/kidney-disease-builder");
+  const [, calendarParams2] = useRoute("/pro/clients/:id/heart-failure-builder");
+  const [, calendarParams3] = useRoute("/pro/clients/:id/liver-disease-builder");
+  const calendarClientId = calendarParams0?.id || calendarParams1?.id || calendarParams2?.id || calendarParams3?.id;
+  return (
+    <BuilderCalendarBoundary clientId={calendarClientId}>
+      <AntiInflammatoryMenuBuilderContent />
+    </BuilderCalendarBoundary>
+  );
+}
+
+function AntiInflammatoryMenuBuilderContent() {
+  const nutritionTimezone = useBuilderTimezone();
   const [, setLocation] = useLocation();
   const search = useSearch();
   const householdProfileId = useMemo(
@@ -182,7 +197,7 @@ export default function AntiInflammatoryMenuBuilder() {
   // 🎯 BULLETPROOF BOARD LOADING: Cache-first, guaranteed to render
   // CHICAGO CALENDAR FIX v1.0: Using noon UTC anchor pattern
   const [weekStartISO, setWeekStartISO] =
-    React.useState<string>(getWeekStartISOInTZ("America/Chicago"));
+    React.useState<string>(() => getInitialBuilderWeekStart(nutritionTimezone));
 
   // Mode, namespace and indicators share verified subject-owned protocol status.
   // Tracks thyroid support when user self-selected via edit page / onboarding.
@@ -349,13 +364,18 @@ export default function AntiInflammatoryMenuBuilder() {
         clearDraft();
       } catch (err) {
         console.error("Failed to save board:", err);
-        // Silent retry - no toast during decision-making flows
+        setJustSaved(false);
+        toast({
+          title: t("weeklyBoard.mealPlanSaveUnconfirmed"),
+          description: t("weeklyBoard.mealPlanSaveUnconfirmedDesc"),
+          variant: "destructive",
+        });
       } finally {
         setSaving(false);
         saveInFlightRef.current = false;
       }
     },
-    [saveToHook, clearDraft],
+    [saveToHook, clearDraft, toast, t],
   );
 
   const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -367,7 +387,7 @@ export default function AntiInflammatoryMenuBuilder() {
 
   // NEW: Day/Week planning state
   const [planningMode, setPlanningMode] = React.useState<"day" | "week">("day");
-  const [activeDayISO, setActiveDayISO] = React.useState<string>("");
+  const [activeDayISO, setActiveDayISO] = React.useState<string>(() => readInitialDestinationDate() ?? "");
 
   // Why drawer state
   const [boardWhyOpen, setBoardWhyOpen] = React.useState(false);
@@ -468,11 +488,11 @@ export default function AntiInflammatoryMenuBuilder() {
   
   // Handle "Go to Today" from locked day dialog
   const handleGoToToday = useCallback(() => {
-    const today = todayISOInTZ("America/Chicago");
+    const today = todayISOInTZ(nutritionTimezone);
     setActiveDayISO(today);
     setLockedDayDialogOpen(false);
     setPendingLockedDayISO('');
-  }, []);
+  }, [nutritionTimezone]);
 
   // Handler for snack selection
   const handleSnackSelect = useCallback(
@@ -673,18 +693,18 @@ export default function AntiInflammatoryMenuBuilder() {
   // Generate week dates for day planning
   // CHICAGO CALENDAR FIX v1.0: Using safe weekDatesInTZ with noon UTC anchor
   const weekDatesList = useMemo(() => {
-    return weekStartISO ? weekDatesInTZ(weekStartISO, "America/Chicago") : [];
+    return weekStartISO ? weekDatesInTZ(weekStartISO, nutritionTimezone) : [];
   }, [weekStartISO]);
 
   // Set initial active day when week loads
   // CHICAGO CALENDAR FIX v1.0: Default to today if in current week, otherwise Monday
   useEffect(() => {
     if (weekDatesList.length > 0 && !activeDayISO) {
-      const todayISO = getTodayISOSafe("America/Chicago");
+      const todayISO = getTodayISOSafe(nutritionTimezone);
       const todayInWeek = weekDatesList.find((d) => d === todayISO);
       setActiveDayISO(todayInWeek ?? weekDatesList[0]);
     }
-  }, [weekDatesList, activeDayISO]);
+  }, [weekDatesList, activeDayISO, nutritionTimezone]);
 
   // 🔋 Load AI meals from localStorage on mount or day change (Fridge Rescue pattern)
   useEffect(() => {
@@ -936,7 +956,7 @@ export default function AntiInflammatoryMenuBuilder() {
   };
 
   // 🔧 FIX #2: Auto-reset macros at midnight in user's timezone
-  const userTimezone = user?.timezone || "UTC";
+  const userTimezone = nutritionTimezone;
 
   useMidnightReset(userTimezone, () => {
     console.log("🌅 Midnight macro reset triggered");
@@ -1036,13 +1056,13 @@ export default function AntiInflammatoryMenuBuilder() {
 
   const onPrevWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(prevWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(prevWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   const onNextWeek = useCallback(() => {
     if (!weekStartISO) return;
-    gotoWeek(nextWeekISO(weekStartISO, "America/Chicago"));
-  }, [weekStartISO, gotoWeek]);
+    gotoWeek(nextWeekISO(weekStartISO, nutritionTimezone));
+  }, [weekStartISO, gotoWeek, nutritionTimezone]);
 
   function onItemUpdated(
     list: "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6",
@@ -1276,8 +1296,9 @@ export default function AntiInflammatoryMenuBuilder() {
         <div className="mb-6 mt-2 border border-zinc-800 bg-zinc-900/60 backdrop-blur rounded-2xl mx-4">
           <div className="px-4 py-4 flex flex-col gap-3">
             {/* ROW 1: Week Dates (centered) */}
+            <div className="flex justify-end"><WalkthroughPageButton /></div>
             <div className="flex justify-center">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3" data-walkthrough-target="builder-week-navigation">
                 <button
                   type="button"
                   onClick={onPrevWeek}
@@ -1370,7 +1391,7 @@ export default function AntiInflammatoryMenuBuilder() {
 
             {/* ROW 4.6: Hormonal & Metabolic Protocols */}
             <div className="flex justify-center">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 rounded-lg bg-zinc-800/50 text-xs" data-walkthrough-target="builder-hormonal-supports">
                 <span className="font-medium text-white/70"><ClinicalSupportLabel label="Hormonal & Metabolic:" /></span>
                 {[
                   { key: "hashimotos",         label: "Hashimoto's",       activeColor: "text-teal-300",   dotColor: "bg-teal-300",   dotGlow: "shadow-[0_0_4px_rgba(94,234,212,0.9)]"  },
@@ -1409,7 +1430,7 @@ export default function AntiInflammatoryMenuBuilder() {
                   variant="emerald"
                   className="px-3"
                   glow="emerald"
-                  data-wt="wmb-save-week-button"
+                  data-wt="wmb-save-week-button" data-walkthrough-target="builder-save-plan"
                 >
                   {justSaved ? <Check className="h-3 w-3" /> : <Save className="h-3 w-3" />}
                 </PillButton>
@@ -1421,7 +1442,7 @@ export default function AntiInflammatoryMenuBuilder() {
               <div className="inline-flex flex-col items-center gap-1">
                 <PillButton
                   onClick={() => setShowDuplicateDayModal(true)}
-                  data-testid="duplicate-button"
+                  data-testid="duplicate-button" data-walkthrough-target="builder-duplicate"
                   active={true}
                   variant="sky"
                   className="px-3"
@@ -1476,16 +1497,12 @@ export default function AntiInflammatoryMenuBuilder() {
                                   const updatedDayLists = { ...dayLists, [key]: dayLists[key as keyof typeof dayLists].filter((e) => e.id !== meal.id) };
                                   const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
                                   setBoard(updatedBoard);
-                                  putWeekBoard(weekStartISO, updatedBoard, proClientId)
-                                    .then(({ week }) => { if (week) setBoard(week); })
-                                    .catch((err) => {
-                                      console.error("❌ Delete sync failed (Day mode):", err);
-                                      toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                                    });
+                                  void saveBoard(updatedBoard);
                                 } else {
                                   const updatedDayLists = { ...dayLists, [key]: dayLists[key as keyof typeof dayLists].map((e, i) => i === idx ? m : e) };
                                   const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
-                                  putWeekBoard(weekStartISO, updatedBoard, proClientId).then(({ week }) => { if (week) setBoard(week); });
+                                  setBoard(updatedBoard);
+                                  void saveBoard(updatedBoard);
                                 }
                               }}
                             />
@@ -1522,10 +1539,7 @@ export default function AntiInflammatoryMenuBuilder() {
                                 const updatedDayLists = { ...dayLists, snacks: dayLists.snacks.filter((e) => e.id !== meal.id) };
                                 const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
                                 setBoard(updatedBoard);
-                                saveBoard(updatedBoard).catch((err) => {
-                                  console.error("❌ Delete sync failed:", err);
-                                  toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                                });
+                                void saveBoard(updatedBoard);
                               } else {
                                 const updatedDayLists = { ...dayLists, snacks: dayLists.snacks.map((e) => e.id === meal.id ? m : e) };
                                 const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
@@ -1567,10 +1581,7 @@ export default function AntiInflammatoryMenuBuilder() {
                               meta: { ...board.meta, lastUpdatedAt: new Date().toISOString() },
                             };
                             setBoard(updatedBoard);
-                            saveBoard(updatedBoard).catch((err) => {
-                              console.error("❌ Delete sync failed (Board mode):", err);
-                              toast({ title: t("metabolicBuilder.syncPending"), description: t("metabolicBuilder.syncPendingDesc") });
-                            });
+                            void saveBoard(updatedBoard);
                           } else {
                             onItemUpdated(key, idx, m);
                           }

@@ -1,7 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
-import WelcomeGate from "./WelcomeGate";
 import { SessionVerificationRecovery } from "./SessionVerificationRecovery";
 import { Route } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,6 +12,11 @@ import AppLayout from "@/layout/AppLayout";
 import BusinessWorkspaceLayout from "@/layout/BusinessWorkspaceLayout";
 import { isInAuthenticatedBusinessWorkspace } from "@/lib/businessWorkspaceRouting";
 import { isBusinessPilotOrganizationEntry } from "@/lib/businessPilotEntrance";
+import {
+  buildAuthUrl,
+  isBusinessIntentPath,
+  savePostOnboardingReturnTo,
+} from "@/lib/safeReturnTo";
 
 interface AppRouterProps {
   children: React.ReactNode;
@@ -24,13 +28,14 @@ const PROFESSIONAL_ROUTE_PREFIXES = [
   "/pro/",
 ];
 
-const PUBLIC_ROUTES = ["/welcome", "/auth", "/forgot-password", "/reset-password", "/pilot/activate", "/join/clinic", "/join/business-offer", "/guest-builder", "/guest-suite", "/guest", "/pricing", "/privacy", "/privacy-policy", "/terms", "/terms-of-service", "/affiliates", "/founders", "/procare-welcome", "/trainer-welcome", "/physician-welcome", "/procare-identity", "/procare-rewards", "/procare-attestation", "/consumer-welcome", "/more", "/delete-account", "/procare-info", "/family-info", "/personal-guidance-info", "/partners", "/business/start", "/business/setup", "/business/join", "/business-dashboard", "/business/dashboard", "/business-center", "/checkout/success", "/billing/success", "/org-success-center", "/m"];
+const PUBLIC_ROUTES = ["/welcome", "/auth", "/forgot-password", "/reset-password", "/pilot/activate", "/join/clinic", "/join/business-offer", "/guest-builder", "/guest-suite", "/guest", "/pricing", "/privacy", "/privacy-policy", "/terms", "/terms-of-service", "/affiliates", "/founders", "/procare-welcome", "/trainer-welcome", "/physician-welcome", "/procare-identity", "/procare-rewards", "/procare-attestation", "/consumer-welcome", "/more", "/delete-account", "/procare-info", "/family-info", "/personal-guidance-info", "/partners", "/business/start", "/business/setup", "/business/join", "/business-dashboard", "/business/dashboard", "/checkout/success", "/billing/success", "/org-success-center", "/m"];
 
 function isPublicAppRoute(path: string): boolean {
   const devRoutes = IS_DEVELOPMENT
     ? ["/test-modal-bounds", "/__modal-test__", "/__sheet-test__", "/rewardful/connect/confirm"]
     : [];
   return (
+    path === "/academy" ||
     path === "/lifestyle/ai-pairing-advisor" ||
     (IS_DEVELOPMENT && path === "/activate/business-pilot") ||
     path === "/login" ||
@@ -68,7 +73,6 @@ function isProfessional(user: any): boolean {
 
 export default function AppRouter({ children }: AppRouterProps) {
   const [location, setLocation] = useLocation();
-  const [showWelcomeGate, setShowWelcomeGate] = useState(false);
   const { t } = useTranslation();
   const { user, loading: sessionLoading, initializationError, retryInitialization } = useAuth();
   const loading = sessionLoading || !!initializationError;
@@ -127,8 +131,6 @@ export default function AppRouter({ children }: AppRouterProps) {
 
   useEffect(() => {
     const isAuthenticated = !!user && !user.id.startsWith("guest-");
-    const welcomeGateDoneThisSession = sessionStorage.getItem("mpm.welcomeGateDone") === "true";
-    const skipWelcomeGate = localStorage.getItem("mpm.skipWelcomeGate") === "true";
 
     if (location.startsWith("/onboarding") || location.startsWith("/macro-counter")) {
       return;
@@ -139,26 +141,12 @@ export default function AppRouter({ children }: AppRouterProps) {
     }
 
     if (isAuthenticated && needsOnboarding === true && !isPublicRoute) {
+      if (isBusinessIntentPath(location)) {
+        const fullTarget = `${location}${window.location.search || ""}`;
+        savePostOnboardingReturnTo(fullTarget);
+      }
       console.log("[AppRouter] Paid user needs onboarding — redirecting to /onboarding");
       setLocation("/onboarding");
-      return;
-    }
-
-    const inProWorkspace = isInProfessionalWorkspace(location) || localStorage.getItem("mpm_active_space") === "workspace";
-    // Business and professional users have their own onboarding paths — never show them the consumer WelcomeGate
-    const isBusinessOrPro = user ? isProfessional(user) : false;
-    if (
-      isAuthenticated &&
-      !isPublicRoute &&
-      !inProWorkspace &&
-      !isBusinessOrPro &&
-      !isAppleReviewMode &&
-      !welcomeGateDoneThisSession &&
-      !skipWelcomeGate &&
-      needsOnboarding === false &&
-      !loading
-    ) {
-      setShowWelcomeGate(true);
       return;
     }
 
@@ -189,7 +177,10 @@ export default function AppRouter({ children }: AppRouterProps) {
     const guestCanAccess = guestModeActive && isGuestAllowedRoute(location);
     
     if (!isAuthenticated && !isPublicRoute && !guestCanAccess) {
-      if (guestModeActive && isGuestAllowedRoute(window.location.pathname)) {
+      if (isBusinessIntentPath(location)) {
+        const fullTarget = `${location}${window.location.search || ""}`;
+        setLocation(buildAuthUrl({ mode: "login", returnTo: fullTarget }));
+      } else if (guestModeActive && isGuestAllowedRoute(window.location.pathname)) {
         setLocation("/guest-builder");
       } else {
         setLocation("/welcome");
@@ -221,25 +212,6 @@ export default function AppRouter({ children }: AppRouterProps) {
     // The redirect effect runs after render. Never mount protected children in
     // the intermediate render following a definitive session rejection.
     return null;
-  }
-
-  if (
-    showWelcomeGate &&
-    location !== "/lifestyle/ai-pairing-advisor" &&
-    !(IS_DEVELOPMENT && location === "/activate/business-pilot") &&
-    !isBusinessPilotOrganizationEntry(sessionStorage, IS_DEVELOPMENT, location, user?.id) &&
-    !location.startsWith("/join/clinic") &&
-    !location.startsWith("/join/business-offer")
-  ) {
-    return (
-      <WelcomeGate
-        onComplete={() => {
-          setShowWelcomeGate(false);
-          const destination = getPersonalDestination();
-          setLocation(destination);
-        }}
-      />
-    );
   }
 
   if (location.startsWith("/join/clinic")) {

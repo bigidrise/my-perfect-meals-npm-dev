@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { isPlaceholderImage } from "@shared/imageResult";
+import { MealImageShimmer } from "@/components/ui/MealImageShimmer";
 
 interface ChefFlowImageProps {
   src?: string;
@@ -72,13 +73,13 @@ export function ChefFlowImage({ src, alt, className, isLoading = false }: ChefFl
     >
       {/* Shimmer — shown only while actively loading */}
       {showShimmer && (
-        <div
-          className="absolute inset-0 animate-pulse bg-gradient-to-r from-white/5 via-white/10 to-white/5"
-          aria-label={t("imageStates.generating")}
+        <MealImageShimmer
+          className="absolute inset-0 w-full h-full"
+          label={t("imageStates.generating")}
         />
       )}
 
-      {/* Image — starts hidden, fades in on successful load */}
+      {/* Image — starts hidden, fades in quickly on successful load */}
       {src && (
         <img
           key={src}
@@ -92,7 +93,7 @@ export function ChefFlowImage({ src, alt, className, isLoading = false }: ChefFl
             setFailed(true);
           }}
           className={cn(
-            "w-full h-full object-cover transition-opacity duration-700",
+            "w-full h-full object-cover transition-opacity duration-200",
             loadedSrc === src ? "opacity-100" : "opacity-0",
           )}
         />

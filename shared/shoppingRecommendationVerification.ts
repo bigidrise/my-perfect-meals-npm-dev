@@ -9,4 +9,6 @@ export interface ShoppingRecommendationVerification {
   catalogProductKey?: string;
   /** Explicit intent-only workflow. Never interpreted as an eligible decision. */
   reference?: import("./shoppingProductSelection").ShoppingProductReference;
+  /** True when mandatory safety/allergy/medical/dietary checks remain unresolved. */
+  mandatorySafetyUnresolved?: boolean;
 }

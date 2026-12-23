@@ -1,18 +1,18 @@
 {
   "_meta": {
     "description": "Protected clinical/safety string registry. Strings here cannot be auto-migrated. Require qualified medical translator + clinical review.",
-    "generatedAt": "2026-08-15T04:14:04.222Z",
-    "basedOn": "Step 1A audit (CLINICAL_SAFETY class) × Step 1B reachability (ACTIVE/CONDITIONAL surfaces only)",
+    "generatedAt": "2026-12-17T23:44:57.848Z",
+    "basedOn": "Additive reconciliation of protected historical clinical registry × Step 1A audit (CLINICAL_SAFETY class) × Step 1B reachability (ACTIVE/CONDITIONAL/HIDDEN_RESERVED surfaces)",
     "governanceRule": "Any change to these strings in any locale file requires a [clinical-translation] PR annotation and clinical reviewer sign-off."
   },
-  "totalClinicalStrings": 474,
-  "filesWithClinicalStrings": 83,
+  "totalClinicalStrings": 538,
+  "filesWithClinicalStrings": 106,
   "byCategory": {
-    "allergy_safety": 51,
-    "diabetes_glp1": 128,
-    "general_clinical": 206,
-    "medication": 46,
-    "lab_biometric": 31,
+    "allergy_safety": 53,
+    "diabetes_glp1": 139,
+    "general_clinical": 249,
+    "medication": 51,
+    "lab_biometric": 34,
     "pregnancy_pediatric": 12
   },
   "byFile": {
@@ -264,6 +264,30 @@
         "text": "most recent blood glucose reading",
         "category": "diabetes_glp1",
         "proposedKey": "glucoseguardexplainermodal.most_recent_blood_glucose"
+      },
+      {
+        "line": 21,
+        "text": "Elevated Glucose",
+        "category": "diabetes_glp1",
+        "proposedKey": "glucoseguardexplainermodal.elevated_glucose"
+      },
+      {
+        "line": 30,
+        "text": "In-Range Glucose",
+        "category": "diabetes_glp1",
+        "proposedKey": "glucoseguardexplainermodal.inrange_glucose"
+      },
+      {
+        "line": 39,
+        "text": "Low Glucose",
+        "category": "diabetes_glp1",
+        "proposedKey": "glucoseguardexplainermodal.low_glucose"
+      },
+      {
+        "line": 44,
+        "text": "Follow your hypoglycemia treatment plan promptly. Do not wait for a generated meal to treat low blood sugar.",
+        "category": "medication",
+        "proposedKey": "glucoseguardexplainermodal.follow_your_hypoglycemia_treatment"
       }
     ],
     "client/src/components/MealCardFull.tsx": [
@@ -1784,6 +1808,36 @@
         "text": "Clinical Boundaries",
         "category": "general_clinical",
         "proposedKey": "learn.clinical_boundaries"
+      },
+      {
+        "line": 161,
+        "text": "Clinical safety, allergies, medical nutrition requirements, dietary identity, medication tolerance, hypoglycemia treatment, and legitimate performance fueling take priority. The standard never removes a food or product that is necessary for a higher-priority purpose.",
+        "category": "medication",
+        "proposedKey": "learn.clinical_safety_allergies_medical"
+      },
+      {
+        "line": 1431,
+        "text": "Glucose-aware meal context across the platform",
+        "category": "diabetes_glp1",
+        "proposedKey": "learn.glucoseaware_meal_context_across"
+      },
+      {
+        "line": 1437,
+        "text": "GlucoseGuard is a glucose-awareness feature available across the platform",
+        "category": "diabetes_glp1",
+        "proposedKey": "learn.glucoseguard_is_a_glucoseawareness"
+      },
+      {
+        "line": 1450,
+        "text": "Starch Guard is about weight management and limiting high-glycemic carbs. GlucoseGuard is about displaying and using logged glucose context across the platform. The two features can work together when a user",
+        "category": "diabetes_glp1",
+        "proposedKey": "learn.starch_guard_is_about_2"
+      },
+      {
+        "line": 1582,
+        "text": "Included with Essential, Pro, and Clinical",
+        "category": "general_clinical",
+        "proposedKey": "learn.included_with_essential_pro"
       }
     ],
     "client/src/pages/MacroCalculator.tsx": [
@@ -2842,6 +2896,24 @@
         "text": "Internal physician notes for this patient...",
         "category": "general_clinical",
         "proposedKey": "clinicianclientdashboard.internal_physician_notes_for"
+      },
+      {
+        "line": 416,
+        "text": "Your changes remain unsaved. Check your clinical access and try again.",
+        "category": "general_clinical",
+        "proposedKey": "clinicianclientdashboard.your_changes_remain_unsaved"
+      },
+      {
+        "line": 459,
+        "text": "Test clinical context saved",
+        "category": "general_clinical",
+        "proposedKey": "clinicianclientdashboard.test_clinical_context_saved"
+      },
+      {
+        "line": 944,
+        "text": "Oncology symptom guidance",
+        "category": "general_clinical",
+        "proposedKey": "clinicianclientdashboard.oncology_symptom_guidance"
       }
     ],
     "client/src/pages/pro/GeneralNutritionBuilder.tsx": [
@@ -3024,6 +3096,364 @@
         "text": "Your glucose-based carb choices help MPM decide which fruits and carb sources to prioritize when building meals for diabetic support.",
         "category": "diabetes_glp1",
         "proposedKey": "editprofilepage.your_glucosebased_carb_choices"
+      }
+    ],
+    "client/src/components/HydrationEverydayCreatorButton.tsx": [
+      {
+        "line": 33,
+        "text": "Create a practical Everyday Hydration beverage. Preserve all saved dietary and safety constraints and do not invent a medical fluid target.",
+        "category": "general_clinical",
+        "proposedKey": "hydrationeverydaycreatorbutton.create_a_practical_everyday"
+      }
+    ],
+    "client/src/components/HydrationFourDoorPanels.tsx": [
+      {
+        "line": 364,
+        "text": "If any selected warning sign is happening now, seek urgent medical help or local emergency guidance rather than relying on this Hub.",
+        "category": "allergy_safety",
+        "proposedKey": "hydrationfourdoorpanels.if_any_selected_warning"
+      }
+    ],
+    "client/src/components/HydrationHubGuide.tsx": [
+      {
+        "line": 46,
+        "text": "Today shows what you have logged so far. Descriptive history lets you review previous entries and patterns without turning them into a diagnosis or an invented target.",
+        "category": "general_clinical",
+        "proposedKey": "hydrationhubguide.today_shows_what_you"
+      }
+    ],
+    "client/src/components/Router.tsx": [
+      {
+        "line": 1213,
+        "text": "Opening your Physician Studio",
+        "category": "general_clinical",
+        "proposedKey": "router.opening_your_physician_studio"
+      }
+    ],
+    "client/src/components/business/DevelopmentBusinessPilotActivation.tsx": [
+      {
+        "line": 109,
+        "text": "Use your existing account or create one here. Your complimentary Clinical access requires no payment.",
+        "category": "general_clinical",
+        "proposedKey": "developmentbusinesspilotactivation.use_your_existing_account"
+      },
+      {
+        "line": 137,
+        "text": "No automatic charge. Personal Clinical and Organization subscriptions remain separate purchases after the pilot.",
+        "category": "general_clinical",
+        "proposedKey": "developmentbusinesspilotactivation.no_automatic_charge_personal"
+      }
+    ],
+    "client/src/components/business/FounderPilotInvitation.tsx": [
+      {
+        "line": 34,
+        "text": "Link generated. Share privately with the authorized physician. Redemption deadline: 14 days.",
+        "category": "general_clinical",
+        "proposedKey": "founderpilotinvitation.link_generated_share_privately"
+      }
+    ],
+    "client/src/components/business/OrganizationPaidContinuation.tsx": [
+      {
+        "line": 49,
+        "text": "Covers this Organization's business tools. It is not a personal Clinical subscription or a professional Studio subscription, and does not extend anyone's individual trial.",
+        "category": "general_clinical",
+        "proposedKey": "organizationpaidcontinuation.covers_this_organizations_business"
+      }
+    ],
+    "client/src/components/one-touch/OneTouchCreateModal.tsx": [
+      {
+        "line": 170,
+        "text": "Your existing allergies, food preferences, nutrition, and clinical settings are automatically considered.",
+        "category": "allergy_safety",
+        "proposedKey": "onetouchcreatemodal.your_existing_allergies_food"
+      }
+    ],
+    "client/src/components/pro/ClinicalDirectiveReviewPanel.tsx": [
+      {
+        "line": 110,
+        "text": "Exact clinical food instructions",
+        "category": "general_clinical",
+        "proposedKey": "clinicaldirectivereviewpanel.exact_clinical_food_instructions"
+      },
+      {
+        "line": 111,
+        "text": "Exact clinical food instructions · Development review",
+        "category": "general_clinical",
+        "proposedKey": "clinicaldirectivereviewpanel.exact_clinical_food_instructions_2"
+      },
+      {
+        "line": 113,
+        "text": "Checking verified clinical sources…",
+        "category": "general_clinical",
+        "proposedKey": "clinicaldirectivereviewpanel.checking_verified_clinical_sources"
+      }
+    ],
+    "client/src/components/pro/DemoCareInvitation.tsx": [
+      {
+        "line": 32,
+        "text": "Connected to this isolated physician workspace.",
+        "category": "general_clinical",
+        "proposedKey": "democareinvitation.connected_to_this_isolated"
+      }
+    ],
+    "client/src/components/pro/DemoSyntheticPatientView.tsx": [
+      {
+        "line": 51,
+        "text": "Physician demonstration",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.physician_demonstration"
+      },
+      {
+        "line": 52,
+        "text": "A contained walkthrough using synthetic cases. Explore a nutrition plan, not a real clinical record.",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.a_contained_walkthrough_using"
+      },
+      {
+        "line": 55,
+        "text": "Demo only · physician persona",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.demo_only_physician_persona"
+      },
+      {
+        "line": 64,
+        "text": "Synthetic data only · not real physician verification",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.synthetic_data_only_not"
+      },
+      {
+        "line": 65,
+        "text": "This access does not establish real clinical readiness, credential verification, academy completion, professional agreements, or paid subscription. Do not enter or infer real patient information.",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.this_access_does_not"
+      },
+      {
+        "line": 69,
+        "text": "academy evidence; this is not proof of clinical readiness.",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.academy_evidence_this_is"
+      },
+      {
+        "line": 161,
+        "text": "Physician workspace",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.physician_workspace"
+      },
+      {
+        "line": 167,
+        "text": "No patient, clinical, messaging, media, or export data is available until the server authorizes a valid demo-only context.",
+        "category": "lab_biometric",
+        "proposedKey": "demosyntheticpatientview.no_patient_clinical_messaging"
+      },
+      {
+        "line": 220,
+        "text": "Contained clinical simulation",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.contained_clinical_simulation"
+      },
+      {
+        "line": 242,
+        "text": ". Clinical details are not requested or displayed.",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.clinical_details_are_not"
+      },
+      {
+        "line": 267,
+        "text": "Glucose readings",
+        "category": "diabetes_glp1",
+        "proposedKey": "demosyntheticpatientview.glucose_readings"
+      },
+      {
+        "line": 282,
+        "text": "No glucose readings were supplied for this synthetic case.",
+        "category": "diabetes_glp1",
+        "proposedKey": "demosyntheticpatientview.no_glucose_readings_were"
+      },
+      {
+        "line": 323,
+        "text": "clinical.write",
+        "category": "general_clinical",
+        "proposedKey": "demosyntheticpatientview.clinicalwrite"
+      }
+    ],
+    "client/src/components/pro/DevelopmentPhysicianStudio.tsx": [
+      {
+        "line": 71,
+        "text": "Opening your Physician Studio",
+        "category": "general_clinical",
+        "proposedKey": "developmentphysicianstudio.opening_your_physician_studio"
+      },
+      {
+        "line": 75,
+        "text": "Original Physician Studio. Live patients, shared records, credentials, and billing remain inaccessible. Test changes are saved only in this Development workspace.",
+        "category": "general_clinical",
+        "proposedKey": "developmentphysicianstudio.original_physician_studio_live"
+      }
+    ],
+    "client/src/components/pro/ProBloodGlucosePanel.tsx": [
+      {
+        "line": 159,
+        "text": "Blood glucose history",
+        "category": "diabetes_glp1",
+        "proposedKey": "probloodglucosepanel.blood_glucose_history"
+      }
+    ],
+    "client/src/components/pro/ProHydrationControls.tsx": [
+      {
+        "line": 230,
+        "text": "Clinical reason / rationale",
+        "category": "general_clinical",
+        "proposedKey": "prohydrationcontrols.clinical_reason_rationale"
+      }
+    ],
+    "client/src/components/pro/StudioStarchGamePlan.tsx": [
+      {
+        "line": 190,
+        "text": "Save starch preferences separately from macro targets. This does not change calories, macro totals, or clinical/performance settings.",
+        "category": "general_clinical",
+        "proposedKey": "studiostarchgameplan.save_starch_preferences_separately"
+      }
+    ],
+    "client/src/components/profile/GLP1CurrentUseControl.tsx": [
+      {
+        "line": 8,
+        "text": "Current GLP-1 medication use",
+        "category": "diabetes_glp1",
+        "proposedKey": "glp1currentusecontrol.current_glp1_medication_use"
+      },
+      {
+        "line": 14,
+        "text": "Loading medication status…",
+        "category": "medication",
+        "proposedKey": "glp1currentusecontrol.loading_medication_status"
+      },
+      {
+        "line": 15,
+        "text": "Medication status unavailable.",
+        "category": "medication",
+        "proposedKey": "glp1currentusecontrol.medication_status_unavailable"
+      }
+    ],
+    "client/src/components/profile/HealthContextControls.tsx": [
+      {
+        "line": 285,
+        "text": "Earlier profile entries do not prove a current diagnosis or care-team instruction. Review each one for the future health-context model. Until that model is connected to meals, existing conservative safety rules remain in place. Your choice does not change your Builder or confirm medication use.",
+        "category": "medication",
+        "proposedKey": "healthcontextcontrols.earlier_profile_entries_do"
+      },
+      {
+        "line": 419,
+        "text": "These records are kept for reference. They do not change current meals or replace your clinical settings.",
+        "category": "general_clinical",
+        "proposedKey": "healthcontextcontrols.these_records_are_kept"
+      }
+    ],
+    "client/src/pages/BusinessPilotActivation.tsx": [
+      {
+        "line": 64,
+        "text": "Complimentary personal Clinical access. No payment method or subscription is required to activate.",
+        "category": "general_clinical",
+        "proposedKey": "businesspilotactivation.complimentary_personal_clinical_access"
+      },
+      {
+        "line": 66,
+        "text": "Professional setup, credential requirements and patient consent remain separate. Clinical access alone does not authorize viewing patient records.",
+        "category": "general_clinical",
+        "proposedKey": "businesspilotactivation.professional_setup_credential_requirements"
+      },
+      {
+        "line": 73,
+        "text": "At expiry you choose whether to continue. An Organization subscription and a personal Clinical subscription are different purchases. No automatic charge.",
+        "category": "general_clinical",
+        "proposedKey": "businesspilotactivation.at_expiry_you_choose"
+      }
+    ],
+    "client/src/pages/HydrationCenter.tsx": [
+      {
+        "line": 421,
+        "text": "Products, sponsorships, and affiliate relationships never determine nutrition or clinical eligibility. My Perfect Hydration Center does not recommend products or supplements.",
+        "category": "general_clinical",
+        "proposedKey": "hydrationcenter.products_sponsorships_and_affiliate"
+      }
+    ],
+    "client/src/pages/admin/ProfessionalIdentityRequests.tsx": [
+      {
+        "line": 78,
+        "text": "Clinical readiness unavailable",
+        "category": "lab_biometric",
+        "proposedKey": "professionalidentityrequests.clinical_readiness_unavailable"
+      },
+      {
+        "line": 79,
+        "text": "No readiness conclusion is available for this account. Identity review must not be treated as clinical clearance.",
+        "category": "lab_biometric",
+        "proposedKey": "professionalidentityrequests.no_readiness_conclusion_is"
+      },
+      {
+        "line": 90,
+        "text": "Clinical readiness",
+        "category": "general_clinical",
+        "proposedKey": "professionalidentityrequests.clinical_readiness"
+      },
+      {
+        "line": 414,
+        "text": "Submission is applicant-provided information. It is not credential verification, training completion, or clinical authorization.",
+        "category": "general_clinical",
+        "proposedKey": "professionalidentityrequests.submission_is_applicantprovided_information"
+      },
+      {
+        "line": 497,
+        "text": "I acknowledge this decision concerns account identity only. It does not verify credentials or training, establish legal standing, activate subscription, or grant Studio, organization, client, or clinical authority.",
+        "category": "general_clinical",
+        "proposedKey": "professionalidentityrequests.i_acknowledge_this_decision"
+      },
+      {
+        "line": 519,
+        "text": "No decision on this screen grants verified credentials, training, legal status, subscription, Studio access, organization authority, client access, or clinical authority.",
+        "category": "general_clinical",
+        "proposedKey": "professionalidentityrequests.no_decision_on_this"
+      }
+    ],
+    "client/src/pages/physician/GLP1Hub.tsx": [
+      {
+        "line": 157,
+        "text": "Could not save GLP-1 settings",
+        "category": "diabetes_glp1",
+        "proposedKey": "glp1hub.could_not_save_glp1"
+      }
+    ],
+    "client/src/pages/pro/DemoPhysicianWorkspace.tsx": [
+      {
+        "line": 557,
+        "text": "Physician Studio navigation",
+        "category": "general_clinical",
+        "proposedKey": "demophysicianworkspace.physician_studio_navigation"
+      },
+      {
+        "line": 567,
+        "text": "Physician Studio · synthetic test patients only",
+        "category": "general_clinical",
+        "proposedKey": "demophysicianworkspace.physician_studio_synthetic_test"
+      },
+      {
+        "line": 570,
+        "text": "Account identity and physician demonstration persona are separate. No professional verification or clinical readiness is implied.",
+        "category": "general_clinical",
+        "proposedKey": "demophysicianworkspace.account_identity_and_physician"
+      },
+      {
+        "line": 680,
+        "text": "Only first name, last name, and language are editable here. Clinical and professional fields remain unchanged.",
+        "category": "general_clinical",
+        "proposedKey": "demophysicianworkspace.only_first_name_last"
+      }
+    ],
+    "client/src/components/dev-test/DevTestSandboxPanel.tsx": [
+      {
+        "line": 621,
+        "text": "Clinical access unlocked on this disposable test account. Reloading view...",
+        "category": "general_clinical",
+        "proposedKey": "devtestsandboxpanel.clinical_access_unlocked_on"
       }
     ]
   },
@@ -6345,6 +6775,454 @@
       "text": "Your glucose-based carb choices help MPM decide which fruits and carb sources to prioritize when building meals for diabetic support.",
       "category": "diabetes_glp1",
       "proposedKey": "editprofilepage.your_glucosebased_carb_choices"
+    },
+    {
+      "file": "client/src/components/GlucoseGuardExplainerModal.tsx",
+      "line": 21,
+      "text": "Elevated Glucose",
+      "category": "diabetes_glp1",
+      "proposedKey": "glucoseguardexplainermodal.elevated_glucose"
+    },
+    {
+      "file": "client/src/components/GlucoseGuardExplainerModal.tsx",
+      "line": 30,
+      "text": "In-Range Glucose",
+      "category": "diabetes_glp1",
+      "proposedKey": "glucoseguardexplainermodal.inrange_glucose"
+    },
+    {
+      "file": "client/src/components/GlucoseGuardExplainerModal.tsx",
+      "line": 39,
+      "text": "Low Glucose",
+      "category": "diabetes_glp1",
+      "proposedKey": "glucoseguardexplainermodal.low_glucose"
+    },
+    {
+      "file": "client/src/components/GlucoseGuardExplainerModal.tsx",
+      "line": 44,
+      "text": "Follow your hypoglycemia treatment plan promptly. Do not wait for a generated meal to treat low blood sugar.",
+      "category": "medication",
+      "proposedKey": "glucoseguardexplainermodal.follow_your_hypoglycemia_treatment"
+    },
+    {
+      "file": "client/src/components/HydrationEverydayCreatorButton.tsx",
+      "line": 33,
+      "text": "Create a practical Everyday Hydration beverage. Preserve all saved dietary and safety constraints and do not invent a medical fluid target.",
+      "category": "general_clinical",
+      "proposedKey": "hydrationeverydaycreatorbutton.create_a_practical_everyday"
+    },
+    {
+      "file": "client/src/components/HydrationFourDoorPanels.tsx",
+      "line": 364,
+      "text": "If any selected warning sign is happening now, seek urgent medical help or local emergency guidance rather than relying on this Hub.",
+      "category": "allergy_safety",
+      "proposedKey": "hydrationfourdoorpanels.if_any_selected_warning"
+    },
+    {
+      "file": "client/src/components/HydrationHubGuide.tsx",
+      "line": 46,
+      "text": "Today shows what you have logged so far. Descriptive history lets you review previous entries and patterns without turning them into a diagnosis or an invented target.",
+      "category": "general_clinical",
+      "proposedKey": "hydrationhubguide.today_shows_what_you"
+    },
+    {
+      "file": "client/src/components/Router.tsx",
+      "line": 1213,
+      "text": "Opening your Physician Studio",
+      "category": "general_clinical",
+      "proposedKey": "router.opening_your_physician_studio"
+    },
+    {
+      "file": "client/src/components/business/DevelopmentBusinessPilotActivation.tsx",
+      "line": 109,
+      "text": "Use your existing account or create one here. Your complimentary Clinical access requires no payment.",
+      "category": "general_clinical",
+      "proposedKey": "developmentbusinesspilotactivation.use_your_existing_account"
+    },
+    {
+      "file": "client/src/components/business/DevelopmentBusinessPilotActivation.tsx",
+      "line": 137,
+      "text": "No automatic charge. Personal Clinical and Organization subscriptions remain separate purchases after the pilot.",
+      "category": "general_clinical",
+      "proposedKey": "developmentbusinesspilotactivation.no_automatic_charge_personal"
+    },
+    {
+      "file": "client/src/components/business/FounderPilotInvitation.tsx",
+      "line": 34,
+      "text": "Link generated. Share privately with the authorized physician. Redemption deadline: 14 days.",
+      "category": "general_clinical",
+      "proposedKey": "founderpilotinvitation.link_generated_share_privately"
+    },
+    {
+      "file": "client/src/components/business/OrganizationPaidContinuation.tsx",
+      "line": 49,
+      "text": "Covers this Organization's business tools. It is not a personal Clinical subscription or a professional Studio subscription, and does not extend anyone's individual trial.",
+      "category": "general_clinical",
+      "proposedKey": "organizationpaidcontinuation.covers_this_organizations_business"
+    },
+    {
+      "file": "client/src/components/one-touch/OneTouchCreateModal.tsx",
+      "line": 170,
+      "text": "Your existing allergies, food preferences, nutrition, and clinical settings are automatically considered.",
+      "category": "allergy_safety",
+      "proposedKey": "onetouchcreatemodal.your_existing_allergies_food"
+    },
+    {
+      "file": "client/src/components/pro/ClinicalDirectiveReviewPanel.tsx",
+      "line": 110,
+      "text": "Exact clinical food instructions",
+      "category": "general_clinical",
+      "proposedKey": "clinicaldirectivereviewpanel.exact_clinical_food_instructions"
+    },
+    {
+      "file": "client/src/components/pro/ClinicalDirectiveReviewPanel.tsx",
+      "line": 111,
+      "text": "Exact clinical food instructions · Development review",
+      "category": "general_clinical",
+      "proposedKey": "clinicaldirectivereviewpanel.exact_clinical_food_instructions_2"
+    },
+    {
+      "file": "client/src/components/pro/ClinicalDirectiveReviewPanel.tsx",
+      "line": 113,
+      "text": "Checking verified clinical sources…",
+      "category": "general_clinical",
+      "proposedKey": "clinicaldirectivereviewpanel.checking_verified_clinical_sources"
+    },
+    {
+      "file": "client/src/components/pro/DemoCareInvitation.tsx",
+      "line": 32,
+      "text": "Connected to this isolated physician workspace.",
+      "category": "general_clinical",
+      "proposedKey": "democareinvitation.connected_to_this_isolated"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 51,
+      "text": "Physician demonstration",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.physician_demonstration"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 52,
+      "text": "A contained walkthrough using synthetic cases. Explore a nutrition plan, not a real clinical record.",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.a_contained_walkthrough_using"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 55,
+      "text": "Demo only · physician persona",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.demo_only_physician_persona"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 64,
+      "text": "Synthetic data only · not real physician verification",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.synthetic_data_only_not"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 65,
+      "text": "This access does not establish real clinical readiness, credential verification, academy completion, professional agreements, or paid subscription. Do not enter or infer real patient information.",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.this_access_does_not"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 69,
+      "text": "academy evidence; this is not proof of clinical readiness.",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.academy_evidence_this_is"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 161,
+      "text": "Physician workspace",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.physician_workspace"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 167,
+      "text": "No patient, clinical, messaging, media, or export data is available until the server authorizes a valid demo-only context.",
+      "category": "lab_biometric",
+      "proposedKey": "demosyntheticpatientview.no_patient_clinical_messaging"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 220,
+      "text": "Contained clinical simulation",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.contained_clinical_simulation"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 242,
+      "text": ". Clinical details are not requested or displayed.",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.clinical_details_are_not"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 267,
+      "text": "Glucose readings",
+      "category": "diabetes_glp1",
+      "proposedKey": "demosyntheticpatientview.glucose_readings"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 282,
+      "text": "No glucose readings were supplied for this synthetic case.",
+      "category": "diabetes_glp1",
+      "proposedKey": "demosyntheticpatientview.no_glucose_readings_were"
+    },
+    {
+      "file": "client/src/components/pro/DemoSyntheticPatientView.tsx",
+      "line": 323,
+      "text": "clinical.write",
+      "category": "general_clinical",
+      "proposedKey": "demosyntheticpatientview.clinicalwrite"
+    },
+    {
+      "file": "client/src/components/pro/DevelopmentPhysicianStudio.tsx",
+      "line": 71,
+      "text": "Opening your Physician Studio",
+      "category": "general_clinical",
+      "proposedKey": "developmentphysicianstudio.opening_your_physician_studio"
+    },
+    {
+      "file": "client/src/components/pro/DevelopmentPhysicianStudio.tsx",
+      "line": 75,
+      "text": "Original Physician Studio. Live patients, shared records, credentials, and billing remain inaccessible. Test changes are saved only in this Development workspace.",
+      "category": "general_clinical",
+      "proposedKey": "developmentphysicianstudio.original_physician_studio_live"
+    },
+    {
+      "file": "client/src/components/pro/ProBloodGlucosePanel.tsx",
+      "line": 159,
+      "text": "Blood glucose history",
+      "category": "diabetes_glp1",
+      "proposedKey": "probloodglucosepanel.blood_glucose_history"
+    },
+    {
+      "file": "client/src/components/pro/ProHydrationControls.tsx",
+      "line": 230,
+      "text": "Clinical reason / rationale",
+      "category": "general_clinical",
+      "proposedKey": "prohydrationcontrols.clinical_reason_rationale"
+    },
+    {
+      "file": "client/src/components/pro/StudioStarchGamePlan.tsx",
+      "line": 190,
+      "text": "Save starch preferences separately from macro targets. This does not change calories, macro totals, or clinical/performance settings.",
+      "category": "general_clinical",
+      "proposedKey": "studiostarchgameplan.save_starch_preferences_separately"
+    },
+    {
+      "file": "client/src/components/profile/GLP1CurrentUseControl.tsx",
+      "line": 8,
+      "text": "Current GLP-1 medication use",
+      "category": "diabetes_glp1",
+      "proposedKey": "glp1currentusecontrol.current_glp1_medication_use"
+    },
+    {
+      "file": "client/src/components/profile/GLP1CurrentUseControl.tsx",
+      "line": 14,
+      "text": "Loading medication status…",
+      "category": "medication",
+      "proposedKey": "glp1currentusecontrol.loading_medication_status"
+    },
+    {
+      "file": "client/src/components/profile/GLP1CurrentUseControl.tsx",
+      "line": 15,
+      "text": "Medication status unavailable.",
+      "category": "medication",
+      "proposedKey": "glp1currentusecontrol.medication_status_unavailable"
+    },
+    {
+      "file": "client/src/components/profile/HealthContextControls.tsx",
+      "line": 285,
+      "text": "Earlier profile entries do not prove a current diagnosis or care-team instruction. Review each one for the future health-context model. Until that model is connected to meals, existing conservative safety rules remain in place. Your choice does not change your Builder or confirm medication use.",
+      "category": "medication",
+      "proposedKey": "healthcontextcontrols.earlier_profile_entries_do"
+    },
+    {
+      "file": "client/src/components/profile/HealthContextControls.tsx",
+      "line": 419,
+      "text": "These records are kept for reference. They do not change current meals or replace your clinical settings.",
+      "category": "general_clinical",
+      "proposedKey": "healthcontextcontrols.these_records_are_kept"
+    },
+    {
+      "file": "client/src/pages/BusinessPilotActivation.tsx",
+      "line": 64,
+      "text": "Complimentary personal Clinical access. No payment method or subscription is required to activate.",
+      "category": "general_clinical",
+      "proposedKey": "businesspilotactivation.complimentary_personal_clinical_access"
+    },
+    {
+      "file": "client/src/pages/BusinessPilotActivation.tsx",
+      "line": 66,
+      "text": "Professional setup, credential requirements and patient consent remain separate. Clinical access alone does not authorize viewing patient records.",
+      "category": "general_clinical",
+      "proposedKey": "businesspilotactivation.professional_setup_credential_requirements"
+    },
+    {
+      "file": "client/src/pages/BusinessPilotActivation.tsx",
+      "line": 73,
+      "text": "At expiry you choose whether to continue. An Organization subscription and a personal Clinical subscription are different purchases. No automatic charge.",
+      "category": "general_clinical",
+      "proposedKey": "businesspilotactivation.at_expiry_you_choose"
+    },
+    {
+      "file": "client/src/pages/HydrationCenter.tsx",
+      "line": 421,
+      "text": "Products, sponsorships, and affiliate relationships never determine nutrition or clinical eligibility. My Perfect Hydration Center does not recommend products or supplements.",
+      "category": "general_clinical",
+      "proposedKey": "hydrationcenter.products_sponsorships_and_affiliate"
+    },
+    {
+      "file": "client/src/pages/Learn.tsx",
+      "line": 161,
+      "text": "Clinical safety, allergies, medical nutrition requirements, dietary identity, medication tolerance, hypoglycemia treatment, and legitimate performance fueling take priority. The standard never removes a food or product that is necessary for a higher-priority purpose.",
+      "category": "medication",
+      "proposedKey": "learn.clinical_safety_allergies_medical"
+    },
+    {
+      "file": "client/src/pages/Learn.tsx",
+      "line": 1431,
+      "text": "Glucose-aware meal context across the platform",
+      "category": "diabetes_glp1",
+      "proposedKey": "learn.glucoseaware_meal_context_across"
+    },
+    {
+      "file": "client/src/pages/Learn.tsx",
+      "line": 1437,
+      "text": "GlucoseGuard is a glucose-awareness feature available across the platform",
+      "category": "diabetes_glp1",
+      "proposedKey": "learn.glucoseguard_is_a_glucoseawareness"
+    },
+    {
+      "file": "client/src/pages/Learn.tsx",
+      "line": 1450,
+      "text": "Starch Guard is about weight management and limiting high-glycemic carbs. GlucoseGuard is about displaying and using logged glucose context across the platform. The two features can work together when a user",
+      "category": "diabetes_glp1",
+      "proposedKey": "learn.starch_guard_is_about_2"
+    },
+    {
+      "file": "client/src/pages/Learn.tsx",
+      "line": 1582,
+      "text": "Included with Essential, Pro, and Clinical",
+      "category": "general_clinical",
+      "proposedKey": "learn.included_with_essential_pro"
+    },
+    {
+      "file": "client/src/pages/admin/ProfessionalIdentityRequests.tsx",
+      "line": 78,
+      "text": "Clinical readiness unavailable",
+      "category": "lab_biometric",
+      "proposedKey": "professionalidentityrequests.clinical_readiness_unavailable"
+    },
+    {
+      "file": "client/src/pages/admin/ProfessionalIdentityRequests.tsx",
+      "line": 79,
+      "text": "No readiness conclusion is available for this account. Identity review must not be treated as clinical clearance.",
+      "category": "lab_biometric",
+      "proposedKey": "professionalidentityrequests.no_readiness_conclusion_is"
+    },
+    {
+      "file": "client/src/pages/admin/ProfessionalIdentityRequests.tsx",
+      "line": 90,
+      "text": "Clinical readiness",
+      "category": "general_clinical",
+      "proposedKey": "professionalidentityrequests.clinical_readiness"
+    },
+    {
+      "file": "client/src/pages/admin/ProfessionalIdentityRequests.tsx",
+      "line": 414,
+      "text": "Submission is applicant-provided information. It is not credential verification, training completion, or clinical authorization.",
+      "category": "general_clinical",
+      "proposedKey": "professionalidentityrequests.submission_is_applicantprovided_information"
+    },
+    {
+      "file": "client/src/pages/admin/ProfessionalIdentityRequests.tsx",
+      "line": 497,
+      "text": "I acknowledge this decision concerns account identity only. It does not verify credentials or training, establish legal standing, activate subscription, or grant Studio, organization, client, or clinical authority.",
+      "category": "general_clinical",
+      "proposedKey": "professionalidentityrequests.i_acknowledge_this_decision"
+    },
+    {
+      "file": "client/src/pages/admin/ProfessionalIdentityRequests.tsx",
+      "line": 519,
+      "text": "No decision on this screen grants verified credentials, training, legal status, subscription, Studio access, organization authority, client access, or clinical authority.",
+      "category": "general_clinical",
+      "proposedKey": "professionalidentityrequests.no_decision_on_this"
+    },
+    {
+      "file": "client/src/pages/physician/GLP1Hub.tsx",
+      "line": 157,
+      "text": "Could not save GLP-1 settings",
+      "category": "diabetes_glp1",
+      "proposedKey": "glp1hub.could_not_save_glp1"
+    },
+    {
+      "file": "client/src/pages/pro/ClinicianClientDashboard.tsx",
+      "line": 416,
+      "text": "Your changes remain unsaved. Check your clinical access and try again.",
+      "category": "general_clinical",
+      "proposedKey": "clinicianclientdashboard.your_changes_remain_unsaved"
+    },
+    {
+      "file": "client/src/pages/pro/ClinicianClientDashboard.tsx",
+      "line": 459,
+      "text": "Test clinical context saved",
+      "category": "general_clinical",
+      "proposedKey": "clinicianclientdashboard.test_clinical_context_saved"
+    },
+    {
+      "file": "client/src/pages/pro/ClinicianClientDashboard.tsx",
+      "line": 944,
+      "text": "Oncology symptom guidance",
+      "category": "general_clinical",
+      "proposedKey": "clinicianclientdashboard.oncology_symptom_guidance"
+    },
+    {
+      "file": "client/src/pages/pro/DemoPhysicianWorkspace.tsx",
+      "line": 557,
+      "text": "Physician Studio navigation",
+      "category": "general_clinical",
+      "proposedKey": "demophysicianworkspace.physician_studio_navigation"
+    },
+    {
+      "file": "client/src/pages/pro/DemoPhysicianWorkspace.tsx",
+      "line": 567,
+      "text": "Physician Studio · synthetic test patients only",
+      "category": "general_clinical",
+      "proposedKey": "demophysicianworkspace.physician_studio_synthetic_test"
+    },
+    {
+      "file": "client/src/pages/pro/DemoPhysicianWorkspace.tsx",
+      "line": 570,
+      "text": "Account identity and physician demonstration persona are separate. No professional verification or clinical readiness is implied.",
+      "category": "general_clinical",
+      "proposedKey": "demophysicianworkspace.account_identity_and_physician"
+    },
+    {
+      "file": "client/src/pages/pro/DemoPhysicianWorkspace.tsx",
+      "line": 680,
+      "text": "Only first name, last name, and language are editable here. Clinical and professional fields remain unchanged.",
+      "category": "general_clinical",
+      "proposedKey": "demophysicianworkspace.only_first_name_last"
+    },
+    {
+      "file": "client/src/components/dev-test/DevTestSandboxPanel.tsx",
+      "line": 621,
+      "text": "Clinical access unlocked on this disposable test account. Reloading view...",
+      "category": "general_clinical",
+      "proposedKey": "devtestsandboxpanel.clinical_access_unlocked_on"
     }
   ]
 }

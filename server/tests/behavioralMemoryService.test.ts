@@ -223,3 +223,136 @@ describe("behavioral meal preference learning", () => {
     expect(prompt).not.toContain("overrides everything");
   });
 });
+describe("Behavioral Memory authoritative compatibility", () => {
+  const profile = {
+    userId: "isolated-test-user",
+    likes: ["protein dishes", "Italian cuisine"],
+    avoids: ["tilapia dishes"],
+    patterns: {
+      prefersCuisines: ["Italian"],
+      prefersProteins: ["beef", "chicken", "turkey", "salmon", "shrimp", "tofu", "eggs"],
+      prefersCookingMethods: ["grilled"],
+      highProteinBias: true,
+      lowPrepBias: true,
+    },
+    evidence: [],
+    auditMeta: {
+      profileHash: "test",
+      evidenceCount: 7,
+      derivedAt: "2026-12-16",
+      categories: ["protein", "cuisine"],
+      dataSourceSummary: "isolated regression fixture",
+    },
+  };
+
+  const constraints = {
+    dietaryIdentity: [] as string[],
+    allergies: [] as string[],
+    avoidances: [] as string[],
+    medicalHardLimits: [] as string[],
+    conditionGuidanceBlocks: [] as string[],
+    cuisinePreference: null as string | null,
+  };
+
+  test("vegan requirements suppress incompatible historical proteins", () => {
+    const prompt = buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: {
+        ...constraints,
+        dietaryIdentity: ["vegan"],
+      },
+    });
+
+    expect(prompt).toContain("tofu");
+    expect(prompt).not.toMatch(/\b(beef|chicken|turkey|salmon|shrimp|eggs)\b/i);
+  });
+
+  test("pescatarian requirements preserve compatible fish", () => {
+    const prompt = buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: {
+        ...constraints,
+        dietaryIdentity: ["pescatarian"],
+      },
+    });
+
+    expect(prompt).toContain("salmon");
+    expect(prompt).not.toMatch(/\b(beef|chicken|turkey)\b/i);
+  });
+
+  test("shellfish allergy suppresses historical shrimp preferences", () => {
+    const prompt = buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: {
+        ...constraints,
+        allergies: ["shellfish"],
+      },
+    });
+
+    expect(prompt).not.toContain("shrimp");
+    expect(prompt).toContain("salmon");
+  });
+
+  test("Spanish shellfish allergy receives equivalent filtering", () => {
+    const prompt = buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: {
+        ...constraints,
+        allergies: ["mariscos"],
+      },
+    });
+
+    expect(prompt).not.toContain("shrimp");
+    expect(prompt).toContain("salmon");
+  });
+
+  test("explicit Indian cuisine suppresses historical Italian cuisine", () => {
+    const prompt = buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: {
+        ...constraints,
+        cuisinePreference: "Indian",
+      },
+    });
+
+    expect(prompt).not.toContain("Italian");
+  });
+
+  test("medical constraints suppress unverified protein and macro biases", () => {
+    const prompt = buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: {
+        ...constraints,
+        medicalHardLimits: ["renal"],
+      },
+    });
+
+    expect(prompt).not.toContain("high-protein meals");
+    expect(prompt).not.toContain("Often accepts:");
+    expect(prompt).not.toContain("Prefers preparation style:");
+  });
+
+  test("unrestricted context preserves compatible positive preferences", () => {
+    const prompt = buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: constraints,
+    });
+
+    expect(prompt).toContain("chicken");
+    expect(prompt).toContain("grilled");
+    expect(prompt).toContain("Italian");
+  });
+
+  test("missing authoritative context suppresses optional hints", () => {
+    expect(buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: null,
+    })).toBe("");
+  });
+
+  test("filtering never modifies stored preference history", () => {
+    const before = JSON.stringify(profile);
+
+    buildBehavioralMemoryPromptSection(profile, {
+      activeConstraints: {
+        ...constraints,
+        dietaryIdentity: ["vegan"],
+        allergies: ["soy"],
+      },
+    });
+
+    expect(JSON.stringify(profile)).toBe(before);
+  });
+});

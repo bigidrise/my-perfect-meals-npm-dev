@@ -1,8 +1,10 @@
+import { WalkthroughProvider } from "@/contexts/WalkthroughContext";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
+import { PlanAddReturnNotice } from "@/components/PlanAddReturnNotice";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { OrgProvider } from "@/contexts/OrgContext";
@@ -220,16 +222,19 @@ export default function App() {
                 <ProClientProvider>
                 <PageTitleProvider>
                 <RootViewport>
-                  <AppRouter>
-                    <Router />
-                    <ReleaseBannerMount />
-                  </AppRouter>
+                  <WalkthroughProvider>
+                    <AppRouter>
+                      <Router />
+                      <ReleaseBannerMount />
+                    </AppRouter>
+                  </WalkthroughProvider>
                 </RootViewport>
                 </PageTitleProvider>
                 <AvatarSelector />
                 <ChefVoiceAssistant />
                 <VoiceConcierge />
                 <IdleTimeoutModal />
+                <PlanAddReturnNotice />
                 <Toaster />
               </ProClientProvider>
               </UpgradeModalProvider>

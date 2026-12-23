@@ -48,15 +48,15 @@ interface MealData {
     { name: string; amount?: string | number; unit?: string } | string
   >;
   nutrition?: {
-    calories?: number;
-    protein?: number;
-    carbs?: number;
-    fat?: number;
+    calories?: number | null;
+    protein?: number | null;
+    carbs?: number | null;
+    fat?: number | null;
   };
-  calories?: number;
-  protein?: number;
-  carbs?: number;
-  fat?: number;
+  calories?: number | null;
+  protein?: number | null;
+  carbs?: number | null;
+  fat?: number | null;
   imageUrl?: string | null;
   servings?: number;
   servingSize?: string;

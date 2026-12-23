@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../../lib/aiModelPolicy";
 /**
  * MPM Universal Coaching Engine — Phase 2
  *
@@ -27,6 +28,7 @@ import { runConciergeConversation } from "./conciergeConversation";
 import { loadChefKnowledgeAccess } from "./platformKnowledgeAccess";
 import { isMfaVerifiedForUser } from "../../lib/sessionSecurity";
 import { runSafetyGate, buildSafetyResponse } from "./safety";
+import { protectRegionalCoachResponse } from "./regionalContactSafety";
 import { scoreConfidence, getConfidenceInstructions } from "./confidence";
 import { matchPatterns } from "./patternMatcher";
 import { resolveStyle } from "./styleResolver";
@@ -543,6 +545,7 @@ export async function runReasoningPass(params: {
     "   science for this topic. Insufficient data ≠ no coaching value.",
     "5. You are the REASONING layer — not the coach. Do not write user-facing language.",
     "6. Set redFlag=true ONLY for acute medical emergencies not already caught by the safety gate.",
+    "For emergency guidance, direct the member to local emergency services immediately. Do not invent or assume telephone numbers, crisis contacts or regional referral URLs. Never delay emergency care to establish location.",
     "7. Respond ONLY in valid JSON. No markdown, no explanations outside the JSON.",
     "",
     ...(conciergeEnabled ? [
@@ -674,14 +677,12 @@ export async function runReasoningPass(params: {
   ].join("\n");
 
   const completion = await openai.chat.completions.create({
-    model: "gpt-4o",
+    ...getAIChatParameters("coaching", { maxCompletionTokens: 1000 }),
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    temperature: 0.2,
-    max_tokens: 1000,
   });
 
   const raw = completion.choices[0]?.message?.content ?? "{}";
@@ -1018,14 +1019,12 @@ export async function runRenderingPass(params: {
   while (retries <= MAX_RETRIES) {
     try {
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
+        ...getAIChatParameters("coaching", { maxCompletionTokens: 1500 }),
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-        temperature: 0.4,
-        max_tokens: 1500,
       });
 
       const raw = completion.choices[0]?.message?.content ?? "{}";
@@ -1164,7 +1163,7 @@ async function buildFallbackResponse(
   try {
     const openai = getOpenAI();
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      ...getAIChatParameters("coaching", { maxCompletionTokens: 600 }),
       response_format: { type: "json_object" },
       messages: [
         {
@@ -1203,8 +1202,6 @@ async function buildFallbackResponse(
         { role: "user", content: conciergeFallback && conversationContext
           ? `${conversationContext}\n\nLATEST MEMBER MESSAGE: ${userMessage}` : userMessage },
       ],
-      temperature: 0.4,
-      max_tokens: 600,
     });
 
     const raw = completion.choices[0]?.message?.content ?? "{}";
@@ -1468,7 +1465,7 @@ export class StructuredCoachingEngine {
         : `[Engine] Red flag from reasoning pass: ${validatedReasoning.redFlagReason}`);
       const safeResponse = buildSafetyResponse({
         triggered: true,
-        class: "escalate",
+        class: "emergency",
         reason: validatedReasoning.redFlagReason ?? "reasoning_red_flag",
         suggestedResponse: validatedReasoning.redFlagReason,
       }, (req as any).authUser?.preferredLanguage);
@@ -1481,7 +1478,7 @@ export class StructuredCoachingEngine {
     }
 
     // 15. Rendering pass (LLM call 2 — user-facing CoachResponse)
-    const response = await runRenderingPass({
+    const generatedResponse = await runRenderingPass({
       userMessage,
       reasoning: validatedReasoning,
       styleResolution,
@@ -1494,6 +1491,8 @@ export class StructuredCoachingEngine {
       history,
       rollingContext: rollingContext ?? undefined,
     });
+
+    const response = protectRegionalCoachResponse(generatedResponse);
 
     // 16. Persist conversation, investigation, plan, items, follow-up record
     const { assistantMessageId } = await persistTurn(
@@ -1559,6 +1558,10 @@ export class CoachingEngine {
         requestId: (req as any).id,
       });
     }
+    if (!safety.triggered && !response.meta.redFlag) {
+      response = protectRegionalCoachResponse(response);
+    }
+
     const { assistantMessageId } = await persistTurn(
       conversationId, subject, request.userMessage, response, [], [], confidence,
       response.meta.redFlag ? "safety_escalation" : "conversation", {}, [],

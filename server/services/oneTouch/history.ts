@@ -52,8 +52,17 @@ export async function readOneTouchHistory(userId: string): Promise<OneTouchHisto
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
-  const parsed = oneTouchHistorySchema.safeParse(row?.value);
-  return parsed.success ? parsed.data : emptyOneTouchHistory();
+  if (row?.value == null) return emptyOneTouchHistory();
+  const parsed = oneTouchHistorySchema.safeParse(row.value);
+  if (!parsed.success) {
+    console.warn("[OneTouchHistory] Saved history schema parse failed (field paths only):",
+      parsed.error.issues.slice(0, 6).map(issue => ({
+        code: issue.code,
+        path: issue.path.join("."),
+      })));
+    return emptyOneTouchHistory();
+  }
+  return parsed.data;
 }
 
 export async function appendOneTouchHistory(

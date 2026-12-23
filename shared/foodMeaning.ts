@@ -38,18 +38,72 @@ export function resolveExplicitProteinFoodMeanings(text: string): Array<{
   // Do not join separate lines/items or arbitrarily long whitespace into an
   // ingredient identity. Unknown formatting stays unresolved and fail-closed.
   const pattern = /\b(turkey|beef|chicken|duck|lamb|bison|venison|pork)(?:[ \t]{1,8}|-)(bacon|sausages?|ham|salami|pepperoni|chorizo)\b/gi;
-  return Array.from(text.matchAll(pattern), match => ({
-    start: match.index!,
-    end: match.index! + match[0].length,
-    proteinSource: match[1].toLowerCase(),
+  const spanishSources: Record<string, string> = {
+    pavo: "turkey",
+    pollo: "chicken",
+    res: "beef",
+    vacuno: "beef",
+    ternera: "veal",
+    cordero: "lamb",
+    pato: "duck",
+    cerdo: "pork",
+    puerco: "pork",
+  };
+
+  const spanishForms: Record<string, string> = {
+    tocino: "bacon",
+    panceta: "bacon",
+    salchicha: "sausage",
+    salchichas: "sausages",
+    jamon: "ham",
+    salami: "salami",
+    pepperoni: "pepperoni",
+    chorizo: "chorizo",
+  };
+
+  const spanishPattern = /(?<![\p{L}\p{N}_])(tocino|panceta|salchichas?|jam[oó]n|salami|pepperoni|chorizo)[ \t]{1,8}de[ \t]{1,8}(pavo|pollo|res|vacuno|ternera|cordero|pato|cerdo|puerco)(?![\p{L}\p{N}_])/giu;
+
+  const matches = [
+    ...Array.from(text.matchAll(pattern), match => ({
+      start: match.index!,
+      originalText: match[0],
+      proteinSource: match[1].toLowerCase(),
+      form: match[2].toLowerCase(),
+    })),
+    ...Array.from(text.matchAll(spanishPattern), match => ({
+      start: match.index!,
+      originalText: match[0],
+      proteinSource: spanishSources[match[2].toLowerCase()],
+      form: spanishForms[
+        match[1].toLowerCase().replace("ó", "o")
+      ],
+    })),
+  ].sort((a, b) => a.start - b.start);
+
+  // Overlapping identities are ambiguous. Preserve their original
+  // text rather than selecting a potentially incorrect protein source.
+  const unambiguousMatches = matches.filter((match, index) => {
+    const end = match.start + match.originalText.length;
+
+    return !matches.some((other, otherIndex) => {
+      if (index === otherIndex) return false;
+
+      const otherEnd = other.start + other.originalText.length;
+
+      return match.start < otherEnd && other.start < end;
+    });
+  });
+
+  return unambiguousMatches.map(match => ({
+    start: match.start,
+    end: match.start + match.originalText.length,
+    proteinSource: match.proteinSource,
     meaning: FoodMeaningV1Schema.parse({
       version: 1,
-      originalText: match[0],
+      originalText: match.originalText,
       concept: {
         kind: "ingredient_led",
-        canonicalName: `${match[1].toLowerCase()} ${match[2].toLowerCase()}`,
-        // This helper also reads generated ingredient labels; never promote
-        // those labels into authoritative user instructions.
+        canonicalName: `${match.proteinSource} ${match.form}`,
         source: "semantic_inference",
       },
       cuisine: null,

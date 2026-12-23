@@ -1,4 +1,8 @@
-import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
+import {
+  hasRecipeYieldConflict,
+  resolveRecipeYield,
+  resolveNutritionBasis,
+} from "@shared/recipeServingContract";
 import { deriveSplitCarbs } from "@/utils/ingredientClassifier";
 
 export const BUILDER_MACRO_KEYS = [
@@ -39,7 +43,11 @@ const number = (value: unknown): number | null => {
  * This does not change saved records, generation, targets, or clinical accounting.
  */
 export function builderMealMacros(meal: any): BuilderMacroSummary {
-  const preserveUnknownGrocery = groceryCoachCatalogEnabled && meal?.groceryCoachNutritionHandoff === true;
+  const preserveTransferredNutrition =
+    meal?.groceryCoachNutritionHandoff === true ||
+    (meal?.nutritionBasis === "per-serving" &&
+      meal?.recipeServings != null &&
+      meal?.consumedServings != null);
   const nutrition = meal?.nutrition ?? meal?.macros ?? {};
   const read = (key: string, ...aliases: string[]) => {
     for (const source of [nutrition, meal ?? {}]) {
@@ -51,14 +59,21 @@ export function builderMealMacros(meal: any): BuilderMacroSummary {
   };
   const issues: string[] = [];
   const uncertain = new Set<BuilderMacroKey>();
-  const yields = [meal?.servings, meal?.meal?.servings, meal?.servingCount, meal?.totalSlices]
-    .filter(value => value !== undefined && value !== null);
-  const servings = yields.length ? number(yields[0]) : 1;
+  const yieldEvidence = [
+    meal?.shoppingRecipeYield,
+    meal?.recipeYield,
+    meal?.recipeServings,
+    meal?.servings,
+    meal?.meal?.servings,
+    meal?.servingCount,
+    meal?.totalSlices,
+  ].some(value => value != null);
+  const servings = resolveRecipeYield(meal) ??
+    (yieldEvidence ? undefined : 1);
   const portion = number(meal?.consumedServings ?? 1);
-  const basis = meal?.nutritionBasis ?? "recipe-total";
-  const invalidServing = !servings || portion === null ||
-    yields.some(value => number(value) !== servings) ||
-    !["recipe-total", "per-serving"].includes(basis);
+  const basis = resolveNutritionBasis(meal);
+  const invalidServing = hasRecipeYieldConflict(meal) ||
+    servings === undefined || portion === null || basis === undefined;
   if (invalidServing) {
     issues.push("Serving information needs review");
     BUILDER_MACRO_KEYS.forEach(key => uncertain.add(key));
@@ -68,7 +83,8 @@ export function builderMealMacros(meal: any): BuilderMacroSummary {
   const protein = read("protein", "protein_g");
   const fat = read("fat", "fat_g");
   const calories = read("calories") ??
-    (protein !== null && carbs !== null && fat !== null ? protein * 4 + carbs * 4 + fat * 9 : null);
+    (!preserveTransferredNutrition && protein !== null && carbs !== null && fat !== null
+      ? protein * 4 + carbs * 4 + fat * 9 : null);
   let starchy = read("starchyCarbs");
   let fibrous = read("fibrousCarbs");
   let estimated = false;
@@ -84,7 +100,7 @@ export function builderMealMacros(meal: any): BuilderMacroSummary {
   if (invalidSplit) {
     starchy = fibrous = null;
     issues.push("Stored carbohydrate categories need review");
-  } else if (!preserveUnknownGrocery && starchy === null && fibrous === null && carbs !== null &&
+  } else if (!preserveTransferredNutrition && starchy === null && fibrous === null && carbs !== null &&
     Array.isArray(meal?.ingredients) && meal.ingredients.length > 0 &&
     meal.ingredients.every((ingredient: unknown) =>
       typeof ingredient === "string" || (ingredient !== null && typeof ingredient === "object"))) {
@@ -96,7 +112,7 @@ export function builderMealMacros(meal: any): BuilderMacroSummary {
       estimated = true;
     }
   }
-  if (carbs === 0 && !invalidSplit && !preserveUnknownGrocery) {
+  if (carbs === 0 && !invalidSplit && !preserveTransferredNutrition) {
     starchy ??= 0;
     fibrous ??= 0;
   }

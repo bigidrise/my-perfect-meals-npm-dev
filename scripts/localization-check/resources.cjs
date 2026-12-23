@@ -96,6 +96,9 @@ function loadResources(read) {
     ? stringsObject(read, "client/src/i18n/approvedTrainingExplanations.ts", "approvedTrainingExplanationSpanish")
     : {};
   const phrases = Object.fromEntries(Object.entries(startupEn).map(([key, phrase]) => [phrase, startupEs[key]]));
+  const productBenefit = /\.\.\.\s*productBenefitSpanish\b/.test(read("client/src/i18n/consumerJourney.ts"))
+    ? stringsObject(read, "client/src/i18n/productBenefitCopy.ts", "productBenefitSpanish")
+    : {};
   const consumerEs = stringsObject(read, "client/src/i18n/consumerJourney.ts", "consumerSpanish", {
     productBenefitSpanish: /\.\.\.\s*productBenefitSpanish\b/.test(read("client/src/i18n/consumerJourney.ts"))
       ? stringsObject(read, "client/src/i18n/productBenefitCopy.ts", "productBenefitSpanish")
@@ -103,6 +106,7 @@ function loadResources(read) {
     startupPhraseTranslations: phrases, approvedConsumerOnboardingSpanish: approved, foodWorkflowSpanish: food,
     consumerFeatureSpanish: features, consumerDailyDisplaySpanish: dailyDisplay,
     approvedTrainingExplanationSpanish: trainingExplanations,
+    productBenefitSpanish: productBenefit,
   });
   const consumerEn = Object.fromEntries(Object.keys(consumerEs).map(key => [key, key]));
   // Never silently model a changed runtime resource-construction contract.

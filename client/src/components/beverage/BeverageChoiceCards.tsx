@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { safeLocalStorageSet } from "@/lib/safeLocalStorage";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import TrashButton from "@/components/ui/TrashButton";
 
 type BeverageChoice = {
   id: string;
@@ -130,6 +131,8 @@ export default function BeverageChoiceCards({
   notice,
   disabled = false,
   onSelect,
+  onClear,
+  onRemoveChoice,
   recipeKind = "beverage",
 }: {
   choices: BeverageChoice[];
@@ -137,20 +140,34 @@ export default function BeverageChoiceCards({
   notice?: string;
   disabled?: boolean;
   onSelect: (choice: BeverageChoice) => void;
+  onClear?: () => void;
+  onRemoveChoice?: (id: string) => void;
   recipeKind?: "beverage" | "dessert";
 }) {
   const { t } = useConsumerCopy();
   if (!choices.length) return null;
   return (
     <section aria-label={recipeKind === "dessert" ? t("Dessert choices") : "Beverage choices"} className="space-y-3 mb-6">
-      <div>
-        <h2 className="text-xl font-semibold text-white">{recipeKind === "dessert" ? t("Choose your dessert") : t("Choose your drink")}</h2>
-        <p className="text-sm text-white/70">
-          {recipeKind === "dessert"
-            ? t("Compare your options, then select a dessert to see its full recipe and actions.")
-            : t("Compare your options, then select a drink to see its full recipe and actions.")}
-        </p>
-        {notice && <p role="status" className="mt-2 text-sm text-amber-200">{notice}</p>}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold text-white">{recipeKind === "dessert" ? t("Choose your dessert") : t("Choose your drink")}</h2>
+          <p className="text-sm text-white/70">
+            {recipeKind === "dessert"
+              ? t("Compare your options, then select a dessert to see its full recipe and actions.")
+              : t("Compare your options, then select a drink to see its full recipe and actions.")}
+          </p>
+          {notice && <p role="status" className="mt-2 text-sm text-amber-200">{notice}</p>}
+        </div>
+        {onClear && (
+          <TrashButton
+            size="sm"
+            disabled={disabled}
+            ariaLabel={recipeKind === "dessert" ? "Clear dessert choices" : "Clear drink choices"}
+            title="Clear all and start over"
+            onClick={onClear}
+            className="shrink-0"
+          />
+        )}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {choices.map((choice) => (
@@ -162,7 +179,19 @@ export default function BeverageChoiceCards({
                 className="w-full aspect-video object-cover rounded-xl mb-3"
                 onError={(event) => { event.currentTarget.style.display = "none"; }} />
             )}
-            <h3 className="font-semibold text-white">{choice.name}</h3>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="font-semibold text-white">{choice.name}</h3>
+              {onRemoveChoice && (
+                <TrashButton
+                  size="sm"
+                  disabled={disabled}
+                  ariaLabel={`Remove ${choice.name}`}
+                  title="Remove option"
+                  onClick={() => onRemoveChoice(choice.id)}
+                  className="shrink-0 -mt-1 -mr-1"
+                />
+              )}
+            </div>
             <p className="mt-2 text-sm text-white/70">{choice.description}</p>
             <p className="mt-2 text-xs text-white/60">
               {choice.servingSize || `${choice.servings || 1} serving(s)`} · {choice.nutrition?.calories ?? "—"} kcal total

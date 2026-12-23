@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight, Handshake, Pill, Dumbbell, GraduationCap, Hear
 import { motion } from "framer-motion";
 import { BC_HEADER } from "@/components/BusinessCenterShell";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { buildAuthUrl } from "@/lib/safeReturnTo";
 
 const STRATEGIC_FORM = "https://forms.gle/Udi3yWGp5SHuktdi8";
 
@@ -119,6 +120,16 @@ export default function IndustryPartnerships() {
   const isPublic = location.startsWith("/partners");
   const backPath = isPublic ? "/partners" : "/business-center/partners";
   const backLabel = "Partner Programs";
+
+  const resolvePathRoute = (route: string) => {
+    if (!isPublic) return route;
+    if (route === "/business-center/founding-partner") return "/partners/founding";
+    if (route === "/business-center/white-label") return "/partners/white-label";
+    if (route === "/creator-studio") {
+      return buildAuthUrl({ mode: "login", returnTo: "/creator-studio" });
+    }
+    return route;
+  };
 
   return (
     <motion.div
@@ -237,7 +248,7 @@ export default function IndustryPartnerships() {
                     ) : (
                       <button
                         key={path.label}
-                        onClick={() => setLocation(path.route)}
+                        onClick={() => setLocation(resolvePathRoute(path.route))}
                         className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 w-full text-left"
                       >
                         <ChevronRight className="h-3.5 w-3.5 text-orange-400 flex-shrink-0" />

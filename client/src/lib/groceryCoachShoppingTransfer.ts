@@ -1,5 +1,5 @@
 import { makeIngredientMetadata, parseIngredientMetadata } from "@shared/shoppingIngredientMetadata";
-import type { CatalogProductMatch } from "@/components/shopping/GroceryStoreCoachSheet";
+import type { CatalogProductEvidence } from "@shared/catalogProductMatch";
 import type { GroceryIngredient } from "./groceryCoachPackagedIngredients";
 import type { IngredientScanResult } from "./photoIngredientCapture";
 
@@ -9,7 +9,7 @@ import type { IngredientScanResult } from "./photoIngredientCapture";
  */
 export function groceryCoachSelectedProductMetadata(
   ingredient: GroceryIngredient,
-  product: CatalogProductMatch | { name: string; byNameAnalysis: IngredientScanResult },
+  product: CatalogProductEvidence | { name: string; byNameAnalysis: IngredientScanResult },
   recipe: { id?: string; name?: string } = {},
 ) {
   const metadata = makeIngredientMetadata({

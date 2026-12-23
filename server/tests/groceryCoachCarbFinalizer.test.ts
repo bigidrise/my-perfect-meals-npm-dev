@@ -56,7 +56,14 @@ it("saves the verified breakdown and evidence through Favorites and the one-serv
   expect(plan.nutrition).toEqual(expect.objectContaining({
     calories: 200, protein: 10, carbs: 20, fat: 5, starchyCarbs: 15, fibrousCarbs: 5,
   }));
-  expect(mealMacroSnapshot(plan)).toEqual({ ...favorite, servings: 1 });
+  expect(plan).toMatchObject({
+    servings: 1,
+    recipeServings: 2,
+    consumedServings: 1,
+    nutritionBasis: "per-serving",
+  });
+  expect(favorite.servings).toBe(2);
+  expect(mealMacroSnapshot(plan)).toEqual(favorite);
   expect(plan.carbohydrateReview).toEqual(saved.carbohydrateReview);
   expect(JSON.stringify(input)).toBe(before);
   // The only model call is the pre-existing instruction writer, not a repair/regeneration.

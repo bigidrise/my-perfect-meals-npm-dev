@@ -1,3 +1,4 @@
+import { resolveGetawayLocalizedMessage } from "../../../shared/getawayProtectedMessages";
 /**
  * Menu-Item AI Recommender
  *
@@ -18,6 +19,12 @@
  */
 
 import OpenAI from "openai";
+import { getRestaurantLanguageInstruction, resolveRequestLanguagePreference } from "../../utils/languageInstruction";
+import {
+  buildRestaurantVerificationPromptRule,
+  mergeRestaurantVerificationScript,
+} from "../foodCompositionEvidence";
+import { extractActionableOrderingSafetyText } from "../restaurantOrderingSafety";
 import type {
   NormalizedMenuItem,
   AwayFromHomeRecommendation,
@@ -202,10 +209,12 @@ export async function generateMenuItemRecommendations(
   const dietBlock = buildDietPromptBlock(userDietaryRestrictions);
   const primaryDiet = getPrimaryDiet(userDietaryRestrictions);
 
-  const allergyLine =
+  const allergyLine = [
     userAllergies.length > 0
       ? `\nALLERGY SAFETY (CRITICAL): User is allergic to: ${userAllergies.join(", ")}. NEVER select items with these allergens.`
-      : "";
+      : "",
+    buildRestaurantVerificationPromptRule(protocolEnvelope, true),
+  ].filter(Boolean).join("\n");
 
   const dietLine = dietBlock
     ? `\nDIET CONSTRAINT:\n${dietBlock}`
@@ -239,9 +248,10 @@ export async function generateMenuItemRecommendations(
 
   // ── Build system prompt ─────────────────────────────────────────────────────
 
-  const cuisineContext = process.env.NODE_ENV === "development" ? request.cuisineContext : undefined;
+  const cuisineContext = request.cuisineContext;
   const systemPrompt = appendWholeFoodStandardPrompt(`You are a clinical nutrition advisor helping a user choose the healthiest options from a REAL, VERIFIED restaurant menu.
-${cuisineContext ? `${restaurantCuisinePrompt(cuisineContext)}\nWrite explanations in the user's display language (${cuisineContext.displayLanguage}); keep exact provider item IDs and original dish names. Display language is not cuisine.\n` : ""}
+${cuisineContext ? restaurantCuisinePrompt(cuisineContext) : ""}
+${getRestaurantLanguageInstruction(user?.preferredLanguage)}
 CRITICAL RULE: You MUST select ONLY from the exact items listed below. You CANNOT invent, create, or combine items that are not on this list. Every itemId in your response must exactly match an id from the list.
 
 Restaurant: ${restaurantIdentity.displayName}${cravingLine}${allergyLine}${dietLine}${medicalLine}${canonicalProtocolSection}${protocolSection}${builderSection}
@@ -255,7 +265,7 @@ ${formatMenuItemsForPrompt(menuItems)}
 Select 3–5 items that best fit the user's craving and health profile. For each item:
 
 - reason: Why this item fits the user's goals (1–2 sentences, health-focused)
-- modifications: What to change at ordering time ("Order as-is" if no changes needed)
+- modifications: What to change at ordering time; if no changes are needed, say so in the resolved customer language.
 - howToOrder.askFor: The item name + key modification in one phrase
 - howToOrder.modify: Array of specific modifications to request from staff (e.g., ["grilled not fried", "sauce on the side"])
 - howToOrder.swap: Array of swaps (e.g., ["fries → side salad"]) — empty array if none
@@ -324,18 +334,15 @@ Return ONLY valid JSON — no commentary, no markdown fences:
       continue;
     }
     let canonicalWholeFoodDecision: ReturnType<typeof evaluateWholeFoodCandidate> | undefined;
+    const { orderingText, orderingItems } = extractActionableOrderingSafetyText(sel);
     if (protocolEnvelope) {
       const protocolDecision = scanGeneratedOutput(
         {
           name: item.name,
           description: item.description,
-          ingredients: item.allergens,
+          ingredients: [...(item.allergens ?? []), ...orderingItems],
           preparationEvidence: "unknown",
-          instructions: [
-            sel.modifications ?? "",
-            ...(sel.howToOrder?.modify ?? []),
-            ...(sel.howToOrder?.swap ?? []),
-          ],
+          instructions: orderingText,
         },
         protocolEnvelope,
         { generatorName: "verified_restaurant_menu" },
@@ -347,7 +354,7 @@ Return ONLY valid JSON — no commentary, no markdown fences:
       canonicalWholeFoodDecision = protocolDecision.wholeFoodDecision;
     }
     const wholeFoodDecision = canonicalWholeFoodDecision ?? evaluateWholeFoodCandidate(
-        { name: item.name, description: item.description, preparationEvidence: "unknown" },
+        { name: item.name, description: item.description, instructions: orderingText, ingredients: orderingItems, preparationEvidence: "unknown" },
         { purposes: wholeFoodPurposes, recommendationSurface: "verified_restaurant_menu" },
       );
     if (wholeFoodDecision.shouldBlock) {
@@ -370,7 +377,7 @@ Return ONLY valid JSON — no commentary, no markdown fences:
       restaurantCuisine: restaurantIdentity.cuisineType,
 
       nutritionStatus,
-      menuSourceDisclosure: getNutritionDisclosure(nutritionStatus),
+      menuSourceDisclosure: getNutritionDisclosure(nutritionStatus, resolveRequestLanguagePreference(user?.preferredLanguage)),
 
       meal: {
         name: item.name,
@@ -385,11 +392,15 @@ Return ONLY valid JSON — no commentary, no markdown fences:
 
       recommendation: {
         reason: wholeFoodDecision.classification === "uncertain"
-          ? `${sel.reason} Processing classification is uncertain because restaurant ingredients and preparation were not verified.`
+          ? `${sel.reason} ${resolveGetawayLocalizedMessage(resolveRequestLanguagePreference(user?.preferredLanguage), { key: "restaurant.processingUncertain.verifiedMenu" }, "Processing classification is uncertain because restaurant ingredients and preparation were not verified.")}`
           : sel.reason,
         modifications: sel.modifications,
         howToOrder: sel.howToOrder,
-        medicalWaiterScript: sel.medicalWaiterScript,
+        medicalWaiterScript: mergeRestaurantVerificationScript(
+          sel.medicalWaiterScript,
+          protocolEnvelope,
+          resolveRequestLanguagePreference(user?.preferredLanguage) === "es" ? "es" : "en",
+        ),
       },
 
       protocol: {

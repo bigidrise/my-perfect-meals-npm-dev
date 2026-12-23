@@ -13,6 +13,12 @@ import {
 } from "../services/allergyGuardrails";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
 import { resolveActiveSystem } from "../services/creatorSystems/resolver";
+import {
+  isClinicalRestrictionViolationError,
+  toClinicalViolationResponse,
+  validateLegacyMealDelivery,
+  validateLegacyMealPlanDelivery,
+} from "../services/legacySafetyContainment";
 
 const router = Router();
 const engine = new MealEngineService();
@@ -64,9 +70,18 @@ router.post("/meal-engine/generate", requireAuth, async (req, res) => {
       ...req.body,
       creatorSystem: system,
     });
+    await validateLegacyMealDelivery({
+      userId: authReq.authUser?.id ?? userId,
+      meal,
+      surface: "meal_engine_generate",
+      mealType: mealType || "lunch",
+    });
     // Wrap response for client consistency (client expects { meal: ... })
     res.json({ meal });
   } catch (e: any) {
+    if (isClinicalRestrictionViolationError(e)) {
+      return res.status(e.status).json(toClinicalViolationResponse(e));
+    }
     console.error(e);
     res.status(500).json({ error: e.message ?? "Meal generation failed" });
   }
@@ -76,8 +91,16 @@ router.post("/meal-engine/generate", requireAuth, async (req, res) => {
 router.post("/meal-engine/weekly-plan", async (req, res) => {
   try {
     const plan = await engine.generatePlan(req.body);
+    await validateLegacyMealPlanDelivery({
+      userId: (req as any).authUser?.id ?? req.body?.userId,
+      meals: Array.isArray(plan?.meals) ? plan.meals : [],
+      surface: "meal_engine_weekly_plan",
+    });
     res.json(plan);
   } catch (e: any) {
+    if (isClinicalRestrictionViolationError(e)) {
+      return res.status(e.status).json(toClinicalViolationResponse(e));
+    }
     console.error(e);
     res.status(500).json({ error: e.message ?? "Weekly plan generation failed" });
   }
@@ -142,14 +165,21 @@ router.post("/meal-engine/test", (req, res) => {
 });
 
 // Weekly plan (alias for frontend compatibility) - FALLBACK VERSION
-router.post("/meal-engine/weekly", (req, res) => {
+router.post("/meal-engine/weekly", async (req, res) => {
   console.log("Weekly meal generation request received");
   
   try {
+    const targetUserId = (req as any).authUser?.id ?? req.body.userId;
     const sampleMeal = createFallbackMeal({
-      userId: req.body.userId || "1",
+      userId: targetUserId || "1",
       source: "weekly",
       tempDietPreference: req.body.tempDietPreference || "Mediterranean"
+    });
+
+    await validateLegacyMealDelivery({
+      userId: targetUserId,
+      meal: sampleMeal,
+      surface: "meal_engine_weekly_fallback",
     });
 
     const response = {
@@ -163,6 +193,9 @@ router.post("/meal-engine/weekly", (req, res) => {
     console.log("Sending response with meal:", sampleMeal.name);
     res.json(response);
   } catch (error) {
+    if (isClinicalRestrictionViolationError(error)) {
+      return res.status(error.status).json(toClinicalViolationResponse(error));
+    }
     console.error("Error creating fallback meal:", error);
     res.status(500).json({ error: "Failed to generate meal plan" });
   }
@@ -170,13 +203,22 @@ router.post("/meal-engine/weekly", (req, res) => {
 
 // Meal plan (alias for AI Meal Creator)
 router.post("/meal-engine/plan", async (req, res) => {
+  const targetUserId = (req as any).authUser?.id ?? req.body?.userId;
   try {
     const plan = await engine.generatePlan(req.body);
+    await validateLegacyMealPlanDelivery({
+      userId: targetUserId,
+      meals: Array.isArray(plan?.meals) ? plan.meals : [],
+      surface: "meal_engine_plan",
+    });
     res.json(plan);
   } catch (e: any) {
+    if (isClinicalRestrictionViolationError(e)) {
+      return res.status(e.status).json(toClinicalViolationResponse(e));
+    }
     console.error("AI generation failed, using fallback:", e.message);
     
-    // Fallback when OpenAI is unavailable
+    // Fallback when OpenAI is unavailable — must still pass mandatory safety/clinical validation
     const mealStructure = req.body.mealStructure || { breakfasts: 1, lunches: 1, dinners: 1, snacks: 0, days: 7 };
     const totalMeals = (mealStructure.breakfasts + mealStructure.lunches + mealStructure.dinners + mealStructure.snacks) * (mealStructure.days || 7);
     
@@ -184,6 +226,19 @@ router.post("/meal-engine/plan", async (req, res) => {
     for (let i = 0; i < totalMeals; i++) {
       const fallbackMeal = createFallbackMeal(req.body);
       meals.push(fallbackMeal);
+    }
+
+    try {
+      await validateLegacyMealPlanDelivery({
+        userId: targetUserId,
+        meals,
+        surface: "meal_engine_plan_fallback",
+      });
+    } catch (validationErr) {
+      if (isClinicalRestrictionViolationError(validationErr)) {
+        return res.status(validationErr.status).json(toClinicalViolationResponse(validationErr));
+      }
+      return res.status(503).json({ error: "MANDATORY_VALIDATION_UNAVAILABLE", message: "Unable to verify fallback meal plan safety." });
     }
     
     const fallbackPlan = {
@@ -202,8 +257,16 @@ router.post("/meal-engine/plan", async (req, res) => {
 router.post("/meal-engine/potluck", async (req, res) => {
   try {
     const meal = await engine.generateScaledMeal(req.body);
+    await validateLegacyMealDelivery({
+      userId: (req as any).authUser?.id ?? req.body?.userId,
+      meal,
+      surface: "meal_engine_potluck",
+    });
     res.json(meal);
   } catch (e: any) {
+    if (isClinicalRestrictionViolationError(e)) {
+      return res.status(e.status).json(toClinicalViolationResponse(e));
+    }
     console.error(e);
     res.status(500).json({ error: e.message ?? "Potluck generation failed" });
   }
@@ -213,8 +276,16 @@ router.post("/meal-engine/potluck", async (req, res) => {
 router.post("/meal-engine/fridge-rescue", async (req, res) => {
   try {
     const meal = await engine.generateFromIngredients(req.body);
+    await validateLegacyMealDelivery({
+      userId: (req as any).authUser?.id ?? req.body?.userId,
+      meal,
+      surface: "meal_engine_fridge_rescue",
+    });
     res.json(meal);
   } catch (e: any) {
+    if (isClinicalRestrictionViolationError(e)) {
+      return res.status(e.status).json(toClinicalViolationResponse(e));
+    }
     console.error(e);
     res.status(500).json({ error: e.message ?? "Fridge Rescue generation failed" });
   }

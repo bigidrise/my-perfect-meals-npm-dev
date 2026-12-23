@@ -1,11 +1,12 @@
+import { isSupportedCountry, SUPPORTED_COUNTRIES } from "@shared/regionalConfig";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE, retainPregnancySupport } from "@shared/pregnancyAvailability";
 import fs from "fs";
 import { requireLegacyNarration } from "./middleware/legacyNarration";
 import { readRecipePackage, savedMealFavoriteKey } from "../shared/recipePackage";
 import { buildCravingCategoryPrompt } from "../shared/cravingCategories";
 import { resolveCravingSelection } from "./services/craving/categorySelection";
-import { ConsumerOncologyError, saveConsumerSpecialtySupport, saveConsumerSpecialtyConditions } from "./services/consumerOncologySupport";
-import { oncologySymptomPriorityEnabled } from "./services/guardrails/prompt/oncologySymptomPriority";
+import { ConsumerOncologyError, saveConsumerSpecialtySupport } from "./services/consumerOncologySupport";
+import { oncologyDisplayCopy, type OncologyDisplayKey } from "./utils/oncologyDisplayCopy";
 import path from "path";
 import { fileURLToPath } from "url";
 import { validateProfilePayload } from "./guards/profileFieldGuard";
@@ -51,6 +52,9 @@ import { requireMacroProfile } from "./middleware/requireMacroProfile";
 import { insertUserSchema, insertMealPlanSchema, insertMealLogSchema, insertMealReminderSchema, insertUserGlycemicSettingsSchema, aiMealPlanArchive, barcodes, mealLogsEnhanced, mealLog, userMealPrefs, insertUserMealPrefsSchema, meals, users, householdProfiles, mealPlans, shoppingListItems, savedMeals as savedMealsTable, creators } from "@shared/schema";
 import { getTierForLookupKey, getEntitlementsForTier, canAccessProCareStudio, TRIAL_UNLOCKS_TIER } from "@shared/planFeatures";
 import { studioMemberships, studios } from "./db/schema/studio";
+import { clientLinks } from "./db/schema/procare";
+import { careTeamMember } from "./db/schema/careTeam";
+import { retireOncologyPhysicianAuthority } from "../shared/oncologyOwnership";
 import { mealImageCache } from "./db/schema/mealImageCache";
 import { companionProfileImages } from "./db/schema/companionProfiles";
 import { db } from "./db";
@@ -386,6 +390,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const { demoProfessionalRouter, demoProfessionalAdminRouter } = await import("./routes/demoProfessionalRoutes");
   app.use("/api/demo-professional", demoProfessionalRouter);
   app.use("/api/admin/demo-professional", demoProfessionalAdminRouter);
+
+  const { isDevTestHarnessEnabled } = await import("./services/devTestGuard");
+  if (isDevTestHarnessEnabled()) {
+    const { devTestHarnessRouter } = await import("./routes/devTestHarnessRoutes");
+    app.use("/api/dev-test", devTestHarnessRouter);
+    console.log("🧪 [DevTestHarness] Mounted Development-only end-to-end test harness at /api/dev-test");
+  }
   console.log("🔧 registerRoutes called - starting route registration");
   app.use("/api/foods-i-enjoy", foodsIEnjoyRouter);
   app.use("/api/nutrition-priorities", nutritionPrioritiesRouter);
@@ -4568,6 +4579,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return t === "premium" || t === "ultimate";
         })(),
         planLookupKey: user.planLookupKey,
+        personalPlanLookupKey: user.personalPlanLookupKey ?? null,
+        personalSubscriptionStatus: user.personalSubscriptionStatus ?? null,
         selectedMealBuilder: user.selectedMealBuilder,
         isTester: user.isTester || false,
         isSandbox: user.isSandbox || false,
@@ -4609,6 +4622,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dailyCalorieTarget: user.dailyCalorieTarget ?? null,
         dailyProteinTarget: user.dailyProteinTarget ?? null,
         dailyCarbsTarget: user.dailyCarbsTarget ?? null,
+        dailyStarchyCarbsTarget: user.dailyStarchyCarbsTarget ?? null,
+        dailyFibrousCarbsTarget: user.dailyFibrousCarbsTarget ?? null,
         dailyFatTarget: user.dailyFatTarget ?? null,
         goalType: user.goalType ?? null,
         goalTarget: user.goalTarget ?? null,
@@ -4675,7 +4690,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const authReq = req as AuthenticatedRequest;
       const userId = authReq.authUser.id;
       const ALLOWED_SYSTEMS = ["auto", "imperial", "metric"];
-      const ALLOWED_COUNTRIES = ["US", "CA", "AU", "UK", "NZ"];
 
       const { measurementSystem, countryCode, preferredLanguage } = req.body;
 
@@ -4687,8 +4701,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updates.measurementSystem = measurementSystem;
       }
       if (countryCode !== undefined) {
-        if (!ALLOWED_COUNTRIES.includes(countryCode)) {
-          return res.status(400).json({ error: "Invalid countryCode. Must be US, CA, AU, UK, or NZ." });
+        if (!isSupportedCountry(countryCode)) {
+          return res.status(400).json({ error: `Invalid countryCode. Supported countries: ${SUPPORTED_COUNTRIES.join(", ")}.` });
         }
         updates.countryCode = countryCode;
       }
@@ -4705,6 +4719,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await db.update(users).set(updates).where(eq(users.id, userId));
+      const { invalidatePrefix } = await import("./services/queryCache");
+      invalidatePrefix(`profile:${userId}`);
       console.log(`[Preferences] User ${userId} updated: ${JSON.stringify(updates)}`);
       res.json({ success: true, ...updates });
     } catch (error: any) {
@@ -4730,7 +4746,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const authReq = req as AuthenticatedRequest;
       const userId = authReq.authUser.id;
-      let { condition, conditions, oncologySupport } = req.body;
+      let { condition, conditions, oncologySupport, oncologyEnabled } = req.body;
+      if (oncologyEnabled !== undefined && typeof oncologyEnabled !== "boolean") {
+        return res.status(400).json({
+          error: "invalid_oncology_selection",
+          message: oncologyDisplayCopy(
+            "invalid_oncology_selection",
+            authReq.authUser.preferredLanguage,
+          ),
+        });
+      }
       if (Array.isArray(conditions)) conditions = normalizeClinicalProtocols(conditions);
       if (typeof condition === "string") condition = normalizeClinicalProtocols([condition])[0];
       if (!PREGNANCY_CUSTOMER_AVAILABLE) {
@@ -4749,16 +4774,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
       }
-      if (oncologySupport !== undefined && !oncologySymptomPriorityEnabled()) {
-        return res.status(400).json({ error: "Consumer oncology symptom editing is available in Development only." });
-      }
-
       // ── Tier 1: Physician lock ────────────────────────────────────────────
-      const physicianLocked = await getPhysicianLockStatus(userId, oncologySymptomPriorityEnabled());
+      const physicianLocked = await getPhysicianLockStatus(userId, true);
       if (physicianLocked) {
         return res.status(403).json({
           error: "physician_locked",
-          message: "Your protocol is controlled by your physician and cannot be changed here.",
+          message: oncologyDisplayCopy(
+            "specialty_physician_locked",
+            authReq.authUser.preferredLanguage,
+          ),
         });
       }
 
@@ -4795,12 +4819,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         // Persist the explicit selection, never automatically activate raw lab signals.
         const merged = Array.from(new Set<string>(conditions));
-        if (oncologySymptomPriorityEnabled()) {
-          const saved = await saveConsumerSpecialtySupport(userId, merged, oncologySupport);
-          return res.json({ ok: true, specialtyConditions: saved.conditions, specialtyCondition: saved.conditions[0] ?? null, oncologySupportContext: saved.context });
-        }
-        const saved = await saveConsumerSpecialtyConditions(userId, merged);
-        return res.json({ ok: true, specialtyConditions: saved.conditions, specialtyCondition: saved.conditions[0] ?? null });
+        const saved = await saveConsumerSpecialtySupport(userId, merged, oncologySupport, oncologyEnabled);
+        return res.json({ ok: true, specialtyConditions: saved.conditions, specialtyCondition: saved.conditions[0] ?? null, oncologySupportContext: saved.context });
       }
       if (condition === "pregnancy-support") {
         const [pregnancy] = await db.select({ stage: users.pregnancyStage })
@@ -4827,15 +4847,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Validate against the locked row, preserving established support settings.
       const baseArray = condition ? [condition] : [];
       const newArray = Array.from(new Set(baseArray));
-      if (oncologySymptomPriorityEnabled()) {
-        const saved = await saveConsumerSpecialtySupport(userId, newArray, oncologySupport);
-        return res.json({ ok: true, specialtyCondition: saved.conditions[0] ?? null, specialtyConditions: saved.conditions, oncologySupportContext: saved.context });
-      }
-      const saved = await saveConsumerSpecialtyConditions(userId, newArray);
-      res.json({ ok: true, specialtyCondition: saved.conditions[0] ?? null, specialtyConditions: saved.conditions });
+      const saved = await saveConsumerSpecialtySupport(userId, newArray, oncologySupport, oncologyEnabled);
+      return res.json({ ok: true, specialtyCondition: saved.conditions[0] ?? null, specialtyConditions: saved.conditions, oncologySupportContext: saved.context });
     } catch (error: any) {
       if (error instanceof ConsumerOncologyError) {
-        return res.status(error.status).json({ error: error.code, message: error.message });
+        const displayKeys: Record<string, OncologyDisplayKey> = {
+          invalid_oncology_selection: "invalid_oncology_selection",
+          invalid_oncology_profile: "invalid_oncology_profile",
+          physician_locked: "physician_locked",
+          unverified_oncology_owner: "unverified_oncology_owner",
+          clinical_review_required: "clinical_review_required",
+          user_not_found: "user_not_found",
+        };
+        const displayKey = error.displayKey ??
+          (Object.prototype.hasOwnProperty.call(displayKeys, error.code)
+            ? displayKeys[error.code]
+            : undefined);
+        const preference =
+          (req as AuthenticatedRequest).authUser?.preferredLanguage;
+
+        return res.status(error.status).json({
+          error: error.code,
+          message: displayKey
+            ? oncologyDisplayCopy(displayKey, preference)
+            : error.message,
+        });
       }
       console.error("[specialty-condition PATCH]", error);
       res.status(500).json({ error: "Failed to save specialty condition" });
@@ -4857,6 +4893,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const { verifyPhysicianClientAccess } = await import("./services/procareAccessService");
         if (!(await verifyPhysicianClientAccess(physicianId, clientUserId))) {
           return res.status(403).json({ error: "No active physician relationship for this client" });
+        }
+        const { clinicalFunctionNeedsLicense, LICENSE_REQUIRED_MESSAGE } = await import("./services/licenseGate");
+        if (await clinicalFunctionNeedsLicense(physicianId, authReq.authUser.professionalRole)) {
+          return res.status(403).json({ code: "LICENSE_REQUIRED", error: LICENSE_REQUIRED_MESSAGE });
         }
       } catch (error) {
         const { handleOrgIsolationError } = await import("./lib/orgIsolation");
@@ -4903,6 +4943,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const { verifyPhysicianClientAccess } = await import("./services/procareAccessService");
         if (!(await verifyPhysicianClientAccess(physicianId, clientUserId))) {
           return res.status(403).json({ error: "No active physician relationship for this client" });
+        }
+        const { clinicalFunctionNeedsLicense, LICENSE_REQUIRED_MESSAGE } = await import("./services/licenseGate");
+        if (await clinicalFunctionNeedsLicense(physicianId, authReq.authUser.professionalRole)) {
+          return res.status(403).json({ code: "LICENSE_REQUIRED", error: LICENSE_REQUIRED_MESSAGE });
         }
       } catch (error) {
         const { handleOrgIsolationError } = await import("./lib/orgIsolation");
@@ -5036,31 +5080,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // DELETE /api/user/physician-protocol/oncology
-  // Protocol Ownership Model: allows a user to clear a physician-set oncology context
-  // ONLY when they are no longer connected to a ProCare physician (isProCare = false).
-  // While connected, the physician retains authority → 403.
+  // Retire former physician authority without deleting patient history.
   app.delete("/api/user/physician-protocol/oncology", requireAuth, async (req: any, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const userId = authReq.authUser.id;
+    const preference = authReq.authUser.preferredLanguage;
+
     try {
-      const authReq = req as AuthenticatedRequest;
-      const userId = authReq.authUser.id;
+      const result = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"procare-client:" + userId}))`);
 
-      const [user] = await db.select({ isProCare: users.isProCare }).from(users).where(eq(users.id, userId)).limit(1);
-      if (!user) return res.status(404).json({ error: "User not found" });
+        const [user] = await tx.select({
+          isProCare: users.isProCare,
+          context: users.oncologySupportContext,
+        }).from(users).where(eq(users.id, userId)).for("update").limit(1);
 
-      if (user.isProCare) {
-        return res.status(403).json({
-          error: "Protocol is managed by your care team. Disconnect from your physician before making changes.",
-          code: "PHYSICIAN_LOCKED",
+        if (!user) return { status: 404, key: "user_not_found" } as const;
+
+        if (user.isProCare) {
+          return { status: 403, key: "physician_locked" } as const;
+        }
+
+        const context = user.context;
+
+        if (!context || (context.source === "self" && !context.locked)) {
+          return { status: 200 } as const;
+        }
+
+        if (context.source !== "physician" || !context.updatedBy) {
+          return { status: 409, key: "unverified_oncology_owner" } as const;
+        }
+
+        const activeLinks = await tx.select({ id: clientLinks.id })
+          .from(clientLinks)
+          .where(and(
+            eq(clientLinks.clientUserId, userId),
+            eq(clientLinks.active, true),
+          )).limit(1);
+
+        const activeMemberships = await tx.select({ id: studioMemberships.id })
+          .from(studioMemberships)
+          .where(and(
+            eq(studioMemberships.clientUserId, userId),
+            eq(studioMemberships.status, "active"),
+          )).limit(1);
+
+        const activeCareTeam = await tx.select({ id: careTeamMember.id })
+          .from(careTeamMember)
+          .where(and(
+            eq(careTeamMember.userId, userId),
+            eq(careTeamMember.proUserId, context.updatedBy),
+            eq(careTeamMember.status, "active"),
+          )).limit(1);
+
+        if (activeLinks.length || activeMemberships.length || activeCareTeam.length) {
+          return { status: 403, key: "physician_locked" } as const;
+        }
+
+        const transition = retireOncologyPhysicianAuthority(
+          context, context.updatedBy, new Date().toISOString(),
+        );
+
+        if (!transition.changed) {
+          return { status: 409, key: "unverified_oncology_owner" } as const;
+        }
+
+        await tx.update(users)
+          .set({ oncologySupportContext: transition.context })
+          .where(eq(users.id, userId));
+
+        return { status: 200 } as const;
+      });
+
+      if (result.status !== 200) {
+        return res.status(result.status).json({
+          error: result.key === "physician_locked" ? "PHYSICIAN_LOCKED" : result.key,
+          message: oncologyDisplayCopy(result.key, preference),
         });
       }
 
-      await db.update(users).set({ oncologySupportContext: null } as any).where(eq(users.id, userId));
-      console.log(`[physician-protocol/oncology DELETE] User ${userId} cleared their physician-set oncology context.`);
-      res.json({ ok: true });
+      return res.json({ ok: true });
     } catch (error: any) {
       console.error("[physician-protocol/oncology DELETE]", error);
-      res.status(500).json({ error: "Failed to clear oncology protocol" });
+      return res.status(500).json({
+        error: "update_failed",
+        message: oncologyDisplayCopy("update_failed", preference),
+      });
     }
   });
 
@@ -5454,8 +5559,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // ===== Pro Builder Assignment (Trainer/Coach Only) =====
-  // Allows coaches/admins to assign pro builders to clients
+  // ===== Verified Clinical Builder Assignment =====
+  // Professional reassignment requires verified clinical authority.
   app.post("/api/pro/assign-builder", requireAuth, requirePremiumAccess, async (req: any, res) => {
     try {
       const authReq = req as AuthenticatedRequest;
@@ -5481,14 +5586,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (trainerId === clientId || !await canReadClinicalProtocolIndicators(trainerId, clientId)) {
         return res.status(403).json({ error: "An exact active client relationship is required." });
       }
-      if (["weekly", "diabetic", "glp1", "anti_inflammatory"].includes(builder)) {
-        const { verifyClinicalAccess } = await import("./utils/verifyClinicalAccess");
-        const [space] = await db.select({ type: studios.type }).from(studios)
-          .where(eq(studios.ownerUserId, trainerId)).limit(1);
-        if (trainer.professionalRole !== "physician" || space?.type !== "clinic" ||
-            !await verifyClinicalAccess(trainerId, clientId)) {
-          return res.status(403).json({ error: "Verified physician clinical authority is required." });
-        }
+      // Assigned builder changes are clinical management operations.
+      // Trainers may open the client's active builder, but may not replace it.
+      const { verifyClinicalAccess } = await import("./utils/verifyClinicalAccess");
+      const [space] = await db.select({ type: studios.type }).from(studios)
+        .where(eq(studios.ownerUserId, trainerId)).limit(1);
+      if (trainer.professionalRole !== "physician" || space?.type !== "clinic" ||
+          !await verifyClinicalAccess(trainerId, clientId)) {
+        return res.status(403).json({ error: "Verified physician clinical authority is required." });
       }
 
       const result = await assignBuilder(trainerId, clientId, builder);
@@ -5587,28 +5692,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? (onboardingMode as 'independent' | 'procare')
         : 'independent';
       
-      // Backward-compat trial stamp: new accounts already have trial dates from signup.
-      // This path fires only for existing accounts created before trial-at-signup was
-      // introduced, or for any account that somehow missed stamping at signup.
-      // Never overwrite an existing trial — a longer admin/clinic grant must be preserved.
-      // Never stamp a trial for ProCare, paid, or internal accounts.
+      // Approved subscription policy: standard consumer registration receives a
+      // Free membership, never an automatic 7-day trial on onboarding completion.
+      // Any legitimate pre-existing trial (explicitly authorized pilot, client
+      // access, admin/clinic grant, or existing customer trial) is preserved
+      // untouched on the user row.
       const now = new Date();
-      const trialUpdates: Record<string, any> = {};
-      const canReceiveTrial = !existingUser.planLookupKey && !existingUser.isFounder && !existingUser.isTester;
-      if (canReceiveTrial && !existingUser.trialStartedAt) {
-        trialUpdates.trialStartedAt = now;
-      }
-      if (canReceiveTrial && !existingUser.trialEndsAt) {
-        trialUpdates.trialEndsAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-        trialUpdates.trialSource = 'standard_signup';
-      }
 
       const [user] = await db.update(users)
         .set({
           onboardingCompletedAt: now,
           onboardingMode: resolvedMode,
           selectedMealBuilder: existingUser.preferredBuilder || existingUser.selectedMealBuilder,
-          ...trialUpdates,
         })
         .where(eq(users.id, userId))
         .returning();
@@ -6252,8 +6347,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       );
 
+      const {
+        isClinicalRestrictionViolationError,
+        toClinicalViolationResponse,
+        validateLegacyMealPlanDelivery,
+      } = await import("./services/legacySafetyContainment");
+      try {
+        await validateLegacyMealPlanDelivery({
+          userId: (req as AuthenticatedRequest).authUser?.id || userId,
+          meals: Array.isArray((result as any)?.meals) ? (result as any).meals : [],
+          surface: "legacy_generate_craving_meal",
+        });
+      } catch (validationErr) {
+        if (isClinicalRestrictionViolationError(validationErr)) {
+          return res.status(validationErr.status).json(toClinicalViolationResponse(validationErr));
+        }
+        throw validationErr;
+      }
+
       res.json(result);
     } catch (error) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("Generate craving meal failed:", error);
       res.status(500).json({ error: "Failed to generate meal" });
     }
@@ -6711,7 +6828,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // 🎲 VARIETY ENGINE: Always generate 3 distinct options (Layers 1-4)
-      const { generateCravingMealOptions, generateSingleCompliantFallback, verifyCravingMealOptions } = await import("./services/unifiedMealPipeline");
+      const { generateCravingMealOptions, generateSingleCompliantFallback, verifyCravingMealOptions, getVarietyEmptyFailureKind } = await import("./services/unifiedMealPipeline");
 
       // ── Dish Adaptation Layer (Phase 3) ──────────────────────────────────
       // Decompose the requested dish and cross-reference its components with
@@ -6893,6 +7010,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (mealOptions.length === 0 && humanFoodCreator !== "create_a_dish") {
+        const emptyFailureKind = getVarietyEmptyFailureKind(mealOptions);
+        if (!cravingSelection && emptyFailureKind === "generation_format_error") {
+          console.warn(`[CravingCreator] Variety engine returned 0 options — technical formatting/specification failure (generation_format_error)`);
+          return res.status(422).json({
+            status: "unable_to_generate",
+            reasonCode: "generation_format_error",
+            retryable: true,
+            message: "We had trouble formatting the recipe measurements and nutrition details. Please try generating again — your recipe and settings are still intact.",
+            suggestedActions: [
+              "Tap Generate again to retry with your saved recipe and settings",
+            ],
+          });
+        }
         const hasGlp1    = _cravingGlp1Targets != null;
         const hasAllergy = (protocolEnvelope.allergies || []).length > 0;
         const hasDiet    = bodyDietRestrictions.length > 0;
@@ -7190,7 +7320,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // sauce, shellfish broth). Scan each option and exclude any that leaked.
       if (safetyMode === "ALLERGEN_ADAPT" && protocolEnvelope.allergies.length > 0) {
         try {
-          const { buildForbiddenTermsFromAllergens, scanMealsForAllergenViolations } = await import("./services/allergyGuardrails");
+          const { scanMealsForAllergenViolations, buildRetryExclusionClause } = await import("./services/allergyGuardrails");
           // Requested-dish exemption: adaptation intentionally keeps the dish's
           // name ("gumbo", "pad thai"), so the pure dish-name term matching the
           // user's request is exempt from the scan. Every ingredient/derivative
@@ -7207,13 +7337,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const sample = Array.from(_allDetectedViolations).slice(0, 3).join(', ');
             console.warn(`⚠️ [ALLERGEN-ADAPT SCAN] "${meal.name}" has hidden allergen traces: ${sample} — excluded`);
           });
-          // Re-derive forbiddenTerms (with exemptions applied) for the retry scan below.
-          const forbiddenTerms = buildForbiddenTermsFromAllergens(protocolEnvelope.allergies)
-            .filter(t => !_adaptExemptTerms?.has(t.toLowerCase()));
-          const forbiddenRegexes = forbiddenTerms.map(
-            t => new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
-          );
-
           if (safeAdaptedOptions.length === 0 && scannedOptions.length > 0 && humanFoodCreator !== "create_a_dish") {
             scannedOptions.forEach((candidate: any) =>
               recordRejectedHumanFoodCandidate(humanFoodExecutionState, candidate)
@@ -7224,9 +7347,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.log(`[AllergenAdapt] First-pass all failed — detected: ${detectedViolationList.join(", ")}. Attempting targeted retry.`);
             let retrySucceeded = false;
             try {
-              const retryExclusionClause = detectedViolationList.length > 0
-                ? ` [ALLERGEN RETRY — previous attempt leaked these terms, which MUST NOT appear in any ingredient, stock, broth, sauce, or preparation: ${detectedViolationList.join(", ")}. Remove ALL of them completely. ${buildRejectedCandidatePrompt(humanFoodExecutionState)}]`
-                : ` [ALLERGEN RETRY — regenerate with no allergen derivatives whatsoever. ${buildRejectedCandidatePrompt(humanFoodExecutionState)}]`;
+              const retryExclusionClause = buildRetryExclusionClause(
+                _allDetectedViolations,
+                buildRejectedCandidatePrompt(humanFoodExecutionState),
+              );
               const retryInput = `${cravingInput}${retryExclusionClause}`;
               const retryOptions = await generateCravingMealOptions(
                 retryInput,
@@ -7251,15 +7375,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 cravingSelection,
               );
               if (retryOptions && retryOptions.length > 0) {
-                const retrySafe = retryOptions.filter(meal => {
-                  const mealText = [
-                    meal.name || '',
-                    (meal.ingredients || []).map((i: any) => typeof i === 'string' ? i : (i?.name || '')).join(' '),
-                    meal.instructions || '',
-                    meal.description || '',
-                  ].join(' ');
-                  return forbiddenTerms.every((_, idx) => !forbiddenRegexes[idx].test(mealText));
-                });
+                const retryResult = scanMealsForAllergenViolations(
+                  retryOptions,
+                  protocolEnvelope.allergies,
+                  _adaptExemptTerms,
+                );
+                const retrySafe = retryResult.safe;
                 if (retrySafe.length > 0) {
                   console.log(`[AllergenAdapt] Targeted retry succeeded — ${retrySafe.length} safe option(s) produced`);
                   scannedOptions = retrySafe;
@@ -7435,6 +7556,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         toFinalValidationCandidate(meal, servingDivisor),
         humanFoodContext,
         {
+          enforceIngredientSpecifications: true,
+          preferredLanguage: protocolEnvelope.preferredLanguage,
           requestedDish: enforceRequestedDishIdentity ? rawCravingInput || "" : "",
           requestedCategory: normalizedTargetMealType,
           dishDirective: _dishDirective,
@@ -8136,6 +8259,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      const {
+        isClinicalRestrictionViolationError,
+        toClinicalViolationResponse,
+        validateLegacyMealDelivery,
+      } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealDelivery({
+        userId,
+        meal,
+        surface: "legacy_craving_creator_enforced",
+      });
+
       console.log("✅ Medical badges applied:", result.meals[0]?.badges);
       res.json({ 
         meal: result.meals[0],
@@ -8143,6 +8277,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         medicalBadges: result.meals[0]?.badges || []
       });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Enforced craving creator error:", error);
       res.status(500).json({ message: error.message });
     }
@@ -8170,12 +8308,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         medicalFlags: [],
       });
 
+      const { validateLegacyMealPlanDelivery } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealPlanDelivery({
+        userId: authUserId,
+        meals,
+        surface: "legacy_meal_plans_generate_enforced",
+      });
+
       console.log("✅ Generated", meals.length, "meals with medical badges");
       res.json({ 
         meals: meals,
         totalMedicalBadges: meals.reduce((total: number, meal: any) => total + (meal.badges?.length || 0), 0)
       });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Enforced weekly meal plan error:", error);
       res.status(500).json({ message: error.message });
     }
@@ -8787,6 +8936,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       );
 
+      const { validateLegacyMealDelivery } = await import("./services/legacySafetyContainment");
+      await validateLegacyMealDelivery({
+        userId: (req as AuthenticatedRequest).authUser?.id || userId,
+        meal: generatedMeal,
+        surface: "legacy_potluck",
+        mealType: "dinner",
+      });
+
       // Add ingredients to shopping list
       if (generatedMeal.ingredients) {
         // TODO: Implement shopping list service integration
@@ -8798,6 +8955,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ meal: generatedMeal });
     } catch (error: any) {
+      const { isClinicalRestrictionViolationError, toClinicalViolationResponse } = await import("./services/legacySafetyContainment");
+      if (isClinicalRestrictionViolationError(error)) {
+        return res.status(error.status).json(toClinicalViolationResponse(error));
+      }
       console.error("❌ Potluck error:", error);
       res.status(500).json({ message: error.message });
     }
@@ -11097,6 +11258,10 @@ Provide a single exceptional meal recommendation in JSON format with the followi
   app.use("/api", bodyCompositionRoutes);
 
   // Add meal boards routes
+  // Agreements must stay above the meal-board router: its router-level Essential
+  // gate applies to every later /api request, which blocked new applicants.
+  const legalRoutes = (await import("./routes/legalRoutes")).default;
+  app.use("/api/legal", legalRoutes);
   const mealBoardsRoutes = (await import("./routes/mealBoards")).default;
   app.use("/api", mealBoardsRoutes);
 
@@ -11151,8 +11316,6 @@ Provide a single exceptional meal recommendation in JSON format with the followi
   // requireAuth is applied per-route inside cycleProtocolRoutes —
   // do NOT add it here at the bare /api prefix (blocks login and all other public endpoints).
   app.use("/api", cycleProtocolRoutes);
-  const legalRoutes = (await import("./routes/legalRoutes")).default;
-  app.use("/api/legal", legalRoutes);
 
   app.use("/api/founders", foundersRoutes);
   app.use("/api/physician-reports", requireAuth, requireMfa, requirePremiumAccess, physicianReportsRoutes);
@@ -11663,12 +11826,6 @@ Provide a single exceptional meal recommendation in JSON format with the followi
 
   const { default: mybestlifeRouterShared } = await import("./routes/mybestlife");
   app.use("/api/my-best-life", mybestlifeRouterShared);
-
-  const { constraintsRouter: constraintsRouterShared } = await import("./routes/mealEngineConstraints");
-  app.use("/api/meal-engine", constraintsRouterShared);
-
-  const { generationRouter: generationRouterShared } = await import("./routes/generation");
-  app.use("/api/generation", generationRouterShared);
 
   const { default: triviaRouterShared } = await import("./routes/trivia");
   app.use("/api/trivia", triviaRouterShared);

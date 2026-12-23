@@ -12,6 +12,7 @@ import CoachFeatureAction from "@/components/coaching/CoachFeatureAction";
 import { ProfessionalBoundaryNotice } from "@/components/coaching/CoachBubble";
 import { consumerEnglish, consumerSpanish } from "@/i18n/consumerJourney";
 import { consumerFeatureSpanish } from "@/i18n/consumerFeatureCopy";
+import { getGetawayMessage } from "@shared/getawayMessages";
 
 const mockAPI = jest.fn();
 const mockNavigate = jest.fn();
@@ -104,16 +105,27 @@ describe.each(["en", "es"])("%s actual component copy with offline dependencies"
     expect(screen.getByRole("region", { name: language === "es" ? "Posibles establecimientos para comer" : "Possible dining listings" })).toBeVisible();
     expect(screen.getByText(language === "es" ? "La ubicación y el menú necesitan confirmación." : "Location and menu need confirmation.")).toBeVisible();
     expect(screen.getByText("VENUE_IDENTITY")).toBeVisible();
-    expect(screen.getByText("MENU_EVIDENCE")).toBeVisible();
+    expect(screen.getByText(language === "es"
+      ? "La información guardada del menú requiere confirmación. Consulta con el restaurante sobre la disponibilidad actual, los ingredientes, la preparación y la idoneidad para tus requisitos alimentarios y clínicos."
+      : "MENU_EVIDENCE")).toBeVisible();
+
+    expect(screen.getByText(language === "es"
+      ? "No se pudo verificar la disponibilidad de restaurantes. Las ideas de comidas son sugerencias generales, no opciones confirmadas."
+      : "UNCHANGED_EVIDENCE")).toBeVisible();
+
+    if (language === "es") {
+      expect(screen.queryByText("MENU_EVIDENCE")).toBeNull();
+      expect(screen.queryByText("UNCHANGED_EVIDENCE")).toBeNull();
+    }
     expect(JSON.stringify(availability)).toBe(before);
     render(<GetawayVenueMeals destination={{ destinationName: "VENUE_IDENTITY", venueId: "CANONICAL-ID" }} />);
     expect(screen.getByRole("button", { name: language === "es" ? "Recomendar comidas para este lugar" : "Recommend meals for this venue" })).toBeDisabled();
     expect(mockAPI).not.toHaveBeenCalled();
   });
-  test("Chef professional boundary notice follows the selected language", () => {
+  test("Chef professional boundary notice renders verified Tier 3 Spanish in Development and preserves English in en", () => {
     render(<ProfessionalBoundaryNotice />);
     expect(screen.getByText(language === "es"
-      ? "Estas sugerencias te ayudan a tomar una decisión informada en este momento. Si trabajas con un entrenador, dietista o médico, sigue sus indicaciones y consulta con ellos cualquier inquietud o cambio en tu plan de alimentación o salud."
+      ? "Estas sugerencias te ayudan a tomar una decisión informada en este momento. Si trabajas con un entrenador, dietista o médico, sigue sus indicaciones y consulta con ese profesional cualquier inquietud o cambio en tu plan de nutrición o salud."
       : "These are suggestions to help you make an informed choice right now. If you're working with a coach, dietitian, or physician, please follow their guidance and check with them about concerns or changes to your nutrition or health plan.")).toBeVisible();
   });
 
@@ -125,5 +137,63 @@ describe.each(["en", "es"])("%s actual component copy with offline dependencies"
     expect(mockAPI).toHaveBeenCalledWith("/api/coach/navigation", {
       method: "POST", body: JSON.stringify({ destinationId: "my_perfect_getaway" }),
     });
+  });
+
+  test("Getaway default results view hides non-essential notes and internal processing text while preserving safety warnings", async () => {
+    const processingNote = getGetawayMessage(language, "processingUncertain");
+    if (language === "es") {
+      expect(processingNote).toContain("La clasificación del grado de procesamiento es incierta");
+    } else {
+      expect(processingNote).toContain("Processing classification is uncertain");
+    }
+    sessionStorage.setItem("mpm.getaway.lastResult.v2.synthetic-localization", JSON.stringify({
+      message: "I'm at Disneyland. What should I eat?",
+      activeVenueContext: { venueId: "disneyland-ca" },
+      result: {
+        evidence: { version: 1, menuStatus: "unverified" },
+        venue: "Disneyland",
+        venueType: "theme_park",
+        zone: "Adventureland",
+        diningCautions: ["Allergy check: confirm nut-free preparation with venue staff."],
+        availability: {
+          status: "listings_found",
+          summary: "Found possible listings.",
+          summaryMessage: { key: "getawayAvailability.listingsFound", params: { location: "Disneyland" } },
+          preferences: { cuisine: null, diets: [] },
+          restaurants: [{
+            name: "Bengal Barbecue",
+            address: "1313 Disneyland Dr, Anaheim, CA",
+            menuStatus: "unverified",
+            menuNote: "Current menu unverified.",
+            menuMessage: { key: "getawayAvailability.menuUnverified" },
+          }],
+        },
+        bestChoices: [{
+          name: "Grilled Chicken Skewer",
+          where: "Bengal Barbecue",
+          why: `Lean protein choice. ${processingNote}`,
+        }],
+        whyTheyFit: ["Redundant nutritional explanation that should stay hidden"],
+        avoid: [{ item: "Peanut Sauce", reason: "Matches active peanut allergy" }],
+        familyNote: ["Generic family tip that should stay hidden"],
+        coachNote: "Generic motivational assistant note that should stay hidden",
+      },
+    }));
+
+    render(<MyPerfectGetaway />);
+
+    await waitFor(() => expect(screen.getByText("Grilled Chicken Skewer")).toBeVisible());
+    expect(screen.getByText("Bengal Barbecue")).toBeVisible();
+    expect(screen.getByText("1313 Disneyland Dr, Anaheim, CA")).toBeVisible();
+    expect(screen.getByText("Lean protein choice.")).toBeVisible();
+    expect(screen.getByText("Allergy check: confirm nut-free preparation with venue staff.")).toBeVisible();
+    expect(screen.getByText("Peanut Sauce")).toBeVisible();
+    expect(screen.getByRole("button", { name: language === "es" ? "Nuevo lugar" : "New Venue" })).toBeVisible();
+
+    expect(screen.queryByText("Redundant nutritional explanation that should stay hidden")).toBeNull();
+    expect(screen.queryByText("Generic family tip that should stay hidden")).toBeNull();
+    expect(screen.queryByText("Generic motivational assistant note that should stay hidden")).toBeNull();
+    expect(screen.queryByText(processingNote, { exact: false })).toBeNull();
+    expect(screen.queryByText(language === "es" ? "Opción orientativa: confirma si se ofrece" : "Illustrative option — confirm whether offered")).toBeNull();
   });
 });

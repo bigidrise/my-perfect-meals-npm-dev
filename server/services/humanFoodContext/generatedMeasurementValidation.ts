@@ -1,8 +1,9 @@
+import { buildIngredientMeasurementRepairHint } from "../../../shared/ingredientMeasurementGuidance";
 import type { HumanFoodFinalValidationResult } from "../../../shared/humanFoodValidation";
 import { validateGeneratedIngredientMeasurements } from "../calorieEstimator";
 
 export const INGREDIENT_MEASUREMENT_REPAIR_HINT =
-  "Provide every ingredient with an explicit positive numeric quantity and a supported measurement unit. Do not invent conversions. Preserve the requested recipe and all dietary and clinical protections.";
+  buildIngredientMeasurementRepairHint();
 
 export function enforceGeneratedMeasurementValidation(
   result: HumanFoodFinalValidationResult,

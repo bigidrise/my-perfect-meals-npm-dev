@@ -1,3 +1,7 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { resolveNutritionTimezone } from "@/components/BuilderCalendarBoundary";
+import { getTodayISOSafe } from "@/utils/midnight";
+import { resolveRegionalLocale } from "@shared/regionalConfig";
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { Home, Mic, Save, Download, Trash2, Lightbulb, ShieldCheck } from "lucide-react";
@@ -69,7 +73,12 @@ export default function GetInspiration() {
   const { toast } = useToast();
   const { t, i18n } = useConsumerCopy();
   const notice = useConsumerNotice();
-  const locale = i18n?.resolvedLanguage || i18n?.language || "en";
+  const { user } = useAuth();
+  const timezone = resolveNutritionTimezone(user?.timezone);
+  const locale = resolveRegionalLocale(
+    i18n?.resolvedLanguage || i18n?.language || "en",
+    user?.countryCode,
+  );
   const [quote, setQuote] = useState("");
   const [currentEntry, setCurrentEntry] = useState("");
   const [entries, setEntries] = useState<JournalEntry[]>([]);
@@ -79,7 +88,8 @@ export default function GetInspiration() {
   const displayEntryDate = (entry: JournalEntry) => {
     const timestamp = new Date(entry.timestamp);
     return Number.isFinite(entry.timestamp) && !Number.isNaN(timestamp.getTime())
-      ? timestamp.toLocaleDateString(locale, {
+      ? timestamp.toLocaleString(locale, {
+          timeZone: timezone,
           month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
         })
       : entry.date;
@@ -87,7 +97,7 @@ export default function GetInspiration() {
 
   // Load daily quote
   useEffect(() => {
-    const today = new Date().toDateString();
+    const today = getTodayISOSafe(timezone);
     const storedQuote = localStorage.getItem("dailyQuote");
     const storedDate = localStorage.getItem("quoteDate");
 
@@ -111,7 +121,7 @@ export default function GetInspiration() {
       });
       window.dispatchEvent(event);
     }, 500);
-  }, []);
+  }, [timezone]);
 
   // Load journal entries and setup voice recognition
   useEffect(() => {
@@ -212,7 +222,7 @@ export default function GetInspiration() {
       MOTIVATION_QUOTES[Math.floor(Math.random() * MOTIVATION_QUOTES.length)];
     setQuote(newQuote);
     localStorage.setItem("dailyQuote", newQuote);
-    localStorage.setItem("quoteDate", new Date().toDateString());
+    localStorage.setItem("quoteDate", getTodayISOSafe(timezone));
 
     // Dispatch "completed" event after quote changes
     setTimeout(() => {
@@ -270,16 +280,18 @@ export default function GetInspiration() {
       return;
     }
 
+    const timestamp = Date.now();
     const newEntry: JournalEntry = {
-      id: Date.now().toString(),
-      date: new Date().toLocaleDateString("en-US", {
+      id: timestamp.toString(),
+      date: new Date(timestamp).toLocaleString(locale, {
+        timeZone: timezone,
         month: "short",
         day: "numeric",
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
       }),
-      timestamp: Date.now(),
+      timestamp,
       content: currentEntry,
     };
 
@@ -324,14 +336,14 @@ export default function GetInspiration() {
     }
 
     const content = entries
-      .map((entry) => `${entry.date}\n${"=".repeat(50)}\n${entry.content}\n\n`)
+      .map((entry) => `${displayEntryDate(entry)}${displayEntryDate(entry) !== entry.date ? `\n(${entry.date})` : ""}\n${"=".repeat(50)}\n${entry.content}\n\n`)
       .join("\n");
 
     const blob = new Blob([content], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `daily-journal-${new Date().toISOString().split("T")[0]}.txt`;
+    link.download = `daily-journal-${getTodayISOSafe(timezone)}.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

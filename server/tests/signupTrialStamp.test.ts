@@ -1,44 +1,54 @@
 /**
- * Confirms the trial stamp behavior after the Phase 2.5 change:
- *   - Signup does NOT stamp trialStartedAt / trialEndsAt (trial clock is idle until onboarding)
- *   - Onboarding completion (/api/user/complete-onboarding) stamps a 7-day trial
- *   - An existing trial (business invite / promotion) is never overwritten
- *   - resolveAccessTier() returns PAID_FULL during the trial window and FREE once expired
- *
- * No DB or HTTP plumbing needed — we mirror the logic from auth.session.ts and
- * routes.ts (complete-onboarding) and call resolveAccessTier() directly.
- * Source-scan sections guard against future regressions.
+ * Confirms the approved Free-only standard registration & onboarding trial policy:
+ *   - Standard personal/business signup receives Free membership (no automatic 7-day trial)
+ *   - Explicit pre-registered Pilot Program and Client Access invitations activate their authorized trial window
+ *   - ProCare signup receives its paid plan directly and does not get a trial stamp
+ *   - Onboarding completion (/api/user/complete-onboarding) does NOT stamp an automatic 7-day trial
+ *   - Any legitimate pre-existing trial (pilot, client, admin/clinic grant, promotion, existing customer) is preserved untouched
+ *   - resolveAccessTier() returns PAID_FULL during an active authorized trial window and FREE once expired or absent
  */
 
 import * as fs from "fs";
 import * as path from "path";
+import { resolveSignupTrial } from "../services/preRegistrationAccess";
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
-// ─── Mirror of auth.session.ts userValues — trial stamped for normal consumers ─
-//
-// As of the trial-at-signup change, auth.session.ts stamps trialStartedAt and
-// trialEndsAt immediately for normal consumer accounts (isNormalConsumer = true).
-// ProCare accounts receive a paid plan directly and do NOT get a trial stamp.
+// ─── Mirror of auth.session.ts userValues using real resolveSignupTrial ──────
 
 function buildSignupUserValues(opts: {
   isBusinessAccount?: boolean;
+  pendingAccess?: { accessType: "pilot" | "client"; durationDays: number } | null;
   procare?: {
     professionalRole: string;
     professionalCategory: string;
   };
   now?: Date;
-}): { trialStartedAt?: Date; trialEndsAt?: Date; trialSource?: string; professionalRole?: string; role?: string; isProCare?: boolean; planLookupKey?: string } {
+}): {
+  trialStartedAt?: Date;
+  trialEndsAt?: Date;
+  trialSource?: string;
+  trialAccessType?: string | null;
+  professionalRole?: string;
+  role?: string;
+  isProCare?: boolean;
+  planLookupKey?: string;
+} {
   const isProCare = !!opts.procare?.professionalCategory;
-  // Normal consumer = not ProCare (business accounts still get a trial)
-  const isNormalConsumer = !isProCare;
+  const isNormalConsumer = !isProCare && !opts.isBusinessAccount;
   const trialNow = isNormalConsumer ? (opts.now ?? new Date()) : null;
+  const signupTrial = trialNow
+    ? resolveSignupTrial(trialNow, opts.pendingAccess ?? null)
+    : null;
 
   const base: any = {
-    ...(trialNow ? {
-      trialStartedAt: trialNow,
-      trialEndsAt: new Date(trialNow.getTime() + SEVEN_DAYS_MS),
-      trialSource: "standard_signup",
+    ...(signupTrial ? {
+      trialStartedAt: signupTrial.trialStartedAt,
+      trialEndsAt: signupTrial.trialEndsAt,
+      trialSource: signupTrial.trialSource,
+      trialAccessType: signupTrial.trialAccessType,
     } : {}),
   };
 
@@ -54,46 +64,67 @@ function buildSignupUserValues(opts: {
   return base;
 }
 
-// ─── Mirror of complete-onboarding trial stamp logic ─────────────────────────
+// ─── Mirror of complete-onboarding behavior (preserves existing trial, never stamps) ─
 
-function applyOnboardingTrialStamp(existingUser: {
+function applyOnboardingCompletion(existingUser: {
   trialStartedAt?: Date | null;
   trialEndsAt?: Date | null;
-}, now: Date): { trialStartedAt: Date; trialEndsAt: Date } {
+  trialSource?: string | null;
+}): { trialStartedAt: Date | null; trialEndsAt: Date | null; trialSource: string | null } {
   return {
-    trialStartedAt: existingUser.trialStartedAt ?? now,
-    trialEndsAt: existingUser.trialEndsAt ?? new Date(now.getTime() + SEVEN_DAYS_MS),
+    trialStartedAt: existingUser.trialStartedAt ?? null,
+    trialEndsAt: existingUser.trialEndsAt ?? null,
+    trialSource: existingUser.trialSource ?? null,
   };
 }
 
 const FIXED_NOW = new Date("2025-06-15T12:00:00Z");
 
-// ─── 1. Signup stamps a trial for normal consumers; ProCare gets a plan instead ─
+// ─── 1. Standard signup is Free-only; authorized pre-reg & ProCare preserved ─
 
-describe("Signup — trial stamp behavior at account creation", () => {
-  it("personal signup: trialStartedAt is set immediately", () => {
+describe("Signup — Free-only standard registration with authorized grant preservation", () => {
+  it("personal signup without invitation: trialStartedAt is NOT set (Free membership)", () => {
     const v = buildSignupUserValues({ now: FIXED_NOW });
+    expect(v.trialStartedAt).toBeUndefined();
+  });
+
+  it("personal signup without invitation: trialEndsAt is NOT set (no automatic 7-day trial)", () => {
+    const v = buildSignupUserValues({ now: FIXED_NOW });
+    expect(v.trialEndsAt).toBeUndefined();
+  });
+
+  it("personal signup without invitation: trialSource is NOT set to standard_signup", () => {
+    const v = buildSignupUserValues({ now: FIXED_NOW });
+    expect(v.trialSource).toBeUndefined();
+  });
+
+  it("personal signup with authorized Pilot Program invite: activates 30-day pilot_program trial", () => {
+    const v = buildSignupUserValues({
+      now: FIXED_NOW,
+      pendingAccess: { accessType: "pilot", durationDays: 30 },
+    });
     expect(v.trialStartedAt).toEqual(FIXED_NOW);
+    expect(v.trialEndsAt).toEqual(new Date(FIXED_NOW.getTime() + THIRTY_DAYS_MS));
+    expect(v.trialSource).toBe("pilot_program");
+    expect(v.trialAccessType).toBe("pilot");
   });
 
-  it("personal signup: trialEndsAt is 7 days after account creation", () => {
-    const v = buildSignupUserValues({ now: FIXED_NOW });
-    expect(v.trialEndsAt).toEqual(new Date(FIXED_NOW.getTime() + SEVEN_DAYS_MS));
-  });
-
-  it("personal signup: trialSource is standard_signup", () => {
-    const v = buildSignupUserValues({ now: FIXED_NOW });
-    expect(v.trialSource).toBe("standard_signup");
-  });
-
-  it("business signup: trialStartedAt is set (business accounts are normal consumers)", () => {
-    const v = buildSignupUserValues({ isBusinessAccount: true, now: FIXED_NOW });
+  it("personal signup with authorized Client Access invite: activates 30-day client_access trial", () => {
+    const v = buildSignupUserValues({
+      now: FIXED_NOW,
+      pendingAccess: { accessType: "client", durationDays: 30 },
+    });
     expect(v.trialStartedAt).toEqual(FIXED_NOW);
+    expect(v.trialEndsAt).toEqual(new Date(FIXED_NOW.getTime() + THIRTY_DAYS_MS));
+    expect(v.trialSource).toBe("client_access");
+    expect(v.trialAccessType).toBe("client");
   });
 
-  it("business signup: trialEndsAt is 7 days after account creation", () => {
+  it("business signup: trialStartedAt and trialEndsAt are NOT stamped as a consumer 7-day trial", () => {
     const v = buildSignupUserValues({ isBusinessAccount: true, now: FIXED_NOW });
-    expect(v.trialEndsAt).toEqual(new Date(FIXED_NOW.getTime() + SEVEN_DAYS_MS));
+    expect(v.trialStartedAt).toBeUndefined();
+    expect(v.trialEndsAt).toBeUndefined();
+    expect(v.professionalRole).toBe("business");
   });
 
   it("ProCare signup: trialStartedAt is NOT set (receives paid plan instead)", () => {
@@ -112,57 +143,57 @@ describe("Signup — trial stamp behavior at account creation", () => {
   });
 });
 
-// ─── 2. Onboarding completion stamps a 7-day trial ───────────────────────────
+// ─── 2. Onboarding completion does NOT stamp an automatic 7-day trial ────────
 
-describe("Onboarding completion — trial stamped at completion", () => {
-  const userWithNoTrial = { trialStartedAt: null, trialEndsAt: null };
-  const stamp = applyOnboardingTrialStamp(userWithNoTrial, FIXED_NOW);
+describe("Onboarding completion — Free users remain Free (no automatic 7-day trial)", () => {
+  const userWithNoTrial = { trialStartedAt: null, trialEndsAt: null, trialSource: null };
+  const result = applyOnboardingCompletion(userWithNoTrial);
 
-  it("sets trialStartedAt to the completion timestamp", () => {
-    expect(stamp.trialStartedAt).toEqual(FIXED_NOW);
+  it("leaves trialStartedAt null for standard Free users", () => {
+    expect(result.trialStartedAt).toBeNull();
   });
 
-  it("sets trialEndsAt to exactly 7 days after completion", () => {
-    const expected = new Date(FIXED_NOW.getTime() + SEVEN_DAYS_MS);
-    expect(stamp.trialEndsAt).toEqual(expected);
+  it("leaves trialEndsAt null for standard Free users", () => {
+    expect(result.trialEndsAt).toBeNull();
   });
 
-  it("trial window is exactly 7 days (604 800 000 ms)", () => {
-    const delta = stamp.trialEndsAt.getTime() - stamp.trialStartedAt.getTime();
-    expect(delta).toBe(SEVEN_DAYS_MS);
-  });
-
-  it("trialEndsAt is strictly after trialStartedAt", () => {
-    expect(stamp.trialEndsAt.getTime()).toBeGreaterThan(stamp.trialStartedAt.getTime());
+  it("leaves trialSource null for standard Free users", () => {
+    expect(result.trialSource).toBeNull();
   });
 });
 
-// ─── 3. Existing trial is never overwritten ───────────────────────────────────
+// ─── 3. Existing legitimate trial is never overwritten ───────────────────────
 
-describe("Onboarding completion — existing trial preserved (business invite / promotion)", () => {
-  // Simulate a user who already received a 14-day trial from a business invite
+describe("Onboarding completion — existing authorized trial preserved (pilot / client / admin / promotion)", () => {
   const existingTrialStart = new Date("2025-06-10T00:00:00Z");
-  const existingTrialEnd   = new Date("2025-06-24T00:00:00Z"); // 14-day window
-  const userWithTrial = { trialStartedAt: existingTrialStart, trialEndsAt: existingTrialEnd };
+  const existingTrialEnd   = new Date("2025-06-24T00:00:00Z"); // 14-day authorized grant
+  const userWithTrial = {
+    trialStartedAt: existingTrialStart,
+    trialEndsAt: existingTrialEnd,
+    trialSource: "clinic_grant",
+  };
 
-  // complete-onboarding runs on Jun 15 — should NOT shorten the 14-day window
-  const stamp = applyOnboardingTrialStamp(userWithTrial, FIXED_NOW);
+  const result = applyOnboardingCompletion(userWithTrial);
 
-  it("trialStartedAt is not overwritten when already set", () => {
-    expect(stamp.trialStartedAt).toEqual(existingTrialStart);
+  it("trialStartedAt is preserved untouched when already set", () => {
+    expect(result.trialStartedAt).toEqual(existingTrialStart);
   });
 
-  it("trialEndsAt is not overwritten when already set", () => {
-    expect(stamp.trialEndsAt).toEqual(existingTrialEnd);
+  it("trialEndsAt is preserved untouched when already set", () => {
+    expect(result.trialEndsAt).toEqual(existingTrialEnd);
   });
 
-  it("the longer business-invite window is preserved, not replaced by the 7-day standard", () => {
-    const preservedWindow = stamp.trialEndsAt.getTime() - stamp.trialStartedAt.getTime();
-    expect(preservedWindow).toBeGreaterThan(SEVEN_DAYS_MS);
+  it("trialSource is preserved untouched when already set", () => {
+    expect(result.trialSource).toBe("clinic_grant");
+  });
+
+  it("the authorized grant window is preserved intact", () => {
+    const preservedWindow = result.trialEndsAt!.getTime() - result.trialStartedAt!.getTime();
+    expect(preservedWindow).toBe(FOURTEEN_DAYS_MS);
   });
 });
 
-// ─── 4. resolveAccessTier — trial → PAID_FULL, expired → FREE ────────────────
+// ─── 4. resolveAccessTier — authorized trial → PAID_FULL, none/expired → FREE
 
 describe("resolveAccessTier with BILLING_ENFORCED=true — trial scenarios", () => {
   let resolveAccessTierFn: (user: any, now?: Date) => "PAID_FULL" | "FREE";
@@ -178,36 +209,36 @@ describe("resolveAccessTier with BILLING_ENFORCED=true — trial scenarios", () 
     delete process.env.BILLING_ENFORCED;
   });
 
-  it("user with active trial (from onboarding stamp) → PAID_FULL", () => {
-    const stamp = applyOnboardingTrialStamp({ trialStartedAt: null, trialEndsAt: null }, FIXED_NOW);
-    const checkTime = new Date(FIXED_NOW.getTime() + 1000); // 1 sec after onboarding
-    expect(resolveAccessTierFn({ trialEndsAt: stamp.trialEndsAt }, checkTime)).toBe("PAID_FULL");
+  it("standard new user with no trial (trialEndsAt null) → FREE", () => {
+    expect(resolveAccessTierFn({ trialEndsAt: null }, FIXED_NOW)).toBe("FREE");
   });
 
-  it("user checked on day 6 of their 7-day trial → PAID_FULL", () => {
-    const stamp = applyOnboardingTrialStamp({ trialStartedAt: null, trialEndsAt: null }, FIXED_NOW);
-    const day6 = new Date(FIXED_NOW.getTime() + 6 * 24 * 60 * 60 * 1000);
-    expect(resolveAccessTierFn({ trialEndsAt: stamp.trialEndsAt }, day6)).toBe("PAID_FULL");
+  it("user with active authorized 30-day pilot trial → PAID_FULL", () => {
+    const trial = resolveSignupTrial(FIXED_NOW, { accessType: "pilot", durationDays: 30 })!;
+    const checkTime = new Date(FIXED_NOW.getTime() + 1000);
+    expect(resolveAccessTierFn({ trialEndsAt: trial.trialEndsAt }, checkTime)).toBe("PAID_FULL");
   });
 
-  it("user checked 7 days and 1 ms after onboarding → FREE (trial fully expired)", () => {
-    const stamp = applyOnboardingTrialStamp({ trialStartedAt: null, trialEndsAt: null }, FIXED_NOW);
-    const checkTime = new Date(stamp.trialEndsAt.getTime() + 1);
-    expect(resolveAccessTierFn({ trialEndsAt: stamp.trialEndsAt }, checkTime)).toBe("FREE");
+  it("user checked on day 29 of an authorized 30-day client trial → PAID_FULL", () => {
+    const trial = resolveSignupTrial(FIXED_NOW, { accessType: "client", durationDays: 30 })!;
+    const day29 = new Date(FIXED_NOW.getTime() + 29 * 24 * 60 * 60 * 1000);
+    expect(resolveAccessTierFn({ trialEndsAt: trial.trialEndsAt }, day29)).toBe("PAID_FULL");
+  });
+
+  it("user checked 1 ms after authorized trial expires → FREE", () => {
+    const trial = resolveSignupTrial(FIXED_NOW, { accessType: "pilot", durationDays: 30 })!;
+    const checkTime = new Date(trial.trialEndsAt.getTime() + 1);
+    expect(resolveAccessTierFn({ trialEndsAt: trial.trialEndsAt }, checkTime)).toBe("FREE");
   });
 
   it("trialEndsAt === now (boundary) → FREE", () => {
     expect(resolveAccessTierFn({ trialEndsAt: FIXED_NOW }, FIXED_NOW)).toBe("FREE");
   });
 
-  it("user with no trial at all (trialEndsAt null) → FREE", () => {
-    expect(resolveAccessTierFn({ trialEndsAt: null }, FIXED_NOW)).toBe("FREE");
-  });
-
-  it("business user with active trial → PAID_FULL", () => {
-    const stamp = applyOnboardingTrialStamp({ trialStartedAt: null, trialEndsAt: null }, FIXED_NOW);
+  it("business user with active authorized trial → PAID_FULL", () => {
+    const authorizedEnd = new Date(FIXED_NOW.getTime() + THIRTY_DAYS_MS);
     const checkTime = new Date(FIXED_NOW.getTime() + 1000);
-    expect(resolveAccessTierFn({ trialEndsAt: stamp.trialEndsAt, professionalRole: "business" }, checkTime)).toBe("PAID_FULL");
+    expect(resolveAccessTierFn({ trialEndsAt: authorizedEnd, professionalRole: "business" }, checkTime)).toBe("PAID_FULL");
   });
 
   it("business user after trial expires → FREE", () => {
@@ -221,16 +252,9 @@ describe("resolveAccessTier with BILLING_ENFORCED=true — trial scenarios", () 
   });
 });
 
-// ─── 5. Source scan — auth.session.ts stamps trial conditionally at signup ────
-//
-// Normal consumers get trialStartedAt/trialEndsAt immediately on account creation.
-// The stamp is guarded by isNormalConsumer so ProCare accounts are excluded.
+// ─── 5. Source scan — auth.session.ts delegates to resolveSignupTrial ────────
 
-describe("auth.session.ts source scan — trial conditionally stamped in userValues", () => {
-  // Trials are stamped at account-creation time (signup) for normal consumers.
-  // The stamp is guarded by isNormalConsumer so ProCare accounts are excluded.
-  // The onboarding handler retains a guard-clause fallback for accounts created
-  // before this change.
+describe("auth.session.ts source scan — trial conditionally applied only from resolveSignupTrial", () => {
   const signupFilePath = path.resolve(__dirname, "../routes/auth.session.ts");
   let source: string;
 
@@ -238,34 +262,26 @@ describe("auth.session.ts source scan — trial conditionally stamped in userVal
     source = fs.readFileSync(signupFilePath, "utf-8");
   });
 
-  it("trialStartedAt IS assigned in the signup userValues object (conditional spread)", () => {
+  it("trialStartedAt is conditionally spread only when signupTrial is non-null", () => {
     const userValuesStart = source.indexOf("const userValues: any = {");
-    const businessBranchIdx = source.indexOf("if (isBusinessAccount)");
+    const businessBranchIdx = source.indexOf("if (isBusinessAccount");
     expect(userValuesStart).toBeGreaterThan(0);
     const userValuesBlock = source.slice(userValuesStart, businessBranchIdx);
+    expect(userValuesBlock).toContain("...(signupTrial ? {");
     expect(userValuesBlock).toContain("trialStartedAt:");
-  });
-
-  it("trialEndsAt IS assigned in the signup userValues object (conditional spread)", () => {
-    const userValuesStart = source.indexOf("const userValues: any = {");
-    const businessBranchIdx = source.indexOf("if (isBusinessAccount)");
-    const userValuesBlock = source.slice(userValuesStart, businessBranchIdx);
     expect(userValuesBlock).toContain("trialEndsAt:");
   });
 
-  it("the trial stamp is conditional (guarded by resolved signupTrial)", () => {
-    // The stamp must be inside a conditional so ProCare accounts are excluded
-    const userValuesStart = source.indexOf("const userValues: any = {");
-    const businessBranchIdx = source.indexOf("if (isBusinessAccount)");
-    const userValuesBlock = source.slice(userValuesStart, businessBranchIdx);
-    const hasGuard = userValuesBlock.includes("signupTrial");
-    expect(hasGuard).toBe(true);
+  it("delegates signup trial resolution to resolveSignupTrial without hardcoding standard_signup", () => {
+    expect(source).toContain("resolveSignupTrial(");
+    expect(source).not.toContain('"standard_signup"');
+    expect(source).not.toContain("'standard_signup'");
   });
 });
 
-// ─── 6. Source scan — routes.ts complete-onboarding must stamp trial ─────────
+// ─── 6. Source scan — routes.ts complete-onboarding does NOT stamp a trial ───
 
-describe("routes.ts source scan — trial stamped at onboarding completion", () => {
+describe("routes.ts source scan — complete-onboarding preserves trials without stamping standard_signup", () => {
   const routesFilePath = path.resolve(__dirname, "../../server/routes.ts");
   let source: string;
 
@@ -273,34 +289,26 @@ describe("routes.ts source scan — trial stamped at onboarding completion", () 
     source = fs.readFileSync(routesFilePath, "utf-8");
   });
 
-  it("trialStartedAt is stamped inside the complete-onboarding handler", () => {
-    const handlerStart = source.indexOf('"/api/user/complete-onboarding"');
-    // Find the next handler start (next app.post/app.get) to bound the search
-    const handlerEnd = source.indexOf("// Recipe routes", handlerStart);
-    const handlerBlock = source.slice(handlerStart, handlerEnd);
-    expect(handlerBlock).toContain("trialStartedAt");
-  });
-
-  it("trialEndsAt is stamped inside the complete-onboarding handler", () => {
+  it("does not stamp standard_signup or overwrite trial columns in db.update(users).set(...)", () => {
     const handlerStart = source.indexOf('"/api/user/complete-onboarding"');
     const handlerEnd = source.indexOf("// Recipe routes", handlerStart);
     const handlerBlock = source.slice(handlerStart, handlerEnd);
-    expect(handlerBlock).toContain("trialEndsAt");
+    const setStart = handlerBlock.indexOf(".set({");
+    const setEnd = handlerBlock.indexOf("})", setStart);
+    const setBlock = handlerBlock.slice(setStart, setEnd);
+    expect(handlerBlock).not.toContain("standard_signup");
+    expect(setBlock).not.toContain("trialStartedAt");
+    expect(setBlock).not.toContain("trialEndsAt");
+    expect(setBlock).not.toContain("trialSource");
   });
 
-  it("existing trialEndsAt is not overwritten (guard clause present)", () => {
-    const handlerStart = source.indexOf('"/api/user/complete-onboarding"');
-    const handlerEnd = source.indexOf("// Recipe routes", handlerStart);
-    const handlerBlock = source.slice(handlerStart, handlerEnd);
-    // The guard "!existingUser.trialEndsAt" protects the existing window
-    expect(handlerBlock).toContain("!existingUser.trialEndsAt");
-  });
-
-  it("trialEndsAt is returned in the response JSON", () => {
+  it("returns existing trialEndsAt, trialStartedAt, and trialSource in the response JSON", () => {
     const handlerStart = source.indexOf('"/api/user/complete-onboarding"');
     const handlerEnd = source.indexOf("// Recipe routes", handlerStart);
     const handlerBlock = source.slice(handlerStart, handlerEnd);
     expect(handlerBlock).toContain("trialEndsAt:");
+    expect(handlerBlock).toContain("trialStartedAt:");
+    expect(handlerBlock).toContain("trialSource:");
   });
 });
 
@@ -312,8 +320,6 @@ describe("routes.ts source scan — trial stamped at onboarding completion", () 
 // not a local mirror copy.
 
 import { computeTrialDays } from "../../shared/trialDays";
-
-const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 describe("computeTrialDays (shared/trialDays.ts) — trial welcome modal duration", () => {
   // ── admin-granted 30-day trial ──────────────────────────────────────────────
@@ -337,9 +343,9 @@ describe("computeTrialDays (shared/trialDays.ts) — trial welcome modal duratio
     expect(`Your ${days}-Day Trial Has Started!`).toBe("Your 30-Day Trial Has Started!");
   });
 
-  // ── standard 7-day trial (standard_signup) ──────────────────────────────────
+  // ── explicit 7-day promotional/legacy trial window ──────────────────────────
 
-  it("standard_signup 7-day trial: returns 7", () => {
+  it("explicit 7-day grant trial: returns 7", () => {
     const start = FIXED_NOW;
     const end   = new Date(start.getTime() + SEVEN_DAYS_MS);
     expect(computeTrialDays({
@@ -348,7 +354,7 @@ describe("computeTrialDays (shared/trialDays.ts) — trial welcome modal duratio
     })).toBe(7);
   });
 
-  it("standard_signup 7-day trial: modal heading reads '7-Day Trial Has Started!'", () => {
+  it("explicit 7-day grant trial: modal heading reads '7-Day Trial Has Started!'", () => {
     const start = FIXED_NOW;
     const end   = new Date(start.getTime() + SEVEN_DAYS_MS);
     const days = computeTrialDays({
@@ -413,7 +419,7 @@ describe("OnboardingV3.tsx source scan — modal heading uses computeTrialDays h
     const modalStart = onboardingSource.indexOf("Trial welcome modal");
     expect(modalStart).toBeGreaterThan(0);
     const modalBlock = onboardingSource.slice(modalStart, modalStart + 2000);
-    expect(modalBlock).toContain("{actualDays}-Day Trial Has Started");
+    expect(modalBlock).toContain('t("Your {{days}}-Day Trial Has Started!", { days: actualDays })');
   });
 
   it("modal block does not hard-wire a digit before '-Day Trial Has Started'", () => {

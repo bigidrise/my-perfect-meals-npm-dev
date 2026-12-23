@@ -7,9 +7,10 @@ export type PlateItem = NonNullable<AwayFromHomeRecommendation["buffetItems"]>[n
 const PlateItems = z.array(z.object({
   food: z.string().trim().min(1).max(180),
   portion: z.string().trim().min(1).max(180).refine(value =>
-    /^(?:(?:about|approximately)\s+|~\s*)?(?:\d+(?:[./]\d+)?(?:\s+\d+\/\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞])\s*(?:oz\b|ounces?\b|g\b|grams?\b|ml\b|milliliters?\b|cups?\b|tbsp\b|tablespoons?\b|tsp\b|teaspoons?\b|pieces?\b|small\b|medium\b|large\b|wedges?\b|slices?\b|patt(?:y|ies)\b|tortillas?\b|buns?\b|eggs?\b|fillets?\b)/i.test(value),
+    /^(?:(?:about|approximately|approx\.?|aproximadamente|alrededor\s+de|unos|unas)\s+|~\s*)?(?:(?:\d+(?:[./]\d+)?(?:\s+\d+\/\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞])(?:\s*(?:-|–|—|to|a)\s*(?:\d+(?:[./]\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞]))?|half\s+(?:a|an)?|quarter\s+(?:a|an)?|media|medio)\s*(?:oz\b|ounces?\b|onzas?\b|g\b|grams?\b|gramos?\b|ml\b|milliliters?\b|mililitros?\b|cups?\b|tazas?\b|tbsp\b|tablespoons?\b|cucharadas?\b|tsp\b|teaspoons?\b|cucharaditas?\b|pieces?\b|piezas?\b|small\b|medium\b|large\b|pequeñ[oa]s?\b|median[oa]s?\b|grandes?\b|wedges?\b|slices?\b|rebanadas?\b|patt(?:y|ies)\b|tortillas?\b|buns?\b|eggs?\b|huevos?\b|fillets?\b|filetes?\b|breasts?\b|pechugas?\b|skewers?\b|brochetas?\b|strips?\b|tiras?\b|tenders?\b|spears?\b|florets?\b|rolls?\b|tacos?\b|bowls?\b|tazones?\b|servings?\b(?=\s*\(\s*\d))/i.test(value),
     "A practical quantity and unit or defined piece size are required").refine(value => {
-      const number = value.replace(/^(?:(?:about|approximately)\s+|~\s*)/i, "").match(/^(\d+(?:\.\d+)?)(?:\/(\d+))?/);
+      const stripped = value.replace(/^(?:(?:about|approximately|approx\.?|aproximadamente|alrededor\s+de|unos|unas)\s+|~\s*)/i, "");
+      const number = stripped.match(/^(\d+(?:\.\d+)?)(?:\/(\d+))?/);
       return !number || (Number(number[1]) > 0 && (!number[2] || Number(number[2]) > 0));
     }, "Quantities must be positive"),
   note: z.string().trim().max(300).nullish().transform(value => value ?? undefined),
@@ -55,7 +56,7 @@ export function bindRestaurantServing(raw: unknown, meal: Meal): RestaurantServi
     buffetItems: parsed.success ? parsed.data.map(item => ({ ...item, portion: practicalPortion(item.portion) })) : [],
     portionGuidance: parsed.success ? guidance || "Suggested quantities and nutrition are estimates for this entire plate, including sides and sauces."
       : unknown ? `Portion unknown: ${String(data?.portionReason).slice(0, 400)}. Limited recommendation; serving nutrition is not established.`
-        : "Portion breakdown unavailable: the model did not supply valid food-by-food quantities. This is a limited recommendation, not an established plate. Confirm portions before using its nutrition estimates.",
+        : "Estimated portion sizes are not available for this dish. This is a limited recommendation — confirm serving sizes with restaurant staff before relying on nutrition estimates.",
     nutrition: { calories: meal.calories, protein: meal.protein, carbs: meal.carbs, fat: meal.fat },
   };
 }

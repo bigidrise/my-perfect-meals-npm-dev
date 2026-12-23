@@ -90,6 +90,23 @@ MyPerfectMeals is a full-stack TypeScript application providing AI-powered meal 
 - **Coach Enrollment**: No one enters the Pro Portal queue without completed payment.
 - **"Bold & Flavorful" Slug**: The internal slug `bold-spicy` remains unchanged despite display name updates.
 
+## Permanent Engineering Policy — Development-to-Production Functionality Parity
+
+The [permanent engineering policy](docs/engineering-production-parity.md) is mandatory for manual Shell work, all Agents, and other developers, including one-line changes. Development is a testing environment, not an exclusive destination for completed customer-facing functionality. Approved features must operate equivalently in Development and Production unless the founder explicitly approves a documented temporary restriction.
+
+Investigate shared dependencies and existing restrictions before editing; preserve ongoing work, English/Spanish behavior, safety, and incremental live UI checkpoints. Use deterministic automated regression tests and verify Production-mode behavior and the actual compiled build before release. Investigate and classify restrictions; never remove them automatically or weaken existing safety, localization, branch protection, or release gates. Release approval remains explicit, and published workflow verification is required before declaring a release complete.
+
+The platform-wide parity gate, release registry, and restriction detector are proposed work, not existing automated enforcement. Follow the policy's nine-item release checklist and exception requirements; documentation of the policy is not implementation of those systems.
+
+## Permanent Engineering Standard — Nutrition Intelligence and Decision Transparency
+
+The [Permanent Nutrition Intelligence and Decision Transparency Standard](docs/nutrition-intelligence-decision-transparency-standard.md) governs all food, product, dining, and ProCare workflows across My Perfect Meals.
+
+- **Practical accuracy target:** Aim for approximately 95–96% engineering nutritional accuracy (an engineering quality target, never a guaranteed or independently verified accuracy claim); correct material discrepancies without blocking meal completion over unrealistic precision.
+- **Adapt rather than reject:** Follow **Understand → Personalize → Generate → Validate → Correct → Explain → Deliver**. Combine overlapping dietary, cultural, allergy, glucose, GLP-1, clinical, and physician requirements using existing Builders, Hubs, and clinical activation architecture (no redesign). Preserve mandatory safety validation; never manufacture a safety clearance.
+- **Decision transparency:** When a meal, ingredient, product, or preparation method is meaningfully modified for the user's requirements, explain what changed and why using actual resolved authority and validated decisions (suggested heading: **Why Chef Made It This Way**), reusing shared explanation mechanisms rather than creating competing per-feature systems, and preserving decision rationale for authorized ProCare review.
+- **Guardrail discipline:** Maintain EN/ES compatibility and Development-to-Production parity; test overlapping requirements; never add restrictive validators without evaluating cumulative impact on meal completion; never modify existing customer accounts during development or testing.
+
 ## MPM Development Completion Standard
 
 ### Preview and Published Development parity
@@ -181,6 +198,8 @@ git reset --hard <commit-hash>
 ## User Preferences
 
 - **Text on dark backgrounds must always be legible.** Every background in this app is dark. Never use `text-gray-500`, `text-gray-600`, `text-muted-foreground`, `text-zinc-500`, `text-slate-500`, or any mid-gray Tailwind class expecting it to be readable — it won't be. For secondary/supporting text use `text-gray-300` or lighter. For body/paragraph text use `text-white/80` or `text-gray-200`. The CSS variable `--muted-foreground` in the dark theme is set to 78% lightness — use `text-muted-foreground` freely, it is now visible.
+
+- **Loading speed:** where safe, prefetch and reuse information instead of requesting it again. Follow `docs/performance-loading-standard.md`, including its safeguards.
 
 ## Pointers
 

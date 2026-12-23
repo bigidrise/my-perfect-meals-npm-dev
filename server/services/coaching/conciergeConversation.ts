@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../../lib/aiModelPolicy";
 import { getLibraryEducation } from "./libraryEducation";
 import type OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
@@ -248,6 +249,25 @@ export async function runConciergeConversation(params: {
     }
     if (foodCompatibilityRequired) {
       const check = inspectChefFoodDeclarations(foodDeclarations, selectedField, params.context);
+      if (developmentDiagnostics) {
+        const allowedReasons = new Set([
+          "food_declaration_invalid",
+          "food_declaration_inconsistent",
+          "member_evidence_subject_unavailable",
+          "member_evidence_unavailable",
+        ]);
+
+        console.info(
+          `[ChefConcierge] food_compatibility${correlation} ` +
+          JSON.stringify({
+            status: check.status,
+            selectedField,
+            unavailableReasons: check.status === "unavailable"
+              ? check.reasons.filter(reason => allowedReasons.has(reason))
+              : [],
+          })
+        );
+      }
       if (check.status === "blocked" || check.status === "unavailable") {
         // Replace the whole selected reply. Do not expose a rejected proposal
         // in another display field or retain its action/creator handoff.
@@ -275,9 +295,10 @@ export async function runConciergeConversation(params: {
     return selection.text;
   };
   try {
+    const providerStartedAt = Date.now();
     const completion = await params.client.chat.completions.create({
-      model: "gpt-4o", response_format: responseFormat,
-      temperature: 0.4, max_tokens: 2000,
+      ...getAIChatParameters("coaching", { maxCompletionTokens: 2000 }),
+      response_format: responseFormat,
       messages: [
         { role: "system", content: [
           instructions,
@@ -307,7 +328,22 @@ export async function runConciergeConversation(params: {
       ],
     });
     stage = "parsing";
-    const rawTurn = JSON.parse(completion.choices[0]?.message?.content ?? "{}");
+    const rawContent = completion.choices[0]?.message?.content;
+    if (developmentDiagnostics) {
+      console.info(
+        `[ChefConcierge] provider_completion${correlation} ` +
+        JSON.stringify({
+          model: completion.model,
+          finishReason: completion.choices[0]?.finish_reason,
+          elapsedMs: Date.now() - providerStartedAt,
+          outputCharacters: rawContent?.length ?? 0,
+          inputTokens: completion.usage?.prompt_tokens,
+          completionTokens: completion.usage?.completion_tokens,
+          reasoningTokens: completion.usage?.completion_tokens_details?.reasoning_tokens,
+        })
+      );
+    }
+    const rawTurn = JSON.parse(rawContent ?? "{}");
     foodDeclarations = rawTurn.foodDeclarations;
     if (developmentPurpose) {
       metrics = responseFieldMetrics(rawTurn);
@@ -379,12 +415,23 @@ export async function runConciergeConversation(params: {
     }
     const questionDestination = navigationDestinationQuestion(params.userMessage);
     if (questionDestination && params.tools.some(tool => tool.id === questionDestination)) {
-      if (developmentDiagnostics) {
-        selectedField = "verified_destination_directions";
-        return finish(envelope(verifiedFeatureDirections(questionDestination, responseLanguage)));
-      }
       selectedField = "verified_destination_offer";
-      const response = envelope(verifiedNavigationOffer(questionDestination, responseLanguage));
+      const directions = verifiedFeatureDirections(questionDestination, responseLanguage);
+      const permission = localized(
+        "Would you like me to take you there?",
+        "¿Quieres que te lleve allí?"
+      );
+      const directionsAndOffer = `${directions} ${permission}`;
+      const offer = independentConversation(directionsAndOffer, questionDestination)
+        ?? independentConversation(
+          verifiedNavigationOffer(questionDestination, responseLanguage),
+          questionDestination
+        );
+      if (!offer) {
+        selectedField = "verified_destination_directions";
+        return finish(envelope(directions));
+      }
+      const response = envelope(offer);
       response.presentation!.navigation = {
         state: "recommendation_pending", destinationId: questionDestination,
         goal: navigationGoal(questionDestination), offeredAt: new Date().toISOString(),

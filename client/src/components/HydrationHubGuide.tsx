@@ -43,7 +43,7 @@ function useGuideSteps() {
   },
   {
     title: t("Review Today and History"),
-    text: "Today shows what you have logged so far. Descriptive history lets you review previous entries and patterns without turning them into a diagnosis or an invented target.",
+    text: t("Today shows what you have logged so far. Descriptive history lets you review previous entries and patterns without turning them into a diagnosis or an invented target."),
   },
   {
     title: t("Adjust or revisit the plan"),
@@ -63,9 +63,9 @@ function useDoorGuides() {
     enterText:
       t("Save any barriers or preferences that apply, such as forgetting, taste, temperature, bubbles, access, timing, bathroom concerns, nutrition conflicts, or low appetite. These are optional."),
     nextText:
-      t("After saving a barrier, select Get options in Help Me Get It In. You can try a practical strategy, or choose Create when a beverage suggestion connects to Beverage Creator."),
+      t("Save an optional difficulty in Hydration Preferences, then select Get options under Everyday Hydration Support. You can also create a hydration beverage without saving preferences."),
     expectText:
-      t("Log fluids in the Log a fluid card, then check Today or Descriptive history to see what you recorded."),
+      t("Log fluids using the tracker at the top. Expand Hydration History to review your previous entries."),
   },
   {
     id: "athletic",
@@ -77,7 +77,7 @@ function useDoorGuides() {
     nextText:
       t("Your activity context is passed into the Creator so it can keep the request focused and preserve your existing nutrition and safety constraints."),
     expectText:
-      "Athletic Hydration provides bounded, practical guidance. It does not automatically prescribe fluid or electrolyte amounts unless a legitimate authorized numeric plan exists.",
+      t("Athletic Hydration provides bounded, practical guidance. It does not automatically prescribe fluid or electrolyte amounts unless a legitimate authorized numeric plan exists."),
   },
   {
     id: "sick-day",
@@ -87,21 +87,21 @@ function useDoorGuides() {
     enterText:
       t("Select the symptoms or tolerability concerns that apply. Be as accurate as you can, especially if you are having trouble keeping fluids down."),
     nextText:
-      "My Perfect Hydration Center uses what you selected to show practical, low-effort support and safety or escalation guidance when symptoms may need professional attention.",
+      t("My Perfect Hydration Center uses what you selected to show practical, low-effort support and safety or escalation guidance when symptoms may need professional attention."),
     expectText:
-      "This door does not diagnose you or create medical treatment. Seek medical care when symptoms are serious, worsening, or you cannot safely keep fluids down.",
+      t("This door does not diagnose you or create medical treatment. Seek medical care when symptoms are serious, worsening, or you cannot safely keep fluids down."),
   },
   {
     id: "liquid-nutrition",
     title: t("How to use Liquid Nutrition Support"),
     icon: ClipboardList,
-    forText: "Choose this only for temporary liquid or fluid instructions already provided by a physician or care team.",
+    forText: t("Choose this only for temporary liquid or fluid instructions already provided by a physician or care team."),
     enterText:
-      "Enter the reason and original instruction, then review the dates, instruction type, allowed or restricted categories, texture requirements, and timing when those details were provided.",
+      t("Enter the reason and original instruction, then review the dates, instruction type, allowed or restricted categories, texture requirements, and timing when those details were provided."),
     nextText:
-      "The instruction stays in review until you confirm what was captured. Verified active instructions can limit Beverage Creator suggestions; missing or conflicting medical details remain withheld for clarification.",
+      t("The instruction stays in review until you confirm what was captured. Verified active instructions can limit Beverage Creator suggestions; missing or conflicting medical details remain withheld for clarification."),
     expectText:
-      "MPM organizes the instructions you provide. It does not invent missing medical instructions, choose a protocol, or fill in a cadence or dosing amount.",
+      t("MPM organizes the instructions you provide. It does not invent missing medical instructions, choose a protocol, or fill in a cadence or dosing amount."),
   },
   ] as const;
 }
@@ -122,7 +122,7 @@ function GuideRow({
       </span>
       <div>
         <p className="text-sm font-semibold text-white">{title}</p>
-        <p className="mt-1 text-sm leading-relaxed text-white/75">{text}</p>
+        <p className="mt-1 text-sm leading-relaxed text-white">{text}</p>
       </div>
     </li>
   );
@@ -169,17 +169,8 @@ export default function HydrationHubGuide() {
         <div className="mt-5 rounded-xl border border-white/15 bg-white/[.04] p-3">
           <div className="flex items-start gap-2">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
-            <div className="text-xs leading-relaxed text-white/75">
-              <p>
-                <span className="font-semibold text-white">
-                  “{t("Considered for you")}”
-                </span>{" "}
-                means MPM checked applicable saved nutrition information,
-                preferences, allergies, active programs, restrictions, or
-                professional instructions when preparing the support shown.
-                Only verified considerations are used.
-              </p>
-              <p className="mt-2">{HYDRATION_HUB_CONSIDERED_FOR_YOU}</p>
+            <div className="text-xs leading-relaxed text-white">
+              <p>{t(HYDRATION_HUB_CONSIDERED_FOR_YOU)}</p>
             </div>
           </div>
         </div>
@@ -187,8 +178,8 @@ export default function HydrationHubGuide() {
         <div className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[.06] p-3">
           <div className="flex items-start gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-200" />
-            <p className="text-xs leading-relaxed text-white/75">
-              {HYDRATION_HUB_MEDICAL_BOUNDARY}
+            <p className="text-xs leading-relaxed text-white">
+              {t(HYDRATION_HUB_MEDICAL_BOUNDARY)}
             </p>
           </div>
         </div>
@@ -216,7 +207,7 @@ export default function HydrationHubGuide() {
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="rounded-b-xl border-x border-b border-white/15 bg-black/15 px-4 pb-4 pt-3">
-                  <div className="space-y-3 text-sm leading-relaxed text-white/75">
+                  <div className="space-y-3 text-sm leading-relaxed text-white">
                     <p>
                       <span className="font-semibold text-white">{t("What it is for:")} </span>
                       {guide.forText}

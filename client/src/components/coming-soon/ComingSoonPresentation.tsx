@@ -1,11 +1,13 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { Link } from "wouter";
+import { useTranslation } from "react-i18next";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 
 type ComingSoonPresentationProps = {
   title: string;
   description: string;
   headerLabel: string;
+  headerAriaLabel?: string;
   backHref: string;
   backLabel: string;
   testId: string;
@@ -16,11 +18,13 @@ export default function ComingSoonPresentation({
   title,
   description,
   headerLabel,
+  headerAriaLabel,
   backHref,
   backLabel,
   testId,
   tone = "pink",
 }: ComingSoonPresentationProps) {
+  const { t } = useTranslation();
   const toneStyles =
     tone === "orange"
       ? {
@@ -40,12 +44,12 @@ export default function ComingSoonPresentation({
     >
       <MobileHeaderGuard>
         <div
-          aria-label={`${headerLabel} page header`}
+          aria-label={headerAriaLabel || headerLabel}
           className={`border-b ${toneStyles.divider} bg-black/80 px-4 py-3`}
         >
           <span className="text-sm font-semibold">My Perfect Meals</span>
-          <span className="ml-2 text-xs">{headerLabel}</span>
-          <span className={`ml-2 text-xs ${toneStyles.badge}`}>Coming Soon</span>
+          <span className="ml-2 text-sm lg:text-xs text-white">{headerLabel}</span>
+          <span className={`ml-2 text-sm lg:text-xs ${toneStyles.badge}`}>{t("common.comingSoon")}</span>
         </div>
       </MobileHeaderGuard>
       <div className="mx-auto max-w-xl p-6">

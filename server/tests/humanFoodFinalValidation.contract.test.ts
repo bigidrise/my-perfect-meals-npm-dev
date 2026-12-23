@@ -111,9 +111,11 @@ describe("optional Anti-Inflammatory final creator contract", () => {
   });
   test("optional support enters the existing prompt below primary program and safety authority", () => {
     const member = context({ safety: { ...context().safety, personalAntiInflammatorySupport: true } });
-    expect(buildHumanFoodPromptBlock(member)).toContain("OPTIONAL ANTI-INFLAMMATORY SUPPORT");
+    expect(buildHumanFoodPromptBlock(member)).toContain("ACTIVE ANTI-INFLAMMATORY NUTRITION GUIDANCE");
+    expect(buildHumanFoodPromptBlock(member)).toContain("Never change the primary program or prescribe new macro targets");
+    expect(buildHumanFoodPromptBlock(member)).toContain("Every substitution must pass the same final safety checks");
     expect(buildHumanFoodPromptBlock({ ...member, safety: { ...member.safety, personalAntiInflammatorySupport: false } }))
-      .not.toContain("OPTIONAL ANTI-INFLAMMATORY SUPPORT");
+      .not.toContain("ACTIVE ANTI-INFLAMMATORY NUTRITION GUIDANCE");
   });
   test.each(["diabetes", "glp-1"])("a safe ingredient substitution cannot override failed %s evidence", condition => {
     const member = context({ safety: { ...context().safety,

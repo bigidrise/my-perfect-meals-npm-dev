@@ -20,6 +20,20 @@ test.each(["scanner", "grocery-coach"] as const)("full %s analysis survives savi
   expect(payload.productMeta.ingredients).toEqual(["orange juice"]);
   expect(payload.nutritionJson.fat).toBeUndefined();
 });
+test("versioned personal-fit grades survive the existing save payload without rewriting historical grades", () => {
+  const assessment:NonNullable<IngredientScanResult["personalFitAssessment"]>={
+    version:"personal-fit.v1",grade:"D",status:"assessed",reasonCode:"confirmed_conflict",
+    reason:"Contains milk, which conflicts with your milk allergy.",
+    requirements:[{category:"allergy:milk",term:"milk",reason:"Confirmed allergy."}],
+    nutrientFocus:[],medicationCoverage:"established_profile_rules_only",
+  };
+  const current={...result,gradeKind:"personal_fit_v1" as const,personalFitAssessment:assessment,alignmentGrade:"D" as const};
+  const restored=restoreSavedAnalysis(JSON.parse(JSON.stringify(scanSavePayload(current,"scanner"))));
+  expect(restored.personalFitAssessment).toEqual(assessment);
+  expect(restored.alignmentGrade).toBe("D");
+  expect(restoreSavedAnalysis(scanSavePayload(result,"scanner")).personalFitAssessment).toBeUndefined();
+  expect(restoreSavedAnalysis(scanSavePayload(result,"scanner")).alignmentGrade).toBe("C");
+});
 
 test("knowledge-based analysis is preserved without claiming its ingredient guesses are label evidence", () => {
   const payload = scanSavePayload({ ...result, analysisMethod: "by_name", gradeUnavailable: true }, "grocery-coach");

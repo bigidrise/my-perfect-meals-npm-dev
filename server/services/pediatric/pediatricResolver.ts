@@ -474,7 +474,7 @@ const PROTOCOL_REGISTRY: Record<string, ProtocolBlock> = {
       "No butter, ghee, cream, or any dairy derivative.",
     ],
     optimizations: ["Ensure calcium intake from alternative sources: fortified plant milk, calcium-set tofu, leafy greens."],
-    escalationTriggers: ["Any signs of anaphylaxis → 911 / emergency services immediately"],
+    escalationTriggers: ["Any signs of anaphylaxis → call local emergency services immediately"],
   },
   failure_to_thrive: {
     conditionId: "COND-0004",

@@ -37,10 +37,10 @@ describe("Organization Quick Start mobile Safari geometry", () => {
   });
 
   it("keeps the fixed header and footer outside the scrollable body", () => {
-    expect(quickStart).toContain('title="Organization Quick Start"');
+    expect(quickStart).toContain('title={tr("title")}');
     expect(quickStart).toContain("footer={");
-    expect(quickStart).toContain("Don't open automatically again");
-    expect(quickStart).toContain("Close Guide");
+    expect(quickStart).toContain('tr("disableAutoOpen")');
+    expect(quickStart).toContain('tr("closeGuide")');
     expect(universalDialog).toContain('<DialogHeader className="shrink-0">');
     expect(universalDialog).toContain(
       '"flex-1 overflow-y-auto overscroll-contain min-h-0"',

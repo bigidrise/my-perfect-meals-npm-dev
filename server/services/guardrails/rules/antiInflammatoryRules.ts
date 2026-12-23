@@ -163,7 +163,7 @@ ANTI-INFLAMMATORY DIET REQUIREMENTS:
 - Use ONLY anti-inflammatory cooking oils (olive oil, avocado oil)
 - NEVER use seed oils (canola, soybean, corn, vegetable oil)
 - Default protein: fatty fish (salmon, tuna, sardines), chicken, or turkey
-- Limit red meat (beef, steak, lamb, pork) — if the user explicitly requests it, use lean cuts (sirloin, tenderloin), grill or roast it, and pair with anti-inflammatory sides
+- Limit red meat (beef, steak, lamb, pork) by default — when no cut is specified, use lean cuts (sirloin, tenderloin, eye of round, flank, filet mignon) at 4–6 oz. If the user explicitly names a cut (e.g., prime rib, ribeye, T-bone), honor that exact cut at a 4–6 oz portion, roast/grill/broil with olive oil or avocado oil and herbs (no heavy cream or butter sauces; use beef broth au jus or Greek yogurt horseradish), and pair with anti-inflammatory sides
 - NEVER use processed meats: bacon, sausage, hot dogs, salami, pepperoni, bologna, prosciutto, pancetta
 - Include colorful vegetables and berries
 - Use anti-inflammatory spices (turmeric, ginger, garlic)

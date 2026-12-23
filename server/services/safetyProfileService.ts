@@ -1,3 +1,4 @@
+import { containsFoodRecognitionTerm } from "@shared/bilingualFoodRecognition";
 // server/services/safetyProfileService.ts
 // SAFETY INTELLIGENCE LAYER: Pre-generation enforcement for allergies and dietary restrictions
 // This module sits ABOVE every meal generator and provides deterministic blocking
@@ -5,7 +6,7 @@
 import { db } from "../db";
 import { users } from "../../shared/schema";
 import { eq } from "drizzle-orm";
-import { ALLERGEN_EXPANSION, RESTRICTION_EXPANSION, ADAPTABLE_DISH_NAME_TERMS, classifyAllergyConflict, hasAffirmativeFoodTerm, AllergyConflict, foodMeaningDietaryText } from "./allergyGuardrails";
+import { canonicalAllergenKey, hasPreparedDishComponent, extractActiveInstructionText, ALLERGEN_EXPANSION, RESTRICTION_EXPANSION, ADAPTABLE_DISH_NAME_TERMS, classifyAllergyConflict, hasAffirmativeFoodTerm, AllergyConflict, foodMeaningDietaryText, getBilingualAllergenTerms } from "./allergyGuardrails";
 import { SafetyMode, claimOverrideToken, commitOverrideToken, rollbackOverrideToken, logSafetyOverride } from "./safetyPinService";
 import { maskFoodIntentDietaryCompounds } from "@shared/semanticDietaryIngredients";
 
@@ -58,8 +59,10 @@ function safetyEvidenceText(input: SafetyInput): string {
   // request can still explicitly name an allergen ("shrimp gumbo").
   return [input.kind === "food_intent" ? input.requestedDish : "",
     ...(input.explicitIngredients ?? []),
-    ...(input.kind === "generated_recipe" ? [input.preparationText ?? ""] : []),
-  ].filter(Boolean).join(" ");
+    ...(input.kind === "generated_recipe"
+      ? [extractActiveInstructionText(input.preparationText ?? "")]
+      : []),
+  ].filter(Boolean).join("\n");
 }
 
 function ingredientTermBank(profile: SafetyProfile, input: SafetyInput): Set<string> {
@@ -74,13 +77,30 @@ function ingredientTermBank(profile: SafetyProfile, input: SafetyInput): Set<str
 
 function matchedAllergyEvidence(input: SafetyInput, profile: SafetyProfile): string[] {
   const ingredientTerms = ingredientTermBank(profile, input);
-  const matches = findMatchedTerms(safetyEvidenceText(input), ingredientTerms);
+  const generatedRecipe =
+    typeof input !== "string" && input.kind === "generated_recipe";
+  const matches = findMatchedTerms(
+    safetyEvidenceText(input), ingredientTerms, generatedRecipe);
   if (typeof input === "string") return matches;
   // In an actual ingredient list, a prepared dish/base is an unverified
   // compound ingredient, not merely the name of the dish being requested.
-  const explicitMatches = findMatchedTerms(
-    (input.explicitIngredients ?? []).join(" "), buildAllergyTermBank(profile));
-  return Array.from(new Set([...matches, ...explicitMatches]));
+  const explicitTermBank = buildAllergyTermBank(profile);
+  const explicitMatches = (input.explicitIngredients ?? []).flatMap(
+    ingredient => findMatchedTerms(
+      ingredient, explicitTermBank, generatedRecipe),
+  );
+  const preparedComponentMatches = input.kind === "generated_recipe"
+    ? Array.from(buildAllergyTermBank(profile)).filter(term =>
+        hasPreparedDishComponent(input.preparationText ?? "", term) ||
+        (input.explicitIngredients ?? []).some(ingredient =>
+          hasPreparedDishComponent(ingredient, term)))
+    : [];
+
+  return Array.from(new Set([
+    ...matches,
+    ...explicitMatches,
+    ...preparedComponentMatches,
+  ]));
 }
 
 export type SafetyResult = "SAFE" | "AMBIGUOUS" | "BLOCKED" | "DIET_ADAPT" | "ADVISORY";
@@ -299,24 +319,24 @@ function buildAllergyTermBank(profile: SafetyProfile): Set<string> {
   // ALLERGIES ONLY — avoidances are prompt-level preferences, not hard safety blocks
   for (const allergy of profile.allergies) {
     const key = normalize(allergy);
-    const expanded = ALLERGEN_EXPANSION[key];
+    const expanded = ALLERGEN_EXPANSION[canonicalAllergenKey(key)];
     if (expanded) {
-      expanded.forEach(term => terms.add(normalize(term)));
+      getBilingualAllergenTerms(key).forEach(term => terms.add(normalize(term)));
     } else {
       // Fallback: split by spaces — handles merged entries like "Dairy shellfish"
       // stored as a single string (e.g. user typed without comma separators)
       const words = key.split(/\s+/).filter(Boolean);
       let anyWordMatched = false;
       for (const word of words) {
-        const wordExpanded = ALLERGEN_EXPANSION[word];
+        const wordExpanded = ALLERGEN_EXPANSION[canonicalAllergenKey(word)];
         if (wordExpanded) {
-          wordExpanded.forEach(term => terms.add(normalize(term)));
+          getBilingualAllergenTerms(word).forEach(term => terms.add(normalize(term)));
           anyWordMatched = true;
         }
       }
       if (!anyWordMatched) {
         // Last resort: store the whole key so at least an exact phrase match still works
-        terms.add(key);
+        getBilingualAllergenTerms(key).forEach(term => terms.add(normalize(term)));
       }
     }
   }
@@ -351,7 +371,14 @@ export function buildActiveTermBank(profile: SafetyProfile): Set<string> {
   return new Set([...allergyTerms, ...dietTerms]);
 }
 
-function findMatchedTerms(text: string, termBank: Set<string>): string[] {
+function findMatchedTerms(
+  text: string,
+  termBank: Set<string>,
+  directEvidence = false,
+): string[] {
+  const matchTerm = directEvidence
+    ? containsFoodRecognitionTerm
+    : hasAffirmativeFoodTerm;
   const normalizedText = normalize(text);
   const semanticIntentText = maskFoodIntentDietaryCompounds(normalizedText);
 
@@ -361,7 +388,7 @@ function findMatchedTerms(text: string, termBank: Set<string>): string[] {
   for (const term of termsArray) {
     if (!term) continue;
     
-    const pattern = new RegExp(`\\b${escapeRegex(term)}\\b`, 'i');
+
 
     const isBareMilk   = (term === "milk");
     const isBareButter = (term === "butter");
@@ -380,8 +407,8 @@ function findMatchedTerms(text: string, termBank: Set<string>): string[] {
       origToScan = text.toLowerCase();
     }
     
-    if ((pattern.test(textToScan) && hasAffirmativeFoodTerm(textToScan, term)) ||
-        (pattern.test(origToScan) && hasAffirmativeFoodTerm(origToScan, term))) {
+    if (matchTerm(textToScan, term) ||
+        matchTerm(origToScan, term)) {
       matches.push(term);
     }
   }
@@ -407,14 +434,18 @@ function findMatchedCategories(terms: string[], profile: SafetyProfile): string[
     // Collect all expansion lists for this stored allergy value
     // (handles merged entries like "Dairy shellfish" → try "dairy" + "shellfish" separately)
     const expansions: string[][] = [];
-    const direct = ALLERGEN_EXPANSION[key];
+    const direct = ALLERGEN_EXPANSION[canonicalAllergenKey(key)];
     if (direct) {
-      expansions.push(direct);
+      expansions.push(getBilingualAllergenTerms(key));
     } else {
       for (const word of key.split(/\s+/).filter(Boolean)) {
-        const wordExpanded = ALLERGEN_EXPANSION[word];
-        if (wordExpanded) expansions.push(wordExpanded);
+        const wordExpanded = ALLERGEN_EXPANSION[canonicalAllergenKey(word)];
+        if (wordExpanded) expansions.push(getBilingualAllergenTerms(word));
       }
+    }
+
+    if (expansions.length === 0) {
+      expansions.push(getBilingualAllergenTerms(key));
     }
 
     for (const expanded of expansions) {
@@ -805,7 +836,10 @@ export function validateGeneratedMeal(
     kind: "generated_recipe",
     requestedDish: meal.name ?? "",
     explicitIngredients: (meal.ingredients ?? []).map(ing => typeof ing === "string" ? ing : ing.name),
-    preparationText: [meal.description ?? "", ...(meal.instructions ?? [])].join(" "),
+    preparationText: [
+      meal.description ?? "",
+      ...(meal.instructions ?? []),
+    ].filter(Boolean).join("\n"),
   });
 }
 

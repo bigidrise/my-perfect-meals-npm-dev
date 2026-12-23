@@ -150,7 +150,11 @@ test.each([
           ? await analyzeFullProduct("Example sauce", "Tomatoes, water", "synthetic-shopper")
           : await analyzeIngredientContent("synthetic-shopper", { rawText: "Tomatoes, water" });
       expect(result).toBe(marker);
-      expect(spy).toHaveBeenCalledWith("synthetic-shopper", expect.any(Object), expect.objectContaining({ userId: "synthetic-shopper" }));
+      if (method === "by_name") {
+        expect(spy).toHaveBeenCalledWith("synthetic-shopper", expect.any(Object), expect.objectContaining({ userId: "synthetic-shopper" }), undefined, "Example sauce");
+      } else {
+        expect(spy).toHaveBeenCalledWith("synthetic-shopper", expect.any(Object), expect.objectContaining({ userId: "synthetic-shopper" }));
+      }
     } finally {
       process.env.NODE_ENV = environment;
       if (originalDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
@@ -218,4 +222,128 @@ test("provider errors do not trigger medical claim regeneration", async () => {
   const result = await analyzeProductByName("Example sauce", "synthetic-shopper");
   expect(chatJson).toHaveBeenCalledTimes(1);
   expect(result.fallbackUsed).toBe(true);
+});
+
+
+describe("shared shopping by-name workflow", () => {
+  test.each(["development", "production"])(
+    "preserves shopping context and final verification in %s",
+    async runtime => {
+      const previous = process.env.NODE_ENV;
+      const ingredient = {
+        originalName: "spaghetti sauce",
+        requirements: [],
+      };
+      const capture = jest.fn();
+
+      try {
+        process.env.NODE_ENV = runtime;
+
+        await analyzeProductByName(
+          ingredient.originalName,
+          "synthetic-shopper",
+          {
+            ingredient,
+            shoppingIngredient: ingredient,
+            onVerifiedCatalog: capture,
+            memoryStore: null,
+          }
+        );
+
+        expect(verifiedGroceryCatalog).toHaveBeenCalledTimes(1);
+        expect(verifiedGroceryCatalog).toHaveBeenCalledWith(
+          "synthetic-shopper",
+          ingredient.originalName,
+          undefined,
+          undefined,
+          undefined,
+          ingredient
+        );
+
+        expect(verifyDevelopmentScanResult).toHaveBeenCalledTimes(1);
+        expect(verifyDevelopmentScanResult).toHaveBeenCalledWith(
+          "synthetic-shopper",
+          expect.any(Object),
+          expect.objectContaining({ userId: "synthetic-shopper" }),
+          undefined,
+          ingredient.originalName,
+          undefined,
+          ingredient,
+          capture
+        );
+
+        expect(chatJson).toHaveBeenCalledTimes(1);
+      } finally {
+        if (previous === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previous;
+      }
+    }
+  );
+});
+
+
+describe("Shopping profile authority failures", () => {
+  const ingredient = {
+    originalName: "spaghetti sauce",
+    requirements: [],
+  };
+
+  test.each([null, profile({ userId: "guest" })])(
+    "unavailable initial profile prevents Shopping analysis: %j",
+    async unavailable => {
+      (loadUserProtocolEnvelope as jest.Mock)
+        .mockResolvedValue(unavailable);
+
+      const capture = jest.fn();
+
+      await expect(analyzeProductByName(
+        ingredient.originalName,
+        "synthetic-shopper",
+        {
+          ingredient,
+          shoppingIngredient: ingredient,
+          memoryStore: null,
+          onVerifiedCatalog: capture,
+        }
+      )).rejects.toMatchObject({
+        name: "ProductSubjectContextUnavailableError",
+      });
+
+      expect(chatJson).not.toHaveBeenCalled();
+      expect(verifyDevelopmentScanResult).not.toHaveBeenCalled();
+      expect(capture).not.toHaveBeenCalled();
+    }
+  );
+
+  test.each([
+    null,
+    profile({ userId: "guest" }),
+    profile({ userId: "different-shopper" }),
+  ])(
+    "unavailable or mismatched final profile blocks Shopping verification: %j",
+    async unavailable => {
+      (loadUserProtocolEnvelope as jest.Mock)
+        .mockResolvedValueOnce(profile())
+        .mockResolvedValue(unavailable);
+
+      const capture = jest.fn();
+
+      await expect(analyzeProductByName(
+        ingredient.originalName,
+        "synthetic-shopper",
+        {
+          ingredient,
+          shoppingIngredient: ingredient,
+          memoryStore: null,
+          onVerifiedCatalog: capture,
+        }
+      )).rejects.toMatchObject({
+        name: "ProductSubjectContextUnavailableError",
+      });
+
+      expect(chatJson).toHaveBeenCalledTimes(1);
+      expect(verifyDevelopmentScanResult).not.toHaveBeenCalled();
+      expect(capture).not.toHaveBeenCalled();
+    }
+  );
 });

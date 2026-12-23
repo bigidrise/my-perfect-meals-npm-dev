@@ -3,6 +3,20 @@ import { normalizeClinicalProtocols } from "../../../shared/clinicalProtocolIden
 import { PREGNANCY_CUSTOMER_AVAILABLE } from "../../../shared/pregnancyAvailability";
 import { FOOD_INCLUSION_PRIORITY_REGISTRY, type FoodInclusionPriorityId } from "../../../shared/nutritionPriorities";
 
+// Product-only authority switch. Does not change training or meal planning.
+export const PERFORMANCE_PRODUCT_GUIDANCE_ENABLED: boolean = false;
+
+export function productConditionGuidance(
+  guidance: readonly string[],
+): string[] {
+  return guidance.filter(block =>
+    PERFORMANCE_PRODUCT_GUIDANCE_ENABLED ||
+    !/^performance[\s_-]+nutrition\b/i.test(
+      block.trim().replace(/^[^\p{L}]+/u, "")
+    )
+  );
+}
+
 /** Presentation projection only. Never scan incidental words in guidance to
  * activate a protocol; older envelopes fall back to exact stored identities. */
 export function activeProductProtocols(envelope: UserProtocolEnvelope): Set<string> {
@@ -15,7 +29,10 @@ export function activeProductProtocols(envelope: UserProtocolEnvelope): Set<stri
     ...(envelope.hormoneOptimization ? ["hormone-optimization"] : []),
     ...(envelope.performanceNutrition ? ["performance-nutrition"] : []),
     ...(envelope.alphaGalContext?.active ? ["alpha-gal-syndrome"] : []),
-  ].filter(id => id !== "pregnancy-support" || PREGNANCY_CUSTOMER_AVAILABLE));
+  ].filter(id =>
+    (id !== "pregnancy-support" || PREGNANCY_CUSTOMER_AVAILABLE) &&
+    (id !== "performance-nutrition" || PERFORMANCE_PRODUCT_GUIDANCE_ENABLED)
+  ));
 }
 
 export const PRODUCT_PROTOCOL_LABELS: Record<string, string> = {

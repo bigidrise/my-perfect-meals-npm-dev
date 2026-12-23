@@ -11,7 +11,7 @@ export function DayChips({ weekDates, activeDayISO, onDayChange }: DayChipsProps
   const { i18n } = useTranslation();
   const locale = i18n.resolvedLanguage === "es" ? "es" : "en";
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none justify-center">
+    <div data-walkthrough-target="builder-days" className="flex gap-3 overflow-x-auto pb-2 scrollbar-none justify-center">
       {weekDates.map((dateISO) => {
         const isActive = dateISO === activeDayISO;
         const dayName = formatDateDisplay(dateISO, { weekday: "short" }, undefined, locale);

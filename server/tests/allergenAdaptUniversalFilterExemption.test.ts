@@ -58,7 +58,7 @@ function envelopeBlockingGumbo() {
   return {
     ...buildGuestEnvelope(),
     allergies: ["shellfish"],
-    avoidances: ["gumbo", "seafood"],
+    avoidances: [],
   } as any;
 }
 
@@ -86,12 +86,12 @@ describe("getRequestedDishExemptTerms — exemption set contents", () => {
 });
 
 describe("scanGeneratedOutput — exemptDishNameTerms", () => {
-  test("without exemption: gumbo-name violation fails the scan (baseline unchanged)", () => {
+  test("without exemption: compatible gumbo passes ingredient validation", () => {
     const result = scanGeneratedOutput(safeGumbo, envelopeBlockingGumbo(), {
       generatorName: "test",
     });
-    expect(result.passed).toBe(false);
-    expect(result.violations.some((v) => v.term.toLowerCase() === "gumbo")).toBe(true);
+    expect(result.passed).toBe(true);
+    expect(result.violations.some((v) => v.term.toLowerCase() === "gumbo")).toBe(false);
   });
 
   test("with exemption: shellfish-free gumbo passes", () => {
@@ -124,13 +124,13 @@ describe("filterMealsByProtocol — exemptDishNameTerms threading", () => {
     expect(kept.map((m: any) => m.name)).toEqual(["Chicken and Andouille Gumbo"]);
   });
 
-  test("without exemption both gumbos drop (pre-fix behavior preserved for non-adapt callers)", () => {
+  test("without exemption compatible gumbo survives and shrimp-containing gumbo drops", () => {
     const kept = filterMealsByProtocol(
       [safeGumbo, leakyGumbo] as any[],
       envelopeBlockingGumbo(),
       { generatorName: "test" },
     );
-    expect(kept).toHaveLength(0);
+    expect(kept.map((m: any) => m.name)).toEqual(["Chicken and Andouille Gumbo"]);
   });
 });
 
@@ -188,7 +188,7 @@ function shellfishAllergyEnvelope() {
     allergies: ["shellfish"],
     // Shellfish-expansion dish names — present in ALLERGEN_EXPANSION["shellfish"]
     // and merged into avoidances by the real envelope builder:
-    avoidances: ["paella", "bisque", "cioppino", "gumbo", "jambalaya"],
+    avoidances: [],
   } as any;
 }
 
@@ -224,35 +224,30 @@ describe("getRequestedDishExemptTerms — empty / unrelated requests", () => {
   });
 });
 
-describe("Non-adapt mode: paella and bisque are stripped by the universal filter", () => {
-  test("shellfish-free paella is dropped in non-adapt mode — 'paella' name term is the violation", () => {
-    // The fixture has zero shellfish ingredients: only 'paella' in the name
-    // triggers the block. This proves the dish-name term guard is working.
+describe("Non-adapt mode: compatible dishes survive ingredient validation", () => {
+  test("compatible paella passes without adaptation", () => {
     const result = scanGeneratedOutput(shellfishFreePaella, shellfishAllergyEnvelope(), {
       generatorName: "craving_creator",
     });
-    expect(result.passed).toBe(false);
-    expect(result.violations.some((v) => v.term.toLowerCase() === "paella")).toBe(true);
+    expect(result.passed).toBe(true);
+    expect(result.violations.some((v) => v.term.toLowerCase() === "paella")).toBe(false);
   });
 
-  test("shellfish-free bisque is dropped in non-adapt mode — 'bisque' name term is the violation", () => {
-    // The fixture has zero shellfish ingredients: only 'bisque' in the name
-    // triggers the block. Proves the name-term is what causes rejection, not
-    // an ingredient leak that would pass even if the exemption were wrong.
+  test("compatible bisque passes without adaptation", () => {
     const result = scanGeneratedOutput(shellfishFreeBisque, shellfishAllergyEnvelope(), {
       generatorName: "craving_creator",
     });
-    expect(result.passed).toBe(false);
-    expect(result.violations.some((v) => v.term.toLowerCase() === "bisque")).toBe(true);
+    expect(result.passed).toBe(true);
+    expect(result.violations.some((v) => v.term.toLowerCase() === "bisque")).toBe(false);
   });
 
-  test("filterMealsByProtocol drops both shellfish-free paella and bisque without exemption", () => {
+  test("filterMealsByProtocol retains both compatible dishes without exemption", () => {
     const kept = filterMealsByProtocol(
       [shellfishFreePaella, shellfishFreeBisque] as any[],
       shellfishAllergyEnvelope(),
       { generatorName: "craving_creator" },
     );
-    expect(kept).toHaveLength(0);
+    expect(kept).toHaveLength(2);
   });
 });
 
@@ -293,24 +288,22 @@ describe("Route-level exemption gate: production guard on safetyMode === ALLERGE
     expect(bisqueExemptSet.has("bisque")).toBe(true);
   });
 
-  test("non-adapt path: filterMealsByProtocol with undefined exemption drops shellfish-free paella", () => {
-    // exemptDishNameTerms: undefined is exactly what routes.ts supplies when
-    // safetyMode !== 'ALLERGEN_ADAPT' (the if-block is never entered).
+  test("non-adapt path retains compatible paella", () => {
     const kept = filterMealsByProtocol(
       [shellfishFreePaella] as any[],
       shellfishAllergyEnvelope(),
       { generatorName: "craving_creator", exemptDishNameTerms: undefined },
     );
-    expect(kept).toHaveLength(0);
+    expect(kept).toHaveLength(1);
   });
 
-  test("non-adapt path: filterMealsByProtocol with undefined exemption drops shellfish-free bisque", () => {
+  test("non-adapt path retains compatible bisque", () => {
     const kept = filterMealsByProtocol(
       [shellfishFreeBisque] as any[],
       shellfishAllergyEnvelope(),
       { generatorName: "craving_creator", exemptDishNameTerms: undefined },
     );
-    expect(kept).toHaveLength(0);
+    expect(kept).toHaveLength(1);
   });
 
   test("adapt path: filterMealsByProtocol WITH paella exemption keeps shellfish-free paella", () => {
@@ -332,4 +325,121 @@ describe("Route-level exemption gate: production guard on safetyMode === ALLERGE
     );
     expect(kept).toHaveLength(1);
   });
+});
+
+
+describe("Independent restriction authority", () => {
+  test.each([false, true])(
+    "explicit gumbo avoidance remains enforced (adapt=%s)",
+    (adapt) => {
+      const envelope = {
+        ...envelopeBlockingGumbo(),
+        avoidances: ["gumbo"],
+      };
+
+      const result = scanGeneratedOutput(safeGumbo, envelope, {
+        generatorName: "test",
+        exemptDishNameTerms: adapt ? exemptSet : undefined,
+      });
+
+      expect(result.passed).toBe(false);
+      expect(result.violations.some(
+        v => v.term.toLowerCase() === "gumbo"
+      )).toBe(true);
+    }
+  );
+
+  test.each([false, true])(
+    "actual shrimp remains prohibited (adapt=%s)",
+    (adapt) => {
+      const result = scanGeneratedOutput(
+        leakyGumbo,
+        envelopeBlockingGumbo(),
+        {
+          generatorName: "test",
+          exemptDishNameTerms: adapt ? exemptSet : undefined,
+        }
+      );
+
+      expect(result.passed).toBe(false);
+      expect(result.violations.some(
+        v => v.term.toLowerCase() === "shrimp"
+      )).toBe(true);
+    }
+  );
+
+  test.each([false, true])(
+    "unverified prepared gumbo base remains prohibited (adapt=%s)",
+    (adapt) => {
+      const meal = {
+        ...safeGumbo,
+        instructions: "Add prepared gumbo base and simmer.",
+      };
+
+      const result = scanGeneratedOutput(
+        meal,
+        envelopeBlockingGumbo(),
+        {
+          generatorName: "test",
+          exemptDishNameTerms: adapt ? exemptSet : undefined,
+        }
+      );
+
+      expect(result.passed).toBe(false);
+    }
+  );
+});
+
+
+describe("Title-only independent avoidance enforcement", () => {
+  test.each([false, true])(
+    "explicit paella avoidance is enforced when only the title names paella (adapt=%s)",
+    (adapt) => {
+      const envelope = {
+        ...shellfishAllergyEnvelope(),
+        avoidances: ["paella"],
+      };
+
+      const meal = {
+        ...shellfishFreePaella,
+        description: "Chicken with saffron rice and vegetables.",
+        instructions: "Toast the rice, add stock and simmer.",
+      };
+
+      const result = scanGeneratedOutput(meal, envelope, {
+        generatorName: "test",
+        exemptDishNameTerms: adapt
+          ? new Set(getRequestedDishExemptTerms("paella", ["shellfish"]))
+          : undefined,
+      });
+
+      expect(result.passed).toBe(false);
+      expect(result.violations.some(
+        v => v.term.toLowerCase() === "paella"
+      )).toBe(true);
+    }
+  );
+
+  test.each([false, true])(
+    "compatible paella remains available without an independent avoidance (adapt=%s)",
+    (adapt) => {
+      const envelope = {
+        ...shellfishAllergyEnvelope(),
+        avoidances: [],
+      };
+
+      const result = scanGeneratedOutput(
+        shellfishFreePaella,
+        envelope,
+        {
+          generatorName: "test",
+          exemptDishNameTerms: adapt
+            ? new Set(getRequestedDishExemptTerms("paella", ["shellfish"]))
+            : undefined,
+        }
+      );
+
+      expect(result.passed).toBe(true);
+    }
+  );
 });

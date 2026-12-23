@@ -23,10 +23,13 @@ describe("active food surfaces preserve canonical glucose preferences", () => {
 
   test("active recipe and craving creator performs final validation after transformation", () => {
     const source = read("server/routes.ts");
-    const activeRoute = source.slice(
-      source.indexOf('app.post("/api/meals/craving-creator"'),
-      source.indexOf('app.post("/api/meals/craving-creator-enforced"'),
-    );
+    const routeBinding = 'app.post("/api/meals/craving-creator", cravingCreatorHandler)';
+    expect(source).toContain(routeBinding);
+    const handlerStart = source.indexOf("const cravingCreatorHandler = async");
+    const handlerEnd = source.indexOf(routeBinding);
+    expect(handlerStart).toBeGreaterThanOrEqual(0);
+    expect(handlerEnd).toBeGreaterThan(handlerStart);
+    const activeRoute = source.slice(handlerStart, handlerEnd);
     expect(activeRoute).toContain("createHumanFoodRequestScope");
     expect(activeRoute).toContain("applyCreatorTransformation");
     expect(activeRoute.lastIndexOf("validateHumanFoodCandidate"))
@@ -42,8 +45,13 @@ describe("active food surfaces preserve canonical glucose preferences", () => {
     expect(activeRoute).toContain("createHumanFoodRequestScope");
     expect(activeRoute).toContain("buildHumanFoodPromptBlock");
     expect(activeRoute).toContain("validateFridgeRescueMealsWithHumanFood");
-    expect(activeRoute).toContain("getFridgeRescueReleaseStatus");
-    expect(activeRoute).toContain("HUMAN_FOOD_VALIDATION_FAILED");
+    expect(activeRoute).toMatch(/completeFridgeRescueChoices\(\{\s*enabled: true,/);
+    expect(activeRoute).toContain("validate: validateFridgeBatch");
+    expect(activeRoute).toContain("humanFoodValidation.accepted");
+    expect(activeRoute).toContain("fridgeChoices.meals");
+    expect(activeRoute).toMatch(/if \(humanFoodValidatedFridgeMeals\.length === 0\)\s*\{\s*return res\.status\(422\)/);
+    expect(activeRoute).toContain("NO_VERIFIED_FRIDGE_CHOICES");
+    expect(activeRoute).not.toContain("getFridgeRescueReleaseStatus");
   });
 
   test("Dessert Creator resolves context and final-validates output", () => {

@@ -38,7 +38,7 @@ export async function autoAcceptPendingInvites(userId: string, _email: string): 
     // Never silently select a provider from competing invitations. URL-token
     // invitations always retain their explicit /join/studio confirmation step.
     if (candidates.length !== 1) return { accepted: false };
-    const result = await acceptStoredCareInvitation(candidates[0], userId);
+    const result = await acceptStoredCareInvitation(candidates[0], userId, { explicit: false });
     // An accepting provider connected the INVITING CLIENT. Do not describe that
     // patient's membership as the provider's personal login membership.
     return result.ownerUserId === userId ? { accepted: true } : {

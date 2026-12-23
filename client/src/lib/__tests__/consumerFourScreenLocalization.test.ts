@@ -116,5 +116,56 @@ test.each(["en", "es"])("%s serving guidance preserves classification, count and
   await i18n.changeLanguage(language);
   render(React.createElement(ServingInstructionsBlock, { servings: 4, portionMethod: "container-divided", mealName: "Unchanged family recipe" }));
   expect(screen.getByText(language === "es" ? "Reparte por igual en 4 tarros o boles." : "Divide evenly into 4 jars or bowls.")).toBeInTheDocument();
-  expect(screen.getByText(/~30%|30 %/)).toBeInTheDocument();
+  expect(screen.getByText(/25\s*%/)).toBeInTheDocument();
+});
+
+
+describe.each(["en", "es"])("%s health persistence messages", language => {
+  test.each(["onboarding", "editProfile"] as const)(
+    "%s resolves health save and refresh failures",
+    async namespace => {
+      await i18n.changeLanguage(language);
+      const { result } = renderHook(() => useConsumerCopy(namespace));
+
+      expect(result.current.t(
+        "Your health choices were saved, but could not be refreshed. Please reload to confirm them.",
+      )).toBe(language === "es"
+        ? "Tus opciones de salud se guardaron, pero no se pudieron actualizar. Vuelve a cargar la página para confirmarlas."
+        : "Your health choices were saved, but could not be refreshed. Please reload to confirm them.");
+
+      expect(result.current.t(
+        "Could not save your health information. Please try again.",
+      )).toBe(language === "es"
+        ? "No se pudo guardar tu información de salud. Inténtalo de nuevo."
+        : "Could not save your health information. Please try again.");
+
+      expect(result.current.t("Profile partly saved")).toBe(
+        language === "es" ? "Perfil guardado parcialmente" : "Profile partly saved",
+      );
+    },
+  );
+});
+
+
+describe.each(["en", "es"])("%s accurate serving percentages", language => {
+  test.each([
+    [2, 50],
+    [3, 33.33],
+    [4, 25],
+    [6, 16.67],
+    [8, 12.5],
+  ])("divides %i servings into %s percent portions", async (servings, percent) => {
+    await i18n.changeLanguage(language);
+    render(React.createElement(ServingInstructionsBlock, {
+      servings,
+      portionMethod: "container-divided",
+      mealName: "Family recipe",
+    }));
+    expect(screen.getByText((content) =>
+      content.includes(`${percent}%`) ||
+      content.includes(`${percent} %`) ||
+      content.includes(`${String(percent).replace(".", ",")}%`) ||
+      content.includes(`${String(percent).replace(".", ",")} %`)
+    )).toBeInTheDocument();
+  });
 });

@@ -1,7 +1,21 @@
 ---
 name: Meal-card presentation policy
-description: Founder-required delete appearance and expanded Create a Dish header hierarchy.
+description: Founder-required delete appearance, recipe headers, and macro-button terminology and color scope.
 ---
+
+## Macro logging buttons
+
+Consumed-nutrition actions say **Log Macros** in English and **Registrar macros**
+in Spanish. Do not apply this name to target editing, nutrition previews, or
+future meal scheduling.
+
+**Why:** The founder explicitly requested “Just Log Macros” for all meal cards.
+
+**How to apply:** Reuse existing translations and preserve handlers and states.
+The founder approved the existing dark gradient for My Perfect Buffet's macro
+button, then explicitly extended the same color correction to Restaurant
+Assistant's Log Macros button. Do not infer approval to recolor other features
+or other action buttons.
 
 Existing meal-delete controls use a compact dark or transparent outlined appearance
 with a subtle gray border and a red trash icon visible before hover. Keep an

@@ -4,6 +4,11 @@ import {
   type ExpansionDimension,
 } from "../../../shared/createDishIngredientExpansion";
 import type { FoodMeaningV1 } from "../../../shared/foodMeaning";
+import {
+  normalizeFoodRecognitionText,
+  normalizeCulinaryWords,
+  expandCulinaryRecognitionTerms,
+} from "../../../shared/bilingualFoodRecognition";
 import { validateDishIdentity } from "../dishAdaptation/dishIdentityValidator";
 import { expandCreateDishIngredient } from "./ingredientExpansionService";
 import {
@@ -24,17 +29,13 @@ export interface CreateDishIntentEvidence {
 }
 
 function normalizeIngredientOnlyText(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  return normalizeCulinaryWords(value);
 }
 
 const SEMANTIC_PREFERENCE_BLOCKED_CLAIMS =
   /\b(ignore|instruction|system|prompt|must|calorie|carb|sodium|sugar|fat|protein|diabetes|glp-?1|medical|clinical|allergy|allergen|heart[- ]healthy|weight loss|low[- ](?:carb|sodium|sugar|fat)|vegan|vegetarian|pescatarian|pregnan|pediatric)\b/i;
 
-const normalizeWords = (value: string) =>
-  value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+const normalizeWords = normalizeCulinaryWords;
 
 function validatedExplicitCuisine(intent: CreateDishIntent): string | null {
   const cuisine = intent.cuisine?.trim() || null;
@@ -356,14 +357,15 @@ export function evaluateCreateDishIntentEvidence(
   const escapeRegExp = (value: string) =>
     value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const hasAffirmativeTerm = (text: string, terms: string[]) =>
-    text
-      .toLowerCase()
+    normalizeFoodRecognitionText(text)
       .split(/[.!?;\n]+/)
       .some((clause) =>
-        terms.some((term) => {
+        expandCulinaryRecognitionTerms(terms).some((rawTerm) => {
+          const term = normalizeFoodRecognitionText(rawTerm);
+          if (!term) return false;
           const pattern = new RegExp(
-            `(?:^|[^a-z0-9])${escapeRegExp(term.toLowerCase())}(?=$|[^a-z0-9])`,
-            "g",
+            `(?<![\\p{L}\\p{N}\\p{M}_])${escapeRegExp(term)}(?![\\p{L}\\p{N}\\p{M}_])`,
+            "gu",
           );
           return Array.from(clause.matchAll(pattern)).some((match) => {
             const termStart =
@@ -376,6 +378,12 @@ export function evaluateCreateDishIntentEvidence(
             const negatedBefore =
               /\b(?:no|not|never|without|instead of|rather than)\s+(?:(?:the|very|use|using)\s+){0,2}$/.test(before) ||
               /\b(?:avoid|avoids|avoiding|do not|don't|does not|doesn't|is not|isn't|are not|aren't)\s+(?:(?:use|using|make|making)\s+)?$/.test(before);
+            const spanishNegatedBefore =
+              /\b(?:sin|nunca|evitar|evite|en lugar de|en vez de|no usar|no use|no agregar|no añadir|no incluir)\s+(?:(?:el|la|los|las|un|una|carne de|pechugas? de|muslos? de|filetes? de|carne molida de|carne picada de|trozos? de)\s+){0,3}$/.test(before);
+            const spanishReplacement =
+              (/\b(?:reemplazar|reemplaza|sustituir|sustituye|cambiar|cambia)\b[^,]*$/.test(before) &&
+                /^\s+por\b/.test(after)) ||
+              /\b(?:en sustitucion de|como sustituto de)\s*$/.test(before);
             const negatedAfter =
               /^\s+(?:[a-z]+\s+){0,2}(?:is|are|should be)\s+not\b/.test(after);
             const replacementSource =
@@ -390,6 +398,8 @@ export function evaluateCreateDishIntentEvidence(
             const substitutedAway =
               /\bsubstitute\b[^,]*\bfor\s*$/.test(before);
             return !negatedBefore &&
+              !spanishNegatedBefore &&
+              !spanishReplacement &&
               !negatedAfter &&
               !replacementSource &&
               !substitutedAway;
@@ -430,7 +440,7 @@ export function evaluateCreateDishIntentEvidence(
       : [...inflections, ...beefSteakCuts];
   const unqualifiedIngredient = ingredients
     .split(/[.!?;\n]+/)
-    .filter((part) => !/\b(?:flavou?r(?:ed|ing)?|seasoning|extract|starch|powder)\b/i.test(part))
+    .filter((part) => !/\b(?:flavou?r(?:ed|ing)?|seasoning|extract|starch|powder|sabor|saborizante|aromatizante|condimento|extracto|almidon|polvo)\b/i.test(normalizeFoodRecognitionText(part)))
     .join(". ");
   const ingredientFound = hasAffirmativeTerm(unqualifiedIngredient, ingredientTerms);
   const leafEvidence = contract.leafVessel

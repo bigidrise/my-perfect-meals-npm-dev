@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { localizeBusinessApiError } from "@/lib/businessApiErrors";
 import { useEffect, useState } from "react";
 import { BriefcaseBusiness } from "lucide-react";
 import type { StudioAccessStatus } from "@shared/studioAccess";
@@ -8,76 +11,147 @@ import { formatPaidThrough } from "./OrganizationAccessCard";
 import { ConfirmationModal } from "@/components/ui/universal-modal";
 import { Button } from "@/components/ui/button";
 
-function statusCopy(access: StudioAccessStatus): { label: string; description: string } {
+function getWorkspaceErrorPayload(error: unknown): unknown {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "workspaceApiError" in error &&
+    error.workspaceApiError === true &&
+    "payload" in error
+  ) {
+    return error.payload;
+  }
+
+  return null;
+}
+
+function statusCopy(
+  access: StudioAccessStatus,
+  t: TFunction,
+  locale: string,
+): { label: string; description: string } {
   switch (access.state) {
     case "inactive":
       if (access.canReconnectAddon) {
-        return { label: "Studio disconnected", description: "Your existing Studio is inactive. Your Personal account, Organization access, and Studio history remain intact. Reconnect to reopen the same Studio." };
+        return {
+          label: t("studioAccess.disconnected"),
+          description: t("studioAccess.disconnectedDescription"),
+        };
       }
       if (access.billing?.state === "expired") {
-        return { label: "Inactive", description: "Your Studio subscription has expired. Your personal My Perfect Meals account and Studio history remain intact. Reconnecting requires a new subscription." };
+        return {
+          label: t("workspaceAccess.inactive"),
+          description: t("studioAccess.expiredDescription"),
+        };
       }
       if (access.billing?.state === "needs_review") {
-        return { label: "Needs review", description: "Your previous professional billing identity could not be verified. Please contact support." };
+        return {
+          label: t("workspaceAccess.needsReview"),
+          description: t("studioAccess.billingIdentityReview"),
+        };
       }
-      return { label: "Not active", description: "You don't currently have Studio professional access." };
+      return {
+        label: t("workspaceAccess.notActive"),
+        description: t("studioAccess.notActiveDescription"),
+      };
     case "setup_available":
-      return { label: "Ready to set up", description: "Your professional access is available, but Studio hasn't been set up yet." };
+      return {
+        label: t("studioAccess.setupReady"),
+        description: t("studioAccess.setupDescription"),
+      };
     case "managed_access":
       return {
-        label: "Managed access",
+        label: t("workspaceAccess.managedAccess"),
         description: access.sources.includes("studio") && access.billing
-          ? "This account also has a Studio subscription, but its managed access prevents self-service renewal changes. Contact support to review the Studio billing before ending it."
+          ? t("studioAccess.managedBilling")
           : access.studioReady
-            ? "My Perfect Meals provides this Studio access. It is not a separate Studio subscription, so there is no Studio renewal to cancel here. Your Personal plan is separate."
-            : "My Perfect Meals provides this Studio access, not a separate Studio subscription. There is no Studio renewal to cancel here; complete professional setup before opening Studio.",
+            ? t("studioAccess.managedReady")
+            : t("studioAccess.managedSetup"),
       };
     case "needs_review":
-      return { label: "Needs review", description: "We can't verify your Studio access right now. Please contact support before making changes." };
+      return {
+        label: t("workspaceAccess.needsReview"),
+        description: t("studioAccess.reviewDescription"),
+      };
     case "active":
       if (access.billing?.state === "ending" && access.billing.paidThrough) {
-        const ending = `Your Studio subscription is ending ${formatPaidThrough(access.billing.paidThrough)}.`;
+        const date = formatPaidThrough(access.billing.paidThrough, locale, t);
         return access.sources.length === 1
-          ? { label: `Ending ${formatPaidThrough(access.billing.paidThrough)}`,
+          ? {
+              label: t("workspaceAccess.ending", { date }),
               description: access.studioReady
-                ? `${ending} Studio access remains available through that date.`
-                : `${ending} Professional setup is still required before opening Studio.` }
-          : { label: "Active", description: `${ending} Other access sources may continue afterward.` };
+                ? t("studioAccess.endingReady", { date })
+                : t("studioAccess.endingSetup", { date }),
+            }
+          : {
+              label: t("workspaceAccess.active"),
+              description: t("studioAccess.endingMultiple", { date }),
+            };
       }
       if (access.billing?.state === "expired") {
         return access.sources.length === 1
-          ? { label: "Needs review", description: "Your Studio subscription has ended, but Studio still appears active. Please contact support." }
-          : { label: "Active", description: "Your Studio subscription has ended. Other access sources may still apply." };
+          ? {
+              label: t("workspaceAccess.needsReview"),
+              description: t("studioAccess.expiredReview"),
+            }
+          : {
+              label: t("workspaceAccess.active"),
+              description: t("studioAccess.expiredMultiple"),
+            };
       }
       if (!access.studioReady) {
-        return { label: "Active", description: access.billing?.state === "needs_review"
-          ? "Complete any required training before opening Studio. Billing details could not be verified."
-          : "Your professional access is active. Complete any required training before opening Studio." };
+        return {
+          label: t("workspaceAccess.active"),
+          description: access.billing?.state === "needs_review"
+            ? t("studioAccess.trainingBillingReview")
+            : t("studioAccess.trainingRequired"),
+        };
       }
       if (access.sources.length > 1) {
-        return { label: "Active", description: access.billing?.state === "needs_review"
-          ? "Your Studio has more than one access source; personal billing details could not be verified."
-          : "Your Studio access has more than one source." };
+        return {
+          label: t("workspaceAccess.active"),
+          description: access.billing?.state === "needs_review"
+            ? t("studioAccess.multipleBillingReview")
+            : t("studioAccess.multipleSources"),
+        };
       }
       if (access.sources.includes("sponsored")) {
-        return { label: "Active", description: "Your Studio professional access is provided by an organization." };
+        return {
+          label: t("workspaceAccess.active"),
+          description: t("studioAccess.sponsored"),
+        };
       }
       if (access.sources.includes("pilot")) {
-        return { label: "Active", description: "You have temporary Studio professional access." };
+        return {
+          label: t("workspaceAccess.active"),
+          description: t("studioAccess.pilot"),
+        };
       }
       if (access.billing?.state === "needs_review") {
-        return { label: "Active", description: "Your professional access is active, but a billing end date has not been verified. No renewal change has been made." };
+        return {
+          label: t("workspaceAccess.active"),
+          description: t("studioAccess.billingReview"),
+        };
       }
-      return { label: "Active", description: access.sources.includes("studio")
-        ? "Your Studio access has its own subscription, separate from your personal plan."
-        : "Your professional access is linked to a legacy Personal plan. Studio renewal cannot be changed here until its billing is reviewed." };
+      return {
+        label: t("workspaceAccess.active"),
+        description: access.sources.includes("studio")
+          ? t("studioAccess.independentSubscription")
+          : t("studioAccess.legacySubscription"),
+      };
   }
 }
 
 export function StudioAccessCard({ userId }: { userId: string | undefined }) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage || i18n.language || "en")
+    .toLowerCase().startsWith("es") ? "es-US" : "en-US";
   const [access, setAccess] = useState<StudioAccessStatus | null>(null);
   const [error, setError] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{
+    context: "studioRenewal" | "studioCheckout" | "studioAttachment";
+    payload: unknown;
+  } | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -131,14 +205,17 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body?.error || "We couldn't confirm the Studio renewal change.");
+        throw { workspaceApiError: true, payload: body };
       }
       // The server's verified status is authoritative; never optimistically
       // flip the button or show a paid-through date from local state.
       setAccess(await loadAccess());
       setError(false);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "We couldn't confirm the Studio renewal change.");
+      setActionError({
+        context: "studioRenewal",
+        payload: getWorkspaceErrorPayload(err),
+      });
       try { setAccess(await loadAccess()); } catch { setError(true); }
     } finally {
       setBusy(false);
@@ -158,13 +235,19 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
         body: JSON.stringify(access.studioId ? { studioId: access.studioId } : {}),
       });
       const body = await response.json();
-      if (!response.ok || typeof body?.url !== "string" ||
+      if (!response.ok) {
+        throw { workspaceApiError: true, payload: body };
+      }
+      if (typeof body?.url !== "string" ||
           !body.url.startsWith("https://checkout.stripe.com/")) {
-        throw new Error(body?.error || "Studio checkout could not be verified. Do not pay again; contact support.");
+        throw new Error("Unverified checkout destination");
       }
       window.location.assign(body.url);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Unable to reconnect Studio.");
+      setActionError({
+        context: "studioCheckout",
+        payload: getWorkspaceErrorPayload(err),
+      });
       setBusy(false);
     }
   }
@@ -183,33 +266,50 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body?.error || "We couldn't change Studio access.");
+        throw { workspaceApiError: true, payload: body };
       }
       await loadAccess();
       // Navigation and workspace choosers may have cached availability. Reload
       // the current More page so every surface reads the new server status.
       window.location.reload();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "We couldn't change Studio access.");
+      setActionError({
+        context: "studioAttachment",
+        payload: getWorkspaceErrorPayload(err),
+      });
       try { setAccess(await loadAccess()); } catch { setError(true); }
       setBusy(false);
     }
   }
 
-  const copy = access ? statusCopy(access) : null;
+  const copy = access ? statusCopy(access, t, locale) : null;
   const billing = access?.billing;
   const canEnd = access?.canManageRenewal === true && access.state === "active" &&
     billing?.state === "active" && !!billing.paidThrough;
   const canKeep = access?.canManageRenewal === true && access.state === "active" &&
     billing?.state === "ending" && !!billing.paidThrough;
+  if (access?.showStudioManagement !== true) {
+    return null;
+  }
+
+  if (!error && !actionError && access?.state === "inactive" &&
+      !access.canManageRenewal && !access.canReconnect &&
+      !access.canStartStudioCheckout && !access.canDisconnectAddon &&
+      !access.canReconnectAddon) {
+    return null;
+  }
+
   return (
     <>
     <GlassCard className="border border-orange-400/30" data-testid="studio-access-card">
       <GlassCardContent className="space-y-2 p-5">
-        <div className="flex items-center gap-2">
-          <BriefcaseBusiness className="h-5 w-5 text-orange-400" aria-hidden="true" />
-          <h2 className="text-lg font-bold text-white">Studio Access</h2>
-        </div>
+        <details>
+          <summary data-walkthrough-target="more-studio-access" className="flex cursor-pointer items-center gap-2 font-semibold text-white">
+            <BriefcaseBusiness className="h-5 w-5 text-orange-400" aria-hidden="true" />
+            {t("studioAccess.title")}
+            <span aria-hidden="true" className="ml-auto text-orange-300">⌄</span>
+          </summary>
+          <div className="space-y-2 pt-4">
         <p className={`w-fit rounded-full px-3 py-1 text-sm font-semibold ${
           !error && access?.canReconnectAddon
             ? "bg-red-800 text-white"
@@ -217,103 +317,122 @@ export function StudioAccessCard({ userId }: { userId: string | undefined }) {
               ? "bg-green-800 text-white"
               : "text-orange-200"
         }`} role="status">
-          {error ? "Unable to check access" : copy?.label ?? "Checking access…"}
+          {error ? t("studioAccess.unavailable") : copy?.label ?? t("studioAccess.checkingAccess")}
         </p>
         <p className="text-sm text-white/70">
           {error
-            ? "We couldn't check Studio access right now. Please try again later."
-            : copy?.description ?? "Checking your professional access."}
+            ? t("studioAccess.unavailableDescription")
+            : copy?.description ?? t("studioAccess.checkingDescription")}
         </p>
         {canEnd && (
-          <Button type="button" variant="outline" disabled={busy}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-red-500 bg-red-700 px-5 font-semibold text-white hover:bg-red-800 active:bg-red-900 focus-visible:ring-red-400 sm:w-auto"
             onClick={() => setConfirmEnd(true)} data-testid="end-studio-access">
-            End Studio Access
+            {t("studioAccess.end")}
           </Button>
         )}
         {access?.canDisconnectAddon && (
           <Button type="button" disabled={busy}
             className="h-11 w-full border border-white/70 bg-black px-5 font-semibold text-white hover:bg-zinc-900 focus-visible:ring-white sm:w-auto"
             onClick={() => setConfirmDisconnect(true)} data-testid="disconnect-studio-addon">
-            Disconnect Studio
+            {t("studioAccess.disconnect")}
           </Button>
         )}
         {access?.canReconnectAddon && (
           <Button type="button" disabled={busy}
             className="h-11 w-full border border-white/70 bg-black px-5 font-semibold text-white hover:bg-zinc-900 focus-visible:ring-white sm:w-auto"
             onClick={() => void changeAddon("reconnect")} data-testid="reconnect-studio-addon">
-            {busy ? "Checking…" : "Reconnect Studio"}
+            {busy ? t("workspaceAccess.checking") : t("studioAccess.reconnect")}
           </Button>
         )}
         {canKeep && (
-          <Button type="button" variant="outline" disabled={busy}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-green-500 bg-green-700 px-5 font-semibold text-white hover:bg-green-800 active:bg-green-900 focus-visible:ring-green-400 sm:w-auto"
             onClick={() => void changeRenewal("keep")} data-testid="keep-studio">
-            {busy ? "Checking…" : "Keep Studio"}
+            {busy ? t("workspaceAccess.checking") : t("studioAccess.keep")}
           </Button>
         )}
         {access?.canReconnect && (
-          <Button type="button" variant="outline" disabled={busy}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-orange-500 bg-orange-600 px-5 font-semibold text-white hover:bg-orange-700 active:bg-orange-800 focus-visible:ring-orange-400 sm:w-auto"
             onClick={() => void openStudioCheckout()} data-testid="reconnect-studio">
-            {busy ? "Checking…" : "Reconnect Studio"}
+            {busy ? t("workspaceAccess.checking") : t("studioAccess.reconnect")}
           </Button>
         )}
         {access?.canStartStudioCheckout && !access.canReconnect && (
-          <Button type="button" variant="outline" disabled={busy}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-orange-500 bg-orange-600 px-5 font-semibold text-white hover:bg-orange-700 active:bg-orange-800 focus-visible:ring-orange-400 sm:w-auto"
             onClick={() => void openStudioCheckout()} data-testid="start-studio">
-            {busy ? "Checking…" : "Start Studio"}
+            {busy ? t("workspaceAccess.checking") : t("studioAccess.start")}
           </Button>
         )}
-        {actionError && <p role="alert" className="text-sm text-red-300">{actionError}</p>}
-        {access?.ownsOrganization && access.state !== "inactive" && (
-          <p className="text-xs text-white/60">You have organization responsibilities that require a separate review before leaving Studio.</p>
+        {actionError && (
+          <p role="alert" className="text-sm text-red-300">
+            {localizeBusinessApiError(actionError.payload, t, actionError.context)}
+          </p>
         )}
-        <p className="text-xs text-white/55">Your personal My Perfect Meals account is separate from Studio.</p>
+        {access?.ownsOrganization && access.state !== "inactive" && (
+          <p className="text-xs text-white/80">{t("studioAccess.organizationResponsibilities")}</p>
+        )}
+        <p className="text-xs text-white/80">{t("studioAccess.personalSeparate")}</p>
+          </div>
+        </details>
       </GlassCardContent>
     </GlassCard>
     <ConfirmationModal
       open={confirmDisconnect}
       onOpenChange={(open) => { if (!busy) setConfirmDisconnect(open); }}
-      title="Disconnect Studio?"
-      description="This turns off your existing Studio add-on. It does not delete your Studio or cancel a subscription."
+      title={t("studioAccess.disconnectTitle")}
+      description={t("studioAccess.disconnectDescription")}
       footer={
         <>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmDisconnect(false)}>
-            Keep Studio
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-green-500 bg-green-700 px-4 font-semibold text-white hover:bg-green-800 sm:w-auto"
+            onClick={() => setConfirmDisconnect(false)}>
+            {t("studioAccess.keep")}
           </Button>
           <Button type="button" disabled={busy} onClick={() => void changeAddon("disconnect")}
-            className="border border-white/70 bg-black font-semibold text-white hover:bg-zinc-900 focus-visible:ring-white"
+            className="h-11 w-full border border-red-500 bg-red-700 px-4 font-semibold text-white hover:bg-red-800 focus-visible:ring-red-400 sm:w-auto"
             data-testid="confirm-disconnect-studio">
-            {busy ? "Checking…" : "Disconnect Studio"}
+            {busy ? t("workspaceAccess.checking") : t("studioAccess.disconnect")}
           </Button>
         </>
       }
     >
       <p className="text-sm text-white/80">
-        Studio navigation will be unavailable until you reconnect. Your Personal account,
-        Organization, clients, and Studio history remain unchanged. Reconnect restores this same Studio.
+        {t("studioAccess.disconnectDetails")}
       </p>
     </ConfirmationModal>
     <ConfirmationModal
       open={confirmEnd}
       onOpenChange={(open) => { if (!busy) setConfirmEnd(open); }}
-      title="End Studio Access?"
-      description="This stops Studio renewal, not your personal My Perfect Meals account."
+      title={t("studioAccess.endTitle")}
+      description={t("studioAccess.endDescription")}
       footer={
         <>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => setConfirmEnd(false)}>
-            Keep Studio
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-green-500 bg-green-700 px-4 font-semibold text-white hover:bg-green-800 sm:w-auto"
+            onClick={() => setConfirmEnd(false)}>
+            {t("studioAccess.keep")}
           </Button>
-          <Button type="button" disabled={busy} onClick={() => void changeRenewal("end")}
+          <Button type="button" disabled={busy}
+            className="h-11 w-full border border-red-500 bg-red-700 px-4 font-semibold text-white hover:bg-red-800 focus-visible:ring-red-400 sm:w-auto"
+            onClick={() => void changeRenewal("end")}
             data-testid="confirm-end-studio">
-            {busy ? "Checking…" : "Confirm End Studio Access"}
+            {busy ? t("workspaceAccess.checking") : t("studioAccess.confirmEnd")}
           </Button>
         </>
       }
     >
       <ul className="list-disc space-y-2 pl-5 text-sm text-white/80">
-        <li>Studio renewal will stop at the end of your current paid period.</li>
-        <li>Studio remains available through {billing?.paidThrough ? formatPaidThrough(billing.paidThrough) : "the verified paid-through date"}.</li>
-        <li>Your personal My Perfect Meals account stays active.</li>
-        <li>Your Studio data and history are not deleted. You can choose Keep Studio before expiration.</li>
+        <li>{t("studioAccess.endRenewal")}</li>
+        <li>{t("studioAccess.endPaidThrough", {
+          date: billing?.paidThrough
+            ? formatPaidThrough(billing.paidThrough, locale, t)
+            : t("workspaceAccess.verifiedPaidThroughDate"),
+        })}</li>
+        <li>{t("studioAccess.endPersonal")}</li>
+        <li>{t("studioAccess.endHistory")}</li>
       </ul>
     </ConfirmationModal>
     </>

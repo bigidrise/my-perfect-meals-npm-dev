@@ -1,3 +1,4 @@
+import { providerLicenseSql } from "../providerLicense";
 import { db } from "../../db";
 import { users } from "../../../shared/schema";
 import { eq } from "drizzle-orm";
@@ -31,7 +32,7 @@ export async function setClinicalGLP1Authority(input: {
       `SELECT sm.id FROM studio_memberships sm JOIN studios st ON st.id=sm.studio_id
         WHERE sm.client_user_id=$1 AND sm.status='active' AND sm.is_archived=false
           AND st.owner_user_id=$2 AND st.type='clinic' AND st.status='active'
-          AND st.verification_status='verified' ORDER BY sm.id LIMIT 1`,
+          AND ${providerLicenseSql("st")} ORDER BY sm.id LIMIT 1`,
       [clientUserId, requesterId],
     );
     if (!memberships[0]) throw new Error("Verified current clinic relationship required.");

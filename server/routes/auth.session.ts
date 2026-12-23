@@ -1,9 +1,10 @@
 import { Router } from "express";
+import { isValidIanaTimezone } from "../services/nutritionDayService";
 import { registerSessionProbeRoutes } from "./authSessionProbe";
 import { db } from "../db";
 import { businessInvitations } from "../db/schema/business";
 import { trialAccessInvites, users } from "@shared/schema";
-import { isCanonicalPractitionerRole, isClinicalPractitionerRole } from "@shared/professionalRoles";
+import { isCanonicalPractitionerRole } from "@shared/professionalRoles";
 import { eq, sql, and, or, isNotNull, gt, isNull } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -104,6 +105,10 @@ function isAdminEmail(email: string): boolean {
 router.post("/api/auth/signup", async (req, res) => {
   try {
     const { password, procare } = req.body;
+    const requestedTimezone = req.body.timezone;
+    const timezone = isValidIanaTimezone(requestedTimezone)
+      ? requestedTimezone
+      : "UTC";
     const requestedLanguage = req.body.preferredLanguage;
     const preferredLanguage =
       requestedLanguage === "en" ||
@@ -200,10 +205,11 @@ router.post("/api/auth/signup", async (req, res) => {
     const businessPilotAuthorization = await findOpenBusinessPilotAuthorizationByEmail(email);
 
     // Tester accounts get immediate full access via planLookupKey. Normal
-    // consumers get a 7-day signup trial unless their email has a pending
-    // pre-registration access record. Pilot/Client records grant 30 days by
-    // default, but their clock still starts only here at account activation.
-    // ProCare accounts get their plan directly and do not receive a trial.
+    // consumers receive Free membership by default (no automatic 7-day trial).
+    // Temporary trials are granted only when the email has an explicit pending
+    // pre-registration access record (Pilot/Client: 30 days by default, clock
+    // starts here at account activation). ProCare accounts get their plan
+    // directly and do not receive a trial.
     const isNormalConsumer = !isTester
       && !professionalSetupRequested
       && !isValidPilotSignup
@@ -253,15 +259,8 @@ router.post("/api/auth/signup", async (req, res) => {
       if (!validCategories.includes(procare.professionalCategory)) {
         return res.status(400).json({ error: "Invalid professional category" });
       }
-      // Licensed roles (physician / dietitian / NP-PA) must supply license number + state
-      if (isClinicalPractitionerRole(procare.professionalRole) && procare.professionalCategory === "certified") {
-        if (!procare.credentialNumber?.trim()) {
-          return res.status(400).json({ error: "License number is required for licensed professionals" });
-        }
-        if (!procare.credentialBody?.trim()) {
-          return res.status(400).json({ error: "License state is required for licensed professionals" });
-        }
-      }
+      // License details are optional here; the role is established later, and
+      // only for a clinician who has supplied them.
       // Do not activate ProCare here. This unauthenticated endpoint cannot
       // create legal acceptance records on the user's behalf. The authenticated
       // professional identity and verified billing paths retain their authority.
@@ -271,7 +270,14 @@ router.post("/api/auth/signup", async (req, res) => {
     // record was claimed by another request, the user insert rolls back rather
     // than issuing an untracked 30-day entitlement.
     const newUser = await createWithUniqueSignupUsername(userValues.username, username => db.transaction(async (tx) => {
-      const [createdUser] = await tx.insert(users).values({ ...userValues, username, measurementSystem: "auto", preferredLanguage }).returning();
+      const [createdUser] = await tx.insert(users).values({
+        ...userValues,
+        username,
+        measurementSystem: "auto",
+        preferredLanguage,
+        timezone,
+        timezoneUpdatedAt: isValidIanaTimezone(requestedTimezone) ? new Date() : null,
+      }).returning();
       if (clinicPilotToken) {
         await enrollClinicPatientInTransaction(tx, clinicPilotToken, createdUser.id);
       }
@@ -360,6 +366,8 @@ router.post("/api/auth/signup", async (req, res) => {
       email: newUser.email,
       username: newUser.username,
       preferredLanguage: newUser.preferredLanguage ?? "auto",
+      timezone: newUser.timezone ?? null,
+      timezoneUpdatedAt: newUser.timezoneUpdatedAt?.toISOString() ?? null,
       authToken: issuedCredential?.authToken ?? null,
       mfaEnrollmentRequired: privilegedSignup,
       isProCare: newUser.isProCare || !!inviteResult.membership,

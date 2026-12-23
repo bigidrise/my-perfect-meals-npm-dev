@@ -5,6 +5,18 @@ description: Policy for the release-check type-validation layers — safety slic
 
 ## Rule
 
+### Avoid externally timing out the root baseline check
+
+Run the root baseline checker with enough time to finish, preferably as a
+background command if its duration is uncertain. An external hard timeout can
+interrupt its cleanup of the temporary generated build-version module and lock.
+
+**Why:** A bounded foreground run was terminated before its cleanup completed.
+
+**How to apply:** Report interrupted checks as unverified, confirm no compiler
+process remains, and clear only the stale temporary lock after confirming its
+owner exited. Do not guess or overwrite pre-existing generated-module contents.
+
 ### Founder release-preparation freeze
 
 The current approved candidate is frozen for controlled release preparation, not immediate publication. No new features or unrelated fixes; the chamomile/ham title issue stays outside this release. Additional macro-display work requires an actual defect demonstrated by final testing.
@@ -134,6 +146,14 @@ a diagnostic from raw compiler output to manufacture that agreement.
 ## Locked-day target snapshot rule
 
 `onSaveDay` in builder pages must snapshot the same prescription-derived targets the RemainingMacrosFooter displays — **not** `getMacroTargets()` (localStorage cache). localStorage can be absent or stale. Use `prescription?.caloriesTarget` etc. directly, and guard with `if (!prescription || nutritionStateLoading) return` before the lockDay call.
+
+## Do not interrupt the release type gate
+
+Run the release type gate after the coherent source batch and let it finish rather than stopping it to restart during edits.
+
+**Why:** Interrupting a background run can bypass its cleanup, leaving an exclusive temporary lock and temporary generated-build metadata behind even when no compiler remains.
+
+**How to apply:** Wait for the existing run. If an interrupted run left a stale lock, first verify that neither the gate nor its compiler is alive; never disable the gate or remove a live run's lock.
 
 ## Published frontend evidence
 

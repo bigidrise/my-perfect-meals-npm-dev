@@ -199,6 +199,20 @@ export function detectDishType(name: string): DishType {
     };
   }
 
+  // Sushi rolls / nigiri / sashimi — resolve before bread "roll" terminal/fallback rules.
+  if (
+    /\b(?:sushi|maki|uramaki|temaki|nigiri|sashimi)\b/.test(lower) ||
+    /\b(?:dragon|california|rainbow|philadelphia|spicy\s+tuna|spicy\s+salmon|salmon|tuna|avocado|cucumber|shrimp\s+tempura|eel|unagi|crunch|volcano|veggie|vegetable|spider|alaska|boston|dynamite)\s+rolls?\b/.test(lower) ||
+    /\brolls?\b.*\b(?:sushi|nori|maki|wasabi|sashimi)\b/.test(lower)
+  ) {
+    return {
+      type: "sushi",
+      presentation: "sliced sushi roll pieces neatly arranged on a slate or ceramic sushi plate",
+      textureDescription: "bite-sized cylindrical sushi pieces wrapped in dark nori seaweed with clean cross-section fillings visible",
+      structuralIdentity: "sliced cylindrical sushi roll pieces (or nigiri/sashimi) neatly arranged in a row on a rectangular sushi plate — NOT a baked bread roll, NOT a loaf, NOT a bowl, NOT a salad.",
+    };
+  }
+
   // ── TERMINAL-WORD PRIORITY (right-to-left) ──────────────────────────────────
   // The last word(s) of a dish name define its type. Run this FIRST.
   const words = lower.trim().split(/\s+/).filter(Boolean);

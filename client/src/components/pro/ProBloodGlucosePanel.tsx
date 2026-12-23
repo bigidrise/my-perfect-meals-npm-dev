@@ -1,3 +1,4 @@
+import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -92,6 +93,7 @@ function ChartTooltip({ active, payload }: any) {
 export default function ProBloodGlucosePanel({
   clientId,
 }: ProBloodGlucosePanelProps) {
+  const isolatedRead = useIsolatedClientReader();
   const [period, setPeriod] = useState<ProfessionalGlucosePeriod>(14);
   const [data, setData] =
     useState<ProfessionalGlucoseHistoryResponse | null>(null);
@@ -103,16 +105,15 @@ export default function ProBloodGlucosePanel({
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    fetch(
-      apiUrl(
-        `/api/pro/clients/${encodeURIComponent(clientId)}/glucose-history?period=${period}`,
-      ),
-      {
-        headers: { ...getAuthHeaders() },
-        credentials: "include",
-        signal: controller.signal,
-      },
-    )
+    const path = `/api/pro/clients/${encodeURIComponent(clientId)}/glucose-history?period=${period}`;
+    const request: Promise<{ ok: boolean; json(): Promise<any> }> = isolatedRead
+      ? Promise.resolve({ ok: true, json: () => isolatedRead(path) })
+      : fetch(apiUrl(path), {
+          headers: { ...getAuthHeaders() },
+          credentials: "include",
+          signal: controller.signal,
+        });
+    request
       .then(async (response) => {
         if (!response.ok) {
           const body = await response.json().catch(() => null);
@@ -133,7 +134,7 @@ export default function ProBloodGlucosePanel({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [clientId, period]);
+  }, [clientId, period, isolatedRead]);
 
   const chartGroups = useMemo(() => {
     if (!data) return [];

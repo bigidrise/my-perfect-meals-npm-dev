@@ -9,7 +9,7 @@ import { getProviderStudioReadiness } from "../services/procareStudioReadiness";
 import { randomBytes, randomUUID } from "crypto";
 import Stripe from "../services/isolatedStripeClient";
 import { db } from "../db";
-import { eq, and, ne, sql, isNull, gt, or, inArray } from "drizzle-orm";
+import { eq, and, ne, sql, isNull, isNotNull, gt, or, inArray } from "drizzle-orm";
 import {
   businessAccessGrants,
   businesses,
@@ -21,6 +21,10 @@ import { requireAuth } from "../middleware/requireAuth";
 import { requireProAccess } from "../middleware/requireProAccess";
 import { requireProOrOrgAdmin } from "../middleware/requireProOrOrgAdmin";
 import { requireAdmin } from "../middleware/requireAdmin";
+import {
+  applyNonStackingTrialWindow,
+  hasExistingPaidPersonalPlan,
+} from "../services/complimentaryAccessPolicy";
 import { sendBusinessInviteEmail } from "../services/emailService";
 import {
   normalizeEmailIdentity,
@@ -913,10 +917,12 @@ type Capability = "admin_or_owner" | "owner_only";
 async function resolveSelectedBusiness(req: any): Promise<{
   business: typeof businesses.$inferSelect;
   organizationId: string;
+  organizationName: string;
   locationId: string;
   locationName: string;
   organizationRole: string;
   locationRole: string;
+  workspaceOptions?: Awaited<ReturnType<typeof resolveActiveWorkspace>>["availableWorkspaces"];
 }> {
   const userId = req.authUser?.id as string;
   const sessionSelection =
@@ -927,11 +933,30 @@ async function resolveSelectedBusiness(req: any): Promise<{
           locationId: req.session.activeLocationId,
         }
       : null;
-  const context = await resolveActiveWorkspace(userId, sessionSelection);
-  const matches = await db
-    .select()
-    .from(businesses)
-    .where(eq(businesses.organizationId, context.organizationId));
+  let context: Awaited<ReturnType<typeof resolveActiveWorkspace>>;
+  let matches: Array<typeof businesses.$inferSelect>;
+  if (sessionSelection) {
+    const [resolvedContext, prefetchedMatches] = await Promise.all([
+      resolveActiveWorkspace(userId, sessionSelection),
+      db
+        .select()
+        .from(businesses)
+        .where(eq(businesses.organizationId, sessionSelection.organizationId)),
+    ]);
+    context = resolvedContext;
+    matches = context.organizationId === sessionSelection.organizationId
+      ? prefetchedMatches
+      : await db
+          .select()
+          .from(businesses)
+          .where(eq(businesses.organizationId, context.organizationId));
+  } else {
+    context = await resolveActiveWorkspace(userId, sessionSelection);
+    matches = await db
+      .select()
+      .from(businesses)
+      .where(eq(businesses.organizationId, context.organizationId));
+  }
   if (matches.length !== 1) {
     throw new WorkspaceContextError(
       "The selected Organization does not have one canonical Business account.",
@@ -942,10 +967,12 @@ async function resolveSelectedBusiness(req: any): Promise<{
   return {
     business: matches[0],
     organizationId: context.organizationId,
+    organizationName: context.organizationName,
     locationId: context.locationId,
     locationName: context.locationName,
     organizationRole: context.organizationRole,
     locationRole: context.locationRole,
+    workspaceOptions: context.availableWorkspaces,
   };
 }
 
@@ -1005,34 +1032,132 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
     if (!resolved) {
       return res.status(404).json({ error: "No business account found." });
     }
-    const { business, callerRole, organizationId, locationId, locationName } = resolved;
+    const {
+      business,
+      callerRole,
+      organizationId,
+      organizationName,
+      locationId,
+      locationName,
+      workspaceOptions,
+    } = resolved;
+    if (req.session) {
+      req.session.activeOrganizationId = organizationId;
+      req.session.activeLocationId = locationId;
+    }
 
-    // Fetch the owner's acquisition source
-    const [ownerRow] = await db
-      .select({ signupSource: users.signupSource })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
-    const signupSource = ownerRow?.signupSource ?? null;
+    const now = new Date();
+    const { organizations } = await import("../db/schema/organizations");
 
-    const rawMembers = await db
-      .select({
-        id: locationMemberships.id,
-        userId: locationMemberships.userId,
-        role: locationMemberships.role,
-        status: locationMemberships.status,
-        joinedAt: locationMemberships.createdAt,
-        name: users.username,
-        email: users.email,
-        planLookupKey: users.planLookupKey,
-      })
-      .from(locationMemberships)
-      .leftJoin(users, eq(users.id, locationMemberships.userId))
-      .where(and(
-        eq(locationMemberships.locationId, locationId),
-        eq(locationMemberships.status, "active"),
-      ))
-      .orderBy(sql`lower(coalesce(${users.username}, ${users.email}))`);
+    const [
+      ownerRows,
+      rawMembers,
+      pendingInvitations,
+      clientInvitations,
+      clients,
+      selectedOrganizations,
+      pilots,
+    ] = await Promise.all([
+      db
+        .select({ signupSource: users.signupSource })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1),
+      db
+        .select({
+          id: locationMemberships.id,
+          userId: locationMemberships.userId,
+          role: locationMemberships.role,
+          status: locationMemberships.status,
+          joinedAt: locationMemberships.createdAt,
+          name: users.username,
+          email: users.email,
+          planLookupKey: users.planLookupKey,
+        })
+        .from(locationMemberships)
+        .leftJoin(users, eq(users.id, locationMemberships.userId))
+        .where(and(
+          eq(locationMemberships.locationId, locationId),
+          eq(locationMemberships.status, "active"),
+        ))
+        .orderBy(sql`lower(coalesce(${users.username}, ${users.email}))`),
+      db
+        .select()
+        .from(businessInvitations)
+        .where(
+          and(
+            eq(businessInvitations.businessId, business.id),
+            eq(businessInvitations.locationId, locationId),
+            or(
+              eq(businessInvitations.status, "pending"),
+              eq(businessInvitations.status, "delivery_failed"),
+            ),
+            gt(businessInvitations.expiresAt, now),
+            eq(businessInvitations.invitationType, "team_member"),
+          ),
+        ),
+      db
+        .select({
+          id: businessInvitations.id,
+          email: businessInvitations.email,
+          token: businessInvitations.token,
+          programName: businessInvitations.programName,
+          trialDays: businessInvitations.trialDays,
+          status: businessInvitations.status,
+          createdAt: businessInvitations.createdAt,
+          expiresAt: businessInvitations.expiresAt,
+          acceptedAt: businessInvitations.acceptedAt,
+          inviterName: users.username,
+        })
+        .from(businessInvitations)
+        .leftJoin(users, eq(users.id, businessInvitations.invitedByUserId))
+        .where(
+          and(
+            eq(businessInvitations.businessId, business.id),
+            eq(businessInvitations.locationId, locationId),
+            eq(businessInvitations.invitationType, "client"),
+          ),
+        )
+        .orderBy(sql`${businessInvitations.createdAt} DESC`)
+        .limit(200),
+      db
+        .select({
+          id: users.id,
+          name: users.username,
+          email: users.email,
+          status: businessInvitations.status,
+          joinedAt: businessInvitations.acceptedAt,
+        })
+        .from(businessInvitations)
+        .innerJoin(users, eq(users.id, businessInvitations.acceptedByUserId))
+        .where(and(
+          eq(businessInvitations.businessId, business.id),
+          eq(businessInvitations.locationId, locationId),
+          eq(businessInvitations.invitationType, "client"),
+          eq(businessInvitations.status, "accepted"),
+        ))
+        .orderBy(sql`lower(coalesce(${users.username}, ${users.email}))`),
+      db
+        .select({ featureFlags: organizations.featureFlags })
+        .from(organizations)
+        .where(eq(organizations.id, organizationId))
+        .limit(1),
+      db
+        .select({
+          id: organizationalPilots.id,
+          status: organizationalPilots.status,
+          professionalCapacity: organizationalPilots.professionalCapacity,
+          clientCapacity: organizationalPilots.clientCapacity,
+          durationDays: organizationalPilots.durationDays,
+        })
+        .from(organizationalPilots)
+        .where(eq(organizationalPilots.businessId, business.id))
+        .limit(1),
+    ]);
+
+    const signupSource = ownerRows[0]?.signupSource ?? null;
+    const selectedOrganization = selectedOrganizations[0];
+    const pilot = pilots[0];
 
     // planLost: true when the member has no paid plan (null planLookupKey) and is not the owner
     // (the owner's subscription is irrelevant — their seat is reserved for business management)
@@ -1040,24 +1165,6 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
       ...m,
       planLost: m.role !== "owner" && planLookupKey === null,
     }));
-
-    const now = new Date();
-    // Only team_member pending invitations count against seat reservations
-    const pendingInvitations = await db
-      .select()
-      .from(businessInvitations)
-      .where(
-        and(
-          eq(businessInvitations.businessId, business.id),
-          eq(businessInvitations.locationId, locationId),
-          or(
-            eq(businessInvitations.status, "pending"),
-            eq(businessInvitations.status, "delivery_failed"),
-          ),
-          gt(businessInvitations.expiresAt, now),
-          eq(businessInvitations.invitationType, "team_member"),
-        ),
-      );
 
     // Auto-heal: if a pending invite's email already belongs to an active member
     // (happens when the accept transaction partially failed), mark it accepted now.
@@ -1067,78 +1174,19 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
       .map((inv) => inv.id);
 
     if (stuckInviteIds.length > 0) {
-      for (const id of stuckInviteIds) {
-        await db
-          .update(businessInvitations)
-          .set({ status: "accepted", acceptedAt: new Date() })
-          .where(eq(businessInvitations.id, id));
-      }
+      await Promise.all(
+        stuckInviteIds.map((id) =>
+          db
+            .update(businessInvitations)
+            .set({ status: "accepted", acceptedAt: new Date() })
+            .where(eq(businessInvitations.id, id)),
+        ),
+      );
     }
 
     const invitations = pendingInvitations.filter((inv) => !stuckInviteIds.includes(inv.id));
-
-    // Client invitations — all statuses, newest first, for the dashboard section
-    const clientInvitations = await db
-      .select({
-        id: businessInvitations.id,
-        email: businessInvitations.email,
-        token: businessInvitations.token,
-        programName: businessInvitations.programName,
-        trialDays: businessInvitations.trialDays,
-        status: businessInvitations.status,
-        createdAt: businessInvitations.createdAt,
-        expiresAt: businessInvitations.expiresAt,
-        acceptedAt: businessInvitations.acceptedAt,
-        inviterName: users.username,
-      })
-      .from(businessInvitations)
-      .leftJoin(users, eq(users.id, businessInvitations.invitedByUserId))
-      .where(
-        and(
-          eq(businessInvitations.businessId, business.id),
-          eq(businessInvitations.locationId, locationId),
-          eq(businessInvitations.invitationType, "client"),
-        ),
-      )
-      .orderBy(sql`${businessInvitations.createdAt} DESC`)
-      .limit(200);
-
-    const clients = await db
-      .select({
-        id: users.id,
-        name: users.username,
-        email: users.email,
-        status: businessInvitations.status,
-        joinedAt: businessInvitations.acceptedAt,
-      })
-      .from(businessInvitations)
-      .innerJoin(users, eq(users.id, businessInvitations.acceptedByUserId))
-      .where(and(
-        eq(businessInvitations.businessId, business.id),
-        eq(businessInvitations.locationId, locationId),
-        eq(businessInvitations.invitationType, "client"),
-        eq(businessInvitations.status, "accepted"),
-      ))
-      .orderBy(sql`lower(coalesce(${users.username}, ${users.email}))`);
-
-    const { organizations } = await import("../db/schema/organizations");
-    const [selectedOrganization] = await db
-      .select({ featureFlags: organizations.featureFlags })
-      .from(organizations)
-      .where(eq(organizations.id, organizationId))
-      .limit(1);
-
     const usedSeats = members.length;
     const planLostCount = members.filter((m) => m.planLost).length;
-    const [pilot] = await db.select({
-      id: organizationalPilots.id,
-      status: organizationalPilots.status,
-      professionalCapacity: organizationalPilots.professionalCapacity,
-      clientCapacity: organizationalPilots.clientCapacity,
-      durationDays: organizationalPilots.durationDays,
-    }).from(organizationalPilots)
-      .where(eq(organizationalPilots.businessId, business.id))
-      .limit(1);
 
     return res.json({
       business,
@@ -1148,7 +1196,8 @@ router.get("/mine", requireAuth, requireProOrOrgAdmin, async (req, res) => {
         startedAt: business.commercialAccessStartedAt,
         endsAt: business.commercialAccessEndsAt,
       },
-      workspace: { organizationId, locationId, locationName },
+      workspace: { organizationId, organizationName, locationId, locationName },
+      ...(Array.isArray(workspaceOptions) ? { workspaceOptions } : {}),
       pilot: pilot ? {
         ...pilot,
         pilotStartAt: business.commercialAccessStartedAt,
@@ -2162,20 +2211,22 @@ async function acceptBusinessInvitation(req: any, res: any) {
             // access is granted exactly once, in the same transaction that
             // activates the canonical ProCare relationship and consumes the invite.
             const [acceptingUser] = await tx
-              .select({ planLookupKey: users.planLookupKey })
+              .select({
+                planLookupKey: users.planLookupKey,
+                personalPlanLookupKey: users.personalPlanLookupKey,
+              })
               .from(users)
               .where(eq(users.id, userId))
               .limit(1);
-            const hasActivePaidPlan =
-              acceptingUser?.planLookupKey != null && acceptingUser.planLookupKey !== "";
+            const hasActivePaidPlan = hasExistingPaidPersonalPlan(acceptingUser ?? {});
 
             if (!hasActivePaidPlan) {
-              await tx.execute(
-                sql`UPDATE users
-                    SET trial_ends_at = GREATEST(COALESCE(trial_ends_at, '1970-01-01'::timestamptz), NOW() + (${trialDays}::text || ' days')::interval),
-                        trial_reminders_sent = CASE WHEN ${trialDays} > 7 THEN '{}'::text[] ELSE trial_reminders_sent END
-                    WHERE id = ${userId}`,
-              );
+              await applyNonStackingTrialWindow(tx, {
+                userId,
+                durationDays: trialDays,
+                source: "business_client_invite",
+                resetRemindersIfGt7Days: true,
+              });
             }
           },
           {
@@ -2184,9 +2235,14 @@ async function acceptBusinessInvitation(req: any, res: any) {
             sourceBusinessId: invite.sourceBusinessId ?? business.id,
             partnerRecordId: invite.partnerRecordId ?? null,
           },
+          // An invite older than a disconnection can never reconnect it.
+          invite.createdAt ?? null,
         );
       } catch (error) {
         if (error instanceof ActivationError) {
+          if (error.code === "FRESH_INVITATION_REQUIRED") {
+            return res.status(409).json({ error: error.message, code: error.code, messageEs: error.messageEs });
+          }
           const isRelationshipConflict =
             error.code === "CLIENT_ALREADY_HAS_ACTIVE_PROFESSIONAL"
             || error.code === "ATTRIBUTION_CONFLICT";
@@ -2427,17 +2483,14 @@ async function acceptBusinessInvitation(req: any, res: any) {
               ne(businessInvitations.id, lockedInvite.id),
             ))
             .limit(1);
-          const hasPaidEntitlement = Boolean(
-            lockedUser?.personalPlanLookupKey || lockedUser?.planLookupKey,
-          );
+          const hasPaidEntitlement = hasExistingPaidPersonalPlan(lockedUser ?? {});
           if (!hasPaidEntitlement && !priorGrant) {
-            await tx.execute(sql`UPDATE users
-              SET trial_ends_at = GREATEST(
-                COALESCE(trial_ends_at, '1970-01-01'::timestamptz),
-                NOW() + interval '30 days'
-              ),
-              trial_reminders_sent = '{}'::text[]
-              WHERE id = ${userId}`);
+            await applyNonStackingTrialWindow(tx, {
+              userId,
+              durationDays: 30,
+              source: "business_staff_invite",
+              resetRemindersIfGt7Days: true,
+            });
           }
         } else {
           // Legacy paid-business behavior: retain the personal snapshot used
@@ -2652,6 +2705,20 @@ router.get("/check-status", requireAuth, async (req, res) => {
       return res.json({ exists: true, status: business.status, name: business.name, callerRole: "owner" });
     }
 
+    const [previousOwnedOrganization] = await db
+      .select({ id: businesses.id })
+      .from(businesses)
+      .where(and(
+        eq(businesses.ownerUserId, userId),
+        or(
+          ne(businesses.status, "pending_billing"),
+          isNotNull(businesses.commercialAccessMode),
+          isNotNull(businesses.stripeSubscriptionId),
+          isNotNull(businesses.ownerWorkspaceDisconnectedAt),
+        ),
+      ))
+      .limit(1);
+
     // Check active admin membership so org admins are routed to the dashboard on login
     const [adminMembership] = await db
       .select({ businessId: businessMembers.businessId })
@@ -2672,11 +2739,15 @@ router.get("/check-status", requireAuth, async (req, res) => {
         .where(eq(businesses.id, adminMembership.businessId))
         .limit(1);
       if (adminBiz) {
-        return res.json({ exists: true, status: adminBiz.status, name: adminBiz.name, callerRole: "admin" });
+        return res.json({ exists: true, status: adminBiz.status, name: adminBiz.name, callerRole: "admin",
+          ...(previousOwnedOrganization ? { hasPreviousOrganization: true } : {}),
+        });
       }
     }
 
-    return res.json({ exists: false, status: null, name: null });
+    return res.json({ exists: false, status: null, name: null,
+      ...(previousOwnedOrganization ? { hasPreviousOrganization: true } : {}),
+    });
   } catch (err) {
     console.error("[business/check-status] error:", err);
     return res.status(500).json({ error: "Server error." });

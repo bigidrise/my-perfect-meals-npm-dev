@@ -26,15 +26,15 @@ export const completeProfessionalDraft = professionalDraftFields.extend({
     if (value.professionalCategory !== "certified") {
       context.addIssue({ code: z.ZodIssueCode.custom, path: ["professionalCategory"], message: "Licensed-role requests require the certified/licensed information category." });
     }
-    for (const key of ["credentialNumber", "credentialBody"] as const) {
-      if (!value[key]?.trim()) context.addIssue({
-        code: z.ZodIssueCode.custom, path: [key], message: "License number and issuing state/body are required to submit this request. They are not verified by submission.",
-      });
-    }
+
   }
 });
 
 export type ProfessionalDraftFields = z.infer<typeof professionalDraftFields>;
+
+export function isMissingLicense(role: unknown, credentialNumber: string | null | undefined): boolean {
+  return isClinicalPractitionerRole(role) && !credentialNumber?.trim();
+}
 export interface ProfessionalIdentityRequest extends Required<ProfessionalDraftFields> {
   id: string;
   ownerUserId: string;

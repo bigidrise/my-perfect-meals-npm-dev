@@ -186,11 +186,11 @@ export default function MacroConsistencyTimeline({ macroRows }: Props) {
     >
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div>
-          <CardTitle className="text-white text-xl flex items-center gap-2">
+          <CardTitle data-walkthrough-target="biometrics-consistency" className="text-white text-xl flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-orange-400" />
             {t("Macro Consistency")}
           </CardTitle>
-          <p className="text-xs text-white/40 mt-0.5">
+          <p className="text-sm text-white mt-0.5">
             {t(anyCarbSplit
               ? "Protein · Starchy · Fibrous · Fat"
               : "Protein · Carbs · Fat · Log meals to see trends")}
@@ -201,8 +201,8 @@ export default function MacroConsistencyTimeline({ macroRows }: Props) {
             <button
               key={key}
               onClick={() => setView(key)}
-              className={`px-2 py-1 rounded text-xs font-medium transition ${
-                view === key ? "bg-white/20 text-white" : "text-white/60"
+              className={`px-2.5 py-1 rounded text-sm font-medium transition ${
+                view === key ? "bg-white/25 text-white" : "text-white"
               }`}
             >
               {t(label)}
@@ -239,17 +239,17 @@ export default function MacroConsistencyTimeline({ macroRows }: Props) {
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 11, fill: "#fff" }}
+                    tick={{ fontSize: 13, fill: "#ffffff" }}
                     interval={tickInterval}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fill: "#888" }}
+                    tick={{ fontSize: 13, fill: "#ffffff" }}
                     axisLine={false}
                     tickLine={false}
                     unit="g"
-                    width={34}
+                    width={42}
                   />
                   <Tooltip
                     content={<CustomTooltip />}

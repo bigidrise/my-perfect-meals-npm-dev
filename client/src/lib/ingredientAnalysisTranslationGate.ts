@@ -1,2 +1,2 @@
-/** Founder approval is limited to the Development preview. */
-export const ingredientAnalysisTranslationEnabled = import.meta.env.DEV;
+/** Approved ingredient analysis localization is available in all runtimes. */
+export const ingredientAnalysisTranslationEnabled = true;

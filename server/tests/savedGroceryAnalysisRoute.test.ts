@@ -47,7 +47,7 @@ test("route scopes by authenticated owner and saved ID, ignoring client-supplied
   const response = await request(app("owner-a")).post("/api/saved-groceries/saved-id/analyze")
     .send({ ...body(), userId: "owner-b", productName: "Other product", analysis: { alignmentGrade: "A" } });
   expect(response.status).toBe(200);
-  expect(analyzeProductByName).toHaveBeenCalledWith("RXBAR Protein Bar", "owner-a");
+  expect(analyzeProductByName).toHaveBeenCalledWith("RXBAR Protein Bar", "owner-a", { productScan: true });
   expect(response.body.item.id).toBe("saved-id");
   expect(response.body.item.productMeta.analysisSnapshot.alignmentGrade).toBe("B");
   expect(response.body.item.evidenceRevision).toBe(savedEvidenceRevision(row));

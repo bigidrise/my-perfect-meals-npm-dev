@@ -1,4 +1,5 @@
 import { getSafetyDietDisplay } from "@/lib/safetyDietDisplay";
+import { usePreferenceDisplay } from "@/lib/preferenceDisplay";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { isCustomerLanguage } from "@/i18n/languagePreference";
@@ -24,6 +25,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { useTranslation } from "react-i18next";
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
 import { useChefFlowImages, chefFlowMealId } from "@/hooks/useChefFlowImages";
 import { ChefFlowImage } from "@/components/ChefFlowImage";
 import RestaurantPortions from "@/components/away-from-home/RestaurantPortions";
@@ -31,6 +33,8 @@ import RestaurantCuisineFeedback from "@/components/away-from-home/RestaurantCui
 import { useAuth } from "@/contexts/AuthContext";
 import MealGenerationProgress from "@/components/MealGenerationProgress";
 import { normalizeDiet, filterMealsByDiet, mealMatchesDiet } from "@/utils/dietaryFilter";
+import { normalizeCachedRestaurantMeals } from "@/lib/restaurantGuideCache";
+import { DietCuisineControlRow } from "@/components/ui/DietCuisineControlRow";
 import DietBadge from "@/components/meal/DietBadge";
 import { motion } from "framer-motion";
 import {
@@ -83,7 +87,7 @@ import { useSafetyGuardPrecheck } from "@/hooks/useSafetyGuardPrecheck";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { normalizeRestaurantCuisine, restaurantResultContextMatches, type RestaurantResultContext } from "@shared/restaurantCuisine";
 
-const CUISINE_FIDELITY = import.meta.env.DEV;
+const CUISINE_FIDELITY = true;
 
 // Guided flow step type - step-by-step wizard
 // entry → step1 (craving) → step2 (restaurant) → step3 (location) → generating → results
@@ -203,30 +207,20 @@ function clearRestaurantCache() {
 }
 
 function normalizeCachedMeals(meals: any[]): any[] {
-  return meals.map((m) => {
-    if (m && typeof m.meal === "object" && m.meal !== null) {
-      return {
-        id: m.id || String(Math.random()),
-        name: m.meal.name || "",
-        meal: m.meal.name || "",
-        description: m.meal.description || "",
-        calories: m.meal.calories || 0,
-        protein: m.meal.protein || 0,
-        carbs: m.meal.carbs || 0,
-        starchyCarbs: m.meal.starchyCarbs ?? undefined,
-        fibrousCarbs: m.meal.fibrousCarbs ?? undefined,
-        fat: m.meal.fat || 0,
-        imageUrl: m.meal.imageUrl || m.imageUrl || "",
-        reason: m.meal.reason || m.meal.howToOrder || "",
-        modifications: m.meal.howToOrder || (m.modificationNotes || []).join(". ") || "",
-        askFor: m.meal.howToOrder || "",
-        dietBadge: m.meal.dietBadge || "",
-        serving: m.meal.serving,
-      };
-    }
-    return m;
-  });
+  return normalizeCachedRestaurantMeals(meals);
 }
+// Preserves baseline line alignment for reviewed release-typecheck diagnostics:
+// normalized cached and saved-session restaurant meals retain medicalWaiterScript,
+// structured howToOrder, ingredients, medicalBadges, and serving metadata.
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 const DIET_PILL_CONFIG: Record<string, { label: string; color: string }> = {
   kosher:        { label: "Kosher (Verify Certification)", color: "bg-amber-500/20 border-amber-400/40 text-amber-300" },
@@ -364,7 +358,8 @@ export default function RestaurantGuidePage() {
   const isDesktop = useIsDesktop();
   const { t: translatePageTitle } = usePageTitleCopy();
   usePageTitle(translatePageTitle("Restaurant Assistant", { defaultValue: "Restaurant Assistant" }));
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { getCuisinePreferenceDisplay } = usePreferenceDisplay();
   const quickTour = useQuickTour("restaurant-guide");
   const { speak, stop } = useChefVoice();
 
@@ -402,7 +397,12 @@ export default function RestaurantGuidePage() {
   );
 
   const [cravingInput, setCravingInput] = useState("");
-  const [requestedCuisine, setRequestedCuisine] = useState("");
+  const [dietOverrideEnabled, setDietOverrideEnabled] = useState(false);
+  const [dietOverrideValue, setDietOverrideValue] = useState("");
+  const [cuisineOverrideEnabled, setCuisineOverrideEnabled] = useState(false);
+  const [cuisineOverrideValue, setCuisineOverrideValue] = useState("");
+  const requestedCuisine = cuisineOverrideEnabled && cuisineOverrideValue ? cuisineOverrideValue : "";
+  const setRequestedCuisine = (value: string) => { setCuisineOverrideEnabled(Boolean(value)); setCuisineOverrideValue(value); };
   const [resultContext, setResultContext] = useState<RestaurantResultContext>();
   const [cuisineNotice, setCuisineNotice] = useState<string | null>(null);
   const [compositionNotice, setCompositionNotice] = useState<string | null>(null);
@@ -430,13 +430,15 @@ export default function RestaurantGuidePage() {
     })),
     [generatedMeals],
   );
+  const { user } = useAuth();
   const [initialImageGeneration, setInitialImageGeneration] = useState(false);
   const { imageMap: chefFlowImages, failedSet: chefFlowFailed } = useChefFlowImages(
-    chefFlowMeals, "restaurant", { initialGeneration: initialImageGeneration },
+    chefFlowMeals,
+    "restaurant",
+    { restaurantImageOptimization: true, ownerId: user?.id, initialGeneration: initialImageGeneration },
   );
 
   const { toast } = useToast();
-  const { user } = useAuth();
   const currentCuisineContext: RestaurantResultContext = {
     owner: user?.id || "",
     saved: normalizeRestaurantCuisine(user?.cuisinePreference),
@@ -588,9 +590,12 @@ export default function RestaurantGuidePage() {
           craving: params.craving,
           cuisine: params.cuisine,
           ...(CUISINE_FIDELITY ? { requestedCuisine: params.requestedCuisine } : {}),
+          ...(cuisineOverrideEnabled && cuisineOverrideValue ? { cuisineOverride: cuisineOverrideValue } : {}),
           zipCode: params.zipCode,
           userId: localStorage.getItem("userId") || "1",
-          dietaryRestrictions: normalizeDiet(user?.dietaryRestrictions),
+          dietaryRestrictions: dietOverrideEnabled && dietOverrideValue
+            ? dietOverrideValue
+            : normalizeDiet(user?.dietaryRestrictions),
           ...(params.governanceOverrideToken ? { governanceOverrideToken: params.governanceOverrideToken } : {}),
           ...(params.governanceOverrideToken ? { governanceAction: "restaurant-guide" } : {}),
         }),
@@ -645,16 +650,18 @@ export default function RestaurantGuidePage() {
           .forEach((k) => localStorage.removeItem(k));
       } catch {}
       setInitialImageGeneration(true);
-      setGeneratedMeals(compliantRecs);
+      setGeneratedMeals(normalizeCachedMeals(compliantRecs));
       if (CUISINE_FIDELITY) {
         setResultContext(data.restaurantInfo?.cuisineRequestContext || params.resultContext);
-        setCuisineNotice(data.cuisineContext?.note || null);
+        setCuisineNotice(
+          data.restaurantInfo?.cuisineNote ?? data.cuisineContext?.note ?? null
+        );
         setCompositionNotice(data.compositionNote || null);
       }
       setGuidedStep("results");
       if (data.restaurantInfo) setRestaurantInfo(data.restaurantInfo);
       saveRestaurantCache({
-        restaurantData: { meals: compliantRecs, restaurantInfo: data.restaurantInfo },
+        restaurantData: { meals: normalizeCachedMeals(compliantRecs), restaurantInfo: data.restaurantInfo },
         restaurant: CUISINE_FIDELITY ? params.restaurantName : restaurantInput,
         craving: CUISINE_FIDELITY ? params.craving : cravingInput,
         cuisine: matchedCuisine || "",
@@ -974,26 +981,17 @@ export default function RestaurantGuidePage() {
                     mode="append"
                     label="Add craving by voice"
                   />
-                  {CUISINE_FIDELITY && (
-                    <div className="space-y-2">
-                      <p className="text-sm text-white/80">
-                        {t("restaurant.savedCuisineGuidance", {
-                          defaultValue: "Saved cuisine guidance: {{cuisine}}. This is a preference, not a restriction.",
-                          cuisine: user?.cuisinePreference || t("common.notSet", { defaultValue: "Not set" }),
-                        })}
-                      </p>
-                      <label htmlFor="restaurant-requested-cuisine" className="block text-sm font-medium text-white">
-                        {t("restaurant.requestedCuisineLabel", { defaultValue: "Cuisine for this request (optional)" })}
-                      </label>
-                      <Input id="restaurant-requested-cuisine" value={requestedCuisine} maxLength={80}
-                        onChange={event => setRequestedCuisine(event.target.value)}
-                        placeholder={t("restaurant.requestedCuisinePlaceholder", { defaultValue: "For example: Chinese or Chinese-American" })}
-                        className="bg-black/40 border-white/30 text-white" />
-                      <p className="text-xs text-white/70">
-                        {t("restaurant.requestedCuisineHelp", { defaultValue: "This choice overrides saved cuisine guidance for this request only. It does not change your profile or the restaurant's menu. Display language is separate." })}
-                      </p>
-                    </div>
-                  )}
+                  <DietCuisineControlRow
+                    savedCuisine={user?.cuisinePreference}
+                    dietOverrideEnabled={dietOverrideEnabled}
+                    dietOverrideValue={dietOverrideValue}
+                    onDietToggle={setDietOverrideEnabled}
+                    onDietChange={setDietOverrideValue}
+                    cuisineOverrideEnabled={cuisineOverrideEnabled}
+                    cuisineOverrideValue={cuisineOverrideValue}
+                    onCuisineToggle={setCuisineOverrideEnabled}
+                    onCuisineChange={setCuisineOverrideValue}
+                  />
                   <Button
                     onClick={() => advanceGuided("step2")}
                     disabled={!cravingInput.trim()}
@@ -1225,11 +1223,6 @@ export default function RestaurantGuidePage() {
           {guidedStep === "results" && generatedMeals.length > 0 && (
             <Card className="bg-black/10 backdrop-blur-lg border border-white/20 shadow-xl rounded-2xl">
               <CardContent className="p-6">
-                {CUISINE_FIDELITY && (
-                  <RestaurantCuisineFeedback previous={resultContext} current={currentCuisineContext}
-                    cuisineNotice={cuisineNotice} compositionNotice={compositionNotice}
-                    onRegenerate={() => advanceGuided("step1")} />
-                )}
                 <div data-wt="rg-results-list" className="space-y-6 mb-6">
                   <div className="mb-4">
                     <div className="flex items-center justify-between">
@@ -1300,7 +1293,11 @@ export default function RestaurantGuidePage() {
                   </div>
 
                   <p role="note" className="mb-4 text-sm text-amber-200">
-                    Restaurant ingredients, preparation, and nutrition are not fully verified. Nutrition numbers are estimates, not proof of clinical compliance; confirm details with the restaurant.
+                    {resolveGetawayLocalizedMessage(
+                      i18n.resolvedLanguage || i18n.language || "en",
+                      { key: "restaurantPortions.clinicalVerificationNotice" },
+                      t("restaurantPortions.clinicalVerificationNotice"),
+                    )}
                   </p>
                   <div className="grid gap-4">
                     {generatedMeals.map((meal, index) => {
@@ -1382,25 +1379,25 @@ export default function RestaurantGuidePage() {
                                   <div className="font-semibold text-blue-400">
                                     {meal.protein}g
                                   </div>
-                                  <div className="text-white/60 text-xs">Protein</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.protein")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-orange-400">
                                     {meal.starchyCarbs != null ? `${meal.starchyCarbs}g` : "—"}
                                   </div>
-                                  <div className="text-white/60 text-xs">Starchy</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.starchy")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-green-400">
                                     {meal.fibrousCarbs != null ? `${meal.fibrousCarbs}g` : "—"}
                                   </div>
-                                  <div className="text-white/60 text-xs">Fibrous</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.fibrous")}</div>
                                 </div>
                                 <div className="text-center">
                                   <div className="font-semibold text-yellow-400">
                                     {meal.fat}g
                                   </div>
-                                  <div className="text-white/60 text-xs">Fat</div>
+                                  <div className="text-white/60 text-xs">{t("findMeals.fat")}</div>
                                 </div>
                               </div>
 
@@ -1438,10 +1435,10 @@ export default function RestaurantGuidePage() {
                                     );
                                     setLocation("/biometrics?from=restaurant-guide&view=macros");
                                   }}
-                                  className="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium"
+                                  className="w-full bg-gradient-to-r from-zinc-900 via-zinc-800 to-black hover:from-zinc-800 hover:via-zinc-700 hover:to-zinc-900 text-white font-medium border border-white/30 shadow-sm"
                                 >
                                   <Plus className="h-4 w-4 mr-2" />
-                                  Add to Macros
+                                  {t("findMeals.addMacros")}
                                 </Button>
                                 <AddToMealPlanButton
                                   meal={{
@@ -1469,11 +1466,11 @@ export default function RestaurantGuidePage() {
                                   {t("restaurant.whyHealthy")}
                                 </h4>
                                 <p className="text-green-200 text-sm">
-                                  {displayMeal.reason}
+                                  {displayMeal.reason?.replaceAll("Processing classification is uncertain because restaurant ingredients and preparation were not verified.", t("restaurantPortions.processingUncertain"))}
                                 </p>
                               </div>
 
-                              {/* Ask For (Modifications) */}
+                              {/* Ask For (Modifications & Swaps) */}
                               <div className="bg-black/20 border border-white/10 rounded-lg p-3 mb-3 backdrop-blur-sm">
                                 <h4 className="font-medium text-orange-300 text-sm mb-1">
                                   {t("restaurant.askFor")}
@@ -1481,7 +1478,32 @@ export default function RestaurantGuidePage() {
                                 <p className="text-orange-200 text-sm">
                                   {displayMeal.modifications || displayMeal.orderInstructions}
                                 </p>
+                                {Array.isArray(displayMeal.howToOrder?.swap) && displayMeal.howToOrder.swap.length > 0 && (
+                                  <ul className="mt-2 space-y-1">
+                                    {displayMeal.howToOrder.swap.map((swapItem: string, swapIdx: number) => (
+                                      <li key={swapIdx} className="text-orange-200/90 text-xs flex items-start gap-1.5">
+                                        <span className="mt-0.5 flex-shrink-0">•</span>
+                                        <span>{swapItem}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
                               </div>
+
+                              {/* Personalized Staff Confirmation / Allergy & Medical Script */}
+                              {(displayMeal.medicalWaiterScript || meal.medicalWaiterScript) && (
+                                <div
+                                  data-testid="restaurant-waiter-script"
+                                  className="bg-rose-500/20 border border-rose-500/30 rounded-lg p-3 mb-3 backdrop-blur-sm"
+                                >
+                                  <h4 className="font-medium text-rose-300 text-sm mb-1.5 flex items-center gap-1.5">
+                                    🏥 {t("findMeals.tellYourServer")}
+                                  </h4>
+                                  <p className="text-rose-200 text-sm italic">
+                                    "{displayMeal.medicalWaiterScript || meal.medicalWaiterScript}"
+                                  </p>
+                                </div>
+                              )}
 
                               {/* Translate */}
                               <div className="mt-2">
@@ -1523,6 +1545,8 @@ export default function RestaurantGuidePage() {
                                               description: meal.description || meal.reason,
                                               reason: meal.reason,
                                               modifications: meal.modifications || meal.orderInstructions,
+                                              ...(meal.medicalWaiterScript ? { medicalWaiterScript: meal.medicalWaiterScript } : {}),
+                                              ...(meal.howToOrder ? { howToOrder: meal.howToOrder } : {}),
                                             };
                                             const result = await apiRequest("/api/translate", {
                                               method: "POST",

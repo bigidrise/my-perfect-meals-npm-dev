@@ -256,3 +256,9 @@ localization and asked for catalog-based extensibility.
 **How to apply:** Keep display text separate from canonical identifiers and
 personal text. Preserve independent clinical availability holds. Authorization
 to implement localization is not authorization to publish or change infrastructure.
+
+Platform-wide protected translations follow a reusable three-tier policy: Tier 1 (informational/evidence disclosures) uses single-pass AI-assisted linguistic verification; Tier 2 (pre-authored safety outcomes, restrictions, and numerical thresholds) and registered Tier 3 (care-boundary/legal disclaimers) use enhanced independent linguistic verification (exact source SHA-256, placeholder/token integrity, centralized glossary, back-translation, polarity/negation preservation, and second-pass review) for Development testing while preserving qualified human review requirements before Production release. Unregistered, unknown, or source-modified keys always fail closed to clinical linguistic review.
+
+**Why:** The founder adopted this as a platform-wide architectural policy after reviewing the safety risk of English-only fallback for non-English users and distinguishing faithful translation of existing authoritative outputs from authoring medical guidance.
+
+**How to apply:** Reuse the shared protected translation policy registry, centralized glossary, shared resolver (including safe localized unavailability fallback), coverage report, and feature-localization workflow for every feature rather than creating per-feature translation engines. Routine faithful translations do not require repeated founder wording approval; escalate genuine ambiguities, policy changes, or unresolved safety concerns. Never claim human or clinical credentials on AI-assisted verification records, and never modify clinical algorithms, thresholds, allergy enforcement, or physician authority.

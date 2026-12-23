@@ -262,7 +262,7 @@ const ARCHETYPES: Record<string, CuisineArchetype> = {
     mustIncludeTerms: ["wrap", "box", "panini", "sandwich", "salad", "egg bites"],
     anchorItems: ["Protein Box", "Spinach Feta Wrap", "Sous Vide Egg Bites", "Turkey Provolone Panini", "Chicken Quinoa Bowl"],
     realistExample: "Spinach Feta Wrap, protein box on the side",
-    menuRealism: "Meals MUST use cafe-style naming: protein boxes, wraps, paninis, or egg-based items. These are grab-and-go formats.",
+    menuRealism: "Typical cafe or coffee-shop items include wraps, paninis, sandwiches, salads, grain bowls, or egg-based grab-and-go dishes when appropriate to this venue.",
   },
   american_casual: {
     id: "american_casual",
@@ -270,9 +270,12 @@ const ARCHETYPES: Record<string, CuisineArchetype> = {
     mustIncludeTerms: ["burger", "sandwich", "salad", "grilled chicken", "steak", "wrap"],
     anchorItems: ["Grilled Chicken Plate", "Classic Burger", "Caesar Salad with Grilled Chicken", "Salmon Fillet", "Turkey Club"],
     realistExample: "Grilled Chicken Sandwich, lettuce, tomato, no sauce, side salad instead of fries",
-    menuRealism: "Meals should sound like American casual dining: burgers, grilled chicken, salads, sandwiches. Avoid overly fancy or overly fast-food language.",
+    menuRealism: "Typical American casual dining dishes include grilled chicken entrees, salads, burgers, sandwiches, seafood fillets, pastas, and steaks appropriate to this restaurant's actual menu style.",
   },
 };
+
+const CAFE_OR_BAKERY_NAME_PATTERN =
+  /\b(?:cafe|café|coffee|coffeehouse|espresso|roast|roasters|bakery|bakeshop|bake\s+shop|patisserie|donut|doughnut|bagel|tea\s+house|boba)\b/i;
 
 // ── Priority stack classifier ─────────────────────────────────────────────────
 export function classifyRestaurantArchetype(
@@ -283,11 +286,9 @@ export function classifyRestaurantArchetype(
   const nameLower = restaurantName.toLowerCase().trim();
   const typesLower = placeTypes.map((t) => t.toLowerCase());
   const queryLower = (searchQuery || "").toLowerCase();
-  const development = process.env.NODE_ENV === "development";
-  const contains = (text: string, keyword: string) => development
-    ? new RegExp(`(?:^|[^\\p{L}\\p{N}])${keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^\\p{L}\\p{N}])`, "u").test(text)
-    : text.includes(keyword);
-  if (process.env.NODE_ENV === "development" && /\bbuffet\b/.test(nameLower)) {
+  const contains = (text: string, keyword: string) =>
+    new RegExp(`(?:^|[^\\p{L}\\p{N}])${keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^\\p{L}\\p{N}])`, "u").test(text);
+  if (/\bbuffet\b/.test(nameLower)) {
     return {
       confidence: "name",
       archetype: {
@@ -313,16 +314,20 @@ export function classifyRestaurantArchetype(
     }
   }
 
-  // Priority 2 — Google Places types
-  if (development && typesLower.some(t => /^chinese[-_ ]american(?:_restaurant)?$/.test(t))) {
+  // Priority 2 — Google Places types (specific cuisines first)
+  if (typesLower.some(t => /^chinese[-_ ]american(?:_restaurant)?$/.test(t))) {
     return { archetype: ARCHETYPES.chinese_american, confidence: "types" };
   }
+  const hasFullServiceRestaurantType = typesLower.some(
+    (t) => t === "restaurant" || t === "meal_delivery" || t === "meal_takeaway" || t.endsWith("_restaurant"),
+  );
+  const nameSignalsCafeOrBakery = CAFE_OR_BAKERY_NAME_PATTERN.test(nameLower);
   const typeMap: Array<[string[], string]> = [
-    ...(development ? [[["american", "american_restaurant"], "american_casual"]] as Array<[string[], string]> : []),
+    [["american", "american_restaurant"], "american_casual"],
     [["mexican_restaurant", "mexican"], "mexican"],
     [["italian_restaurant", "italian"], "italian"],
     [["japanese_restaurant", "sushi_restaurant", "japanese"], "japanese"],
-    [["chinese_restaurant", "chinese"], development ? "chinese" : "chinese_american"],
+    [["chinese_restaurant", "chinese"], "chinese"],
     [["indian_restaurant", "indian"], "indian"],
     [["thai_restaurant", "thai"], "thai"],
     [["mediterranean_restaurant", "greek_restaurant"], "mediterranean"],
@@ -331,7 +336,6 @@ export function classifyRestaurantArchetype(
     [["barbecue_restaurant", "bbq"], "bbq"],
     [["sandwich_restaurant", "sub_restaurant"], "sandwich"],
     [["hamburger_restaurant", "burger_restaurant"], "burger"],
-    [["cafe", "coffee_shop", "bakery"], "cafe"],
   ];
 
   for (const [typeKeywords, archetypeId] of typeMap) {
@@ -340,10 +344,21 @@ export function classifyRestaurantArchetype(
     }
   }
 
-  if (development && /\bchinese[- ]american\b/.test(nameLower)) {
+  // Broad secondary tags (bakery / cafe / coffee_shop) must NOT override a
+  // full-service restaurant unless the restaurant's own name signals a cafe,
+  // coffee shop, or bakery (e.g., The Cheesecake Factory carries Google Places
+  // "bakery" + "restaurant" tags but is a full-service sit-down restaurant).
+  const hasBroadCafeTag = ["cafe", "coffee_shop", "bakery"].some((kw) =>
+    typesLower.some((t) => t.includes(kw)),
+  );
+  if (hasBroadCafeTag && (!hasFullServiceRestaurantType || nameSignalsCafeOrBakery)) {
+    return { archetype: ARCHETYPES.cafe, confidence: "types" };
+  }
+
+  if (/\bchinese[- ]american\b/.test(nameLower)) {
     return { archetype: ARCHETYPES.chinese_american, confidence: "name" };
   }
-  if (development && (/\b(?:chinese|china)\b/.test(nameLower) || /中餐|川菜|粤菜|湘菜|北京烤鸭/.test(nameLower))) {
+  if (/\b(?:chinese|china)\b/.test(nameLower) || /中餐|川菜|粤菜|湘菜|北京烤鸭/.test(nameLower)) {
     return { archetype: ARCHETYPES.chinese, confidence: "name" };
   }
 
@@ -353,7 +368,7 @@ export function classifyRestaurantArchetype(
     [["pizza", "pasta", "trattoria", "ristorante", "osteria"], "italian"],
     [["sushi", "ramen", "izakaya", "hibachi", "teriyaki"], "japanese"],
     [["pho", "banh mi", "viet"], "vietnamese"],
-    [development ? ["wok", "dim sum", "peking"] : ["wok", "dim sum", "dragon", "panda", "peking"], development ? "chinese" : "chinese_american"],
+    [["wok", "dim sum", "peking"], "chinese"],
     [["curry", "tandoor", "chai", "masala", "india"], "indian"],
     [["thai", "pad"], "thai"],
     [["pita", "gyro", "shawarma", "kabob", "falafel", "hummus", "mezze"], "mediterranean"],
@@ -380,7 +395,7 @@ export function classifyRestaurantArchetype(
     [["sandwich", "sub"], "sandwich"],
     [["thai"], "thai"],
     [["indian", "curry"], "indian"],
-    [["chinese"], development ? "chinese" : "chinese_american"],
+    [["chinese"], "chinese"],
     [["mediterranean", "gyro", "shawarma"], "mediterranean"],
     [["korean"], "korean"],
     [["vietnamese", "pho"], "vietnamese"],
@@ -393,10 +408,9 @@ export function classifyRestaurantArchetype(
   }
 
   // Fallback
-  return { archetype: development ? ARCHETYPES.unknown : ARCHETYPES.american_casual, confidence: "fallback" };
+  return { archetype: ARCHETYPES.unknown, confidence: "fallback" };
 }
 
 export function getArchetypeById(id: string): CuisineArchetype {
-  if (process.env.NODE_ENV !== "development" && ["unknown", "chinese"].includes(id)) return ARCHETYPES.american_casual;
   return ARCHETYPES[id] ?? ARCHETYPES.american_casual;
 }

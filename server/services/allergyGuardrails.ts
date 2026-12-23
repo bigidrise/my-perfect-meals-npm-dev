@@ -1,10 +1,15 @@
 // server/services/allergyGuardrails.ts
 // CRITICAL SAFETY SYSTEM: Allergy and dietary restriction enforcement
 // This module provides hard-block enforcement for allergies across ALL meal generators
-import { maskNonAnimalDietaryCompounds, proteinSourceIngredientText } from "@shared/semanticDietaryIngredients";
 import {
-  expandFoodRecognitionTerms,
+  maskNonAnimalDietaryCompounds,
+  proteinSourceIngredientText,
+  hasExplicitPlantProduct,
+} from "@shared/semanticDietaryIngredients";
+import {
   normalizeFoodRecognitionText,
+  expandFoodRecognitionTerms,
+  containsFoodRecognitionTerm,
   normalizeSpanishPlantCompounds,
 } from "@shared/bilingualFoodRecognition";
 
@@ -113,6 +118,123 @@ export function maskNutButters(text: string): string {
  *   2. Mask plant milks (oat milk, almond milk, etc.) → prevents false dairy flags
  *   3. Mask nut butters (peanut butter, almond butter, etc.) → prevents false butter flags
  */
+const DEFERRED_OR_AMBIGUOUS_INSTRUCTION_CUE =
+  /\b(?:until|before|unless|except|then|after|afterward|afterwards|later|once|when|while|instead|rather|otherwise|but|yet|however|or|first|second|next|finally|hasta|antes|a\s+menos|salvo|excepto|luego|despu[eé]s|cuando|mientras|en\s+lugar|pero|sino|o|primero|finalmente)\b/i;
+
+// Only explicitly recognized standalone omissions may bypass scanning.
+// Never consume an unrestricted ingredient phrase or compound instruction.
+const STANDALONE_OMISSION =
+  /^(?:(?:do\s+not|don't|never|avoid)\s+(?:add|adding|use|using|include|including)|(?:serve\s+)?without|omit|skip|leave\s+out|(?:no\s+(?:agregues|agregar|a[ñn]adas|a[ñn]adir|uses|usar|incluyas|incluir))|sin|omitir|omita)\s+(?:peanut oil|peanut sauce|peanuts?|butter|cheese|milk|cream|beef broth|beef|pork|gelatin|aceite de cacahuate|aceite de man[ií]|cacahuates?|man[ií]|mantequilla|queso|leche|crema|caldo de res|carne de res|cerdo|gelatina|shrimps?|prawns?|shellfish|shellfish stock|shrimp stock|shrimp paste|camar[oó]n|camarones|gambas?|mariscos|caldo de camar[oó]n|caldo de mariscos)$/iu;
+
+/**
+ * Extract active (non-omitted) preparation instruction text for safety scanning.
+ *
+ * Fail-closed design:
+ *   - Clauses containing temporal, conditional, or deferred-addition cues
+ *     (e.g., "Do not add peanut oil until the pan is hot", "No agregues
+ *     mantequilla hasta que hierva") are KEPT INTACT so the mandatory scanner
+ *     still catches the ingredient.
+ *   - Only short, unambiguous omission/prohibition phrases with NO conditional
+ *     or temporal cue (e.g., "Do not add peanut oil.", "Serve without butter.",
+ *     "Sin queso.") are excluded from active ingredient scanning.
+ */
+export function extractActiveInstructionText(instructionsText: string): string {
+  if (!instructionsText || !instructionsText.trim()) return "";
+  const clauses = instructionsText
+    .split(/[.!?;]+|\n+/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  const activeClauses: string[] = [];
+  for (const clause of clauses) {
+    // Recognize an explicit terminal "no ingredient" statement
+    // separated from the active preparation by a dash.
+    // Never discard preceding preparation or conditional evidence.
+    const terminalOmission = clause.match(
+      /^(.*?)\s+[-–—]\s+no\s+(.+)$/iu
+    );
+
+    if (terminalOmission) {
+      const prefix = terminalOmission[1].trim();
+      const omitted = terminalOmission[2].trim();
+
+      const ambiguous =
+        DEFERRED_OR_AMBIGUOUS_INSTRUCTION_CUE.test(clause) ||
+        /\b(?:not|never|no|cannot|can't|nunca|jam[aá]s|if|si|although|aunque)\b/iu.test(prefix);
+
+      if (
+        prefix &&
+        !ambiguous &&
+        STANDALONE_OMISSION.test(`without ${omitted}`)
+      ) {
+        activeClauses.push(prefix);
+        continue;
+      }
+    }
+
+    // Recognize only bounded, terminal descriptive omission lists.
+    // Preserve all preceding food evidence and reject uncertain scope.
+    const descriptiveOmission = clause.match(
+      /^(.*?)(?:,\s*|\s+|^)(?:served without|serve without|servido sin|servida sin|servir sin|sirve sin|without|sin)\s+(.+)$/iu
+    );
+
+    if (descriptiveOmission) {
+      const prefix = descriptiveOmission[1].trim();
+      const omittedText = descriptiveOmission[2].trim();
+
+      const items = omittedText
+        .split(/\s*,\s*(?:(?:and|or|y|ni)\s+)?|\s+(?:and|or|y|ni)\s+/iu)
+        .map(item => item.trim());
+
+      const ambiguousPrefix =
+        DEFERRED_OR_AMBIGUOUS_INSTRUCTION_CUE.test(prefix) ||
+        /\b(?:not|never|no|cannot|can't|nunca|jam[aá]s|if|si|although|aunque)\b/iu.test(prefix);
+
+      const recognizedList =
+        items.length > 0 &&
+        items.every(item =>
+          item.length > 0 &&
+          STANDALONE_OMISSION.test(`without ${item}`)
+        );
+
+      if (!ambiguousPrefix && recognizedList) {
+        if (prefix) activeClauses.push(prefix);
+        continue;
+      }
+    }
+
+    if (DEFERRED_OR_AMBIGUOUS_INSTRUCTION_CUE.test(clause)) {
+      // Fail closed on any conditional/temporal/ambiguous clause.
+      activeClauses.push(clause);
+      continue;
+    }
+    if (STANDALONE_OMISSION.test(clause)) {
+      continue;
+    }
+    // Preserve the placement phrase and all subsequent preparation text.
+    // Only exempt a prefix that independently qualifies as an explicit
+    // standalone omission. Never exempt the remainder of the instruction.
+    const placement = clause.match(
+      /^((?:serve\s+without|servir\s+sin|sirve\s+sin)\s+.+?)\s+((?:over|on\s+top\s+of|sobre|encima\s+de)\s+.+)$/iu
+    );
+
+    if (placement) {
+      const omission = placement[1].replace(
+        /^(?:servir|sirve)\s+sin\s+/iu,
+        "sin "
+      );
+
+      if (STANDALONE_OMISSION.test(omission)) {
+        activeClauses.push(placement[2]);
+        continue;
+      }
+    }
+
+    activeClauses.push(clause);
+  }
+  return activeClauses.join(" ");
+}
+
 export function normalizeForDietaryScan(text: string): string {
   const lowered = text.toLowerCase();
   const milkMasked = maskPlantMilks(lowered);
@@ -253,7 +375,26 @@ export function canonicalAllergenKey(raw: string): string {
     .replace(/[_/-]+/g, " ")
     .replace(/\s+/g, " ");
   const aliased = ALLERGEN_KEY_ALIASES[k] ?? k;
-  // Restore canonical hyphenation where the expansion table uses it
+  const normalized = normalizeFoodRecognitionText(aliased);
+
+  // Reuse existing bilingual vocabulary for exact category
+  // equivalence only. Never infer categories from derivatives.
+  const categoryKeys = [
+    "peanut", "peanuts", "milk", "dairy",
+    "egg", "eggs", "shellfish", "fish",
+    "soy", "wheat", "sesame", "mustard",
+    "celery", "corn",
+  ];
+
+  for (const category of categoryKeys) {
+    const aliases = expandFoodRecognitionTerms([category]);
+    if (aliases.some(term =>
+      normalizeFoodRecognitionText(term) === normalized
+    )) {
+      return ALLERGEN_KEY_ALIASES[category] ?? category;
+    }
+  }
+
   return aliased === "alpha gal" ? "alpha-gal" : aliased;
 }
 
@@ -938,20 +1079,37 @@ export function violatesDietaryConstraints(
 
   const forbidden = RESTRICTION_EXPANSION[diet] || [];
   const lower = foodMeaningDietaryText(text, diet).toLowerCase();
-  // Mask plant milks and nut butters before bare-word checks
-  const milkMasked = maskPlantMilks(lower);
-  const butterMasked = maskNutButters(lower);
+  const recognitionText = normalizeSpanishPlantCompounds(lower);
+
+  const recognitionDairyMasked =
+    maskNonAnimalDietaryCompounds(recognitionText);
+  const dairyConceptTerms = new Set([
+    "milk", "butter", "cream", "cheese",
+    "yogurt", "yoghurt", "cream cheese",
+  ]);
 
   const reasons: string[] = [];
+
+  // Reuse the shared semantic recognition used by the structured
+  // dietary validator for explicitly declared plant products.
+  if (diet === "carnivore" && hasExplicitPlantProduct(text)) {
+    reasons.push("plant-based product");
+  }
+
   for (const term of forbidden) {
     if (!term) continue;
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const pattern = new RegExp(`\\b${escaped}\\b`, "i");
-    const textToScan =
-      term === "milk" ? milkMasked :
-      term === "butter" ? butterMasked :
-      lower;
-    if (pattern.test(textToScan)) {
+
+    const bilingualTextToScan =
+      dairyConceptTerms.has(term)
+        ? recognitionDairyMasked
+        : recognitionText;
+
+    const matched = expandFoodRecognitionTerms([term]).some(
+      alias =>
+        containsFoodRecognitionTerm(bilingualTextToScan, alias)
+    );
+
+    if (matched) {
       reasons.push(term);
     }
   }
@@ -967,14 +1125,8 @@ export function buildForbiddenIngredients(profile: UserSafetyProfile): string[] 
   
   // Expand allergies
   for (const allergy of profile.allergies || []) {
-    const key = normalize(allergy);
-    const expanded = ALLERGEN_EXPANSION[key];
-    if (expanded) {
-      expanded.forEach(ing => forbidden.add(normalize(ing)));
-    } else {
-      // If no expansion found, add the allergy itself as forbidden
-      forbidden.add(key);
-    }
+    getBilingualAllergenTerms(allergy)
+      .forEach(ing => forbidden.add(normalize(ing)));
   }
   
   // Expand dietary restrictions
@@ -1129,7 +1281,7 @@ export function scanForViolations(
     
     // Use word boundary matching to avoid false positives
     // e.g., "shrimp" should match "shrimp" but not "shrimply"
-    const pattern = new RegExp(`\\b${escapeRegex(forbidden)}\\b`, 'i');
+
     
     // For bare "milk", scan masked text so plant milks don't false-positive
     // For bare "butter", scan masked text so nut butters don't false-positive
@@ -1137,7 +1289,7 @@ export function scanForViolations(
     if (forbidden === "milk") textToScan = milkMasked;
     else if (forbidden === "butter") textToScan = butterMasked;
     
-    if (pattern.test(textToScan)) {
+    if (containsFoodRecognitionTerm(textToScan, forbidden)) {
       violations.push(forbidden);
     }
   }
@@ -1235,15 +1387,13 @@ export function preCheckRequest(
     else if (isBareButter) { textToCheck = butterMaskedRequest; origToCheck = butterMaskedOriginal; }
     
     // Check with word boundaries (handles both original and normalized)
-    const pattern = new RegExp(`\\b${escapeRegex(normalizedForbidden)}\\b`, 'i');
-    if (pattern.test(textToCheck)) {
+    if (containsFoodRecognitionTerm(textToCheck, normalizedForbidden)) {
       violations.push(forbidden);
       continue;
     }
     
     // Also check original request for edge cases
-    const originalPattern = new RegExp(`\\b${escapeRegex(forbidden)}\\b`, 'i');
-    if (originalPattern.test(origToCheck)) {
+    if (containsFoodRecognitionTerm(origToCheck, forbidden)) {
       violations.push(forbidden);
     }
   }
@@ -1407,16 +1557,40 @@ export const ADAPTABLE_DISH_NAME_TERMS = new Set<string>([
  * Expand a list of allergen category names into the full set of forbidden terms.
  * Used by the post-adaptation allergen scan to verify the generated output is safe.
  */
+/**
+ * Shared allergen vocabulary lookup.
+ * Preserve existing category terms and add bilingual equivalents.
+ * This function does not grant exemptions or authorize overrides.
+ */
+export function getBilingualAllergenTerms(allergen: string): string[] {
+  const key = allergen.trim().toLowerCase();
+  const canonical = canonicalAllergenKey(allergen);
+
+  // Equivalent category labels must share the complete recognition
+  // vocabulary. Preserve legacy terms without allowing alias drift.
+  const terms = new Set<string>();
+
+  for (const [category, expansion] of Object.entries(ALLERGEN_EXPANSION)) {
+    if (canonicalAllergenKey(category) === canonical) {
+      expansion.forEach(term => terms.add(term));
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(ALLERGEN_EXPANSION, key)) {
+    ALLERGEN_EXPANSION[key].forEach(term => terms.add(term));
+  }
+
+  if (terms.size === 0) {
+    terms.add(allergen);
+  }
+
+  return expandFoodRecognitionTerms(Array.from(terms));
+}
+
 export function buildForbiddenTermsFromAllergens(allergens: string[]): string[] {
   const terms: string[] = [];
   for (const allergen of allergens) {
-    const key = allergen.toLowerCase();
-    const expanded = ALLERGEN_EXPANSION[key];
-    if (expanded) {
-      terms.push(...expanded);
-    } else {
-      terms.push(allergen);
-    }
+    terms.push(...getBilingualAllergenTerms(allergen));
   }
   return Array.from(new Set(terms));
 }
@@ -1434,6 +1608,56 @@ export function buildForbiddenTermsFromAllergens(allergens: string[]): string[] 
  * A request for "shrimp gumbo" exempts only "gumbo" — "shrimp" can never be
  * exempted because it is not a dish-name term.
  */
+/**
+ * A dish identity is not ingredient evidence, but an unverified
+ * prepared base, mix, stock or sauce associated with that dish is.
+ * Reuse the existing adaptable-dish taxonomy across validators.
+ */
+export function hasPreparedDishComponent(
+  preparationText: string,
+  dishTerm: string,
+): boolean {
+  const term = normalizeFoodRecognitionText(dishTerm);
+  if (!ADAPTABLE_DISH_NAME_TERMS.has(term)) return false;
+
+  const text = normalizeFoodRecognitionText(
+    extractActiveInstructionText(preparationText)
+  );
+
+  // Culinary aliases apply only inside prepared-component recognition.
+  // They must never independently prohibit a requested dish name.
+  const componentAliases: Readonly<Record<string, readonly string[]>> = {
+    "massaman curry": ["massaman curry", "curry massaman", "massaman"],
+  };
+
+  const dish = `(?:${(componentAliases[term] ?? [term])
+    .map(escapeRegex)
+    .join("|")})`;
+  const component =
+    "(?:base|mix|paste|stock|broth|sauce|concentrate|seasoning|mezcla|pasta|caldo|salsa|concentrado|condimento)";
+  const prepared =
+    "(?:prepared|premade|commercial|packaged|instant|preparad[oa]|comercial|envasad[oa]|instantane[oa])";
+
+  // Recognize bounded preparation modifiers without treating
+  // ordinary references to the finished dish as ingredients.
+  const modifier =
+    `(?:${prepared}|cooking|seasoning|concentrated|powdered|ready-made|concentrad[oa]|en polvo|para cocinar)`;
+
+  const patterns = [
+    `${dish}\\s+(?:${modifier}\\s+){0,2}${component}`,
+    `${component}\\s+(?:${modifier}\\s+){0,2}(?:for|of|de|para)\\s+${dish}`,
+    `${prepared}\\s+${dish}`,
+    `${dish}\\s+${prepared}`,
+  ];
+
+  return patterns.some(pattern =>
+    new RegExp(
+      `(?<![\\p{L}\\p{N}\\p{M}_])(?:${pattern})(?![\\p{L}\\p{N}\\p{M}_])`,
+      "iu"
+    ).test(text)
+  );
+}
+
 export function getRequestedDishExemptTerms(
   requestedDish: string,
   allergens: string[],
@@ -1469,13 +1693,9 @@ export function buildAllergenAdaptPromptBlock(allergens: string[], dishName?: st
   ];
 
   for (const allergen of allergens) {
-    const key = allergen.toLowerCase();
-    const expanded = ALLERGEN_EXPANSION[key];
-    const derivativeTerms = expanded
-      ? Array.from(new Set(expanded))
-          .filter(term => !ADAPTABLE_DISH_NAME_TERMS.has(term.toLowerCase()))
-          .slice(0, 20).join(", ")
-      : allergen;
+    const derivativeTerms = getBilingualAllergenTerms(allergen)
+      .filter(term => !ADAPTABLE_DISH_NAME_TERMS.has(term.toLowerCase()))
+      .slice(0, 20).join(", ");
     lines.push(`PROHIBITED ALLERGEN — ${allergen.toUpperCase()}: ${derivativeTerms}`);
   }
 
@@ -1502,18 +1722,99 @@ export function buildAllergenAdaptPromptBlock(allergens: string[], dishName?: st
   return lines.join("\n");
 }
 
+/**
+ * Build targeted allergy retry instructions without banning
+ * the requested culinary identity.
+ */
+export function buildRetryExclusionClause(
+  detectedViolations: ReadonlySet<string>,
+  rejectedCandidatePrompt = "",
+): string {
+  const detected = Array.from(detectedViolations).slice(0, 12);
+
+  const ingredients = detected.filter(
+    term => !ADAPTABLE_DISH_NAME_TERMS.has(
+      normalizeFoodRecognitionText(term)
+    )
+  );
+
+  const components = detected.filter(
+    term => ADAPTABLE_DISH_NAME_TERMS.has(
+      normalizeFoodRecognitionText(term)
+    )
+  );
+
+  const instructions: string[] = [
+    "ALLERGEN RETRY",
+    "Regenerate with no prohibited allergens or derivatives whatsoever.",
+  ];
+
+  if (ingredients.length > 0) {
+    instructions.push(
+      `The previous attempt leaked these terms, which MUST NOT appear in any ingredient, stock, broth, sauce, or preparation: ${ingredients.join(", ")}. Remove ALL of them completely.`
+    );
+  }
+
+  if (components.length > 0) {
+    instructions.push(
+      `Replace unverified prepared components associated with: ${components.join(", ")}. Use compatible, explicitly listed ingredients instead of ambiguous bases, mixes, pastes, stocks, or sauces.`
+    );
+  }
+
+  instructions.push(
+    "Preserve the requested dish identity and culinary technique.",
+    "Do not relax any allergy, dietary, or clinical restriction."
+  );
+
+  if (rejectedCandidatePrompt.trim()) {
+    instructions.push(rejectedCandidatePrompt.trim());
+  }
+
+  return ` [${instructions.join(" — ")}]`;
+}
+
 /** Negated exclusions are not evidence that the ingredient was added. Inspect
  * each occurrence independently so "without shrimp; add shrimp paste" still fails. */
 export function hasAffirmativeFoodTerm(text: string, term: string): boolean {
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const occurrences = new RegExp(`\\b${escaped}\\b`, "gi");
+  text = normalizeFoodRecognitionText(text);
+  term = normalizeFoodRecognitionText(term);
+
+  if (!term) return false;
+
+  const escaped = escapeRegex(term);
+  const occurrences = new RegExp(
+    `(?<![\\p{L}\\p{N}\\p{M}_])${escaped}(?![\\p{L}\\p{N}\\p{M}_])`,
+    "gu",
+  );
+
   for (const match of text.matchAll(occurrences)) {
+    const matchStart = match.index ?? 0;
+    const clauseStart = Math.max(
+      ...Array.from(text.slice(0, matchStart).matchAll(/[.!?;\n]/g),
+        boundary => (boundary.index ?? 0) + 1),
+      0
+    );
+    const remaining = text.slice(matchStart + match[0].length);
+    const nextBoundary = remaining.search(/[.!?;\n]/);
+    const clauseEnd = nextBoundary < 0
+      ? text.length
+      : matchStart + match[0].length + nextBoundary;
+
+    const clause = text.slice(clauseStart, clauseEnd);
+
+    if (DEFERRED_OR_AMBIGUOUS_INSTRUCTION_CUE.test(clause)) {
+      return true;
+    }
+
     const before = text.slice(Math.max(0, (match.index ?? 0) - 32), match.index).toLowerCase();
     const after = text.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 12).toLowerCase();
+
     if (/(?:^|\b)(?:no|without|free of|exclude|avoid|do not (?:add|use|include)|never (?:add|use|include))\s+$/.test(before) ||
         /^(?:[- ]free)\b/.test(after)) continue;
+
     return true;
   }
+
   return false;
 }
 
@@ -1879,23 +2180,27 @@ const KOSHER_DAIRY_TERMS = [
  */
 export type KosherCategory = "meat" | "dairy" | "pareve";
 
+function resolveKosherIngredientCategories(mealText: string): {
+  hasMeat: boolean;
+  hasDairy: boolean;
+} {
+  const normalized = maskNonAnimalDietaryCompounds(mealText.toLowerCase());
+
+  const matches = (terms: string[]): boolean =>
+    terms.some(term =>
+      expandFoodRecognitionTerms([term]).some(alias =>
+        containsFoodRecognitionTerm(normalized, alias)
+      )
+    );
+
+  return {
+    hasMeat: matches(KOSHER_MEAT_TERMS),
+    hasDairy: matches(KOSHER_DAIRY_TERMS),
+  };
+}
+
 export function classifyKosherMealCategory(mealText: string): KosherCategory {
-  // CRITICAL: normalize BEFORE term matching.
-  // "oat milk", "almond milk", "cashew milk" etc. contain the bare word "milk"
-  // which would falsely trigger a dairy match. Masking them to __PLANT_MILK__
-  // first prevents pareve dishes from being mis-classified as dairy.
-  const normalized = normalizeForDietaryScan(mealText);
-  const lower = normalized.toLowerCase();
-
-  const hasMeat = KOSHER_MEAT_TERMS.some(t => {
-    const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${esc}\\b`, "i").test(lower);
-  });
-
-  const hasDairy = KOSHER_DAIRY_TERMS.some(t => {
-    const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${esc}\\b`, "i").test(lower);
-  });
+  const { hasMeat, hasDairy } = resolveKosherIngredientCategories(mealText);
 
   if (hasMeat) return "meat";
   if (hasDairy) return "dairy";
@@ -1903,20 +2208,11 @@ export function classifyKosherMealCategory(mealText: string): KosherCategory {
 }
 
 /**
- * Detect meat/dairy mixing in a meal (kosher violation — basar b'chalav).
- * Returns true if both a meat term and a dairy term are found in the same meal text.
+ * Detect meat/dairy mixing using the same ingredient recognition
+ * as kosher meal classification.
  */
 function detectMeatDairyMixing(mealText: string): boolean {
-  const lower = mealText.toLowerCase();
-  const hasMeat = KOSHER_MEAT_TERMS.some(t => {
-    const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${esc}\\b`, "i").test(lower);
-  });
-  if (!hasMeat) return false;
-  const hasDairy = KOSHER_DAIRY_TERMS.some(t => {
-    const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${esc}\\b`, "i").test(lower);
-  });
+  const { hasMeat, hasDairy } = resolveKosherIngredientCategories(mealText);
   return hasMeat && hasDairy;
 }
 
@@ -1934,10 +2230,13 @@ export function scanForHiddenDietaryViolations(
   mealText: string,
   dietTypes: string[],
   avoidList: string[] = [],
-  options?: { skipMeatDairyCombinationCheck?: boolean }
+  options?: {
+    skipMeatDairyCombinationCheck?: boolean;
+    avoidanceTitle?: string;
+  }
 ): HiddenViolation[] {
   const violations: HiddenViolation[] = [];
-  const lower = maskNonAnimalDietaryCompounds(normalizeForDietaryScan(mealText));
+  const lower = maskNonAnimalDietaryCompounds(mealText.toLowerCase());
 
   const normalizedDiets = dietTypes.map(d => d.trim().toLowerCase());
   const isKosher      = normalizedDiets.some(d => d === "kosher" || d === "kosher-halal");
@@ -1948,8 +2247,9 @@ export function scanForHiddenDietaryViolations(
   // ── Vegan hidden term scan ────────────────────────────────────────────────
   if (isVegan) {
     for (const { term, reason } of VEGAN_HIDDEN_TERMS) {
-      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${esc}\\b`, "i").test(lower)) {
+      if (expandFoodRecognitionTerms([term]).some(alias =>
+        containsFoodRecognitionTerm(lower, alias)
+      )) {
         violations.push({ term, category: "vegan", reason });
       }
     }
@@ -1958,8 +2258,9 @@ export function scanForHiddenDietaryViolations(
   // ── Vegetarian hidden term scan ───────────────────────────────────────────
   if (isVegetarian && !isVegan) {
     for (const { term, reason } of VEGETARIAN_HIDDEN_TERMS) {
-      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${esc}\\b`, "i").test(lower)) {
+      if (expandFoodRecognitionTerms([term]).some(alias =>
+        containsFoodRecognitionTerm(lower, alias)
+      )) {
         if (!violations.find(v => v.term === term)) {
           violations.push({ term, category: "vegetarian", reason });
         }
@@ -1970,10 +2271,29 @@ export function scanForHiddenDietaryViolations(
   // ── Kosher hidden term scan ───────────────────────────────────────────────
   if (isKosher) {
     const kosherText = foodMeaningDietaryText(lower, "kosher");
+
     for (const { term, reason } of KOSHER_HIDDEN_TERMS) {
-      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${esc}\\b`, "i").test(kosherText)) {
-        violations.push({ term, category: "kosher", reason });
+      if (expandFoodRecognitionTerms([term]).some(alias =>
+        containsFoodRecognitionTerm(kosherText, alias)
+      )) {
+        if (!violations.some(v => v.term === term && v.category === "kosher")) {
+          violations.push({ term, category: "kosher", reason });
+        }
+      }
+    }
+
+    // Enforce existing direct dietary restrictions using shared recognition.
+    for (const term of RESTRICTION_EXPANSION["kosher"] || []) {
+      const matched = expandFoodRecognitionTerms([term]).some(alias =>
+        containsFoodRecognitionTerm(kosherText, alias)
+      );
+
+      if (matched && !violations.some(v => v.term === term)) {
+        violations.push({
+          term,
+          category: "kosher",
+          reason: `"${term}" conflicts with the active kosher dietary identity`,
+        });
       }
     }
     // Meat/dairy mixing check — skipped when the user explicitly chose "Let Chef Adapt"
@@ -1990,15 +2310,33 @@ export function scanForHiddenDietaryViolations(
   // ── Halal hidden term scan ────────────────────────────────────────────────
   if (isHalal) {
     const halalText = foodMeaningDietaryText(lower, "halal");
+
     for (const { term, reason } of HALAL_HIDDEN_TERMS) {
-      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${esc}\\b`, "i").test(halalText)) {
+      if (expandFoodRecognitionTerms([term]).some(alias =>
+        containsFoodRecognitionTerm(halalText, alias)
+      )) {
         // Avoid duplicate if already caught by kosher
         if (!violations.find(v => v.term === term)) {
           violations.push({ term, category: "halal", reason });
         }
       }
     }
+
+    // Enforce existing direct dietary restrictions using shared recognition.
+    for (const term of RESTRICTION_EXPANSION["halal"] || []) {
+      const matched = expandFoodRecognitionTerms([term]).some(alias =>
+        containsFoodRecognitionTerm(halalText, alias)
+      );
+
+      if (matched && !violations.some(v => v.term === term)) {
+        violations.push({
+          term,
+          category: "halal",
+          reason: `"${term}" conflicts with the active halal dietary identity`,
+        });
+      }
+    }
+
   }
 
   // ── User avoidance hidden scan ────────────────────────────────────────────
@@ -2019,15 +2357,37 @@ export function scanForHiddenDietaryViolations(
     const expanded = AVOIDANCE_EXPANSION[key] || [key];
     // A direct "bacon"/"sausage" avoidance still scans the original product;
     // only source-based rules use FoodMeaning's named protein identity.
-    const avoidanceText = foodMeaningDietaryText(lower, key);
+    const avoidanceSourceText = options?.avoidanceTitle
+      ? `${mealText}\n${options.avoidanceTitle}`
+      : mealText;
+    const avoidanceLower = maskNonAnimalDietaryCompounds(
+      avoidanceSourceText.toLowerCase()
+    );
+    const avoidanceText = foodMeaningDietaryText(avoidanceLower, key);
+    const productText = normalizeSpanishPlantCompounds(avoidanceSourceText);
     for (const term of expanded) {
-      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${esc}\\b`, "i").test(avoidanceText)) {
+      const productTerm = normalizeSpanishPlantCompounds(term);
+      const semanticTerm = maskNonAnimalDietaryCompounds(productTerm);
+
+      // Preserve explicitly named products without broadening dairy
+      // restrictions or bypassing protein-source restrictions.
+      const isSpecificPlantProduct = productTerm !== semanticTerm;
+
+      const matched = isSpecificPlantProduct
+        ? containsFoodRecognitionTerm(
+            productText.replace(/-/g, " "),
+            productTerm.replace(/-/g, " "),
+          )
+        : expandFoodRecognitionTerms([term]).some(alias =>
+            containsFoodRecognitionTerm(avoidanceText, alias)
+          );
+
+      if (matched) {
         if (!violations.find(v => v.term === term)) {
           violations.push({
             term,
             category: key,
-            reason: process.env.NODE_ENV === "development" && key === "pork" &&
+            reason: key === "pork" &&
               /^(bacon|sausage|salami|pepperoni|chorizo|ham)$/.test(term)
               ? `"${term}" has no specified meat source. Specify a permitted non-pork source or substitute a compliant ingredient; do not assume it is pork-free.`
               : `"${term}" is in the user's foods-to-avoid list (${key})`
@@ -2075,23 +2435,20 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
   meals: T[],
   allergens: string[],
   exemptTerms?: Set<string>,
-  options?: { bilingualRecognition?: boolean },
+  _options?: { bilingualRecognition?: boolean },
 ): AllergenScanResult<T> {
   // Build per-allergen term lists so we can apply selective masking per allergen key.
   // This preserves the allergen-key context that buildForbiddenTermsFromAllergens loses
   // when it flattens everything into one list.
-  type AllergenEntry = { key: string; terms: string[]; regexes: RegExp[] };
+  type AllergenEntry = { key: string; terms: string[] };
   const allergenEntries: AllergenEntry[] = [];
   const seenTerms = new Set<string>(); // deduplicate across allergen keys
   for (const allergen of allergens) {
     const key = allergen.toLowerCase();
-    const expanded = ALLERGEN_EXPANSION[key] ? [...ALLERGEN_EXPANSION[key]] : [allergen];
-    const recognitionTerms = options?.bilingualRecognition
-      ? expandFoodRecognitionTerms(expanded)
-      : expanded;
-    const terms = recognitionTerms.filter(t => {
+    const expanded = getBilingualAllergenTerms(allergen);
+    const terms = expanded.filter(t => {
       const tl = t.toLowerCase();
-      if (exemptTerms?.has(tl)) return false;
+
       if (seenTerms.has(`${key}::${tl}`)) return false;
       seenTerms.add(`${key}::${tl}`);
       return true;
@@ -2099,9 +2456,6 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
     allergenEntries.push({
       key,
       terms,
-      regexes: terms.map(
-        t => new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
-      ),
     });
   }
 
@@ -2114,31 +2468,32 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
       .map(i => (typeof i === "string" ? i : (i?.name || "")))
       .join(" ");
 
-    const instructionsText = Array.isArray(meal.instructions)
-      ? meal.instructions.join(" ")
-      : (meal.instructions || "");
+    const instructionsText = extractActiveInstructionText(
+      Array.isArray(meal.instructions)
+        ? meal.instructions.join("\n")
+        : (meal.instructions || "")
+    );
+
+    const titleText = meal.name || "";
 
     const rawMealText = [
-      meal.name || "",
       ingredientText,
       instructionsText,
-      meal.description || "",
-    ].join(" ").toLowerCase();
+      extractActiveInstructionText(meal.description || ""),
+    ].join("\n").toLowerCase();
 
     // Pre-compute masked variants once per meal.
-    const recognitionText = options?.bilingualRecognition
-      ? normalizeFoodRecognitionText(rawMealText)
-      : rawMealText;
-    const compoundText = options?.bilingualRecognition
-      ? normalizeSpanishPlantCompounds(recognitionText)
-      : recognitionText;
+    const compoundText = normalizeSpanishPlantCompounds(rawMealText);
     const plantMilkMasked = maskPlantMilks(compoundText);
     const nutButterMasked = maskNutButters(compoundText);
 
     const hits: string[] = [];
-    for (const { key, terms, regexes } of allergenEntries) {
-      const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key);
-      const isNutKey   = NUT_ALLERGEN_KEYS.has(key);
+    for (const { key, terms } of allergenEntries) {
+      const canonicalKey = canonicalAllergenKey(key);
+      const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key) ||
+        DAIRY_ALLERGEN_KEYS.has(canonicalKey);
+      const isNutKey = NUT_ALLERGEN_KEYS.has(key) ||
+        NUT_ALLERGEN_KEYS.has(canonicalKey);
       for (let i = 0; i < terms.length; i++) {
         const term = terms[i];
         const termLower = term.toLowerCase();
@@ -2149,13 +2504,33 @@ export function scanMealsForAllergenViolations<T extends AllergenScanMeal>(
         //     "almond butter" doesn't trigger a non-nut "butter" term.
         //   • Nut key                            → always use raw text; "almond milk"
         //     and "almond butter" ARE real violations for tree-nut/peanut allergy.
-        let textToScan = recognitionText;
+        let textToScan = rawMealText;
         if (!isNutKey && isDairyKey) {
           textToScan = plantMilkMasked;
         } else if (!isNutKey && termLower === "butter") {
           textToScan = nutButterMasked;
         }
-        if (regexes[i].test(textToScan) && hasAffirmativeFoodTerm(textToScan, term)) {
+        if (ADAPTABLE_DISH_NAME_TERMS.has(termLower)) {
+          // Dish identity is not ingredient evidence, regardless of
+          // adaptation mode. Structured ingredients remain authoritative.
+          if (containsFoodRecognitionTerm(ingredientText, term) ||
+              hasPreparedDishComponent(ingredientText, term) ||
+              hasPreparedDishComponent(instructionsText, term) ||
+              hasPreparedDishComponent(meal.description || "", term)) {
+            hits.push(term);
+          }
+          continue;
+        }
+
+        let titleToScan = normalizeSpanishPlantCompounds(titleText);
+        if (!isNutKey && isDairyKey) {
+          titleToScan = maskPlantMilks(titleToScan);
+        } else if (!isNutKey && termLower === "butter") {
+          titleToScan = maskNutButters(titleToScan);
+        }
+
+        if (containsFoodRecognitionTerm(textToScan, term) ||
+            hasAffirmativeFoodTerm(titleToScan, term)) {
           hits.push(term);
         }
       }

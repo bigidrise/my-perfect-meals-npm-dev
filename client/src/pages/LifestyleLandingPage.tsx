@@ -189,19 +189,23 @@ export default function LifestyleLandingPage() {
     >
       {!isDesktop && (
         <div
-          className="sticky top-0 z-40 bg-black/30 backdrop-blur-lg border-b border-white/10"
+          className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-lg border-b border-white/10"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
-          <div className="px-8 py-3 flex items-center gap-3">
-            <Sparkles className="h-6 w-6 text-orange-500" />
+          <div className="px-6 py-3 flex items-center gap-3">
+            <Sparkles className="h-6 w-6 text-orange-500 flex-shrink-0" />
             <h1 className="text-lg font-bold text-white">{t("title")}</h1>
           </div>
         </div>
       )}
 
       <div
-        className="flex-1 px-4 py-8"
-        style={{ paddingTop: isDesktop ? "0" : undefined }}
+        className="flex-1 px-4 pb-8"
+        style={{
+          paddingTop: isDesktop
+            ? "0"
+            : "calc(env(safe-area-inset-top, 0px) + 4.75rem)",
+        }}
       >
         <div className="max-w-2xl mx-auto space-y-4">
     {/* ── Featured Kitchens — hidden from Lifestyle Hub (lives in Business Suite) ── */}
@@ -305,7 +309,7 @@ export default function LifestyleLandingPage() {
                   return;
                 }
                 if (pregnancyLocked) {
-                  requestUpgrade({ requiredTier: "clinical", featureName: "My Perfect Pregnancy" });
+                  requestUpgrade({ requiredTier: "clinical", featureName: t("pregnancyTitle") });
                   return;
                 }
                 setLocation("/lifestyle/my-perfect-pregnancy");
@@ -314,7 +318,7 @@ export default function LifestyleLandingPage() {
             >
               <div className="absolute top-1.5 right-1.5 inline-flex items-center gap-1.5 px-2 py-1 bg-gradient-to-r from-black via-violet-700/80 to-black rounded-full border border-violet-400/30 shadow-lg z-10">
                 <div className="w-1.5 h-1.5 bg-violet-400 rounded-full animate-pulse" />
-                <span className="text-violet-200 font-semibold text-[8px] tracking-wide">
+                <span className="text-violet-100 font-semibold text-[10px] lg:text-[8px] tracking-wide">
                   Emotion AI™
                 </span>
               </div>
@@ -322,10 +326,10 @@ export default function LifestyleLandingPage() {
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <span className={`text-base ${pregnancyLocked ? "opacity-50" : ""}`}>🩷</span>
-                    <h3 className={`text-sm font-semibold ${pregnancyLocked ? "text-white/50" : "text-white"}`}>{t("pregnancyTitle")}{!PREGNANCY_PAGE_VISIBLE ? " — " + t("Coming Soon (Clinical)") : ""}</h3>
-                    {pregnancyLocked && <Lock className="h-3 w-3 text-orange-400/70 ml-auto" />}
+                    <h3 className="text-base lg:text-sm font-semibold text-white">{t("pregnancyTitle")}{!PREGNANCY_PAGE_VISIBLE ? " — " + t("Coming Soon (Clinical)") : ""}</h3>
+                    {pregnancyLocked && <Lock className="h-3 w-3 text-orange-400 ml-auto" />}
                   </div>
-                  <p className={`text-xs ml-6 ${pregnancyLocked ? "text-white/40" : "text-white/80"}`}>
+                  <p className="text-sm lg:text-xs ml-6 text-white">
                     {PREGNANCY_CUSTOMER_AVAILABLE ? t("pregnancyDesc") : t("Existing settings are preserved. Daily calorie and macro targets are not pregnancy-adjusted.")}
                   </p>
                 </div>

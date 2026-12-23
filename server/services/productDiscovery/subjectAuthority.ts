@@ -5,6 +5,7 @@ import { buildAnalysisProfile } from "../ingredientScanService";
 import type { ShoppingPrioritySource } from "./productNutritionalPriorities";
 import { FOOD_INCLUSION_PRIORITY_REGISTRY, type FoodInclusionPriorityId } from "../../../shared/nutritionPriorities";
 import { productGuidanceOrigins } from "./productPriorityAttribution";
+import { productConditionGuidance } from "./productAnalysisContext";
 
 export interface ProductSubjectRequest {
   actorUserId: string;
@@ -133,10 +134,12 @@ export async function resolveProductSubjectAuthority(
     issues.push("authoritative_nutrition_or_glucose_unavailable");
   }
   const selectedPriorities = food.nutritionPriorities?.selectedPriorityIds ?? envelope.selectedNutritionPriorityIds ?? [];
+  const productGuidance = productConditionGuidance(envelope.conditionGuidanceBlocks ?? []);
+  const productOptimization = productConditionGuidance(envelope.medicalOptimization);
   const profileFactors = buildAnalysisProfile({
     ...envelope,
     selectedNutritionPriorityIds: selectedPriorities,
-    conditionGuidanceBlocks: envelope.conditionGuidanceBlocks ?? [],
+    conditionGuidanceBlocks: productGuidance,
   });
   const fingerprint = createHash("sha256").update(JSON.stringify({
     subjectId: request.subjectUserId,
@@ -173,17 +176,17 @@ export async function resolveProductSubjectAuthority(
     preferences: [...(envelope.preferences ?? [])],
     profileFactors,
     medicalHardLimitNames: [...envelope.medicalHardLimits],
-    medicalOptimizationNames: [...envelope.medicalOptimization],
+    medicalOptimizationNames: productOptimization,
     ...(request.includeShoppingGuidance ? {
       shoppingGuidance: [
         ...envelope.medicalHardLimits,
-        ...envelope.medicalOptimization,
-        ...(envelope.conditionGuidanceBlocks ?? []),
+        ...productOptimization,
+        ...productGuidance,
       ],
       shoppingPrioritySources: [
         ...envelope.medicalHardLimits.map(guidance => ({ authority: "clinical" as const, guidance })),
-        ...envelope.medicalOptimization.map(guidance => ({ authority: "general" as const, guidance })),
-        ...(envelope.conditionGuidanceBlocks ?? []).map(guidance => ({
+        ...productOptimization.map(guidance => ({ authority: "general" as const, guidance })),
+        ...productGuidance.map(guidance => ({
           authority: "clinical" as const, guidance, origins: productGuidanceOrigins(guidance, envelope),
         })),
         ...(envelope.providerProductGuidance?.hardLimits ?? []).map(guidance => ({

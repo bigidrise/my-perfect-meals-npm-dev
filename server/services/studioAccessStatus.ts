@@ -53,3 +53,22 @@ export function resolveStudioAccessStatus(
     billing: null,
   };
 }
+
+/** Determines management-card visibility, not Studio authorization. */
+export function shouldShowStudioManagement(
+  access: StudioAccessStatus,
+  ownedStudioId: string | null | undefined,
+  professionalRole: string | null | undefined,
+  hasIndependentSubscription: boolean,
+): boolean {
+  return Boolean(
+    (ownedStudioId && isStudioProviderRole(professionalRole)) ||
+    hasIndependentSubscription ||
+    access.billing ||
+    access.canManageRenewal ||
+    access.canReconnect ||
+    access.canReconnectAddon ||
+    (access.authorized && access.canDisconnectAddon) ||
+    access.canStartStudioCheckout
+  );
+}

@@ -1,8 +1,11 @@
+import type { SupportedCountryCode } from "@shared/regionalConfig";
+import { detectedTimezone } from "@/lib/canonicalTimezones";
 // client/src/lib/auth.ts
 import type { AccountProfessionalRole, CanonicalPractitionerRole } from "@shared/professionalRoles";
 import { apiUrl } from '@/lib/resolveApiBase';
 import { Capacitor } from '@capacitor/core';
 import { clearNutritionCache } from '../hooks/nutritionStateCache';
+import { clearAllDashboardSnapshots } from './businessDashboardCache';
 import { storeLanguagePreference, readLanguagePreference, isCustomerLanguage } from "@/i18n/languagePreference";
 
 export type MealBuilderType = "weekly" | "diabetic" | "glp1" | "anti_inflammatory" | "beach_body" | "general_nutrition" | "performance_competition";
@@ -64,6 +67,8 @@ export interface User {
   entitlements?: string[];
 
   planLookupKey?: string | null;
+  personalPlanLookupKey?: string | null;
+  personalSubscriptionStatus?: string | null;
   /** Server-resolved personal access; not a subscription or practitioner credential. */
   personalClinicalReconciliationEndsAt?: string | null;
 
@@ -155,6 +160,9 @@ export interface User {
   dailyProteinTarget?: number | null;
 
   dailyCarbsTarget?: number | null;
+
+  dailyStarchyCarbsTarget?: number | null;
+  dailyFibrousCarbsTarget?: number | null;
 
   dailyFatTarget?: number | null;
   // Display preferences
@@ -272,7 +280,7 @@ export interface User {
 
   measurementSystem?: "auto" | "imperial" | "metric";
 
-  countryCode?: "US" | "CA" | "AU" | "UK" | "NZ";
+  countryCode?: SupportedCountryCode;
   // Language Preference
 
   preferredLanguage?: string;
@@ -514,6 +522,7 @@ export async function signUp(
         email,
         password,
         preferredLanguage,
+        timezone: detectedTimezone(),
         ...(procareData ? { procare: procareData } : {}),
         ...(businessAccount ? { businessAccount: true } : {}),
         ...(signupSource ? { signupSource } : {}),
@@ -544,6 +553,8 @@ export async function signUp(
       email: userData.email,
       name: userData.username,
       preferredLanguage: userData.preferredLanguage ?? preferredLanguage,
+      timezone: userData.timezone ?? null,
+      timezoneUpdatedAt: userData.timezoneUpdatedAt ?? null,
       // New accounts have NO onboarding completion
       onboardingCompletedAt: null,
     };
@@ -708,6 +719,7 @@ export function logout(): void {
   localStorage.removeItem("coachMode");
   localStorage.removeItem("mpm.hasSeenWelcome");
   clearNutritionCache();
+  clearAllDashboardSnapshots();
 }
 
 export function getCurrentUser(): User | null {

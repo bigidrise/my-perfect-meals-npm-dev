@@ -1,4 +1,4 @@
-import { resolveStudioAccessStatus } from "../services/studioAccessStatus";
+import { resolveStudioAccessStatus, shouldShowStudioManagement } from "../services/studioAccessStatus";
 import type { EffectiveAccess } from "../services/effectiveAccess";
 
 const provider = {
@@ -113,5 +113,48 @@ describe("server-resolved Studio access", () => {
     const user = { ...provider, planLookupKey: "mpm_trainer_5" };
     const access = { ...baseAccess, planLookupKey: "mpm_trainer_5", tier: "ultimate" as const };
     expect(resolve(user, access, "suspended").state).toBe("needs_review");
+  });
+});
+
+describe("Studio management visibility", () => {
+  const inactive = resolveStudioAccessStatus(
+    provider, baseAccess, null, false, true, false,
+  );
+
+  it("hides management from clients without their own Studio", () => {
+    expect(shouldShowStudioManagement({
+      ...inactive, state: "needs_review", ownsOrganization: true,
+    }, null, null, false)).toBe(false);
+  });
+
+  it("shows management for an existing professional-owned Studio", () => {
+    expect(shouldShowStudioManagement({
+      ...inactive, state: "managed_access", authorized: true,
+      studioActive: true, studioReady: true,
+    }, "studio-1", "trainer", false)).toBe(true);
+  });
+
+  it("shows management for physicians with their own Studio", () => {
+    expect(shouldShowStudioManagement(
+      inactive, "studio-2", "physician", false,
+    )).toBe(true);
+  });
+
+  it("preserves recovery for a disconnected Studio", () => {
+    expect(shouldShowStudioManagement({
+      ...inactive, canReconnectAddon: true,
+    }, null, null, false)).toBe(true);
+  });
+
+  it("preserves independent subscription management", () => {
+    expect(shouldShowStudioManagement(
+      inactive, null, null, true,
+    )).toBe(true);
+  });
+
+  it("preserves an explicitly authorized checkout option", () => {
+    expect(shouldShowStudioManagement({
+      ...inactive, canStartStudioCheckout: true,
+    }, null, "trainer", false)).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { providerLicenseCondition } from "../services/providerLicense";
 import { Router, Request, Response, NextFunction } from "express";
 import express from "express";
 import { db, pool } from "../db";
@@ -25,8 +26,12 @@ import {
 import { resolveCanonicalCheckoutCustomer } from "../services/stripeCheckoutGuard";
 import { claimStripeIdentityOwnership } from "../services/stripeIdentityOwnershipService";
 import { assertStripeBillingOwnership } from "../services/stripeRuntimePolicy";
+import {
+  assertProfessionalClientCapacityInTx,
+  ClientCapacityError,
+} from "../services/professionalClientCapacity";
 import { endLink, getActiveLink } from "../services/clientLinkService";
-import { studios } from "../db/schema/studio";
+import { studios, studioMemberships } from "../db/schema/studio";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
 import { requireProAccess } from "../middleware/requireProAccess";
 import { requireWorkspaceAccess, WorkspaceRequest } from "../middleware/requireWorkspaceAccess";
@@ -36,7 +41,12 @@ import { verifyClinicalAccess } from "../utils/verifyClinicalAccess";
 import { readClinicalGLP1Active, setClinicalGLP1Authority } from "../services/glp1/clinicalProtocolWrite";
 import { assertSameOrg, handleOrgIsolationError } from "../lib/orgIsolation";
 import { logAudit, getClientIp } from "../lib/auditLog";
-import { isOncologySupportEnabled, type OncologySupportContext } from "../services/guardrails/prompt/oncologySupportPromptBuilder";
+import { isOncologySupportEnabled } from "../services/guardrails/prompt/oncologySupportPromptBuilder";
+import {
+  ONCOLOGY_LEGACY_SYMPTOMS,
+  type StoredOncologySupportContext,
+} from "../../shared/oncologyProfile";
+import { oncologyDisplayCopy } from "../utils/oncologyDisplayCopy";
 import { z } from "zod";
 import { loadUserProtocolEnvelope } from "../services/protocolEnvelope";
 import {
@@ -44,6 +54,7 @@ import {
   type UserExtrasForSummary,
 } from "../services/nutritionSummary/buildNutritionSummary";
 import { filterNutritionSummaryForProvider } from "../services/procareClientDataPolicy";
+import { clinicalFunctionNeedsLicense } from "../services/licenseGate";
 import {
   professionalGlucosePeriodSchema,
   type ProfessionalGlucoseContext,
@@ -333,6 +344,55 @@ router.post("/checkout/session", requireAuth, async (req, res) => {
 
     if (!pro || pro.status !== "active") {
       return res.status(400).json({ error: "Pro account not active" });
+    }
+
+    // Payment ordering safeguard: never create a Stripe Checkout session that could
+    // charge a client for a managed relationship whose professional is at capacity
+    // or lacks verified subscription capacity.
+    const [proStudio] = await db
+      .select({ id: studios.id, ownerUserId: studios.ownerUserId, type: studios.type })
+      .from(studios)
+      .where(eq(studios.ownerUserId, link.proUserId))
+      .limit(1);
+    if (proStudio) {
+      const [existingActiveMembership] = await db
+        .select({ id: studioMemberships.id })
+        .from(studioMemberships)
+        .where(
+          and(
+            eq(studioMemberships.studioId, proStudio.id),
+            eq(studioMemberships.clientUserId, clientUserId),
+            eq(studioMemberships.status, "active"),
+            eq(studioMemberships.isArchived, false),
+          ),
+        )
+        .limit(1);
+      if (!existingActiveMembership) {
+        try {
+          await db.transaction(async (tx) => {
+            await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"procare-client:" + clientUserId}))`);
+            await assertProfessionalClientCapacityInTx({
+              tx,
+              studioId: proStudio.id,
+              studioType: proStudio.type,
+              proUserId: proStudio.ownerUserId,
+              clientUserId,
+            });
+          });
+        } catch (capErr) {
+          if (capErr instanceof ClientCapacityError) {
+            return res.status(409).json({
+              code: capErr.code,
+              error: capErr.message,
+              message: capErr.message,
+              messageEs: capErr.messageEs,
+              activeCount: capErr.activeCount,
+              capacity: capErr.capacity,
+            });
+          }
+          throw capErr;
+        }
+      }
     }
 
     const customer = await resolveCanonicalCheckoutCustomer({
@@ -794,12 +854,12 @@ router.post("/end-relationship", requireAuth, requireProAccess, requirePhase1Cer
 const oncologySupportSchema = z.object({
   enabled: z.boolean(),
   symptoms: z.array(
-    z.enum(["low_appetite", "nausea", "mouth_sensitivity", "fatigue_low_prep", "gi_sensitivity"])
+    z.enum(ONCOLOGY_LEGACY_SYMPTOMS)
   ),
   emphasis: z.object({
     highProteinNutrientDensity: z.boolean(),
-  }),
-});
+  }).strict(),
+}).strict();
 
 /**
  * GET /api/pro/oncology-support/:clientUserId
@@ -809,17 +869,17 @@ const oncologySupportSchema = z.object({
 router.get("/oncology-support/:clientUserId", requireAuth, requireProAccess, requirePhase1Cert, requirePhase2Training, async (req, res) => {
   try {
     if (!isOncologySupportEnabled()) {
-      return res.status(404).json({ error: "Feature not available" });
+      return res.status(404).json({ error: oncologyDisplayCopy("feature_unavailable"), code: "feature_unavailable" });
     }
 
     const requesterId = (req as AuthenticatedRequest).authUser?.id;
-    if (!requesterId) return res.status(401).json({ error: "Authentication required" });
+    if (!requesterId) return res.status(401).json({ error: oncologyDisplayCopy("authentication_required"), code: "authentication_required" });
     const { clientUserId } = req.params;
 
     const hasAccess = await verifyClinicalAccess(requesterId, clientUserId);
     if (!hasAccess) {
       console.warn(`[oncology-support GET] UNAUTHORIZED: ${requesterId} attempted to read oncology context for ${clientUserId}`);
-      return res.status(403).json({ error: "You are not authorized to view this client's support context" });
+      return res.status(403).json({ error: oncologyDisplayCopy("read_not_authorized"), code: "read_not_authorized" });
     }
 
     const rows = await db
@@ -829,14 +889,14 @@ router.get("/oncology-support/:clientUserId", requireAuth, requireProAccess, req
       .limit(1);
 
     if (rows.length === 0) {
-      return res.status(404).json({ error: "Client not found" });
+      return res.status(404).json({ error: oncologyDisplayCopy("client_not_found"), code: "client_not_found" });
     }
 
     logAudit({ actor: requesterId!, target: clientUserId, orgId: (req as any).authUser?.organizationId ?? null, action: "READ", resourceType: "oncology_context", table: "users", field: "oncology_support_context", route: req.path, ip: getClientIp(req as any) });
     res.json({ oncologySupportContext: rows[0].oncologySupportContext ?? null });
   } catch (error: any) {
     console.error("[oncology-support GET]", error);
-    res.status(500).json({ error: "Failed to retrieve oncology support context" });
+    res.status(500).json({ error: oncologyDisplayCopy("retrieval_failed"), code: "retrieval_failed" });
   }
 });
 
@@ -852,7 +912,7 @@ router.get("/oncology-support/:clientUserId", requireAuth, requireProAccess, req
 router.put("/oncology-support/:clientUserId", requireAuth, requireProAccess, requirePhase1Cert, requirePhase2Training, async (req, res) => {
   try {
     if (!isOncologySupportEnabled()) {
-      return res.status(404).json({ error: "Feature not available" });
+      return res.status(404).json({ error: oncologyDisplayCopy("feature_unavailable"), code: "feature_unavailable" });
     }
 
     const requesterId = getUserId(req);
@@ -861,7 +921,7 @@ router.put("/oncology-support/:clientUserId", requireAuth, requireProAccess, req
     const hasAccess = await verifyClinicalAccess(requesterId, clientUserId);
     if (!hasAccess) {
       console.warn(`[oncology-support PUT] UNAUTHORIZED: ${requesterId} attempted to write oncology context for ${clientUserId}`);
-      return res.status(403).json({ error: "You are not authorized to update this client's support context" });
+      return res.status(403).json({ error: oncologyDisplayCopy("write_not_authorized"), code: "write_not_authorized" });
     }
 
     const [requesterOncologyStudio] = await db
@@ -874,11 +934,20 @@ router.put("/oncology-support/:clientUserId", requireAuth, requireProAccess, req
       console.warn(`[oncology-support PUT] ROLE RESTRICTED: ${requesterId} (non-clinic workspace) attempted to assign oncology support for ${clientUserId}`);
       return res.status(403).json({
         error: "ClinicalRoleRequired",
-        message: "Oncology support can only be assigned by a verified physician workspace.",
+        message: oncologyDisplayCopy("clinical_role_required"),
       });
     }
 
-    const body = oncologySupportSchema.parse(req.body);
+    const parsed = oncologySupportSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: oncologyDisplayCopy("invalid_oncology_selection"),
+        code: "invalid_oncology_selection",
+      });
+    }
+
+    const body = parsed.data;
 
     // Look up the physician's display name for the ownership trail
     const [physician] = await db
@@ -890,30 +959,105 @@ router.put("/oncology-support/:clientUserId", requireAuth, requireProAccess, req
     const ownerName = physician
       ? (physician.firstName && physician.lastName
           ? `${physician.firstName} ${physician.lastName}`
-          : physician.firstName || physician.username || "Your Physician")
+          : physician.firstName || physician.username || null)
       : null;
 
-    const context = {
-      ...body,
-      source: "physician",
-      // locked = true while enabled + physician is active; false when disabling
-      locked: body.enabled,
-      ownerName,
-      updatedBy: requesterId,
-      updatedAt: new Date().toISOString(),
-    } as any as OncologySupportContext;
+    const context = await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          oncologySupportContext: users.oncologySupportContext,
+        })
+        .from(users)
+        .where(eq(users.id, clientUserId as any))
+        .for("update")
+        .limit(1);
 
-    await db
-      .update(users)
-      .set({ oncologySupportContext: context as any, updatedAt: new Date() } as any)
-      .where(eq(users.id, clientUserId as any));
+      if (!current) return null;
+
+      // Recheck the exact clinical relationship under the same customer
+      // row lock used by the relationship termination services.
+      const [activeRelationship] = await tx
+        .select({ id: clientLinks.id })
+        .from(clientLinks)
+        .innerJoin(
+          studioMemberships,
+          eq(studioMemberships.clientUserId, clientLinks.clientUserId)
+        )
+        .innerJoin(
+          studios,
+          eq(studios.id, studioMemberships.studioId)
+        )
+        .where(
+          and(
+            eq(clientLinks.clientUserId, clientUserId),
+            eq(clientLinks.proUserId, requesterId),
+            eq(clientLinks.active, true),
+            eq(studioMemberships.status, "active"),
+            eq(studioMemberships.isArchived, false),
+            eq(studios.ownerUserId, requesterId),
+            eq(studios.type, "clinic"),
+            eq(studios.status, "active"),
+            providerLicenseCondition()
+          )
+        )
+        .limit(1);
+
+      if (!activeRelationship) return "relationship_inactive" as const;
+
+      const previous = current.oncologySupportContext;
+
+      const next: StoredOncologySupportContext = {
+        enabled: body.enabled,
+        symptoms: body.symptoms,
+        emphasis: {
+          highProteinNutrientDensity: body.emphasis.highProteinNutrientDensity,
+        },
+        ...(previous?.patientReported !== undefined
+          ? {
+              profileVersion: 2 as const,
+              patientReported: previous.patientReported,
+            }
+          : {}),
+        source: "physician",
+        locked: body.enabled,
+        ownerName,
+        updatedBy: requesterId,
+        updatedAt: new Date().toISOString(),
+      };
+
+      await tx
+        .update(users)
+        .set({
+          oncologySupportContext: next,
+        })
+        .where(eq(users.id, clientUserId as any));
+
+      return next;
+    });
+
+    if (context === "relationship_inactive") {
+      return res.status(403).json({
+        error: oncologyDisplayCopy("write_not_authorized"),
+        code: "write_not_authorized",
+      });
+    }
+
+    if (!context) {
+      return res.status(404).json({
+        error: oncologyDisplayCopy("client_not_found"),
+        code: "client_not_found",
+      });
+    }
 
     console.log(`[oncology-support PUT] Physician ${requesterId} ${body.enabled ? "assigned" : "disabled"} Cancer Support Nutrition for client ${clientUserId} | symptomsCount=${body.symptoms.length}`);
     logAudit({ actor: requesterId, target: clientUserId, orgId: (req as any).authUser?.organizationId ?? null, action: "WRITE", resourceType: "oncology_context", table: "users", field: "oncology_support_context", route: req.path, ip: getClientIp(req as any), meta: { enabled: body.enabled, symptomsCount: body.symptoms.length } });
     res.json({ ok: true, oncologySupportContext: context });
   } catch (error: any) {
     console.error("[oncology-support PUT]", error);
-    res.status(400).json({ error: "Failed to update oncology support context", detail: error?.message });
+    res.status(500).json({
+      error: oncologyDisplayCopy("update_failed"),
+      code: "update_failed",
+    });
   }
 });
 
@@ -1545,14 +1689,17 @@ router.get("/clients/:clientId/nutrition-summary", requireAuth, requireProAccess
       foodInclusionPriorities:  userRow?.foodInclusionPriorities  ?? null,
     };
 
+    // Without a license a physician sees the same coaching view as a Trainer.
+    const clinicalRole = await clinicalFunctionNeedsLicense(callerId, callerUser.professionalRole)
+      ? null : callerUser.professionalRole;
     const summary = filterNutritionSummaryForProvider(
       buildNutritionSummary(envelope, {
         ...extras,
-        latestGlucose: callerUser.professionalRole === "physician"
+        latestGlucose: clinicalRole === "physician"
           ? extras.latestGlucose
           : null,
       }),
-      callerUser.professionalRole,
+      clinicalRole,
     );
 
     logAudit({

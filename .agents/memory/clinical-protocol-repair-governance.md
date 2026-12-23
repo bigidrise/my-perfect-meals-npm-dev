@@ -9,11 +9,11 @@ Clinical protocol authority and synchronization work must cover all 17 founder-l
 
 **How to apply:** Report each condition separately. Distinguish identity/activation tests, actual guidance tests, source inspection, and authenticated screen verification. Do not claim end-to-end coverage from helper or source-string tests.
 
-Ordinary trainer enrollment or a cached builder assignment does not establish physician authority. Preserve actual physician restrictions and require review for ambiguous historical clinical assignments.
+Account owners always retain self-edit access to their medical conditions and clinical protocols (`selfModificationBlocked: false`), even when connected to a Studio, trainer, or physician. Preserve provenance classification (`kind`) without blocking the client from editing their own account.
 
-**Why:** The founder requires member-owned choices without erasing genuine clinical restrictions.
+**Why:** The founder explicitly decided on 2026-12-10 that clients own their accounts and should never be locked out of editing their medical conditions or protocols because a Studio, trainer, or physician is connected.
 
-**How to apply:** Resolve authority from evidence, not membership labels alone. Preserve distinct liver, thyroid, and metabolic identities. Do not invent clinical guidance or thresholds to fill a missing mapping, and do not activate paused clinical features merely to satisfy coverage.
+**How to apply:** Keep `evaluateClinicalProtocolAuthority` returning `selfModificationBlocked: false` while preserving `kind` for provenance/audit visibility. Preserve distinct liver, thyroid, and metabolic identities. Do not invent clinical guidance or thresholds to fill a missing mapping, and do not activate paused clinical features merely to satisfy coverage.
 
 Metabolic Support and Metabolic Stress are advisory-only unless an existing verified, clinically appropriate protocol is established for Metabolic Support. Never map either automatically to Metabolic Recovery. Inflammation Support may offer the existing optional Anti-Inflammatory workflow only if the live implementation establishes that relationship; a shadow-registry mapping is insufficient.
 

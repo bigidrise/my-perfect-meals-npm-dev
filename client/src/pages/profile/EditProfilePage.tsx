@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useConsumerOncologySelection } from "@/components/OncologySymptomSelector";
 import { OncologySymptomDialog, OncologySymptomSummary } from "@/components/OncologySymptomDialog";
 import { oncologyDevelopmentReviewEnabled } from "@/lib/oncologyDevelopmentGate";
+import { resolveOncologyActivation } from "@shared/oncologyActivation";
 import { useGlycemicSettings } from "@/hooks/useGlycemicSettings";
 import { LOW_RANGE_OPTIONS, MID_RANGE_OPTIONS, HIGH_RANGE_OPTIONS } from "@/types/glycemic";
 import { apiUrl } from "@/lib/resolveApiBase";
@@ -204,7 +205,7 @@ export default function EditProfilePage() {
 function AccountEditProfilePage() {
   const [, setLocation] = useLocation();
   const { user, refreshUser } = useAuth();
-  const oncologySelection = useConsumerOncologySelection(user?.oncologySupportContext);
+  const oncologySelection = useConsumerOncologySelection(user?.oncologySupportContext, user?.id);
   const oncologyDevelopment = oncologyDevelopmentReviewEnabled();
   const [oncologySymptomsOpen, setOncologySymptomsOpen] = useState(false);
   const { toast } = useToast();
@@ -305,8 +306,19 @@ function AccountEditProfilePage() {
       : (form.cuisinePreference || "")
   );
 
+  const oncologyActive = user ? resolveOncologyActivation(user).active : false;
+  const persistedSpecialtyConditions = useMemo(() => {
+    const conditions: string[] =
+      (user as any)?.specialtyConditions ??
+      (user?.specialtyCondition ? [user.specialtyCondition] : []);
+
+    return oncologyActive
+      ? [...new Set([...conditions, "oncology-support"])]
+      : conditions.filter(condition => condition !== "oncology-support");
+  }, [(user as any)?.specialtyConditions, user?.specialtyCondition, oncologyActive]);
+
   const [specialtyConditions, setSpecialtyConditions] = useState<string[]>(
-    (user as any)?.specialtyConditions ?? (user?.specialtyCondition ? [user.specialtyCondition] : [])
+    persistedSpecialtyConditions
   );
   const [pregnancyPersistedActive, setPregnancyPersistedActive] = useState<boolean>(
     ((user as any)?.specialtyConditions ?? (user?.specialtyCondition ? [user.specialtyCondition] : []))
@@ -356,7 +368,7 @@ function AccountEditProfilePage() {
   // Protocol Ownership Model — physician-set oncology context (read from server)
   const oncologyCtx = user?.oncologySupportContext ?? null;
   const physicianOncologyActive = !!(oncologyCtx?.enabled && oncologyCtx?.source === "physician");
-  const physicianOncologyLocked = physicianOncologyActive && (!!(user?.isProCare) || (oncologyDevelopment && oncologySelection.readOnly));
+  const physicianOncologyLocked = false;
   const [physicianProtocolClearing, setPhysicianProtocolClearing] = useState(false);
 
   // ── Control hierarchy ────────────────────────────────────────────────────
@@ -401,6 +413,15 @@ function AccountEditProfilePage() {
     setDietaryStyle(initDietaryStyle(initial.dietaryRestrictions));
     setCustomDietInput(initCustomDietInput(initial.dietaryRestrictions));
     setAllergiesText(initial.allergies.join(", "));
+    setSweetenerPreferences(initial.sweetenerPreferences || []);
+    setHeatPreference(user?.heatPreference || "unsure");
+    const savedCuisine = (initial.cuisinePreference || "").trim();
+    const isPresetCuisine = CUISINE_PILLS.map(c => c.toLowerCase()).includes(savedCuisine.toLowerCase());
+    setCustomCuisineInput(
+      savedCuisine && !isPresetCuisine
+        ? savedCuisine.replace(/\b\w/g, (c: string) => c.toUpperCase())
+        : ""
+    );
     setGoalType(((user as any)?.goalType as GoalType) || null);
     setGoalTarget((user as any)?.goalTarget || "");
     setGoalTimelineWeeks((user as any)?.goalTimelineWeeks ?? null);
@@ -415,10 +436,9 @@ function AccountEditProfilePage() {
 
   // Sync specialtyConditions from user object — handles async load and protocol persistence
   useEffect(() => {
-    const arr: string[] = (user as any)?.specialtyConditions ?? (user?.specialtyCondition ? [user.specialtyCondition] : []);
-    setSpecialtyConditions(arr);
-    setPregnancyPersistedActive(arr.includes("pregnancy-support"));
-  }, [(user as any)?.specialtyConditions, user?.specialtyCondition]);
+    setSpecialtyConditions(persistedSpecialtyConditions);
+    setPregnancyPersistedActive(persistedSpecialtyConditions.includes("pregnancy-support"));
+  }, [persistedSpecialtyConditions]);
 
   useEffect(() => {
     setCardiacLabOffPending(false);
@@ -526,8 +546,16 @@ function AccountEditProfilePage() {
   const canContinueStep3 = true;
 
   const handleSave = async () => {
+    const savingAccountId = user?.id;
+    const assertSavingAccount = () => {
+      if (!savingAccountId || getCurrentUser()?.id !== savingAccountId) {
+        throw new Error("Could not save your health information. Please try again.");
+      }
+    };
+
     setSaving(true);
     try {
+      assertSavingAccount();
       if (nutritionPriorities.isDirty) {
         await nutritionPriorities.save();
       }
@@ -609,9 +637,7 @@ function AccountEditProfilePage() {
         throw new Error(profileSaveError(t, failure.code));
       }
 
-      const profileSpecialtyConditions: string[] =
-        (user as any)?.specialtyConditions ??
-        (user?.specialtyCondition ? [user.specialtyCondition] : []);
+      const profileSpecialtyConditions = persistedSpecialtyConditions;
       const savedSpecialtyConditions = pregnancyPersistedActive
         ? Array.from(new Set([...profileSpecialtyConditions, "pregnancy-support"]))
         : profileSpecialtyConditions.filter((condition) => condition !== "pregnancy-support");
@@ -669,7 +695,13 @@ function AccountEditProfilePage() {
           body: JSON.stringify({ enabled: false }),
         });
       }
+      const oncologyChanged =
+        savedSpecialtyConditions.includes("oncology-support") !==
+          conditionsToSave.includes("oncology-support") ||
+        (oncologyDevelopment && oncologySelection.changed);
+
       if (specialtyConditionsChanged || (oncologyDevelopment && oncologySelection.changed)) {
+        assertSavingAccount();
         const condRes = await fetch(apiUrl("/api/user/specialty-condition"), {
           method: "PATCH",
           headers: {
@@ -678,6 +710,10 @@ function AccountEditProfilePage() {
           },
           credentials: "include",
           body: JSON.stringify({ conditions: conditionsToSave,
+            ...(savedSpecialtyConditions.includes("oncology-support") !==
+                conditionsToSave.includes("oncology-support")
+              ? { oncologyEnabled: conditionsToSave.includes("oncology-support") }
+              : {}),
             ...(oncologyDevelopment && !oncologySelection.readOnly ? { oncologySupport: oncologySelection.payload() } : {}),
           }),
         });
@@ -702,11 +738,25 @@ function AccountEditProfilePage() {
           }
           throw new Error(condErr.message || condErr.error || "Your specialty health settings could not be saved. Please reload and try again.");
         }
+        if (oncologyChanged) {
+          try {
+            assertSavingAccount();
+            const refreshed = await refreshUser({ fresh: true });
+            assertSavingAccount();
+            if (refreshed?.id !== savingAccountId) {
+              throw new Error("transient:account-refresh-unverified");
+            }
+            window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
+          } catch {
+            throw new Error("Your health choices were saved, but could not be refreshed. Please reload to confirm them.");
+          }
+        }
       }
       if (cardiacLabOffPending) setCardiacLabOffPending(false);
 
       // Save thyroid type (only relevant when thyroid-support is active, but always sync)
       if (specialtyConditions.includes("thyroid-support") || thyroidType) {
+        assertSavingAccount();
         await fetch(apiUrl("/api/user/thyroid-type"), {
           method: "PATCH",
           headers: {
@@ -719,6 +769,7 @@ function AccountEditProfilePage() {
       }
 
       // Save thyroid medication (only relevant when thyroid-support is active, but always sync)
+      assertSavingAccount();
       await fetch(apiUrl("/api/user/thyroid-medication"), {
         method: "PATCH",
         headers: {
@@ -729,6 +780,7 @@ function AccountEditProfilePage() {
         body: JSON.stringify({ medication: thyroidMedication.trim() || null }),
       }).catch(() => {});
 
+      assertSavingAccount();
       await saveMeasurementPreferences({
         measurementSystem: localMeasurementSystem, countryCode: localCountryCode, accountId: user!.id,
       }, {
@@ -745,6 +797,7 @@ function AccountEditProfilePage() {
       // Only an explicit changed choice creates or discontinues the personal
       // food source in Development. Never promote an old preference merely
       // because the user saved unrelated profile fields.
+      assertSavingAccount();
       let currentMealPreferenceSaved = !PERSONAL_FOOD_SUPPORT_OVERLAYS_ENABLED || !user?.id || antiInflammatorySupportLoaded;
       if (PERSONAL_FOOD_SUPPORT_OVERLAYS_ENABLED && user?.id && antiInflammatorySupportLoaded) {
         try {
@@ -768,7 +821,9 @@ function AccountEditProfilePage() {
         }
       }
 
+      assertSavingAccount();
       await refreshUser?.();
+      assertSavingAccount();
       window.dispatchEvent(new CustomEvent("mpm:dietaryUpdated")); window.dispatchEvent(new CustomEvent("mpm:conditionsUpdated"));
       queryClient.invalidateQueries({ queryKey: ["nutrition-summary"] });
 
@@ -788,8 +843,10 @@ function AccountEditProfilePage() {
       setLocation("/dashboard");
     } catch (e: any) {
       console.error("EditProfile save error:", e);
+      const healthRefreshFailed =
+        e?.message === "Your health choices were saved, but could not be refreshed. Please reload to confirm them.";
       toast({
-        title: t("Save failed"),
+        title: healthRefreshFailed ? t("Profile partly saved") : t("Save failed"),
         description: t(e?.message || "Could not save your profile. Try again."),
         variant: "destructive",
       });
@@ -1336,9 +1393,18 @@ function AccountEditProfilePage() {
                               onClick={async () => {
                                 setPhysicianProtocolClearing(true);
                                 try {
-                                  await fetch("/api/user/physician-protocol/oncology", { method: "DELETE", credentials: "include" });
+                                  const response = await fetch("/api/user/physician-protocol/oncology", { method: "DELETE", credentials: "include" });
+                                  if (!response.ok) {
+                                    const body = await response.json().catch(() => null);
+                                    throw new Error(body?.message || "Could not save your health information. Please try again.");
+                                  }
                                   window.location.reload();
-                                } catch {
+                                } catch (error) {
+                                  toast({
+                                    title: t("Save failed"),
+                                    description: t(error instanceof Error ? error.message : "Could not save your health information. Please try again."),
+                                    variant: "destructive",
+                                  });
                                   setPhysicianProtocolClearing(false);
                                 }
                               }}
@@ -1440,7 +1506,7 @@ function AccountEditProfilePage() {
                         }}
                         className={locked ? "opacity-80 cursor-not-allowed" : ""}
                       >
-                        {isLabDriven ? <span className="mr-1 text-[10px]">🔬</span> : null}{t(opt.label)}{opt.value === "pregnancy-support" && !PREGNANCY_PAGE_VISIBLE ? ` — ${t("Coming Soon (Clinical)")}` : ""}
+                        {isLabDriven ? <span className="mr-1 text-[10px]">🔬</span> : null}{opt.value === "pregnancy-support" ? t("clinicalConditionLabels.pregnancy-support") : t(opt.label)}{opt.value === "pregnancy-support" && !PREGNANCY_PAGE_VISIBLE ? ` — ${t("Coming Soon (Clinical)")}` : ""}
                       </PillButton>
                     );
                   })}
@@ -1489,8 +1555,8 @@ function AccountEditProfilePage() {
                     <div className="flex items-start gap-2">
                       <span className="text-pink-400 text-base mt-0.5">🩷</span>
                       <div>
-                        <p className="text-pink-300 text-xs font-semibold mb-1">My Perfect Pregnancy — {t(PREGNANCY_PAGE_VISIBLE ? "Nutritional Guidance Only" : "Coming Soon (Clinical)")}</p>
-                        <p className="text-white/70 text-xs leading-relaxed">
+                        <p className="text-pink-300 text-sm lg:text-xs font-semibold mb-1">{t("clinicalConditionLabels.pregnancy-support").replace("🩷 ", "")} — {PREGNANCY_PAGE_VISIBLE ? t("nutritionalGuidanceOnly") : t("Coming Soon (Clinical)")}</p>
+                        <p className="text-white text-sm lg:text-xs leading-relaxed">
                           {t(PREGNANCY_PAGE_VISIBLE ? PREGNANCY_PAUSE_MESSAGE.replace("My Perfect Pregnancy — Coming Soon in Clinical. ", "") : PREGNANCY_PAUSE_MESSAGE)}
                         </p>
                       </div>
@@ -1558,10 +1624,10 @@ function AccountEditProfilePage() {
                 )}
                 {oncologyDevelopment && (specialtyConditions.includes("oncology-support") || (oncologySelection.readOnly && oncologySelection.enabled)) && (
                   <>
-                    <OncologySymptomSummary symptoms={oncologySelection.symptoms} onReview={() => setOncologySymptomsOpen(true)}
+                    <OncologySymptomSummary profileValues={oncologySelection.profileValues} onReview={() => setOncologySymptomsOpen(true)}
                       readOnly={oncologySelection.readOnly} error={oncologySelection.error} />
                     <OncologySymptomDialog open={oncologySymptomsOpen} onOpenChange={setOncologySymptomsOpen}
-                      symptoms={oncologySelection.symptoms} onChange={oncologySelection.setSymptoms}
+                      profileValues={oncologySelection.profileValues} onFieldChange={oncologySelection.setProfileField}
                       readOnly={oncologySelection.readOnly} error={oncologySelection.error}
                       saveHint={t("Save your profile to save these choices.")} />
                   </>
@@ -1693,7 +1759,11 @@ function AccountEditProfilePage() {
                           if (form.cuisinePreference === cuisine.toLowerCase()) {
                             setForm((p) => ({ ...p, cuisinePreference: null }));
                           } else {
-                            setForm((p) => ({ ...p, cuisinePreference: cuisine.toLowerCase() }));
+                            setForm((p) => ({
+                              ...p,
+                              cuisinePreference: cuisine.toLowerCase(),
+                              cuisineIntensity: p.cuisineIntensity || "balanced",
+                            }));
                             setCustomCuisineInput("");
                           }
                         }}
@@ -1701,6 +1771,18 @@ function AccountEditProfilePage() {
                         {t(cuisine)}
                       </PillButton>
                     ))}
+                    {form.cuisinePreference && !CUISINE_PILLS.map(c => c.toLowerCase()).includes(form.cuisinePreference.toLowerCase()) && (
+                      <PillButton
+                        data-testid="profile-cuisine-custom-active"
+                        active
+                        onClick={() => {
+                          setForm((p) => ({ ...p, cuisinePreference: null }));
+                          setCustomCuisineInput("");
+                        }}
+                      >
+                        {profileCuisineLabel(t, form.cuisinePreference, CUISINE_PILLS)}
+                      </PillButton>
+                    )}
                     <PillButton
                       active={!!customCuisineInput || (!CUISINE_PILLS.map(c => c.toLowerCase()).includes(form.cuisinePreference || "") && !!form.cuisinePreference)}
                       onClick={() => {}}
@@ -1714,8 +1796,14 @@ function AccountEditProfilePage() {
                     placeholder={t("e.g. Armenian, Ethiopian, Caribbean, Filipino…")}
                     value={customCuisineInput}
                     onChange={(e) => {
-                      setCustomCuisineInput(e.target.value);
-                      setForm((p) => ({ ...p, cuisinePreference: e.target.value.toLowerCase().trim() || null }));
+                      const nextVal = e.target.value;
+                      setCustomCuisineInput(nextVal);
+                      const trimmed = nextVal.toLowerCase().trim() || null;
+                      setForm((p) => ({
+                        ...p,
+                        cuisinePreference: trimmed,
+                        cuisineIntensity: trimmed ? (p.cuisineIntensity || "balanced") : p.cuisineIntensity,
+                      }));
                     }}
                     className="w-full bg-black/40 text-white border border-white/20 px-3 py-2 rounded-lg text-sm placeholder:text-white/40"
                   />

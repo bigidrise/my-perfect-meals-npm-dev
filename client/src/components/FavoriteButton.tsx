@@ -1,7 +1,9 @@
 import { Heart, Lock } from "lucide-react";
+import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import { useToggleSavedMeal, useSavedMealsCheck, isMealSaved } from "@/hooks/useSavedMeals";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { useState, useEffect } from "react";
 import { useMealShopping } from "@/hooks/useMealShopping";
 import { withShoppingProvenance } from "@/lib/mealShoppingApi";
@@ -25,6 +27,7 @@ interface FavoriteButtonProps {
 
 export default function FavoriteButton({ title, sourceType, mealData, className = "", size = 20, saveOnly = false, showLabel = false, disabled = false }: FavoriteButtonProps) {
   const { t } = useTranslation();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { user } = useAuth();
   const { requestUpgrade } = useUpgradeModal();
@@ -60,8 +63,22 @@ export default function FavoriteButton({ title, sourceType, mealData, className 
       {
         onSuccess: (result) => {
           toast({
-            title: result.saved ? "Meal saved" : "Meal removed",
-            description: result.saved ? `"${title}" added to your favorites.` : `"${title}" removed from favorites.`,
+            title: result.saved
+              ? t("savedMeals.mealSaved", "Saved to Favorites")
+              : t("savedMeals.mealRemoved", "Removed from Favorites"),
+            description: result.saved
+              ? t("savedMeals.addedToFavorites", { name: title, defaultValue: `"${title}" was added to your favorites.` })
+              : t("savedMeals.removedFromFavorites", { name: title, defaultValue: `"${title}" was removed from favorites.` }),
+            ...(result.saved ? {
+              action: (
+                <ToastAction
+                  altText={t("savedMeals.viewFavorites", "View Favorites")}
+                  onClick={() => setLocation("/saved-meals")}
+                >
+                  {t("savedMeals.viewFavorites", "View Favorites")}
+                </ToastAction>
+              ),
+            } : {}),
           });
         },
         onError: () => {
@@ -76,22 +93,30 @@ export default function FavoriteButton({ title, sourceType, mealData, className 
     <button
       onClick={handleToggle}
       disabled={disabled || (!!packageId && toggle.isPending)}
-      className={`p-1.5 rounded-full transition-colors ${showLabel ? "inline-flex items-center gap-2" : ""} ${isFree ? "text-white/30" : saved ? "text-red-500" : "text-white/50"} active:scale-[0.98] relative ${className}`}
-      aria-label={isFree ? "Upgrade to save favorites" : saved ? (saveOnly ? "Saved to Favorites" : "Remove from favorites") : "Save to favorites"}
+      className={`p-1.5 rounded-lg transition-colors ${showLabel ? "inline-flex items-center gap-2 rounded-full" : "inline-flex flex-col items-center gap-0.5"} ${isFree ? "text-white/30" : saved ? "text-red-500" : "text-white/50"} active:scale-[0.98] relative shrink-0 ${className}`}
+      aria-label={isFree ? t("savedMeals.upgradeToSave", "Upgrade to save favorites") : saved ? (saveOnly ? t("savedMeals.savedToFavorites", "Saved to Favorites") : t("savedMeals.removeFromFavorites", "Remove from favorites")) : t("savedMeals.saveToFavorites", "Save to favorites")}
     >
-      <Heart
-        style={{ width: size, height: size }}
-        fill={!isFree && saved ? "currentColor" : "none"}
-        strokeWidth={2.5}
-        stroke={isFree ? "#9ca3af" : saved ? "currentColor" : "#ef4444"}
-      />
-      {isFree && (
-        <Lock
-          className="absolute -bottom-0.5 -right-0.5 text-orange-400/70"
-          style={{ width: size * 0.5, height: size * 0.5 }}
+      <span className="relative inline-flex items-center justify-center">
+        <Heart
+          style={{ width: size, height: size }}
+          fill={!isFree && saved ? "currentColor" : "none"}
+          strokeWidth={2.5}
+          stroke={isFree ? "#9ca3af" : saved ? "currentColor" : "#ef4444"}
         />
+        {isFree && (
+          <Lock
+            className="absolute -bottom-0.5 -right-0.5 text-orange-400/70"
+            style={{ width: size * 0.5, height: size * 0.5 }}
+          />
+        )}
+      </span>
+      {showLabel ? (
+        <span className="text-sm">{saved ? t("savedMeals.savedToFavorites", "Saved to Favorites") : t("savedMeals.saveToFavorites", "Save to Favorites")}</span>
+      ) : (
+        <span className={`text-[10px] font-medium leading-none ${isFree ? "text-white/40" : "text-white/80"}`}>
+          {t("more:favoritesTitle", "Favorites")}
+        </span>
       )}
-      {showLabel && <span className="text-sm">{saved ? "Saved to Favorites" : "Save to Favorites"}</span>}
     </button>
   );
 }

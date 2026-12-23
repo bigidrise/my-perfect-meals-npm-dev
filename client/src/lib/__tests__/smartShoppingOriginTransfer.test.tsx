@@ -133,19 +133,19 @@ test.each(["coach-first", "meal-first"])("compatible %s contributions merge, sav
   // only its controls. Do not restore the removed duplicate name to pass a test.
   expect(row.ingredientMetadata?.selectedProduct?.name).toBe(product.name);
   expect(screen.queryByText("Synthetic Brand Tomato Sauce")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "See Product Options" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Find Brands" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Clear" })).toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalled();
 });
 
-test("a standalone generic meal-card ingredient offers See Product Options and no automatic lookup", async () => {
+test("a standalone generic meal-card ingredient offers Find Brands and no automatic lookup", async () => {
   const f = fixture();
   f.store.getState().addItems([generic()]);
   await f.store.getState().hydrate();
   render(<SmartShoppingProductChoice item={f.store.getState().items[0]} enabled hasAccess
     onChoose={jest.fn()} onClear={jest.fn()} onUpgrade={jest.fn()} />);
-  expect(screen.getByRole("button", { name: "See Product Options" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Find Brands" })).toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalled();
   expect(f.request.mock.calls.every(([path]) => !path.includes("product-advisor"))).toBe(true);
 });

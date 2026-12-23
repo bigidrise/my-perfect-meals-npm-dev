@@ -34,6 +34,8 @@ describe("Snack Creator dietary transformation contract", () => {
   it("carries authoritative context through dispatch and fails explicitly for protected identities", () => {
     expect(source).toContain("request.protocolEnvelope, request.generationContext");
     expect(source).toContain("if (protectedIdentity)");
-    expect(source).toContain("without changing it into a different food");
+    expect(source).toContain("validateDishIdentity(protectedIdentity, tempSnack)");
+    expect(source).toContain("FOOD IDENTITY VIOLATION: preserve recognizable");
+    expect(source).toContain("No replacement food was returned.");
   });
 });

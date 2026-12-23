@@ -1,3 +1,5 @@
+import { getGetawayMessage } from "@shared/getawayMessages";
+import { resolveRequestLanguagePreference } from "../../utils/languageInstruction";
 import axios from "axios";
 import { findVenueByText, findVenueByIdentity, hasNamedVenueIdentity, venueLookupTokens, venueSearchIdentity } from "./engine";
 import type { VenueType } from "./types";
@@ -86,8 +88,8 @@ export async function discoverVenue(query: string, requestId?: string): Promise<
     return {
     source: "none", found: false, name: query, type: "other", zones: [], confidence: "low",
     ...(reliable ? { uncertainty: reason === "provider_unavailable" || reason === "provider_not_configured"
-      ? "Venue search is temporarily unavailable. Please try again later, or ask the coach for general guidance."
-      : "We couldn't confidently identify this venue. Add its city, country, or full name and search again." } : {}),
+      ? getGetawayMessage(resolveRequestLanguagePreference(null), "venueSearchUnavailable")
+      : getGetawayMessage(resolveRequestLanguagePreference(null), "venueIdentityUnresolved") } : {}),
     };
   };
   if (!normalized) {

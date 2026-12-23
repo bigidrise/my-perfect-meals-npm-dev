@@ -22,6 +22,7 @@ import {
   fetchWorkspaceAvailability,
 } from "@/lib/workspaceAvailability";
 import { deriveStudioNavigationAccess } from "@/lib/studioNavigationAccess";
+import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 
 interface Props {
   children: ReactNode;
@@ -77,6 +78,11 @@ export default function DesktopLayout({ children }: Props) {
   const studioNavigation = deriveStudioNavigationAccess(
     availability,
     user?.professionalRole,
+    {
+      development: IS_DEVELOPMENT,
+      operatingStatus: user?.operatingStatus,
+      physicianInterface: user?.developmentPhysicianStudioInterface,
+    },
   );
 
   const proUnreadCount = useProUnreadCount();
@@ -134,7 +140,7 @@ export default function DesktopLayout({ children }: Props) {
   return (
     <DesktopLayoutProvider value={true}>
       {showWorkspaceChooser && <WorkspaceChooser onSelected={() => setShowWorkspaceChooser(false)} />}
-      <div className="flex h-screen bg-neutral-950 text-white overflow-hidden">
+      <div className="flex h-screen bg-neutral-950 text-white overflow-clip">
         <aside
           className={`w-60 shrink-0 border-r border-white/10 flex flex-col overflow-y-auto transition-colors duration-300 pb-20 ${
             isStudioActive ? "bg-[rgba(30,90,180,0.06)]" : "bg-black"
@@ -225,7 +231,7 @@ export default function DesktopLayout({ children }: Props) {
           {(studioNavigation.studioVisible ||
             studioNavigation.careTeamVisible ||
             studioNavigation.proPortalVisible) && (
-            <div className="px-3 pb-4 border-t border-white/10 pt-3 space-y-1">
+            <div data-walkthrough-target="studio-workspace-navigation" className="px-3 pb-4 border-t border-white/10 pt-3 space-y-1">
               <div className="px-3 pb-1">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-white/30">
                   {t("workspaces")}
@@ -246,6 +252,7 @@ export default function DesktopLayout({ children }: Props) {
 
               {studioNavigation.studioVisible && (
                 <button
+                  data-walkthrough-target="studio-workspace-switch"
                   onClick={handleStudioSpace}
                   className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
                     isStudioActive
@@ -254,7 +261,7 @@ export default function DesktopLayout({ children }: Props) {
                   }`}
                 >
                   <Briefcase className="w-4 h-4 shrink-0" />
-                  {availability?.studio.kind === "clinic" ? "Clinic" : t("studioWorkspace")}
+                  {t("studioWorkspace")}
                 </button>
               )}
 
@@ -299,6 +306,7 @@ export default function DesktopLayout({ children }: Props) {
                 <>
                   {studioNavigation.careTeamVisible && (
                     <button
+                      data-walkthrough-target="studio-care-navigation"
                       onClick={() => {
                         localStorage.setItem("mpm_active_space", "workspace");
                         if (studioNavigation.careTeamDestination) {
@@ -318,6 +326,7 @@ export default function DesktopLayout({ children }: Props) {
 
                   {studioNavigation.proPortalVisible && (
                     <button
+                      data-walkthrough-target="studio-pro-portal-navigation"
                       onClick={() => {
                         localStorage.setItem("mpm_active_space", "workspace");
                         if (studioNavigation.proPortalDestination) {
@@ -346,10 +355,18 @@ export default function DesktopLayout({ children }: Props) {
           )}
         </aside>
 
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-clip">
           <DesktopHeader />
-          <div className="relative flex-1 overflow-hidden">
-            <main className="h-full overflow-y-auto px-6 py-6 desktop-content">
+          <div className="relative flex-1 min-h-0 overflow-clip">
+            <main
+              className={`h-full overflow-y-auto desktop-content ${
+                location === "/academy" ||
+                location.startsWith("/academy/") ||
+                location.startsWith("/certifications/")
+                  ? "p-0"
+                  : "px-6 py-6"
+              }`}
+            >
               <div className="desktop-page-reset">{children}</div>
             </main>
             {isStudioActive && isOnPersonalRoute && (

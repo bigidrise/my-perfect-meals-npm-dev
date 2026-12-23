@@ -213,7 +213,8 @@ describe.each([
       fireEvent.click(screen.getByRole("button", { name: `Choose ${choice.name}` }));
       expect(screen.getByTestId("selected-image")).toHaveAttribute("src", choice.imageUrl);
       expect(screen.getByText(new RegExp(choice.ingredients[0].name))).toBeInTheDocument();
-      expect(screen.getByText(`${choice.nutrition.calories}`)).toBeInTheDocument();
+      expect(screen.getByText(/Nutrition per serving/)).toBeInTheDocument();
+      expect(screen.getByText(`${choice.nutrition.calories / choice.servings}`)).toBeInTheDocument();
       expect(screen.getByText(choice.instructions)).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Save selected" }));
       fireEvent.click(screen.getByRole("button", { name: "Add/log selected" }));

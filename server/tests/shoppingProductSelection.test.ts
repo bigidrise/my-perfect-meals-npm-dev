@@ -1,4 +1,8 @@
 import { shoppingSelectionBridge } from "../services/productDiscovery/shoppingSelectionBridge";
+import { productProfileReference } from "../services/productDiscovery/productProfileAssessment";
+import { resolveProductRulePolicy, DEVELOPMENT_CATALOG_IDENTITY_POLICY } from "../services/productDiscovery/ruleEvidenceRegistry";
+import { evaluateProductCandidate } from "../services/productDiscovery/evaluateProductCandidate";
+
 import { canonicalShoppingIngredient, parseShoppingProductSelection } from "../../shared/shoppingProductSelection";
 import { requireProAccess } from "../middleware/requireProAccess";
 import type { ProductCandidate, ProductEligibilityDecision } from "../../shared/productCandidateContract";
@@ -116,4 +120,113 @@ test("Pro middleware still rejects Essential access and allows actual Pro access
   } finally {
     if (previous === undefined) delete process.env.BILLING_ENFORCED; else process.env.BILLING_ENFORCED = previous;
   }
+});
+
+describe.each<[string, string | undefined]>([
+  ["development", undefined],
+  ["development", "1"],
+  ["production", undefined],
+  ["production", "1"],
+  ["test", undefined],
+])("selection and verification parity: %s / %s", (environment, deployment) => {
+  let previousEnvironment: string | undefined;
+  let previousDeployment: string | undefined;
+
+  const currentSubject: ProductSubjectSnapshot = {
+    ...subject,
+    actorUserId: subject.subjectId,
+    dateISO: "2026-10-21",
+    protocolStateReference: "synthetic-current-protocol",
+    issues: [],
+    dietaryIdentity: [],
+    allergies: [],
+    explicitAvoidances: [],
+    dislikes: [],
+    preferences: [],
+    profileFactors: [],
+    medicalHardLimitNames: [],
+    medicalOptimizationNames: [],
+    providerInterventionKeys: [],
+    glp1Active: false,
+    alphaGalActive: false,
+    pregnancyActive: false,
+    dailyNutritionAvailable: true,
+    clinicalDirectiveAuthority: "shadow_only_not_effective_for_food",
+  };
+
+  beforeEach(() => {
+    previousEnvironment = process.env.NODE_ENV;
+    previousDeployment = process.env.REPLIT_DEPLOYMENT;
+    process.env.NODE_ENV = environment;
+    if (deployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = deployment;
+  });
+
+  afterEach(() => {
+    if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousEnvironment;
+    if (previousDeployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+    else process.env.REPLIT_DEPLOYMENT = previousDeployment;
+  });
+
+  test("eligible selection retains the current profile reference", () => {
+    const result = shoppingSelectionBridge(candidate, decision, currentSubject, [], ingredient);
+    expect(result.eligible).toBe(true);
+    const selection = parseShoppingProductSelection(result.selection);
+    expect(selection.product.assessment).toMatchObject({
+      status: "eligible_at_evaluation",
+      profileContextReference: productProfileReference(currentSubject),
+      subjectReference: currentSubject.subjectId,
+      policyVersion: DEVELOPMENT_CATALOG_IDENTITY_POLICY.version,
+    });
+  });
+
+  test("missing protocol reference is never fabricated", () => {
+    const result = shoppingSelectionBridge(candidate, decision, subject, [], ingredient);
+    expect(result.eligible).toBe(true);
+    expect(result.selection!.product.assessment.profileContextReference).toBeUndefined();
+  });
+
+  test("unresolved clinical authority still blocks selection", () => {
+    const result = shoppingSelectionBridge(candidate, decision, currentSubject,
+      [{ id: "clinical:synthetic", classification: "hard" }], ingredient);
+    expect(result.eligible).toBe(false);
+    expect(result.selection).toBeUndefined();
+  });
+
+  test("unavailable clinical policy receives a distinct reason without approval", () => {
+    const policy = resolveProductRulePolicy({
+      ...currentSubject,
+      medicalHardLimitNames: ["Synthetic clinical restriction"],
+    }, DEVELOPMENT_CATALOG_IDENTITY_POLICY, "2026-10-21");
+
+    expect(policy.context.distinctVerificationReasons).toBe(true);
+    expect(policy.context.policyStatus).toBe("unresolved");
+
+    const result = evaluateProductCandidate(candidate, policy.context, []);
+    expect(result.status).toBe("needs_verification");
+    expect(result.reasons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "policy_unavailable" }),
+    ]));
+
+    const legacy = evaluateProductCandidate(candidate, {
+      ...policy.context, distinctVerificationReasons: false,
+    }, []);
+    expect(result.status).toBe(legacy.status);
+    expect(result.presentation).toBe(legacy.presentation);
+    expect(result.continueDiscovery).toBe(legacy.continueDiscovery);
+  });
+
+  test("unresolved subject authority retains its distinct reason", () => {
+    const policy = resolveProductRulePolicy({
+      ...currentSubject,
+      status: "unresolved",
+    }, DEVELOPMENT_CATALOG_IDENTITY_POLICY, "2026-10-21");
+
+    const result = evaluateProductCandidate(candidate, policy.context, []);
+    expect(result.status).toBe("needs_verification");
+    expect(result.reasons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "context_unavailable" }),
+    ]));
+  });
 });

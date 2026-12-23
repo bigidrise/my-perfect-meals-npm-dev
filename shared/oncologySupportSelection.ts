@@ -1,3 +1,8 @@
+import {
+  ONCOLOGY_LEGACY_SYMPTOMS,
+  type OncologyLegacySymptom,
+} from "./oncologyProfile";
+
 /** Existing oncology symptoms only; no diagnostic or treatment authority. */
 export const ONCOLOGY_SYMPTOM_OPTIONS = [
   { value: "low_appetite", label: "Low appetite" },
@@ -7,7 +12,7 @@ export const ONCOLOGY_SYMPTOM_OPTIONS = [
   { value: "gi_sensitivity", label: "Digestive sensitivity" },
 ] as const;
 
-export type OncologySymptomSelection = typeof ONCOLOGY_SYMPTOM_OPTIONS[number]["value"];
+export type OncologySymptomSelection = OncologyLegacySymptom;
 export interface OncologySupportSelection {
   enabled: boolean;
   symptoms: OncologySymptomSelection[];
@@ -20,7 +25,7 @@ export function readOncologySupportSelection(value: unknown): OncologySupportSel
   if (value == null) return { enabled: false, symptoms: [], emphasis: { highProteinNutrientDensity: true } };
   const context = value as OncologySupportSelection;
   if (typeof context.enabled !== "boolean" || !Array.isArray(context.symptoms) ||
-      context.symptoms.some(s => !ONCOLOGY_SYMPTOM_OPTIONS.some(option => option.value === s)) ||
+      context.symptoms.some(s => !ONCOLOGY_LEGACY_SYMPTOMS.includes(s)) ||
       typeof context.emphasis?.highProteinNutrientDensity !== "boolean") {
     throw new Error("The stored oncology support configuration could not be verified.");
   }

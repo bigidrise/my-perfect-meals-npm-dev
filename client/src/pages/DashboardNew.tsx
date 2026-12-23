@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useLocation } from "wouter";
 import { useOrgFlag } from "@/contexts/OrgContext";
 import { useQuery } from "@tanstack/react-query";
@@ -108,7 +109,10 @@ export default function DashboardNew() {
   const { user } = useAuth();
   const { data: effectiveMenuBuilder } = useMyPerfectMenuBuilder();
   const { toast } = useToast();
-  const { t } = useTranslation("dashboard");
+  const { t, i18n } = useTranslation("dashboard");
+  const studioT = (key: string, options?: Record<string, unknown>) =>
+    t(`studioMessages.${key}`, { ...options, ns: "translation" });
+  const messageLocale = i18n.resolvedLanguage || i18n.language;
   const { requestUpgrade } = useUpgradeModal();
   const showMarketplace = useOrgFlag("partnerMarketplace");
   const [showScanner, setShowScanner] = useState(false);
@@ -195,7 +199,7 @@ export default function DashboardNew() {
   tabletOpenRef.current = tabletOpen;
   const tabletSeenRef = useRef<ClientInboxReadState>({ latestAt: 0, ids: [] });
   const isCurrentTabletAccount = (id: string | undefined) =>
-    !developmentClientMessagingEnabled || id === tabletAccountRef.current;
+    id === tabletAccountRef.current;
 
   const markTabletRead = useCallback((messages: any[]) => {
     if (!developmentClientMessagingEnabled || !tabletAccountRef.current) return;
@@ -265,12 +269,49 @@ export default function DashboardNew() {
   const providerScrollNearBottomRef = useRef(true);
   const providerPreviousMessageIdsRef = useRef<readonly string[] | null>(null);
   const providerInitialScrollPendingRef = useRef(false);
+  const translationGeneration = useRef(0);
+
+  useEffect(() => {
+    setTabletMessages([]);
+    setTabletInput("");
+    setTabletError(null);
+    setTabletOpen(false);
+    setTabletHasUnread(false);
+    setProviderMessages([]);
+    setProviderInput("");
+    setProviderError(null);
+    setProviderOpen(false);
+    setProviderHasUnread(false);
+    setProviderHasNewMessagesBelow(false);
+    setProviderSending(false);
+    providerInitialLoad.current = true;
+    providerPreviousMessageIdsRef.current = null;
+    providerInitialScrollPendingRef.current = false;
+    providerScrollNearBottomRef.current = true;
+  }, [user?.id]);
+
+
+  useEffect(() => {
+    translationGeneration.current++;
+    tabletTranslationCache.current.clear();
+    providerTranslationCache.current.clear();
+    setTabletTranslatingId(null);
+    setProviderTranslatingId(null);
+    setTabletMessages(prev => prev.map(entry => ({
+      ...entry, translatedBody: undefined,
+    })));
+    setProviderMessages(prev => prev.map(entry => ({
+      ...entry, translatedBody: undefined,
+    })));
+  }, [user?.id, messageLocale]);
+
 
   const fetchClientTablet = useCallback(async () => {
     const accountId = user?.id;
     const sequence = ++tabletFetchSequence.current;
-    const isCurrent = () => !developmentClientMessagingEnabled ||
-      (tabletAccountRef.current === accountId && tabletFetchSequence.current === sequence);
+    const isCurrent = () =>
+      tabletAccountRef.current === accountId &&
+      (!developmentClientMessagingEnabled || tabletFetchSequence.current === sequence);
     if (tabletInitialLoad.current) {
       setTabletLoading(true);
     }
@@ -308,7 +349,9 @@ export default function DashboardNew() {
         const prevMap = new Map(prev.map((m: any) => [m.id, m]));
         return msgs.map((m: any) => ({
           ...m,
-          translatedBody: prevMap.get(m.id)?.translatedBody,
+          translatedBody: prevMap.get(m.id)?.body === m.body
+            ? prevMap.get(m.id)?.translatedBody
+            : undefined,
         }));
       });
 
@@ -392,11 +435,14 @@ export default function DashboardNew() {
       return;
     }
     if (tabletTranslatingId) return;
-    const cacheKey = `${entry.id}_translate`;
+    const generation = translationGeneration.current;
+    const isCurrentTranslation = () =>
+      generation === translationGeneration.current;
+    const cacheKey = JSON.stringify([entry.id, messageLocale, entry.body]);
     if (tabletTranslationCache.current.has(cacheKey)) {
       setTabletMessages((prev) =>
         prev.map((n: any) =>
-          n.id === entry.id
+          n.id === entry.id && n.body === entry.body
             ? {
                 ...n,
                 translatedBody: n.translatedBody
@@ -416,24 +462,28 @@ export default function DashboardNew() {
         credentials: "include",
         body: JSON.stringify({
           content: { name: "Message", description: entry.body },
-          targetLanguage: navigator.language?.split("-")[0] || "es",
+          targetLanguage: messageLocale, mode: "messaging",
         }),
       });
       if (!res.ok) throw new Error("Translation failed");
       const data = await res.json();
+      if (!isCurrentTranslation()) return;
       if (!isCurrentTabletAccount(accountId)) return;
       const translated =
-        data.translated?.description || data.description || entry.body;
+        data.translated?.description ?? data.description;
+      if (typeof translated !== "string" || !translated.trim()) {
+        throw new Error("Translation failed");
+      }
       tabletTranslationCache.current.set(cacheKey, translated);
       setTabletMessages((prev) =>
         prev.map((n: any) =>
-          n.id === entry.id ? { ...n, translatedBody: translated } : n,
+          n.id === entry.id && n.body === entry.body ? { ...n, translatedBody: translated } : n,
         ),
       );
     } catch {
-      setTabletError("Translation failed");
+      if (isCurrentTranslation()) setTabletError(studioT("translationFailed"));
     } finally {
-      if (isCurrentTabletAccount(accountId)) setTabletTranslatingId(null);
+      if (isCurrentTabletAccount(accountId)) if (isCurrentTranslation()) setTabletTranslatingId(null);
     }
   };
 
@@ -690,6 +740,9 @@ export default function DashboardNew() {
 
   // ── Provider inbox functions (fully independent) ──────────────────────────
   const fetchProviderTablet = useCallback(async () => {
+    const accountId = user?.id;
+    if (!accountId || tabletAccountRef.current !== accountId) return;
+    const isCurrent = () => tabletAccountRef.current === accountId;
     if (providerInitialLoad.current) setProviderLoading(true);
     setProviderError(null);
     try {
@@ -697,6 +750,7 @@ export default function DashboardNew() {
         headers: { ...getAuthHeaders() },
         credentials: "include",
       });
+      if (!isCurrent()) return;
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
           // This endpoint is client-workspace-only. A professional can be
@@ -711,10 +765,16 @@ export default function DashboardNew() {
         return;
       }
       const data = await res.json();
+      if (!isCurrent()) return;
       const msgs = data.messages || [];
       setProviderMessages((prev) => {
-        if (JSON.stringify(prev.map((m: any) => m.id)) === JSON.stringify(msgs.map((m: any) => m.id))) return prev;
-        return msgs;
+        const prevMap = new Map(prev.map((m: any) => [m.id, m]));
+        return msgs.map((m: any) => ({
+          ...m,
+          translatedBody: prevMap.get(m.id)?.body === m.body
+            ? prevMap.get(m.id)?.translatedBody
+            : undefined,
+        }));
       });
       const seenTime = parseInt(localStorage.getItem("mpm.tablet.provider.lastSeen") || "0", 10);
       const proMsgs = msgs.filter((m: any) => m.sender === "pro");
@@ -724,12 +784,14 @@ export default function DashboardNew() {
         setProviderHasUnread(false);
       }
     } catch {
-      setProviderError("Failed to load messages");
+      if (isCurrent()) setProviderError("Failed to load messages");
     } finally {
-      setProviderLoading(false);
-      providerInitialLoad.current = false;
+      if (isCurrent()) {
+        setProviderLoading(false);
+        providerInitialLoad.current = false;
+      }
     }
-  }, []);
+  }, [user?.id]);
 
   const handleProviderSend = async () => {
     if (!hasProviderConnection) return;
@@ -762,11 +824,14 @@ export default function DashboardNew() {
 
   const handleProviderTranslate = async (entry: any) => {
     if (!hasProviderConnection || providerTranslatingId) return;
-    const cacheKey = `${entry.id}_translate`;
+    const generation = translationGeneration.current;
+    const isCurrentTranslation = () =>
+      generation === translationGeneration.current;
+    const cacheKey = JSON.stringify([entry.id, messageLocale, entry.body]);
     if (providerTranslationCache.current.has(cacheKey)) {
       setProviderMessages((prev) =>
         prev.map((n: any) =>
-          n.id === entry.id
+          n.id === entry.id && n.body === entry.body
             ? { ...n, translatedBody: n.translatedBody ? undefined : providerTranslationCache.current.get(cacheKey) }
             : n
         )
@@ -781,20 +846,24 @@ export default function DashboardNew() {
         credentials: "include",
         body: JSON.stringify({
           content: { name: "Message", description: entry.body },
-          targetLanguage: navigator.language?.split("-")[0] || "es",
+          targetLanguage: messageLocale, mode: "messaging",
         }),
       });
       if (!res.ok) throw new Error("Translation failed");
       const data = await res.json();
-      const translated = data.translated?.description || data.description || entry.body;
+      if (!isCurrentTranslation()) return;
+      const translated = data.translated?.description ?? data.description;
+      if (typeof translated !== "string" || !translated.trim()) {
+        throw new Error("Translation failed");
+      }
       providerTranslationCache.current.set(cacheKey, translated);
       setProviderMessages((prev) =>
-        prev.map((n: any) => n.id === entry.id ? { ...n, translatedBody: translated } : n)
+        prev.map((n: any) => n.id === entry.id && n.body === entry.body ? { ...n, translatedBody: translated } : n)
       );
     } catch {
-      setProviderError("Translation failed");
+      if (isCurrentTranslation()) setProviderError(studioT("translationFailed"));
     } finally {
-      setProviderTranslatingId(null);
+      if (isCurrentTranslation()) setProviderTranslatingId(null);
     }
   };
 
@@ -997,8 +1066,8 @@ export default function DashboardNew() {
       testId: "biometrics",
     },
     {
-      title: t("savedMeals"),
-      description: t("savedMealsDesc"),
+      title: t("more:favoritesTitle", "Favorites"),
+      description: t("savedMeals"),
       icon: Heart,
       route: "/saved-meals",
       size: "small",
@@ -1128,8 +1197,9 @@ export default function DashboardNew() {
             : "calc(env(safe-area-inset-top, 0px) + 6rem)",
         }}
       >
-        <div className="flex justify-end">
-          <HowThisWorksLink featureKey="dashboard" labelKey="tutorialControl.howItWorks" />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <WalkthroughPageButton />
+          <span><HowThisWorksLink featureKey="dashboard" labelKey="tutorialControl.howItWorks" /></span>
         </div>
         <PatternAlertBanner />
         <TipsBanner />
@@ -1171,7 +1241,7 @@ export default function DashboardNew() {
          <GettingStartedCard />
          <NutritionPersonalizationSummaryCard />
 
-        {COACHES_CORNER_ENABLED && <CoachCornerCard />}
+        {COACHES_CORNER_ENABLED && <div data-walkthrough-target="ask-chef"><CoachCornerCard /></div>}
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -1182,7 +1252,7 @@ export default function DashboardNew() {
           {showLegacyProfessionalMessaging ? (
             <>
               {/* Card 1: Client Messages inbox */}
-              <div className="relative">
+              <div className="relative" data-walkthrough-target="messages">
                 <div className="pointer-events-none absolute -inset-1 rounded-xl blur-md opacity-70" style={{ background: "radial-gradient(120% 120% at 50% 0%, rgba(20,184,166,0.5), rgba(20,184,166,0.25), rgba(0,0,0,0))" }} />
               <Card
                 className={`relative cursor-pointer active:scale-[0.98] bg-black/30 backdrop-blur-lg transition-all duration-300 rounded-xl shadow-md ${proUnreadCount > 0 ? "border-2 border-orange-400 shadow-[0_0_0_3px_rgba(249,115,22,0.25),0_0_28px_rgba(249,115,22,0.8)]" : "border border-teal-500/30"}`}
@@ -1249,7 +1319,7 @@ export default function DashboardNew() {
             <div className="relative">
               <div className="pointer-events-none absolute -inset-1 rounded-xl blur-md opacity-70" style={{ background: "radial-gradient(120% 120% at 50% 0%, rgba(180,154,82,0.5), rgba(180,154,82,0.25), rgba(0,0,0,0))" }} />
             <Card
-              data-testid="client-messages-entry"
+              data-testid="client-messages-entry" data-walkthrough-target="messages"
               className={`relative cursor-pointer active:scale-[0.98] bg-black/30 backdrop-blur-lg transition-all duration-300 rounded-xl shadow-md ${tabletHasUnread ? "border-2 border-orange-400 shadow-[0_0_0_3px_rgba(249,115,22,0.25),0_0_28px_rgba(249,115,22,0.8)]" : "border border-[#B49A52]/30"}`}
               onClick={() => setTabletOpen(!tabletOpen)}
             >
@@ -1383,11 +1453,11 @@ export default function DashboardNew() {
                             {entry.sender === "client" ? t("you") : t("coach")}{" "}
                             &middot;{" "}
                             {new Date(entry.createdAt).toLocaleDateString(
-                              undefined,
+                              messageLocale,
                               { month: "short", day: "numeric" },
                             )}{" "}
                             {new Date(entry.createdAt).toLocaleTimeString(
-                              undefined,
+                              messageLocale,
                               { hour: "numeric", minute: "2-digit" },
                             )}
                           </span>
@@ -1413,8 +1483,8 @@ export default function DashboardNew() {
                                 handleTabletDelete(entry);
                               }}
                               className="text-red-500 p-0.5"
-                              title={entry.contentType === "video" ? "Delete for me" : t("delete")}
-                              aria-label={entry.contentType === "video" ? "Delete video from my history" : t("delete")}
+                              title={entry.contentType === "video" ? studioT("deleteForMe") : t("delete")}
+                              aria-label={entry.contentType === "video" ? studioT("deleteVideoFromHistory") : t("delete")}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1426,24 +1496,24 @@ export default function DashboardNew() {
                             {entry.videoMediaState === "expired" || entry.videoMediaState === "deleted" ? (
                               <p className="text-xs text-white/45 italic">
                                 {entry.videoMediaState === "deleted"
-                                   ? "Private video deleted. Its transcript remains available independently, subject to the platform's applicable retention policy."
-                                  : "This video is no longer available. Its transcript remains available independently, subject to the platform's applicable retention policy."}
+                                   ? studioT("videoDeleted")
+                                  : studioT("videoExpired")}
                               </p>
                             ) : entry.videoMediaState === "transcription_failed" ? (
                               <p className="text-xs text-white/45 italic">
-                                This video could not be verified and cannot be played. Its private media is managed automatically.
+                                {studioT("videoVerificationFailed")}
                               </p>
                             ) : entry.videoMediaState === "moderation_failed" ? (
                               <p className="text-xs text-white/45 italic">
-                                This video was blocked during moderation and cannot be played. Its private media is managed automatically.
+                                {studioT("videoModerationFailed")}
                               </p>
                             ) : entry.videoMediaState === "deletion_failed" ? (
                               <p className="text-xs text-white/45 italic">
-                                Automatic private-media cleanup is pending. This video cannot be played.
+                                {studioT("videoCleanupPending")}
                               </p>
                             ) : !["ready", "expiration_pending"].includes(entry.videoMediaState) ? (
                               <p className="text-xs text-white/45 italic">
-                                This video is still being verified and cannot be played yet.
+                                {studioT("videoVerificationPending")}
                               </p>
                             ) : tabletOpenVideoId === entry.id && tabletVideoUrls[entry.id] ? (
                               <video
@@ -1452,7 +1522,7 @@ export default function DashboardNew() {
                                 playsInline
                                 onError={() => {
                                   if (developmentClientMessagingEnabled) {
-                                    setTabletPlaybackError("The video could not be played in this browser");
+                                    setTabletPlaybackError(studioT("browserVideoPlaybackFailed"));
                                     setTabletOpenVideoId(null);
                                   }
                                 }}
@@ -1476,7 +1546,7 @@ export default function DashboardNew() {
                               </span>
                             </div>
                             <p className="text-[10px] text-white/45 leading-snug">
-                              After verified completion, this video is available for 15 more minutes before private media is removed. The transcript remains available independently until you choose Delete for me, subject to the platform's applicable retention policy.
+                              {studioT("clientVideoRetention")}
                             </p>
                             {entry.videoTranscriptStatus === "completed" && entry.transcript && (
                               <p className="text-xs text-white/75 leading-relaxed italic border-l-2 border-violet-400/40 pl-2">
@@ -1487,7 +1557,7 @@ export default function DashboardNew() {
                               <p className="text-[10px] text-white/35 italic">{t("Video transcript unavailable.")}</p>
                             )}
                             {entry.videoMediaState === "expiration_pending" && entry.videoExpiresAt && (
-                              <p className="text-[10px] text-amber-300">Available until {new Date(entry.videoExpiresAt).toLocaleString()}.</p>
+                              <p className="text-[10px] text-amber-300">{studioT("availableUntil", { date: new Date(entry.videoExpiresAt).toLocaleString(messageLocale) })}</p>
                             )}
                           </div>
                         ) : entry.contentType === "voice" ? (
@@ -1586,7 +1656,7 @@ export default function DashboardNew() {
                         size="sm"
                         disabled={tabletVoiceSending}
                         onClick={sendTabletVoice}
-                        aria-label={developmentClientMessagingEnabled ? "Send voice message" : undefined}
+                        aria-label={developmentClientMessagingEnabled ? studioT("sendVoiceMessage") : undefined}
                         className="bg-orange-600 px-3 shrink-0"
                       >
                         {tabletVoiceSending ? (
@@ -1703,8 +1773,8 @@ export default function DashboardNew() {
                           <span className="text-[10px] text-white/40">
                             {entry.sender === "client" ? t("you") : t("provider")}{" "}
                             &middot;{" "}
-                            {new Date(entry.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}{" "}
-                            {new Date(entry.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                            {new Date(entry.createdAt).toLocaleDateString(messageLocale, { month: "short", day: "numeric" })}{" "}
+                            {new Date(entry.createdAt).toLocaleTimeString(messageLocale, { hour: "numeric", minute: "2-digit" })}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
@@ -1776,7 +1846,7 @@ export default function DashboardNew() {
           transition={{ delay: 0.15, duration: 0.5 }}
             className="mb-4"
         >
-          <ComplianceCard userId={user?.id} />
+          <div data-walkthrough-target="daily-summary"><ComplianceCard userId={user?.id} /></div>
         </motion.div>
 
         <motion.div
@@ -1785,14 +1855,14 @@ export default function DashboardNew() {
           transition={{ delay: 0.25, duration: 0.5 }}
            className="mb-4"
         >
-             <Card onClick={() => setLocation("/foods-i-enjoy")} className="group relative cursor-pointer overflow-hidden rounded-xl border border-violet-400/40 bg-gradient-to-r from-black via-violet-800/65 to-black backdrop-blur-lg transition-all hover:border-violet-300/70 hover:shadow-[0_0_28px_rgba(139,92,246,0.22)]" style={{ backgroundColor: "transparent" }} data-testid="card-foods-i-enjoy">
+             <Card onClick={() => setLocation("/foods-i-enjoy")} className="group relative cursor-pointer overflow-hidden rounded-xl border border-violet-400/40 bg-gradient-to-r from-black via-violet-800/65 to-black backdrop-blur-lg transition-all hover:border-violet-300/70 hover:shadow-[0_0_28px_rgba(139,92,246,0.22)]" style={{ backgroundColor: "transparent" }} data-testid="card-foods-i-enjoy" data-walkthrough-target="my-perfect-menu">
                 <div
                   aria-label={t("New")}
                   className="pointer-events-none absolute right-3 top-3 z-10 -rotate-6 rounded-sm border-2 border-red-600 bg-white px-3 py-1 text-sm font-black uppercase tracking-[0.16em] text-red-600 shadow-[3px_3px_0_rgba(220,38,38,0.9)]"
                 >
                   {t("New")}
                 </div>
-                {effectiveMenuBuilder?.builder.displayName && (
+                {effectiveMenuBuilder?.builder?.displayName && (
                   <div className="absolute bottom-3 right-3 max-w-[58%] rounded-full border border-emerald-300 bg-emerald-600 px-2.5 py-1 text-right text-[10px] font-extrabold leading-tight tracking-wide text-white shadow-md shadow-emerald-500/25 sm:max-w-none sm:px-3.5 sm:py-1.5 sm:text-xs">
                     {effectiveMenuBuilder.builder.displayName}
                   </div>
@@ -1818,7 +1888,7 @@ export default function DashboardNew() {
           transition={{ delay: 0.3, duration: 0.5 }}
           className="mb-4"
         >
-          <HydrationDashboardCard />
+          <div data-walkthrough-target="hydration"><HydrationDashboardCard /></div>
         </motion.div>
 
         <motion.div
@@ -1833,7 +1903,7 @@ export default function DashboardNew() {
               className="relative cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(16,185,129,0.45)] active:scale-95 bg-gradient-to-r from-black via-emerald-950/30 to-black backdrop-blur-lg border border-emerald-500/30 hover:border-emerald-500/60 rounded-xl group"
               style={{ backgroundColor: "transparent" }}
               onClick={() => setLocation("/shopping-list-v2")}
-              data-testid="card-shopping-list"
+              data-testid="card-shopping-list" data-walkthrough-target="shopping-list"
             >
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
@@ -1908,7 +1978,7 @@ export default function DashboardNew() {
               }}
               className="relative cursor-pointer transition-all duration-300 hover:scale-[1.01] hover:shadow-[0_0_30px_rgba(203,213,225,0.45)] active:scale-95 bg-gradient-to-r from-black via-[rgba(203,213,225,0.12)] to-black backdrop-blur-lg border border-[#CBD5E1]/30 hover:border-[#CBD5E1]/60 rounded-xl group"
               style={{ backgroundColor: "transparent" }}
-              data-testid="card-recipe-scan"
+              data-testid="card-recipe-scan" data-walkthrough-target="recipe-maker"
             >
               <CardContent className="p-5">
                 <div className="flex items-center gap-4">
@@ -2002,12 +2072,15 @@ export default function DashboardNew() {
                   onClick={() => handleCardClick(feature.route)}
                   className={`relative cursor-pointer transition-all duration-300 hover:scale-[1.02] active:scale-95 bg-gradient-to-r ${glow.cardBg} backdrop-blur-lg border ${glow.border} ${glow.hoverBorder} ${glow.hoverShadow} rounded-xl group ${shouldFlash ? "flash-border" : ""}`}
                   style={{ backgroundColor: "transparent" }}
-                  data-testid={feature.testId}
+                  data-testid={feature.testId} data-walkthrough-target={feature.testId}
                 >
                   <CardContent className="p-6">
                     <div className="flex items-center gap-4">
                       <div className={`p-3 rounded-lg bg-gradient-to-br ${glow.iconBg} transition-all`}>
-                        <Icon className={`h-6 w-6 ${glow.iconColor}`} />
+                        <Icon
+                          className={`h-6 w-6 ${glow.iconColor}`}
+                          fill={feature.route === "/saved-meals" ? "currentColor" : "none"}
+                        />
                       </div>
                       <div>
                         <h3 className="text-base font-semibold text-white">
@@ -2033,7 +2106,7 @@ export default function DashboardNew() {
         >
           <MedicalSourcesInfo
             trigger={
-              <Card
+              <Card data-walkthrough-target="medical-sources"
                 className="cursor-pointer rounded-xl border border-blue-400/40 bg-gradient-to-r from-black via-blue-800/70 to-black backdrop-blur-lg transition-all hover:border-blue-300/70"
                 style={{ backgroundColor: "transparent" }}
                 data-testid="card-medical-safety"
@@ -2065,7 +2138,7 @@ export default function DashboardNew() {
               <button
                 onClick={() => setLocation("/planner")}
                 className="px-6 py-2 bg-gradient-to-r from-orange-500 to-orange-700 hover:from-orange-600 hover:to-orange-800 text-white font-semibold rounded-lg transition-all shadow-lg hover:shadow-xl"
-                data-testid="button-go-to-planner"
+                data-testid="button-go-to-planner" data-walkthrough-target="meal-builders"
               >
                 {t("goToBuilders")}
               </button>

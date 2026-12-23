@@ -7,6 +7,7 @@ import { Bell, X, Check } from "lucide-react";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { useToast } from "@/hooks/use-toast";
+import type { StudioAlertPreferencesSource } from "@/lib/studioAdapters";
 
 const INTERVALS = [
   { key: "2h",  label: "2 hours before" },
@@ -17,7 +18,7 @@ const INTERVALS = [
 
 type IntervalKey = typeof INTERVALS[number]["key"];
 
-export default function CheckInAlertPreferences() {
+export default function CheckInAlertPreferences({ source }: { source?: StudioAlertPreferencesSource } = {}) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Set<IntervalKey>>(new Set(["24h", "1w"]));
@@ -27,11 +28,11 @@ export default function CheckInAlertPreferences() {
 
   useEffect(() => {
     if (!open || loaded) return;
-    fetch(apiUrl("/api/check-in-schedules/prefs"), {
-      headers: getAuthHeaders(),
-    })
-      .then((r) => r.json())
-      .then((data) => {
+    const request = source
+      ? source.load().then((prefs) => ({ prefs }))
+      : fetch(apiUrl("/api/check-in-schedules/prefs"), { headers: getAuthHeaders() }).then((r) => r.json());
+    request
+      .then((data: any) => {
         if (data.prefs) {
           setSelected(new Set(data.prefs.intervals ?? ["24h", "1w"]));
           setEnabled(data.prefs.enabled !== false);
@@ -39,7 +40,7 @@ export default function CheckInAlertPreferences() {
         setLoaded(true);
       })
       .catch(() => setLoaded(true));
-  }, [open, loaded]);
+  }, [open, loaded, source]);
 
   const toggle = (key: IntervalKey) => {
     setSelected((prev) => {
@@ -53,16 +54,19 @@ export default function CheckInAlertPreferences() {
   const save = async () => {
     setSaving(true);
     try {
-      const res = await fetch(apiUrl("/api/check-in-schedules/prefs"), {
-        method: "PUT",
-        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ intervals: Array.from(selected), enabled }),
-      });
-      if (!res.ok) throw new Error("Save failed");
+      if (source) await source.save({ intervals: Array.from(selected), enabled });
+      else {
+        const res = await fetch(apiUrl("/api/check-in-schedules/prefs"), {
+          method: "PUT",
+          headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({ intervals: Array.from(selected), enabled }),
+        });
+        if (!res.ok) throw new Error("Save failed");
+      }
       toast({ title: "Saved", description: "Check-in alert preferences updated." });
       setOpen(false);
-    } catch {
-      toast({ title: "Error", description: "Could not save preferences.", variant: "destructive" });
+    } catch (e: any) {
+      toast({ title: "Error", description: source ? e.message : "Could not save preferences.", variant: "destructive" });
     } finally {
       setSaving(false);
     }

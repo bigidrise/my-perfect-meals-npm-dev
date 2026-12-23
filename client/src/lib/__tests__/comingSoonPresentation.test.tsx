@@ -1,9 +1,18 @@
+/** @jest-environment jsdom */
 import React from "react";
-import { fireEvent, render, screen, cleanup } from "@testing-library/react";
+import i18n from "@/i18n";
+import { act, fireEvent, render, screen, cleanup } from "@testing-library/react";
 import fs from "node:fs";
 
 let mockDevelopment = true;
 let mockDesktop = false;
+let mockPregnancyPageVisible = true;
+
+jest.mock("@shared/familyFeatureVisibility", () => ({
+  get PREGNANCY_PAGE_VISIBLE() { return mockPregnancyPageVisible; },
+  PREGNANCY_COACH_VISIBLE: false,
+  PARENTS_CORNER_VISIBLE: false,
+}));
 jest.mock("@/lib/developmentComingSoon", () => ({
   get developmentComingSoonEnabled() { return mockDevelopment; },
 }));
@@ -34,7 +43,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { post } from "@/lib/api";
 import { getDisplayFeaturesForTier, IOS_DISPLAY_FEATURES } from "@shared/planFeatures";
 
-beforeEach(() => {
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
+  mockPregnancyPageVisible = true;
   mockDevelopment = true; mockDesktop = false;
   window.history.replaceState({}, "", "/lifestyle/ai-pairing-advisor");
 });
@@ -53,11 +64,15 @@ it("reuses Pregnancy spacing with one inset and a non-header mobile element", ()
     title: "Coming Soon", description: "Future", headerLabel: "Feature",
     backHref: "/lifestyle", backLabel: "Back", testId: "sample",
   };
-  expect(Presentation(props).props.style.paddingTop).toBe("env(safe-area-inset-top, 0px)");
   const { container } = render(<Presentation {...props} />);
   expect(container.querySelector("header")).toBeNull();
   // JSDOM discards env() values; check the actual browser-bound React tree.
-  expect(JSON.stringify(Presentation(props)).match(/safe-area-inset-top/g)).toHaveLength(1);
+  const section = screen.getByTestId("sample");
+  const propsKey = Object.keys(section).find(key => key.startsWith("__reactProps$"));
+  expect(propsKey).toBeDefined();
+  const renderedProps = (section as unknown as Record<string, any>)[propsKey!];
+  expect(renderedProps.style.paddingTop).toBe("env(safe-area-inset-top, 0px)");
+  expect(container.querySelectorAll('[data-testid="sample"]')).toHaveLength(1);
   expect(container.querySelector('[style*="height"]')).toBeNull();
 });
 it("does not duplicate the desktop app header", () => {
@@ -80,7 +95,8 @@ it.each([
   expect(window.location.pathname).toBe(target);
   expect(push).toHaveBeenCalled(); push.mockRestore();
 });
-it("Pregnancy's Development presentation retains its safety pause message and internal Back", () => {
+it("Pregnancy's hidden-page Development presentation retains its safety pause message and internal Back", () => {
+  mockPregnancyPageVisible = false;
   const { container } = render(<Pregnancy />);
   expect(screen.getByText("My Perfect Meals")).toBeTruthy();
   expect(container.textContent).toContain("Existing Pregnancy settings are preserved");
@@ -89,16 +105,20 @@ it("Pregnancy's Development presentation retains its safety pause message and in
   expect(screen.getByRole("link", { name: "Back to Lifestyle" }).getAttribute("href")).toBe("/lifestyle");
   expect(useAuth).not.toHaveBeenCalled();
 });
-it("both existing web and iOS Pregnancy pricing labels already say Coming Soon", () => {
+it("visible Pregnancy web and iOS pricing labels describe education without pregnancy-adjusted targets", () => {
   const web = getDisplayFeaturesForTier("ultimate").find(label => label.includes("My Perfect Pregnancy"));
   const ios = IOS_DISPLAY_FEATURES.ultimate.find(label => label.includes("My Perfect Pregnancy"));
-  expect(web).toContain("Coming Soon (Clinical)");
-  expect(ios).toContain("Coming Soon (Clinical)");
+  expect(web).toContain("general nutrition education and food safety guidance");
+  expect(web).toContain("daily calorie and macro targets are not pregnancy-adjusted");
+  expect(ios).toContain("general nutrition education");
+  expect(ios).toContain("not pregnancy-adjusted daily targets");
+  expect(web).not.toContain("Coming Soon");
+  expect(ios).not.toContain("Coming Soon");
 });
 it("planned features are not presented as purchasable/current benefits", () => {
   render(<Notice />);
   expect(screen.getByRole("heading").textContent).toContain("not available yet");
-  expect(screen.getByText("My Perfect Pregnancy — Coming Soon (Clinical)")).toBeTruthy();
+  expect(screen.queryByText("My Perfect Pregnancy — Coming Soon (Clinical)")).toBeNull();
   const link = screen.getByRole("link", { name: "AI Pairing Advisor — Coming Soon" });
   expect(link.getAttribute("href")).toBe("/lifestyle/ai-pairing-advisor?from=pricing");
   expect(screen.getByText(/not currently available subscription benefits/)).toBeTruthy();
@@ -142,4 +162,52 @@ it("the advisor route and glass hub entry are Production-visible while existing 
   const auth = fs.readFileSync("client/src/contexts/AuthContext.tsx", "utf8");
   expect(auth).toContain('window.location.pathname !== "/lifestyle/ai-pairing-advisor"');
   expect(auth).toContain('"/lifestyle/ai-pairing-advisor",\n          ...DEVELOPMENT_AUTH_PUBLIC_PATHS');
+});
+
+
+it("localizes the Advisor page and browser title when language changes", async () => {
+  render(<Advisor />);
+
+  await act(async () => {
+    await i18n.changeLanguage("es");
+  });
+
+  expect(screen.getByRole("heading", { level: 1 }).textContent)
+    .toBe("Asesor de maridajes con IA — Próximamente.");
+  expect(document.title)
+    .toBe("Asesor de maridajes con IA — Próximamente | My Perfect Meals");
+  expect(screen.getByLabelText("Encabezado del asesor de maridajes con IA")).toBeTruthy();
+  expect(screen.getByText("Próximamente")).toBeTruthy();
+  expect(screen.getByText("My Perfect Meals")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Volver al asesor de bebidas" }).getAttribute("href"))
+    .toBe("/lifestyle/pairings-hub");
+  expect(useAuth).not.toHaveBeenCalled();
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("localizes the planned features notice without advertising visible Pregnancy as Coming Soon", async () => {
+  await i18n.changeLanguage("es");
+  render(<Notice />);
+
+  expect(screen.getByRole("heading").textContent)
+    .toBe("Próximas funciones — aún no disponibles");
+  expect(screen.getByRole("link", { name: "Asesor de maridajes con IA — Próximamente" }).getAttribute("href"))
+    .toBe("/lifestyle/ai-pairing-advisor?from=pricing");
+  expect(screen.queryByText(/Mi Embarazo Perfecto/)).toBeNull();
+  expect(screen.getByText(/Estas funciones aún no están incluidas/)).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("retains the Pregnancy planned listing when its page is hidden", () => {
+  mockPregnancyPageVisible = false;
+  render(<Notice />);
+  expect(screen.getByText("My Perfect Pregnancy — Coming Soon (Clinical)")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("preserves the existing Production notice restriction in Spanish", async () => {
+  mockDevelopment = false;
+  await i18n.changeLanguage("es");
+  render(<Notice />);
+  expect(screen.queryByTestId("planned-features-notice")).toBeNull();
 });

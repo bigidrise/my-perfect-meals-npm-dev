@@ -1,3 +1,4 @@
+import { boundedPreviousProductKeys } from "../../shared/productRefresh";
 import express from 'express';
 import { db } from '../db';
 import { biometricPayloadSchema, biometricSample, biometricSource } from '../../shared/biometricsSchema';
@@ -125,7 +126,17 @@ router.get('/latest', requireAuth, async (req, res) => {
     ).orderBy(desc(vitalBp.measuredAt)).limit(1);
 
     res.json({
-      weight: latestWeight[0]?.value || null,
+      weight: latestWeight[0] &&
+        Number.isFinite(latestWeight[0].value) &&
+        latestWeight[0].value > 0 &&
+        ["kg", "lb", "lbs"].includes(latestWeight[0].unit.toLowerCase())
+        ? normalizeWeightToKg(latestWeight[0].value, latestWeight[0].unit)
+        : null,
+      weightUnit: latestWeight[0] &&
+        Number.isFinite(latestWeight[0].value) &&
+        latestWeight[0].value > 0 &&
+        ["kg", "lb", "lbs"].includes(latestWeight[0].unit.toLowerCase())
+        ? "kg" : null,
       waist_circumference: latestWaist[0]?.value || null,
       blood_pressure: latestBP[0] ? {
         systolic: latestBP[0].systolic,
@@ -170,7 +181,8 @@ router.get('/summary', requireAuth, async (req, res) => {
       today: {
         steps: todayData?.steps || 0,
         maxHeartRate: todayData?.maxHeartRate || null,
-        weight: todayData?.weight || null,
+        weight: todayData?.weight ?? null,
+        weightUnit: todayData?.weightUnit ?? null,
       },
       averages: {
         steps7Day: avgSteps,
@@ -466,10 +478,10 @@ router.get('/history', requireAuth, async (req, res) => {
         let displayValue = s.value;
         let displayUnit  = s.unit;
         if (s.type === 'weight') {
-          displayValue = s.unit === 'kg' ? parseFloat((s.value * 2.20462).toFixed(1)) : s.value;
+          displayValue = s.unit === 'kg' ? (s.value / 0.45359237) : s.value;
           displayUnit  = 'lb';
         } else if (s.type === 'waist_circumference') {
-          displayValue = s.unit === 'cm' ? parseFloat((s.value / 2.54).toFixed(1)) : s.value;
+          displayValue = s.unit === 'cm' ? (s.value / 2.54) : s.value;
           displayUnit  = 'in';
         }
         return { id: s.id, date, value: displayValue, unit: displayUnit, measuredAt: s.startTime.toISOString() };
@@ -823,7 +835,7 @@ router.post('/ingredient-scan-by-barcode', requireAuth, requireActiveAccess, asy
     }
     const userId = getAuthUserId(req);
     const { analyzeProductByName } = await import('../services/ingredientScanService');
-    const result = await analyzeProductByName(productName, String(userId));
+    const result = await analyzeProductByName(productName, String(userId), { productScan: true });
     return res.json({ ok: true, result, resolvedFromDb, resolvedName: productName });
   } catch (error: any) {
     console.error('Barcode scan error:', error);
@@ -843,8 +855,12 @@ router.post('/ingredient-scan-by-name', requireAuth, requireActiveAccess, async 
     const userId = getAuthUserId(req);
     const { analyzeProductByName } = await import('../services/ingredientScanService');
     const result = req.body.findNewOptions === true
-      ? await analyzeProductByName(productName.trim(), String(userId), { findNewOptions: true })
-      : await analyzeProductByName(productName.trim(), String(userId));
+      ? await analyzeProductByName(productName.trim(), String(userId), {
+          findNewOptions: true,
+          ...(req.body.productScan === true ? { productScan: true } : {}),
+          previousProductKeys: boundedPreviousProductKeys(req.body.previousProductKeys),
+        })
+      : await analyzeProductByName(productName.trim(), String(userId), { productScan: req.body.productScan === true });
     return res.json({ ok: true, result });
   } catch (error: any) {
     console.error('Ingredient by-name scan error:', error);
@@ -856,7 +872,11 @@ router.post('/ingredient-scan-by-name', requireAuth, requireActiveAccess, async 
 // Called when the user has scanned the label AND identified the product name.
 router.post('/ingredient-scan-full', requireAuth, requireActiveAccess, async (req, res) => {
   try {
-    const { productName, ingredients } = req.body;
+    const { productName, ingredients, nutritionLabelText } = req.body;
+    if (nutritionLabelText !== undefined &&
+        (typeof nutritionLabelText !== "string" || nutritionLabelText.length > 12000)) {
+      return res.status(400).json({ ok: false, error: 'nutritionLabelText must be label text up to 12000 characters' });
+    }
     if (!productName || typeof productName !== 'string' || !productName.trim()) {
       return res.status(400).json({ ok: false, error: 'productName is required' });
     }
@@ -865,7 +885,7 @@ router.post('/ingredient-scan-full', requireAuth, requireActiveAccess, async (re
     }
     const userId = getAuthUserId(req);
     const { analyzeFullProduct } = await import('../services/ingredientScanService');
-    const result = await analyzeFullProduct(productName.trim(), ingredients.trim(), String(userId));
+    const result = await analyzeFullProduct(productName.trim(), ingredients.trim(), String(userId), nutritionLabelText ?? "");
     return res.json({ ok: true, result });
   } catch (error: any) {
     console.error('Full Product Advisor error:', error);
@@ -902,9 +922,9 @@ Respond ONLY with valid JSON in this exact format:
 }`;
 
     const result = await chatJson({
+      workload: "mealGeneration",
       system: systemPrompt,
       user: `Estimate the macros for: "${description.trim()}"`,
-      model: 'gpt-4o-mini',
       temperature: 0.3,
     });
 

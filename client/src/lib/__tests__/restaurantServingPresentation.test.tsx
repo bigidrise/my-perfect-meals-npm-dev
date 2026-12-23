@@ -7,13 +7,24 @@ import { bindRestaurantServing } from "@shared/restaurantServing";
 import { getQuickView, setQuickView } from "@/lib/macrosQuickView";
 import { ChefHat } from "lucide-react";
 import PlateItems from "@/components/away-from-home/PlateItems";
+import i18n from "@/i18n";
+import es from "@/i18n/locales/es.json";
+
 
 const meal = { name: "Salmon plate", calories: 490.5, protein: 40.1, carbs: 30, fat: 23 };
 const serving = bindRestaurantServing({ buffetItems: [
   { food: "Salmon", portion: "170 g cooked" },
   { food: "Vegetables", portion: "240 ml" },
 ] }, meal)!;
-afterEach(() => { cleanup(); localStorage.clear(); });
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
+});
+
+afterEach(async () => {
+  cleanup();
+  await i18n.changeLanguage("en");
+  localStorage.clear();
+});
 test("all restaurant consumers can render practical portions with honest nutrition disclosure", () => {
   render(<RestaurantPortions serving={serving} meal={meal} />);
   expect(screen.getByText("Your plate")).toBeTruthy();
@@ -65,4 +76,33 @@ test("extracted Buffet plate markup preserves its existing portions, notes and t
   const extracted = view.container.innerHTML;
   view.rerender(reference);
   expect(view.container.innerHTML).toBe(extracted);
+});
+
+test("Spanish restaurant presentation preserves serving quantities and nutrition disclosure", async () => {
+  await i18n.changeLanguage("es");
+
+  const originalServing = JSON.stringify(serving);
+
+  render(<RestaurantPortions serving={serving} meal={meal} />);
+
+  expect(screen.getByText("Tu plato")).toBeTruthy();
+  expect(screen.getByRole("region", {
+    name: es.restaurantPortions.recommendedServing
+  })).toBeTruthy();
+
+  expect(screen.getByText(/about 6 oz cooked/)).toBeTruthy();
+  expect(screen.getByText(/about 1 cup/)).toBeTruthy();
+
+  expect(screen.getByText((_, element) =>
+    element?.tagName === "P" &&
+    (element.textContent || "").includes(
+      es.restaurantPortions.estimatedServing
+    ) &&
+    (element.textContent || "").includes(
+      es.restaurantPortions.estimatedPlateGuidance
+    )
+  )).toBeTruthy();
+
+  expect(screen.queryByText("Your plate")).toBeNull();
+  expect(JSON.stringify(serving)).toBe(originalServing);
 });

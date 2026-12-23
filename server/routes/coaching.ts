@@ -1,7 +1,8 @@
+import { notEndedMembership } from "../services/connectedMembership";
 import { Router, Request, Response } from "express";
 import Stripe from "../services/isolatedStripeClient";
 import { db } from "../db";
-import { clientNotes, studioMemberships, coachingInvites } from "../db/schema/studio";
+import { clientNotes, studios, studioMemberships, coachingInvites } from "../db/schema/studio";
 import { users } from "../../shared/schema";
 import { requireAuth } from "../middleware/requireAuth";
 import type { AuthenticatedRequest } from "../middleware/requireAuth";
@@ -9,6 +10,10 @@ import { requireEmailService } from "../middleware/requireEmailService";
 import { eq, and, sql, isNull, gt } from "drizzle-orm";
 import { resolveCoach, isValidCoachSlug, coaches } from "../config/coaches";
 import { sendCoachActivationEmail, sendCoachingInviteEmail } from "../services/emailService";
+import {
+  assertProfessionalClientCapacityInTx,
+  ClientCapacityError,
+} from "../services/professionalClientCapacity";
 import { randomUUID } from "crypto";
 import {
   findEmailIdentityCandidates,
@@ -221,38 +226,84 @@ router.post("/activate-client/:clientId", requireAuth, requireEmailService, asyn
   }
 
   try {
-    const membership = await db
-      .select({ id: studioMemberships.id, status: studioMemberships.status })
-      .from(studioMemberships)
-      .where(
-        and(
-          eq(studioMemberships.clientUserId, clientId),
-          eq(studioMemberships.studioId, coach.studioId)
-        )
-      )
-      .limit(1);
+    const activationOutcome = await db.transaction(async (tx) => {
+      // Deadlock-free lock order: client lock first, then target capacity lock.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"procare-client:" + clientId}))`);
 
-    if (membership.length === 0) {
+      const membership = await tx
+        .select({
+          id: studioMemberships.id,
+          status: studioMemberships.status,
+          isArchived: studioMemberships.isArchived,
+        })
+        .from(studioMemberships)
+        .where(
+          and(
+            eq(studioMemberships.clientUserId, clientId),
+            eq(studioMemberships.studioId, coach.studioId)
+          )
+        )
+        .limit(1);
+
+      if (membership.length === 0) {
+        return { kind: "not_found" as const };
+      }
+
+      if (membership[0].status === "active" && !membership[0].isArchived) {
+        return { kind: "already_active" as const };
+      }
+
+      if (membership[0].isArchived || membership[0].status === "revoked") {
+        return { kind: "ended" as const };
+      }
+
+      const [studioRow] = await tx
+        .select({ id: studios.id, ownerUserId: studios.ownerUserId, type: studios.type })
+        .from(studios)
+        .where(eq(studios.id, coach.studioId))
+        .limit(1);
+
+      if (studioRow) {
+        await assertProfessionalClientCapacityInTx({
+          tx,
+          studioId: studioRow.id,
+          studioType: studioRow.type,
+          proUserId: studioRow.ownerUserId,
+          clientUserId: clientId,
+        });
+      }
+
+      await tx
+        .update(studioMemberships)
+        .set({
+          status: "active",
+          isArchived: false,
+          joinedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(studioMemberships.clientUserId, clientId),
+            eq(studioMemberships.studioId, coach.studioId)
+          )
+        );
+
+      return { kind: "activated" as const };
+    });
+
+    if (activationOutcome.kind === "not_found") {
       return res.status(404).json({ ok: false, error: "Client membership not found" });
     }
-
-    if (membership[0].status === "active") {
+    if (activationOutcome.kind === "ended") {
+      return res.status(409).json({
+        ok: false,
+        code: "FRESH_INVITATION_REQUIRED",
+        error: "This connection ended. Send a new Care Team invitation to reconnect.",
+      });
+    }
+    if (activationOutcome.kind === "already_active") {
       return res.status(200).json({ ok: true, alreadyActive: true });
     }
-
-    await db
-      .update(studioMemberships)
-      .set({
-        status: "active",
-        joinedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(studioMemberships.clientUserId, clientId),
-          eq(studioMemberships.studioId, coach.studioId)
-        )
-      );
 
     console.log(`[CoachActivate] Client activated — coach: ${coachEntry.slug}, client: ${clientId}`);
 
@@ -276,6 +327,17 @@ router.post("/activate-client/:clientId", requireAuth, requireEmailService, asyn
 
     return res.json({ ok: true });
   } catch (err) {
+    if (err instanceof ClientCapacityError) {
+      return res.status(409).json({
+        ok: false,
+        code: err.code,
+        error: err.message,
+        message: err.message,
+        messageEs: err.messageEs,
+        activeCount: err.activeCount,
+        capacity: err.capacity,
+      });
+    }
     console.error("[CoachActivate] Failed:", err);
     return res.status(500).json({ ok: false, error: "Internal error" });
   }
@@ -309,7 +371,7 @@ router.get("/queue/new-clients", requireAuth, async (req: Request, res: Response
         createdAt: studioMemberships.createdAt,
       })
       .from(studioMemberships)
-      .where(eq(studioMemberships.studioId, coach.studioId));
+      .where(and(eq(studioMemberships.studioId, coach.studioId), notEndedMembership()));
 
     const clientIds = memberships.map((m) => m.clientUserId);
 

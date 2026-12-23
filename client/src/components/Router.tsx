@@ -4,7 +4,6 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { Switch, Route, useLocation } from "wouter";
 import ChefConversationEntry from "./coaching/ChefConversationEntry";
 import { isChefConversationEnabled } from "@/lib/chefCornerExperience";
-import { developmentComingSoonEnabled } from "@/lib/developmentComingSoon";
 import { BUILDER_MAP, type BuilderKey } from "@/lib/builderMap";
 const GeneralNutritionBuilder = lazy(() => import("@/pages/pro/GeneralNutritionBuilder"));
 const GeneralNutritionBuilderEntry = lazy(() => import("@/pages/pro/GeneralNutritionBuilderEntry"));
@@ -48,6 +47,8 @@ import { isOriginalDevelopmentStudioPath } from "@/lib/developmentPhysicianStudi
 const DevelopmentPhysicianStudio = lazy(() => import("@/components/pro/DevelopmentPhysicianStudio"));
 
 const PilotProgramAdmin = lazy(() => import("@/pages/PilotProgramAdmin"));
+const BusinessDashboard = lazy(() => import("@/pages/BusinessDashboard"));
+const OrganizationHub = lazy(() => import("@/pages/OrganizationHub"));
 
 // DEV-ONLY: responsive modal bounds test harness.
 // Static import (no lazy) so the module is compiled into the main bundle and
@@ -597,7 +598,6 @@ const PerformanceCompetitionBuilder = lazy(() => import("@/pages/pro/Performance
 
 // Physician Hub Pages
 const DiabeticHub = lazy(() => import("@/pages/physician/DiabeticHub"));
-const DiabetesSupportPage = lazy(() => import("@/pages/physician/DiabetesSupportPage"));
 const DiabeticMenuBuilder = lazy(() => import("@/pages/physician/DiabeticMenuBuilder"));
 const GLP1Hub = lazy(() => import("@/pages/physician/GLP1Hub"));
 const GLP1MealBuilder = lazy(() => import("@/pages/physician/GLP1MealBuilder"));
@@ -758,7 +758,6 @@ const SafeProClientNutritionPlan = withPageErrorBoundary(ProClientNutritionPlan,
 const SafeProBoardViewer = withPageErrorBoundary(ProBoardViewer, "Pro Board Viewer");
 const SafeWorkspaceShell = withPageErrorBoundary(WorkspaceShell, "Client Workspace");
 const SafeDiabeticHub = withPageErrorBoundary(DiabeticHub, "Diabetic Hub");
-const SafeDiabetesSupport = withPageErrorBoundary(DiabetesSupportPage, "Diabetes Support");
 const SafeDiabeticMenuBuilder = withPageErrorBoundary(DiabeticMenuBuilder, "Diabetic Menu Builder");
 const SafeGLP1Hub = withPageErrorBoundary(GLP1Hub, "Metabolic Medication Hub");
 const SafeGLP1MealBuilder = withPageErrorBoundary(GLP1MealBuilder, "Metabolic Medication Builder");
@@ -914,6 +913,16 @@ function LegacyProCareTrainingRedirect() {
   return null;
 }
 
+function LegacyDiabetesSupportRedirect() {
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    setLocation("/diabetic-hub", { replace: true });
+  }, [setLocation]);
+
+  return null;
+}
+
 export default function Router() {
   const { t } = useConsumerCopy();
   const [location, setLocation] = useLocation();
@@ -1051,6 +1060,9 @@ export default function Router() {
     !location.startsWith("/join/clinic") &&
     !location.startsWith("/join/business-offer") &&
     !location.startsWith("/business-center") &&
+    location !== "/partners" &&
+    !location.startsWith("/partners/") &&
+    !(location === "/academy" && !user) &&
     location !== "/business-dashboard" &&
     location !== "/business/dashboard" &&
     location !== "/business-organizations" &&
@@ -1163,7 +1175,17 @@ export default function Router() {
         return p.age && (p.heightFt || p.heightCm) && (p.weightLbs || p.weightKg);
       } catch { return false; }
     })();
-    if (!hasMacroProfile && !hasLocalMacroSettings) {
+    // Allow intentional navigation from Macro Calculator to Biometrics Lab Values
+    // so users can enter medication & lab details before finishing macro targets.
+    const isBiometricsLabEntryFromCalculator =
+      location === "/my-biometrics" &&
+      typeof window !== "undefined" &&
+      (() => {
+        const sp = new URLSearchParams(window.location.search);
+        return sp.get("section") === "labs" || sp.get("from") === "macro-calculator";
+      })();
+
+    if (!hasMacroProfile && !hasLocalMacroSettings && !isBiometricsLabEntryFromCalculator) {
       guardRedirectedRef.current = true;
       toast({
         title: t("One more step"),
@@ -1250,9 +1272,9 @@ export default function Router() {
         <Route path="/activate/business-pilot" component={lazy(() => import("@/pages/BusinessPilotActivation"))} />
         <Route path="/business/start" component={lazy(() => import("@/pages/BusinessStart"))} />
         <Route path="/business/setup" component={lazy(() => import("@/pages/BusinessSetup"))} />
-        <Route path="/business/dashboard" component={lazy(() => import("@/pages/BusinessDashboard"))} />
-        <Route path="/business-dashboard" component={lazy(() => import("@/pages/BusinessDashboard"))} />
-        <Route path="/business-organizations" component={lazy(() => import("@/pages/OrganizationHub"))} />
+        <Route path="/business/dashboard" component={BusinessDashboard} />
+        <Route path="/business-dashboard" component={BusinessDashboard} />
+        <Route path="/business-organizations" component={OrganizationHub} />
         <Route path="/business/join" component={lazy(() => import("@/pages/BusinessInviteAccept"))} />
         <Route path="/org-success-center" component={lazy(() => import("@/pages/OrganizationSuccessCenter"))} />
         <Route path="/family-info" component={FamilyInfoPage} />
@@ -1481,7 +1503,7 @@ export default function Router() {
         <Route path="/pro/clients/:id/beach-body-builder" component={GuardedProBeachBodyBuilder} />
         {/* Physician Hub Routes (Diabetic, GLP-1, Medical Diets, Clinical Lifestyle) */}
         <Route path="/diabetic-hub" component={SafeDiabeticHub} />
-        <Route path="/diabetes-support" component={SafeDiabetesSupport} />
+        <Route path="/diabetes-support" component={LegacyDiabetesSupportRedirect} />
         <Route path="/diabetic-menu-builder" component={GuardedDiabeticBuilder} />
         <Route path="/glp1-hub" component={SafeGLP1Hub} />
         <Route path="/glp1-meal-builder" component={GuardedGLP1Builder} />
@@ -1527,6 +1549,7 @@ export default function Router() {
         <Route path="/business-center/partners/manage" component={GatedPartnerManagement} />
         <Route path="/business-center/how-partnerships-work" component={GatedHowPartnershipsWork} />
         <Route path="/business-center/founding-affiliate" component={GatedFoundingAffiliatePage} />
+        <Route path="/business-center/founding-business" component={GatedFoundingAffiliatePage} />
         <Route path="/business-center/founding-partner" component={GatedFoundingPartnerProgram} />
         <Route path="/business-center/academy" component={GatedAcademyLandingPage} />
         <Route path="/academy" component={AcademyHome} />
@@ -1547,6 +1570,7 @@ export default function Router() {
         {/* Public partner pages — no login required */}
         <Route path="/partners" component={PublicPartnersHub} />
         <Route path="/partners/founding" component={FoundingPartnerProgram} />
+        <Route path="/partners/founding-business" component={FoundingAffiliatePage} />
         <Route path="/partners/industry" component={IndustryPartnerships} />
         <Route path="/partners/healthcare" component={PublicHealthcarePartnerships} />
         <Route path="/partners/white-label" component={WhiteLabelSolutions} />

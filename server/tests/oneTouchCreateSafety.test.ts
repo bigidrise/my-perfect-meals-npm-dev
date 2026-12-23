@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 jest.mock("../services/oneTouch/menuRecipeCompletion", () => ({ completeMenuRecipe: jest.fn() }));
+jest.mock("../services/oneTouch/selectedConceptHandoff", () => ({ completeSelectedConcept: jest.fn() }));
 import { ONE_TOUCH_CREATE_ENABLED, isCreatorMenuEnabled } from "../routes/oneTouchCreate";
 
 describe("Menu-owned completion safety gate", () => {
@@ -45,12 +46,22 @@ describe("Menu-owned completion safety gate", () => {
     expect(craving).toContain("if (!ONE_TOUCH_CREATE_ENABLED)");
   });
 
-  it("calls only the isolated one-recipe service, never the manual Creator route or adapter", () => {
-    expect(source).toContain("completeMenuRecipe({");
-    expect(source).toContain("clinicalMealSlot: \"lunch\"");
+  it("uses the authorized selected-concept handoff and preserves mandatory final validation", () => {
+    const handoff = fs.readFileSync(
+      path.join(process.cwd(), "server/services/oneTouch/selectedConceptHandoff.ts"),
+      "utf8",
+    );
+    expect(source).toContain("completeSelectedConcept({");
+    expect(source).toContain("stored.concepts.find");
     expect(source).toContain('creator === "craving_creator" ? "snack" : "lunch"');
-    expect(source).toContain("requirement_evidence_unsupported");
-    expect(source).toContain("ONE_TOUCH_REQUIREMENT_UNAVAILABLE");
+    expect(handoff).toContain('safetyMode: "STRICT"');
+    expect(handoff).toContain("validateOneTouchDirectionSafety");
+    expect(handoff).toContain("enforceFinalCreatorCandidates({");
+    expect(handoff).toContain("validateHumanFoodCandidate");
+    expect(handoff).toContain("scanGeneratedOutput");
+    expect(handoff).toContain("final_validation_rejected");
+    expect(handoff).toContain("toPerServingNutrition");
+    expect(handoff).toContain("clinicalDirectivesCompliant: hasClinicalDirectives");
     expect(source).not.toContain("invokeCanonical");
     expect(source).not.toContain("generateCravingMealOptions");
     expect(source).not.toContain("/api/meals/craving-creator");

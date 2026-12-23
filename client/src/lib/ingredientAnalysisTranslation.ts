@@ -38,6 +38,11 @@ export function ingredientAnalysisCopy(result: IngredientScanResult | null, extr
     add(result.gradeReason, result.overallSummary, result.verdict, result.educationalFooter,
       result.ingredientConsiderations, result.whatMattersMost, result.mayNotAlignWith,
       result.betterFor, result.householdNotes, result.analysisProfile, result.profileFactorsUsed);
+    add(result.productScanGradeEvidence?.limitations);
+    result.productScanSearchReport?.attempts.forEach(attempt => {
+      add(attempt.exclusions.map(exclusion => exclusion.reason));
+      attempt.exclusions.forEach(exclusion => names.add(exclusion.product));
+    });
     add(visibleAnalysisRestrictions(result));
     Object.values(result.scoreCards ?? {}).forEach(card => add(card?.reason));
     result.outcomeCards?.forEach(card => add(card.label, card.reason));

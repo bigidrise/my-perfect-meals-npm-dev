@@ -33,6 +33,11 @@ import { userRecipes } from "@shared/schema";
 import { mealInstances } from "@shared/schema";
 import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { createHash } from "crypto";
+import {
+  violatesDietaryConstraints,
+  scanMealsForAllergenViolations,
+} from "./allergyGuardrails";
+import type { UserProtocolEnvelope } from "./protocolEnvelope";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -535,26 +540,68 @@ export async function derivePreferenceProfile(userId: string): Promise<Preferenc
 // PROMPT BUILDER — bounded, structured, soft hints only
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function buildBehavioralMemoryPromptSection(profile: PreferenceProfile): string {
+export function buildBehavioralMemoryPromptSection(
+  profile: PreferenceProfile,
+  options?: {
+    suppressHistoricalCuisines?: boolean;
+    activeConstraints?: Pick<UserProtocolEnvelope,
+      "dietaryIdentity" | "allergies" | "avoidances" |
+      "medicalHardLimits" | "conditionGuidanceBlocks" |
+      "cuisinePreference"> | null;
+  },
+): string {
   const lines: string[] = [];
+  const constraints = options?.activeConstraints;
+
+  // Missing authoritative context must not introduce stale preferences.
+  if (options && "activeConstraints" in options && !constraints) return "";
+
+  const hasMedicalConstraints = Boolean(
+    constraints?.medicalHardLimits.length ||
+    constraints?.conditionGuidanceBlocks.length
+  );
+
+  const compatibleProteins = profile.patterns.prefersProteins.filter(protein => {
+    if (!constraints) return true;
+    if (hasMedicalConstraints) return false;
+    if (constraints.dietaryIdentity.some(diet =>
+      violatesDietaryConstraints(protein, [diet]).violates
+    )) return false;
+    if (scanMealsForAllergenViolations(
+      [{ ingredients: [protein] }], constraints.allergies
+    ).unsafe.length > 0) return false;
+    // Optional preference hints must not compete with explicit avoidances.
+    if (constraints.avoidances.length > 0) return false;
+    return true;
+  });
+
+  const suppressCuisine = options?.suppressHistoricalCuisines ||
+    Boolean(constraints?.cuisinePreference);
+
+  const compatibleMethods = hasMedicalConstraints ||
+    Boolean(constraints?.dietaryIdentity.length) ||
+    Boolean(constraints?.avoidances.length)
+    ? [] : profile.patterns.prefersCookingMethods;
+
+  const compatibleAvoids = constraints ? [] : profile.avoids;
 
   if (profile.likes.length === 0 && profile.avoids.length === 0) return "";
 
-  lines.push("USER PREFERENCE HISTORY (soft hints — do not override dietary or medical rules):");
+  lines.push("USER PREFERENCE HISTORY (soft hints — do not override dietary, medical, or explicit cuisine identity rules):");
 
-  if (profile.patterns.prefersCuisines.length > 0) {
+  if (!suppressCuisine && profile.patterns.prefersCuisines.length > 0) {
     lines.push(`  Tends to enjoy: ${profile.patterns.prefersCuisines.join(", ")} cuisine`);
   }
 
-  if (profile.patterns.prefersProteins.length > 0) {
-    lines.push(`  Often accepts: ${profile.patterns.prefersProteins.join(", ")}-based meals`);
+  if (compatibleProteins.length > 0) {
+    lines.push(`  Often accepts: ${compatibleProteins.join(", ")}-based meals`);
   }
 
-  if (profile.patterns.prefersCookingMethods.length > 0) {
-    lines.push(`  Prefers preparation style: ${profile.patterns.prefersCookingMethods.join(", ")}`);
+  if (compatibleMethods.length > 0) {
+    lines.push(`  Prefers preparation style: ${compatibleMethods.join(", ")}`);
   }
 
-  if (profile.patterns.highProteinBias) {
+  if (profile.patterns.highProteinBias && !hasMedicalConstraints) {
     lines.push(`  Macro pattern: leans toward high-protein meals`);
   }
 
@@ -562,10 +609,12 @@ export function buildBehavioralMemoryPromptSection(profile: PreferenceProfile): 
     lines.push(`  Prep preference: tends to favor quick, simple recipes`);
   }
 
-  if (profile.avoids.length > 0) {
-    lines.push(`  Repeatedly does not choose: ${profile.avoids.join(", ")}`);
+  if (compatibleAvoids.length > 0) {
+    lines.push(`  Repeatedly does not choose: ${compatibleAvoids.join(", ")}`);
     lines.push("  Treat these as soft recommendation hints only — do not treat them as allergies or hard restrictions.");
   }
+
+  if (lines.length === 1) return "";
 
   lines.push(`  (Based on ${profile.auditMeta.evidenceCount} preference records — profile hash: ${profile.auditMeta.profileHash})`);
 

@@ -1,3 +1,4 @@
+import { resolveGetawayLocalizedMessage } from "../../shared/getawayProtectedMessages";
 import type { HumanFoodContext } from "../../shared/humanFoodContext";
 import { validateHumanFoodCandidate } from "./humanFoodContext/finalValidation";
 
@@ -6,6 +7,7 @@ import { validateHumanFoodCandidate } from "./humanFoodContext/finalValidation";
 export function applyRestaurantGlucoseProduceAdvisory(
   recommendations: any[],
   context: HumanFoodContext,
+  language = "en",
 ): any[] {
   const preferences = context.diabetesFoodPreferences;
   if (!preferences?.preferencesConfigured) return recommendations;
@@ -36,7 +38,7 @@ export function applyRestaurantGlucoseProduceAdvisory(
       ...recommendation,
       glucoseProduceGuidance: {
         status: "advisory_unverified",
-        message: "Restaurant ingredient details were not verified. Ask to use only your approved glucose-state fruits and vegetables, and do not assume unlisted produce is suitable.",
+        message: resolveGetawayLocalizedMessage(language, { key: "restaurant.glucoseProduceAdvisory" }, "Restaurant ingredient details were not verified. Ask to use only your approved glucose-state fruits and vegetables, and do not assume unlisted produce is suitable."),
         approvedFruits: preferences.selectedFruits,
         approvedVegetables: preferences.selectedVegetables,
       },

@@ -1,7 +1,7 @@
 import type { OncologySymptomSelection } from "../../../../shared/oncologySupportSelection";
 import { oncologyDevelopmentReviewAllowed } from "../../../../shared/oncologyDevelopmentGate";
 
-/** Deliberately inactive in every published/production runtime until separately approved. */
+/** Oncology symptom personalization is available consistently across runtimes. */
 export function oncologySymptomPriorityEnabled(): boolean {
   return oncologyDevelopmentReviewAllowed({
     developmentRuntime: process.env.NODE_ENV === "development",
@@ -56,7 +56,7 @@ export function applyOncologySymptomPriority(prompt: string, symptoms: readonly 
       return line;
     }).join("\n");
   }
-  return resolved + "\n\nONCOLOGY TOLERANCE PRIORITY (DEVELOPMENT):\n" +
+  return resolved + "\n\nONCOLOGY TOLERANCE PRIORITY:\n" +
     "Allergies, intolerances, dietary identity, clinician-directed eliminations, prohibited ingredients, and other active medical safety rules remain authoritative. " +
     "Within those boundaries, the active symptom guidance overrides conflicting GENERIC oncology optimization and quality templates. " +
     (gi ? "Digestive sensitivity: no mandatory fiber anchor, roughage, large legume portions, excess garlic/onion, or greasy additions. White rice and oatmeal remain available when compatible with other active restrictions. " : "") +

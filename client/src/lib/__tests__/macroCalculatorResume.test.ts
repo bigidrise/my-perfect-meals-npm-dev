@@ -35,3 +35,36 @@ test("invalid values and unavailable storage start safely; legacy mode is unchan
   expect(readMacroCalculatorResumeStep(store({ macro_guided_step: "bad-step" }), null, false, null)).toBe("entry");
   expect(readMacroCalculatorResumeStep({ getItem: () => { throw new Error("unavailable"); } }, "account", true, false)).toBe("entry");
 });
+
+test("disposable Test Harness personas and existing users cannot leak Macro Calculator drafts or steps", () => {
+  const personaA = macroCalculatorStorageKeys("devtest-persona-a");
+  const personaB = macroCalculatorStorageKeys("devtest-persona-b");
+  const existingUser = macroCalculatorStorageKeys("existing-user-1");
+
+  expect(new Set([personaA.settings, personaB.settings, existingUser.settings]).size).toBe(3);
+  expect(new Set([personaA.step, personaB.step, existingUser.step]).size).toBe(3);
+
+  const storage = store({
+    [personaA.settings]: JSON.stringify({
+      age: 42,
+      clinicalContextResponse: "yes",
+      clinicalContextCategories: ["testosterone_therapy"],
+    }),
+    [personaA.step]: "clinicalContext",
+  });
+
+  expect(readMacroCalculatorResumeStep(storage, "devtest-persona-a", true, false)).toBe("clinicalContext");
+  expect(readMacroCalculatorResumeStep(storage, "devtest-persona-b", false, false)).toBe("entry");
+  expect(readMacroCalculatorResumeStep(storage, "existing-user-1", false, false)).toBe("entry");
+});
+
+test("accounts with server-confirmed saved targets reopen directly to the saved calculator view", () => {
+  const key = macroCalculatorStorageKeys("devtest-saved-user").step;
+  // After saving, sessionStorage step is cleared — returning must open "done", not "entry".
+  expect(readMacroCalculatorResumeStep(store({}), "devtest-saved-user", true, true)).toBe("done");
+  expect(readMacroCalculatorResumeStep(store({}), "devtest-saved-user", false, true)).toBe("done");
+  // An abandoned "entry" step on a saved account also returns to the saved calculator view.
+  expect(readMacroCalculatorResumeStep(store({ [key]: "entry" }), "devtest-saved-user", true, true)).toBe("done");
+  // Mid-recalculation steps still resume where the user left off.
+  expect(readMacroCalculatorResumeStep(store({ [key]: "starch" }), "devtest-saved-user", true, true)).toBe("starch");
+});

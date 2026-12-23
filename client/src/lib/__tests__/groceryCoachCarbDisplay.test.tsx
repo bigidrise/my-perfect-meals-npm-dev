@@ -1,4 +1,8 @@
 /** @jest-environment node */
+
+import { createInstance } from "i18next";
+import { initReactI18next } from "react-i18next";
+import { consumerEnglish, consumerSpanish } from "@/i18n/consumerJourney";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GroceryCoachMacroTiles, GroceryCoachCarbStatus } from "@/components/shopping/GroceryCoachMacroTiles";
@@ -69,4 +73,62 @@ it("invalidates source verification when a later edit changes the ingredient qua
     review={{ version: 1, status: "validated", reason: "verified", evidence }}
     ingredients={[{ name: "broccoli", amount: 200, unit: "g" }]} />);
   expect(html).toContain("breakdown unresolved");
+});
+
+
+it("preserves the distinction between unknown nutrition and confirmed zero", () => {
+  const unknown = {
+    calories: null,
+    protein: null,
+    carbs: null,
+    fat: null,
+    starchyCarbs: null,
+    fibrousCarbs: null,
+  };
+
+  const unknownHtml = renderToStaticMarkup(
+    <GroceryCoachMacroTiles macros={unknown} showReview />
+  );
+
+  expect(unknownHtml).toContain("Total Carbs");
+  expect(unknownHtml).toContain("—");
+  expect(unknownHtml).not.toContain(">0g<");
+  expect(unknownHtml).toContain("breakdown unresolved");
+
+  const zero = {
+    calories: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+    starchyCarbs: 0,
+    fibrousCarbs: 0,
+  };
+
+  const zeroHtml = renderToStaticMarkup(
+    <GroceryCoachMacroTiles macros={zero} />
+  );
+
+  expect(zeroHtml).toContain("Total Carbs");
+  expect(zeroHtml).toContain(">0g<");
+  expect(zeroHtml).not.toContain("—");
+});
+
+
+const nutritionTestLanguage = createInstance();
+
+beforeAll(async () => {
+  await nutritionTestLanguage.use(initReactI18next).init({
+    lng: "en",
+    fallbackLng: "en",
+    defaultNS: "consumerJourney",
+    ns: ["consumerJourney"],
+    keySeparator: false,
+    nsSeparator: false,
+    resources: {
+      en: { consumerJourney: consumerEnglish },
+      es: { consumerJourney: consumerSpanish },
+    },
+    interpolation: { escapeValue: false },
+    react: { useSuspense: false },
+  });
 });

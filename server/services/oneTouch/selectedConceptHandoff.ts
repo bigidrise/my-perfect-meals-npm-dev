@@ -8,6 +8,7 @@ import { validateHumanFoodResult } from "../humanFoodContext/validateHumanFoodRe
 import { toPerServingNutrition } from "../humanFoodContext/servingNutrition";
 import { buildCreatorHumanFoodPrompt } from "../humanFoodContext/adapters";
 import { enforceBeforeGenerate, filterMealsByProtocol, scanGeneratedOutput } from "../protocolEnvelope";
+import { resolveMultiHubCoupling, validateMealForActiveHubs, type ResolvedHubEntry } from "../hubCoupling";
 import { validateDishConcept, validateOneTouchDirectionSafety } from "./directions";
 import { missingSelectedIngredientPositions } from "./selectedIngredientEvidence";
 import { validateDishIdentity } from "../dishAdaptation/dishIdentityValidator";
@@ -17,7 +18,6 @@ import { buildAllergenAdaptPromptBlock, getRequestedDishExemptTerms } from "../a
 import { validateMealForDiet } from "../guardrails";
 import { validateDiabeticMeal } from "../guardrails/validators/diabeticValidator";
 import { scaleIngredientQuantity } from "../servingScaling";
-import { generateMealImageUnified, normalizeMealTypeToSourceType } from "../mealImageGenerator";
 import type { GLP1GlobalContext } from "../glp1/resolveGLP1GlobalContext";
 import type { DiabetesGenerationAttempt } from "../diabetesGenerationSnapshot";
 import type { DishAdaptationDirective } from "../dishAdaptation/types";
@@ -37,6 +37,8 @@ export interface SelectedConceptHandoff {
   diabetesAttempt?: DiabetesGenerationAttempt;
   /** Profile styles replaced by a server-validated, request-scoped Builder diet. */
   overriddenDietaryIdentities: string[];
+  /** Optional pre-resolved simultaneous clinical hubs (resolved server-side when omitted). */
+  multiHubCouplings?: ResolvedHubEntry[];
 }
 
 export type SelectedConceptResult =
@@ -58,11 +60,14 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
   // The Menu can offer ideas with non-blocking preference gaps. Selection must
   // accept the same authority state; clinical/protocol and final recipe gates
   // still run against the freshly resolved context.
+  const conceptForSafety = concept.validationDescription
+    ? { ...concept, description: concept.validationDescription }
+    : concept;
   if (!["resolved", "resolved_with_gaps"].includes(context.status) ||
       context.subjectUserId !== input.actorUserId ||
       concept.occasion !== (input.creator === "craving_creator" ? "snack" : "lunch") ||
       (input.creator === "create_a_dish" && validateDishConcept(concept).length > 0) ||
-      validateOneTouchDirectionSafety(concept, context, envelope, input.cuisine).length) {
+      validateOneTouchDirectionSafety(conceptForSafety, context, envelope, input.cuisine).length) {
     return { ok: false, code: "concept_rejected" };
   }
   if ((envelope.hasDiabetes && !diabetesAttempt) ||
@@ -79,14 +84,10 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
   if (diabetesAttempt && diabetesAttempt.subjectId !== input.actorUserId) {
     return { ok: false, code: "final_validation_rejected" };
   }
-  // A text scan cannot certify specialist numeric/clinical instructions.
-  // Preserve the former Menu's fail-closed boundary until a matching
-  // condition-specific validator is available in the shared Creator pipeline.
-  const otherClinical = (value: string) => !/glp.?1|semaglutide|tirzepatide|diabet/i.test(value);
-  if (context.safety.healthConditions.some(otherClinical) ||
-      envelope.medicalHardLimits.some(otherClinical)) {
-    return { ok: false, code: "final_validation_rejected" };
-  }
+  const hasClinicalDirectives =
+    context.safety.healthConditions.length > 0 ||
+    envelope.medicalHardLimits.length > 0 ||
+    (envelope.resolvedProtocolIds?.length ?? 0) > 0;
   const safety = await enforceSafetyProfile(input.actorUserId,
     { kind: "food_intent", requestedDish: concept.title, explicitIngredients: concept.primaryIngredients,
       cuisine: concept.cuisine, preparationMethod: concept.preparationMethod },
@@ -153,6 +154,7 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
     cuisine ?? undefined, targets, undefined, directive, false,
     undefined, undefined, input.overriddenDietaryIdentities,
     concept.title, undefined, undefined, diabetesAttempt,
+    undefined, { singleOption: true, preloadedEnvelope: envelope },
   );
   const matches = (meal: UnifiedMeal): boolean => {
     const identity = validateDishIdentity(concept.title, meal, identityDirective);
@@ -219,15 +221,29 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
         preparationEvidence: "structured_generation",
         nutritionEvidence: "structured_generation",
         dietaryIdentityCompliant: protocol.passed,
-        clinicalDirectivesCompliant: undefined,
+        clinicalDirectivesCompliant: hasClinicalDirectives
+          ? protocol.passed
+          : undefined,
         diabetesCompliant: diabetes, glp1Compliant: glp1,
       },
     };
   };
+  const activeMultiHubCouplings: ResolvedHubEntry[] =
+    input.multiHubCouplings ??
+    (await resolveMultiHubCoupling({
+      userId: input.actorUserId,
+      mealType: concept.occasion,
+      envelope,
+      diabetesAttempt,
+    })).couplings;
+
   const safe = (meal: UnifiedMeal) => {
     if (!matches(meal) ||
         !Number.isFinite(meal.calories) || !Number.isFinite(meal.protein) ||
         !Number.isFinite(meal.carbs) || !Number.isFinite(meal.fat)) return false;
+    if (activeMultiHubCouplings.length > 0 && !validateMealForActiveHubs(meal, activeMultiHubCouplings).isValid) {
+      return false;
+    }
     const assessed = candidate(meal);
     if ((envelope.hasDiabetes && assessed.evidence?.diabetesCompliant !== true) ||
         (input.glp1.isActive && assessed.evidence?.glp1Compliant !== true)) return false;
@@ -326,7 +342,17 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
     fat: Number(perServing.fat),
     ...(perServing.starchyCarbs != null ? { starchyCarbs: Number(perServing.starchyCarbs) } : {}),
   });
+  const finalHubMeal = {
+    ...selected,
+    ingredients,
+    instructions: meal.instructions,
+    calories: Number(perServing.calories),
+    protein: Number(perServing.protein),
+    carbs: Number(perServing.carbs),
+    fat: Number(perServing.fat),
+  } as UnifiedMeal;
   if (!matches({ ...selected, ingredients }) ||
+      (activeMultiHubCouplings.length > 0 && !validateMealForActiveHubs(finalHubMeal, activeMultiHubCouplings).isValid) ||
       !validateHumanFoodResult(returnedCandidate, context).valid ||
        !scanGeneratedOutput(meal, envelope, { generatorName: "menu-selected-final", exemptDishNameTerms }).passed ||
       validateHumanFoodCandidate(returnedCandidate, context, {
@@ -334,13 +360,8 @@ export async function completeSelectedConcept(input: SelectedConceptHandoff): Pr
       }).outcome !== "pass") {
     return { ok: false, code: "final_validation_rejected" };
   }
-  try {
-    meal.imageUrl = await generateMealImageUnified(
-      selected.name, ingredients.map((ingredient) => ingredient.name),
-      normalizeMealTypeToSourceType(concept.occasion),
-    );
-  } catch {
-    // A missing image does not change the validated food.
-  }
+  // Return the validated meal card immediately without blocking on synchronous
+  // image generation; the client hydrates the image asynchronously in parallel
+  // (matching manual Create a Dish). Preserve any already-present imageUrl.
   return { ok: true, meal };
 }

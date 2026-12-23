@@ -185,10 +185,10 @@ const poolQuery = jest.fn(async (sql: string, args: unknown[] = []) => {
     return {
       rows: membershipActive ? (args[1] as string[]).map((id) => ({
         id, owner_user_id: clinicOwner, status: "active", is_archived: false,
-        type: "clinic", studio_status: "active", verification_status: "verified",
+        type: "clinic", studio_status: "active", verification_status: "verified", licensed: true,
       })) : (args[1] as string[]).map((id) => ({
         id, owner_user_id: clinicOwner, status: "revoked", is_archived: true,
-        type: "clinic", studio_status: "active", verification_status: "verified",
+        type: "clinic", studio_status: "active", verification_status: "verified", licensed: true,
       })),
     };
   }

@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import React, { useState } from "react";
 import { TRASH_CONTROL_CLASSES } from "@/lib/trashControlStyles";
+import { cn } from "@/lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,7 +74,12 @@ export default function TrashButton({
         disabled={disabled}
         data-testid={testId}
         data-appearance={appearance}
-        className={`inline-flex items-center justify-center border active:scale-[0.98] focus:outline-none focus:ring-2 !leading-none !text-[14px] ${appearanceClass} ${sizeMap} ${className}`}
+        className={cn(
+          "inline-flex items-center justify-center border active:scale-[0.98] focus:outline-none focus:ring-2 !leading-none !text-[14px]",
+          appearanceClass,
+          sizeMap,
+          className,
+        )}
       >
         <Trash2 className="relative z-[1] !h-4 !w-4 shrink-0" />
       </button>

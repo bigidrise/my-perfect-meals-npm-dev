@@ -23,6 +23,13 @@ test("searches exact selected location and diet, then checks the existing menu e
   expect(restaurantEngine.resolve).toHaveBeenCalledWith({ restaurantName: "Fixture Restaurant" });
   expect(result.status).toBe("listings_found");
   expect(result.restaurants[0].menuStatus).toBe("unverified");
+  expect(result.summaryMessage).toEqual({
+    key: "getawayAvailability.listingsFound",
+    params: { location: "DFW Airport, Terminal A" },
+  });
+  expect(result.restaurants[0].menuMessage).toEqual({
+    key: "getawayAvailability.menuUnverified",
+  });
 });
 test("broadens cuisine only, never dietary requirements or terminal", async () => {
   (axios.get as jest.Mock).mockResolvedValueOnce({ data: { status: "ZERO_RESULTS", results: [] } })
@@ -33,6 +40,10 @@ test("broadens cuisine only, never dietary requirements or terminal", async () =
   expect(query).toContain("vegan restaurants inside DFW Airport, Terminal A");
   expect(result.status).toBe("no_matches_found");
   expect(result.summary).toContain("does not mean no suitable food exists");
+  expect(result.summaryMessage).toEqual({
+    key: "getawayAvailability.noMatchesWithAlternatives",
+    params: { location: "DFW Airport, Terminal A" },
+  });
 });
 test("provider denial is not evidence of absent cuisine and leaks no provider details", async () => {
   (axios.get as jest.Mock).mockResolvedValue({ data: { status: "REQUEST_DENIED", error_message: "private-provider-detail" } });
@@ -50,8 +61,89 @@ test("a vegan flag must be positively documented before listing a published cand
   const result = await checkGetawayAvailability("DFW", preferences);
   expect(result.restaurants[0].menuNote).toContain("Lentils");
   expect(result.restaurants[0].menuNote).not.toMatch(/Chicken|Mystery salad/);
+  expect(result.restaurants[0].menuMessage).toEqual({
+    key: "getawayAvailability.menuCandidates",
+    params: { items: "Lentils" },
+  });
 });
 test("does not search without a location", async () => {
-  expect((await checkGetawayAvailability("", preferences)).status).toBe("location_required");
+  const result = await checkGetawayAvailability("", preferences);
+  expect(result.status).toBe("location_required");
+  expect(result.summaryMessage).toEqual({
+    key: "getawayAvailability.locationRequired",
+  });
   expect(axios.get).not.toHaveBeenCalled();
+});
+
+test("missing provider configuration returns a localized availability notice", async () => {
+  const previousKey = process.env.GOOGLE_PLACES_API_KEY;
+  delete process.env.GOOGLE_PLACES_API_KEY;
+  try {
+    const result = await checkGetawayAvailability("DFW", preferences);
+    expect(result.status).toBe("unavailable");
+    expect(result.summaryMessage).toEqual({
+      key: "getawayAvailability.listingsUnavailable",
+      params: { location: "DFW" },
+    });
+    expect(axios.get).not.toHaveBeenCalled();
+  } finally {
+    if (previousKey === undefined) delete process.env.GOOGLE_PLACES_API_KEY;
+    else process.env.GOOGLE_PLACES_API_KEY = previousKey;
+  }
+});
+
+test("provider failure returns a localized search uncertainty notice", async () => {
+  (axios.get as jest.Mock).mockRejectedValue(new Error("Synthetic provider failure"));
+  const result = await checkGetawayAvailability("DFW", preferences);
+  expect(result.status).toBe("unavailable");
+  expect(result.summaryMessage).toEqual({
+    key: "getawayAvailability.searchUnavailable",
+    params: { location: "DFW" },
+  });
+});
+
+test("no matching restaurants returns a localized notice without claiming absence", async () => {
+  (axios.get as jest.Mock).mockResolvedValue({
+    data: { status: "ZERO_RESULTS", results: [] },
+  });
+  const result = await checkGetawayAvailability("DFW", preferences);
+  expect(result.status).toBe("no_matches_found");
+  expect(result.restaurants).toEqual([]);
+  expect(result.summaryMessage).toEqual({
+    key: "getawayAvailability.noMatches",
+    params: { location: "DFW" },
+  });
+  expect(result.summary).toContain("does not mean no suitable food exists");
+});
+
+test("outdated menu evidence returns a localized caution", async () => {
+  (axios.get as jest.Mock).mockResolvedValue({
+    data: { status: "OK", results: places },
+  });
+  (restaurantEngine.resolve as jest.Mock).mockResolvedValue({
+    status: "ok",
+    menuLastVerifiedAt: "2000-01-01T00:00:00.000Z",
+    items: [{ name: "Lentils", isVegan: true }],
+  });
+  const result = await checkGetawayAvailability("DFW", preferences);
+  expect(result.restaurants[0].menuStatus).toBe("unverified");
+  expect(result.restaurants[0].menuMessage).toEqual({
+    key: "getawayAvailability.menuOutdated",
+  });
+});
+
+test("unconfirmed dietary compatibility returns a localized caution", async () => {
+  (axios.get as jest.Mock).mockResolvedValue({
+    data: { status: "OK", results: places },
+  });
+  (restaurantEngine.resolve as jest.Mock).mockResolvedValue({
+    status: "ok",
+    menuLastVerifiedAt: new Date().toISOString(),
+    items: [{ name: "Chicken", isVegan: false }],
+  });
+  const result = await checkGetawayAvailability("DFW", preferences);
+  expect(result.restaurants[0].menuMessage).toEqual({
+    key: "getawayAvailability.menuNoConfirmedItems",
+  });
+  expect(result.restaurants[0].menuNote).not.toContain("Chicken");
 });

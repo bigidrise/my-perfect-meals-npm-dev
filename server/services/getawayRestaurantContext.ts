@@ -1,3 +1,5 @@
+import { getGetawayMessage } from "@shared/getawayMessages";
+import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
 import { z } from "zod";
 import { assembleLocationContext } from "./locationContext/engine";
 import { classifyRestaurantArchetype } from "./restaurantCuisineArchetype";
@@ -20,7 +22,7 @@ export function resolveGetawayRestaurantContext(input: unknown, name: unknown) {
     const context = assembleLocationContext(selection.venueId, selection.zoneId);
     if (!context || (selection.zoneId && !context.zone) ||
       context.venue.name.toLocaleLowerCase() !== destinationName.toLocaleLowerCase()) {
-      throw new Error("The destination or dining area no longer matches. Please select it again.");
+      throw new Error(getGetawayMessage(resolveRequestLanguagePreference(null), "destinationMismatch"));
     }
     destinationName = context.venue.name;
     destinationEvidence = "catalog";

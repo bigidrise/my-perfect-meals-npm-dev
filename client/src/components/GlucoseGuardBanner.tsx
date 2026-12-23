@@ -1,3 +1,4 @@
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { Activity, AlertTriangle, Heart, TrendingDown, X } from "lucide-react";
 
 export type GlucoseState = 
@@ -16,22 +17,22 @@ interface GlucoseGuardBannerProps {
   className?: string;
 }
 
-function getGuidanceMessage(state: GlucoseState, bgl: number | null): string {
+function getGuidanceMessageKey(state: GlucoseState): string {
   switch (state) {
     case "low":
-      return `Your blood sugar is low (${bgl} mg/dL). This meal will include adequate carbs to help stabilize your levels.`;
+      return "diabeticHub.glucoseBannerLow";
     case "low-normal":
-      return `Your blood sugar is in the lower-normal range (${bgl} mg/dL). This meal will include balanced carbs to maintain stable levels.`;
+      return "diabeticHub.glucoseBannerLowNormal";
     case "in-range":
-      return `Your blood sugar is in optimal range (${bgl} mg/dL). This meal is designed to maintain your good control.`;
+      return "diabeticHub.glucoseBannerInRange";
     case "elevated":
-      return `Your blood sugar is elevated (${bgl} mg/dL). This meal will be lower in carbs to help bring levels down.`;
+      return "diabeticHub.glucoseBannerElevated";
     case "high-risk":
-      return `Your blood sugar is high (${bgl} mg/dL). This meal will be very low in carbs with emphasis on protein and fiber.`;
+      return "diabeticHub.glucoseBannerHigh";
     case "stale":
-      return "Your last glucose reading is over 4 hours old. Consider logging a fresh reading for better meal guidance.";
+      return "diabeticHub.glucoseBannerStale";
     case "none":
-      return "No recent glucose reading. Log your blood sugar in the Diabetic Hub for personalized meal guidance.";
+      return "diabeticHub.glucoseBannerNone";
   }
 }
 
@@ -41,6 +42,7 @@ export function GlucoseGuardBanner({
   onDismiss,
   className = ""
 }: GlucoseGuardBannerProps) {
+  const { t } = useConsumerCopy();
   if (state === "none") {
     return null;
   }
@@ -79,11 +81,11 @@ export function GlucoseGuardBanner({
   };
 
   const getTitle = () => {
-    if (isLow) return "Low Blood Sugar Detected";
-    if (isHigh) return "Elevated Blood Sugar";
-    if (isInRange) return "Blood Sugar In Range";
-    if (isStale) return "Glucose Reading Stale";
-    return "Glucose Guard";
+    if (isLow) return t("diabeticHub.glucoseTitleLow");
+    if (isHigh) return t("diabeticHub.glucoseTitleHigh");
+    if (isInRange) return t("diabeticHub.glucoseTitleInRange");
+    if (isStale) return t("diabeticHub.glucoseTitleStale");
+    return t("diabeticHub.glucoseTitleDefault");
   };
 
   return (
@@ -101,6 +103,7 @@ export function GlucoseGuardBanner({
             {onDismiss && (
               <button 
                 onClick={onDismiss}
+                aria-label={t("diabeticHub.glucoseDismiss")}
                 className="text-white/50 hover:text-white/80 transition-colors"
               >
                 <X className="h-4 w-4" />
@@ -108,8 +111,8 @@ export function GlucoseGuardBanner({
             )}
           </div>
           
-          <p className="text-white/80 text-sm">
-            {getGuidanceMessage(state, bgl)}
+          <p className="text-white text-sm">
+            {t(getGuidanceMessageKey(state), { bgl: bgl ?? "—" })}
           </p>
         </div>
       </div>

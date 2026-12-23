@@ -7,6 +7,72 @@ pediatric guidance. **A mistranslation here is a patient-safety issue**, so they
 are excluded from automated migration and must pass a human clinical review
 before shipping in any locale.
 
+## Clinical Source Authority and Translation Integrity
+
+### Target governance policy
+
+My Perfect Meals must communicate safety information in the customer's
+supported language while preserving authoritative clinical meaning and
+identical safety enforcement across languages.
+
+Clinical source authority and faithful translation verification are
+separate responsibilities. Translating an existing statement does not
+constitute authorization to change its clinical meaning.
+
+### Translation risk classifications
+
+- Informational: operational notices and service limitations.
+- Evidence: verification limitations, uncertainty and data-source disclosures.
+- Safety warning: allergy warnings, restrictions and deterministic
+  enforcement explanations.
+- Clinical boundary: medical guidance, medication instructions,
+  clinical parameters and professional authority statements.
+
+Classification must consider the complete message and its context,
+not merely the presence of medical terminology.
+
+### Verification requirements
+
+Informational and evidence translations require faithful linguistic
+verification. Safety warnings and clinical boundary translations require
+risk-appropriate verification by people with relevant linguistic and
+medical expertise.
+
+Automated integrity checks support verification but do not independently
+establish semantic or clinical accuracy.
+
+Translations must preserve source identity, meaning, warning severity,
+negation, uncertainty, required actions, placeholders, numerical values,
+units and established clinical terminology.
+
+New or modified medical guidance remains subject to appropriate
+clinical source review. Translation verification cannot authorize changes
+to clinical rules, physician authority, restrictions or enforcement.
+
+### Internationalization requirements
+
+- Use reusable, versioned language resources.
+- Bind translations to their exact authoritative source.
+- Reject stale, malformed or unverified translations.
+- Detect missing required safety translations before release.
+- Preserve safety enforcement when localized wording is unavailable.
+- Do not rely on English-only warnings as the completed localization
+  strategy for supported non-English languages.
+- Maintain Development and Production functional parity.
+- Do not require paid translation calls during ordinary runtime rendering.
+- Never fabricate verification records or reviewer qualifications.
+
+### Controlled migration
+
+This section defines the target architecture. Existing enforcement
+requirements below remain active until their replacements have been
+implemented, tested and explicitly authorized.
+
+Existing pending drafts are candidates for verification, not automatically
+verified translations. No translation is activated by this policy change.
+
+---
+
 ## The three roles
 
 | Role | Responsibility |

@@ -80,6 +80,23 @@ test("restores cookie-backed identity from server after localStorage is cleared,
   expect(mockCachedUser.isProCare).not.toBe(true);
 });
 
+test("verified profile restoration preserves saved macro targets including the starch/fiber split", async () => {
+  (fetch as jest.Mock).mockResolvedValue({
+    ok: true, json: async () => ({
+      id: "synthetic-saved-macros",
+      dailyCalorieTarget: 2200, dailyProteinTarget: 180, dailyCarbsTarget: 150,
+      dailyStarchyCarbsTarget: 100, dailyFibrousCarbsTarget: 50, dailyFatTarget: 70,
+    }),
+  });
+  render(<AuthProvider><Identity /></AuthProvider>);
+  await screen.findByText("synthetic-saved-macros:ordinary");
+  expect(mockCachedUser).toMatchObject({
+    dailyCalorieTarget: 2200, dailyProteinTarget: 180, dailyCarbsTarget: 150,
+    dailyStarchyCarbsTarget: 100, dailyFibrousCarbsTarget: 50, dailyFatTarget: 70,
+  });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
 test("cookie restoration applies saved Spanish and stores only a language hint", async () => {
   (fetch as jest.Mock).mockResolvedValue({
     ok: true, json: async () => ({ id: "synthetic-spanish", preferredLanguage: "es" }),
@@ -321,4 +338,89 @@ test("refresh and a new cookie-backed session preserve canonical physician ident
     view.unmount();
   }
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test("fresh refresh rejects a mismatched profile before changing state or cache", async () => {
+  const original = { id: "synthetic-owner", preferredLanguage: "en" };
+  (fetch as jest.Mock).mockResolvedValueOnce({
+    ok: true, json: async () => original,
+  });
+
+  let context!: ReturnType<typeof useAuth>;
+  function Probe() {
+    context = useAuth();
+    return <Identity />;
+  }
+
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText("synthetic-owner:ordinary");
+
+  const previousCache = mockCachedUser;
+  const previousUser = context.user;
+
+  (fetch as jest.Mock).mockResolvedValueOnce({
+    ok: true,
+    json: async () => ({
+      id: "synthetic-other",
+      preferredLanguage: "es",
+      oncologySupportIntent: "active",
+    }),
+  });
+
+  await act(async () => {
+    await expect(context.refreshUser({ fresh: true }))
+      .rejects.toThrow("transient:account-refresh-unverified");
+  });
+
+  expect(context.user).toEqual(previousUser);
+  expect(mockCachedUser).toEqual(previousCache);
+  expect(localStorage.getItem("mpm:oncologySupportIntent")).toBeNull();
+  expect(screen.getByText("synthetic-owner:ordinary")).toBeTruthy();
+  expect(clearAuthToken).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test("queued fresh refresh cannot run under a different account", async () => {
+  const original = { id: "synthetic-owner" };
+  const nextAccount = { id: "synthetic-next" };
+
+  (fetch as jest.Mock).mockResolvedValueOnce({
+    ok: true, json: async () => original,
+  });
+
+  let context!: ReturnType<typeof useAuth>;
+  function Probe() {
+    context = useAuth();
+    return <Identity />;
+  }
+
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText("synthetic-owner:ordinary");
+
+  let deliver!: (response: unknown) => void;
+  (fetch as jest.Mock).mockReturnValueOnce(
+    new Promise(resolve => { deliver = resolve; }),
+  );
+
+  await act(async () => {
+    const earlier = context.refreshUser();
+    const fresh = context.refreshUser({ fresh: true });
+
+    const earlierFailure = expect(earlier)
+      .rejects.toThrow("transient:account-changed");
+    const freshFailure = expect(fresh)
+      .rejects.toThrow("transient:account-changed");
+
+    mockCachedUser = nextAccount;
+    context.setUser(nextAccount as any);
+
+    deliver({ ok: true, json: async () => original });
+
+    await Promise.all([earlierFailure, freshFailure]);
+  });
+
+  expect(context.user?.id).toBe(nextAccount.id);
+  expect(mockCachedUser).toEqual(nextAccount);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(clearAuthToken).not.toHaveBeenCalled();
 });

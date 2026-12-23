@@ -413,6 +413,13 @@ describe.each(["development", "production"])("%s Getaway grounding at the actual
     expect(res.body.rejectionReasons).toEqual([{
       code: "glp1_fat_ceiling",
       reason: expect.stringContaining("(20 g)"),
+      message: {
+        key: "getaway.glp1FatCeiling",
+        params: {
+          fat: 20,
+          limit: 12,
+        },
+      },
     }]);
     expect(res.body.error).toContain("(12 g)");
   });

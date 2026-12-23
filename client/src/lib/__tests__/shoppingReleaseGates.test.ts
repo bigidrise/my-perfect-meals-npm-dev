@@ -13,8 +13,11 @@ function loadGate(file: string, env: Record<string, string | boolean>, dependenc
   vm.runInNewContext(code, {
     module, exports: module.exports,
     require: (name: string) => {
-      if (name !== "@/lib/groceryCoachCatalogGate") throw new Error(`Unexpected dependency: ${name}`);
-      return dependencies;
+      if (name === "@shared/productDiscoveryCapability")
+        return loadGate("shared/productDiscoveryCapability.ts", env);
+      if (name === "@/lib/groceryCoachCatalogGate")
+        return dependencies;
+      throw new Error(`Unexpected dependency: ${name}`);
     },
   });
   return module.exports;
@@ -35,13 +38,26 @@ for (const development of [false, true]) {
           const productGate = loadGate("client/src/lib/shoppingProductOptionsGate.ts", env, catalogGate);
           const metadataGate = loadGate("client/src/lib/shoppingMetadataGate.ts", env);
           expect(productGate.shoppingProductOptionsEnabled).toBe(true);
-          expect(catalogGate.groceryCoachCatalogEnabled).toBe(development || catalog);
+          expect(catalogGate.groceryCoachCatalogEnabled).toBe(true);
           expect(metadataGate.shoppingMetadataEnabled).toBe(development || metadata);
         });
       }
     }
   }
 }
+
+test.each([
+  ["development", true, false],
+  ["production", false, true],
+  ["test", false, false],
+])("ingredient analysis localization remains enabled in %s", (mode, development, production) => {
+  const gate = loadGate("client/src/lib/ingredientAnalysisTranslationGate.ts", {
+    DEV: development,
+    PROD: production,
+    MODE: mode,
+  });
+  expect(gate.ingredientAnalysisTranslationEnabled).toBe(true);
+});
 
 test("Production without opt-in variables still includes Product Options", () => {
   const gate = loadGate("client/src/lib/shoppingProductOptionsGate.ts", { DEV: false });

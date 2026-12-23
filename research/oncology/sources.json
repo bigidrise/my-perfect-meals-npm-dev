@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "1.0",
+  "registryStatus": "proposed",
+  "policyVersion": "MPM-ONCOLOGY-POLICY-v0.1-PROPOSED",
+  "runtimeAuthorized": false,
+  "sources": [
+    {
+      "key": "ONC-ACS-2022",
+      "title": "ACS Nutrition and Physical Activity Guideline for Cancer Survivors",
+      "organizationOrAuthor": "American Cancer Society",
+      "publicationDate": "March 16, 2022",
+      "evidenceType": "Evidence-based clinical guideline",
+      "populationScope": "Cancer survivors across diagnosis, treatment and long-term survivorship",
+      "doi": "10.3322/caac.21719",
+      "urls": [
+        "https://doi.org/10.3322/caac.21719"
+      ],
+      "ruleSupported": [
+        "ONC-CARE-PHASE",
+        "ONC-SURVIVORSHIP",
+        "ONC-POST-TREATMENT-RECOVERY",
+        "ONC-MUSCLE-PRESERVATION",
+        "ONC-NUTRITION-ADEQUACY",
+        "ONC-LONG-TERM-DIETARY-PATTERN",
+        "ONC-ALCOHOL-GUIDANCE",
+        "ONC-CONCURRENT-CONDITIONS"
+      ],
+      "savedEvidencePath": "research/oncology/sources/acs-survivorship-2022.md",
+      "policyVersionInformed": "MPM-ONCOLOGY-POLICY-v0.1-PROPOSED",
+      "status": "proposed",
+      "sourceVerificationStatus": "pending",
+      "clinicalReviewStatus": "pending",
+      "runtimeAuthorized": false
+    },
+    {
+      "key": "ONC-ASCO-2020",
+      "title": "ASCO Guideline: Management of Cancer Cachexia",
+      "organizationOrAuthor": "American Society of Clinical Oncology",
+      "publicationDate": "May 20, 2020",
+      "evidenceType": "Clinical practice guideline",
+      "populationScope": "Adults with advanced cancer experiencing appetite, weight or muscle loss",
+      "doi": "10.1200/JCO.20.00611",
+      "urls": [
+        "https://doi.org/10.1200/JCO.20.00611"
+      ],
+      "ruleSupported": [
+        "ONC-UNINTENDED-WEIGHT-LOSS",
+        "ONC-NUTRITION-ADEQUACY",
+        "ONC-PROTEIN-PRESERVATION",
+        "ONC-CLINICAL-REFERRAL",
+        "ONC-RESTRICTIVE-DIET-SAFETY",
+        "ONC-MEDICAL-NUTRITION-AUTHORITY"
+      ],
+      "savedEvidencePath": "research/oncology/sources/asco-cachexia-2020.md",
+      "policyVersionInformed": "MPM-ONCOLOGY-POLICY-v0.1-PROPOSED",
+      "status": "proposed",
+      "sourceVerificationStatus": "pending",
+      "clinicalReviewStatus": "pending",
+      "runtimeAuthorized": false
+    },
+    {
+      "key": "ONC-ESPEN-2021",
+      "title": "ESPEN Practical Guideline: Clinical Nutrition in Cancer",
+      "organizationOrAuthor": "European Society for Clinical Nutrition and Metabolism",
+      "publicationDate": "2021",
+      "evidenceType": "Clinical practice guideline",
+      "populationScope": null,
+      "doi": "10.1016/j.clnu.2021.02.005",
+      "urls": [
+        "https://pubmed.ncbi.nlm.nih.gov/33946039/"
+      ],
+      "ruleSupported": [
+        "ONC-NUTRITION-ADEQUACY",
+        "ONC-MALNUTRITION-RISK",
+        "ONC-TREATMENT-CONTEXT",
+        "ONC-SURVIVORSHIP",
+        "ONC-HYDRATION-AUTHORITY"
+      ],
+      "savedEvidencePath": "research/oncology/sources/espen-2021.md",
+      "policyVersionInformed": "MPM-ONCOLOGY-POLICY-v0.1-PROPOSED",
+      "status": "proposed",
+      "sourceVerificationStatus": "pending",
+      "clinicalReviewStatus": "pending",
+      "runtimeAuthorized": false
+    },
+    {
+      "key": "ONC-NCI-PDQ",
+      "title": "NCI Nutrition in Cancer Care (PDQ)",
+      "organizationOrAuthor": "National Cancer Institute",
+      "publicationDate": null,
+      "evidenceType": "Reviewed clinical evidence summary",
+      "populationScope": null,
+      "doi": null,
+      "urls": [
+        "https://www.cancer.gov/about-cancer/treatment/side-effects/appetite-loss/nutrition-hp-pdq",
+        "https://www.cancer.gov/about-cancer/treatment/side-effects/nutrition"
+      ],
+      "ruleSupported": [
+        "ONC-CANCER-LOCATION",
+        "ONC-TREATMENT-CONTEXT",
+        "ONC-SYMPTOM-TOLERANCE",
+        "ONC-NUTRITION-ADEQUACY",
+        "ONC-HYDRATION-SUPPORT",
+        "ONC-FOOD-SAFETY",
+        "ONC-SWALLOWING-SAFETY"
+      ],
+      "savedEvidencePath": "research/oncology/sources/nci-nutrition-care.md",
+      "policyVersionInformed": "MPM-ONCOLOGY-POLICY-v0.1-PROPOSED",
+      "status": "proposed",
+      "sourceVerificationStatus": "pending",
+      "clinicalReviewStatus": "pending",
+      "runtimeAuthorized": false
+    },
+    {
+      "key": "ONC-FDA-FOOD-SAFETY",
+      "title": "Oncology Food Safety and Immunocompromised Patients",
+      "organizationOrAuthor": "US Food and Drug Administration",
+      "publicationDate": null,
+      "evidenceType": "Federal food safety guidance",
+      "populationScope": "People with weakened immune systems, including certain cancer patients",
+      "doi": null,
+      "urls": [
+        "https://www.fda.gov/consumers/consumer-information-audience/people-risk-foodborne-illness"
+      ],
+      "ruleSupported": [
+        "ONC-IMMUNE-STATUS",
+        "ONC-FOOD-SAFETY",
+        "ONC-SAFE-PREPARATION",
+        "ONC-PASTEURIZATION",
+        "ONC-CLINICIAN-RESTRICTIONS"
+      ],
+      "savedEvidencePath": "research/oncology/sources/oncology-food-safety.md",
+      "policyVersionInformed": "MPM-ONCOLOGY-POLICY-v0.1-PROPOSED",
+      "status": "proposed",
+      "sourceVerificationStatus": "pending",
+      "clinicalReviewStatus": "pending",
+      "runtimeAuthorized": false
+    },
+    {
+      "key": "ONC-HYDRATION-NCI-ACS",
+      "title": "Oncology Hydration and Fluid Safety",
+      "organizationOrAuthor": "National Cancer Institute and American Cancer Society",
+      "publicationDate": null,
+      "evidenceType": "Clinical patient education and symptom management guidance",
+      "populationScope": "People affected by cancer and cancer treatment",
+      "doi": null,
+      "urls": [
+        "https://www.cancer.gov/about-cancer/treatment/side-effects/diarrhea",
+        "https://www.cancer.gov/about-cancer/treatment/side-effects/nausea-vomiting",
+        "https://www.cancer.gov/about-cancer/treatment/side-effects/nutrition",
+        "https://www.cancer.org/cancer/side-effects/eating-problems/fluids-and-dehydration.html"
+      ],
+      "ruleSupported": [
+        "ONC-HYDRATION-SUPPORT",
+        "ONC-FLUID-LOSS-RISK",
+        "ONC-BEVERAGE-TOLERANCE",
+        "ONC-ELECTROLYTE-AUTHORITY",
+        "ONC-FLUID-RESTRICTION",
+        "ONC-SWALLOWING-SAFETY",
+        "ONC-CLINICAL-ESCALATION"
+      ],
+      "savedEvidencePath": "research/oncology/sources/oncology-hydration-safety.md",
+      "policyVersionInformed": "MPM-ONCOLOGY-POLICY-v0.1-PROPOSED",
+      "status": "proposed",
+      "sourceVerificationStatus": "pending",
+      "clinicalReviewStatus": "pending",
+      "runtimeAuthorized": false
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { formatProductNutrientDisplay } from "./productNutrientDisplay";
 import { PRODUCT_BENEFIT_LABELS, PRODUCT_BENEFIT_NUTRIENTS, isMeaningfulProductNutrientDifference, type ProductNutritionalBenefit, type ProductNutritionalObservation } from "@shared/productNutritionalBenefits";
 
 function isTypedArray<T>(
@@ -109,11 +110,8 @@ export function presentProductNutritionalBenefits(
   return result;
 }
 
-export function formatProductBenefitNumber(value: number, locale = "en"): string {
-  return new Intl.NumberFormat(locale.startsWith("es") ? "es" : "en", {
-    maximumFractionDigits: 10,
-    minimumFractionDigits: 0,
-  }).format(value);
+export function formatProductBenefitNumber(value: number, locale = "en", unit?: string): string {
+  return formatProductNutrientDisplay(value, locale, unit);
 }
 
 export function productBenefitBasisLabel(basis: "per_100g" | "per_100ml"): string {

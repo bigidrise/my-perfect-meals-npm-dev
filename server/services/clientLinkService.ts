@@ -1,4 +1,6 @@
 import { db } from "../db";
+import { users } from "@shared/schema";
+import { retireOncologyPhysicianAuthority } from "../../shared/oncologyOwnership";
 import { clientLinks } from "../db/schema/procare";
 import { eq, and } from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -73,22 +75,59 @@ export async function createLink(clientUserId: string, proUserId: string) {
 }
 
 export async function endLink(clientUserId: string, proUserId: string) {
-  const [updated] = await db
-    .update(clientLinks)
-    .set({ active: false })
-    .where(
-      and(
-        eq(clientLinks.clientUserId, clientUserId),
-        eq(clientLinks.proUserId, proUserId),
-        eq(clientLinks.active, true)
+  const updated = await db.transaction(async (tx) => {
+    const [client] = await tx
+      .select({
+        oncologySupportContext: users.oncologySupportContext,
+      })
+      .from(users)
+      .where(eq(users.id, clientUserId))
+      .for("update")
+      .limit(1);
+
+    if (!client) {
+      throw new ClientLinkError(
+        "CLIENT_NOT_FOUND",
+        "Client profile unavailable"
+      );
+    }
+
+    const [ended] = await tx
+      .update(clientLinks)
+      .set({ active: false })
+      .where(
+        and(
+          eq(clientLinks.clientUserId, clientUserId),
+          eq(clientLinks.proUserId, proUserId),
+          eq(clientLinks.active, true)
+        )
       )
-    )
-    .returning();
+      .returning();
+
+    if (!ended) return null;
+
+    const transition = retireOncologyPhysicianAuthority(
+      client.oncologySupportContext ?? null,
+      proUserId,
+      new Date().toISOString()
+    );
+
+    if (transition.changed) {
+      await tx
+        .update(users)
+        .set({
+          oncologySupportContext: transition.context,
+        })
+        .where(eq(users.id, clientUserId));
+    }
+
+    return ended;
+  });
 
   if (updated) {
-    console.log(`✅ [ClientLink] Ended link: client=${clientUserId} pro=${proUserId}`);
+    console.log(`Ended link: client=${clientUserId} pro=${proUserId}`);
   } else {
-    console.log(`ℹ️ [ClientLink] No active link found to end: client=${clientUserId} pro=${proUserId}`);
+    console.log(`No active link found to end: client=${clientUserId} pro=${proUserId}`);
   }
 
   return { ok: true };

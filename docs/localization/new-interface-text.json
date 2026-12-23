@@ -1,5 +1,51 @@
 {
   "version": 1,
   "adoptionBase": "dac605bf9ea925f2397f16ff4d74764edefae921",
-  "exceptions": []
+  "exceptions": [
+    {
+      "owner": "client/src/lib/businessCardState.ts",
+      "kind": "connection",
+      "text": "t(\"more.businessCard.recoveryDescription\")",
+      "sourceSha256": "3e072ac01d7fcdb0e0d9d3d33cb87f8c77839b8a9fae7af998e3604f94e16ea1",
+      "disposition": "bounded-connection",
+      "reason": "Business card presentation receives a typed TFunction and resolves a fixed bilingual recovery-description resource.",
+      "evidence": "docs/localization/studio-translation-ownership-review.md"
+    },
+    {
+      "owner": "client/src/lib/businessCardState.ts",
+      "kind": "connection",
+      "text": "t(\"more.businessCard.openHub\")",
+      "sourceSha256": "3e072ac01d7fcdb0e0d9d3d33cb87f8c77839b8a9fae7af998e3604f94e16ea1",
+      "disposition": "bounded-connection",
+      "reason": "Business card presentation receives a typed TFunction and resolves a fixed bilingual organization navigation label.",
+      "evidence": "docs/localization/studio-translation-ownership-review.md"
+    },
+    {
+      "owner": "client/src/pages/procare/ProCareAttestation.tsx",
+      "kind": "connection",
+      "text": "t(`procareOnboarding.roles.${professionalRole}`)",
+      "sourceSha256": "909d77646b15eaf45a83fabb5704b8403b474c2e6f15c909f71f0bc4ae871312",
+      "disposition": "bounded-connection",
+      "reason": "Display-only translation selection for canonical practitioner role names. It does not authorize or assign professional access.",
+      "evidence": "docs/localization/studio-translation-ownership-review.md"
+    },
+    {
+      "owner": "client/src/pages/procare/ProfessionalRequestReview.tsx",
+      "kind": "connection",
+      "text": "t(`procareOnboarding.status.${view}.title`)",
+      "sourceSha256": "05828dec263edc90c4041e23e8f75a4711a340bc93e3b7f5b02f104f57e81c54",
+      "disposition": "bounded-connection",
+      "reason": "View is bounded to unavailable, needsCorrection, rejected and received. Translation selects the corresponding status heading.",
+      "evidence": "docs/localization/studio-translation-ownership-review.md"
+    },
+    {
+      "owner": "client/src/pages/procare/ProfessionalRequestReview.tsx",
+      "kind": "connection",
+      "text": "t(`procareOnboarding.status.${view}.body`)",
+      "sourceSha256": "05828dec263edc90c4041e23e8f75a4711a340bc93e3b7f5b02f104f57e81c54",
+      "disposition": "bounded-connection",
+      "reason": "View is bounded to unavailable, needsCorrection, rejected and received. Translation selects the corresponding status description.",
+      "evidence": "docs/localization/studio-translation-ownership-review.md"
+    }
+  ]
 }

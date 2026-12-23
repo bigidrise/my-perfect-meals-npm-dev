@@ -2,7 +2,7 @@
 
 import {
   cachedOneTouchNamesForMeal, clearOneTouchBatch, isCachedOneTouchBatch, loadOneTouchBatch,
-  requestOneTouchMeals, restoreOneTouchBatch, saveOneTouchBatch,
+  requestCravingMenuMeals, requestOneTouchMeals, restoreOneTouchBatch, saveOneTouchBatch,
 } from "@/lib/oneTouchCreate";
 jest.mock("@/lib/oneTouchAvailability", () => ({ ONE_TOUCH_CREATE_ENABLED: true }));
 
@@ -151,5 +151,36 @@ describe("One-Touch client request contract", () => {
       cuisine: { mode: "surprise" },
       eatingStyle: { mode: "profile" },
     })).rejects.toThrow("three ideas");
+  });
+
+  it("requests pre-generated Craving Menu meals from /api/one-touch-create/craving-meals", async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        meals: [
+          { id: "m1", name: "Berry Yogurt Bowl", imageUrl: "/public-objects/m1.png" },
+          { id: "m2", name: "Crunchy Chickpea Bites", imageUrl: "/public-objects/m2.png" },
+          { id: "m3", name: "Cinnamon Apple Crisp", imageUrl: "/public-objects/m3.png" },
+        ],
+        contextFingerprint: fingerprint,
+      }),
+    });
+    Object.defineProperty(globalThis, "fetch", { configurable: true, value: fetchMock });
+
+    const result = await requestCravingMenuMeals({
+      creator: "craving_creator",
+      ...cravingChoices,
+    });
+
+    expect(result.meals).toHaveLength(3);
+    expect(result.contextFingerprint).toBe(fingerprint);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/one-touch-create/craving-meals"),
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+        body: JSON.stringify({ creator: "craving_creator", ...cravingChoices }),
+      }),
+    );
   });
 });

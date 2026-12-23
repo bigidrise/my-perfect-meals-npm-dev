@@ -1,3 +1,4 @@
+import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useState, useEffect } from "react";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
@@ -180,6 +181,7 @@ function buildClinicalSummary(labs: LabData): { warnings: string[]; normals: str
 }
 
 export default function ProClientLabsSnapshot({ clientId }: ProClientLabsSnapshotProps) {
+  const isolatedRead = useIsolatedClientReader();
   const [labs, setLabs] = useState<LabData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -192,7 +194,7 @@ export default function ProClientLabsSnapshot({ clientId }: ProClientLabsSnapsho
       setLoading(true);
       setError(null);
       try {
-        const data = await apiRequest(`/api/biometrics/labs/${clientId}`);
+        const data = await (isolatedRead ?? apiRequest)(`/api/biometrics/labs/${clientId}`);
         if (cancelled) return;
         setLabs(data.labs || null);
       } catch {
@@ -204,7 +206,7 @@ export default function ProClientLabsSnapshot({ clientId }: ProClientLabsSnapsho
 
     fetchLabs();
     return () => { cancelled = true; };
-  }, [clientId]);
+  }, [clientId, isolatedRead]);
 
   if (loading) {
     return (

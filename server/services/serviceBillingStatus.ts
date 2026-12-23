@@ -76,6 +76,11 @@ async function snapshotTableExists(): Promise<boolean> {
   return row?.present === true;
 }
 
+export type VerifiedServiceBillingStatus = ServiceBillingStatus & {
+  trustedPlanKey: string | null;
+  priceId: string | null;
+};
+
 export async function readServiceBillingStatus(identity: BillingIdentity): Promise<ServiceBillingStatus> {
   if (!identity.stripeSubscriptionId || !identity.stripeCustomerId) return REVIEW;
   if (!await snapshotTableExists()) return REVIEW;
@@ -83,6 +88,34 @@ export async function readServiceBillingStatus(identity: BillingIdentity): Promi
     .where(eq(serviceBillingSnapshots.stripeSubscriptionId, identity.stripeSubscriptionId))
     .limit(1);
   return resolveServiceBillingStatus(identity, snapshot ?? null);
+}
+
+/**
+ * Read-only verified billing status that also surfaces the authoritative
+ * `trustedPlanKey` and `priceId` ONLY when the snapshot is verified `active` or
+ * `ending`. Never substitutes a default plan key or trusts unverified state.
+ */
+export async function readVerifiedServiceBillingStatus(
+  identity: BillingIdentity,
+): Promise<VerifiedServiceBillingStatus> {
+  if (!identity.stripeSubscriptionId || !identity.stripeCustomerId) {
+    return { ...REVIEW, trustedPlanKey: null, priceId: null };
+  }
+  if (!await snapshotTableExists()) {
+    return { ...REVIEW, trustedPlanKey: null, priceId: null };
+  }
+  const [snapshot] = await db.select().from(serviceBillingSnapshots)
+    .where(eq(serviceBillingSnapshots.stripeSubscriptionId, identity.stripeSubscriptionId))
+    .limit(1);
+  const status = resolveServiceBillingStatus(identity, snapshot ?? null);
+  if ((status.state === "active" || status.state === "ending") && snapshot) {
+    return {
+      ...status,
+      trustedPlanKey: snapshot.trustedPlanKey,
+      priceId: snapshot.priceId,
+    };
+  }
+  return { ...status, trustedPlanKey: null, priceId: null };
 }
 
 export function resolveHistoricalProfessionalBilling(

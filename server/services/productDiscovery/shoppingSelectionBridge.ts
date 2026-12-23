@@ -49,8 +49,8 @@ export function shoppingSelectionBridge(
           evaluatedAt: decision.evaluatedAt,
           policyVersion: DEVELOPMENT_CATALOG_IDENTITY_POLICY.version,
           subjectReference: decision.subjectId, contextReference: decision.contextFingerprint,
-          ...(process.env.NODE_ENV === "development" && !process.env.REPLIT_DEPLOYMENT &&
-            subject.protocolStateReference ? { profileContextReference: productProfileReference(subject) } : {}),
+          ...(subject.protocolStateReference
+            ? { profileContextReference: productProfileReference(subject) } : {}),
         },
       },
     });

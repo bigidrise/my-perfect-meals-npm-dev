@@ -1,3 +1,4 @@
+import { useIsolatedClientReader } from "@/lib/isolatedClientReader";
 import { useState, useEffect } from "react";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
@@ -61,6 +62,7 @@ function formatShotDate(iso: string): string {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function ProNutritionStrategyCard({ clientId, isPhysician }: Props) {
+  const isolatedRead = useIsolatedClientReader();
   const [data, setData] = useState<NutritionStrategyData | null>(null);
   const [loading, setLoading] = useState(true);
   const [showPhysician, setShowPhysician] = useState(false);
@@ -77,15 +79,16 @@ export default function ProNutritionStrategyCard({ clientId, isPhysician }: Prop
   useEffect(() => {
     if (!clientId) return;
     setLoading(true);
-    fetch(apiUrl(`/api/pro/clients/${clientId}/nutrition-strategy`), {
-      headers: { ...getAuthHeaders() },
-      credentials: "include",
-    })
-      .then(r => r.ok ? r.json() : null)
+    const path = `/api/pro/clients/${clientId}/nutrition-strategy`;
+    const request = isolatedRead
+      ? isolatedRead(path)
+      : fetch(apiUrl(path), { headers: { ...getAuthHeaders() }, credentials: "include" })
+          .then(r => r.ok ? r.json() : null);
+    request
       .then(json => setData(json))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [clientId]);
+  }, [clientId, isolatedRead]);
 
   if (loading) {
     return (

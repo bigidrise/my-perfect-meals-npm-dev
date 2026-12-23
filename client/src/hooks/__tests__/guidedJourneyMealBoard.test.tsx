@@ -346,7 +346,29 @@ test("mobile guidance uses normal flow, wraps controls, exposes Retry and never 
   const { container } = render(<GuidedMealBoard journey={journey} />);
   fireEvent.click(screen.getByRole("button", { name: "Retry Saved Plan Check" }));
   expect(retry).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "Replay Explanations" })).toBeNull();
   expect(container.querySelector("section")?.className).not.toContain("fixed");
   expect(container.querySelector(".flex-wrap")).not.toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("meal board guidance retains Explain This Step and omits redundant Replay Explanations button", () => {
+  const openBoardExplanation = jest.fn();
+  const journey: any = {
+    visible: true,
+    pending: false,
+    failed: false,
+    unverifiedLocal: false,
+    placed: false,
+    confirmedPlan: false,
+    canExplain: true,
+    model: { canRetry: false, busy: false, loading: false },
+    openBoardExplanation,
+  };
+  render(<GuidedMealBoard journey={journey} />);
+  const explainBtn = screen.getByRole("button", { name: "Explain This Step" });
+  expect(explainBtn).toBeTruthy();
+  fireEvent.click(explainBtn);
+  expect(openBoardExplanation).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "Replay Explanations" })).toBeNull();
 });

@@ -1,3 +1,8 @@
+import { ADAPTABLE_DISH_NAME_TERMS, hasPreparedDishComponent } from "./allergyGuardrails";
+import {
+  buildIngredientSpecificationPromptBlock,
+  type IngredientSpecContext,
+} from "../../shared/ingredientSpecificationStandard";
 import { assertPregnancyRecommendationsAvailable } from "@shared/pregnancyAvailability";
 import { resolveMeasurementSystem } from "@shared/units";
 import { resolveRequestLanguagePreference } from "../utils/languageInstruction";
@@ -45,7 +50,9 @@ import {
   RESTRICTION_EXPANSION,
   scanForHiddenDietaryViolations,
   violatesDietaryConstraints,
-  ALLERGEN_EXPANSION,
+  getBilingualAllergenTerms,
+  canonicalAllergenKey,
+  extractActiveInstructionText,
   allergenKeysMatch,
   classifyKosherMealCategory,
   normalizeForDietaryScan,
@@ -57,6 +64,7 @@ import {
   maskNutButters,
 } from "./allergyGuardrails";
 import { structuredIngredientText } from "@shared/semanticDietaryIngredients";
+import { containsFoodRecognitionTerm } from "@shared/bilingualFoodRecognition";
 import {
   getDiabeticContext,
   getGlucoseBasedMealGuidance,
@@ -467,6 +475,7 @@ export function deriveProcedureRules(dietaryIdentity: string[]): ProtocolProcedu
  */
 export interface UserProtocolEnvelope {
   userId: string;
+  countryCode?: string | null;
   /** Read-only resolved-input projection for product analysis, not activation. */
   resolvedProtocolIds?: readonly string[];
   selectedNutritionPriorityIds?: readonly FoodInclusionPriorityId[];
@@ -806,6 +815,7 @@ export interface ProtocolPromptBlock {
     wholeFoodStandard: string;
     avoidances: string;
     procedural: string;
+    ingredientSpecification: string;
     preferences: string;
   };
 
@@ -1692,6 +1702,7 @@ export async function loadUserProtocolEnvelope(
       thyroidMedication,
       thyroidType,
       hormoneOptimization,
+      countryCode: user.countryCode ?? null,
       measurementSystem: resolveMeasurementSystem(user.measurementSystem, user.countryCode),
       fitnessGoal: (user.fitnessGoal as string | null) ?? null,
       goalType: ((user as any).goalType as "lose" | "maintain" | "gain" | null) ?? null,
@@ -1974,6 +1985,8 @@ export function enforceBeforeGenerate(
   context?: {
     userInput?: string;
     generatorName?: string;
+    /** Explicit food provenance for ingredient specification. */
+    ingredientSpecification?: Omit<IngredientSpecContext, "language">;
     /** Actor user ID — when provided, triggers a PROMPT_PHI_AUDIT log entry for any T1/T2 fields present */
     actorId?: string;
     /** Organization ID for the audit log entry */
@@ -1990,6 +2003,7 @@ export function enforceBeforeGenerate(
     wholeFoodStandard: "",
     avoidances: "",
     procedural: "",
+    ingredientSpecification: "",
     preferences: "",
   };
   const wholeFoodContext = deriveWholeFoodPolicyContext(envelope, generatorName);
@@ -2236,9 +2250,20 @@ This does not override an avoidance of the product itself, any other dietary rul
   }
 
   if (envelope.preferences.length > 0) {
-    const prefList = envelope.preferences.join(", ");
-    layers.preferences = `\n✅ PREFERENCES (apply last, only within all constraints above):
+    const blocksRefinedSugar =
+      envelope.antiInflammatoryAuthorityActive === true ||
+      envelope.hasDiabetes === true ||
+      envelope.therapeuticSupport === true ||
+      envelope.medicalOptimization.some((m) => /anti.?inflammatory|therapeutic/i.test(m)) ||
+      envelope.medicalHardLimits.some((m) => /diabet|glycemic|low.?sugar/i.test(m));
+    const filteredPrefs = blocksRefinedSugar
+      ? envelope.preferences.filter((p) => !/^(?:regular_sugar|white_sugar|cane_sugar|refined_sugar|sugar)$/i.test(p.trim()))
+      : envelope.preferences;
+    if (filteredPrefs.length > 0) {
+      const prefList = filteredPrefs.join(", ");
+      layers.preferences = `\n✅ PREFERENCES (apply last, only within all constraints above):
 When possible, incorporate: ${prefList}.`;
+    }
   }
 
   // ── CUISINE CULTURAL GROUNDING (culture-first generation — below all safety/diet tiers) ───
@@ -2297,6 +2322,13 @@ Cuisine: ${envelope.cuisinePreference}
 Intensity: ${intensity} — ${depthInstruction}
 ${authenticModeBlock}
 
+EXPLICIT CUSTOMER REQUEST PRECEDENCE (CRITICAL):
+- Cuisine Identity (${envelope.cuisinePreference}) is a culinary personalization preference, NOT an automatic dietary restriction.
+- Mandatory allergies, dietary restrictions, religious food restrictions, SafetyGuard requirements, physician-directed parameters, clinical protocols, and nutritional targets ALWAYS remain strictly enforced above all culinary preferences.
+- If the customer explicitly requests a specific dish or meal structure, PRESERVE the requested dish structure and dynamically adapt its seasoning, marinades, aromatics, cooking techniques, and accompaniments to ${envelope.cuisinePreference} cuisine where appropriate. Do NOT reject, abandon, or replace the customer's explicitly requested dish solely because it is not traditionally native to ${envelope.cuisinePreference} cuisine.
+- If the customer explicitly requests a specific preparation style or a different cuisine for this individual meal, honor their explicit request over their default ${envelope.cuisinePreference} Cuisine Identity preference.
+- When the customer does NOT request a specific dish (open-ended generation), apply the full traditional ${envelope.cuisinePreference} cultural framework below.
+
 BEFORE GENERATING THE MEAL, internally determine all four of the following:
 1. EATING PATTERN — What do people in ${envelope.cuisinePreference} cuisine actually eat at the requested meal time? Do NOT assume Western breakfast/lunch/dinner patterns. Identify the real-world eating pattern for this culture (e.g., rice porridge for breakfast, noodle soup, grilled meat with rice — not scrambled eggs or oatmeal).
 2. DISH FORMAT — What is the culturally appropriate dish structure? (e.g., bowl, soup, grilled plate, stir-fry, wrapped dish, porridge, flatbread with sides) — the format must match how this cuisine is typically served, not a generic Western container.
@@ -2310,11 +2342,11 @@ GENERATION RULES:
 - Prefer culturally authentic proteins, starches, and vegetables — avoid substituting culturally foreign ingredients (e.g., ground turkey in Cambodian food, quinoa in traditional cuisines) unless the user's diet/medical rules require it
 - If a conflict exists between cultural authenticity and dietary/medical/allergy constraints, safety and diet always win — but find the nearest culturally plausible compliant alternative, not the nearest Western alternative. Adapt the dish inside the cuisine: keep the flavor profile, adjust the components. Examples of correct adaptation: Vietnamese diabetic vegan → Gỏi Chay (tofu/herb salad with fish sauce substitute + lime) instead of pho with rice noodles; Ethiopian diabetic → smaller injera portion with extra Misir Wat and Gomen instead of a full injera platter; Japanese diabetic → half-portion rice with extra protein and seaweed instead of a full donburi. The meal must still feel like the cuisine to someone who grew up eating it.
 
-REJECTION RULE:
-If the meal you are about to generate resembles a Western template (scramble, wrap, sandwich, yogurt bowl, quinoa bowl, oatmeal) with minor cultural additions — DISCARD it and rebuild using the cultural framework above.
+REJECTION RULE (open-ended requests only — never reject an explicitly requested dish):
+If no specific dish was requested and the meal you are about to generate resembles a Western template (scramble, wrap, sandwich, yogurt bowl, quinoa bowl, oatmeal) with minor cultural additions — DISCARD it and rebuild using the cultural framework above.
 
 STRUCTURAL ENFORCEMENT RULE:
-The dish format MUST match a real, commonly consumed meal structure within ${envelope.cuisinePreference} cuisine at the requested meal time. Do NOT assume that a format common in other cuisines (e.g., stir-fry for Southeast Asian breakfast, congee for all East Asian cuisines, curry for all South Asian cuisines) is automatically correct for this specific cuisine. Ask: do people in ${envelope.cuisinePreference} actually eat this dish format at this meal time? If the answer is no or uncertain — REJECT the format and rebuild using a structure that is genuinely typical for this cuisine and meal time.
+For open-ended requests, the dish format MUST match a real, commonly consumed meal structure within ${envelope.cuisinePreference} cuisine at the requested meal time. Do NOT assume that a format common in other cuisines (e.g., stir-fry for Southeast Asian breakfast, congee for all East Asian cuisines, curry for all South Asian cuisines) is automatically correct for this specific cuisine. When the customer explicitly requested a dish structure, keep that structure and express it authentically through ${envelope.cuisinePreference} seasoning, preparation, and accompaniments.
 
 FORMAT AUTHENTICITY RULE:
 Do NOT default to globally generic formats such as "salad", "bowl", "wrap", or "balanced plate" unless those formats are clearly and commonly part of ${envelope.cuisinePreference} cuisine specifically. These formats are universal AI fallbacks — they signal that the AI is unsure and chose a safe container instead of thinking culturally. If the format you are considering is globally common but not culturally specific to ${envelope.cuisinePreference}, treat it as invalid and rebuild using a format that is distinctly and commonly found in that cuisine's real food traditions.
@@ -2338,7 +2370,7 @@ Do NOT describe known cultural dishes using modern nutrition language — words 
 Do NOT assign Western meal-time labels (breakfast, lunch, dinner) to a dish unless that label is culturally accurate for how the dish is actually eaten in its cuisine of origin. Many traditional dishes are not meal-time-specific — do not force them into a Western eating structure.
 
 CUISINE BOUNDARY RULE:
-All ingredients, dishes, and preparations must originate from or be commonly used within ${envelope.cuisinePreference} cuisine. Do NOT combine elements from different cuisines (e.g., Egyptian ful medames with Ethiopian injera, Japanese miso with Indian roti). Do NOT introduce globally common dishes unless they are also genuinely part of ${envelope.cuisinePreference} cuisine specifically. If any component does not belong to the selected cuisine — REJECT and rebuild using only ingredients and preparations authentic to ${envelope.cuisinePreference}.
+For open-ended requests, all ingredients, dishes, and preparations must originate from or be commonly used within ${envelope.cuisinePreference} cuisine. Do NOT combine elements from unrelated cuisines or introduce generic dishes unless the customer explicitly requested that dish or preparation style (in which case honor their explicit request and, unless they specified another cuisine, adapt its preparation and seasoning to ${envelope.cuisinePreference}).
 
 SERVING CONTEXT RULE:
 Meals must reflect how they are traditionally served and consumed in ${envelope.cuisinePreference} cuisine. If a dish is typically served with a specific base or delivery medium, that element MUST be included — for example, Doro Wat requires injera (not "vegetable sides"), sushi requires rice, tacos require tortillas. Do NOT reinterpret meals as generic "main + sides" if the cuisine does not follow that plating structure. Prefer authentic serving formats: shared platters, layered dishes, wrapped preparations, or communal formats as appropriate for the cuisine. If the serving structure is incomplete or wrong, reject and rebuild.
@@ -2410,6 +2442,19 @@ SELF-CHECK before responding: Verify the meal reflects at least 3 of these authe
   // This means meals, coaching, recipes, and explanations arrive in Spanish,
   // French, Chinese, etc. — no Translate button needed for normal use.
   const responseLanguage = resolveRequestLanguagePreference(envelope.preferredLanguage);
+
+  if (context?.ingredientSpecification) {
+    const specificationPrompt = buildIngredientSpecificationPromptBlock({
+      ...context.ingredientSpecification,
+      language: responseLanguage === "es" ? "es" : "en",
+    });
+
+    if (specificationPrompt) {
+      layers.ingredientSpecification = specificationPrompt;
+      combined += "\n\n" + sanitizeIdentifiers(specificationPrompt);
+    }
+  }
+
   if (responseLanguage !== "en") {
     const base = responseLanguage;
     const LANGUAGE_NAMES: Record<string, string> = {
@@ -2497,7 +2542,7 @@ function extractInstructionsText(meal: {
 }): string {
   if (!meal.instructions) return "";
   return Array.isArray(meal.instructions)
-    ? meal.instructions.join(" ")
+    ? meal.instructions.join("\n")
     : String(meal.instructions);
 }
 
@@ -2564,12 +2609,25 @@ export function scanGeneratedOutput(
     deriveWholeFoodPolicyContext(envelope, generatorName),
   );
 
-  // ── Ingredient-level scan ─────────────────────────────────────────────────
+  // ── Ingredient-level + context-aware directions scan ──────────────────────
+  // Scan structured ingredients AND active (non-omitted) recipe directions so
+  // an instruction step cannot smuggle in a prohibited allergen or dietary
+  // ingredient omitted from the ingredient list, while legitimate unambiguous
+  // omissions ("Serve without butter.", "Sin queso.") do not false-positive and
+  // misleading/conditional negations ("Do not add peanut oil until the pan is
+  // hot.") remain strictly enforced.
+  const activeInstructionsText = extractActiveInstructionText(instructionsText);
+  const ingredientAndDirectionText = activeInstructionsText
+    ? `${ingredientText} ${activeInstructionsText}`
+    : ingredientText;
   const rawIngredientViolations = scanForHiddenDietaryViolations(
-    ingredientText,
+    ingredientAndDirectionText,
     envelope.dietaryIdentity,
     envelope.avoidances,
-    { skipMeatDairyCombinationCheck: context?.skipAdaptableConflicts === true }
+    {
+      skipMeatDairyCombinationCheck: context?.skipAdaptableConflicts === true,
+      avoidanceTitle: meal.name,
+    }
   );
   // The hidden-term scanner catches derivatives but intentionally does not
   // include obvious animal foods. The outer dietary wall still has to reject
@@ -2577,7 +2635,7 @@ export function scanGeneratedOutput(
   for (const diet of envelope.dietaryIdentity) {
     const normalizedDiet = diet.trim().toLowerCase();
     if (!["vegan", "vegetarian", "pescatarian"].includes(normalizedDiet)) continue;
-    const direct = violatesDietaryConstraints(ingredientText, [normalizedDiet]);
+    const direct = violatesDietaryConstraints(ingredientAndDirectionText, [normalizedDiet]);
     for (const term of direct.reasons) {
       if (!rawIngredientViolations.some(v => v.term.toLowerCase() === term.toLowerCase())) {
         rawIngredientViolations.push({
@@ -2590,11 +2648,11 @@ export function scanGeneratedOutput(
   }
 
   // ── Allergen derivative scan (universal) ─────────────────────────────────
-  // Scan envelope.allergies against ALLERGEN_EXPANSION so allergen leaks are
+  // Scan envelope.allergies using shared bilingual recognition so allergen leaks are
   // caught at every surface that calls scanGeneratedOutput — not only in the
   // Phase 3 ALLERGEN_ADAPT scan. Matching mirrors scanMealsForAllergenViolations:
-  // word-bounded, case-insensitive, against the raw meal text (name +
-  // ingredients + instructions + description). Allergens the user explicitly
+  // word-bounded, case-insensitive, against structured ingredients,
+  // active instructions and descriptions. Allergens the user explicitly
   // overrode are excluded entirely (their derivative terms are authorized).
   //
   // Masking is applied per-allergen key so plant milks don't false-positive
@@ -2602,7 +2660,17 @@ export function scanGeneratedOutput(
   //   • Dairy key  → use plant-milk-masked text (almond milk ≠ dairy violation)
   //   • Non-nut key + "butter" term → use nut-butter-masked text
   //   • Nut key    → use raw text ("almond milk" IS a nut violation)
-  const mealTextLower = ingredientText.toLowerCase();
+  // Scan both structured ingredients and active (non-omitted) instructions using
+  // shared bilingual (EN/ES) allergen recognition so allergy-only instruction
+  // leaks are caught universally across English and Spanish outputs.
+  const activeDescriptionText = extractActiveInstructionText(
+    meal.description ?? ""
+  );
+  const mealTextLower = [
+    ingredientText,
+    activeInstructionsText,
+    activeDescriptionText,
+  ].filter(Boolean).join("\n").toLowerCase();
   const mealTextPlantMilkMasked = maskPlantMilks(mealTextLower);
   const mealTextNutButterMasked = maskNutButters(mealTextLower);
 
@@ -2616,9 +2684,12 @@ export function scanGeneratedOutput(
   for (const allergen of effectiveAllergies) {
     const key = allergen.trim().toLowerCase();
     if (!key) continue;
-    const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key);
-    const isNutKey   = NUT_ALLERGEN_KEYS.has(key);
-    const expanded = ALLERGEN_EXPANSION[key] || [key];
+    const canonicalKey = canonicalAllergenKey(key);
+    const isDairyKey = DAIRY_ALLERGEN_KEYS.has(key) ||
+      DAIRY_ALLERGEN_KEYS.has(canonicalKey);
+    const isNutKey = NUT_ALLERGEN_KEYS.has(key) ||
+      NUT_ALLERGEN_KEYS.has(canonicalKey);
+    const expanded = getBilingualAllergenTerms(allergen);
     for (const term of expanded) {
       const termLower = term.toLowerCase();
       // Select the appropriate text surface for this allergen key + term.
@@ -2630,9 +2701,15 @@ export function scanGeneratedOutput(
         // Mask nut butters so "almond butter" doesn't trigger non-nut "butter" term.
         textToScan = mealTextNutButterMasked;
       }
-      const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (new RegExp(`\\b${esc}\\b`, "i").test(textToScan)) {
-        if (!rawIngredientViolations.find(v => v.term.toLowerCase() === termLower)) {
+      const matchedEvidence = ADAPTABLE_DISH_NAME_TERMS.has(termLower)
+        ? containsFoodRecognitionTerm(ingredientText, term) ||
+          hasPreparedDishComponent(ingredientText, term) ||
+          hasPreparedDishComponent(activeInstructionsText, term) ||
+          hasPreparedDishComponent(activeDescriptionText, term)
+        : containsFoodRecognitionTerm(textToScan, term);
+
+      if (matchedEvidence) {
+        if (!rawIngredientViolations.find(v => v.term.toLowerCase() === termLower && v.category === `allergy:${key}`)) {
           rawIngredientViolations.push({
             term,
             category: `allergy:${key}`,
@@ -2672,23 +2749,9 @@ export function scanGeneratedOutput(
       })
     : rawIngredientViolations;
 
-  // ── ALLERGEN_ADAPT dish-name exemption ────────────────────────────────────
-  // When the user picked "Make it safe for me" for a named dish, the adapted
-  // meal intentionally keeps the dish's own name ("gumbo"). That pure
-  // dish-name term must not condemn the meal here — otherwise the universal
-  // filter strips every adapted option before the Phase 3 scan can serve it.
-  // Exact term match only: ingredient/derivative violations are unaffected.
-  if (context?.exemptDishNameTerms?.size) {
-    ingredientViolations = ingredientViolations.filter(v => {
-      if (context.exemptDishNameTerms!.has(v.term.toLowerCase())) {
-        console.log(
-          `[ProtocolEnvelope:${generatorName}] "${meal.name}" — violation term "${v.term}" exempted (ALLERGEN_ADAPT requested-dish name)`
-        );
-        return false;
-      }
-      return true;
-    });
-  }
+  // Dish titles are not structured ingredient evidence.
+  // Never exempt an actual ingredient violation based on a
+  // requested dish name. Independent avoidances remain enforced.
 
   if (wholeFoodDecision.shouldBlock) {
     ingredientViolations.push({

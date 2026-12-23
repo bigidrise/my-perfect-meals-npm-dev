@@ -138,7 +138,12 @@ test.each([
   enqueue(reasoning(decision));
   const first = await reason(message);
   const firstPrompt = mockCreate.mock.calls[0][0];
-  expect(firstPrompt.model).toBe("gpt-4o");
+  expect(firstPrompt).toMatchObject({
+    model: "gpt-6.2-sol", reasoning_effort: "low",
+    max_completion_tokens: 1000,
+  });
+  expect(firstPrompt).not.toHaveProperty("temperature");
+  expect(firstPrompt).not.toHaveProperty("max_tokens");
   expect(firstPrompt.messages[0].content).toContain("INTENT FIRST");
   expect(firstPrompt.messages[1].content).toContain(message);
   expect(firstPrompt.messages[1].content).toContain("AVAILABLE CONCIERGE FEATURES");
@@ -259,7 +264,10 @@ test("mini fallback preserves the selection instead of reintroducing logging or 
     planWhy: "Use the dedicated sushi feature.",
   });
   const result = await render({ mode: "food_assistance", destinationId: "sushi_creator" });
-  expect(mockCreate.mock.calls[3][0].model).toBe("gpt-4o-mini");
+  expect(mockCreate.mock.calls[3][0]).toMatchObject({
+    model: "gpt-6.2-sol", reasoning_effort: "low",
+    max_completion_tokens: 600,
+  });
   expect(result.todayPlan.items[0].destinationId).toBe("sushi_creator");
   expect(result.learningOpportunity).toBeNull();
   expect(JSON.stringify(result)).not.toMatch(/logging|meal logs|deficien/i);
@@ -427,7 +435,10 @@ test("mini fallback retains discovery history and no-navigation authority", asyn
   const result = await render({ mode: "clarification", destinationId: null }, "A burger sounds good.",
     [{ role: "user", content: "Something savory." }], "The member is choosing a meal.");
   const fallbackPrompt = mockCreate.mock.calls[3][0];
-  expect(fallbackPrompt.model).toBe("gpt-4o-mini");
+  expect(fallbackPrompt).toMatchObject({
+    model: "gpt-6.2-sol", reasoning_effort: "low",
+    max_completion_tokens: 600,
+  });
   expect(fallbackPrompt.messages[1].content).toContain("Something savory.");
   expect(fallbackPrompt.messages[1].content).toContain("The member is choosing a meal.");
   expect(fallbackPrompt.messages[0].content).toContain("no mandatory sequence");

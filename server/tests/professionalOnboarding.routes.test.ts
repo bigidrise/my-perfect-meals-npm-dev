@@ -27,6 +27,13 @@ describe("Stage 1 own-account HTTP boundary — mocked session and repository", 
   test("caller-supplied user header cannot authenticate", async () => {
     expect((await request(app).get(base).set("x-user-id", "account-a")).status).toBe(401);
   });
+  test("a submitted sign-up clears the cached profile", async () => {
+    const cache = await import("../services/queryCache");
+    const read = (value: string) => cache.getOrSet("profile:account-b", 15000, async () => value);
+    await read("before");
+    await request(app).post(base + "/draft").set("x-test-session-account", "account-b").send({});
+    expect(await read("after")).toBe("after");
+  });
   test("create/save/get/submit/replay use the authenticated actor only", async () => {
     const before = structuredClone(memory.accounts);
     const resumed = await request(app).post(base + "/draft").set("x-test-session-account", "account-a").send({});
@@ -38,7 +45,8 @@ describe("Stage 1 own-account HTTP boundary — mocked session and repository", 
     const replay = await request(app).post(base + "/submit").set("x-test-session-account", "account-a").send(body);
     expect(submitted.status).toBe(200); expect(replay.body).toEqual(submitted.body);
     expect((await request(app).get(base).set("x-test-session-account", "account-a")).body).toEqual(submitted.body);
-    expect(JSON.stringify([...memory.accounts])).toBe(JSON.stringify([...before]));
+    expect(memory.accounts.get("account-a")).toMatchObject({ professionalRole: "trainer", isProCare: false });
+    expect(memory.accounts.get("account-b")).toEqual(before.get("account-b"));
   });
   test("query account selection is rejected rather than returning somebody else's request", async () => {
     expect((await request(app).get(base + "?userId=account-b").set("x-test-session-account", "account-a")).status).toBe(400);
@@ -59,11 +67,19 @@ describe("Stage 1 own-account HTTP boundary — mocked session and repository", 
     expect(response.status).toBe(503); expect(response.body.code).toBe("REQUEST_STORAGE_UNAVAILABLE");
     expect(memory.requests.size).toBe(0); spy.mockRestore();
   });
-  test("production runtime rejects Stage 1 endpoints before authentication", async () => {
-    const previous = process.env.NODE_ENV;
+  test("published runtime serves sign-up to the signed-in account only", async () => {
+    const previous = { env: process.env.NODE_ENV, deployment: process.env.REPLIT_DEPLOYMENT };
     process.env.NODE_ENV = "production";
-    try { expect((await request(app).post(base + "/draft").set("x-test-session-account", "account-a").send({})).status).toBe(404); }
-    finally { process.env.NODE_ENV = previous; }
-    expect(memory.requests.size).toBe(0);
+    process.env.REPLIT_DEPLOYMENT = "1";
+    try {
+      expect((await request(app).post(base + "/draft").send({})).status).toBe(401);
+      expect(memory.requests.size).toBe(0);
+      expect((await request(app).post(base + "/draft").set("x-test-session-account", "account-a").send({})).status).toBe(200);
+      expect(memory.requests.size).toBe(1);
+    } finally {
+      process.env.NODE_ENV = previous.env;
+      if (previous.deployment === undefined) delete process.env.REPLIT_DEPLOYMENT;
+      else process.env.REPLIT_DEPLOYMENT = previous.deployment;
+    }
   });
 });

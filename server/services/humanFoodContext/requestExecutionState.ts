@@ -13,13 +13,28 @@ function normalize(value: string): string {
 }
 
 export function humanFoodCandidateSignature(candidate: any): string {
+  const normalizeField = (value: unknown): string =>
+    typeof value === "string" || typeof value === "number"
+      ? String(value).toLowerCase().replace(/\s+/g, " ").trim()
+      : "";
+
   const ingredients = Array.isArray(candidate?.ingredients)
-    ? candidate.ingredients
-        .map((item: any) => typeof item === "string" ? item : item?.name ?? item?.item ?? "")
-        .filter(Boolean)
-        .join(",")
-    : "";
-  return normalize(`${candidate?.name ?? ""}|${ingredients}`);
+    ? candidate.ingredients.map((item: any) => ({
+        name: normalizeField(
+          typeof item === "string" ? item : item?.name || item?.item
+        ),
+        quantity: normalizeField(item?.quantity),
+        amount: normalizeField(item?.amount),
+        unit: normalizeField(item?.unit),
+        notes: normalizeField(item?.notes),
+        preparationNote: normalizeField(item?.preparationNote),
+      }))
+    : [];
+
+  return JSON.stringify({
+    name: normalizeField(candidate?.name),
+    ingredients,
+  });
 }
 
 export function recordRejectedHumanFoodCandidate(
@@ -59,6 +74,6 @@ export function buildRejectedCandidatePrompt(
   state: HumanFoodRequestExecutionState,
 ): string {
   return state.rejectedCandidateSignatures.length
-    ? `Previous candidates were rejected. Produce a materially different result and do not repeat: ${state.rejectedCandidateSignatures.join(" | ")}`
+    ? `Previous candidates were rejected. Produce a materially different result and do not repeat: ${state.rejectedCandidateSignatures.map(normalize).join(" | ")}`
     : "";
 }

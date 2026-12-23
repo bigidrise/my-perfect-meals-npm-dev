@@ -1,5 +1,6 @@
 import type { SourceProductRecord } from "./productEvidenceAdapters";
 import { canonicalGtin } from "./productEvidenceAdapters";
+import { REGIONAL_PRODUCT_MARKETS, getRegionalProductMarket } from "../../../shared/regionalConfig";
 import { catalogFailureKind, type CatalogFailureKind } from "./catalogProviderFetch";
 
 interface OffProduct {
@@ -69,7 +70,11 @@ export function offIdentityMatches(
   const off = lookup.product;
   const offName = off.product_name_en || off.product_name || "";
   const brands = (off.brands || "").split(",").map((b) => normalizeOffIdentityText(b.trim())).filter(Boolean);
-  const market = off.countries_tags?.includes("en:united-states") ? "United States" : "";
+  const market = Object.values(REGIONAL_PRODUCT_MARKETS).find(
+    entry => normalizeOffIdentityText(entry.name) ===
+      normalizeOffIdentityText(record.market ?? "") &&
+      off.countries_tags?.includes(entry.offCountryTag),
+  )?.name ?? "";
   const sameBrand = brands.includes(normalizeOffIdentityText(record.brand));
   // A matching barcode alone is not enough to merge a contradictory name,
   // brand, market, or explicitly different package size.
@@ -101,21 +106,27 @@ export function offEvidenceForExactUsdaProduct(
     // A matching GTIN cannot justify combining different formulations.
     return { result: "evidence_conflict", facts: [] };
   }
-  return { result: "matched", facts: offFactsFromExactLookup(lookup, retrievedAt) };
+  const country = Object.entries(REGIONAL_PRODUCT_MARKETS).find(
+    ([, entry]) => normalizeOffIdentityText(entry.name) ===
+      normalizeOffIdentityText(record.market ?? ""),
+  )?.[0];
+  if (!country) return { result: "identity_mismatch", facts: [] };
+  return { result: "matched", facts: offFactsFromExactLookup(lookup, retrievedAt, country) };
 }
 
 /** Facts only from the exact barcode response, never the search index. */
 export function offFactsFromExactLookup(
-  lookup: OffBarcodeLookup, retrievedAt: string,
+  lookup: OffBarcodeLookup, retrievedAt: string, country: unknown = "US",
 ): SourceProductRecord["facts"] {
-  if (lookup.status !== "matched" || !lookup.product || !lookup.barcode ||
-      !lookup.product.countries_tags?.includes("en:united-states")) return [];
+  const market = getRegionalProductMarket(country);
+  if (!market || lookup.status !== "matched" || !lookup.product || !lookup.barcode ||
+      !lookup.product.countries_tags?.includes(market.offCountryTag)) return [];
   const off = lookup.product;
   const provenance = {
     source: "open_food_facts" as const,
     sourceRecordId: lookup.barcode,
     barcode: lookup.barcode,
-    market: "United States",
+    market: market.name,
     // OFF edit time is not proof of the formulation's observation date.
     observedAt: null,
     retrievedAt,

@@ -486,6 +486,10 @@ router.post("/connect", requireAuth, requireMfa, async (req, res) => {
         activation = await activateProCareClient(clientUserId, proUserId, "care_team_access_code");
       } catch (err) {
         if (err instanceof ActivationError) {
+          // A reusable access code is not a fresh invitation.
+          if (err.code === "FRESH_INVITATION_REQUIRED") {
+            return res.status(409).json({ error: err.code, code: err.code, message: err.message, messageEs: err.messageEs });
+          }
           if (err.code === "CLIENT_ALREADY_HAS_ACTIVE_PROFESSIONAL") {
             return res.status(409).json({ error: err.code, message: err.message });
           }
@@ -576,6 +580,10 @@ router.post("/:id/approve", requireAuth, async (req, res) => {
       code: "INVITATION_ACCEPTANCE_REQUIRED",
       error: "The invited account must accept its email link or code before this connection can become active.",
     });
+    if (existing.status === "revoked") return res.status(409).json({
+      code: "FRESH_INVITATION_REQUIRED",
+      error: "This connection ended. A new Care Team invitation must be sent and accepted to reconnect.",
+    });
     await db
       .update(careTeamMember)
       .set({ status: "active", updatedAt: new Date() })
@@ -617,8 +625,12 @@ router.post("/:id/revoke", requireAuth, async (req, res) => {
       try {
         await deactivateProCareClient(existing.userId, existing.proUserId, userId, "provider_revoke");
       } catch (deactivateErr) {
-        // Log but don't fail — careTeamMember was already revoked
         console.error("⚠️ [CareTeam Revoke] deactivateProCareClient failed:", deactivateErr);
+        // Without a Studio there is nothing else to revoke. Anything else means
+        // access may remain, so never report success; retrying is safe.
+        if (!(deactivateErr instanceof ActivationError && deactivateErr.code === "STUDIO_NOT_FOUND")) {
+          return res.status(500).json({ error: "Failed to revoke member" });
+        }
       }
     }
 

@@ -8,12 +8,17 @@ import {
   cacheControlForStaticFile,
   createStaticFileMiddleware,
   registerFreshMetadataRoutes,
+  registerDashboardHeroRoutes,
   setNoStoreHeaders,
 } from "../staticDelivery";
 
 function createFixture() {
   const root = mkdtempSync(path.join(tmpdir(), "mpm-static-delivery-"));
   mkdirSync(path.join(root, "assets"));
+  mkdirSync(path.join(root, "images"));
+  for (const size of [512, 768, 1024]) {
+    writeFileSync(path.join(root, "images", `dashboard-chef-community-hero-${size}.webp`), `hero-${size}`);
+  }
   writeFileSync(path.join(root, "assets", "app-entry-Abcdef12.js"), "console.log('large bundle');\n".repeat(20));
   writeFileSync(path.join(root, "assets", "plain.js"), "console.log('plain bundle');\n");
   writeFileSync(path.join(root, "index.html"), "<!doctype html><html><body>fresh shell</body></html>\n");
@@ -24,6 +29,7 @@ function createFixture() {
 
 function appFor(root: string) {
   const app = express();
+  registerDashboardHeroRoutes(app, root);
   registerFreshMetadataRoutes(app, root);
   for (const middleware of createStaticFileMiddleware(root)) app.use(middleware);
   app.get("/api/test", (_req, res) => res.json({ ok: true }));
@@ -147,6 +153,42 @@ describe("static delivery policy", () => {
     expect(response.headers["content-encoding"]).toBeUndefined();
     expect(response.headers["cache-control"]).toBeUndefined();
     expect(JSON.parse(response.body.toString())).toEqual({ ok: true });
+  });
+
+  test("preview hero routes use the same bounded image cache policy as production", async () => {
+    for (const size of [512, 768, 1024]) {
+      const url = `/images/dashboard-chef-community-hero-${size}.webp`;
+      const response = await getRaw(appFor(root), url, "br, gzip");
+      expect(response.status).toBe(200);
+      expect(response.headers["cache-control"]).toBe(cacheControlForStaticFile(url));
+      expect(response.headers["cache-control"]).toBe("public, max-age=86400");
+      expect(response.headers["content-type"]).toContain("image/webp");
+      expect(response.headers["content-encoding"]).toBeUndefined();
+      expect(response.body.toString()).toBe(`hero-${size}`);
+    }
+  });
+
+  test("the early responsive preload matches the dashboard image without a second-size download", () => {
+    const html = readFileSync(path.resolve("client/index.html"), "utf8");
+    const dashboard = readFileSync(path.resolve("client/src/pages/DashboardNew.tsx"), "utf8");
+    const preload = html.match(/<link\b[^>]*rel="preload"[^>]*>/g)?.find(tag =>
+      tag.includes('as="image"') && tag.includes("dashboard-chef-community-hero"),
+    );
+    const image = dashboard.match(/<img\s+src="\/images\/dashboard-chef-community-hero[^]*?\/>/)?.[0];
+    expect(preload).toBeDefined();
+    expect(image).toBeDefined();
+    expect(preload).toContain('fetchpriority="high"');
+    expect(preload!.match(/href="([^"]+)"/)?.[1]).toBe(image!.match(/\bsrc="([^"]+)"/)?.[1]);
+    expect(preload!.match(/imagesrcset="([^"]+)"/)?.[1]).toBe(image!.match(/srcSet="([^"]+)"/)?.[1]);
+    expect(preload!.match(/imagesizes="([^"]+)"/)?.[1]).toBe(image!.match(/\bsizes="([^"]+)"/)?.[1]);
+  });
+
+  test("development registers the hero policy before the existing public file server", () => {
+    const entry = readFileSync(path.resolve("server/index.ts"), "utf8");
+    const registration = entry.indexOf('registerDashboardHeroRoutes(app, path.join(import.meta.dirname, "../client/public"))');
+    const publicFiles = entry.indexOf('app.use(express.static(path.join(import.meta.dirname, "../client/public")))');
+    expect(registration).toBeGreaterThan(-1);
+    expect(publicFiles).toBeGreaterThan(registration);
   });
 
   test("cache policy only marks the intended asset classes immutable", () => {

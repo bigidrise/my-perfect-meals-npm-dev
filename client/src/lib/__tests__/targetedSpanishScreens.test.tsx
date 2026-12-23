@@ -10,6 +10,10 @@ import { ComplianceCard } from "@/components/dashboard/ComplianceCard";
 import { localizeComplianceOpportunity } from "@/i18n/dashboardComplianceCopy";
 import { consumerSpanish } from "@/i18n/consumerJourney";
 
+jest.mock("@/styles/entryReadabilityGate", () => ({
+  entryReadabilityClassName: "mpm-entry-readable",
+}));
+
 const mockDiscovery = jest.fn();
 jest.mock("wouter", () => ({ useLocation: () => ["/welcome", jest.fn()] }));
 jest.mock("@/lib/auth", () => ({ getCurrentUser: () => null, getAuthHeaders: () => ({}) }));

@@ -3,6 +3,8 @@
  * This is not the shadow health-source registry and grants no clinical authority.
  * Unknown values are retained; distinct conditions are never guessed/merged.
  */
+import { resolveOncologyActivation } from "./oncologyActivation";
+
 const ALIASES: Record<string, string> = {
   "heart-failure": "cardiac", "heart failure": "cardiac", "heart-disease": "cardiac",
   "heart disease": "cardiac", hypertension: "cardiac",
@@ -93,8 +95,13 @@ export function effectiveClinicalProtocols(profile: ExistingClinicalProfile): st
     ...(profile.medicalConditions ?? []),
     ...(profile.oncologySupportContext?.enabled ? ["oncology-support"] : []),
   ]);
+  const oncologyActivation = resolveOncologyActivation(profile);
+  const resolved = oncologyActivation.active
+    ? normalizeClinicalProtocols([...stored, "oncology-support"])
+    : stored.filter(protocol => protocol !== "oncology-support");
+
   return normalizeClinicalProtocols([
-    ...stored,
+    ...resolved,
     ...(stored.includes("thyroid-support") && profile.thyroidType
       ? [profile.thyroidType] : []),
     // Existing personal Builder strategy, not users.activeBoard or membership cache.

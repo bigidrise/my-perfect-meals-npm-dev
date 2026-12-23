@@ -193,3 +193,43 @@ describe("My Perfect Menu shared culinary breadth", () => {
     expect(forB.culinaryIdentity.dishForm).not.toBe("soup");
   });
 });
+describe("Culinary diversity with shared compatible ingredients", () => {
+  const ingredients = ["chickpeas", "tomatoes", "onion", "cumin", "spinach"];
+
+  const first = concept("dinner", "curry", 1, {
+    title: "Chickpea Spinach Curry",
+    primaryIngredients: ingredients,
+    primaryProtein: "chickpeas",
+    cuisine: "Indian",
+    preparationMethod: "simmered",
+    culinaryIdentity: {
+      dishForm: "curry",
+      preparationStyle: "simmered",
+      primaryProteinBase: "chickpeas",
+      majorStarchBase: null,
+      flavorFamily: "Indian spices",
+      cuisineEvidence: "Indian",
+      definingComponents: ingredients,
+    },
+  });
+
+  it("allows different culinary structures using the same ingredients", () => {
+    const second = {
+      ...first,
+      title: "Roasted Chickpea Vegetable Patties",
+      preparationMethod: "roasted",
+      culinaryIdentity: {
+        ...first.culinaryIdentity,
+        dishForm: "patties",
+        preparationStyle: "roasted",
+      },
+    };
+
+    expect(hasMeaningfulCulinaryRepetition([first, second], "dinner")).toBe(false);
+  });
+
+  it("continues rejecting renamed versions of the same dish", () => {
+    const second = { ...first, title: "Traditional Indian Chickpea Curry" };
+    expect(hasMeaningfulCulinaryRepetition([first, second], "dinner")).toBe(true);
+  });
+});

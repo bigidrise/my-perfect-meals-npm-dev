@@ -1,3 +1,9 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
+import { buildBiometricSeries } from "@/lib/biometricsCalendar";
+import { resolveRegionalLocale } from "@shared/regionalConfig";
+import { DateTime } from "luxon";
+import { resolveNutritionTimezone } from "@/components/BuilderCalendarBoundary";
+import { getTodayISOSafe, msUntilNextMidnight, formatISOInTZ, formatDateDisplay } from "@/utils/midnight";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // client/src/pages/MyBiometrics.tsx
 // Local-first, zero-fragility Biometrics page
@@ -125,9 +131,13 @@ interface WaistRow {
 }
 
 // utils
-const todayKey = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const macroHistoryRange = (timezone: string) => {
+  const end = DateTime.now().setZone(timezone).endOf("day");
+  const start = end.minus({ days: 365 }).startOf("day");
+  return {
+    startISO: start.toUTC().toISO()!,
+    endISO: end.toUTC().toISO()!,
+  };
 };
 const kcalFrom = (p = 0, c = 0, f = 0) =>
   Math.max(0, 4 * Number(p || 0) + 4 * Number(c || 0) + 9 * Number(f || 0));
@@ -156,9 +166,20 @@ export default function MyBiometrics() {
 function AccountMyBiometrics() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
+  const nutritionTimezone = resolveNutritionTimezone(user?.timezone);
   const measurementSystem = useMeasurementSystem();
   const { t } = useConsumerCopy("biometrics");
-  const { t: measurementT } = useTranslation("measurementPreferences");
+  const { t: measurementT, i18n } = useTranslation("measurementPreferences");
+  const regionalLocale = resolveRegionalLocale(i18n.language, user?.countryCode);
+  const displayCalendarDate = (date: string, short = false) =>
+    formatDateDisplay(date.slice(0, 10), {
+      month: "2-digit", day: "2-digit",
+      ...(short ? {} : { year: "numeric" as const }),
+    }, nutritionTimezone, regionalLocale);
+  const displayRecordedAt = (date: string) =>
+    new Date(date).toLocaleDateString(regionalLocale, {
+      timeZone: nutritionTimezone,
+    });
   const metricDisplay = measurementSystem === "metric";
   const isDesktop = useIsDesktop();
   const { requestUpgrade } = useUpgradeModal();
@@ -232,6 +253,7 @@ function AccountMyBiometrics() {
   const userId = user?.id || "";
 
   useEffect(() => {
+    let active = true;
     if (!userId) {
       const stored = loadJSON<{ rows?: OfflineDay[] }>(LS_MACROS, {});
       if (stored.rows && stored.rows.length > 0) setMacroRows(stored.rows);
@@ -239,15 +261,11 @@ function AccountMyBiometrics() {
       return;
     }
 
-    const end = new Date();
-    end.setHours(23, 59, 59, 999); // end-of-day so noon-UTC logged entries are never past the boundary
-    const start = new Date();
-    start.setDate(end.getDate() - 365);
-    const startISO = start.toISOString();
-    const endISO = end.toISOString();
+    const { startISO, endISO } = macroHistoryRange(nutritionTimezone);
 
     apiRequest(`/api/users/${userId}/macro-logs/daily-with-source?start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`)
       .then((rows: any[]) => {
+          if (!active) return;
         const mapped: OfflineDay[] = rows.map(r => ({
           day: typeof r.date === "string" ? r.date.slice(0, 10) : r.date,
           kcal: Number(r.kcal) || 0,
@@ -262,21 +280,22 @@ function AccountMyBiometrics() {
         setStorageLoaded(true);
       })
       .catch(() => {
+        if (!active) return;
         const stored = loadJSON<{ rows?: OfflineDay[] }>(LS_MACROS, {});
         if (stored.rows && stored.rows.length > 0) setMacroRows(stored.rows);
         setStorageLoaded(true);
       });
-  }, [userId]);
+    return () => { active = false; };
+  }, [userId, nutritionTimezone]);
 
   useEffect(() => {
+    let active = true;
     if (!userId) return;
     const refetch = () => {
-      const end = new Date();
-      end.setHours(23, 59, 59, 999); // end-of-day so noon-UTC logged entries are never past the boundary
-      const start = new Date();
-      start.setDate(end.getDate() - 365);
-      apiRequest(`/api/users/${userId}/macro-logs/daily-with-source?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`)
+      const { startISO, endISO } = macroHistoryRange(nutritionTimezone);
+      apiRequest(`/api/users/${userId}/macro-logs/daily-with-source?start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`)
         .then((rows: any[]) => {
+          if (!active) return;
           if (rows) {
             const mapped: OfflineDay[] = rows.map(r => ({
               day: typeof r.date === "string" ? r.date.slice(0, 10) : r.date,
@@ -294,8 +313,11 @@ function AccountMyBiometrics() {
         .catch(() => {});
     };
     window.addEventListener("macros:updated", refetch);
-    return () => window.removeEventListener("macros:updated", refetch);
-  }, [userId]);
+    return () => {
+      active = false;
+      window.removeEventListener("macros:updated", refetch);
+    };
+  }, [userId, nutritionTimezone]);
 
   // Persist macroRows to localStorage whenever state changes so optimistic updates
   // survive a page reload even before the next server fetch completes.
@@ -305,19 +327,34 @@ function AccountMyBiometrics() {
     saveJSON(LS_MACROS, { rows: macroRows });
   }, [macroRows, storageLoaded]);
 
-  const [today, setToday] = useState(todayKey);
+  const [today, setToday] = useState(() => getTodayISOSafe(nutritionTimezone));
 
-  // Midnight reset: re-arm a timeout each day so "today" updates and macros reset to zero
   useEffect(() => {
-    const now = new Date();
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 3);
-    const ms = midnight.getTime() - now.getTime();
-    const timer = setTimeout(() => {
-      setToday(todayKey());
-      window.dispatchEvent(new Event("macros:updated"));
-    }, ms);
-    return () => clearTimeout(timer);
-  }, [today]);
+    let timer: ReturnType<typeof setTimeout>;
+    let currentDay = getTodayISOSafe(nutritionTimezone);
+    setToday(currentDay);
+
+    const synchronize = () => {
+      const nextDay = getTodayISOSafe(nutritionTimezone);
+      if (nextDay !== currentDay) {
+        currentDay = nextDay;
+        setToday(nextDay);
+        window.dispatchEvent(new Event("macros:updated"));
+      }
+      clearTimeout(timer);
+      timer = setTimeout(synchronize,
+        Math.max(1000, msUntilNextMidnight(nutritionTimezone) + 250));
+    };
+
+    synchronize();
+    window.addEventListener("focus", synchronize);
+    document.addEventListener("visibilitychange", synchronize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", synchronize);
+      document.removeEventListener("visibilitychange", synchronize);
+    };
+  }, [nutritionTimezone]);
 
   const sortedRows = useMemo(
     () => [...macroRows].sort((a, b) => b.day.localeCompare(a.day)),
@@ -468,7 +505,7 @@ function AccountMyBiometrics() {
     // training-day modifier. All surfaces read the same effective prescription.
     const storedDate = typeof window !== "undefined"
       ? localStorage.getItem("mpm.performance.selectedDate") : null;
-    const dateISO = storedDate || new Date().toISOString().slice(0, 10);
+    const dateISO = storedDate || getTodayISOSafe(nutritionTimezone);
 
     try {
       const prescRes = await fetch(apiUrl(`/api/prescription/${dateISO}`), {
@@ -528,7 +565,7 @@ function AccountMyBiometrics() {
   useEffect(() => {
     refreshTargets();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, nutritionTimezone, today]);
 
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
@@ -1324,7 +1361,7 @@ function AccountMyBiometrics() {
               id: h.id,
               date: h.date,
               weight:
-                h.unit === "kg" ? Math.round(h.weight * 2.20462) : h.weight, // Convert to lbs
+                h.unit === "kg" ? h.weight / 0.45359237 : h.weight, // Convert to lbs
               waist: undefined,
             }));
             setWeightHistory(dbWeights);
@@ -1387,7 +1424,7 @@ function AccountMyBiometrics() {
     if (!w || w <= 0) return;
     setLogWeightSaving(true);
     try {
-      const localDate = new Date().toLocaleDateString("en-CA");
+      const localDate = getTodayISOSafe(nutritionTimezone);
       const res = await fetch(apiUrl("/api/biometrics/measurement"), {
         method: "POST",
         credentials: "include",
@@ -1430,15 +1467,17 @@ function AccountMyBiometrics() {
     if (!w || w <= 0) return null;
     try {
       const settings = JSON.parse(localStorage.getItem(macroCalculatorStorageKeys(user?.id ?? null).settings) || "{}");
-      const baseline = settings.weightLbs;
-      if (!baseline) return null;
+      const baseline = settings.units === "metric"
+        ? parseWeightToLbs(String(settings.weightKg ?? ""), "metric")
+        : parseWeightToLbs(String(settings.weightLbs ?? ""), "imperial");
+      if (!baseline || baseline <= 0) return null;
       const diff = Math.round(Math.abs(w - baseline));
       if (diff < 3) return null;
       return `${convertWeightLbsDisplay(diff, measurementSystem)} ${w < baseline ? "below" : "above"} your Macro Calculator weight`;
     } catch {
       return null;
     }
-  }, [logWeightInput, logWeightSystem, measurementSystem, user?.id]);
+  }, [logWeightInput, logWeightSystem, measurementSystem, user?.id, nutritionTimezone]);
 
   const bmi = useMemo(() => {
     if (!latestWeight || !body.heightIn) return undefined;
@@ -1459,147 +1498,28 @@ function AccountMyBiometrics() {
     return (latestWaist / body.heightIn).toFixed(2);
   }, [latestWaist, body.heightIn]);
 
-  // Weight history datasets for chart
-  const weight7days = useMemo(() => {
-    const days = new Map<string, number[]>();
-    for (const r of weightHistory) {
-      const key = r.date.slice(0, 10);
-      if (!days.has(key)) days.set(key, []);
-      days.get(key)!.push(r.weight);
-    }
-    const out: { date: string; weightAvg: number }[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const vals = days.get(key);
-      const avg =
-        vals && vals.length
-          ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
-          : 0;
-      out.push({ date: key, weightAvg: avg });
-    }
-    return out;
-  }, [weightHistory]);
+  const buildWeightSeries = (dayCount: number) =>
+    buildBiometricSeries(
+      weightHistory.map(r => ({ date: r.date, value: r.weight })),
+      today, dayCount, null
+    ).map(r => ({ date: r.date, weightAvg: r.metricAvg }));
 
-  const weight1mo = useMemo(() => {
-    const days = new Map<string, number[]>();
-    for (const r of weightHistory) {
-      const key = r.date.slice(0, 10);
-      if (!days.has(key)) days.set(key, []);
-      days.get(key)!.push(r.weight);
-    }
-    const out: { date: string; weightAvg: number }[] = [];
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const vals = days.get(key);
-      const avg =
-        vals && vals.length
-          ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
-          : 0;
-      out.push({ date: key, weightAvg: avg });
-    }
-    return out;
-  }, [weightHistory]);
+  const weight7days = useMemo(() => buildWeightSeries(7), [weightHistory, today]);
+  const weight1mo = useMemo(() => buildWeightSeries(30), [weightHistory, today]);
+  const weight3mo = useMemo(() => buildWeightSeries(90), [weightHistory, today]);
+  const weight6mo = useMemo(() => buildWeightSeries(180), [weightHistory, today]);
+  const weight12mo = useMemo(() => buildWeightSeries(365), [weightHistory, today]);
 
-  const weight3mo = useMemo(() => {
-    const days = new Map<string, number[]>();
-    for (const r of weightHistory) {
-      const key = r.date.slice(0, 10);
-      if (!days.has(key)) days.set(key, []);
-      days.get(key)!.push(r.weight);
-    }
-    const out: { date: string; weightAvg: number }[] = [];
-    for (let i = 89; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const vals = days.get(key);
-      const avg =
-        vals && vals.length
-          ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
-          : 0;
-      out.push({ date: key, weightAvg: avg });
-    }
-    return out;
-  }, [weightHistory]);
-
-  const weight6mo = useMemo(() => {
-    const days = new Map<string, number[]>();
-    for (const r of weightHistory) {
-      const key = r.date.slice(0, 10);
-      if (!days.has(key)) days.set(key, []);
-      days.get(key)!.push(r.weight);
-    }
-    const out: { date: string; weightAvg: number }[] = [];
-    for (let i = 179; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const vals = days.get(key);
-      const avg =
-        vals && vals.length
-          ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
-          : 0;
-      out.push({ date: key, weightAvg: avg });
-    }
-    return out;
-  }, [weightHistory]);
-
-  const weight12mo = useMemo(() => {
-    const days = new Map<string, number[]>();
-    for (const r of weightHistory) {
-      const key = r.date.slice(0, 10);
-      if (!days.has(key)) days.set(key, []);
-      days.get(key)!.push(r.weight);
-    }
-    const out: { date: string; weightAvg: number }[] = [];
-    for (let i = 364; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const vals = days.get(key);
-      const avg =
-        vals && vals.length
-          ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
-          : 0;
-      out.push({ date: key, weightAvg: avg });
-    }
-    return out;
-  }, [weightHistory]);
-
-  // ── Waist time-series (mirrors weight pattern, values in inches) ─────────────
   const buildMetricSeries = (
     history: { date: string; value: number }[],
     dayCount: number,
-  ): { date: string; metricAvg: number }[] => {
-    const byDay = new Map<string, number[]>();
-    for (const r of history) {
-      const key = r.date.slice(0, 10);
-      if (!byDay.has(key)) byDay.set(key, []);
-      byDay.get(key)!.push(r.value);
-    }
-    const out: { date: string; metricAvg: number }[] = [];
-    for (let i = dayCount - 1; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      const vals = byDay.get(key);
-      const avg  = vals?.length
-        ? parseFloat((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1))
-        : 0;
-      out.push({ date: key, metricAvg: avg });
-    }
-    return out;
-  };
+  ) => buildBiometricSeries(history, today, dayCount, null);
 
-  const waist7days = useMemo(() => buildMetricSeries(waistHistory, 7),   [waistHistory]);
-  const waist1mo   = useMemo(() => buildMetricSeries(waistHistory, 30),  [waistHistory]);
-  const waist3mo   = useMemo(() => buildMetricSeries(waistHistory, 90),  [waistHistory]);
-  const waist6mo   = useMemo(() => buildMetricSeries(waistHistory, 180), [waistHistory]);
-  const waist12mo  = useMemo(() => buildMetricSeries(waistHistory, 365), [waistHistory]);
+  const waist7days = useMemo(() => buildMetricSeries(waistHistory, 7),   [waistHistory, today]);
+  const waist1mo   = useMemo(() => buildMetricSeries(waistHistory, 30),  [waistHistory, today]);
+  const waist3mo   = useMemo(() => buildMetricSeries(waistHistory, 90),  [waistHistory, today]);
+  const waist6mo   = useMemo(() => buildMetricSeries(waistHistory, 180), [waistHistory, today]);
+  const waist12mo  = useMemo(() => buildMetricSeries(waistHistory, 365), [waistHistory, today]);
 
   const activeWaistData = useMemo(() => {
     if (weightView === "7") return waist7days;
@@ -1613,31 +1533,31 @@ function AccountMyBiometrics() {
   const weightPeriodChange = useMemo(() => {
     const series = weightView === "7" ? weight7days : weightView === "1" ? weight1mo
       : weightView === "3" ? weight3mo : weightView === "6" ? weight6mo : weight12mo;
-    const filled = series.filter((r) => r.weightAvg > 0);
+    const filled = series.flatMap(r => r.weightAvg !== null && r.weightAvg > 0 ? [r.weightAvg] : []);
     if (filled.length < 2) return null;
-    return parseFloat((filled[filled.length - 1].weightAvg - filled[0].weightAvg).toFixed(1));
+    return filled[filled.length - 1] - filled[0];
   }, [weightView, weight7days, weight1mo, weight3mo, weight6mo, weight12mo]);
 
   const waistPeriodChange = useMemo(() => {
-    const filled = activeWaistData.filter((r) => r.metricAvg > 0);
+    const filled = activeWaistData.flatMap(r => r.metricAvg !== null && r.metricAvg > 0 ? [r.metricAvg] : []);
     if (filled.length < 2) return null;
-    return parseFloat((filled[filled.length - 1].metricAvg - filled[0].metricAvg).toFixed(1));
+    return filled[filled.length - 1] - filled[0];
   }, [activeWaistData]);
 
   // ── Body fat time-series (from body composition entries) ──────────────────
   const bodyFatRawPoints = useMemo(
     () =>
       bodyCompHistory.map((e) => ({
-        date: e.recordedAt.slice(0, 10),
+        date: formatISOInTZ(new Date(e.recordedAt), nutritionTimezone),
         value: parseFloat(e.currentBodyFatPct),
       })),
-    [bodyCompHistory],
+    [bodyCompHistory, nutritionTimezone],
   );
-  const bodyFat7days = useMemo(() => buildMetricSeries(bodyFatRawPoints, 7),   [bodyFatRawPoints]);
-  const bodyFat1mo   = useMemo(() => buildMetricSeries(bodyFatRawPoints, 30),  [bodyFatRawPoints]);
-  const bodyFat3mo   = useMemo(() => buildMetricSeries(bodyFatRawPoints, 90),  [bodyFatRawPoints]);
-  const bodyFat6mo   = useMemo(() => buildMetricSeries(bodyFatRawPoints, 180), [bodyFatRawPoints]);
-  const bodyFat12mo  = useMemo(() => buildMetricSeries(bodyFatRawPoints, 365), [bodyFatRawPoints]);
+  const bodyFat7days = useMemo(() => buildMetricSeries(bodyFatRawPoints, 7),   [bodyFatRawPoints, today]);
+  const bodyFat1mo   = useMemo(() => buildMetricSeries(bodyFatRawPoints, 30),  [bodyFatRawPoints, today]);
+  const bodyFat3mo   = useMemo(() => buildMetricSeries(bodyFatRawPoints, 90),  [bodyFatRawPoints, today]);
+  const bodyFat6mo   = useMemo(() => buildMetricSeries(bodyFatRawPoints, 180), [bodyFatRawPoints, today]);
+  const bodyFat12mo  = useMemo(() => buildMetricSeries(bodyFatRawPoints, 365), [bodyFatRawPoints, today]);
 
   const activeBodyFatData = useMemo(() => {
     if (weightView === "7") return bodyFat7days;
@@ -1648,16 +1568,14 @@ function AccountMyBiometrics() {
   }, [weightView, bodyFat7days, bodyFat1mo, bodyFat3mo, bodyFat6mo, bodyFat12mo]);
 
   const bodyFatPeriodChange = useMemo(() => {
-    const filled = activeBodyFatData.filter((r) => r.metricAvg > 0);
+    const filled = activeBodyFatData.flatMap(r => r.metricAvg !== null && r.metricAvg > 0 ? [r.metricAvg] : []);
     if (filled.length < 2) return null;
-    return parseFloat((filled[filled.length - 1].metricAvg - filled[0].metricAvg).toFixed(1));
+    return filled[filled.length - 1] - filled[0];
   }, [activeBodyFatData]);
 
   // ------- export CSV -------
   const exportCSV = () => {
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const now = new Date();
-    const fname = `biometrics_export_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.csv`;
+    const fname = `biometrics_export_${getTodayISOSafe(nutritionTimezone)}.csv`;
     const esc = (v: any) => {
       const s = String(v ?? "");
       return s.includes(",") || s.includes('"') || s.includes("\n")
@@ -1737,10 +1655,10 @@ function AccountMyBiometrics() {
         <button
           key={v}
           onClick={() => onChange(v)}
-          className={`px-3 py-1 rounded text-xs font-medium transition ${
+          className={`px-3 py-1 rounded text-sm font-medium transition ${
             value === v
-              ? "bg-white/20 text-white"
-              : "text-white/60 hover:text-white"
+              ? "bg-white/25 text-white"
+              : "text-white"
           }`}
         >
           {v === "today" ? t("Today") : t("{{count}} Days", { count: Number(v) })}
@@ -1761,10 +1679,10 @@ function AccountMyBiometrics() {
         <button
           key={v}
           onClick={() => onChange(v)}
-          className={`px-3 py-1 rounded text-xs font-medium transition ${
+          className={`px-3 py-1 rounded text-sm font-medium transition ${
             value === v
-              ? "bg-white/20 text-white"
-              : "text-white/60 hover:text-white"
+              ? "bg-white/25 text-white"
+              : "text-white"
           }`}
         >
           {t(v === "7"
@@ -1859,8 +1777,9 @@ function AccountMyBiometrics() {
         className="max-w-6xl mx-auto space-y-6 px-4 md:px-6"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
       >
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <HowThisWorksLink featureKey="biometrics" labelKey="tutorialControl.howItWorks" />
+          <WalkthroughPageButton />
         </div>
         {/* Apple 1.4.1 Compliance: Prominent citation banner - MUST be visible */}
         <div className="bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border border-blue-400/30 rounded-xl p-4">
@@ -1902,7 +1821,7 @@ function AccountMyBiometrics() {
           </CardHeader>
           <CardContent className="space-y-3">
             {/* Macro Targets Progress - always visible */}
-            <div className="rounded-2xl border border-orange-400/30 p-4 mb-3 bg-orange-900/20 backdrop-blur-sm">
+            <div data-walkthrough-target="biometrics-today" className="rounded-2xl border border-orange-400/30 p-4 mb-3 bg-orange-900/20 backdrop-blur-sm">
               <div className="flex items-center justify-between mb-3">
                 <div className="text-sm font-semibold text-white flex items-center gap-2">
                   <Target className="h-4 w-4" />
@@ -1911,13 +1830,13 @@ function AccountMyBiometrics() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="bg-orange-600/20 text-orange-200 border-orange-400/30 hover:bg-orange-600/30 hover:border-orange-400/50 h-auto py-1 px-3 rounded-full text-xs flex items-center gap-1"
+                  className="bg-orange-600/25 text-white border-orange-400/50 h-auto py-1.5 px-3.5 rounded-full text-sm font-medium flex items-center gap-1.5"
                   data-testid="button-persistent-explanation"
                   onClick={() => setShowPersistentInfo(true)}
                 >
-                  <Info className="h-3 w-3" />
+                  <Info className="h-4 w-4 text-white" />
                   <span>{t("Persistent")}</span>
-                  <span className="text-orange-300/70 text-[10px]">
+                  <span className="text-white text-sm">
                     {t("(tap)")}
                   </span>
                 </Button>
@@ -2096,12 +2015,13 @@ function AccountMyBiometrics() {
                 data-wt="bio-scan-button"
                 onClick={handlePhotoUpload}
                 className="w-full h-auto bg-lime-600 hover:bg-lime-600 text-white mb-3 py-3"
+                data-walkthrough-target="biometrics-scan"
                 data-testid="button-photo-upload"
               >
                 <span className="flex min-w-0 flex-col items-center gap-0.5 text-center">
                   <span className="text-md font-semibold">📸 MacroScan</span>
                   <span
-                    className="text-xs font-normal leading-snug text-white/85 whitespace-normal"
+                    className="text-sm font-medium leading-snug text-white whitespace-normal"
                     data-testid="text-macro-scan-subtitle"
                   >
                     {t("Scan the nutrition label on the package.")}
@@ -2112,12 +2032,13 @@ function AccountMyBiometrics() {
             <Button
               onClick={() => setOpenDescribe(true)}
               className="w-full h-auto bg-amber-600/80 hover:bg-amber-600 text-white mb-3 py-3"
+              data-walkthrough-target="biometrics-describe"
               data-testid="button-just-describe"
             >
               <span className="flex min-w-0 flex-col items-center gap-0.5 text-center">
                 <span className="text-md font-semibold">✏️ {t("Just Describe It")}</span>
                 <span
-                  className="text-xs font-normal leading-snug text-white/85 whitespace-normal"
+                  className="text-sm font-medium leading-snug text-white whitespace-normal"
                   data-testid="text-just-describe-subtitle"
                 >
                   {t("No label or macros? Just describe what you ate.")}
@@ -2141,11 +2062,12 @@ function AccountMyBiometrics() {
 
 
             <div
+              data-walkthrough-target="biometrics-manual"
               data-testid="biometrics-macro-inputs"
               className="grid grid-cols-2 sm:grid-cols-4 gap-3"
             >
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Protein (g)")}
                 </label>
                 <Input
@@ -2158,7 +2080,7 @@ function AccountMyBiometrics() {
                 />
               </div>
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Starchy (g)")}
                 </label>
                 <Input
@@ -2171,7 +2093,7 @@ function AccountMyBiometrics() {
                 />
               </div>
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Fibrous (g)")}
                 </label>
                 <Input
@@ -2184,7 +2106,7 @@ function AccountMyBiometrics() {
                 />
               </div>
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Fat (g)")}
                 </label>
                 <Input
@@ -2197,7 +2119,7 @@ function AccountMyBiometrics() {
                 />
               </div>
               <div>
-                <label className="text-xs text-white/80 font-medium mb-1 block">
+                <label className="text-sm text-white font-medium mb-1 block">
                   {t("Calories")}
                 </label>
                 <Input
@@ -2268,6 +2190,7 @@ function AccountMyBiometrics() {
 
             <div className="flex justify-between items-center gap-2 mt-3">
               <PillButton
+                data-walkthrough-target="biometrics-add"
                 data-testid="biometrics-add-button"
                 onClick={addMacros}
                 disabled={macroSaving}
@@ -2343,7 +2266,7 @@ function AccountMyBiometrics() {
         {/* BODY STATS — tabbed: Weight | Waist */}
         <Card id="biometrics-weight-section" className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-2xl shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-white text-xl flex items-center gap-2">
+            <CardTitle data-walkthrough-target="biometrics-body-stats" className="text-white text-xl flex items-center gap-2">
               <Scale className="h-5 w-5" /> {t("Body Stats")}
             </CardTitle>
             <MonthViewToggle value={weightView} onChange={setWeightView} />
@@ -2363,8 +2286,8 @@ function AccountMyBiometrics() {
                   onClick={() => setBodyStatTab(id)}
                   className={`px-4 py-1.5 rounded text-sm font-medium transition ${
                     bodyStatTab === id
-                      ? "bg-white/20 text-white"
-                      : "text-white/60 hover:text-white"
+                      ? "bg-white/25 text-white"
+                      : "text-white"
                   }`}
                 >
                   {t(label)}
@@ -2383,13 +2306,13 @@ function AccountMyBiometrics() {
                       : "—"}
                   </span>
                   {weightPeriodChange !== null && (
-                    <span className={`text-sm ${weightPeriodChange < 0 ? "text-emerald-400" : weightPeriodChange > 0 ? "text-orange-400" : "text-white/50"}`}>
+                    <span className={`text-base ${weightPeriodChange < 0 ? "text-emerald-400" : weightPeriodChange > 0 ? "text-orange-400" : "text-white"}`}>
                       {measurementT("periodQuantity", { quantity: `${weightPeriodChange > 0 ? "+" : ""}${convertWeightLbsDisplay(weightPeriodChange, measurementSystem)}` })}
                     </span>
                   )}
                 </div>
                 {/* Chart */}
-                <div style={{ width: "100%", height: 200 }} className="mt-2">
+                <div style={{ width: "100%", height: 220 }} className="mt-2">
                   <ResponsiveContainer>
                     <LineChart
                       data={
@@ -2403,26 +2326,23 @@ function AccountMyBiometrics() {
                       <CartesianGrid strokeDasharray="3 3" stroke="#444" />
                       <XAxis
                         dataKey="date"
-                        tick={{ fontSize: 10, fill: "#fff" }}
-                        tickFormatter={(v: string) => {
-                          const d = new Date(v + "T12:00:00");
-                          return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
-                        }}
+                        tick={{ fontSize: 13, fill: "#ffffff" }}
+                        tickFormatter={(v: string) => displayCalendarDate(v, true)}
                       />
-                      <YAxis tick={{ fontSize: 10, fill: "#fff" }} domain={["auto", "auto"]} tickFormatter={v => convertWeightLbsDisplay(Number(v), measurementSystem)} />
+                      <YAxis width={68} tick={{ fontSize: 13, fill: "#ffffff" }} domain={["auto", "auto"]} tickFormatter={v => convertWeightLbsDisplay(Number(v), measurementSystem)} />
                       <Tooltip
                         contentStyle={{ background: "rgba(0,0,0,0.9)", border: "1px solid #333", color: "#fff", borderRadius: 8 }}
-                        labelFormatter={(l) => new Date(l + "T12:00:00").toLocaleDateString()}
+                        labelFormatter={(l) => displayCalendarDate(l)}
                         formatter={(v: any) => [convertWeightLbsDisplay(Number(v), measurementSystem), "Weight"]}
                       />
-                      <Line type="monotone" dataKey="weightAvg" stroke="#10b981" dot={false} name={measurementT("weightLabel", { unit: metricDisplay ? "kg" : "lb" })} connectNulls={false} />
+                      <Line type="monotone" dataKey="weightAvg" stroke="#10b981" dot={true} name={measurementT("weightLabel", { unit: metricDisplay ? "kg" : "lb" })} connectNulls={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
 
                 {/* Log Today's Weight — measurement only, does NOT change macros */}
                 <div className="mt-4 pt-4 border-t border-white/10">
-                  <div className="text-xs font-semibold text-white/60 uppercase tracking-wide mb-2">
+                  <div className="text-sm font-semibold text-white uppercase tracking-wide mb-2">
                     {t("Log Today's Weight")}
                   </div>
                   <div className="flex gap-2 items-center">
@@ -2436,7 +2356,7 @@ function AccountMyBiometrics() {
                       onKeyDown={(e) => e.key === "Enter" && logTodayWeight()}
                       data-testid="input-log-weight"
                     />
-                    <span className="text-white/70 text-xs">{logWeightUnit}</span>
+                    <span className="text-white text-sm font-medium">{logWeightUnit}</span>
                     <PillButton
                       id="save-weight-button"
                       data-testid="biometrics-save-weight-button"
@@ -2492,37 +2412,34 @@ function AccountMyBiometrics() {
                     {latestWaist ? convertLengthDisplay(latestWaist, "in", measurementSystem) : "—"}
                   </span>
                   {waistPeriodChange !== null && (
-                    <span className={`text-sm ${waistPeriodChange < 0 ? "text-emerald-400" : waistPeriodChange > 0 ? "text-orange-400" : "text-white/50"}`}>
+                    <span className={`text-base ${waistPeriodChange < 0 ? "text-emerald-400" : waistPeriodChange > 0 ? "text-orange-400" : "text-white"}`}>
                       {measurementT("periodQuantity", { quantity: `${waistPeriodChange > 0 ? "+" : ""}${convertLengthDisplay(waistPeriodChange, "in", measurementSystem)}` })}
                     </span>
                   )}
                 </div>
                 {latestWaistDate && (
-                  <div className="text-xs text-white/40 mb-3">
-                    {t("Last recorded:")} {new Date(latestWaistDate + "T12:00:00").toLocaleDateString()}
+                  <div className="text-sm text-white mb-3">
+                    {t("Last recorded:")} {displayCalendarDate(latestWaistDate)}
                   </div>
                 )}
                 {/* Chart */}
                 {waistLoaded && waistHistory.length > 0 ? (
-                  <div style={{ width: "100%", height: 200 }} className="mt-2">
+                  <div style={{ width: "100%", height: 220 }} className="mt-2">
                     <ResponsiveContainer>
                       <LineChart data={activeWaistData}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#444" />
                         <XAxis
                           dataKey="date"
-                          tick={{ fontSize: 10, fill: "#fff" }}
-                          tickFormatter={(v: string) => {
-                            const d = new Date(v + "T12:00:00");
-                            return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
-                          }}
+                          tick={{ fontSize: 13, fill: "#ffffff" }}
+                          tickFormatter={(v: string) => displayCalendarDate(v, true)}
                         />
-                        <YAxis tick={{ fontSize: 10, fill: "#fff" }} domain={["auto", "auto"]} tickFormatter={v => convertLengthDisplay(Number(v), "in", measurementSystem)} />
+                        <YAxis width={68} tick={{ fontSize: 13, fill: "#ffffff" }} domain={["auto", "auto"]} tickFormatter={v => convertLengthDisplay(Number(v), "in", measurementSystem)} />
                         <Tooltip
                           contentStyle={{ background: "rgba(0,0,0,0.9)", border: "1px solid #333", color: "#fff", borderRadius: 8 }}
-                          labelFormatter={(l) => new Date(l + "T12:00:00").toLocaleDateString()}
+                          labelFormatter={(l) => displayCalendarDate(l)}
                           formatter={(v: any) => [convertLengthDisplay(Number(v), "in", measurementSystem), t("Waist")]}
                         />
-                        <Line type="monotone" dataKey="metricAvg" stroke="#f97316" dot={false} name={measurementT("waistLabel", { unit: metricDisplay ? "cm" : "in" })} connectNulls={false} />
+                        <Line type="monotone" dataKey="metricAvg" stroke="#f97316" dot={true} name={measurementT("waistLabel", { unit: metricDisplay ? "cm" : "in" })} connectNulls={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -2537,7 +2454,7 @@ function AccountMyBiometrics() {
                 <div className="mt-3">
                   <ReadOnlyNote>
                     {t("Waist is saved automatically when you update your stats in the")}{" "}
-                    <button onClick={() => setLocation("/macro-counter")} className="underline text-white/80">
+                    <button onClick={() => setLocation("/macro-counter")} className="underline text-white font-medium">
                       {t("Macro Calculator")}
                     </button>.
                   </ReadOnlyNote>
@@ -2563,35 +2480,32 @@ function AccountMyBiometrics() {
                       : "—"}
                   </span>
                   {bodyFatPeriodChange !== null && (
-                    <span className={`text-sm ${bodyFatPeriodChange < 0 ? "text-emerald-400" : bodyFatPeriodChange > 0 ? "text-orange-400" : "text-white/50"}`}>
-                      {bodyFatPeriodChange > 0 ? "+" : ""}{bodyFatPeriodChange}{t("% this period")}
+                    <span className={`text-base ${bodyFatPeriodChange < 0 ? "text-emerald-400" : bodyFatPeriodChange > 0 ? "text-orange-400" : "text-white"}`}>
+                      {bodyFatPeriodChange > 0 ? "+" : ""}{Number(bodyFatPeriodChange.toFixed(1))}{t("% this period")}
                     </span>
                   )}
                 </div>
                 {bodyCompLatest?.recordedAt && (
-                  <div className="text-xs text-white/40 mb-3">
-                    {t("Last recorded:")} {new Date(bodyCompLatest.recordedAt).toLocaleDateString()}
+                  <div className="text-sm text-white mb-3">
+                    {t("Last recorded:")} {displayRecordedAt(bodyCompLatest.recordedAt)}
                   </div>
                 )}
                 {/* Chart */}
                 {bodyFatRawPoints.length > 0 ? (
-                  <div style={{ width: "100%", height: 200 }} className="mt-2">
+                  <div style={{ width: "100%", height: 220 }} className="mt-2">
                     <ResponsiveContainer>
                       <LineChart data={activeBodyFatData}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#444" />
                         <XAxis
                           dataKey="date"
-                          tick={{ fontSize: 10, fill: "#fff" }}
-                          tickFormatter={(v: string) => {
-                            const d = new Date(v + "T12:00:00");
-                            return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
-                          }}
+                          tick={{ fontSize: 13, fill: "#ffffff" }}
+                          tickFormatter={(v: string) => displayCalendarDate(v, true)}
                         />
-                        <YAxis tick={{ fontSize: 10, fill: "#fff" }} domain={["auto", "auto"]} unit="%" />
+                        <YAxis width={54} tick={{ fontSize: 13, fill: "#ffffff" }} domain={["auto", "auto"]} unit="%" />
                         <Tooltip
                           contentStyle={{ background: "rgba(0,0,0,0.9)", border: "1px solid #333", color: "#fff", borderRadius: 8 }}
-                          labelFormatter={(l) => new Date(l + "T12:00:00").toLocaleDateString()}
-                          formatter={(v: any) => [`${v}%`, t("Body Fat")]}
+                          labelFormatter={(l) => displayCalendarDate(l)}
+                          formatter={(v: any) => [`${Number(Number(v).toFixed(1))}%`, t("Body Fat")]}
                         />
                         <Line type="monotone" dataKey="metricAvg" stroke="#a78bfa" dot={true} name={t("Body Fat (%)")} connectNulls={false} />
                       </LineChart>
@@ -2643,7 +2557,7 @@ function AccountMyBiometrics() {
         {/* BODY COMPOSITION — Read-Only Dashboard */}
         <Card className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-2xl shadow-xl">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-white text-xl flex items-center gap-2">
+            <CardTitle data-walkthrough-target="biometrics-composition" className="text-white text-xl flex items-center gap-2">
               <Ruler className="h-5 w-5" /> {t("Body Composition")}
             </CardTitle>
           </CardHeader>
@@ -2653,13 +2567,13 @@ function AccountMyBiometrics() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {parseFloat(bodyCompLatest.currentBodyFatPct) > 0 && (
                     <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                      <div className="text-xs text-white/60">{t("Body Fat")}</div>
+                      <div className="text-sm font-medium text-white">{t("Body Fat")}</div>
                       <div className="text-lg font-bold text-white">{parseFloat(bodyCompLatest.currentBodyFatPct).toFixed(1)}%</div>
-                      <div className="text-[10px] text-white/40 mt-1">{t("Estimated using the U.S. Navy Body Fat Formula.")}</div>
+                      <div className="text-sm text-white mt-1">{t("Estimated using the U.S. Navy Body Fat Formula.")}</div>
                     </div>
                   )}
                   <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                    <div className="text-xs text-white/60">{t("Target Body Fat")}</div>
+                    <div className="text-sm font-medium text-white">{t("Target Body Fat")}</div>
                     {editingGoalBF ? (
                       <div className="flex items-center gap-2 mt-1">
                         <input
@@ -2705,16 +2619,16 @@ function AccountMyBiometrics() {
                   </div>
                   {parseFloat(bodyCompLatest.currentBodyFatPct) > 0 && (
                     <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                      <div className="text-xs text-white/60">{t("Method")}</div>
-                      <div className="text-sm font-medium text-white">{["Other", "other"].includes(bodyCompLatest.scanMethod) ? t("Other") : bodyCompLatest.scanMethod}</div>
+                      <div className="text-sm font-medium text-white">{t("Method")}</div>
+                      <div className="text-base font-medium text-white">{["Other", "other"].includes(bodyCompLatest.scanMethod) ? t("Other") : bodyCompLatest.scanMethod}</div>
                     </div>
                   )}
                 </div>
                 {parseFloat(bodyCompLatest.currentBodyFatPct) > 0 && (
-                  <div className="flex items-center gap-2 text-xs text-white/50">
-                    <span>{t("Recorded:")} {new Date(bodyCompLatest.recordedAt).toLocaleDateString()}</span>
+                  <div className="flex items-center gap-2 text-sm text-white">
+                    <span>{t("Recorded:")} {displayRecordedAt(bodyCompLatest.recordedAt)}</span>
                     {bodyCompSource && (
-                      <span className={`px-2 py-0.5 rounded-full ${bodyCompSource !== "client" ? "bg-amber-500/20 text-amber-300" : "bg-white/10 text-white/50"}`}>
+                      <span className={`px-2.5 py-0.5 rounded-full text-sm ${bodyCompSource !== "client" ? "bg-amber-500/20 text-amber-300" : "bg-white/15 text-white"}`}>
                         {bodyCompSource === "client" ? t("client") : bodyCompSource}
                       </span>
                     )}
@@ -2770,6 +2684,8 @@ function AccountMyBiometrics() {
           </CardContent>
         </Card>
 
+        {/* CLINICAL LABS & MEDICATIONS — scroll target for section=labs */}
+        <div id="biometrics-labs-section" className="space-y-6 scroll-mt-24">
         {/* CLINICAL LABS - visible to all, locked for non-Clinical users (trial excluded) */}
         {user && user.id && (
           canAccessClinicalLabs(user) ? (
@@ -2819,6 +2735,25 @@ function AccountMyBiometrics() {
             </CardContent>
           </Card>
         )}
+
+        {returnSource?.path === "/macro-counter" && !isProSession && (
+          <Card className="bg-orange-950/40 backdrop-blur-lg border border-orange-500/40 rounded-2xl shadow-xl">
+            <CardContent className="p-4 space-y-3">
+              <p className="text-sm text-white/90">
+                {t("returnToMacroCalculatorPrompt", "Done adding your medication or lab details — or want to add them later? Head right back to finish your Macro Calculator.")}
+              </p>
+              <Button
+                type="button"
+                onClick={() => setLocation(returnSource.path)}
+                className="w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold active:scale-[0.99]"
+                data-testid="button-return-finish-macro-calculator"
+              >
+                {t("returnToMacroCalculatorCta", "Go Back & Finish Macro Calculator")}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+        </div>
 
         {/* Version tag for deployment tracking */}
         <div className="text-[10px] text-white/40 text-center mt-4 mb-2">
@@ -2888,6 +2823,7 @@ function AccountMyBiometrics() {
       <IngredientIntelligenceSheet
         open={ingredientSheetOpen}
         result={ingredientResult}
+        observationsInDetails
         onClose={() => setIngredientSheetOpen(false)}
         onRescan={() => {
           setIngredientSheetOpen(false);
@@ -3057,9 +2993,9 @@ function Summary({
   const { t } = useConsumerCopy("biometrics");
   return (
     <div className="rounded-xl p-3 bg-black/20 border border-white/10">
-      <div className="text-xs text-white/70">{t(label)}</div>
+      <div className="text-sm font-medium text-white">{t(label)}</div>
       <div className={`text-lg font-semibold ${categoryColor || "text-white"}`}>{value}</div>
-      {sub && <div className="text-xs text-white/60">{t(sub)}</div>}
+      {sub && <div className="text-sm text-white/90">{t(sub)}</div>}
     </div>
   );
 }

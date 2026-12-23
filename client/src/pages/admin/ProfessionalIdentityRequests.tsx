@@ -7,7 +7,7 @@ import {
   getProfessionalReviewQueue,
   saveProfessionalIdentityDecision,
 } from "@/lib/professionalIdentityReview";
-import { professionalRequestsEnabled } from "@/lib/professionalOnboarding";
+import { professionalReviewToolsEnabled } from "@/lib/professionalOnboarding";
 import type { ProfessionalIdentityDecision, ProfessionalIdentityRequest, ProfessionalReadiness } from "@shared/professionalOnboarding";
 import type { ProfessionalIdentityReviewDetail } from "@shared/professionalIdentityReview";
 
@@ -178,7 +178,7 @@ export default function ProfessionalIdentityRequests() {
   }
 
   useEffect(() => {
-    if (!authorized || !professionalRequestsEnabled) return;
+    if (!authorized || !professionalReviewToolsEnabled) return;
     void reloadQueue();
     return () => { queueSequence.current += 1; };
   }, [authorized, user?.id]);
@@ -195,7 +195,7 @@ export default function ProfessionalIdentityRequests() {
     setDecisionError("");
     setSuccessResult(null);
 
-    if (!selectedId || !authorized || !professionalRequestsEnabled) {
+    if (!selectedId || !authorized || !professionalReviewToolsEnabled) {
       setDetailLoading(false);
       return;
     }
@@ -300,7 +300,7 @@ export default function ProfessionalIdentityRequests() {
             <Link href="/auth" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#304c3d] px-4 py-2 text-sm font-semibold text-white hover:bg-[#233b2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#304c3d]">Go to sign in</Link>
             <p className="mt-3 text-xs text-[#66655d]">Complete MFA through the existing sign-in or account security flow; this page does not enroll MFA.</p>
           </section>
-        ) : !professionalRequestsEnabled ? (
+        ) : !professionalReviewToolsEnabled ? (
           <section className="rounded-2xl border border-[#d3c8b5] bg-[#f8f5ee] p-6" role="status">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#846d43]">Environment gate</p>
             <h2 className="mt-2 text-xl font-semibold">Professional request review is disabled here</h2>

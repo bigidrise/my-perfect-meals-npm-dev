@@ -9,9 +9,11 @@ const source = fs.readFileSync(
 describe("Recipe Maker capture layout contract", () => {
   it("places Recipe Maker help above the title in Development and Production", () => {
     const topHelp = source.indexOf('data-testid="recipe-maker-top-help"');
-    const header = source.indexOf('<DialogHeader className="mb-5 shrink-0">');
+    const headerMatch = /<DialogHeader\b[^>]*>/.exec(source);
+    const header = headerMatch?.index ?? -1;
 
     expect(topHelp).toBeGreaterThan(0);
+    expect(header).toBeGreaterThan(0);
     expect(topHelp).toBeLessThan(header);
     expect(source.slice(topHelp, header)).toContain('featureKey="recipeMaker"');
     expect(source.slice(topHelp - 150, topHelp)).toContain(
@@ -31,12 +33,30 @@ describe("Recipe Maker capture layout contract", () => {
     expect(source).toContain("max-h-[90vh] overflow-y-auto");
   });
 
-  it("adds a disabled pill without a click handler or a new input mode", () => {
-    const placeholder = source.match(/<PillButton\s+type="button"\s+disabled[\s\S]*?<\/PillButton>/)?.[0];
-    expect(placeholder).toContain('data-testid="recipe-maker-from-scratch"');
-    expect(placeholder).toContain('foodCopy("From Scratch")');
-    expect(placeholder).not.toContain("onClick");
+  it("opens written recipe entry using the existing text mode", () => {
+    const start = source.indexOf('active={mode === "text"}');
+    const end = source.indexOf("</PillButton>", start);
+    const pill = source.slice(start, end);
+
+    expect(pill).toContain('data-testid="recipe-maker-from-scratch"');
+    expect(pill).toContain('switchMode("text")');
+    expect(pill).toContain('foodCopy("From Scratch")');
+    expect(pill).not.toContain("Coming soon");
+    expect(source).toContain('data-testid="recipe-maker-written-entry"');
+    expect(source).toContain('data-testid="recipe-maker-written-recipe"');
+    expect(source).toContain('data-testid="recipe-maker-written-next"');
+    expect(source).toContain('advanceToOptions(undefined, textInput.trim())');
     expect(source).toContain('type InputMode = "camera" | "upload" | "voice" | "text"');
+  });
+
+  it("allows recipe dictation without automatically generating or replacing existing text", () => {
+    expect(source).toContain('data-testid="recipe-maker-dictate"');
+    expect(source).toContain("const existingRecipe = recipeDictation ? textInput.trimEnd()");
+    expect(source).toContain("setTextInput([existingRecipe, transcript]");
+    expect(source).toContain("speechRef.current !== recognition");
+    expect(source).toContain('disabled={isListening || !textInput.trim()}');
+    expect(source).toContain('"es-ES" : "en-US"');
+    expect(source).toContain("if (!open) stopListening()");
   });
 
   it("retains photo and camera inputs and their existing change handlers", () => {

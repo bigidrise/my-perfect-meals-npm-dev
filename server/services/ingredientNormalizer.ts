@@ -5,7 +5,7 @@
 
 import { Ingredient, LegacyIngredient, US_SOLID_UNITS } from '@shared/types';
 import { parseMeasurementNumber } from '@shared/units';
-import { ingredientMeasurementUnit, isProteinPowder, freshEggPart, EGG_COUNT_UNITS } from '../../shared/ingredientMeasurements';
+import { ingredientMeasurementUnit, approximateWholeIngredientGrams, isProteinPowder, freshEggPart, EGG_COUNT_UNITS } from '../../shared/ingredientMeasurements';
 
 const METRIC_TO_US: Record<string, { factor: number; unit: string }> = {
   'g': { factor: 0.035274, unit: 'oz' },
@@ -138,6 +138,11 @@ function convertUnit(amount: number, unit: string, ingredientName: string): { am
     /\b(bell peppers?|pimientos?)\b/i.test(ingredientName)
   ) {
     return { amount: formatAmount(amount), unit: 'whole' };
+  }
+
+  // Preserve supported culinary counts and their size information.
+  if (approximateWholeIngredientGrams(ingredientName, amount, lowerUnit) !== null) {
+    return { amount: formatAmount(amount), unit: lowerUnit };
   }
 
   // Preserve explicit supplement measurements.
@@ -304,11 +309,18 @@ export function normalizeIngredient(raw: any): Ingredient {
   const rawName = String(raw.name || raw.item || '').trim();
   const rawAmount = raw.amount ?? raw.quantity ?? 1;
   const rawUnit = String(raw.unit || 'oz').trim();
-  const prep = raw.preparationNote || raw.notes || undefined;
-  
+  // Keep ingredient specifications distinct from cooking instructions.
+  const notes = typeof raw.notes === 'string' ? raw.notes.trim() : '';
+  const prep = typeof raw.preparationNote === 'string'
+    ? raw.preparationNote.trim()
+    : '';
+
   const numericAmount = parseAmount(rawAmount);
   const converted = convertUnit(numericAmount, rawUnit, rawName);
-  const normalizedName = normalizeName(rawName, rawUnit);
+  const normalizedName =
+    approximateWholeIngredientGrams(rawName, numericAmount, rawUnit) !== null
+      ? rawName
+      : normalizeName(rawName, rawUnit);
   
   const result: Ingredient = {
     name: normalizedName,
@@ -316,6 +328,10 @@ export function normalizeIngredient(raw: any): Ingredient {
     unit: converted.unit,
   };
   
+  if (notes) {
+    result.notes = notes;
+  }
+
   if (prep && typeof prep === 'string' && prep.trim()) {
     result.preparationNote = prep.trim();
   }

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CalendarDays, Check, CircleAlert, Clock3, Compass, Loader2, RefreshCw } from "lucide-react";
 import { getAuthHeaders } from "@/lib/auth";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  readPilotGuidanceSnapshot,
+  writePilotGuidanceSnapshot,
+} from "@/lib/businessDashboardCache";
+import { useTranslation } from "react-i18next";
 
 interface PilotAssignment {
   key: string;
@@ -28,17 +34,18 @@ interface PilotGuidance {
   endsAt: string | null;
 }
 
-function formatDate(value: string | null) {
+function formatDate(value: string | null, language: string) {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    : date.toLocaleDateString(language, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function Skeleton() {
+  const { t } = useTranslation();
   return (
-    <section aria-label="Loading business pilot" className="rounded-2xl border border-orange-300/20 bg-slate-950/70 p-5 shadow-xl shadow-black/10">
+    <section aria-label={t("guidedBusinessPilot.loading")} className="rounded-2xl border border-orange-300/20 bg-slate-950/70 p-5 shadow-xl shadow-black/10">
       <div className="animate-pulse space-y-4">
         <div className="h-3 w-28 rounded bg-white/10" />
         <div className="h-7 w-3/4 rounded bg-white/10" />
@@ -50,13 +57,23 @@ function Skeleton() {
 }
 
 export default function GuidedBusinessPilot() {
-  const [guidance, setGuidance] = useState<PilotGuidance | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage || i18n.language || "en";
+  const tr = (key: string, options?: Record<string, unknown>) =>
+    t(`guidedBusinessPilot.${key}`, options);
+  const content = (key: string, fallback: string) =>
+    t(`guidedBusinessPilotContent.${key}`, { defaultValue: fallback });
+  const assignmentLabel = (assignment: PilotAssignment) =>
+    content(`assignments.${assignment.key}`, tr("unknownAssignment"));
+  const cachedGuidance = readPilotGuidanceSnapshot<PilotGuidance>(user?.id);
+  const [guidance, setGuidance] = useState<PilotGuidance | null>(cachedGuidance);
+  const [loading, setLoading] = useState(!cachedGuidance);
   const [error, setError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
-  const loadGuidance = useCallback(async () => {
-    setLoading(true);
+  const loadGuidance = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
     setError(null);
     try {
       const response = await fetch("/api/business/pilot-guidance", {
@@ -66,16 +83,18 @@ export default function GuidedBusinessPilot() {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "Pilot guidance could not be loaded.");
-      setGuidance(body as PilotGuidance);
+      const next = body as PilotGuidance;
+      setGuidance(next);
+      writePilotGuidanceSnapshot(user?.id, next);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Pilot guidance could not be loaded.");
+      if (!background) setError("loadError");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
-    if (import.meta.env.DEV) void loadGuidance();
+    if (import.meta.env.DEV) void loadGuidance(Boolean(cachedGuidance));
   }, [loadGuidance]);
 
   const daysRemaining = useMemo(() => {
@@ -98,8 +117,9 @@ export default function GuidedBusinessPilot() {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "That assignment could not be updated.");
       setGuidance(body as PilotGuidance);
+      writePilotGuidanceSnapshot(user?.id, body as PilotGuidance);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "That assignment could not be updated.");
+      setError("updateError");
     } finally {
       setSavingKey(null);
     }
@@ -113,10 +133,10 @@ export default function GuidedBusinessPilot() {
         <div className="flex items-start gap-3">
           <CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
           <div className="min-w-0 flex-1">
-            <h2 className="font-semibold">Your pilot is temporarily unavailable</h2>
-            <p className="mt-1 text-sm text-white/60">{error}</p>
+            <h2 className="font-semibold">{tr("unavailable")}</h2>
+            <p className="mt-1 text-sm text-white/60">{tr(error)}</p>
             <button type="button" onClick={() => void loadGuidance()} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
-              <RefreshCw className="h-4 w-4" /> Try again
+              <RefreshCw className="h-4 w-4" /> {tr("retry")}
             </button>
           </div>
         </div>
@@ -127,7 +147,7 @@ export default function GuidedBusinessPilot() {
 
   const progress = guidance.totalCount ? Math.round((guidance.completedCount / guidance.totalCount) * 100) : 0;
   const dates = guidance.startsAt || guidance.endsAt
-    ? `${formatDate(guidance.startsAt) || "Start date pending"}${guidance.endsAt ? ` – ${formatDate(guidance.endsAt)}` : ""}`
+    ? `${formatDate(guidance.startsAt, language) || tr("startPending")}${guidance.endsAt ? ` – ${formatDate(guidance.endsAt, language)}` : ""}`
     : null;
 
   return (
@@ -136,44 +156,44 @@ export default function GuidedBusinessPilot() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-orange-300">
-              <Compass className="h-4 w-4" /> Development pilot
+              <Compass className="h-4 w-4" /> {tr("development")}
             </div>
-            <h2 id="guided-pilot-title" className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Your 30-Day Business Pilot</h2>
-            <p className="mt-1 text-sm text-white/60">{guidance.title}</p>
+            <h2 id="guided-pilot-title" className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">{tr("title")}</h2>
+            <p className="mt-1 text-sm text-white/60">{content(`weeks.${guidance.currentWeek}.title`, tr("title"))}</p>
           </div>
           <div className="shrink-0 rounded-xl border border-orange-300/20 bg-orange-300/10 px-3 py-2 text-left sm:text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-orange-200/70">Week {guidance.currentWeek} of 4</p>
-            <p className="mt-0.5 text-sm font-semibold text-orange-100">Day {guidance.currentDay} <span className="font-normal text-orange-100/60">of 30</span></p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-orange-200/70">{tr("week", { number: guidance.currentWeek })}</p>
+            <p className="mt-0.5 text-sm font-semibold text-orange-100">{tr("day", { number: guidance.currentDay })}</p>
           </div>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
           <div className="rounded-xl border border-white/10 bg-white/[0.045] p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">The goal</p>
-            <p className="mt-1 text-sm leading-relaxed text-white/85">{guidance.goal}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">{tr("goal")}</p>
+            <p className="mt-1 text-sm leading-relaxed text-white/85">{content(`weeks.${guidance.currentWeek}.goal`, "")}</p>
           </div>
           <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-3">
             <div className="relative h-11 w-11 shrink-0 rounded-full border-4 border-white/10" style={{ background: `conic-gradient(#fbbf24 ${progress}%, rgba(255,255,255,.08) 0)` }}>
               <div className="absolute inset-1 flex items-center justify-center rounded-full bg-[#1d1714] text-[11px] font-bold">{guidance.completedCount}/{guidance.totalCount}</div>
             </div>
-            <div><p className="text-sm font-semibold">Progress</p><p className="text-xs text-white/50">{progress}% complete</p></div>
+            <div><p className="text-sm font-semibold">{tr("progress")}</p><p className="text-xs text-white/50">{tr("complete", { percent: progress })}</p></div>
           </div>
         </div>
         {(dates || daysRemaining !== null) && (
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/50">
             {dates && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-orange-300/80" />{dates}</span>}
-            {daysRemaining !== null && <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5 text-orange-300/80" />{daysRemaining} {daysRemaining === 1 ? "day" : "days"} remaining</span>}
+            {daysRemaining !== null && <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5 text-orange-300/80" />{tr("remaining", { count: daysRemaining })}</span>}
           </div>
         )}
       </div>
 
       <div className="px-5 py-5 sm:px-6">
         <div className="flex items-end justify-between gap-3">
-          <div><p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-300/80">This week</p><h3 className="mt-1 text-base font-semibold">{guidance.assignmentPack.replaceAll("_", " ")}</h3><p className="mt-1 text-[11px] text-white/35">Program version {guidance.programVersion}</p></div>
-          {error && <p role="alert" className="text-right text-xs text-rose-300">{error}</p>}
+          <div><p className="text-[11px] font-bold uppercase tracking-[0.14em] text-orange-300/80">{tr("thisWeek")}</p><h3 className="mt-1 text-base font-semibold">{tr(`packs.${guidance.assignmentPack}`, { defaultValue: tr("unknownPack") })}</h3><p className="mt-1 text-[11px] text-white/35">{tr("version", { version: guidance.programVersion })}</p></div>
+          {error && <p role="alert" className="text-right text-xs text-rose-300">{tr(error)}</p>}
         </div>
         <div className="mt-3 space-y-2">
           {guidance.assignments.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/15 px-4 py-5 text-sm text-white/55">Your assignments will appear here when this week is ready.</div>
+            <div className="rounded-xl border border-dashed border-white/15 px-4 py-5 text-sm text-white/55">{tr("empty")}</div>
           ) : guidance.assignments.map((assignment) => {
             const saving = savingKey === assignment.key;
             return (
@@ -182,23 +202,28 @@ export default function GuidedBusinessPilot() {
                 <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${assignment.completed ? "border-emerald-300 bg-emerald-300 text-slate-950" : "border-white/30 bg-transparent"}`}>
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : assignment.completed ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}
                 </span>
-                <span className={`text-sm ${assignment.completed ? "text-white/55 line-through" : "text-white/85"}`} title={assignment.completedAt ? `Completed ${formatDate(assignment.completedAt)}` : undefined}>{assignment.label}</span>
+                <span className={`text-sm ${assignment.completed ? "text-white/55 line-through" : "text-white/85"}`} title={assignment.completedAt ? tr("completedAt", { date: formatDate(assignment.completedAt, language) }) : undefined}>{assignmentLabel(assignment)}</span>
               </label>
             );
           })}
         </div>
         {guidance.nextAction && (
           <div className="mt-4 rounded-xl border border-orange-300/25 bg-orange-300/10 p-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-orange-200/70">Recommended next</p>
-            <p className="mt-1 text-sm font-medium text-orange-50">{guidance.nextAction}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-orange-200/70">{tr("recommended")}</p>
+            <p className="mt-1 text-sm font-medium text-orange-50">{(() => {
+              const next = guidance.assignments.find((assignment) => !assignment.completed);
+              return next
+                ? assignmentLabel(next)
+                : content("allComplete", tr("complete", { percent: 100 }));
+            })()}</p>
           </div>
         )}
         {guidance.pilotReview.bookingUrl && (
           <a href={guidance.pilotReview.bookingUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-300 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-orange-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-200">
-            Schedule My Pilot Review <ArrowUpRight className="h-4 w-4" />
+            {tr("schedule")} <ArrowUpRight className="h-4 w-4" />
           </a>
         )}
-        {guidance.pilotReview.fallbackEmail && <p className="mt-3 text-center text-xs text-white/45">Questions about your review? Contact {guidance.pilotReview.fallbackEmail}.</p>}
+        {guidance.pilotReview.fallbackEmail && <p className="mt-3 text-center text-xs text-white/45">{tr("questions", { email: guidance.pilotReview.fallbackEmail })}</p>}
       </div>
     </section>
   );

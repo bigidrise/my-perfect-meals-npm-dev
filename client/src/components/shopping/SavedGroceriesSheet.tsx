@@ -586,6 +586,7 @@ export default function SavedGroceriesSheet({ open, onOpenChange, onVerifyProduc
     <IngredientIntelligenceSheet
       key={`${analysisItem.id}:${historyIndex}`}
       open={!!analysisItem}
+      observationsInDetails
       hideSaveAction
       savedAnalysisKind={savedAnalysisKind(displayedItem!)}
       savedRecommendationReasons={savedAnalysisKind(displayedItem!) === "recommendation" && displayedItem!.productMeta?.subjectKind !== "companion"

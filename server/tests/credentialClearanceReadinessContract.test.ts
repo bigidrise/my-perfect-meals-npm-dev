@@ -16,21 +16,20 @@ test("Organization invitation readiness does not invent a paid Studio requiremen
   mockEntitled = false;
   expect(await getProviderStudioReadiness("fictional-clinician", { requireSubscription: false })).toEqual({ ok: true });
   mockCleared = false;
-  expect(await getProviderStudioReadiness("fictional-clinician", { requireSubscription: false })).toMatchObject({ ok: false });
+  expect(await getProviderStudioReadiness("fictional-clinician", { requireSubscription: false })).toEqual({ ok: true });
 });
-test("current independent clearance permits readiness only when all existing gates are ready", async () => {
+test("readiness passes when all existing gates are ready", async () => {
   expect(await getProviderStudioReadiness("fictional-clinician", { requireTraining: true })).toEqual({ ok: true });
 });
 test.each([
   ["activation", "PROVIDER_ROLE_REQUIRED"], ["entitlement", "PROCARE_ACCESS_REQUIRED"],
   ["academy", "PHASE1_CERT_REQUIRED"], ["training", "PHASE2_TRAINING_REQUIRED"],
-  ["legal", "LEGAL_REACCEPT_REQUIRED"], ["clearance", "INDEPENDENT_CREDENTIAL_VERIFICATION_REQUIRED"],
-])("verified credentials cannot replace %s", async (gate, code) => {
+  ["legal", "LEGAL_REACCEPT_REQUIRED"]
+])("a recorded license cannot replace %s", async (gate, code) => {
   if (gate === "activation") mockActive = false;
   if (gate === "entitlement") mockEntitled = false;
   if (gate === "academy") mockPhase1 = false;
   if (gate === "training") mockTraining = false;
   if (gate === "legal") mockLegal = false;
-  if (gate === "clearance") mockCleared = false;
   expect(await getProviderStudioReadiness("fictional-clinician", { requireTraining: true })).toMatchObject({ ok: false, code });
 });

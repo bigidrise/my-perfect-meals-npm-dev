@@ -22,7 +22,8 @@ beforeEach(() => {
 });
 afterAll(() => { process.env = previous; });
 
-test("default OFF independently of founder flags; denied before persistence", () => {
+test("explicit emergency OFF independently of founder flags; denied before persistence", () => {
+  process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = "false";
   expect(organizationPaidContinuationEnabled()).toBe(false);
   expect(() => assertOrganizationPaidContinuationPurchaseAllowed(expired, now)).toThrow(/release approval/);
   process.env.BUSINESS_PILOT_ACTIVATION_ENABLED = "true";
@@ -30,8 +31,8 @@ test("default OFF independently of founder flags; denied before persistence", ()
   expect(() => assertOrganizationPaidContinuationPurchaseAllowed(expired, now)).toThrow(/release approval/);
   expect(db.execute).not.toHaveBeenCalled();
 });
-test("independent continuation works at the exact expiration with both founder switches OFF", () => {
-  process.env.ORGANIZATION_PAID_CONTINUATION_ENABLED = "true";
+test("default continuation works at the exact expiration with both founder switches OFF", () => {
+  expect(organizationPaidContinuationEnabled()).toBe(true);
   expect(businessPilotActivationEnabled()).toBe(false);
   expect(() => assertOrganizationPaidContinuationPurchaseAllowed(expired, now)).not.toThrow();
   expect(() => assertOrganizationPaidContinuationPurchaseAllowed(expired, new Date(now.getTime() + 7 * 86400000))).not.toThrow();

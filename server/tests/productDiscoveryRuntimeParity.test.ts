@@ -93,10 +93,27 @@ describe.each(runtimes)("approved discovery in %s / deployment=%s", (environment
     const options = { sources: sources(), adapter: adapter([record(3, 500), record(1, 100), record(2, 300)]) };
     const coach = await findProductDevelopment("synthetic-runtime-parity", query, options);
     expect(approvedProductDiscoveryEnabled()).toBe(true);
-    expect(coach.catalogMatches.map(p => p.sourceRecordId)).toEqual(["1", "2", "3"]);
-    expect(coach.catalogMatches[0].nutritionalBenefits).toEqual(expect.arrayContaining([
-      expect.objectContaining({ nutrient: "sodium", direction: "lower" }),
-    ]));
+    // Verify exact identities without imposing obsolete comparative ranking.
+    expect(coach.catalogMatches.map(p => p.sourceRecordId).sort()).toEqual(["1", "2", "3"]);
+    const expectedSodium: Record<string, number> = {
+      "1": 100, "2": 300, "3": 500,
+    };
+    for (const product of coach.catalogMatches) {
+      expect(product.nutritionalBenefits).toEqual([]);
+      expect(product.nutritionalObservations).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          version: "product-observation.v1",
+          productKey: product.productKey,
+          nutrient: "sodium",
+          direction: "lower",
+          measurement: {
+            basis: "per_100g",
+            unit: "mg",
+            value: expectedSodium[product.sourceRecordId],
+          },
+        }),
+      ]));
+    }
     const shopping = await catalogShoppingOptionsDevelopment("synthetic-runtime-parity",
       { originalName: query, requirements: [] }, options);
     const scan = await verifiedGroceryCatalog("synthetic-runtime-parity", query,

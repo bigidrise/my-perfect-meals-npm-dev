@@ -1,5 +1,6 @@
 import type { ProductEvidenceAdapter, SourceProductRecord } from "./productEvidenceAdapters";
 import { canonicalGtin } from "./productEvidenceAdapters";
+import { getRegionalProductMarket } from "../../../shared/regionalConfig";
 import { catalogProviderFetch, CatalogProviderError } from "./catalogProviderFetch";
 import { catalogFoodCategory, exactCatalogCategoryTag } from "../../../shared/catalogFoodCategories";
 import {
@@ -29,7 +30,10 @@ export function createOpenFoodFactsSearchAdapter(
   fetcher: typeof fetch = catalogProviderFetch,
   pagesPerCategory = 1,
   maxReferencesPerPage = 25,
+  country: unknown = "US",
 ): ProductEvidenceAdapter {
+  const market = getRegionalProductMarket(country);
+  if (!market) throw new Error("Unsupported product catalog market.");
   const leads = new Map<string, SourceProductRecord>();
   return {
     source: "open_food_facts",
@@ -45,9 +49,9 @@ export function createOpenFoodFactsSearchAdapter(
       if (!category) throw new Error("Product category is required.");
       const url = new URL("https://search.openfoodfacts.org/search");
       // The exact record still verifies market; this avoids exhausting the
-      // bounded search on overseas products before reaching US records.
+      // bounded search on products outside the requested catalog market.
       const escaped = category.replace(/[+\-!(){}\[\]^"~*?:\\/|&]/g, " ");
-      url.searchParams.set("q", `(${escaped}) AND countries:"en:united-states"`);
+      url.searchParams.set("q", `(${escaped}) AND countries:"${market.offCountryTag}"`);
       url.searchParams.set("page_size", "25");
       url.searchParams.set("page", String(pass));
       url.searchParams.set("fields", "code,product_name,product_name_en,brands,countries,countries_tags,categories,categories_tags,quantity");
@@ -86,7 +90,7 @@ export function createOpenFoodFactsSearchAdapter(
         const exactCategory = foodCategory && category === foodCategory.search &&
           exactCatalogCategoryTag(foodCategory, categories.join(", "));
         if (!canonicalGtin(code) || !name ||
-            !countries.includes("en:united-states") ||
+            !countries.includes(market.offCountryTag) ||
             (!exactCategory && !terms.every((term) => productAndCategories.includes(term) ||
               (terms.length > 1 && brandText.includes(term))))) continue;
         if (intent.purpose === "drink" &&
@@ -94,7 +98,7 @@ export function createOpenFoodFactsSearchAdapter(
             !/en:(?:beverages|milks|plant-based-milks)\b/.test(categoryTags)) continue;
         const record: SourceProductRecord = {
           source: "open_food_facts", sourceRecordId: code,
-          observedAt: null, retrievedAt, market: "United States",
+          observedAt: null, retrievedAt, market: market.name,
           name, brand, barcode: code,
           packageSize: hit.quantity?.trim() || undefined,
           variant: [name, hit.quantity].filter(Boolean).join(" · "),
@@ -127,7 +131,7 @@ export function createOpenFoodFactsSearchAdapter(
       }
       const retrievedAt = new Date().toISOString();
       // In primary-OFF mode these are source facts, not USDA supplements.
-      const facts = offFactsFromExactLookup(lookup, retrievedAt).map(
+      const facts = offFactsFromExactLookup(lookup, retrievedAt, country).map(
         ({ supplementalProvenance: _supplemental, ...fact }) => fact,
       );
       return {

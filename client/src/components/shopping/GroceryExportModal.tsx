@@ -11,7 +11,7 @@ import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useState, useMemo } from "react";
 import { ExternalLink, X, ShoppingCart, Check } from "lucide-react";
 import {
-  GROCERY_RETAILERS,
+  getGroceryRetailers,
   GroceryRetailerId,
   normalizeForRetailerSearch,
   retailerSearchName,
@@ -21,7 +21,6 @@ import { groceryProductLabel } from "@/lib/savedGroceryRecommendation";
 import { shoppingProductActionsDevelopmentEnabled } from "@/lib/shoppingProductActionsGate";
 import type { ShoppingListItem } from "@/stores/shoppingListStore";
 import { buildConsolidatedItems } from "@/lib/shoppingConsolidation";
-import { getRetailQuantity } from "@/lib/retailIntelligence";
 import { formatQuantity } from "@/lib/formatQuantity";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { useTranslation } from "react-i18next";
@@ -32,6 +31,7 @@ import "./GroceryExportModal.css";
 interface GroceryExportModalProps {
   items: ShoppingListItem[];
   defaultRetailerId?: GroceryRetailerId;
+  countryCode?: string;
   onClose: () => void;
 }
 
@@ -40,6 +40,7 @@ interface GroceryExportModalProps {
 export default function GroceryExportModal({
   items,
   defaultRetailerId = "walmart",
+  countryCode = "US",
   onClose,
 }: GroceryExportModalProps) {
   const { t } = useConsumerCopy();
@@ -55,15 +56,18 @@ export default function GroceryExportModal({
     [items],
   );
 
-  const activeRetailer = GROCERY_RETAILERS.find(
+  const regionalRetailers = getGroceryRetailers(countryCode);
+  const activeRetailer = regionalRetailers.find(
     (r) => r.id === activeRetailerId,
-  )!;
+  ) ?? regionalRetailers[0];
 
   function handleItemClick(id: string) {
     setOpened((prev) => new Set([...prev, id]));
   }
 
   const openedCount = consolidated.filter((i) => opened.has(i.id)).length;
+
+  if (!activeRetailer) return null;
 
   return (
     <div
@@ -81,14 +85,13 @@ export default function GroceryExportModal({
             <ShoppingCart className="h-5 w-5 text-orange-400" />
             <div>
               <div className="text-white font-bold text-base leading-tight">
-                Shop Online
+                {t("Shop Online")}
               </div>
-              <div className="text-white/50 text-xs mt-0.5">
-                {consolidated.length} item
-                {consolidated.length !== 1 ? "s" : ""} ready
+              <div className="text-white/80 text-xs mt-0.5">
+                {t(consolidated.length === 1 ? "{{count}} item ready" : "{{count}} items ready", { count: consolidated.length })}
                 {openedCount > 0 && (
                   <span className="text-orange-400 ml-1">
-                    · {openedCount} searched
+                    {t("· {{count}} searched", { count: openedCount })}
                   </span>
                 )}
               </div>
@@ -97,7 +100,7 @@ export default function GroceryExportModal({
           <button
             onClick={onClose}
             aria-label={t("Close Shop Online")}
-            className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/60 active:text-white transition-colors"
+            className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -108,12 +111,12 @@ export default function GroceryExportModal({
           className="shop-online-retailers px-4 pb-3 flex gap-2 overflow-x-auto flex-shrink-0"
           style={{ scrollbarWidth: "none" }}
         >
-          {GROCERY_RETAILERS.map((retailer) => (
+          {regionalRetailers.map((retailer) => (
             <button
               key={retailer.id}
               onClick={() => setActiveRetailerId(retailer.id)}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition-all whitespace-nowrap flex-shrink-0 ${
-                activeRetailerId === retailer.id
+                activeRetailer.id === retailer.id
                   ? "bg-orange-600 border-orange-500 text-white"
                   : "bg-white/10 border-white/15 text-white/60"
               }`}
@@ -128,9 +131,8 @@ export default function GroceryExportModal({
 
         {/* Hint */}
         <div className="px-5 py-2.5 flex-shrink-0">
-          <p className="text-white/40 text-[11px]">
-            Tap each item to search on {activeRetailer.name} — one at a time
-            for accurate results.
+          <p className="text-white text-sm">
+            {t("Tap each item to search on {{retailer}} — one at a time for accurate results.", { retailer: activeRetailer.name })}
           </p>
         </div>
 
@@ -138,7 +140,7 @@ export default function GroceryExportModal({
         <div className="shop-online-items flex-1 min-h-0 overflow-y-auto px-4 pb-4 flex flex-col gap-1.5">
           {consolidated.length === 0 ? (
             <div className="text-center py-10 text-white/40 text-sm">
-              No items to export. Add items to your list first.
+              {t("No items to export. Add items to your list first.")}
             </div>
           ) : (
             consolidated.map((item) => {
@@ -151,12 +153,11 @@ export default function GroceryExportModal({
               const wasOpened = opened.has(item.id);
               const searchName = selected ? retailerSearchName(productName, searchOptions) : normalizeForRetailerSearch(item.name);
 
-              // Retail quantity: human shopping language (e.g. "1 lb", "1 bag")
-              const qty = getRetailQuantity(item);
-              const needed = shoppingProductActionsDevelopmentEnabled
-                ? item.requiredAmounts.map(amount =>
-                    formatQuantity(amount.quantity, amount.unit, measurementSystem)).join(" + ")
-                : "";
+              const needed = item.requiredAmounts
+                .map((amount) =>
+                  formatQuantity(amount.quantity, amount.unit, measurementSystem),
+                )
+                .join(" + ");
 
               return (
                 <a
@@ -173,14 +174,14 @@ export default function GroceryExportModal({
                 >
                   {/* Status icon */}
                   <div
-                    className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center ${
-                      wasOpened ? "bg-orange-600/40" : "bg-white/10"
+                    className={`w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center ${
+                      wasOpened ? "bg-orange-600/40" : "bg-white/15 border border-white/20"
                     }`}
                   >
                     {wasOpened ? (
-                      <Check className="h-3.5 w-3.5 text-orange-400" />
+                      <Check className="h-3.5 w-3.5 text-orange-300" />
                     ) : (
-                      <ExternalLink className="h-3 w-3 text-white/40" />
+                      <ExternalLink className="h-3.5 w-3.5 text-white" />
                     )}
                   </div>
 
@@ -188,32 +189,26 @@ export default function GroceryExportModal({
                   <div className="flex-1 min-w-0">
                     <div
                       className={`text-sm font-medium leading-tight truncate ${
-                        wasOpened ? "text-white/50" : "text-white"
+                        wasOpened ? "text-white/75" : "text-white"
                       }`}
                     >
                       {displayName}
                     </div>
                     {!shoppingProductActionsDevelopmentEnabled && !selected && searchName !== item.name.toLowerCase().trim() && (
-                      <div className="text-white/35 text-[10px] mt-0.5 truncate">
+                      <div className="text-white/75 text-xs mt-0.5 truncate">
                         searching: &ldquo;{searchName}&rdquo;
                       </div>
                     )}
                     {needed && (
-                      <div className="text-orange-400/70 text-xs mt-0.5 font-medium">
+                      <div className="text-orange-400 text-sm mt-0.5 font-medium">
                         {shoppingT("quantityNeeded", { quantity: needed })}
-                      </div>
-                    )}
-                    {qty && (
-                      <div className="text-orange-400/70 text-xs mt-0.5 font-medium">
-                        {shoppingProductActionsDevelopmentEnabled
-                          ? shoppingT("quantityBuy", { quantity: qty }) : qty}
                       </div>
                     )}
                   </div>
 
                   {/* Category badge */}
                   {item.category && item.category !== "Other" && (
-                    <div className="text-white/30 text-[10px] bg-white/5 px-2 py-0.5 rounded-full flex-shrink-0">
+                    <div className="text-white text-xs font-medium bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-full flex-shrink-0">
                       {item.category}
                     </div>
                   )}
@@ -225,9 +220,8 @@ export default function GroceryExportModal({
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-white/10 flex-shrink-0">
-          <p className="text-white/25 text-[10px] leading-tight text-center">
-            Search results open on the retailer&rsquo;s site. My Perfect Meals
-            does not process payments or handle delivery.
+          <p className="text-white/80 text-xs leading-tight text-center">
+            {t("Each item opens a separate search on the retailer's site. My Perfect Meals does not process payments or handle delivery.")}
           </p>
         </div>
       </div>

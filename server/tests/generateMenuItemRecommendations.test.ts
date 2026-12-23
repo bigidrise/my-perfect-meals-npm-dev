@@ -1,4 +1,5 @@
 import type { NormalizedMenuItem } from "@shared/awayFromHome";
+import { requestLanguageContext } from "../utils/languageInstruction";
 const mockCuisineCreate = jest.fn();
 jest.mock("openai", () => ({ __esModule: true, default: jest.fn().mockImplementation(() => ({
   chat: { completions: { create: mockCuisineCreate } },
@@ -39,7 +40,7 @@ describe("verified-menu explicit cuisine fidelity", () => {
     expect(results).toHaveLength(1);
     expect(results[0].meal.name).toBe("Steamed ginger chicken");
     expect((results[0] as any).cuisine).toBe("Chinese");
-    expect(JSON.stringify(mockCuisineCreate.mock.calls[0][0])).toContain("display language (zh)");
+    expect(JSON.stringify(mockCuisineCreate.mock.calls[0][0])).toContain("customer-facing narrative in English");
   });
   it.each([
     ["Hamburger", "American"],
@@ -84,5 +85,57 @@ describe("verified restaurant structured precedence", () => {
       item({ isVegetarian: true, isVegan: false }),
       envelope({ dietaryIdentity: ["vegan"] }),
     )).toBe(false);
+  });
+});
+
+describe.each(["development", "production"])("Verified menu language in %s", runtime => {
+  const previousEnvironment = process.env.NODE_ENV;
+  beforeEach(() => {
+    process.env.NODE_ENV = runtime;
+    mockCuisineCreate.mockReset();
+  });
+  afterAll(() => {
+    process.env.NODE_ENV = previousEnvironment;
+  });
+
+  it.each([
+    ["es", "Spanish"],
+    ["en", "English"],
+  ])("uses request language %s without changing provider identity", async (locale, language) => {
+    mockCuisineCreate.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({
+        recommendations: [{
+          itemId: "test_item",
+          reason: locale === "es" ? "Opción del menú" : "Menu option",
+        }],
+      }) } }],
+    });
+
+    let result!: ReturnType<typeof generateMenuItemRecommendations>;
+
+    requestLanguageContext(
+      { headers: { "x-mpm-ui-language": locale } },
+      null,
+      () => {
+        result = generateMenuItemRecommendations({
+          restaurantName: "Synthetic Kitchen",
+          restaurantIdentity: { displayName: "Synthetic Kitchen" } as any,
+          restaurantInfo: { name: "Synthetic Kitchen" },
+          menuItems: [item({ name: "Original Menu Plate" })],
+          menuSource: "internal_canonical",
+          menuLastVerifiedAt: "2026-11-16",
+        });
+      }
+    );
+
+    const recommendations = await result;
+    expect(recommendations).toHaveLength(1);
+    expect(recommendations[0].meal.name).toBe("Original Menu Plate");
+    expect(recommendations[0].meal.calories).toBe(400);
+
+    const prompt = JSON.stringify(mockCuisineCreate.mock.calls[0][0]);
+    expect(prompt).toContain(`customer-facing narrative in ${language}`);
+    expect(prompt).toContain("exact provider item IDs");
+    expect(mockCuisineCreate).toHaveBeenCalledTimes(1);
   });
 });

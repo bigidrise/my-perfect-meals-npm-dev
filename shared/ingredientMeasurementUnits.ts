@@ -1,6 +1,6 @@
 /** Shared literal measurement aliases; no nutrition or safety authority. */
 export function ingredientMeasurementUnit(value: string): string {
-  const unit = value.toLowerCase().trim();
+  const unit = value.toLowerCase().trim().replace(/\.+$/g, "").replace(/\bfl\.\s*oz\b/g, "fl oz");
   const aliases: Record<string, string> = {
     grams: "g", gram: "g", gramo: "g", gramos: "g",
     ounces: "oz", ounce: "oz", onza: "oz", onzas: "oz",
@@ -22,6 +22,23 @@ export function ingredientMeasurementUnit(value: string): string {
     diente: "clove", dientes: "cloves",
     entero: "whole", entera: "whole", enteros: "whole", enteras: "whole",
     pieza: "piece", piezas: "pieces",
+    slice: "slice", slices: "slice",
+    rebanada: "slice", rebanadas: "slice",
+    loncha: "slice", lonchas: "slice",
+    strip: "slice", strips: "slice",
+    tira: "slice", tiras: "slice",
+    link: "link", links: "link",
+    eslabon: "link", eslabones: "link",
+    patty: "patty", patties: "patty",
+    tortita: "patty", tortitas: "patty",
+    vaina: "pod", vainas: "pods",
+    rama: "stick", ramas: "sticks",
+    hoja: "leaf", hojas: "leaves",
+    clavo: "clove", clavos: "cloves",
+    estrella: "star", estrellas: "stars",
+    pizca: "pinch", pizcas: "pinch", pinches: "pinch",
+    hebra: "thread", hebras: "threads",
+    tallo: "stalk", tallos: "stalks",
   };
   return Object.prototype.hasOwnProperty.call(aliases, unit) ? aliases[unit] : unit;
 }

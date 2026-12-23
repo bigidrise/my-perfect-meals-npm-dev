@@ -2,7 +2,11 @@ import type { ProductEvidenceAdapter, SourceProductRecord } from "./productEvide
 import { canonicalGtin } from "./productEvidenceAdapters";
 import { lookupOpenFoodFactsByBarcode, offEvidenceForExactUsdaProduct, normalizeOffIdentityText } from "./openFoodFactsLookup";
 import { catalogProviderFetch, catalogFailureKind } from "./catalogProviderFetch";
-import { shoppingCatalogPreservesIntent } from "./shoppingCatalogIntent";
+import {
+  shoppingCatalogPreservesIntent,
+  shoppingCatalogCategoryContradicts,
+  shoppingCatalogDirectTitleMatch,
+} from "./shoppingCatalogIntent";
 
 interface UsdaSearchFood {
   fdcId: number;
@@ -57,7 +61,10 @@ const canonicalUnit = (unit: unknown) => typeof unit === "string"
   ? unit.toLowerCase().replace(/[µμ]/g, "u") : "";
 
 /** USDA DEMO_KEY is public and rate-limited; this provider is Development-only. */
-export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProviderFetch): ProductEvidenceAdapter {
+export function createUsdaBrandedAdapter(
+  fetcher: typeof fetch = catalogProviderFetch,
+  options: { broadenRetrieval?: boolean } = {},
+): ProductEvidenceAdapter {
   const records = new Map<string, SourceProductRecord>();
   const cache = new Map<string, { expiresAt: number; foods: UsdaSearchFood[] }>();
   let detailsRateLimited = false;
@@ -92,12 +99,36 @@ export function createUsdaBrandedAdapter(fetcher: typeof fetch = catalogProvider
         cache.set(cacheKey, foods);
       }
       const retrievedAt = new Date().toISOString();
+      // Prioritize strong culinary matches without making retrieval the
+      // final identity decision. Central evaluation retains that authority.
       const references = foods.foods.filter((food) =>
         Number.isInteger(food.fdcId) && food.fdcId > 0 &&
-        shoppingCatalogPreservesIntent(category, { name: food.description ?? "", brand: food.brandName || food.brandOwner, category: food.foodCategory }) &&
+        !!food.description?.trim() &&
+        !shoppingCatalogCategoryContradicts(category, food.foodCategory) &&
         (intent.purpose !== "drink" ||
           !/\bmilk\b/i.test(intent.requestedFood) ||
-          /milk|dairy alternative|plant.based dairy/i.test(food.foodCategory ?? ""))).slice(0, Math.min(limit, 12)).map((food) => {
+          /milk|dairy alternative|plant.based dairy/i.test(food.foodCategory ?? "")))
+        .map(food => ({
+          food,
+          strongMatch: shoppingCatalogPreservesIntent(category, {
+            name: food.description ?? "",
+            brand: food.brandName || food.brandOwner,
+            category: food.foodCategory,
+          }),
+        }))
+        .filter(entry => entry.strongMatch || options.broadenRetrieval === true)
+        .sort((a, b) => {
+          const strongOrder = Number(b.strongMatch) - Number(a.strongMatch);
+          if (strongOrder) return strongOrder;
+          const direct = (food: UsdaSearchFood) =>
+            shoppingCatalogDirectTitleMatch(category, {
+              name: food.description ?? "",
+              brand: food.brandName || food.brandOwner,
+            });
+          return Number(direct(b.food)) - Number(direct(a.food));
+        })
+        .slice(0, Math.min(limit, 12))
+        .map(({ food }) => {
         const sourceRecordId = String(food.fdcId);
         const ingredients = food.ingredients?.trim();
         const servingDescription = [

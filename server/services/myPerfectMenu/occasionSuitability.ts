@@ -30,7 +30,7 @@ export interface OccasionFood {
   foodIdentity?: unknown;
 }
 
-type Assessor = (request: { system: string; user: string; temperature: number; model: string }) => Promise<unknown>;
+type Assessor = (request: Parameters<typeof chatJson>[0]) => Promise<unknown>;
 const fitAssessmentSchema = z.object({
   id: z.number().int().nonnegative(),
   fit: z.enum(["appropriate", "inappropriate", "uncertain"]),
@@ -86,7 +86,7 @@ export async function validateMenuOccasionBatch(
       temperature: 0,
       // Use the same full culinary model as recipe completion, rather than the
       // lightweight concept model, for independent cross-cultural adjudication.
-      model: "gpt-4o",
+      workload: "mealGeneration",
     });
     const result = options.selectedIdea
       ? completedAssessmentSchema.parse(raw).assessments

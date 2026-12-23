@@ -100,7 +100,7 @@ describe("Fridge Rescue nutrition integrity", () => {
     name: "Chicken and rice",
     description: "Measured ingredients",
     ingredients: [
-      { name: "chicken breast", amount: 170, unit: "g" },
+      { name: "chicken breast", amount: 170, unit: "g", notes: "raw, boneless, skinless" },
       { name: "cooked rice", amount: 0.125, unit: "cup" },
     ],
     instructions: "Cook chicken thoroughly and add cooked rice.",
@@ -155,7 +155,7 @@ describe("Fridge Rescue nutrition integrity", () => {
       });
       expect(meals[0].ingredients).toEqual([
         expect.objectContaining({
-          name: "chicken breast", quantity: "170", unit: "g",
+          name: "chicken breast (raw, boneless, skinless)", quantity: "170", unit: "g",
         }),
         expect.objectContaining({
           name: "cooked rice", quantity: "0.125", unit: "cup",
@@ -163,6 +163,46 @@ describe("Fridge Rescue nutrition integrity", () => {
       ]);
     },
   );
+
+  test.each([
+    ["en", "ground beef"],
+    ["es", "carne molida de res"],
+    ["en", "cream cheese"],
+    ["es", "queso crema"],
+    ["en", "rice"],
+    ["es", "arroz"],
+  ])("rejects incomplete ingredient specifications in %s: %s", async (language, name) => {
+    respond({
+      ...validMeal,
+      ingredients: [{ name, amount: 170, unit: "g" }],
+    });
+    await expect(generateFridgeRescueMeals({
+      ...request, preferredLanguage: language,
+    })).rejects.toThrow("FRIDGE_RESCUE_EMPTY_RESULT");
+  });
+
+  test.each([
+    ["en", "ground beef", "raw, 93/7", "Drain after cooking"],
+    ["es", "carne molida de res", "cruda, 93/7", "Escurrir después de cocinar"],
+  ])("preserves complete ingredient specifications in %s", async (language, name, notes, preparationNote) => {
+    respond({
+      ...validMeal,
+      ingredients: [{
+        name, amount: 170, unit: "g", notes, preparationNote,
+      }],
+    });
+    const meals = await generateFridgeRescueMeals({
+      ...request, preferredLanguage: language,
+    });
+    expect(meals[0].ingredients).toEqual([
+      expect.objectContaining({
+        name: `${name} (${notes})`,
+        quantity: "170",
+        unit: "g",
+        preparationNote,
+      }),
+    ]);
+  });
 
   test("preserves genuine zero macro values", async () => {
     respond({

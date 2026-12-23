@@ -23,6 +23,7 @@ import path from "path";
 import { registerRoutes } from "./routes";
 import { createGuidedJourneyRouter, guidedJourneyDevelopmentEnabled } from "./routes/guidedJourney";
 import { setupVite, serveStatic, log } from "./vite";
+import { registerDashboardHeroRoutes } from "./staticDelivery";
 import { requestId } from "./middleware/requestId";
 import { requestLanguageContext } from "./utils/languageInstruction";
 import { logger } from "./middleware/logger";
@@ -82,8 +83,6 @@ import mealPlanRouter from "./routes/mealPlan";
 import fitlifeRouter from "./routes/fitlife";
 import mybestlifeRouter from "./routes/mybestlife";
 import { diabetesRouter } from "./routes/diabetes";
-import { constraintsRouter } from "./routes/mealEngineConstraints";
-import { generationRouter } from "./routes/generation";
 import preferencesRouter from "./routes/preferences";
 import onboardingProgressRouter from "./routes/onboardingProgress";
 import { requireDeviceId } from "./middleware/deviceId";
@@ -256,7 +255,14 @@ app.use(developmentStripeIsolationMiddleware);
 // IMPORTANT: Use specific path /api/stripe/webhook to avoid intercepting other /api/stripe/* routes
 app.use("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookRouter);
 
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({
+  limit: "10mb",
+  verify: (req: any, _res, buf) => {
+    if (req.originalUrl?.startsWith("/api/webhooks/rewardful")) {
+      req.rawBody = buf;
+    }
+  },
+}));
 app.use(express.urlencoded({ extended: false }));
 
 // ─── SECURITY: SESSION_SECRET must be set — never fall back to a default ──────
@@ -344,6 +350,7 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 // client/dist/ at build time. This ensures dev and prod resolve images from
 // the same canonical location. Root public/ is intentionally NOT served here;
 // add new images to client/public/images/ so they reach production.
+registerDashboardHeroRoutes(app, path.join(import.meta.dirname, "../client/public"));
 app.use(express.static(path.join(import.meta.dirname, "../client/public")));
 
 // Public marketing routes get meaningful HTML before the client application
@@ -481,8 +488,6 @@ app.use("/api/my-best-life", mybestlifeRouter);
 
 // Diabetes Support System
 app.use("/api/diabetes", diabetesRouter);
-app.use("/api/meal-engine", constraintsRouter);
-app.use("/api/generation", generationRouter);
 
 // Onboarding Progress System
 app.use("/api", onboardingProgressRouter);
@@ -546,7 +551,7 @@ app.use("/api/games", gamesRouter);
 app.use("/api/testimonials", testimonialsRouter);
 
 // Restaurant Guide System - with Google Places API cuisine enrichment
-app.use("/api/restaurants", requireAuth, requireActiveAccess, resolveCuisineMiddleware, restaurantRoutes);
+app.use("/api/restaurants", requireAuth, requireProAccess, resolveCuisineMiddleware, restaurantRoutes);
 console.log("✅ Restaurant routes mounted at /api/restaurants");
 
 // Shopping List V2 - Split into public preview and protected routes (imported at top)
@@ -1832,9 +1837,6 @@ async function start() {
     await dbPre.execute(sqlPre`ALTER TABLE users ADD COLUMN IF NOT EXISTS clinical_context_response text`);
     // Diabetic builder save flow (dev path only — prod.ts has this in schemaMigPromise)
     await dbPre.execute(sqlPre`ALTER TABLE saved_meals ADD COLUMN IF NOT EXISTS saved_from_diabetic_builder boolean NOT NULL DEFAULT false`);
-    // Safety override correlation ID — guard asserts this; this ALTER ensures
-    // the column exists even if the dedicated migration ran before the table existed
-    await dbPre.execute(sqlPre`ALTER TABLE safety_override_audit_logs ADD COLUMN IF NOT EXISTS correlation_id text`);
     // Clinical Labs Phase 5 — hormone + thyroid panel columns
     // Must mirror the same ALTERs in prod.ts so the guard fires consistently
     // on both boot paths. Each statement is idempotent (IF NOT EXISTS).
@@ -1915,7 +1917,9 @@ async function start() {
   // never caught by the React router. Required by Apple App Store and app stores.
   app.use(legalPagesRouter);
 
-  if (NODE_ENV === "development") {
+  if (process.env.BILLING_SANDBOX_STATIC_DIST) {
+    serveStatic(app, process.env.BILLING_SANDBOX_STATIC_DIST);
+  } else if (NODE_ENV === "development") {
     // Vite dev middleware for client with proper server instance
     await setupVite(app, server);
   } else {
@@ -1936,6 +1940,11 @@ if (startupMaintenanceEnabled()) {
 import('./services/reminderScheduler').then(({ startReminderScheduler }) => {
   startReminderScheduler();
 }).catch((err) => console.error('[index] Failed to start reminder scheduler:', err));
+
+// Organization-to-Personal continuing membership missed-webhook reconciler
+import('./services/organizationTransitionScheduler').then(({ startOrganizationTransitionReconciler }) => {
+  startOrganizationTransitionReconciler();
+}).catch((err) => console.error('[index] Failed to start organization transition reconciler:', err));
 
 // MPB Generated Meals — DB persistence for child meal cards + images
 setTimeout(async () => {

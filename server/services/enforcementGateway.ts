@@ -400,7 +400,12 @@ export async function runEnforcement(request: EnforcementRequest): Promise<Enfor
             kind: "generated_recipe",
             requestedDish: request.generatedMeal.name ?? "",
             explicitIngredients: ingredientNames,
-            preparationText: textToCheck,
+            preparationText: [
+              request.generatedMeal.description ?? "",
+              ...(Array.isArray(request.generatedMeal.instructions)
+                ? request.generatedMeal.instructions
+                : [request.generatedMeal.instructions ?? ""]),
+            ].filter(Boolean).join("\n"),
           }
         : textToCheck,
     `${request.builderType}-${request.phase}`,

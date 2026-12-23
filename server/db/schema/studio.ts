@@ -94,6 +94,22 @@ export const studioMemberships = pgTable("studio_memberships", {
   studioIdx: index("idx_studio_memberships_studio").on(table.studioId),
 }));
 
+/** Ended engagements. Created only by runStudioEngagementHistoryMigration. */
+export const studioEngagementHistory = pgTable("studio_engagement_history", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  studioId: uuid("studio_id").notNull().references(() => studios.id, { onDelete: "cascade" }),
+  clientUserId: text("client_user_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  clientName: text("client_name").notNull(),
+  workspace: text("workspace").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  endedAt: timestamp("ended_at", { withTimezone: true }).notNull(),
+  endSource: text("end_source").notNull(),
+}, (table) => ({
+  engagementUnique: uniqueIndex("studio_engagement_history_studio_id_client_user_id_started_at_key")
+    .on(table.studioId, table.clientUserId, table.startedAt),
+}));
+
 export const studioInvites = pgTable("studio_invites", {
   id: uuid("id").defaultRandom().primaryKey(),
   studioId: uuid("studio_id").notNull().references(() => studios.id, { onDelete: "cascade" }),

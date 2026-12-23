@@ -1,28 +1,27 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTranslation } from "react-i18next";
 import { apiRequest } from "@/lib/queryClient";
-import { Button } from "@/components/ui/button";
 import { ConfirmationModal } from "@/components/ui/universal-modal";
 import {
   SUPPORTED_TIMEZONES,
   timezoneLabel,
+  detectedTimezone,
+  normalizeTimezoneIdentifier,
 } from "@/lib/canonicalTimezones";
-
-function detectedTimezone(): string | null {
-  try {
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!timezone) return null;
-    new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format(new Date());
-    return timezone;
-  } catch {
-    return null;
-  }
-}
 
 export function CanonicalTimezonePrompt() {
   const { user, loading, refreshUser } = useAuth();
-  const deviceTimezone = useMemo(detectedTimezone, []);
+  const { t } = useTranslation();
+  const deviceTimezone = useMemo(() => {
+    const detected = detectedTimezone();
+    return detected ? normalizeTimezoneIdentifier(detected) : null;
+  }, []);
+  const localizedLabel = (timezone: string) => {
+    const label = timezoneLabel(timezone);
+    return t(`timezoneLabels.${label}`, { defaultValue: label });
+  };
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [choosingAnother, setChoosingAnother] = useState(false);
@@ -30,7 +29,9 @@ export function CanonicalTimezonePrompt() {
     SUPPORTED_TIMEZONES[0].timezone,
   );
 
-  const canonicalTimezone = user?.timezone || null;
+  const canonicalTimezone = user?.timezone
+    ? normalizeTimezoneIdentifier(user.timezone)
+    : null;
   const mismatchKey =
     user && canonicalTimezone && deviceTimezone
       ? `timezone-mismatch-dismissed:${user.id}:${canonicalTimezone}:${deviceTimezone}`
@@ -105,89 +106,92 @@ export function CanonicalTimezonePrompt() {
       onOpenChange={(nextOpen) => {
         if (!nextOpen && !saving) keepCurrent();
       }}
-      title={choosingAnother ? "Choose your timezone" : "Use your device’s timezone?"}
+      className="bg-black border border-white/15 text-white shadow-2xl [&>button]:text-white/80"
+      title={
+        <span className="text-white text-lg font-semibold">
+          {choosingAnother ? t("timezonePrompt.chooseTitle") : t("timezonePrompt.deviceTitle")}
+        </span>
+      }
       description={
-        choosingAnother
-          ? "Select the timezone MPM should use for Today and daily features."
-          : "Your device timezone differs from the timezone My Perfect Meals currently uses for Today."
+        <span className="text-white/80 text-sm leading-relaxed">
+          {choosingAnother
+            ? t("timezonePrompt.chooseDescription")
+            : t("timezonePrompt.deviceDescription")}
+        </span>
       }
       footer={
         choosingAnother ? (
-          <>
-            <Button
+          <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:justify-end">
+            <button
               type="button"
-              variant="outline"
-              className="w-full min-w-0 whitespace-normal sm:w-auto"
+              className="w-full min-w-0 whitespace-normal rounded-xl border border-white/25 bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-50 sm:w-auto"
               onClick={() => setChoosingAnother(false)}
               disabled={saving}
             >
               <BackNavigationLabel />
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              className="w-full min-w-0 whitespace-normal sm:w-auto"
+              className="w-full min-w-0 whitespace-normal rounded-xl border border-orange-500/60 bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-50 sm:w-auto"
               onClick={() => void saveTimezone(selectedTimezone)}
               disabled={saving}
             >
-              {saving ? "Updating…" : `Use ${timezoneLabel(selectedTimezone)}`}
-            </Button>
-          </>
+              {saving ? t("timezonePrompt.updating") : t("timezonePrompt.use", { zone: localizedLabel(selectedTimezone) })}
+            </button>
+          </div>
         ) : (
-          <>
-            <Button
+          <div className="flex w-full flex-col gap-2.5">
+            <button
               type="button"
-              variant="outline"
-              className="w-full min-w-0 whitespace-normal sm:w-auto"
-              onClick={keepCurrent}
-              disabled={saving}
-            >
-              Keep {timezoneLabel(canonicalTimezone)}
-            </Button>
-            <Button
-              type="button"
-              className="w-full min-w-0 whitespace-normal sm:w-auto"
+              className="w-full min-w-0 whitespace-normal rounded-xl border border-orange-500/60 bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-50"
               onClick={() => void useDeviceTimezone()}
               disabled={saving}
             >
-              {saving ? "Updating…" : `Use ${timezoneLabel(deviceTimezone)}`}
-            </Button>
-          </>
+              {saving ? t("timezonePrompt.updating") : t("timezonePrompt.use", { zone: localizedLabel(deviceTimezone) })}
+            </button>
+            <button
+              type="button"
+              className="w-full min-w-0 whitespace-normal rounded-xl border border-white/25 bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-50"
+              onClick={keepCurrent}
+              disabled={saving}
+            >
+              {t("timezonePrompt.keep", { zone: localizedLabel(canonicalTimezone) })}
+            </button>
+            <button
+              type="button"
+              className="w-full min-w-0 whitespace-normal rounded-xl border border-orange-500/40 bg-zinc-900 px-4 py-2.5 text-sm font-medium text-orange-400 active:scale-[0.98] disabled:opacity-50"
+              onClick={chooseAnother}
+              disabled={saving}
+            >
+              {t("timezonePrompt.chooseAnother")}
+            </button>
+          </div>
         )
       }
     >
       {choosingAnother ? (
-        <div className="space-y-2">
-          <label htmlFor="timezone-choice" className="text-sm font-medium">
-            Timezone
+        <div className="space-y-2 py-1">
+          <label htmlFor="timezone-choice" className="block text-sm font-medium text-white">
+            {t("timezonePrompt.label")}
           </label>
           <select
             id="timezone-choice"
             value={selectedTimezone}
             onChange={(event) => setSelectedTimezone(event.target.value)}
-            className="w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="w-full min-w-0 rounded-xl border border-white/25 bg-zinc-900 px-3 py-2.5 text-sm text-white"
             disabled={saving}
           >
-            {SUPPORTED_TIMEZONES.map(({ timezone, label }) => (
-              <option key={timezone} value={timezone}>{label}</option>
+            {SUPPORTED_TIMEZONES.map(({ timezone }) => (
+              <option key={timezone} value={timezone} className="bg-zinc-950 text-white">
+                {localizedLabel(timezone)}
+              </option>
             ))}
           </select>
         </div>
       ) : (
-        <>
-          <p className="text-sm text-muted-foreground">
-            Choose the new timezone only if you want all daily MPM features to follow it.
-            Temporary travel will not change your saved timezone unless you confirm here.
-          </p>
-          <Button
-            type="button"
-            variant="link"
-            className="h-auto max-w-full justify-start whitespace-normal px-0 text-left"
-            onClick={chooseAnother}
-            disabled={saving}
-          >
-            Choose another timezone
-          </Button>
-        </>
+        <p className="text-sm leading-relaxed text-white/80">
+          {t("timezonePrompt.travelNotice")}
+        </p>
       )}
     </ConfirmationModal>
   );

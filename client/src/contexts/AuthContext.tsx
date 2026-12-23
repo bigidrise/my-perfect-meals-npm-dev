@@ -19,6 +19,7 @@ import { setUserContext, clearUserContext } from "@/lib/sentry";
 import { refreshClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
 import { clearNutritionCache } from "@/hooks/nutritionStateCache";
 import { isExactPublicMarketingRoute } from "@/lib/publicRoutePolicy";
+import { buildAuthUrl, isBusinessIntentPath } from "@/lib/safeReturnTo";
 import { createSingleFlight } from "@/lib/singleFlight";
 import { DEVELOPMENT_AUTH_PUBLIC_PATHS } from "@/lib/developmentAuthRoutes";
 import { assertIsolatedDemoRuntime } from "@/demo-studio/runtimeAuthority";
@@ -28,7 +29,7 @@ interface AuthContextType {
   user: User | null;
   setUser: (user: User | null) => void;
   loading: boolean;
-  refreshUser: () => Promise<User | null>;
+  refreshUser: (options?: { fresh?: boolean }) => Promise<User | null>;
   initializationError?: boolean;
   retryInitialization?: () => void;
 }
@@ -70,7 +71,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const hasFinishedInitialLoad = useRef(false);
   const profileRefreshSingleFlight = useRef(createSingleFlight<User | null>());
 
-  const fetchFreshUser = useCallback(async (): Promise<User | null> => {
+  const fetchFreshUser = useCallback(async (expectedAccountId?: string): Promise<User | null> => {
     const startingAccountId = getCurrentUser()?.id ?? null;
     const assertSameAccount = () => {
       if ((getCurrentUser()?.id ?? null) !== startingAccountId) throw new Error("transient:account-changed");
@@ -87,12 +88,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (response.ok) {
         const userData = await response.json();
         assertSameAccount();
+
+        if (expectedAccountId !== undefined &&
+            userData.id !== expectedAccountId) {
+          throw new Error("transient:account-refresh-unverified");
+        }
+
         const updatedUser: User = {
           id: userData.id,
           email: userData.email,
           name: userData.username || userData.firstName,
           entitlements: userData.entitlements || [],
           planLookupKey: userData.planLookupKey,
+          personalPlanLookupKey: userData.personalPlanLookupKey,
+          personalSubscriptionStatus: userData.personalSubscriptionStatus,
           personalClinicalReconciliationEndsAt: userData.personalClinicalReconciliationEndsAt ?? null,
           selectedMealBuilder: userData.selectedMealBuilder,
           isTester: userData.isTester || false,
@@ -151,6 +160,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           dailyCalorieTarget: userData.dailyCalorieTarget ?? null,
           dailyProteinTarget: userData.dailyProteinTarget ?? null,
           dailyCarbsTarget: userData.dailyCarbsTarget ?? null,
+          dailyStarchyCarbsTarget: userData.dailyStarchyCarbsTarget ?? null,
+          dailyFibrousCarbsTarget: userData.dailyFibrousCarbsTarget ?? null,
           dailyFatTarget: userData.dailyFatTarget ?? null,
           oncologySupportIntent: userData.oncologySupportIntent ?? null,
           specialtyCondition: userData.specialtyCondition ?? null,
@@ -244,8 +255,28 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const refreshUser = useCallback(
-    (): Promise<User | null> =>
-      profileRefreshSingleFlight.current.run(fetchFreshUser),
+    (options?: { fresh?: boolean }): Promise<User | null> => {
+      if (!options?.fresh) {
+        return profileRefreshSingleFlight.current.run(fetchFreshUser);
+      }
+
+      const expectedAccountId = getCurrentUser()?.id ?? null;
+
+      return profileRefreshSingleFlight.current.runFresh(async () => {
+        if (!expectedAccountId || getCurrentUser()?.id !== expectedAccountId) {
+          throw new Error("transient:account-changed");
+        }
+
+        const account = await fetchFreshUser(expectedAccountId);
+
+        if (getCurrentUser()?.id !== expectedAccountId ||
+            account?.id !== expectedAccountId) {
+          throw new Error("transient:account-refresh-unverified");
+        }
+
+        return account;
+      });
+    },
     [fetchFreshUser],
   );
 
@@ -485,16 +516,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
           "/terms",
           "/privacy-policy",
           "/partners",
+          "/business/start",
           "/join/clinic",
           "/join/studio",
           "/lifestyle/ai-pairing-advisor",
           ...DEVELOPMENT_AUTH_PUBLIC_PATHS,
         ];
         const isPublicPath =
+          window.location.pathname === "/academy" ||
           isExactPublicMarketingRoute(window.location.pathname) ||
           publicPaths.some(p => window.location.pathname === p || window.location.pathname.startsWith(p + "/"));
         if (!isPublicPath) {
-          window.location.href = "/welcome";
+          if (isBusinessIntentPath(window.location.pathname)) {
+            const fullTarget = `${window.location.pathname}${window.location.search || ""}`;
+            window.location.href = buildAuthUrl({ mode: "login", returnTo: fullTarget });
+          } else {
+            window.location.href = "/welcome";
+          }
         }
       }
 

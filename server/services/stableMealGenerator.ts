@@ -18,14 +18,18 @@ import {
   type GlucoseStateResolution,
 } from "./glucoseStateResolver";
 import { filterCatalogByGlucosePreferences } from "./stableGlucoseFilter";
+import { ClinicalRestrictionViolationError } from "./legacySafetyContainment";
 import * as telemetry from "./aiTelemetry";
 import type { DebugMetadata } from "./aiTelemetry";
 import { 
   ensureHubsRegistered, 
   resolveHubCoupling, 
+  resolveMultiHubCoupling,
   detectHubTypeFromProfile,
-  isValidHubType
+  isValidHubType,
+  type HubCouplingResult
 } from "./hubCoupling";
+import { loadUserProtocolEnvelope } from "./protocolEnvelope";
 import { buildPalateSection, PalatePreferences } from "./promptBuilder";
 import { AVOIDANCE_EXPANSION } from "./allergyGuardrails";
 import { buildOncologySupportPrompt, isOncologySupportEnabled, ONCOLOGY_HARD_BLOCKED_INGREDIENTS, type OncologySupportContext } from "./guardrails/prompt/oncologySupportPromptBuilder";
@@ -857,7 +861,7 @@ export async function generateCravingMeal(targetMealType: MealType, craving?: st
     try {
       behavioralProfile = await derivePreferenceProfile(userPrefs.userId);
       if (behavioralProfile && hasBehavioralMemorySignals(behavioralProfile)) {
-        behavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile);
+        // Build preference hints after authoritative context resolves.
         console.log(
           `🧠 [BehavioralMemory] Loaded profile — ` +
           `evidence=${behavioralProfile.auditMeta.evidenceCount}, ` +
@@ -872,48 +876,42 @@ export async function generateCravingMeal(targetMealType: MealType, craving?: st
     }
   }
   
-  // 🩺 HUB COUPLING: Get medical context for diabetic/GLP-1 users
+  // 🩺 MULTI-HUB COUPLING: Resolve ALL simultaneously active clinical hubs
+  // (diabetic + GLP-1 + anti-inflammatory) using UserProtocolEnvelope authority.
   let medicalHubContext: any = null;
   let detectedHubType: string | null = null;
+  let diabeticHubContext: HubCouplingResult | null = null;
+  let glp1HubContext: HubCouplingResult | null = null;
+  let antiInflammatoryHubContext: HubCouplingResult | null = null;
   if (userPrefs?.userId) {
     try {
       await ensureHubsRegistered();
-      detectedHubType = await detectHubTypeFromProfile(userPrefs.userId);
-      
-      if (detectedHubType === 'diabetic') {
-        medicalHubContext = await resolveHubCoupling('diabetic', userPrefs.userId, targetMealType);
-        if (medicalHubContext) {
-          console.log(`🩺 [DIABETES INTEGRATION] Active - BGL context loaded for user ${userPrefs.userId.substring(0, 8)}...`);
-          if (medicalHubContext.guardrails?.carbCeiling) {
-            console.log(`🩺 Diabetic guardrails applied`);
-          }
-        }
-      } else if (detectedHubType === 'glp1') {
-        medicalHubContext = await resolveHubCoupling('glp1', userPrefs.userId, targetMealType);
-        if (medicalHubContext) {
-          console.log(`💉 [GLP-1 INTEGRATION] Active - symptom context loaded for user ${userPrefs.userId.substring(0, 8)}...`);
-          if (medicalHubContext.guardrails) {
-            console.log(`💉 GLP-1 guardrails applied`);
-          }
-        }
-      } else if (detectedHubType === 'anti-inflammatory') {
-        medicalHubContext = await resolveHubCoupling('anti-inflammatory', userPrefs.userId, targetMealType);
-        if (medicalHubContext) {
-          console.log(`🌿 [ANTI-INFLAMMATORY INTEGRATION] Active - diet context loaded for user ${userPrefs.userId.substring(0, 8)}...`);
-          if (medicalHubContext.guardrails) {
-            console.log(`🌿 Anti-inflammatory guardrails applied`);
-          }
-        }
+      const envelope = await loadUserProtocolEnvelope(userPrefs.userId).catch(() => null);
+      const multiHub = await resolveMultiHubCoupling({
+        userId: userPrefs.userId,
+        mealType: targetMealType,
+        envelope,
+      });
+
+      if (behavioralProfile && hasBehavioralMemorySignals(behavioralProfile)) {
+        behavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
+          activeConstraints: envelope,
+        });
+      }
+
+      detectedHubType = multiHub.primaryHubType;
+      medicalHubContext = multiHub.primaryCoupling;
+      diabeticHubContext = multiHub.couplings.find((c) => c.hubType === "diabetic")?.coupling ?? null;
+      glp1HubContext = multiHub.couplings.find((c) => c.hubType === "glp1")?.coupling ?? null;
+      antiInflammatoryHubContext = multiHub.couplings.find((c) => c.hubType === "anti-inflammatory")?.coupling ?? null;
+
+      if (multiHub.activeHubTypes.length > 0) {
+        console.log(`🔌 [MULTI-HUB] Active hubs for user ${userPrefs.userId.substring(0, 8)}...: [${multiHub.activeHubTypes.join(", ")}]`);
       }
     } catch (err) {
-      console.warn('⚠️ Could not load medical hub context:', err);
+      console.warn('⚠️ Could not load multi-hub medical context:', err);
     }
   }
-  
-  // Alias for backward compatibility
-  const diabeticHubContext = detectedHubType === 'diabetic' ? medicalHubContext : null;
-  const glp1HubContext = detectedHubType === 'glp1' ? medicalHubContext : null;
-  const antiInflammatoryHubContext = detectedHubType === 'anti_inflammatory' ? medicalHubContext : null;
   
   const catalog = loadCatalog();
   // First, correct any meal type mismatches in the catalog
@@ -1479,8 +1477,15 @@ User request: ${craving}`;
       selected = alternative.meal;
       nutrition = alternative.nutrition;
     } else {
-      console.log(`⚠️ [DIABETES] No alternatives under carb limit, using lowest-carb option`);
-      // No alternatives found - add a warning badge
+      console.error(`🚫 [DIABETES] No catalog alternatives satisfy carb ceiling (${diabeticHubContext.guardrails.carbCeiling}g) — failing closed`);
+      telemetry.closeSession(sessionId);
+      throw new ClinicalRestrictionViolationError(
+        "DIABETIC_CARB_LIMIT_EXCEEDED",
+        `We couldn't find a meal within your ${diabeticHubContext.guardrails.carbCeiling}g carbohydrate limit. Please try a lower-carbohydrate option.`,
+        [`Carbs (${nutrition.carbs}g) exceed per-meal limit (${diabeticHubContext.guardrails.carbCeiling}g)`],
+        422,
+        true,
+      );
     }
   }
   
@@ -1524,7 +1529,15 @@ User request: ${craving}`;
         selected = alternative.meal;
         nutrition = alternative.nutrition;
       } else {
-        console.log(`⚠️ [GLP-1] No alternatives meet all guardrails`);
+        console.error(`🚫 [GLP-1] No catalog alternatives satisfy GLP-1 guardrails — failing closed`);
+        telemetry.closeSession(sessionId);
+        throw new ClinicalRestrictionViolationError(
+          "GLP1_GUARDRAIL_EXCEEDED",
+          "We couldn't find a meal within your current GLP-1 nutrition targets. Please try a lighter preparation or smaller portion.",
+          violations,
+          422,
+          true,
+        );
       }
     }
   }
@@ -1560,7 +1573,15 @@ User request: ${craving}`;
         selected = alternative.meal;
         nutrition = alternative.nutrition;
       } else {
-        console.log(`⚠️ [ANTI-INFLAMMATORY] No alternatives without blocked ingredients`);
+        console.error(`🚫 [ANTI-INFLAMMATORY] No catalog alternatives without blocked ingredients — failing closed`);
+        telemetry.closeSession(sessionId);
+        throw new ClinicalRestrictionViolationError(
+          "ANTI_INFLAMMATORY_VIOLATION",
+          "We couldn't find an anti-inflammatory compliant option for that request. Please try another dish.",
+          violations,
+          422,
+          true,
+        );
       }
     }
   }

@@ -1,3 +1,4 @@
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 /**
  * ProtocolStatusBadge
  *
@@ -28,6 +29,7 @@ interface ProtocolStatusBadgeProps {
 }
 
 export default function ProtocolStatusBadge({ className = "" }: ProtocolStatusBadgeProps) {
+  const { t } = useConsumerCopy();
   const { data } = useQuery<ActiveProtocolState>({
     queryKey: ["/api/nutrition/active-protocol"],
     queryFn: async () => {
@@ -44,12 +46,25 @@ export default function ProtocolStatusBadge({ className = "" }: ProtocolStatusBa
 
   if (!data?.glp1Active && !data?.performanceActive) return null;
 
+  const activationKeys: Record<string, string> = {
+    "selectedMealBuilder": "glp1Hub.activation_selectedMealBuilder",
+    "medicalConditions": "glp1Hub.activation_medicalConditions",
+    "specialtyConditions": "glp1Hub.activation_specialtyConditions",
+    "personalNutritionSupport": "glp1Hub.activation_personalNutritionSupport",
+    "memberReportedMedication": "glp1Hub.activation_memberReportedMedication",
+    "verifiedProvider": "glp1Hub.activation_verifiedProvider",
+    "verifiedMedication": "glp1Hub.activation_verifiedMedication",
+  };
+  const activationLabels = data.activationSources.map((value) =>
+    Object.prototype.hasOwnProperty.call(activationKeys, value)
+      ? t(activationKeys[value]) : value
+  );
   const both = data.glp1Active && data.performanceActive;
   const label = both
-    ? "Performance + GLP-1 Support"
+    ? t("glp1Hub.statusBoth")
     : data.glp1Active
-    ? "GLP-1 Support Active"
-    : "Performance Active";
+    ? t("glp1Hub.statusGlp1")
+    : t("glp1Hub.statusPerformance");
 
   // Orange for GLP-1 (matches the existing protocol badge palette in BuilderHeader)
   // Blue-green for Performance only
@@ -61,7 +76,7 @@ export default function ProtocolStatusBadge({ className = "" }: ProtocolStatusBa
     <div className={`flex justify-center ${className}`}>
       <div
         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-medium ${colorClass}`}
-        title={`Activation: ${data.activationSources.join(", ")}`}
+        title={t("glp1Hub.activationDetails", { sources: activationLabels.join(", ") })}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse flex-shrink-0" />
         {label}

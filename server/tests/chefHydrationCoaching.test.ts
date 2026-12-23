@@ -70,6 +70,39 @@ describe("Ask Chef verified Hydration knowledge", () => {
     expect(usage.controls.some(control => control.startsWith(`${door.title}:`))).toBe(true);
   });
 
+  it.each(["development", "production"] as const)(
+    "knows all eight simplified Hydration Center areas in %s",
+    environment => {
+      const knowledge = getFeatureUsageKnowledge(environment).hydration_center!;
+      const controls = knowledge.controls;
+
+      for (const section of [
+        "Today's Hydration",
+        "Everyday Hydration",
+        "Athletic Hydration",
+        "Sick-Day Hydration",
+        "Liquid Nutrition Support",
+        "Hydration Preferences",
+        "Hydration History",
+        "Learn about hydration",
+      ]) {
+        expect(
+          controls.filter(control => control.startsWith(`${section}:`))
+        ).toHaveLength(1);
+      }
+
+      const text = controls.join(" ");
+      expect(text).toContain("account measurement units");
+      expect(text).toContain("quick-add or custom amount");
+      expect(text).toContain("7-day and 30-day");
+      expect(text).toContain("consent and save or opt out");
+      expect(text).toContain("page walkthrough");
+      expect(text).toContain("professionally verified instructions");
+
+      expect(COACH_DESTINATIONS.hydration_center.route).toBe("/hydration");
+    }
+  );
+
   it("preserves the approved route and explicitly limits the advertised capabilities", () => {
     expect(COACH_DESTINATIONS.hydration_center).toEqual({
       label: "Hydration Center", route: "/hydration", access: "hydration",

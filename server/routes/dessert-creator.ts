@@ -8,7 +8,7 @@ import { getMeasurementPromptBlock, MeasurementSystem } from "../../shared/units
 import OpenAI from "openai";
 import { computeMedicalBadges, computeAlphaGalBadge } from "../services/medicalBadges";
 import { normalizeIngredients } from "../services/ingredientNormalizer";
-import { validateGeneratedIngredientMeasurements } from "../services/calorieEstimator";
+import { validateGeneratedIngredientMeasurements, normalizeGeneratedIngredientRows } from "../services/calorieEstimator";
 import { enforceGeneratedMeasurementValidation } from "../services/humanFoodContext/generatedMeasurementValidation";
 import { db } from "../db";
 import { users } from "@shared/schema";
@@ -405,7 +405,9 @@ CELEBRATION CAKE REQUIREMENTS:
       try {
         const behavioralProfile = await derivePreferenceProfile(userId);
         if (behavioralProfile) {
-          dessertBehavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile);
+          dessertBehavioralMemorySection = buildBehavioralMemoryPromptSection(behavioralProfile, {
+            activeConstraints: dessertEnvelope ?? null,
+          });
           console.log(`[DESSERT] Behavioral preferences loaded; requestId=${(req as any).id ?? "unavailable"}`);
         }
       } catch (err) {
@@ -510,8 +512,11 @@ ${getMeasurementPromptBlock((dessertMeasurementSystem) as MeasurementSystem)}
     };
     const validateDessert = async (rawMeal: any, signal?: AbortSignal): Promise<DessertResponse> => {
     let meal = rawMeal;
+    if (meal && Array.isArray(meal.ingredients)) {
+      meal.ingredients = normalizeGeneratedIngredientRows(meal.ingredients);
+    }
     let originalMeasurementsValid =
-      validateGeneratedIngredientMeasurements(rawMeal?.ingredients);
+      validateGeneratedIngredientMeasurements(meal?.ingredients);
 
     // ── Post-gen protocol scan ──────────────────────────────────────────────
     const dessertScan = scanGeneratedOutput(meal, dessertEnvelope, {
@@ -762,6 +767,9 @@ ${getMeasurementPromptBlock((dessertMeasurementSystem) as MeasurementSystem)}
               `${JSON.stringify(meal)}\n\n${repairInstructions.join("\n")}`,
           signal,
         );
+        if (repaired && Array.isArray(repaired.ingredients)) {
+          repaired.ingredients = normalizeGeneratedIngredientRows(repaired.ingredients);
+        }
         originalMeasurementsValid =
           validateGeneratedIngredientMeasurements(repaired?.ingredients);
         if (!originalMeasurementsValid) return [];

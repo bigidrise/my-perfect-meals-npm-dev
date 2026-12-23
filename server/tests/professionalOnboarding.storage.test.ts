@@ -18,7 +18,9 @@ describe("Stage 1 additive storage and no-authority write contract", () => {
   test("repository mutations target only requests and lifecycle events", () => {
     const source = readFileSync("server/services/professionalOnboardingRepository.ts", "utf8");
     const targets = [...source.matchAll(/(?:INSERT INTO|UPDATE|DELETE FROM)\s+([a-z_]+)/g)].map(match => match[1]);
-    expect(targets).toEqual(["professional_identity_requests", "professional_identity_requests", "professional_identity_events"]);
+    expect(targets).toEqual(["professional_identity_requests", "professional_identity_requests",
+      "users", "professional_identity_requests", "professional_identity_events", "users", "professional_identity_events"]);
+    expect(source).toContain("AND professional_role IS NULL");
     expect(source).toContain('FROM users WHERE id = ${id}');
     expect(source).toContain("pg_advisory_xact_lock");
   });

@@ -19,6 +19,11 @@ import { loadUserProtocolEnvelope, enforceBeforeGenerate, scanGeneratedOutput } 
 import { GETAWAY_EVIDENCE_INSTRUCTIONS, qualifyGetawayAdvice } from "../../shared/getawayEvidence";
 import { checkGetawayAvailability, getawayPreferences } from "../services/getawayAvailability";
 import { getawayDiningScan } from "../services/getawayDiningAdvice";
+import { getUpstreamRejectionMessage } from "../services/getawayRejectionMessages";
+import { resolveRequestLanguagePreference, getRestaurantLanguageInstruction } from "../utils/languageInstruction";
+import { getGetawayMessage } from "../../shared/getawayMessages";
+import { resolveGetawayLocalizedMessage } from "../../shared/getawayProtectedMessages";
+import type { GetawayLocalizedMessage } from "../../shared/getawayAvailability";
 import { scanMealsForAllergenViolations, violatesDietaryConstraints } from "../services/allergyGuardrails";
 
 const router = Router();
@@ -30,18 +35,19 @@ router.get("/venues", (_req, res) => {
 router.get("/venues/discover", async (req, res) => {
   const q = (req.query.q as string || "").trim();
   if (!q) {
-    return res.status(400).json({ error: "q is required" });
+    return res.status(400).json({ error: getGetawayMessage(resolveRequestLanguagePreference(null), "venueQueryRequired") });
   }
   try {
     const result = await discoverVenue(q, (req as any).id);
     res.json(result);
   } catch (err: any) {
     console.error("[Getaway] Venue discover error:", err);
-    res.status(500).json({ error: "Failed to discover venue" });
+    res.status(500).json({ error: getGetawayMessage(resolveRequestLanguagePreference(null), "venueDiscoveryFailed") });
   }
 });
 
 router.post("/coach", async (req, res) => {
+  let responseLanguage = resolveRequestLanguagePreference(null);
   try {
     // Approved Getaway grounding and safety checks apply in every runtime.
     const reliable = true;
@@ -49,14 +55,17 @@ router.post("/coach", async (req, res) => {
     const userId = (req as AuthenticatedRequest).authUser.id;
 
     if (!message?.trim()) {
-      return res.status(400).json({ error: "message is required" });
+      return res.status(400).json({ error: getGetawayMessage(resolveRequestLanguagePreference(null), "messageRequired") });
     }
 
     let user: any = null;
     let nutritionContext: any = null;
     const protocolEnvelope = await loadUserProtocolEnvelope(userId);
+    responseLanguage = resolveRequestLanguagePreference(
+      protocolEnvelope?.preferredLanguage
+    );
     if (!protocolEnvelope) {
-      return res.status(503).json({ error: "Nutrition guidance is temporarily unavailable. Please try again.", retryable: true });
+      return res.status(503).json({ error: resolveGetawayLocalizedMessage(responseLanguage, { key: "getaway.nutritionUnavailable" }, "Nutrition guidance is temporarily unavailable. Please try again."), retryable: true });
     }
     try {
       const [found] = await db.select().from(users).where(eq(users.id, userId));
@@ -66,7 +75,7 @@ router.post("/coach", async (req, res) => {
       console.warn("[Getaway] Could not load user profile:", e);
       return res.status(503).json({
         code: "PROTOCOL_CONTEXT_UNRESOLVED",
-        error: "Your food safety information could not be verified. No food was generated; please retry.",
+        error: resolveGetawayLocalizedMessage(responseLanguage, { key: "getaway.safetyUnavailable" }, "Your food safety information could not be verified. No food was generated; please retry."),
         retryable: true,
       });
     }
@@ -235,10 +244,10 @@ Do not describe an unknown restaurant meal as allergy-safe or clinically verifie
     const todayISO = new Date().toISOString().slice(0, 10);
     const glp1Ctx = await resolveGLP1GlobalContext(userId, todayISO).catch(() => null);
     if (glp1Ctx === null) {
-      return res.status(503).json({ error: "Clinical guidance temporarily unavailable. Please try again.", retryable: true });
+      return res.status(503).json({ error: resolveGetawayLocalizedMessage(responseLanguage, { key: "getaway.clinicalUnavailable" }, "Clinical guidance temporarily unavailable. Please try again."), retryable: true });
     }
     if (glp1Ctx.isActive && !glp1Ctx.resolvedTargets) {
-      return res.status(503).json({ error: "GLP-1 clinical targets temporarily unavailable. Please try again.", retryable: true });
+      return res.status(503).json({ error: resolveGetawayLocalizedMessage(responseLanguage, { key: "getaway.glp1TargetsUnavailable" }, "GLP-1 clinical targets temporarily unavailable. Please try again."), retryable: true });
     }
 
     let remainingMacrosBlock = "";
@@ -280,7 +289,11 @@ Based on where this person is right now, give them their best food guidance.`;
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
-        { role: "system", content: systemPrompt },
+        {
+          role: "system",
+          content: `${systemPrompt}${getRestaurantLanguageInstruction(responseLanguage)}
+Apply this language requirement to food descriptions, avoidance reasons, family notes and coach notes. Preserve official venue names and addresses. Preserve proper names and structured identifiers even when other prompt instructions request translation of every word.`,
+        },
         { role: "user", content: userPrompt }
       ],
       temperature: 0.7,
@@ -294,7 +307,7 @@ Based on where this person is right now, give them their best food guidance.`;
       result = JSON.parse(raw);
     } catch {
       console.error("[Getaway] Failed to parse AI JSON:", raw);
-      return res.status(500).json({ error: "Failed to parse AI response" });
+      return res.status(500).json({ error: getGetawayMessage(responseLanguage, "responseParseFailed") });
     }
 
     if (locationZoneLabel && !result.zone) {
@@ -303,7 +316,8 @@ Based on where this person is right now, give them their best food guidance.`;
 
     // Composition is not verified for venue suggestions. Apply deterministic
     // blocking only for clear product patterns and disclose all uncertainty.
-    const rejectionReasons: Array<{ code: string; reason: string }> = [];
+    type GetawayRejection = { code: string; reason: string; message?: GetawayLocalizedMessage };
+    const rejectionReasons: GetawayRejection[] = [];
     const diningCautions = new Set<string>();
     const noChoices = () => {
       // Correlate outcomes without logging member text, food names or conditions.
@@ -320,12 +334,30 @@ Based on where this person is right now, give them their best food guidance.`;
           finding.code === "preparation" ? "preparation" :
           finding.code.startsWith("UPF_") ? "food_quality" : "protocol"))],
       }));
+      const resolvedRejections = rejectionReasons.map(finding => {
+        const message = finding.message ??
+          getUpstreamRejectionMessage(finding.code, finding.reason);
+        if (!message) return finding;
+        return {
+          ...finding,
+          message,
+          reason: resolveGetawayLocalizedMessage(
+            responseLanguage, message, finding.reason
+          ),
+        };
+      });
+      const reasons = [...new Set(resolvedRejections.map(item => item.reason))].join(" ");
+      const fallbackError = getGetawayMessage("en", "rejectedChoices", { reasons });
       return res.status(503).json({
         code,
-        error: rejectionReasons.length
-          ? `No meal suggestions passed the checks for this request. ${[...new Set(rejectionReasons.map(item => item.reason))].join(" ")}`
-          : "The food guidance service returned no meal suggestions. Please try again or refine your request.",
-        rejectionReasons,
+        error: resolvedRejections.length
+          ? resolveGetawayLocalizedMessage(
+              responseLanguage,
+              { key: "getaway.rejectedChoices", params: { reasons } },
+              fallbackError
+            )
+          : getGetawayMessage(responseLanguage, "noSuggestions"),
+        rejectionReasons: resolvedRejections,
         ...(availability ? { availability } : {}),
         retryable: true,
         ...(requestId ? { requestId } : {}),
@@ -340,7 +372,7 @@ Based on where this person is right now, give them their best food guidance.`;
           ...(reliable ? { preparationEvidence: "unknown" as const } : {}),
         };
         const rawScan = scanGeneratedOutput(candidate, protocolEnvelope, { generatorName: "getaway_coach" });
-        const dining = reliable ? getawayDiningScan(rawScan, (protocolEnvelope.antiInflammatoryAuthorityActive ?? protocolEnvelope.personalAntiInflammatorySupport) === true)
+        const dining = reliable ? getawayDiningScan(rawScan, (protocolEnvelope.antiInflammatoryAuthorityActive ?? protocolEnvelope.personalAntiInflammatorySupport) === true, responseLanguage)
           : { scan: rawScan, cautions: [] };
         const protocolScan = dining.scan;
         if (reliable) {
@@ -351,9 +383,12 @@ Based on where this person is right now, give them their best food guidance.`;
           if (diet.violates || allergens.unsafe.length) {
             rejectionReasons.push({
               code: diet.violates ? "dietary_conflict" : "allergy_conflict",
+              message: diet.violates
+                ? { key: "getaway.dietaryConflict", params: { reasons: diet.reasons.join(", ") } }
+                : { key: "getaway.allergyConflict", params: { allergens: [...allergens.violations].join(", ") } },
               reason: diet.violates
-                ? `A suggested food conflicts with your required dietary pattern (${diet.reasons.join(", ")}).`
-                : `A suggested food contains a known allergy term (${[...allergens.violations].join(", ")}).`,
+                ? getGetawayMessage(responseLanguage, "dietaryConflict", { reasons: diet.reasons.join(", ") })
+                : getGetawayMessage(responseLanguage, "allergyConflict", { allergens: [...allergens.violations].join(", ") }),
             });
             return false;
           }
@@ -361,11 +396,13 @@ Based on where this person is right now, give them their best food guidance.`;
         if (!protocolScan.passed) {
           console.warn(`[Getaway/Protocol] Removed "${choice?.name}" — ${protocolScan.message}`);
           if (reliable) {
-            const findings = (protocolScan.violations ?? []).map(finding => ({
+            const findings: GetawayRejection[] = (protocolScan.violations ?? []).map(finding => ({
               code: finding.category, reason: finding.reason,
             }));
             findings.push(...(protocolScan.instructionViolations ?? []).map(phrase => ({
-              code: "preparation", reason: `Preparation conflicts with your active rules: "${phrase}".`,
+              code: "preparation",
+              reason: getGetawayMessage(responseLanguage, "preparationConflict", { phrase }),
+              message: { key: "getaway.preparationConflict", params: { phrase } },
             })));
             rejectionReasons.push(...(findings.length ? findings : [{
               code: "protocol", reason: protocolScan.message,
@@ -383,7 +420,8 @@ Based on where this person is right now, give them their best food guidance.`;
           return false;
         }
         if (decision.classification === "uncertain") {
-          choice.why = `${choice?.why ?? ""} Processing classification is uncertain because venue ingredients and preparation were not verified.`.trim();
+          const processingNotice = getGetawayMessage(responseLanguage, "processingUncertain");
+          choice.why = `${choice?.why ?? ""} ${processingNotice}`.trim();
         }
         dining.cautions.forEach(caution => diningCautions.add(caution));
         return true;
@@ -406,7 +444,11 @@ Based on where this person is right now, give them their best food guidance.`;
           console.warn(`[GETAWAY/GLP-1] Filtered "${choice.name}" — fat ${fat}g > ceiling ${t.maximumToleratedFatGrams}g`);
           if (reliable) rejectionReasons.push({
             code: "glp1_fat_ceiling",
-            reason: `A meal's estimated fat (${fat} g) exceeds your active GLP-1 per-meal limit (${t.maximumToleratedFatGrams} g).`,
+            message: {
+              key: "getaway.glp1FatCeiling",
+              params: { fat, limit: t.maximumToleratedFatGrams },
+            },
+            reason: getGetawayMessage(responseLanguage, "glp1FatCeiling", { fat, limit: t.maximumToleratedFatGrams }),
           });
           return false;
         }
@@ -428,12 +470,12 @@ Based on where this person is right now, give them their best food guidance.`;
       result.zone = selected?.zone?.name || (typeof discoveredVenue?.zoneName === "string" ? discoveredVenue.zoneName : null);
       result.availability = availability;
       result.diningCautions = [...diningCautions];
-      return res.json({ ok: true, ...qualifyGetawayAdvice(result) });
+      return res.json({ ok: true, ...qualifyGetawayAdvice(result, responseLanguage) });
     }
     res.json({ ok: true, ...result });
   } catch (error: any) {
     console.error("[Getaway] Error:", error);
-    res.status(500).json({ error: error.message || "Failed to generate getaway guidance" });
+    res.status(500).json({ error: getGetawayMessage(responseLanguage, "generationFailed") });
   }
 });
 

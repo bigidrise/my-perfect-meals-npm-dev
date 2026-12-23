@@ -139,6 +139,7 @@ export interface Ingredient {
   name: string;           // "chicken thigh", "Greek yogurt"
   amount: string;         // "6", "1/2", "2" - always a string for fractions
   unit: string;           // oz, lb, cup, tbsp, tsp, each, fl oz
+  notes?: string; // Ingredient identity and measurement specifications
   preparationNote?: string; // "boneless, skinless", "diced", "grilled"
 }
 

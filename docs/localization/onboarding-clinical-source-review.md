@@ -21,3 +21,39 @@ All registry identities remain intact. The six existing Learn
 and Edit Profile clinical holds remain unresolved and protected.
 No clinical wording, application functionality, physician
 authority or pregnancy availability is changed by this review.
+
+
+## December 13, 2026 — Renewed onboarding source review
+
+Reviewed changes to account-safe health persistence, oncology selection
+and pregnancy page presentation. Pregnancy page visibility is separate
+from customer activation, which remains paused. Pregnancy Coach remains
+disabled. Existing pregnancy settings and pause guidance are preserved.
+
+The thyroid, hormone and oncology rich-text bindings remain intact.
+Oncology read-only controls retain disabled states and callback guards.
+The existing health-save error is routed through localized presentation.
+
+Clinical regression verification: 24 suites, 442 tests passed.
+Outdated oncology test selectors were updated for the existing pill
+buttons without changing application enforcement.
+
+This renewal concerns source ownership only, not clinical certification
+or approval of new medical guidance. All resource fingerprints,
+registry identities, dispositions and thirteen existing holds remain
+unchanged.
+
+
+## December 17, 2026 — PR #504 renewed onboarding source fingerprint
+
+Reviewed commits `a8f7511fb`, `c8c9016f4`, `d54a9b0e0`, and `c218644e5` on
+`client/src/pages/OnboardingV3.tsx` (`7065871c...` → `ea0102b6...`).
+Changes concern `SHOW_ONCOLOGY_ONBOARDING_STEP = false` (already present in
+`origin/production` per founder pause request), cuisine normalization (`Soul Food`
+and custom cuisines), and post-onboarding `returnTo` routing.
+
+The retired pregnancy wording (`@823`) remains absent. All three `<Trans>`
+rich-text bindings (`onboarding:thyroidGuidanceRich`, `onboarding:hormoneGuidanceRich`,
+`onboarding:oncologyGuidanceRich`) and all six EN/ES resource SHA-256 fingerprints
+remain unchanged. Only `sourceSha256` is renewed; no new clinical wording approval
+is granted.

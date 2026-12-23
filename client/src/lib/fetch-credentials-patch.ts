@@ -99,6 +99,15 @@ export function patchFetchForCredentials() {
     return csrfRequest!;
   };
 
+  const isDevTestHarnessPath = (url: string): boolean => {
+    try {
+      const path = new URL(url, window.location.href).pathname;
+      return path === "/api/dev-test" || path.startsWith("/api/dev-test/");
+    } catch {
+      return false;
+    }
+  };
+
   const isPreAuthenticationPath = (url: string): boolean => {
     try {
       const path = new URL(url, window.location.href).pathname;
@@ -179,7 +188,19 @@ export function patchFetchForCredentials() {
         !isPreAuthenticationPath(url) &&
         !hasHeader(headers, "x-auth-token")
       ) {
-        headers.set("x-csrf-token", await getCsrfToken());
+        if (isDevTestHarnessPath(url)) {
+          // Dev Test Harness routes can be invoked from /auth while unauthenticated
+          // using the signed dev-origin cookie; attach CSRF when a session exists
+          // and otherwise allow exact-origin server validation to proceed.
+          try {
+            headers.set("x-csrf-token", await getCsrfToken());
+          } catch {
+            // Unauthenticated /auth state: /api/auth/csrf returns 401 and server
+            // skips session-token check when !req.session.userId.
+          }
+        } else {
+          headers.set("x-csrf-token", await getCsrfToken());
+        }
         requestInit.headers = headers;
       }
       const retryInput =
@@ -188,7 +209,7 @@ export function patchFetchForCredentials() {
           : routedInput;
       const response = await original(routedInput as any, requestInit);
 
-      if (response.ok && unsafe && isAuthenticationPath(url)) {
+      if (response.ok && unsafe && (isAuthenticationPath(url) || isDevTestHarnessPath(url))) {
         csrfToken = null;
       }
 

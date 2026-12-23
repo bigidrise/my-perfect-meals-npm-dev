@@ -1,3 +1,4 @@
+import { providerLicenseSql } from "../providerLicense";
 import type { PoolClient } from "pg";
 import { pool } from "../../db";
 import {
@@ -193,7 +194,7 @@ export async function setProviderProtocol(input: {
       `SELECT sm.id FROM studio_memberships sm JOIN studios s ON s.id=sm.studio_id
        WHERE sm.id=$1 AND sm.client_user_id=$2 AND sm.status='active'
          AND sm.is_archived=false AND s.owner_user_id=$3 AND s.type='clinic'
-         AND s.status='active' AND s.verification_status='verified'`,
+         AND s.status='active' AND ${providerLicenseSql("s")}`,
       [input.membershipId, input.subjectUserId, input.actorUserId],
     );
     if (!rows[0]) throw new Error("Active verified clinical relationship required.");
@@ -421,7 +422,7 @@ export async function readShadowProtocolRecords(subjectUserId: string): Promise<
   if (membershipIds.length) {
     const { rows: memberships } = await pool.query(
       `SELECT sm.id, sm.status, sm.is_archived, s.owner_user_id,
-              s.type, s.status AS studio_status, s.verification_status
+              s.type, s.status AS studio_status, ${providerLicenseSql("s")} AS licensed
        FROM studio_memberships sm
        JOIN studios s ON s.id=sm.studio_id
        WHERE sm.client_user_id=$1 AND sm.id=ANY($2::uuid[])`,
@@ -434,7 +435,7 @@ export async function readShadowProtocolRecords(subjectUserId: string): Promise<
       if (!membership || !record.owner_user_id ||
           membership.owner_user_id !== record.owner_user_id ||
           membership.type !== "clinic" || membership.studio_status !== "active" ||
-          membership.verification_status !== "verified") {
+          !membership.licensed) {
         unverifiedIds.add(record.care_relationship_id);
       } else if (membership.status !== "active" || membership.is_archived) {
         relationshipStatus[record.care_relationship_id] = "ended";

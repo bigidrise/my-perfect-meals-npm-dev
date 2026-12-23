@@ -125,7 +125,7 @@ export function DailyMacroTotalsRow({ totals, prescription, activeDayISO, fallba
     { key: "fat", label: t("Fat"), target: targets?.fat_g },
   ];
   return (
-    <div className="space-y-1 px-1" data-testid="builder-today-macros">
+    <div className="space-y-1 px-1" data-testid="builder-today-macros" data-walkthrough-target="builder-macro-summary">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-white/40 text-xs font-medium shrink-0">{t("common.today")}</span>
         {indicators.map(({ key, label, target }) => {

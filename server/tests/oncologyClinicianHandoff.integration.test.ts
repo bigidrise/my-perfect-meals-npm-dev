@@ -1,9 +1,12 @@
 import express from "express";
+import { requestLanguageContext } from "../utils/languageInstruction";
 import request from "supertest";
 import { ONCOLOGY_SYMPTOM_OPTIONS } from "../../shared/oncologySupportSelection";
 import { loadOncologySupportSelection, saveOncologySupportSelection } from "../../client/src/lib/oncologySupportSelectionClient";
 
 let mockClinicType = "clinic";
+let mockActiveClinicalRelationship = true;
+const mockAuthorizationSequence: string[] = [];
 let mockStoredContext: any = null;
 const mockWrites = jest.fn();
 const mockStoredUser: any = {
@@ -26,6 +29,46 @@ jest.mock("../db", () => ({
       mockWrites(values);
       mockStoredContext = structuredClone(values.oncologySupportContext);
     } }) }),
+    transaction: async (callback: any) => callback({
+      select: () => ({
+        from: () => ({
+          innerJoin: () => ({
+            innerJoin: () => ({
+              where: () => ({
+                limit: async () => {
+                  mockAuthorizationSequence.push("relationship_check");
+                  return mockActiveClinicalRelationship
+                    ? [{ id: "active-link" }]
+                    : [];
+                },
+              }),
+            }),
+          }),
+          where: () => ({
+            for: (mode: string) => {
+              expect(mode).toBe("update");
+              mockAuthorizationSequence.push("customer_lock");
+              return {
+                limit: async () => [{
+                  ...mockStoredUser,
+                  oncologySupportContext: mockStoredContext,
+                }],
+              };
+            },
+          }),
+        }),
+      }),
+      update: () => ({
+        set: (values: any) => ({
+          where: async () => {
+            mockWrites(values);
+            mockStoredContext = structuredClone(
+              values.oncologySupportContext,
+            );
+          },
+        }),
+      }),
+    }),
   },
 }));
 jest.mock("../services/stripeProcare", () => ({ stripe: {} }));
@@ -73,6 +116,7 @@ import { loadGenerationProtocolEnvelope, enforceBeforeGenerate, scanGeneratedOut
 
 const app = express();
 app.use(express.json());
+app.use("/api", requestLanguageContext);
 app.use("/api/pro", router);
 const originalEnv = process.env.NODE_ENV;
 const originalDeployment = process.env.REPLIT_DEPLOYMENT;
@@ -91,6 +135,8 @@ beforeEach(() => {
   delete process.env.ONCOLOGY_SUPPORT_V1;
   mockStoredContext = null;
   mockClinicType = "clinic";
+  mockActiveClinicalRelationship = true;
+  mockAuthorizationSequence.length = 0;
   mockWrites.mockClear();
 });
 afterAll(() => {
@@ -178,4 +224,273 @@ describe("actual clinician client helper → registered router → storage → g
   it("reports a failed save rather than a false success", async () => {
     await expect(saveOncologySupportSelection("test-patient", selection(["nausea"]), async () => { throw new Error("Save rejected"); })).rejects.toThrow("Save rejected");
   });
+});
+
+describe("Expanded oncology profile preservation", () => {
+  const patientReported = {
+    cancerLocations: ["colorectal"],
+    diseaseStatus: "active_disease",
+    treatmentStatus: "ongoing",
+    treatmentModalities: ["chemotherapy"],
+    reportedSymptoms: ["nausea", "early_satiety"],
+    nutritionConcerns: ["reduced_food_intake"],
+    hydrationConcerns: ["reduced_fluid_intake"],
+    immuneStatus: "unknown",
+  };
+
+  function seedExpandedProfile() {
+    mockStoredContext = {
+      enabled: true,
+      symptoms: ["nausea"],
+      emphasis: { highProteinNutrientDensity: true },
+      source: "self",
+      locked: false,
+      ownerName: null,
+      updatedBy: "test-patient",
+      updatedAt: "2026-12-06T00:00:00.000Z",
+      profileVersion: 2,
+      patientReported: structuredClone(patientReported),
+    };
+  }
+
+  it("preserves patient-reported information during physician assignment", async () => {
+    seedExpandedProfile();
+
+    await saveOncologySupportSelection(
+      "test-patient",
+      selection(["mouth_sensitivity"]),
+      clinicianRequest,
+    );
+
+    expect(mockStoredContext).toMatchObject({
+      profileVersion: 2,
+      patientReported,
+      source: "physician",
+      locked: true,
+      updatedBy: "test-clinician",
+      symptoms: ["mouth_sensitivity"],
+    });
+  });
+
+  it("preserves expanded information across repeated physician updates", async () => {
+    seedExpandedProfile();
+
+    for (const symptom of ["nausea", "gi_sensitivity", "low_appetite"]) {
+      await saveOncologySupportSelection(
+        "test-patient",
+        selection([symptom]),
+        clinicianRequest,
+      );
+
+      expect(mockStoredContext.patientReported).toEqual(patientReported);
+      expect(mockStoredContext.profileVersion).toBe(2);
+      expect(mockStoredContext.symptoms).toEqual([symptom]);
+    }
+  });
+
+  it("retains patient history when physician support is disabled and re-enabled", async () => {
+    seedExpandedProfile();
+
+    await saveOncologySupportSelection(
+      "test-patient",
+      selection(["nausea"]),
+      clinicianRequest,
+    );
+
+    await saveOncologySupportSelection(
+      "test-patient",
+      { ...selection([]), enabled: false },
+      clinicianRequest,
+    );
+
+    expect(mockStoredContext).toMatchObject({
+      enabled: false,
+      locked: false,
+      profileVersion: 2,
+      patientReported,
+    });
+
+    await saveOncologySupportSelection(
+      "test-patient",
+      selection(["gi_sensitivity"]),
+      clinicianRequest,
+    );
+
+    expect(mockStoredContext).toMatchObject({
+      enabled: true,
+      locked: true,
+      profileVersion: 2,
+      patientReported,
+    });
+  });
+
+  it("does not allow physician assignment payloads to overwrite patient-reported history", async () => {
+    seedExpandedProfile();
+
+    const response = await request(app)
+      .put("/api/pro/oncology-support/test-patient")
+      .set("x-test-user", "test-clinician")
+      .send({
+        ...selection(["nausea"]),
+        patientReported: {
+          diseaseStatus: "remission",
+        },
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe("invalid_oncology_selection");
+    expect(mockWrites).not.toHaveBeenCalled();
+    expect(mockStoredContext.patientReported).toEqual(patientReported);
+  });
+
+  it("does not fabricate expanded information for legacy assignments", async () => {
+    await saveOncologySupportSelection(
+      "test-patient",
+      selection(["nausea"]),
+      clinicianRequest,
+    );
+
+    expect(mockStoredContext.patientReported).toBeUndefined();
+    expect(mockStoredContext.profileVersion).toBeUndefined();
+  });
+});
+
+
+describe.each(["development", "production"])(
+  "Physician oncology localization in %s",
+  (runtime) => {
+    beforeEach(() => {
+      process.env.NODE_ENV = runtime;
+
+      if (runtime === "production") {
+        process.env.REPLIT_DEPLOYMENT = "1";
+        process.env.VITE_IS_PRODUCTION_PROJECT = "true";
+      }
+    });
+
+    it.each([
+      ["en", "Choose only valid oncology profile selections."],
+      ["es", "Elige únicamente opciones válidas del perfil oncológico."],
+    ])("returns localized validation errors in %s", async (language, message) => {
+      const response = await request(app)
+        .put("/api/pro/oncology-support/test-patient")
+        .set("x-test-user", "test-clinician")
+        .set("x-mpm-ui-language", language)
+        .send(selection(["invalid_symptom"]));
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: message,
+        code: "invalid_oncology_selection",
+      });
+      expect(mockWrites).not.toHaveBeenCalled();
+    });
+
+    it("returns Spanish authorization errors", async () => {
+      const response = await request(app)
+        .get("/api/pro/oncology-support/test-patient")
+        .set("x-test-user", "unrelated-clinician")
+        .set("x-mpm-ui-language", "es");
+
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({
+        error: "No tienes autorización para consultar la información de apoyo oncológico de este cliente.",
+        code: "read_not_authorized",
+      });
+    });
+
+    it("returns Spanish clinical workspace restrictions", async () => {
+      mockClinicType = "trainer";
+
+      const response = await request(app)
+        .put("/api/pro/oncology-support/test-patient")
+        .set("x-test-user", "test-clinician")
+        .set("x-mpm-ui-language", "es")
+        .send(selection(["nausea"]));
+
+      expect(response.status).toBe(403);
+      expect(response.body.error).toBe("ClinicalRoleRequired");
+      expect(response.body.message).toBe(
+        "Solo un espacio de trabajo médico verificado puede asignar el apoyo oncológico.",
+      );
+      expect(mockWrites).not.toHaveBeenCalled();
+    });
+
+    it("supports physician assignment regardless of runtime", async () => {
+      const response = await request(app)
+        .put("/api/pro/oncology-support/test-patient")
+        .set("x-test-user", "test-clinician")
+        .set("x-mpm-ui-language", "es")
+        .send(selection(["nausea"]));
+
+      expect(response.status).toBe(200);
+      expect(mockStoredContext).toMatchObject({
+        enabled: true,
+        source: "physician",
+        locked: true,
+        symptoms: ["nausea"],
+      });
+    });
+  },
+);
+
+
+describe("Transaction-scoped oncology authorization", () => {
+  it("checks the active relationship after locking the customer", async () => {
+    const response = await request(app)
+      .put("/api/pro/oncology-support/test-patient")
+      .set("x-test-user", "test-clinician")
+      .send(selection(["nausea"]));
+
+    expect(response.status).toBe(200);
+    expect(mockAuthorizationSequence).toEqual([
+      "customer_lock",
+      "relationship_check",
+    ]);
+    expect(mockWrites).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["development", "en", "You are not authorized to update this client's oncology support information."],
+    ["development", "es", "No tienes autorización para actualizar la información de apoyo oncológico de este cliente."],
+    ["production", "en", "You are not authorized to update this client's oncology support information."],
+    ["production", "es", "No tienes autorización para actualizar la información de apoyo oncológico de este cliente."],
+  ])(
+    "rejects stale relationship authorization in %s using %s",
+    async (runtime, language, expectedMessage) => {
+      process.env.NODE_ENV = runtime;
+      mockActiveClinicalRelationship = false;
+
+      mockStoredContext = {
+        ...selection(["nausea"]),
+        source: "self",
+        locked: false,
+        profileVersion: 2,
+        patientReported: {
+          diseaseStatus: "remission",
+          treatmentStatus: "completed",
+        },
+      };
+
+      const previous = structuredClone(mockStoredContext);
+
+      const response = await request(app)
+        .put("/api/pro/oncology-support/test-patient")
+        .set("x-test-user", "test-clinician")
+        .set("x-mpm-ui-language", language)
+        .send(selection(["low_appetite"]));
+
+      expect(response.status).toBe(403);
+      expect(response.body).toMatchObject({
+        code: "write_not_authorized",
+        error: expectedMessage,
+      });
+      expect(mockAuthorizationSequence).toEqual([
+        "customer_lock",
+        "relationship_check",
+      ]);
+      expect(mockWrites).not.toHaveBeenCalled();
+      expect(mockStoredContext).toEqual(previous);
+    },
+  );
 });

@@ -55,7 +55,7 @@ export function DailyTargetsCard({
   const todayLabel = isPerformanceActive && todaySession ? (SESSION_LABELS[todaySession] ?? todaySession) : null;
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/30 backdrop-blur-lg p-4 mb-4">
+    <div data-walkthrough-target="builder-daily-targets" className="rounded-2xl border border-white/10 bg-black/30 backdrop-blur-lg p-4 mb-4">
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">

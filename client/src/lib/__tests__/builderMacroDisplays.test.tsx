@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { builderMealMacros, summarizeBuilderDay, formatBuilderMacro } from "@/lib/builderMacroCalculation";
+import { GroceryCoachMacroTiles } from "@/components/shopping/GroceryCoachMacroTiles";
 import { DailyMacroTotalsRow } from "@/components/DailyMacroTotalsRow";
 import { RemainingMacrosFooter } from "@/components/biometrics/RemainingMacrosFooter";
 
@@ -53,20 +54,26 @@ function compileExpression(expression: string, context: Record<string, unknown>)
 // dependencies. The Builder nutrition function is the same one used in the card.
 const cardSource = ts.createSourceFile("MealCard.tsx", readFileSync("client/src/components/MealCard.tsx", "utf8"),
   ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-let macroGrid: ts.JsxElement | undefined;
+let macroGrid: ts.JsxSelfClosingElement | undefined;
 function findGrid(node: ts.Node) {
-  if (ts.isJsxElement(node) && node.openingElement.attributes.getText(cardSource)
-    .includes('className="mt-3 grid grid-cols-3 gap-2 text-center"')) macroGrid = node;
+  if (ts.isJsxSelfClosingElement(node) &&
+      node.tagName.getText(cardSource) === "GroceryCoachMacroTiles") {
+    macroGrid = node;
+  }
   ts.forEachChild(node, findGrid);
 }
 findGrid(cardSource);
-if (!macroGrid) throw new Error("Actual MealCard macro grid not found");
+if (!macroGrid) throw new Error("Actual shared MealCard nutrition component not found");
+
 const CardMacros = compileExpression(`({ snapshot }) => {
-  const { protein, carbs, fat, starchyCarbs, fibrousCarbs } = snapshot;
-  const hasStarchyFibrous = true;
-  const displayMacro = (key, value) => snapshot.uncertainFields.includes(key) ? "—" : formatBuilderMacro(value);
+  const displayNutrition = Object.fromEntries(
+    ["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"]
+      .map(key => [key, snapshot.uncertainFields.includes(key) ? null : snapshot[key]])
+  );
+  const recipeYield = undefined;
+  const perServingConfirmed = false;
   return (${macroGrid.getText(cardSource)});
-}`, { formatBuilderMacro, t: (key: string) => key });
+}`, { GroceryCoachMacroTiles });
 
 describe.each(builders)("%s: actual summary callback and displayed nutrition", (_name, file, origin) => {
   const sourceText = readFileSync(`client/src/pages/${file}.tsx`, "utf8");
@@ -118,7 +125,9 @@ describe.each(builders)("%s: actual summary callback and displayed nutrition", (
     const cards = Object.values(day).flat().map(entry => builderMealMacros(entry));
     expect(cards.reduce((sum, card) => sum + card.starchyCarbs, 0)).toBe(summary.starchyCarbs);
     expect(cards.reduce((sum, card) => sum + card.fibrousCarbs, 0)).toBe(summary.fibrousCarbs);
-    expect(text(renderToStaticMarkup(<CardMacros snapshot={cards[1]} />))).toContain("27S / 4F");
+    const cardText = text(renderToStaticMarkup(<CardMacros snapshot={cards[1]} />));
+    expect(cardText).toContain("27gStarchy Carbs");
+    expect(cardText).toContain("4gFibrous Carbs");
     const html = renderToStaticMarkup(<RemainingMacrosFooter consumedOverride={summary}
       targetsOverride={targets} layoutMode="inline" />);
     expect(text(html)).toContain("+4g");
@@ -130,7 +139,9 @@ describe.each(builders)("%s: actual summary callback and displayed nutrition", (
 
 it("renders partial servings and fractional overages consistently, without a zero clamp", () => {
   const snapshot = builderMealMacros({ ...meal(27, 3), servings: 2, consumedServings: 0.5 });
-  expect(text(renderToStaticMarkup(<CardMacros snapshot={snapshot} />))).toContain("6.75S / 0.75F");
+  const cardText = text(renderToStaticMarkup(<CardMacros snapshot={snapshot} />));
+  expect(cardText).toContain("6.75gStarchy Carbs");
+  expect(cardText).toContain("0.75gFibrous Carbs");
   const summary = summarizeBuilderDay({ breakfast: [{ ...meal(27, 3), servings: 2, consumedServings: 0.5 }] });
   const smallTargets = { ...targets, starchyCarbs_g: 6.5 };
   const top = text(renderToStaticMarkup(<DailyMacroTotalsRow totals={summary} prescription={null}
@@ -168,4 +179,29 @@ it("shows a pink overage against a genuine zero starch target", () => {
   expect(text(footer)).toContain("+3g");
   expect(top).toContain("bg-pink-500/60");
   expect(footer).toContain("text-pink-400");
+});
+
+
+it("renders all six nutrition labels with the shared builder card component", () => {
+  const html = text(renderToStaticMarkup(
+    <CardMacros snapshot={builderMealMacros(meal(15, 5))} />
+  ));
+  for (const label of ["Calories", "Protein", "Total Carbs", "Fat", "Starchy Carbs", "Fibrous Carbs"]) {
+    expect(html).toContain(label);
+  }
+});
+
+it("distinguishes unknown carbohydrate values from genuine zero", () => {
+  const unknown = builderMealMacros({
+    nutrition: { calories: 100, protein: 10, carbs: 20, fat: 2 }
+  });
+  const unknownText = text(renderToStaticMarkup(<CardMacros snapshot={unknown} />));
+  expect(unknownText).toContain("—Starchy Carbs");
+  expect(unknownText).toContain("—Fibrous Carbs");
+
+  const zeroText = text(renderToStaticMarkup(
+    <CardMacros snapshot={builderMealMacros(meal(0, 5))} />
+  ));
+  expect(zeroText).toContain("0gStarchy Carbs");
+  expect(zeroText).toContain("5gFibrous Carbs");
 });

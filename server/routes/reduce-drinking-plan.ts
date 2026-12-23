@@ -88,7 +88,7 @@ router.post("/", async (req, res) => {
     let aiResult: any;
     try {
       aiResult = await chatJson({
-        model: "gpt-4o",
+        workload: "coaching",
         system: "You are a compassionate health advisor. Return only valid JSON.",
         user: prompt,
         temperature: 0.5,

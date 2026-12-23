@@ -1,7 +1,8 @@
+import { useAuth } from "@/contexts/AuthContext";
 import type { ConsolidatedItem } from "@/lib/shoppingConsolidation";
 import { formatQuantity } from "@/lib/formatQuantity";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
-import { getRetailQuantity } from "@/lib/retailIntelligence";
+import { getRetailQuantity, usesUsRetailEstimates } from "@/lib/retailIntelligence";
 import { useTranslation } from "react-i18next";
 
 /** Requirements are stored measurements; retail suggestions never replace them. */
@@ -10,7 +11,10 @@ export function ShoppingQuantity({ item }: { item: ConsolidatedItem }) {
   const system = useMeasurementSystem();
   const amounts = item.requiredAmounts ?? [{ quantity: item.quantity, unit: item.unit }];
   const needed = amounts.map(a => formatQuantity(a.quantity, a.unit, system)).join(" + ");
-  const buy = getRetailQuantity(item);
+  const { user } = useAuth();
+  const buy = usesUsRetailEstimates(user?.countryCode ?? "US", system)
+    ? getRetailQuantity(item)
+    : null;
   return <div className="shopping-quantity text-white/70 text-xs shrink-0 max-w-[11rem] text-right">
     <div>{t("quantityNeeded", { quantity: needed || t("quantityReview") })}</div>
     {buy && <div title={t("quantityEstimateHint")}>

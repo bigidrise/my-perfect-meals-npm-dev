@@ -61,8 +61,36 @@ describe("existing Product Scan by-name API reused by Grocery Coach", () => {
     const response = await request(app()).post("/api/biometrics/ingredient-scan-by-name")
       .send({ productName: "  I'm looking for spaghetti sauce.  ", userId: "untrusted-other-user" });
     expect(response.status).toBe(200);
-    expect(analyzeProductByName).toHaveBeenCalledWith("I'm looking for spaghetti sauce.", "macro-scan-test-user");
+    expect(analyzeProductByName).toHaveBeenCalledWith("I'm looking for spaghetti sauce.", "macro-scan-test-user", { productScan: false });
     expect(response.body).toEqual({ ok: true, result });
+  });
+  it("preserves explicit Product Scan intent and versioned assessment metadata", async () => {
+    const result={analysisMethod:"by_name",gradeKind:"personal_fit_v1",
+      personalFitAssessment:{version:"personal-fit.v1",grade:"D"}};
+    (analyzeProductByName as jest.Mock).mockResolvedValueOnce(result);
+    const response=await request(app()).post("/api/biometrics/ingredient-scan-by-name")
+      .send({productName:"Original Brand Milk",productScan:true,userId:"untrusted-user"});
+    expect(analyzeProductByName).toHaveBeenLastCalledWith("Original Brand Milk","macro-scan-test-user",{productScan:true});
+    expect(response.body.result).toEqual(result);
+  });
+  it("keeps Product Scan intent when requesting another set of options", async () => {
+    (analyzeProductByName as jest.Mock).mockResolvedValueOnce({betterAlternatives:[]});
+    await request(app()).post("/api/biometrics/ingredient-scan-by-name")
+      .send({productName:"Original Brand Milk",productScan:true,findNewOptions:true});
+    expect(analyzeProductByName).toHaveBeenLastCalledWith("Original Brand Milk","macro-scan-test-user",
+      expect.objectContaining({productScan:true,findNewOptions:true}));
+  });
+  it("uses personal-fit assessment for a resolved barcode without trusting a supplied account", async () => {
+    const fetchSpy=jest.spyOn(global,"fetch").mockResolvedValue({
+      ok:true,json:async()=>({status:1,product:{product_name:"Original Brand Milk"}}),
+    } as Response);
+    try {
+      (analyzeProductByName as jest.Mock).mockResolvedValueOnce({betterAlternatives:[]});
+      const response=await request(app()).post("/api/biometrics/ingredient-scan-by-barcode")
+        .send({barcode:"1234567890123",userId:"untrusted-user"});
+      expect(response.status).toBe(200);
+      expect(analyzeProductByName).toHaveBeenLastCalledWith("Original Brand Milk","macro-scan-test-user",{productScan:true});
+    } finally {fetchSpy.mockRestore();}
   });
 });
 

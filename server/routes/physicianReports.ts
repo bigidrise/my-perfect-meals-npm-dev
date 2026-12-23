@@ -3,6 +3,7 @@ import { storage } from '../storage';
 import { z } from 'zod';
 import { type AuthenticatedRequest } from '../middleware/requireAuth';
 import { verifyPhysicianClientAccess } from '../services/procareAccessService';
+import { clinicalFunctionNeedsLicense, LICENSE_REQUIRED_MESSAGE } from '../services/licenseGate';
 import { handleOrgIsolationError } from '../lib/orgIsolation';
 
 const router = Router();
@@ -56,6 +57,11 @@ async function authorizeReportOwner(
 
   try {
     if (await verifyPhysicianClientAccess(authenticatedUserId, requestedUserId)) {
+      // Reports are a clinical function: a self-declared clinician needs a license.
+      if (await clinicalFunctionNeedsLicense(authenticatedUserId, req.authUser?.professionalRole)) {
+        res.status(403).json({ code: 'LICENSE_REQUIRED', error: LICENSE_REQUIRED_MESSAGE });
+        return false;
+      }
       return true;
     }
     res.status(403).json({ error: 'Not authorized to access this user\'s physician reports' });

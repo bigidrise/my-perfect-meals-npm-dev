@@ -1,4 +1,9 @@
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
+import { resolveGetawayLocalizedMessage } from "@shared/getawayProtectedMessages";
+import {
+  pregnancyProtectedEnglish,
+  pregnancyProtectedResolver,
+} from "@shared/pregnancyProtectedMessages";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -51,7 +56,12 @@ const SYMPTOM_OPTIONS: { labelKey: string; value: Symptom; emoji: string }[] = [
 ];
 
 export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: PregnancySupportSetupModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const localizedPauseMessage = resolveGetawayLocalizedMessage(
+    i18n.resolvedLanguage || i18n.language || "en",
+    { key: "getaway.pregnancyPause" },
+    PREGNANCY_PAUSE_MESSAGE,
+  );
   const [stage, setStage] = useState<Stage | null>(null);
   const [trackingMode, setTrackingMode] = useState<"due-date" | "manual">("manual");
   const [dueDate, setDueDate] = useState("");
@@ -67,9 +77,52 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
     setSymptoms(prev => prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]);
   }
 
+  function resolveSetupError(
+    err: unknown,
+    fallback: string
+  ): string {
+    if (!PREGNANCY_CUSTOMER_AVAILABLE) {
+      return localizedPauseMessage;
+    }
+
+    if (!(err instanceof Error)) {
+      return fallback;
+    }
+
+    const details = err as Error & {
+      status?: number;
+      code?: string | null;
+      serverMessage?: string | null;
+    };
+
+    if (
+      details.status === 403 &&
+      details.code === "pregnancy_coming_soon"
+    ) {
+      return localizedPauseMessage;
+    }
+
+    if (
+      details.status === 403 &&
+      details.serverMessage === "physician_locked"
+    ) {
+      return pregnancyProtectedResolver.resolve(
+        i18n.resolvedLanguage || i18n.language || "en",
+        { key: "pregnancy.physicianLocked" },
+        pregnancyProtectedEnglish["pregnancy.physicianLocked"]
+      );
+    }
+
+    if (details.status === 401) {
+      return t("pregnancyPage.coachSignInRequired");
+    }
+
+    return fallback;
+  }
+
   async function handleSave() {
     if (!PREGNANCY_CUSTOMER_AVAILABLE) {
-      setError(PREGNANCY_PAUSE_MESSAGE);
+      setError(localizedPauseMessage);
       return;
     }
     if (!stage) return;
@@ -97,7 +150,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
       }, 1200);
     } catch (err) {
       console.error("[PregnancySetup] save failed:", err);
-      setError(err instanceof Error ? err.message : "Could not save pregnancy support. Please try again.");
+      setError(resolveSetupError(err, t("pregnancyPage.setupSaveError")));
     } finally {
       setSaving(false);
     }
@@ -105,7 +158,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
 
   async function handleDeactivate() {
     if (!PREGNANCY_CUSTOMER_AVAILABLE) {
-      setError(PREGNANCY_PAUSE_MESSAGE);
+      setError(localizedPauseMessage);
       return;
     }
     setDeactivating(true);
@@ -118,7 +171,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
       setTimeout(() => onOpenChange(false), 400);
     } catch (err) {
       console.error("[PregnancySetup] deactivate failed:", err);
-      setError(err instanceof Error ? err.message : "Could not turn off pregnancy support. Please try again.");
+      setError(resolveSetupError(err, t("pregnancyPage.setupDeactivateError")));
     } finally {
       setDeactivating(false);
     }
@@ -134,20 +187,20 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
           <SheetTitle className="text-white text-xl flex items-center gap-2">
             🩷 {t("pregnancySupport.title")}
           </SheetTitle>
-          <p className="text-white/60 text-xs leading-relaxed mt-1">
-            {PREGNANCY_CUSTOMER_AVAILABLE ? t("pregnancySupport.intro") : PREGNANCY_PAUSE_MESSAGE}
+          <p hidden={!PREGNANCY_CUSTOMER_AVAILABLE} className="text-white text-sm lg:text-xs leading-relaxed mt-1">
+            {t("pregnancySupport.intro")}
           </p>
         </SheetHeader>
 
         <div className="py-5 space-y-6">
-          {error && (
-            <p role="alert" className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-sm text-red-200">
-              {error}
+          {(error || !PREGNANCY_CUSTOMER_AVAILABLE) && (
+            <p role="alert" className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-base lg:text-sm text-red-200">
+              {!PREGNANCY_CUSTOMER_AVAILABLE ? localizedPauseMessage : error}
             </p>
           )}
           {/* Stage selection */}
           <div>
-            <p className="text-pink-300 text-sm font-semibold mb-3">{t("pregnancySupport.whereAreYou")}</p>
+            <p className="text-pink-300 text-base lg:text-sm font-semibold mb-3">{t("pregnancySupport.whereAreYou")}</p>
             <div className="space-y-2">
               {STAGE_OPTIONS.map(opt => (
                 <button
@@ -160,16 +213,16 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
                   className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
                     stage === opt.value
                       ? "bg-pink-900/40 border-pink-400/60 text-white"
-                      : "bg-white/5 border-white/10 text-white/80 active:bg-white/10"
+                      : "bg-white/5 border-white/10 text-white active:bg-white/10"
                   }`}
                 >
                   <span className="text-xl flex-shrink-0">{opt.emoji}</span>
                   <div>
-                    <p className="text-sm font-semibold">{t(opt.labelKey)}</p>
-                    <p className="text-xs text-white/50">{t(opt.descriptionKey)}</p>
+                    <p className="text-base lg:text-sm font-semibold">{t(opt.labelKey)}</p>
+                    <p className="text-sm lg:text-xs text-white">{t(opt.descriptionKey)}</p>
                   </div>
                   {stage === opt.value && (
-                    <span className="ml-auto text-pink-400 text-sm">✓</span>
+                    <span className="ml-auto text-pink-400 text-base lg:text-sm">✓</span>
                   )}
                 </button>
               ))}
@@ -179,8 +232,8 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
           {/* Breastfeeding question — only for postpartum stage */}
           {stage === "postpartum" && (
             <div>
-              <p className="text-pink-300 text-sm font-semibold mb-1">{t("pregnancySupport.breastfeedingQuestion")}</p>
-              <p className="text-white/50 text-xs mb-3">
+              <p className="text-pink-300 text-base lg:text-sm font-semibold mb-1">{t("pregnancySupport.breastfeedingQuestion")}</p>
+              <p className="text-white text-sm lg:text-xs mb-3">
                 {t("pregnancySupport.breastfeedingHelp")}
               </p>
               <div className="flex gap-2">
@@ -198,12 +251,12 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
                 </PillButton>
               </div>
               {isBreastfeeding && (
-                <p className="text-white/40 text-xs mt-2 leading-relaxed">
+                <p className="text-white text-sm lg:text-xs mt-2 leading-relaxed">
                   {t("pregnancySupport.breastfeedingNote")}
                 </p>
               )}
               {!isBreastfeeding && (
-                <p className="text-white/40 text-xs mt-2 leading-relaxed">
+                <p className="text-white text-sm lg:text-xs mt-2 leading-relaxed">
                   {t("pregnancySupport.postpartumNote")}
                 </p>
               )}
@@ -213,8 +266,8 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
           {/* Due date — only for trimester stages */}
           {stage && ["trimester-1", "trimester-2", "trimester-3"].includes(stage) && (
             <div>
-              <p className="text-pink-300 text-sm font-semibold mb-2">{t("pregnancySupport.trackByDueDate")}</p>
-              <p className="text-white/50 text-xs mb-3">
+              <p className="text-pink-300 text-base lg:text-sm font-semibold mb-2">{t("pregnancySupport.trackByDueDate")}</p>
+              <p className="text-white text-sm lg:text-xs mb-3">
                 {t("pregnancySupport.trackByDueDateHelp")}
               </p>
               <div className="flex gap-2 mb-3">
@@ -236,7 +289,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
                   type="date"
                   value={dueDate}
                   onChange={e => setDueDate(e.target.value)}
-                  className="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-pink-400/60"
+                  className="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2.5 text-white text-base lg:text-sm focus:outline-none focus:border-pink-400/60"
                   placeholder={t("pregnancySupport.dueDatePlaceholder")}
                 />
               )}
@@ -246,8 +299,8 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
           {/* Active symptoms */}
           {stage && stage !== "trying-to-conceive" && (
             <div>
-              <p className="text-pink-300 text-sm font-semibold mb-1">{t("pregnancySupport.activeSymptoms")}</p>
-              <p className="text-white/50 text-xs mb-3">
+              <p className="text-pink-300 text-base lg:text-sm font-semibold mb-1">{t("pregnancySupport.activeSymptoms")}</p>
+              <p className="text-white text-sm lg:text-xs mb-3">
                 {t("pregnancySupport.activeSymptomsHelp")}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -266,8 +319,8 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
 
           {/* Disclaimer */}
           <div className="bg-pink-950/20 border border-pink-500/20 rounded-xl p-3">
-            <p className="text-white/60 text-xs leading-relaxed">
-              {t("pregnancySupport.disclaimerPart1")} <span className="text-white/80 font-medium">{t("pregnancySupport.disclaimerNotSubstitute")}</span> {t("pregnancySupport.disclaimerPart2")}
+            <p className="text-white text-sm lg:text-xs leading-relaxed">
+              {t("pregnancySupport.disclaimerPart1")} <span className="text-white font-medium">{t("pregnancySupport.disclaimerNotSubstitute")}</span> {t("pregnancySupport.disclaimerPart2")}
             </p>
           </div>
 
@@ -275,7 +328,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
           <button
             onClick={handleSave}
             disabled={!stage || saving || saved}
-            className={`w-full py-3 rounded-xl font-semibold text-sm transition-all ${
+            className={`w-full py-3 rounded-xl font-semibold text-base lg:text-sm transition-all ${
               saved
                 ? "bg-green-700/60 text-white border border-green-500/40"
                 : !stage || saving
@@ -291,27 +344,27 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
             {!showDeactivateConfirm ? (
               <button
                 onClick={() => setShowDeactivateConfirm(true)}
-                className="w-full py-3 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-semibold active:bg-white/20 transition-colors"
+                className="w-full py-3 rounded-xl bg-white/10 border border-white/20 text-white text-base lg:text-sm font-semibold active:bg-white/20 transition-colors"
               >
                 {t("pregnancySupport.turnOff")}
               </button>
             ) : (
               <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
-                <p className="text-white/80 text-sm font-semibold">{t("pregnancySupport.turnOffConfirm")}</p>
-                <p className="text-white/50 text-xs leading-relaxed">
+                <p className="text-white text-base lg:text-sm font-semibold">{t("pregnancySupport.turnOffConfirm")}</p>
+                <p className="text-white text-sm lg:text-xs leading-relaxed">
                   {t("pregnancySupport.turnOffHelp")}
                 </p>
                 <div className="flex gap-2">
                   <button
                     onClick={handleDeactivate}
                     disabled={deactivating}
-                    className="flex-1 py-2.5 rounded-xl bg-white/10 text-white/80 text-xs font-semibold active:bg-white/20 transition-colors disabled:opacity-50"
+                    className="flex-1 py-2.5 rounded-xl bg-white/10 text-white/80 text-sm lg:text-xs font-semibold active:bg-white/20 transition-colors disabled:opacity-50"
                   >
                     {deactivating ? t("pregnancySupport.turningOff") : t("pregnancySupport.yesTurnOff")}
                   </button>
                   <button
                     onClick={() => setShowDeactivateConfirm(false)}
-                    className="flex-1 py-2.5 rounded-xl bg-pink-700/40 text-white text-xs font-semibold active:bg-pink-700/60 transition-colors"
+                    className="flex-1 py-2.5 rounded-xl bg-pink-700/40 text-white text-sm lg:text-xs font-semibold active:bg-pink-700/60 transition-colors"
                   >
                     {t("pregnancySupport.keepItOn")}
                   </button>

@@ -1,3 +1,6 @@
+import { resolveNutritionTimezone } from "@/components/BuilderCalendarBoundary";
+import { getTodayISOSafe } from "@/utils/midnight";
+import { MeasurementInput } from "@/components/macro-targeting/MeasurementInput";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // client/src/pages/MacroCounter.tsx
 import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
@@ -84,6 +87,7 @@ import {
   macroCalculatorStorageKeys, readMacroCalculatorResumeStep,
   type MacroCalculatorStep as GuidedStep,
 } from "@/lib/macroCalculatorResume";
+import { shouldTreatMacroSetupAsExisting } from "@/lib/macroCalculatorCompletion";
 import { STARCH_MEAL_COUNTS, STARCH_TIMING_OPTIONS, legacyStarchMealCount, starchPreviewGrams } from "@shared/starchPreferences";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -134,6 +138,8 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { buildBiometricsUrl } from "@/lib/biometricsNavigation";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { restoreBodyMeasurementDraft } from "@/lib/units";
+import { convertServingDisplay, measurementPreference, resolveMeasurementSystem, type MeasurementPreference } from "@shared/units";
+import { saveMeasurementPreferences } from "@/lib/measurementPreferences";
 
 type Goal = "loss" | "maint" | "gain" | "contest_prep";
 type Sex = "male" | "female";
@@ -699,6 +705,7 @@ function AccountMacroCounter() {
   const { toast } = useToast();
   const { t } = useTranslation("macroCalc");
   const { user, refreshUser } = useAuth();
+  const nutritionTimezone = resolveNutritionTimezone(user?.timezone);
   const accountMeasurementSystem = useMeasurementSystem();
   const { activeProfileId: guidedHouseholdProfileId } = useHousehold();
   const [isSaving, setIsSaving] = useState(false);
@@ -799,6 +806,67 @@ function AccountMacroCounter() {
   // The account preference, not local draft edits, triggers this synchronization.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountMeasurementSystem]);
+  const [savingMeasurementPreference, setSavingMeasurementPreference] = useState(false);
+  const measurementSaveInFlight = useRef(false);
+  const canSaveMeasurementPreference = !!user
+    && !user.id.startsWith("guest-")
+    && !isGuestMode()
+    && !isProSession
+    && (!guidedHouseholdProfileId || guidedHouseholdProfileId === user.id);
+
+  const selectedMeasurementPreference = canSaveMeasurementPreference
+    ? measurementPreference(user?.measurementSystem)
+    : units;
+
+  const selectMeasurementPreference = async (next: MeasurementPreference): Promise<boolean> => {
+    if (measurementSaveInFlight.current) return false;
+
+    if (!canSaveMeasurementPreference || !user) {
+      changeInputUnits(resolveMeasurementSystem(next, user?.countryCode));
+      return true;
+    }
+
+    const accountId = user.id;
+    measurementSaveInFlight.current = true;
+    setSavingMeasurementPreference(true);
+
+    try {
+      const account = await saveMeasurementPreferences({
+        accountId,
+        measurementSystem: next,
+      }, {
+        request: payload => fetch(apiUrl("/api/user/preferences"), {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+          body: JSON.stringify(payload),
+        }),
+        refresh: () => refreshUser({ fresh: true }),
+        isCurrentAccount: () => getCurrentUser()?.id === accountId,
+        message: key => t(`measurementPreferences:${key}`),
+      });
+
+      changeInputUnits(resolveMeasurementSystem(account.measurementSystem, account.countryCode));
+      return true;
+    } catch (error) {
+      if (getCurrentUser()?.id === accountId) {
+        toast({
+          title: t("measurementPreferences:saveFailed"),
+          description: error instanceof Error ? error.message : t("measurementPreferences:saveFailed"),
+          variant: "destructive",
+        });
+      }
+      return false;
+    } finally {
+      measurementSaveInFlight.current = false;
+      setSavingMeasurementPreference(false);
+    }
+  };
+
+  const measurementOptions: MeasurementPreference[] = canSaveMeasurementPreference
+    ? ["auto", "imperial", "metric"]
+    : ["imperial", "metric"];
+
   const [activity, setActivity] = useState<ActivityLevel | "">(
     savedSettings?.activity ?? "sedentary",
   );
@@ -851,14 +919,19 @@ function AccountMacroCounter() {
     "even" | "workout" | "morning" | "evening" | "ai"
   >((user?.starchDistributionStrategy as "even" | "workout" | "morning" | "evening" | "ai") ?? "even");
 
-  // Clinical Context Screening — hydrate from DB via user profile on reload
+  // Clinical Context Screening — hydrate from local calculator draft first, then DB user profile
   const [clinicalContextResponse, setClinicalContextResponse] = useState<
     "yes" | "no" | "unsure" | undefined
-  >(user?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined);
+  >(
+    (savedSettings?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined) ??
+    (user?.clinicalContextResponse as "yes" | "no" | "unsure" | undefined)
+  );
   const [clinicalContextCategories, setClinicalContextCategories] = useState<string[]>(
-    Array.isArray(user?.clinicalContextCategories)
-      ? (user.clinicalContextCategories as string[])
-      : []
+    Array.isArray(savedSettings?.clinicalContextCategories)
+      ? (savedSettings.clinicalContextCategories as string[])
+      : Array.isArray(user?.clinicalContextCategories)
+        ? (user.clinicalContextCategories as string[])
+        : []
   );
 
   // Clinical Precision Status — fetched from /api/prescription/clinical-status on the save step.
@@ -891,8 +964,13 @@ function AccountMacroCounter() {
   );
 
   // Guided Mode State
-  const hasExistingSettings = savedSettings !== null && !isFromOnboarding
-    && (!setupGuideEnabled || savedMacroSetup.complete === true);
+  const hasExistingSettings = shouldTreatMacroSetupAsExisting({
+    hasSavedLocalSettings: savedSettings !== null,
+    isFromOnboarding,
+    setupGuideEnabled,
+    savedMacroSetupComplete: savedMacroSetup.complete,
+    user,
+  });
   const hasSavedMacroConfiguration = setupGuideEnabled
     ? savedMacroSetup.complete === true || (savedMacroSetup.complete === null && hasExistingMacroTargets)
     : hasExistingSettings || hasExistingMacroTargets;
@@ -903,7 +981,7 @@ function AccountMacroCounter() {
     );
     if (hasExistingSettings) return "done";
     try {
-      const persisted = sessionStorage.getItem("macro_guided_step");
+      const persisted = sessionStorage.getItem(calculatorStorageKeys.step);
       if (persisted) {
         const stepOrder: GuidedStep[] = ["entry","goal","commitmentLevel","bodyType","units","sex","age","height","weight","waist","activity","syncWeight","metabolic","results","nutritionStrategy","starch","clinicalContext","bodyComposition","save","done"];
         if (stepOrder.includes(persisted as GuidedStep)) return persisted as GuidedStep;
@@ -918,12 +996,14 @@ function AccountMacroCounter() {
     try { sessionStorage.setItem(calculatorStorageKeys.step, step); } catch {}
   };
   useEffect(() => {
-    // A persisted "done" is restored only after the saved-target read confirms it.
-    // Do not interrupt a visitor who has already begun entering new answers.
+    // Restore the saved calculator view once the server confirms saved targets,
+    // unless the user explicitly approved a recalculation or moved into new steps.
     if (setupGuideEnabled && savedMacroSetup.complete === true && guidedStep === "entry"
+      && !recalculationApprovedRef.current
       && readMacroCalculatorResumeStep(sessionStorage, calculatorDraftAccountId,
         savedSettings !== null, true) === "done") {
       setGuidedStepRaw("done");
+      setShowResults(true);
     }
   }, [setupGuideEnabled, savedMacroSetup.complete, calculatorDraftAccountId, savedSettings, guidedStep]);
   const [showResults, setShowResults] = useState(hasExistingSettings || resolveInitialStep() !== "entry");
@@ -1231,9 +1311,18 @@ function AccountMacroCounter() {
   //   return () => clearTimeout(timer);
   // }, []);
 
-  // Nutrition Profile state
-  // Save calculator settings to localStorage whenever they change
+  // Track which account owns the currently loaded draft so switching personas
+  // or mounting before auth hydration can never leak one account's draft into
+  // another account's localStorage key.
+  const draftOwnerAccountIdRef = useRef<string | null>(calculatorDraftAccountId);
+
+  // Save calculator settings to account-scoped localStorage whenever they change
   useEffect(() => {
+    // If the active account changed while mounted, do NOT overwrite the new
+    // account's draft with the previous account's in-memory React state.
+    if (draftOwnerAccountIdRef.current !== calculatorDraftAccountId) {
+      return;
+    }
     try {
       const settings = {
         goal,
@@ -1253,6 +1342,8 @@ function AccountMacroCounter() {
         proteinPerKg,
         fatPct,
         sugarCapMode,
+        clinicalContextResponse,
+        clinicalContextCategories,
       };
       localStorage.setItem(
         calculatorStorageKeys.settings,
@@ -1263,6 +1354,8 @@ function AccountMacroCounter() {
       console.error("Failed to save macro settings:", error);
     }
   }, [
+    calculatorDraftAccountId,
+    calculatorStorageKeys.settings,
     goal,
     bodyType,
     userType,
@@ -1280,6 +1373,8 @@ function AccountMacroCounter() {
     proteinPerKg,
     fatPct,
     sugarCapMode,
+    clinicalContextResponse,
+    clinicalContextCategories,
   ]);
 
   useEffect(() => {
@@ -1364,9 +1459,8 @@ function AccountMacroCounter() {
     // stays in sync with every Macro Calculator save. The endpoint deduplicates
     // by user + local date (not UTC) to handle midnight-timezone edge cases.
     if (weightVal > 0) {
-      // en-CA locale produces YYYY-MM-DD in the user's local timezone — avoids
-      // UTC date boundary mismatches near midnight for non-UTC users.
-      const localDate = new Date().toLocaleDateString("en-CA");
+      // Use the saved account timezone, independently of device location.
+      const localDate = getTodayISOSafe(nutritionTimezone);
       const weightRes = await fetch(apiUrl("/api/biometrics/weight"), {
         method: "POST",
         headers: { "Content-Type": "application/json", ...getAuthHeaders() },
@@ -1552,9 +1646,9 @@ function AccountMacroCounter() {
       saveEstimatedBodyFat(),
     ]);
 
-    // Step 4: Dispatch event, refresh auth user, mark clean.
+    // Step 4: Dispatch event, refresh auth user (fresh from DB), mark clean.
     window.dispatchEvent(new CustomEvent("mpm:targetsUpdated"));
-    await refreshUser();
+    await refreshUser({ fresh: true });
     setIsDirty(false);
 
     // Step 5: Navigate / complete callback only after all writes finish.
@@ -1671,7 +1765,7 @@ function AccountMacroCounter() {
           className="fixed top-0 left-0 right-0 z-50 bg-black/30 backdrop-blur-lg border-b border-white/10"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
-          <div className="px-8 pb-3 flex items-center gap-3">
+          <div className="px-8 h-14 flex items-center gap-3">
             {isProSession && (
               <button
                 onClick={() => {
@@ -1839,7 +1933,7 @@ function AccountMacroCounter() {
                               advanceGuided("commitmentLevel");
                             }
                           }}
-                          className={`px-3 py-2 border rounded-lg cursor-pointer text-center ${goal === g.v ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
+                          className={`relative px-3 py-2 border rounded-lg cursor-pointer text-center ${goal === g.v ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
                         >
                           <div>{t(g.label)}</div>
                           {g.sub && (
@@ -2029,21 +2123,21 @@ function AccountMacroCounter() {
                       <h3 className="text-lg font-semibold text-white">{t("Step 4")}</h3>
                     </div>
                     <p className="text-white text-base">{t("What units are you measuring in?")}</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div
-                        onClick={() => {
-                          changeInputUnits("imperial");
-                          advanceGuided("sex");
-                        }}
-                        className={`px-3 py-2 border rounded-lg cursor-pointer text-center ${units === "imperial" ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
-                      >{t("US / Imperial")}</div>
-                      <div
-                        onClick={() => {
-                          changeInputUnits("metric");
-                          advanceGuided("sex");
-                        }}
-                        className={`px-3 py-2 border rounded-lg cursor-pointer text-center ${units === "metric" ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
-                      >{t("Metric")}</div>
+                    <div className="flex flex-wrap gap-3">
+                      {measurementOptions.map(mode => (
+                        <button
+                          key={mode}
+                          type="button"
+                          disabled={savingMeasurementPreference}
+                          aria-pressed={selectedMeasurementPreference === mode}
+                          onClick={async () => {
+                            if (await selectMeasurementPreference(mode)) advanceGuided("sex");
+                          }}
+                          className={`flex-1 px-3 py-2 border rounded-lg text-center text-white disabled:opacity-50 ${selectedMeasurementPreference === mode ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
+                        >
+                          {t(`measurementPreferences:${mode}`)}
+                        </button>
+                      ))}
                     </div>
                   </CardContent>
                 </Card>
@@ -2147,7 +2241,7 @@ function AccountMacroCounter() {
                       <ChefHat className="h-5 w-5 text-orange-500" />
                       <h3 className="text-lg font-semibold text-white">{t("Step 7 of 10")}</h3>
                     </div>
-                    <p className="text-white text-base">{t("What's your height?")}</p>
+                    <p className="text-white text-base">{t("What's your height?")}{units === "metric" ? " (cm)" : ""}</p>
                     {units === "imperial" ? (
                       <div className="grid grid-cols-2 gap-3">
                         <div>
@@ -2168,11 +2262,11 @@ function AccountMacroCounter() {
                         </div>
                         <div>
                           <label className="text-sm text-white/70 mb-1 block">{t("Inches")}</label>
-                          <Input
+                          <MeasurementInput
                             type="number"
                             placeholder={t("in")}
                             className="w-full bg-black/60 border-white/30 text-white h-12 text-lg"
-                            value={heightIn || ""}
+                            value={heightIn}
                             onChange={(e) =>
                               setHeightIn(
                                 e.target.value === ""
@@ -2184,11 +2278,11 @@ function AccountMacroCounter() {
                         </div>
                       </div>
                     ) : (
-                      <Input
+                      <MeasurementInput
                         type="number"
                         placeholder={t("Enter height in cm...")}
                         className="w-full bg-black/60 border-white/30 text-white h-12 text-lg"
-                        value={heightCm || ""}
+                        value={heightCm}
                         onChange={(e) =>
                           setHeightCm(
                             e.target.value === "" ? 0 : toNum(e.target.value),
@@ -2232,8 +2326,8 @@ function AccountMacroCounter() {
                       <ChefHat className="h-5 w-5 text-orange-500" />
                       <h3 className="text-lg font-semibold text-white">{t("Step 8 of 10")}</h3>
                     </div>
-                    <p className="text-white text-base">{t("What's your current weight?")}</p>
-                    <Input
+                    <p className="text-white text-base">{t("What's your current weight?")} ({units === "imperial" ? "lbs" : "kg"})</p>
+                    <MeasurementInput
                       type="number"
                       placeholder={
                         units === "imperial"
@@ -2242,7 +2336,7 @@ function AccountMacroCounter() {
                       }
                       className="w-full bg-black/60 border-white/30 text-white h-12 text-lg"
                       value={
-                        units === "imperial" ? weightLbs || "" : weightKg || ""
+                        units === "imperial" ? weightLbs : weightKg
                       }
                       onChange={(e) => {
                         const val =
@@ -2285,9 +2379,9 @@ function AccountMacroCounter() {
                       <ChefHat className="h-5 w-5 text-orange-500" />
                       <h3 className="text-lg font-semibold text-white">{t("Step 9 of 10")}</h3>
                     </div>
-                    <p className="text-white text-base">{t("What's your waist circumference?")}</p>
+                    <p className="text-white text-base">{t("What's your waist circumference?")} ({units === "imperial" ? "in" : "cm"})</p>
                     <p className="text-xs text-white/45 -mt-2">{t("Your waist measurement helps us understand body composition and where you tend to carry weight — information the scale alone cannot provide.")}</p>
-                    <Input
+                    <MeasurementInput
                       type="number"
                       placeholder={
                         units === "imperial"
@@ -2296,7 +2390,7 @@ function AccountMacroCounter() {
                       }
                       className="w-full bg-black/60 border-white/30 text-white h-12 text-lg"
                       value={
-                        units === "imperial" ? waistIn || "" : waistCm || ""
+                        units === "imperial" ? waistIn : waistCm
                       }
                       onChange={(e) => {
                         const val =
@@ -2410,11 +2504,12 @@ function AccountMacroCounter() {
                         }
                         setSyncingWeight(true);
                         try {
-                          const today = new Date().toISOString().split("T")[0];
+                          const today = getTodayISOSafe(nutritionTimezone);
                           const res = await fetch(apiUrl("/api/biometrics/weight"), {
                             method: "POST",
+                            credentials: "include",
                             headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-                            body: JSON.stringify({ value: weightLbs, unit: "lb", localDate: today }),
+                            body: JSON.stringify({ value: weightValue, unit: units === "imperial" ? "lb" : "kg", localDate: today }),
                           });
                           if (!res.ok) throw new Error("Save failed");
                           toast({ title: t("Weight saved to biometrics"), description: t("Your progress is being tracked.") });
@@ -2553,9 +2648,17 @@ function AccountMacroCounter() {
                           <>
                             <MacroRow label={t("Carbs - Starchy")} grams={starchy} isKey />
                             <MacroRow label={t("Carbs - Fibrous (Vegetables)")} grams={fibrous} />
-                            <div className="flex items-center justify-between text-xs text-green-400/80 px-1 -mt-1">
-                              <span>🥦 {cupsPerMeal}{" "}{t("cups/meal ·")}{" "}{cupsPerDay}{" "}{t("cups/day")}</span>
-                              <span>{t("1 cup ≈ 5g")}</span>
+                            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-between gap-1 text-sm text-green-400 px-1 -mt-1">
+                              <span>🥦 {units === "metric"
+                                  ? t("{{meal}} per meal · {{day}} per day", {
+                                      meal: convertServingDisplay(cupsPerMeal, "cup", "metric"),
+                                      day: convertServingDisplay(cupsPerDay, "cup", "metric"),
+                                    })
+                                  : <>{cupsPerMeal}{" "}{t("cups/meal ·")}{" "}{cupsPerDay}{" "}{t("cups/day")}</>}
+                              </span>
+                              <span>{units === "metric"
+                                  ? t("240 ml ≈ 5g fibrous carbs")
+                                  : t("1 cup ≈ 5g fibrous carbs")}</span>
                             </div>
                           </>
                         );
@@ -3027,10 +3130,28 @@ function AccountMacroCounter() {
                                   ].filter(Boolean).join(", ")}.{" "}
                                 </>
                               )}{t("Add your treatment details and relevant lab values in Biometrics so My Perfect Meals can evaluate this context more completely and provide more informed, clinically aware personalization.")}</p>
-                            <a
-                              href="/my-biometrics"
-                              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold"
-                            >{t("Add Medication & Lab Details")}</a>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (clinicalContextResponse && user?.id && !user.id.startsWith("guest-")) {
+                                  try {
+                                    await apiRequest(apiUrl("/api/prescription/clinical-context"), {
+                                      method: "PATCH",
+                                      body: JSON.stringify({
+                                        clinicalContextResponse,
+                                        selectedClinicalCategories:
+                                          clinicalContextResponse === "yes" ? clinicalContextCategories : [],
+                                      }),
+                                      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+                                    });
+                                  } catch {
+                                    // non-blocking save before navigating to Biometrics
+                                  }
+                                }
+                                setLocation("/my-biometrics?section=labs&from=macro-calculator");
+                              }}
+                              className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold active:scale-[0.99]"
+                            >{t("Add Medication & Lab Details")}</button>
                           </div>
                         )}
                       </div>
@@ -3256,17 +3377,11 @@ function AccountMacroCounter() {
                         try {
                           if (isGuestMode()) markMacrosCompleted();
                           const assignedBuilder = getAssignedBuilderFromStorage();
-                          if (!setupGuideEnabled) {
-                            advanceGuided("done");
-                            try { sessionStorage.removeItem("macro_guided_step"); } catch {}
-                          }
                           await performMacroAndBiometricsSave(buildMacroTargetsFromResults(), {
                             successTitle: "Macros & Stats Saved",
                             onComplete: () => {
-                              if (setupGuideEnabled) {
-                                advanceGuided("done");
-                                try { sessionStorage.removeItem("macro_guided_step"); } catch {}
-                              }
+                              advanceGuided("done");
+                              try { sessionStorage.removeItem(calculatorStorageKeys.step); } catch {}
                               if (hasActivePaidSubscription(user)) {
                                 setLocation(assignedBuilder.path);
                               } else {
@@ -3302,7 +3417,7 @@ function AccountMacroCounter() {
               {/* Quick Edit fixed summary bar — always visible, never scrolls */}
               {results && (
                 <div
-                  className="fixed left-0 md:left-60 right-0 z-40 bg-black/85 backdrop-blur-md border-b border-white/10 px-4 py-3"
+                  className="!mt-0 fixed left-0 md:left-60 right-0 z-40 bg-black/85 backdrop-blur-md border-b border-white/10 px-4 py-3"
                   style={{ top: "calc(env(safe-area-inset-top, 0px) + 56px)" }}
                 >
                   <div className="flex items-center justify-between mb-2">
@@ -3438,7 +3553,7 @@ function AccountMacroCounter() {
                               }
                             }, 200);
                           }}
-                          className={`px-3 py-2 border rounded-lg cursor-pointer text-center ${goal === g.v ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
+                          className={`relative px-3 py-2 border rounded-lg cursor-pointer text-center ${goal === g.v ? "bg-white/15 border-white" : "border-white/40 hover:border-white/70"}`}
                         >
                           <RadioGroupItem
                             id={g.v}
@@ -3535,16 +3650,17 @@ function AccountMacroCounter() {
                       <div className="text-xs text-white font-semibold">{t("Units")}</div>
                       <RadioGroup
                         data-wt="mc-units-toggle"
-                        value={units}
-                        onValueChange={(v: Units) => changeInputUnits(v)}
-                        className="grid grid-cols-2 gap-2"
+                        value={selectedMeasurementPreference}
+                        onValueChange={(v: MeasurementPreference) => void selectMeasurementPreference(v)}
+                        disabled={savingMeasurementPreference}
+                        className="flex flex-wrap gap-2"
                       >
-                        {(["imperial", "metric"] as const).map((u) => (
+                        {measurementOptions.map((u) => (
                           <Label
                             key={u}
                             htmlFor={`u-${u}`}
-                            className={`px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
-                              units === u
+                            className={`relative px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
+                              selectedMeasurementPreference === u
                                 ? "border-white bg-white/15"
                                 : "border-white/40 hover:border-white/70"
                             }`}
@@ -3554,7 +3670,7 @@ function AccountMacroCounter() {
                               value={u}
                               className="sr-only"
                             />
-                            {u === "imperial" ? t("measurementPreferences:imperial") : t("measurementPreferences:metric")}
+                            {t(`measurementPreferences:${u}`)}
                           </Label>
                         ))}
                       </RadioGroup>
@@ -3570,7 +3686,7 @@ function AccountMacroCounter() {
                           <Label
                             key={s}
                             htmlFor={`sex-${s}`}
-                            className={`px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
+                            className={`relative px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
                               sex === s
                                 ? "border-white bg-white/15"
                                 : "border-white/40 hover:border-white/70"
@@ -3624,11 +3740,11 @@ function AccountMacroCounter() {
                             </div>
                             <div>
                               <div className="text-xs text-white font-semibold">{t("Height (in)")}</div>
-                              <Input
+                              <MeasurementInput
                                 data-testid="macro-height"
                                 type="number"
                                 className="bg-black/60 border-white/50 text-white placeholder-white"
-                                value={heightIn || ""}
+                                value={heightIn}
                                 onChange={(e) =>
                                   setHeightIn(
                                     e.target.value === ""
@@ -3640,11 +3756,11 @@ function AccountMacroCounter() {
                             </div>
                             <div>
                               <div className="text-xs text-white font-semibold">{t("Weight (lbs)")}</div>
-                              <Input
+                              <MeasurementInput
                                 data-testid="macro-weight"
                                 type="number"
                                 className="bg-black/60 border-white/50 text-white placeholder-white"
-                                value={weightLbs || ""}
+                                value={weightLbs}
                                 onChange={(e) =>
                                   setWeightLbs(
                                     e.target.value === ""
@@ -3659,10 +3775,10 @@ function AccountMacroCounter() {
                           <>
                             <div className="col-span-2">
                               <div className="text-xs text-white font-semibold">{t("Height (cm)")}</div>
-                              <Input
+                              <MeasurementInput
                                 type="number"
                                 className="bg-black/60 border-white/50 text-white placeholder-white"
-                                value={heightCm || ""}
+                                value={heightCm}
                                 onChange={(e) =>
                                   setHeightCm(
                                     e.target.value === ""
@@ -3674,10 +3790,10 @@ function AccountMacroCounter() {
                             </div>
                             <div>
                               <div className="text-xs text-white font-semibold">{t("Weight (kg)")}</div>
-                              <Input
+                              <MeasurementInput
                                 type="number"
                                 className="bg-black/60 border-white/50 text-white placeholder-white"
-                                value={weightKg || ""}
+                                value={weightKg}
                                 onChange={(e) =>
                                   setWeightKg(
                                     e.target.value === ""
@@ -3693,15 +3809,15 @@ function AccountMacroCounter() {
                         <div className="col-span-3">
                           <div className="text-xs text-white font-semibold">{t("Waist (")}{units === "imperial" ? t("in") : t("cm")})
                           </div>
-                          <Input
+                          <MeasurementInput
                             data-testid="macro-waist"
                             type="number"
                             placeholder={units === "imperial" ? t("e.g. 32") : t("e.g. 81")}
                             className="bg-black/60 border-white/50 text-white placeholder-white/50"
                             value={
                               units === "imperial"
-                                ? waistIn || ""
-                                : waistCm || ""
+                                ? waistIn
+                                : waistCm
                             }
                             onChange={(e) => {
                               const v =
@@ -3780,7 +3896,7 @@ function AccountMacroCounter() {
                                 }
                               }, 300);
                             }}
-                            className={`px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
+                            className={`relative px-3 py-2 border rounded-lg text-sm cursor-pointer text-white ${
                               activity === k
                                 ? "border-white bg-white/15"
                                 : "border-white/40 hover:border-white/70"
@@ -3816,7 +3932,7 @@ function AccountMacroCounter() {
                             }
                             setSyncingWeight(true);
                             try {
-                              const localDate = new Date().toLocaleDateString("en-CA");
+                              const localDate = getTodayISOSafe(nutritionTimezone);
                               const res = await fetch(apiUrl("/api/biometrics/weight"), {
                                 method: "POST",
                                 credentials: "include",
@@ -3969,9 +4085,17 @@ function AccountMacroCounter() {
                             <>
                               <MacroRow label={t("Carbs - Starchy")} grams={starchy} isKey />
                               <MacroRow label={t("Carbs - Fibrous (Vegetables)")} grams={fibrous} />
-                              <div className="flex items-center justify-between text-xs text-green-400/80 px-1 -mt-1">
-                                <span>🥦 {cupsPerMeal}{" "}{t("cups/meal ·")}{" "}{cupsPerDay}{" "}{t("cups/day")}</span>
-                                <span>{t("1 cup ≈ 5g")}</span>
+                              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:justify-between gap-1 text-sm text-green-400 px-1 -mt-1">
+                                <span>🥦 {units === "metric"
+                                  ? t("{{meal}} per meal · {{day}} per day", {
+                                      meal: convertServingDisplay(cupsPerMeal, "cup", "metric"),
+                                      day: convertServingDisplay(cupsPerDay, "cup", "metric"),
+                                    })
+                                  : <>{cupsPerMeal}{" "}{t("cups/meal ·")}{" "}{cupsPerDay}{" "}{t("cups/day")}</>}
+                              </span>
+                                <span>{units === "metric"
+                                  ? t("240 ml ≈ 5g fibrous carbs")
+                                  : t("1 cup ≈ 5g fibrous carbs")}</span>
                               </div>
                             </>
                           );

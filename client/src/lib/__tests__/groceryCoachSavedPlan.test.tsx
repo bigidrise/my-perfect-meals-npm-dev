@@ -3,10 +3,42 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import SavedMealRow from "@/components/SavedMealRow";
 jest.mock("@/lib/groceryCoachCatalogGate", () => ({ groceryCoachCatalogEnabled: true }));
+const mockNavigate = jest.fn();
+
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: "synthetic-owner" }, loading: false }),
+}));
+jest.mock("@/contexts/ProClientContext", () => ({
+  useProClient: () => ({ isProCareMode: false }),
+}));
+
+jest.mock("wouter", () => ({
+  useLocation: () => ["/saved-meals", mockNavigate],
+}));
+
+jest.mock("@/hooks/useMealPlanDestinationAuthority", () => ({
+  useMealPlanDestinationAuthority: () => ({
+    ready: true,
+    loading: false,
+    namespace: "generalNutrition",
+    subjectId: "synthetic-owner",
+    builderKey: "general_nutrition",
+    householdProfileId: undefined,
+    refresh: jest.fn().mockResolvedValue(undefined),
+  }),
+}));
+
 jest.mock("@/lib/resolveApiBase", () => ({ apiUrl: (path: string) => path }));
 jest.mock("@/lib/auth", () => ({ getAuthHeaders: () => ({}) }));
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock("react-i18next", () => ({
+  ...jest.requireActual("react-i18next"),
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: "en", resolvedLanguage: "en" },
+  }),
+}));
 jest.mock("@/hooks/useTranslatedMeal", () => ({ useTranslatedMeal: () => ({ data: null }) }));
+jest.mock("@/hooks/useMeasurementSystem", () => ({ useMeasurementSystem: () => "metric" }));
 jest.mock("@/components/ui/MealImageSlot", () => ({ MealImageSlot: () => null }));
 jest.mock("@/components/MealCardActions", () => ({
   __esModule: true,
@@ -22,13 +54,23 @@ jest.mock("@/hooks/useFreeLock", () => ({ useFreeLock: () => ({
 jest.mock("@/components/upgrade/UpgradeLockModal", () => ({ UpgradeLockModal: () => null }));
 jest.mock("@/components/MealPlanDestinationPicker", () => ({
   MealPlanDestinationPicker: ({ open, onSelect }: any) => open
-    ? <button onClick={() => onSelect({ dateISO: "2026-11-07", slot: "dinner", builderType: "general" })}>Confirm destination</button>
+    ? <button onClick={() => onSelect({ dateISO: "2026-11-07", slot: "dinner", builderType: "generalNutrition", builderKey: "general_nutrition" })}>Confirm destination</button>
     : null,
 }));
 const fetchMock = jest.fn();
 beforeEach(() => {
   Element.prototype.scrollIntoView = jest.fn();
-  fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
+  fetchMock.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      success: true,
+      subjectId: "synthetic-owner",
+      boardNamespace: "generalNutrition",
+      weekStartISO: "2026-11-02",
+      dateISO: "2026-11-07",
+      slot: "dinner",
+    }),
+  });
   global.fetch = fetchMock;
 });
 afterEach(() => { cleanup(); jest.clearAllMocks(); });

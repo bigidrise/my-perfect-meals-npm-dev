@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import {
   Building2,
   CircleGauge,
@@ -9,42 +10,38 @@ import {
   Megaphone,
 } from "lucide-react";
 import DesktopHeader from "./DesktopHeader";
+import { preloadBusinessDashboardChunk } from "@/lib/businessDashboardCache";
 
 export const BUSINESS_NAV = [
   {
-    path: "/business-center",
-    label: "Business Suite",
-    icon: LayoutDashboard,
-    exact: true,
+    path: "/business-center/partners",
+    label: "routeTitles.partnerPrograms",
+    icon: Handshake,
+    alsoMatches: ["/business-center"],
   },
   {
     path: "/business-organizations",
-    label: "Organizations",
+    label: "businessNavigation.organizations",
     icon: Building2,
   },
   {
     path: "/business-dashboard",
-    label: "Organization Dashboard",
+    label: "routeTitles.organizationDashboard",
     icon: CircleGauge,
   },
   {
     path: "/org-success-center",
-    label: "Success Center",
+    label: "businessNavigation.successCenter",
     icon: Handshake,
   },
   {
     path: "/business-center/academy",
-    label: "Academy",
+    label: "routeTitles.academy",
     icon: GraduationCap,
   },
   {
-    path: "/business-center/partners",
-    label: "Partner Programs",
-    icon: Handshake,
-  },
-  {
     path: "/business-center/promotions",
-    label: "Promotions",
+    label: "routeTitles.promotions",
     icon: Megaphone,
   },
 ] as const;
@@ -55,6 +52,7 @@ export default function BusinessDesktopLayout({
   children: ReactNode;
 }) {
   const [location] = useLocation();
+  const { t } = useTranslation();
 
   return (
     <div className="flex h-screen overflow-hidden bg-neutral-950 text-white">
@@ -64,20 +62,26 @@ export default function BusinessDesktopLayout({
             My Perfect Meals
           </div>
           <div className="mt-1 text-xs font-semibold uppercase tracking-wider text-orange-400">
-            Business Suite
+            {t("businessNavigation.suite")}
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <nav className="flex-1 px-3 py-4">
+          <div data-walkthrough-target="business-navigation" className="space-y-1">
           {BUSINESS_NAV.map((item) => {
             const { path, label, icon: Icon } = item;
-            const active = ("exact" in item && item.exact)
-              ? location === path
-              : location === path || location.startsWith(`${path}/`);
+            const alsoMatches: readonly string[] =
+              "alsoMatches" in item ? item.alsoMatches : [];
+            const active =
+              location === path ||
+              location.startsWith(`${path}/`) ||
+              alsoMatches.includes(location);
             return (
               <Link
                 key={path}
                 href={path}
+                onMouseEnter={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
+                onFocus={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
                   active
                     ? "bg-orange-500/15 font-medium text-orange-400"
@@ -85,19 +89,21 @@ export default function BusinessDesktopLayout({
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {label}
+                {t(label)}
               </Link>
             );
           })}
+          </div>
         </nav>
 
         <div className="border-t border-white/10 p-3">
           <Link
             href="/dashboard"
+            data-walkthrough-target="business-personal-space"
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5 hover:text-white"
           >
             <LayoutDashboard className="h-4 w-4 shrink-0" />
-            Personal Space
+            {t("desktopNav.personalSpace")}
           </Link>
         </div>
       </aside>

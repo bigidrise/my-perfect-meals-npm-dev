@@ -1,10 +1,14 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Droplets, TrendingDown, Target, TrendingUp, AlertTriangle, Activity } from "lucide-react";
+import { X, Droplets, Target, AlertTriangle, Activity } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import { ttsService } from "@/lib/tts";
 import { LegacyNarration } from "@/components/LegacyNarration";
-import { GLUCOSE_GUARD_EXPLANATION_SCRIPT } from "@/components/copilot/scripts/glucoseGuardScripts";
+import {
+  GLUCOSE_GUARD_EXPLANATION_SCRIPT,
+  GLUCOSE_GUARD_EXPLANATION_SCRIPT_ES,
+} from "@/components/copilot/scripts/glucoseGuardScripts";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 
 interface GlucoseGuardExplainerModalProps {
   isOpen: boolean;
@@ -14,53 +18,30 @@ interface GlucoseGuardExplainerModalProps {
 const GLUCOSE_LEVELS = [
   {
     icon: AlertTriangle,
-    label: "High",
-    range: "> 180 mg/dL",
+    label: "Elevated Glucose",
+    range: "Above your target range",
     color: "text-red-400",
     bgColor: "bg-red-500/20 border-red-500/30",
     iconColor: "text-red-400",
-    description: "Very low net carbs. Low-glycemic vegetables only. No refined carbs. Higher protein and fiber to help bring levels down.",
-    carbRange: "Under 15g carbs",
-  },
-  {
-    icon: TrendingUp,
-    label: "Elevated",
-    range: "130–180 mg/dL",
-    color: "text-orange-400",
-    bgColor: "bg-orange-500/20 border-orange-500/30",
-    iconColor: "text-orange-400",
-    description: "Lower carb meals with emphasis on protein and fiber-rich foods. Complex carbs only.",
-    carbRange: "15–25g carbs",
+    description: "Meal guidance may emphasize lower-impact carbohydrates, protein, and fiber-rich foods.",
   },
   {
     icon: Target,
-    label: "In Range",
-    range: "80–130 mg/dL",
+    label: "In-Range Glucose",
+    range: "Within your target range",
     color: "text-green-400",
     bgColor: "bg-green-500/20 border-green-500/30",
     iconColor: "text-green-400",
-    description: "Balanced diabetic-friendly meal. Moderate, quality complex carbohydrates to maintain good control.",
-    carbRange: "20–35g carbs",
-  },
-  {
-    icon: TrendingDown,
-    label: "Lower-Normal",
-    range: "70–80 mg/dL",
-    color: "text-yellow-400",
-    bgColor: "bg-yellow-500/20 border-yellow-500/30",
-    iconColor: "text-yellow-400",
-    description: "Balanced carbohydrates to keep levels stable. Careful balance of energy sources.",
-    carbRange: "25–35g carbs",
+    description: "Balanced meals may include appropriate portions of preferred carbohydrates.",
   },
   {
     icon: Droplets,
-    label: "Low",
+    label: "Low Glucose",
     range: "< 70 mg/dL",
     color: "text-amber-400",
     bgColor: "bg-amber-500/20 border-amber-500/30",
     iconColor: "text-amber-400",
-    description: "Adequate carbohydrates to help stabilize blood sugar while avoiding rapid spikes. Faster-acting carb sources included.",
-    carbRange: "30–45g carbs",
+    description: "Follow your hypoglycemia treatment plan promptly. Do not wait for a generated meal to treat low blood sugar.",
   },
 ];
 
@@ -79,6 +60,11 @@ function cleanupAudio(audioRef: React.MutableRefObject<HTMLAudioElement | null>)
 }
 
 export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExplainerModalProps) {
+  const { t, i18n } = useConsumerCopy();
+  const narrationScript = (i18n.resolvedLanguage || i18n.language || "en")
+    .toLowerCase().startsWith("es")
+    ? GLUCOSE_GUARD_EXPLANATION_SCRIPT_ES
+    : GLUCOSE_GUARD_EXPLANATION_SCRIPT;
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -100,7 +86,7 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
     setIsPlaying(true);
 
     try {
-      const result = await ttsService.speak(GLUCOSE_GUARD_EXPLANATION_SCRIPT, {
+      const result = await ttsService.speak(narrationScript, {
         onStart: () => setIsPlaying(true),
         onEnd: () => setIsPlaying(false),
         onError: () => setIsPlaying(false),
@@ -123,7 +109,7 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
       setIsPlaying(false);
       cleanupAudio(audioRef);
     }
-  }, [isPlaying]);
+  }, [isPlaying, narrationScript]);
 
   const handleClose = () => {
     ttsService.stop();
@@ -139,7 +125,7 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
       <motion.div
         role="dialog"
         aria-modal="true"
-        aria-label="GlucoseGuard explanation — how blood sugar controls your meals"
+        aria-label={t("How Blood Glucose Informs Your Meals")}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -150,7 +136,7 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
           <div className="flex justify-end p-4">
             <button
               onClick={handleClose}
-              aria-label="Close"
+              aria-label={t("Close")}
               className="p-2 rounded-full bg-white/10 active:scale-[0.98] transition-transform"
             >
               <X className="h-5 w-5 text-white/70" />
@@ -170,11 +156,11 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-bold text-white mb-3">
-                How Your Blood Sugar Controls Your Meals
+                {t("How Blood Glucose Informs Your Meals")}
               </h1>
 
               <p className="text-white/60 text-base max-w-lg mx-auto">
-                Every meal we generate is built around your most recent blood glucose reading. Here's exactly how it works.
+                {t("GlucoseGuard helps personalize meal suggestions using available glucose information, nutritional boundaries, and food preferences.")}
               </p>
 
               <LegacyNarration><div className="flex flex-col items-center gap-1.5 mt-5">
@@ -190,7 +176,7 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
                   }}
                 />
                 <PillButton onClick={handleListenToggle} active={isPlaying}>
-                  {isPlaying ? "Stop" : "Listen"}
+                  {isPlaying ? t("Stop") : t("Listen")}
                 </PillButton>
               </div></LegacyNarration>
             </motion.div>
@@ -202,10 +188,10 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
               className="rounded-xl p-5 bg-white/5 border border-white/10 mb-5"
             >
               <h2 className="text-lg font-semibold text-white mb-2">
-                The Core Rule
+                {t("The Core Rule")}
               </h2>
               <p className="text-white/80 text-sm leading-relaxed">
-                Your very next meal is always generated based on your <span className="text-orange-400 font-semibold">most recent blood glucose reading</span>. Not an average. Not a default. Not a guess. Your actual last reading determines what carbohydrates go into your meal, how much, and how fast they act.
+                {t("Supported meal-generation tools can use recent glucose readings to adjust carbohydrate choices and portions.")}
               </p>
             </motion.div>
 
@@ -216,7 +202,7 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
               className="rounded-xl p-5 bg-white/5 border border-white/10 mb-5"
             >
               <h2 className="text-lg font-semibold text-white mb-4">
-                What Happens at Each Level
+                {t("What Happens at Each Level")}
               </h2>
               <div className="space-y-3">
                 {GLUCOSE_LEVELS.map((level, idx) => (
@@ -231,20 +217,17 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
                       <div className="flex-1">
                         <div className="flex items-center justify-between">
                           <span className={`font-semibold text-sm ${level.color}`}>
-                            {level.label}
+                            {t(level.label)}
                           </span>
                           <span className="text-xs text-white/50 font-mono">
-                            {level.range}
+                            {t(level.range)}
                           </span>
                         </div>
                       </div>
                     </div>
                     <p className="text-white/70 text-xs leading-relaxed mb-1.5">
-                      {level.description}
+                      {t(level.description)}
                     </p>
-                    <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-black/30 text-xs text-white/60">
-                      {level.carbRange}
-                    </div>
                   </div>
                 ))}
               </div>
@@ -257,23 +240,43 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
               className="rounded-xl p-5 bg-white/5 border border-white/10 mb-5"
             >
               <h2 className="text-lg font-semibold text-white mb-3">
-                Why This Matters
+                {t("Why This Matters")}
               </h2>
               <div className="space-y-3">
                 <div className="flex items-start gap-3">
                   <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-orange-500/20 text-orange-400 flex-shrink-0 mt-0.5">1</span>
-                  <p className="text-white/80 text-sm">The <span className="text-orange-400 font-medium">same meal</span> can be appropriate at 95 mg/dL, inappropriate at 180 mg/dL, and dangerous at 65 mg/dL. That's why every reading matters.</p>
+                  <p className="text-white/80 text-sm">{t("Your carbohydrate choices may vary according to your glucose information and nutritional boundaries.")}</p>
                 </div>
                 <div className="flex items-start gap-3">
                   <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-orange-500/20 text-orange-400 flex-shrink-0 mt-0.5">2</span>
-                  <p className="text-white/80 text-sm">If you haven't logged a new reading, we use your <span className="text-orange-400 font-medium">last known value</span> and tell you we're doing so. We never assume.</p>
+                  <p className="text-white/80 text-sm">{t("Missing or outdated readings should not be treated as current measurements.")}</p>
                 </div>
                 <div className="flex items-start gap-3">
                   <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-orange-500/20 text-orange-400 flex-shrink-0 mt-0.5">3</span>
-                  <p className="text-white/80 text-sm"><span className="text-orange-400 font-medium">Log before you eat.</span> That's how you get the most accurate meals from this system. It holds you accountable in a way that actually helps.</p>
+                  <p className="text-white/80 text-sm">{t("Follow your healthcare provider's glucose monitoring guidance.")}</p>
                 </div>
               </div>
             </motion.div>
+
+            <section className="rounded-xl p-5 bg-white/5 border border-white/10 mb-5">
+              <p className="text-white/80 text-sm leading-relaxed mb-4">
+                {t("Choose your preferred foods for each glucose range in Glycemic Settings in the Diabetic Hub.")}
+              </p>
+              <h2 className="text-lg font-semibold text-white mb-3">
+                {t("General Meal and Snack Examples")}
+              </h2>
+              <ul className="list-disc pl-5 space-y-2 text-white/80 text-sm">
+                <li>{t("Grilled salmon with vegetables")}</li>
+                <li>{t("Quinoa with lean protein")}</li>
+                <li>{t("Greek yogurt with berries")}</li>
+                <li>{t("Apple slices with almond butter")}</li>
+                <li>{t("Nuts and seeds")}</li>
+                <li>{t("Celery with cream cheese")}</li>
+              </ul>
+              <p className="text-white/60 text-xs leading-relaxed mt-4">
+                {t("These are general examples, not personalized recommendations. Individual suitability depends on your dietary and medical requirements.")}
+              </p>
+            </section>
 
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -282,7 +285,7 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
               className="rounded-xl p-4 bg-amber-500/10 border border-amber-500/20 mb-8"
             >
               <p className="text-xs text-amber-400/90 leading-relaxed">
-                This is a nutrition tool, not medical advice. We respond to the blood glucose data you provide and generate food suggestions within clinical guardrails. Always follow your healthcare provider's guidance for medication, insulin, and treatment decisions.
+                {t("GlucoseGuard supports nutrition planning and does not replace medical care. Follow your healthcare provider's guidance for medication, insulin, and treatment decisions.")}
               </p>
             </motion.div>
 
@@ -295,7 +298,7 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
                 onClick={handleClose}
                 className="w-full py-4 text-base font-semibold text-white rounded-xl shadow-lg bg-gradient-to-r from-orange-500 to-orange-600 active:scale-[0.98] transition-transform"
               >
-                Got It
+                {t("Got It")}
               </button>
             </motion.div>
           </div>

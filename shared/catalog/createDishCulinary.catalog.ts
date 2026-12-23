@@ -1,3 +1,4 @@
+import { expandCulinaryRecognitionTerms } from "../bilingualFoodRecognition";
 import type { CookingMethodId } from "./techniques.catalog";
 
 export interface CulinaryForm {
@@ -68,6 +69,71 @@ export const CREATE_DISH_GOVERNED_EVIDENCE: Record<
   },
 };
 
+/**
+ * Spanish culinary evidence keyed by stable culinary dimension IDs.
+ * Recognition only; never clinical or dietary authorization.
+ */
+export const SPANISH_CULINARY_EVIDENCE: Record<
+  CreateDishEvidenceDimension,
+  Record<string, readonly string[]>
+> = {
+  form: {
+    layered: [
+      "colocar la {{subject}} y la pasta en capas",
+      "alternar capas de {{subject}} y pasta",
+      "formar capas de {{subject}}",
+      "distribuir la {{subject}} en capas",
+    ],
+    cubed: [
+      "{{subject}} en cubos",
+      "{{subject}} cortado en cubos",
+      "{{subject}} cortada en cubos",
+      "{{subject}} cortado en dados",
+      "{{subject}} cortada en dados",
+      "cortar el {{subject}} en cubos",
+    ],
+    thigh: ["muslo de {{subject}}", "muslos de {{subject}}"],
+    breast: ["pechuga de {{subject}}", "pechugas de {{subject}}"],
+    ground: [
+      "{{subject}} molido",
+      "{{subject}} molida",
+      "{{subject}} picado",
+      "{{subject}} picada",
+      "carne molida de {{subject}}",
+      "carne picada de {{subject}}",
+    ],
+    flaked: [
+      "{{subject}} desmenuzado",
+      "{{subject}} desmenuzada",
+      "desmenuzar el {{subject}}",
+    ],
+  },
+  texture: {
+    crunchy: ["crujiente", "crocante", "dorado y crujiente"],
+    "crispy-exterior": ["exterior crujiente", "corteza crujiente", "crujiente"],
+    crispy: ["crujiente", "crocante", "freir", "frito", "frita"],
+    tender: ["tierno", "tierna", "cocinar a fuego lento", "estofar"],
+    juicy: ["jugoso", "jugosa", "dejar reposar antes de cortar"],
+    charred: ["chamuscado", "chamuscada", "marcas de parrilla"],
+    browned: ["dorar", "dorado", "dorada", "sellar"],
+    roasted: ["asar", "asado", "asada", "hornear hasta dorar"],
+    delicate: ["delicado", "delicada", "cocinar suavemente al vapor"],
+    "soft-curds": ["cuajadas suaves", "revolver suavemente"],
+    "tender-crisp": [
+      "tierno y crujiente",
+      "tierna y crujiente",
+      "saltear",
+      "salteado",
+      "salteada",
+    ],
+  },
+  flavor: {
+    "korean-inspired": ["estilo coreano", "inspiracion coreana", "gochujang", "kimchi"],
+    "mexican-inspired": ["estilo mexicano", "inspiracion mexicana", "adobo", "chipotle", "salsa verde"],
+    "lemon-herb": ["limon y hierbas", "limon con hierbas", "hierbas y limon"],
+  },
+};
+
 export function getCreateDishGovernedEvidenceTerms(
   dimension: CreateDishEvidenceDimension,
   id: string,
@@ -102,7 +168,16 @@ export function getCreateDishGovernedEvidenceTerms(
       ? term.replaceAll("{{subject}}", subject.toLowerCase())
       : term
     )
-    .filter(term => !term.includes("{{subject}}"));
+    .filter(term => !term.includes("{{subject}}"))
+    .concat(
+      (SPANISH_CULINARY_EVIDENCE[dimension][id] ?? [])
+        .flatMap(term => {
+          if (!term.includes("{{subject}}")) return [term];
+          if (!subject) return [];
+          return expandCulinaryRecognitionTerms([subject])
+            .map(alias => term.replaceAll("{{subject}}", alias.toLowerCase()));
+        })
+    );
 }
 
 export const METHOD_TEXTURES: Partial<

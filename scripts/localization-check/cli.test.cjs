@@ -243,3 +243,64 @@ test("changed executable resource construction fails closed instead of assuming 
   write("client/src/i18n/consumerJourney.ts", 'export const consumerSpanish={"Listen":"Escuchar"};export const consumerEnglish={};');
   assert.throws(() => check(root), /Resource construction changed/);
 }));
+
+test("protected wording passes only with a current, exact, documented approval", () => fixture(({ root, write }) => {
+  const { hash, approvalsPath } = require("./wording-approvals.cjs");
+  const en = "Check your insulin dosage", es = "Comprueba tu dosis de insulina";
+  const resources = (english, spanish) => {
+    write("client/src/i18n/locales/en.json", JSON.stringify({ common: { save: "Save" }, clinical: english }));
+    write("client/src/i18n/locales/es.json", JSON.stringify({ common: { save: "Guardar" }, clinical: spanish }));
+  };
+  resources(en, es);
+  const today = "2026-12-22";
+  const run = () => check(root, { today });
+  const open = run().findings;
+  assert.ok(open.length && open.every(item => item.classification === "protected-review"), "unapproved wording fails");
+  write("docs/localization/review.md", `Approved: ${en} / ${es}`);
+  const approval = item => ({ owner: item.owner, kind: item.kind, text: item.text, enSha256: hash(en), esSha256: hash(es),
+    approvedBy: "Founder", approvedOn: today, expiresOn: "2027-12-22", scope: "product-interface-wording",
+    evidence: "docs/localization/review.md" });
+  const save = approvals => write(approvalsPath, JSON.stringify({ version: 1, approvals }));
+  const all = open.map(approval);
+  save(all.slice(1));
+  assert.equal(run().findings.length, 1, "approval is per resource");
+  save(all);
+  assert.equal(run().findings.length, 0);
+  assert.equal(run().approvedWording.length, open.length);
+  const rejects = (change, message) => { save([{ ...all[0], ...change }]); assert.throws(run, message); };
+  rejects({ expiresOn: "2026-12-21", approvedOn: "2026-01-01" }, /expired/);
+  rejects({ approvedOn: "2027-01-01" }, /not yet effective/);
+  rejects({ expiresOn: "2030-01-01" }, /longer than one year/);
+  rejects({ approvedBy: "" }, /incomplete/);
+  rejects({ enSha256: hash("other") }, /wording changed/);
+  rejects({ evidence: "docs/localization/none.md" }, /review record missing/);
+  save(all);
+  resources(en + " now", es);
+  assert.throws(run, /wording changed/);
+  resources(en, es + " ya");
+  assert.throws(run, /wording changed/);
+  resources(en, es);
+  write("client/src/Use.tsx", 'import {useTranslation} from "react-i18next";export const X=()=>{const {t}=useTranslation();return <p>{t("clinical")}</p>}');
+  assert.equal(run().findings.length, 1, "a new usage needs its own approval");
+  write("docs/localization/clinical-registry.json", JSON.stringify({ allStrings: [{ text: en }] }));
+  assert.throws(run, /requires clinical review/);
+}));
+test("a registered clinical string is approvable only as an already released EN/ES pair", () => fixture(({ root, write, git }) => {
+  const { hash, approvalsPath } = require("./wording-approvals.cjs");
+  const en = "Metabolic Medication", es = "Medicación metabólica";
+  write("client/src/i18n/locales/en.json", JSON.stringify({ common: { save: "Save" }, released: en }));
+  write("client/src/i18n/locales/es.json", JSON.stringify({ common: { save: "Guardar" }, released: es }));
+  write("docs/localization/clinical-registry.json", JSON.stringify({ allStrings: [{ text: en }] }));
+  git("add", "."); git("commit", "-qm", "Released clinical pair");
+  const base = git("rev-parse", "HEAD");
+  write("client/src/Use.tsx", 'import {useTranslation} from "react-i18next";export const X=()=>{const {t}=useTranslation();return <p>{t("released")}</p>}');
+  write("docs/localization/review.md", `${en} / ${es} / Otra`);
+  const approve = spanish => write(approvalsPath, JSON.stringify({ version: 1, approvals: [{ owner: "client/src/Use.tsx",
+    kind: "connection", text: "translation:released", enSha256: hash(en), esSha256: hash(spanish), approvedBy: "Founder",
+    approvedOn: "2026-12-22", expiresOn: "2027-12-22", scope: "product-interface-wording", evidence: "docs/localization/review.md" }] }));
+  approve(es);
+  assert.equal(check(root, { base, today: "2026-12-22" }).findings.length, 0);
+  write("client/src/i18n/locales/es.json", JSON.stringify({ common: { save: "Guardar" }, released: "Otra" }));
+  approve("Otra");
+  assert.throws(() => check(root, { base, today: "2026-12-22" }), /requires clinical review/);
+}));

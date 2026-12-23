@@ -1,3 +1,4 @@
+import { notEndedMembership } from "../services/connectedMembership";
 import { Router, Request, Response } from "express";
 import { db } from "../db";
 import { studios, studioMemberships } from "../db/schema/studio";
@@ -41,7 +42,7 @@ async function assertClientInStudio(studioId: string, clientUserId: string): Pro
   const [membership] = await db
     .select({ id: studioMemberships.id })
     .from(studioMemberships)
-    .where(and(eq(studioMemberships.studioId, studioId), eq(studioMemberships.clientUserId, clientUserId)))
+    .where(and(eq(studioMemberships.studioId, studioId), eq(studioMemberships.clientUserId, clientUserId), notEndedMembership()))
     .limit(1);
   return !!membership;
 }
@@ -50,7 +51,7 @@ async function getClientMembership(clientUserId: string): Promise<{ studioId: st
   const [membership] = await db
     .select({ studioId: studioMemberships.studioId })
     .from(studioMemberships)
-    .where(eq(studioMemberships.clientUserId, clientUserId))
+    .where(and(eq(studioMemberships.clientUserId, clientUserId), notEndedMembership()))
     .limit(1);
   return membership ?? null;
 }

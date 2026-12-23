@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 import React from "react";
+import i18n from "@/i18n";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 let mockPageVisible = false;
 jest.mock("@shared/familyFeatureVisibility", () => ({
@@ -43,7 +44,8 @@ import { Link, useLocation } from "wouter";
 import { apiRequest } from "@/lib/apiRequest";
 import { PregnancySupportSetupModal } from "@/components/PregnancySupportSetupModal";
 
-beforeEach(() => {
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
   mockPageVisible = false;
   (useLocation as jest.Mock).mockReturnValue(["/lifestyle", jest.fn()]);
   (useAuth as jest.Mock).mockReturnValue({
@@ -68,8 +70,11 @@ it("direct navigation shows Coming Soon without mounting setup, coaching, or acc
 it("keeps the mobile Coming Soon header and content below the iPhone safe area", () => {
   render(<MyPerfectPregnancyPage />);
   const page = screen.getByTestId("pregnancy-coming-soon");
-  // JSDOM drops env() values; inspect the actual React style supplied to browsers.
-  expect(MyPerfectPregnancyPage().props.style.paddingTop).toBe("env(safe-area-inset-top, 0px)");
+  // JSDOM drops env() values; inspect the rendered element's React props.
+  const propsKey = Object.keys(page).find(key => key.startsWith("__reactProps$"));
+  expect(propsKey).toBeDefined();
+  const renderedProps = (page as unknown as Record<string, any>)[propsKey!];
+  expect(renderedProps.style.paddingTop).toBe("env(safe-area-inset-top, 0px)");
   expect(page.querySelector('[aria-label="Pregnancy page header"]')).not.toBeNull();
   expect(page.querySelector("header")).toBeNull(); // Avoid global header CSS adding a second inset.
   expect(screen.getByRole("link", { name: "Back to Lifestyle" }).getAttribute("href")).toBe("/lifestyle");

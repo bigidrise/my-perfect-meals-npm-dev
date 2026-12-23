@@ -3,16 +3,30 @@ import { studios, studioMemberships } from "../db/schema/studio";
 import { clientLinks } from "../db/schema/procare";
 import { careTeamMember } from "../db/schema/careTeam";
 import { users } from "@shared/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, ne, or, sql } from "drizzle-orm";
 import { logClientActivity } from "./activityLog";
+import { lastEngagementEnd, recordEngagementEnd } from "./engagementHistory";
 import { checkLegalAcceptance } from "./legalCheck";
 import { ensureStudioForTrainer } from "./studioBridge";
+import { retireOncologyPhysicianAuthority } from "../../shared/oncologyOwnership";
+import {
+  assertProfessionalClientCapacityInTx,
+  ClientCapacityError,
+} from "./professionalClientCapacity";
 
 export class ActivationError extends Error {
   code: string;
-  constructor(code: string, message: string) {
+  messageEs?: string;
+  details?: Record<string, unknown>;
+  constructor(
+    code: string,
+    message: string,
+    extra?: { messageEs?: string; details?: Record<string, unknown> },
+  ) {
     super(message);
     this.code = code;
+    this.messageEs = extra?.messageEs;
+    this.details = extra?.details;
     this.name = "ActivationError";
   }
 }
@@ -46,20 +60,15 @@ export interface ProCareAttribution {
 /**
  * Fully activates a client under a ProCare professional in one atomic transaction.
  *
- * ## Behavioral contract: "Archive is a pause, not a snapshot"
+ * ## Behavioral contract: "Archive is a disconnection"
  *
- * Archiving a professional relationship pauses access; it does not freeze the client.
- * While archived, the client profile continues to evolve independently. Restoring the
- * relationship reconnects the professional to the client's CURRENT profile — not the
- * profile as it existed when the relationship was archived.
+ * Nobody can restore an ended relationship unilaterally. Reconnecting the same
+ * client and provider needs `invitationIssuedAt`: an invitation created after the
+ * relationship ended, which the client chose to accept. Without it this throws
+ * FRESH_INVITATION_REQUIRED.
  *
- * This is why the reconnect path intentionally does NOT sync archived memberships
- * during the disconnected period (Fix A's WHERE clause skips isArchived=true rows),
- * and instead reads users.activeBoard on restore (Fix B) rather than trusting the
- * stale value preserved in the archived membership row.
- *
- * Reconnect behavior (same client + same provider):
- *   - Restores the existing archived membership record (no duplicate card created)
+ * Reconnect behavior (same client + same provider, fresh invitation):
+ *   - Reuses the membership row as a new engagement (history is kept separately)
  *   - Resyncs assignedBuilder from users.activeBoard (current client state)
  *   - Reactivates client_links and sets is_pro_care=true
  *
@@ -90,6 +99,7 @@ export async function activateProCareClient(
     },
   ) => Promise<void>,
   attribution?: ProCareAttribution | null,
+  invitationIssuedAt?: Date | null,
 ): Promise<ActivationResult> {
   if (clientUserId === proUserId) {
     throw new ActivationError("SELF_ACTIVATION", "Cannot activate a user as their own ProCare client");
@@ -138,6 +148,50 @@ export async function activateProCareClient(
     let alreadyActive = false;
     let restored = false;
 
+    const isAlreadyActiveInTargetStudio = Boolean(
+      sameStudioMembership &&
+      sameStudioMembership.status === "active" &&
+      !sameStudioMembership.isArchived,
+    );
+
+    // Every capacity-consuming transition (brand-new activation, restoring an archived
+    // client, or transferring a client into a different Studio) must atomically verify
+    // purchased professional client capacity under `procare-client` → `procare-capacity`
+    // lock ordering. Repeated activation of an already-active client stays idempotent.
+    if (!isAlreadyActiveInTargetStudio) {
+      const endedAt = await lastEngagementEnd(tx, studio.id, clientUserId);
+      if (endedAt && !(invitationIssuedAt && invitationIssuedAt.getTime() > endedAt.getTime())) {
+        throw new ActivationError(
+          "FRESH_INVITATION_REQUIRED",
+          "This connection ended. A new Care Team invitation must be sent and accepted to reconnect.",
+          { messageEs: "Esta conexión terminó. Para reconectarse, se debe enviar y aceptar una nueva invitación del equipo de cuidado." },
+        );
+      }
+      try {
+        await assertProfessionalClientCapacityInTx({
+          tx,
+          studioId: studio.id,
+          studioType: studio.type,
+          proUserId,
+          clientUserId,
+          attribution,
+        });
+      } catch (capErr) {
+        if (capErr instanceof ClientCapacityError) {
+          throw new ActivationError(capErr.code, capErr.message, {
+            messageEs: capErr.messageEs,
+            details: {
+              activeCount: capErr.activeCount,
+              capacity: capErr.capacity,
+              scopeType: capErr.scopeType,
+              planLookupKey: capErr.planLookupKey,
+            },
+          });
+        }
+        throw capErr;
+      }
+    }
+
     if (sameStudioMembership) {
       if (
         attribution?.organizationId
@@ -183,6 +237,7 @@ export async function activateProCareClient(
             status: "active",
             isArchived: false,
             workspace,
+            joinedAt: new Date(),
             updatedAt: new Date(),
             ...(currentUser?.activeBoard
               ? { assignedBuilder: currentUser.activeBoard as any }
@@ -237,6 +292,12 @@ export async function activateProCareClient(
         )
       ) {
         throw new ActivationError("ATTRIBUTION_CONFLICT", "This client relationship cannot be overwritten across Organizations.");
+      }
+      // The row is about to move; keep the previous Studio's record first.
+      for (const state of ["live", "ended"] as const) {
+        await recordEngagementEnd(tx, {
+          studioId: otherStudioMembership.studioId, clientUserId, source: "provider_transfer", state,
+        });
       }
       const [updated] = await tx
         .update(studioMemberships)
@@ -434,14 +495,35 @@ export async function deactivateProCareClient(
   }
 
   await db.transaction(async (tx) => {
-    // 1. Archive + revoke the studio membership
+    // Same lock as activation, so ending and accepting cannot interleave.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"procare-client:" + clientUserId}))`);
+    const [currentUser] = await tx
+      .select({
+        oncologySupportContext: users.oncologySupportContext,
+      })
+      .from(users)
+      .where(eq(users.id, clientUserId))
+      .for("update")
+      .limit(1);
+
+    if (!currentUser) {
+      throw new ActivationError(
+        "CLIENT_NOT_FOUND",
+        "Client profile unavailable",
+      );
+    }
+
+    // 1. Record the engagement, then archive + revoke the membership.
+    // Repeats leave the original end date untouched.
+    await recordEngagementEnd(tx, { studioId: studio.id, clientUserId, source, state: "live" });
     await tx
       .update(studioMemberships)
       .set({ status: "revoked", isArchived: true, updatedAt: new Date() })
       .where(
         and(
           eq(studioMemberships.studioId, studio.id),
-          eq(studioMemberships.clientUserId, clientUserId)
+          eq(studioMemberships.clientUserId, clientUserId),
+          or(ne(studioMemberships.status, "revoked"), eq(studioMemberships.isArchived, false))
         )
       );
 
@@ -473,14 +555,21 @@ export async function deactivateProCareClient(
       .from(clientLinks)
       .where(and(eq(clientLinks.clientUserId, clientUserId), eq(clientLinks.active, true)));
 
-    if (remainingActiveLinks.length === 0) {
-      // Protocol Ownership Model: oncology is high-risk → auto-clear when ProCare ends.
-      // The physician's authority over the user's medical protocol ends with the connection.
+    const oncologyTransition = retireOncologyPhysicianAuthority(
+      currentUser.oncologySupportContext ?? null,
+      proUserId,
+      new Date().toISOString(),
+    );
+
+    if (remainingActiveLinks.length === 0 || oncologyTransition.changed) {
       await tx.update(users).set({
-        isProCare: false,
-        oncologySupportContext: null,
-      } as any).where(eq(users.id, clientUserId));
-      console.log(`🔌 [ProCareDeactivation] Cleared oncologySupportContext for ${clientUserId} — ProCare ended, physician authority removed.`);
+        ...(remainingActiveLinks.length === 0
+          ? { isProCare: false }
+          : {}),
+        ...(oncologyTransition.changed
+          ? { oncologySupportContext: oncologyTransition.context }
+          : {}),
+      }).where(eq(users.id, clientUserId));
     }
   });
 
@@ -533,7 +622,8 @@ export async function selfHealProCareState(
       .where(
         and(
           eq(studioMemberships.clientUserId, clientUserId),
-          eq(studioMemberships.status, "active")
+          eq(studioMemberships.status, "active"),
+          eq(studioMemberships.isArchived, false)
         )
       );
 

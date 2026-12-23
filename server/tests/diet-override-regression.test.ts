@@ -37,8 +37,8 @@ const KETO_CRAVING_VARIETY_RESPONSE = JSON.stringify([
     cookingTime: "35 minutes", difficulty: "Medium",
     ingredients: [
       { name: "almond flour",       quantity: "1",   unit: "cup"   },
-      { name: "cream cheese",       quantity: "4",   unit: "oz"    },
-      { name: "eggs",               quantity: "2 large", unit: ""  },
+      { name: "cream cheese", notes: "full-fat",       quantity: "4",   unit: "oz"    },
+      { name: "large eggs", quantity: "2", unit: "each"  },
       { name: "erythritol",         quantity: "3",   unit: "tbsp"  },
       { name: "fresh strawberries", quantity: "1/2", unit: "cup"   },
       { name: "butter",             quantity: "2",   unit: "tbsp"  },
@@ -54,7 +54,7 @@ const KETO_CRAVING_VARIETY_RESPONSE = JSON.stringify([
     calories: 260, protein: 7, fat: 21, starchyCarbs: 2, fibrousCarbs: 2,
     cookingTime: "15 minutes", difficulty: "Easy",
     ingredients: [
-      { name: "cream cheese",       quantity: "6",   unit: "oz"    },
+      { name: "cream cheese", notes: "full-fat",       quantity: "6",   unit: "oz"    },
       { name: "pecans",             quantity: "1/4", unit: "cup"   },
       { name: "heavy cream",        quantity: "2",   unit: "tbsp"  },
       { name: "erythritol",         quantity: "2",   unit: "tbsp"  },
@@ -72,7 +72,7 @@ const KETO_CRAVING_VARIETY_RESPONSE = JSON.stringify([
     ingredients: [
       { name: "almond flour",  quantity: "3/4", unit: "cup"   },
       { name: "butter",        quantity: "4",   unit: "tbsp"  },
-      { name: "eggs",          quantity: "3 large", unit: "" },
+      { name: "large eggs", quantity: "3", unit: "each" },
       { name: "erythritol",    quantity: "4",   unit: "tbsp"  },
       { name: "strawberries",  quantity: "1/2", unit: "cup"   },
       { name: "heavy cream",   quantity: "2",   unit: "tbsp"  },
@@ -123,7 +123,15 @@ jest.mock("../db", () => {
     where: jest.fn().mockReturnThis(),
     limit: jest.fn().mockResolvedValue([VEGAN_DB_USER_REGRESSION]),
   };
-  return { db: { select: jest.fn().mockReturnValue(chain) } };
+  return {
+    db: { select: jest.fn().mockReturnValue(chain) },
+    pool: {
+      query: jest.fn(async (sql: string) => {
+        if (sql.includes("FROM health_protocol_sources s")) return { rows: [] };
+        throw new Error("Unexpected database query in diet override test");
+      }),
+    },
+  };
 });
 
 // ── Mock: ../storage ──────────────────────────────────────────────────────────

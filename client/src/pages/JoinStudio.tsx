@@ -110,6 +110,10 @@ export default function JoinStudio() {
           providerIsCurrentUser: data.membership?.ownerUserId === user?.id });
         return;
       }
+      if (data.code === "FRESH_INVITATION_REQUIRED") {
+        setState({ kind: "error", message: t("joinStudio.errorFreshInvitation") });
+        return;
+      }
       if (data.code === "LEGAL_REACCEPT_REQUIRED" && data.legalForCurrentUser === true &&
           (data.flow === "client" || data.flow === "patient_physician")) {
         setState(state);

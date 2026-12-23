@@ -9,11 +9,12 @@
  */
 
 import { ingredientMeasurementUnit } from "./ingredientMeasurementUnits";
+import { SUPPORTED_COUNTRIES, getRegionalConfig } from "./regionalConfig";
 
 export type MeasurementSystem = "imperial" | "metric";
 /** Saved intent is distinct from the two-value contract consumed by converters. */
 export type MeasurementPreference = "auto" | MeasurementSystem;
-export const MEASUREMENT_COUNTRIES = ["US", "CA", "AU", "UK", "NZ"] as const;
+export const MEASUREMENT_COUNTRIES = SUPPORTED_COUNTRIES;
 export const DEFAULT_MEASUREMENT_COUNTRY = "US";
 
 export function measurementPreference(value: unknown): MeasurementPreference {
@@ -23,8 +24,7 @@ export function measurementPreference(value: unknown): MeasurementPreference {
 /** Missing/unsupported country retains the existing US fallback, never device locale. */
 export function resolveMeasurementSystem(preference: unknown, country?: unknown): MeasurementSystem {
   if (preference === "imperial" || preference === "metric") return preference;
-  return country === "CA" || country === "AU" || country === "UK" || country === "NZ"
-    ? "metric" : "imperial";
+  return getRegionalConfig(country)?.defaultMeasurementSystem ?? "imperial";
 }
 
 /**
@@ -330,7 +330,7 @@ export function getMeasurementPromptBlock(system: MeasurementSystem): string {
 - Use ONLY these units: g (grams), kg, ml, L, tbsp, tsp, each (for eggs only)
 - NEVER use oz, lb, lbs, cups, or imperial units
 - Proteins (chicken, beef, fish, pork) MUST be measured in grams (120–250g typical serving)
-- DEFAULT LEAN CUT RULE: When beef, steak, lamb, or pork is included and no specific cut is named, always default to a lean cut — rotate through: sirloin, tenderloin, eye of round, flank steak, or filet mignon (vary the cut, do not always pick the same one). Red meat portion defaults to 120–180g. Only use a fatty cut (ribeye, T-bone, porterhouse, brisket) if the user explicitly names it.
+- PROTEIN SPECIFICATION RULE: Identify the actual species, cut, fat ratio, trim state, and raw or cooked measurement basis as applicable. Preserve the requested food and culturally appropriate cut. Select portions and ingredient variants according to the recipe and existing authorized dietary and clinical requirements. Measurement preferences alone must not impose lean cuts or fixed portions.
 - Dairy (yogurt, cheese, milk) use grams or ml
 - Liquids use ml or L (e.g. 250ml milk, 500ml broth)
 - Oils use tbsp or tsp
@@ -376,7 +376,7 @@ EXAMPLES OF INCORRECT FORMAT (NEVER DO THIS FOR METRIC USERS):
 - NEVER use grams (g), milliliters (ml), or metric units
 - NEVER use "piece" or "pieces" for meats/proteins - always use oz or lb
 - Proteins (chicken, beef, fish, pork) MUST be measured in oz (4-8 oz typical serving)
-- DEFAULT LEAN CUT RULE: When beef, steak, lamb, or pork is included and no specific cut is named, always default to a lean cut — rotate through: sirloin, tenderloin, eye of round, flank steak, or filet mignon (vary the cut, do not always pick the same one). Red meat portion defaults to 4–6 oz. Only use a fatty cut (ribeye, T-bone, porterhouse, brisket) if the user explicitly needs it. Naming a cut overrides the cut choice only — portion still defaults to 4–6 oz unless the user also specifies a different amount.
+- PROTEIN SPECIFICATION RULE: Identify the actual species, cut, fat ratio, trim state, and raw or cooked measurement basis as applicable. Preserve the requested food and culturally appropriate cut. Select portions and ingredient variants according to the recipe and existing authorized dietary and clinical requirements. Measurement preferences alone must not impose lean cuts or fixed portions.
 - Dairy (yogurt, cheese, milk) use oz or cups
 - Liquids use cup, tbsp, tsp, or fl oz
 - ALWAYS provide EXACT numeric measurements - never use "a pinch", "dash", "to taste"

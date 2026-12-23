@@ -1,3 +1,4 @@
+import { getAIChatParameters } from "../lib/aiModelPolicy";
 import { Router } from "express";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import OpenAI from "openai";
@@ -234,10 +235,8 @@ Respond ONLY with valid JSON. No preamble, no markdown fences.`;
   if (langInstruction) systemPrompt = `${langInstruction}\n\n${systemPrompt}`;
 
   const completion = await getOpenAI().chat.completions.create({
-    model: "gpt-4o",
+    ...getAIChatParameters("coaching", { maxCompletionTokens: 480 }),
     messages: [{ role: "user", content: systemPrompt }],
-    temperature: 0.65,
-    max_tokens: 480,
     response_format: { type: "json_object" },
   });
 

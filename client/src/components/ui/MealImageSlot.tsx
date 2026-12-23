@@ -3,6 +3,7 @@ import { isPlaceholderImage } from "@shared/imageResult";
 import { useTranslation } from "react-i18next";
 import { post } from "@/lib/api";
 import { isFirstPartyPermanentImageUrl } from "@shared/mediaImageUrls";
+import { MealImageShimmer } from "@/components/ui/MealImageShimmer";
 
 export type ImageSourceType = "beverage" | "dessert" | "snack" | "sushi" | "meal";
 
@@ -37,10 +38,12 @@ function detectTypeFromName(name: string): ImageSourceType {
 /** Neutral branded placeholder shown when image generation or delivery failed. */
 function UnavailablePlaceholder({
   label,
+  unavailableText,
   height,
   className,
 }: {
   label: string;
+  unavailableText: string;
   height: string;
   className: string;
 }) {
@@ -59,7 +62,7 @@ function UnavailablePlaceholder({
         </div>
         <div className="text-center">
           <p className="text-orange-300 text-sm font-medium">{label}</p>
-          <p className="text-white/40 text-xs mt-0.5">Image unavailable</p>
+          <p className="text-white/40 text-xs mt-0.5">{unavailableText}</p>
         </div>
       </div>
     </div>
@@ -275,32 +278,21 @@ export function MealImageSlot({
     }
   };
 
+  const loadingImageLabel = t("imageStates.loading");
+  const unavailableImageLabel = t("imageStates.unavailable");
+
   // Shimmer while actively loading
   if (isLoading) {
     return (
       <div className={`mb-6 rounded-lg overflow-hidden ${className}`}>
-        <div
-          className={`w-full ${height} relative overflow-hidden flex flex-col items-center justify-center gap-2`}
-          style={{ background: "linear-gradient(135deg, #1a0a00 0%, #7c2d0e 50%, #1a0a00 100%)" }}
-        >
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.06) 50%, transparent 100%)",
-              animation: "mpm-shimmer 1.8s ease-in-out infinite",
-            }}
-          />
-          <div className="w-8 h-8 rounded-full border-2 border-orange-400 border-t-transparent animate-spin" />
-          <span className="text-orange-300 text-sm font-medium tracking-wide">Loading image…</span>
-        </div>
+        <MealImageShimmer className={`w-full ${height}`} label={loadingImageLabel} />
       </div>
     );
   }
 
   // No image URL — generation failed or not yet completed
   if (!renderedUrl) {
-    return <UnavailablePlaceholder label={label} height={height} className={className} />;
+    return <UnavailablePlaceholder label={label} unavailableText={unavailableImageLabel} height={height} className={className} />;
   }
 
   if (recoveryState === "restoring") {
@@ -309,23 +301,20 @@ export function MealImageSlot({
 
   // Delivery failed — image URL existed but could not be loaded
   if (failed) {
-    return <UnavailablePlaceholder label={label} height={height} className={className} />;
+    return <UnavailablePlaceholder label={label} unavailableText={unavailableImageLabel} height={height} className={className} />;
   }
 
   // Successful path: render the actual generated image
   return (
     <div className={`mb-6 rounded-lg overflow-hidden relative ${className}`}>
       {!revealed && (
-        <div
-          className={`absolute inset-0 w-full ${height} animate-pulse`}
-          style={{ background: "linear-gradient(135deg, #1a0a00 0%, #7c2d0e 50%, #1a0a00 100%)" }}
-        />
+        <MealImageShimmer className={`absolute inset-0 w-full ${height}`} label={loadingImageLabel} />
       )}
       <img
         ref={imageRef}
         src={renderedUrl}
         alt={mealName}
-        className={`w-full ${height} object-cover transition-opacity duration-300 ${revealed ? "opacity-100" : "opacity-0"}`}
+        className={`w-full ${height} object-cover transition-opacity duration-200 ${revealed ? "opacity-100" : "opacity-0"}`}
         onLoad={(event) => setLoadedUrl(event.currentTarget.getAttribute("src"))}
         onError={() => {
           // Delivery failed: Object Storage URLs get one background recovery

@@ -80,8 +80,10 @@ function SheetBottomHarness() {
               <code>inset-x-0</code> breaks, the sheet can overflow horizontally.
             </SheetDescription>
           </SheetHeader>
-          <SampleBody rows={3} />
-          <SheetFooter>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <SampleBody rows={3} />
+          </div>
+          <SheetFooter className="shrink-0">
             <Button
               variant="ghost"
               onClick={() => setOpen(false)}
@@ -117,8 +119,10 @@ function SheetRightHarness() {
               past the viewport right edge on very narrow screens.
             </SheetDescription>
           </SheetHeader>
-          <SampleBody rows={5} />
-          <SheetFooter>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <SampleBody rows={5} />
+          </div>
+          <SheetFooter className="shrink-0">
             <Button
               variant="ghost"
               onClick={() => setOpen(false)}
@@ -155,10 +159,10 @@ function DrawerBottomHarness() {
               escape the horizontal viewport.
             </DrawerDescription>
           </DrawerHeader>
-          <div className="px-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4">
             <SampleBody rows={3} />
           </div>
-          <DrawerFooter>
+          <DrawerFooter className="shrink-0">
             <Button data-testid="drawer-primary-btn">Confirm</Button>
             <Button
               variant="ghost"
