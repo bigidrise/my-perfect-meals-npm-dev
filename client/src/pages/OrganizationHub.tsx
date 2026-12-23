@@ -11,6 +11,8 @@ import {
   noteWorkspaceSelected,
   prefetchBusinessDashboard,
   preloadBusinessDashboardChunk,
+  readOrganizationHubSnapshot,
+  writeOrganizationHubSnapshot,
 } from "@/lib/businessDashboardCache";
 import { OrganizationQuickStartModal } from "@/components/business/OrganizationQuickStartModal";
 import {
@@ -46,15 +48,31 @@ export default function OrganizationHub() {
   };
   const { user } = useAuth();
   const [, setLocation] = useLocation();
-  const [organizations, setOrganizations] = useState<WorkspaceOrganization[]>([]);
-  const [pendingPilots, setPendingPilots] = useState<PendingPilot[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedHub = readOrganizationHubSnapshot<{
+    userId: string;
+    savedAt: number;
+    organizations: WorkspaceOrganization[];
+    pendingPilots: PendingPilot[];
+    activeOrganizationId: string | null;
+    selectedKey: string | null;
+  }>(user?.id);
+  const [organizations, setOrganizations] = useState<WorkspaceOrganization[]>(
+    cachedHub?.organizations ?? [],
+  );
+  const [pendingPilots, setPendingPilots] = useState<PendingPilot[]>(
+    cachedHub?.pendingPilots ?? [],
+  );
+  const [loading, setLoading] = useState(!cachedHub);
   const [openingKey, setOpeningKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(null);
+  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(
+    cachedHub?.activeOrganizationId ?? null,
+  );
   const quickStart = useOrganizationQuickStart(user?.id);
   // What the server currently has selected, so an unchanged choice is not saved again.
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(
+    cachedHub?.selectedKey ?? null,
+  );
 
   useEffect(() => {
     let active = true;
@@ -75,25 +93,39 @@ export default function OrganizationHub() {
       })
       .then(({ workspaceData, pilotData, activeData }) => {
         if (!active) return;
-        setOrganizations(Array.isArray(workspaceData?.organizations) ? workspaceData.organizations : []);
-        setActiveOrganizationId(activeData?.workspace?.organizationId ?? null);
+        const resolvedOrganizations: WorkspaceOrganization[] = Array.isArray(workspaceData?.organizations)
+          ? workspaceData.organizations
+          : [];
+        const resolvedPendingPilots: PendingPilot[] = Array.isArray(pilotData?.workspaces)
+          ? pilotData.workspaces.filter((item: any) => item.action === "setup")
+          : [];
         const current = activeData?.workspace;
-        setSelectedKey(current ? `${current.organizationId}:${current.locationId}` : null);
+        const resolvedActiveOrgId = current?.organizationId ?? null;
+        const resolvedSelectedKey = current ? `${current.organizationId}:${current.locationId}` : null;
+        setOrganizations(resolvedOrganizations);
+        setActiveOrganizationId(resolvedActiveOrgId);
+        setSelectedKey(resolvedSelectedKey);
+        setPendingPilots(resolvedPendingPilots);
+        if (user?.id) {
+          writeOrganizationHubSnapshot({
+            userId: user.id,
+            savedAt: Date.now(),
+            organizations: resolvedOrganizations,
+            pendingPilots: resolvedPendingPilots,
+            activeOrganizationId: resolvedActiveOrgId,
+            selectedKey: resolvedSelectedKey,
+          });
+        }
         if (current && user?.id) {
           // Record the active workspace first so clicking it reuses the in-flight prefetch.
           noteWorkspaceSelected(user.id, current.organizationId, current.locationId);
           void prefetchBusinessDashboard({
             userId: user.id,
-            workspaceOptions: workspaceData?.organizations ?? [],
+            workspaceOptions: resolvedOrganizations,
             activeWorkspace: current,
             headers: { ...getAuthHeaders() },
           });
         }
-        setPendingPilots(
-          Array.isArray(pilotData?.workspaces)
-            ? pilotData.workspaces.filter((item: any) => item.action === "setup")
-            : [],
-        );
       })
       .catch((requestError) => {
         if (active) setError(requestError instanceof Error ? requestError.message : "Could not load your organizations.");

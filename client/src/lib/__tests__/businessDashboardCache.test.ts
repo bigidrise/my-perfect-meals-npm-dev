@@ -2,7 +2,9 @@
 import {
   awaitInFlightBusinessDashboardPrefetch,
   clearAllDashboardSnapshots, clearDashboardSnapshot, noteWorkspaceSelected,
-  prefetchBusinessDashboard, readDashboardSnapshot, writeDashboardSnapshot,
+  prefetchBusinessDashboard, readDashboardSnapshot, readOrganizationHubSnapshot,
+  readPilotGuidanceSnapshot, writeDashboardSnapshot, writeOrganizationHubSnapshot,
+  writePilotGuidanceSnapshot,
 } from "../businessDashboardCache";
 
 const workspace = (organizationId: string, locationId: string) => ({ organizationId, locationId });
@@ -102,4 +104,17 @@ test("switching to a different workspace ignores an in-flight prefetch for the o
   expect(reused).toBeNull();
   releaseMine(reply(200, { callerRole: "owner", workspace: workspace("o1", "l1") }));
   await pending;
+});
+
+test("OrganizationHub and GuidedBusinessPilot caches are user-isolated and cleared on sign-out", () => {
+  writeOrganizationHubSnapshot({ userId: "a", savedAt: Date.now(), organizations: [{ id: "o1" }] });
+  writePilotGuidanceSnapshot("a", { active: true, organizationId: "o1" });
+  expect(readOrganizationHubSnapshot<any>("a")?.organizations).toHaveLength(1);
+  expect(readOrganizationHubSnapshot("b")).toBeNull();
+  expect(readPilotGuidanceSnapshot<any>("a", "o1")?.active).toBe(true);
+  expect(readPilotGuidanceSnapshot<any>("a", "o2")).toBeNull();
+  expect(readPilotGuidanceSnapshot("b")).toBeNull();
+  clearAllDashboardSnapshots();
+  expect(readOrganizationHubSnapshot("a")).toBeNull();
+  expect(readPilotGuidanceSnapshot("a")).toBeNull();
 });

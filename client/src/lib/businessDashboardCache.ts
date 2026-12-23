@@ -39,6 +39,8 @@ export function preloadBusinessDashboardChunk(): void {
 
 const pointerKey = (userId: string) => `${PREFIX}current.${userId}`;
 const entryPrefix = (userId: string) => `${PREFIX}snapshot.${userId}.`;
+const hubKey = (userId: string) => `${PREFIX}hub.${userId}`;
+const pilotGuidanceKey = (userId: string) => `${PREFIX}pilotGuidance.${userId}`;
 const workspaceKey = (organizationId: string, locationId: string) => `${organizationId}:${locationId}`;
 
 function get(key: string): string | null {
@@ -85,12 +87,60 @@ export function writeDashboardSnapshot(snapshot: Snapshot): void {
   set(pointerKey(snapshot.userId), current);
 }
 
+export function readOrganizationHubSnapshot<T extends { userId: string; savedAt: number }>(
+  userId?: string,
+): T | null {
+  if (!userId) return null;
+  try {
+    const parsed = JSON.parse(get(hubKey(userId)) ?? "null") as T | null;
+    if (!parsed || parsed.userId !== userId || Date.now() - parsed.savedAt >= TTL_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function writeOrganizationHubSnapshot<T extends { userId: string; savedAt: number }>(
+  snapshot: T,
+): void {
+  if (!snapshot.userId) return;
+  set(hubKey(snapshot.userId), JSON.stringify(snapshot));
+}
+
+export function readPilotGuidanceSnapshot<T extends { organizationId?: string }>(
+  userId?: string,
+  organizationId?: string | null,
+): T | null {
+  if (!userId) return null;
+  try {
+    const parsed = JSON.parse(get(pilotGuidanceKey(userId)) ?? "null") as {
+      userId: string;
+      savedAt: number;
+      data: T;
+    } | null;
+    if (!parsed || parsed.userId !== userId || Date.now() - parsed.savedAt >= TTL_MS) return null;
+    if (organizationId && parsed.data?.organizationId && parsed.data.organizationId !== organizationId) {
+      return null;
+    }
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+export function writePilotGuidanceSnapshot<T>(userId: string | undefined, data: T): void {
+  if (!userId) return;
+  set(pilotGuidanceKey(userId), JSON.stringify({ userId, savedAt: Date.now(), data }));
+}
+
 export function clearDashboardSnapshot(userId?: string): void {
   if (!userId) return;
   generation += 1;
   if (inFlightPrefetch?.userId === userId) inFlightPrefetch = null;
   removeByPrefix(entryPrefix(userId));
   removeByPrefix(pointerKey(userId));
+  removeByPrefix(hubKey(userId));
+  removeByPrefix(pilotGuidanceKey(userId));
 }
 
 export function clearAllDashboardSnapshots(): void {

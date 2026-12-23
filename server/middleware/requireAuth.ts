@@ -231,8 +231,12 @@ export async function requireAuth(
         }
         // ── End idle timeout ──────────────────────────────────────────────────
 
-        (req as AuthenticatedRequest).authUser = await buildAuthUserWithEffectiveAccess(user);
-        (req as any).orgContext = await loadOrgContext(user.organizationId ?? null);
+        const [authUser, orgContext] = await Promise.all([
+          buildAuthUserWithEffectiveAccess(user),
+          loadOrgContext(user.organizationId ?? null),
+        ]);
+        (req as AuthenticatedRequest).authUser = authUser;
+        (req as any).orgContext = orgContext;
         return next();
       }
 
@@ -259,8 +263,12 @@ export async function requireAuth(
           user.authTokenMfaVerifiedAt instanceof Date &&
           user.authTokenCreatedAt instanceof Date &&
           user.authTokenMfaVerifiedAt.getTime() >= user.authTokenCreatedAt.getTime();
-        (req as AuthenticatedRequest).authUser = await buildAuthUserWithEffectiveAccess(user);
-        (req as any).orgContext = await loadOrgContext(user.organizationId ?? null);
+        const [authUser, orgContext] = await Promise.all([
+          buildAuthUserWithEffectiveAccess(user),
+          loadOrgContext(user.organizationId ?? null),
+        ]);
+        (req as AuthenticatedRequest).authUser = authUser;
+        (req as any).orgContext = orgContext;
         return next();
       }
 
