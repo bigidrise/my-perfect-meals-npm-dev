@@ -158,3 +158,14 @@ reviewed by the founder on December 17, 2026:
 - Development isolation notice localized in English and Spanish.
 - Explicit exclusion of live patient data, credentials and billing preserved.
 - These are source and presentation reviews, not independent clinical certification.
+
+## December 22, 2026 — Business Dashboard performance source renewal
+
+- Source: `client/src/pages/BusinessDashboard.tsx`
+- Previously reviewed baseline: `ed6922169`
+- Previous SHA-256: `4e25008ccbe00cab17c727cc6560a3ef409f8aaa5399baad4fe101356b2f82b4`
+- Current SHA-256: `f963f1455025f5b69bc3d3f3283d8bb44957f32f93a63ca0e9e107a3ddc59c5d`
+- Source changes concern dashboard caching and request performance.
+- Exact protected EN/ES resource values and fingerprints verified unchanged.
+- Existing translation binding verified unchanged.
+- Existing wording approval retained. No new clinical certification claimed.
