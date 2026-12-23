@@ -50,13 +50,19 @@ export function isDifferentCustomerRelease(
   return Boolean(running && manifest && running !== manifest);
 }
 
-export function releaseDismissKey(releaseId: string): string | null {
+export function releaseDismissKey(releaseId: string, accountId?: string): string | null {
   const normalized = releaseId.trim();
-  return normalized ? `mpm_update_dismissed_${normalized}` : null;
+  if (!normalized) return null;
+
+  if (accountId?.trim()) {
+    return `mpm_release_acknowledged_account:${encodeURIComponent(accountId)}:${encodeURIComponent(normalized)}`;
+  }
+
+  return `mpm_update_dismissed_${normalized}`;
 }
 
-export function isReleaseAcknowledged(releaseId: string): boolean {
-  const key = releaseDismissKey(releaseId);
+export function isReleaseAcknowledged(releaseId: string, accountId?: string): boolean {
+  const key = releaseDismissKey(releaseId, accountId);
   if (!key) return false;
   try {
     return localStorage.getItem(key) === "1";
@@ -65,11 +71,55 @@ export function isReleaseAcknowledged(releaseId: string): boolean {
   }
 }
 
-export function acknowledgeRelease(releaseId: string): boolean {
-  const key = releaseDismissKey(releaseId);
+export function acknowledgeRelease(releaseId: string, accountId?: string): boolean {
+  const key = releaseDismissKey(releaseId, accountId);
   if (!key) return false;
   try {
     localStorage.setItem(key, "1");
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("mpm:release-acknowledged"));
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function subscribeReleaseAcknowledgement(listener: () => void): () => void {
+  window.addEventListener("mpm:release-acknowledged", listener);
+  window.addEventListener("storage", listener);
+
+  return () => {
+    window.removeEventListener("mpm:release-acknowledged", listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+
+export function isReleaseDeferred(releaseId: string, accountId?: string): boolean {
+  const key = releaseDismissKey(releaseId, accountId);
+  if (!key) return false;
+
+  try {
+    return localStorage.getItem(`mpm_release_deferred:${key}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function deferRelease(releaseId: string, accountId?: string): boolean {
+  const key = releaseDismissKey(releaseId, accountId);
+  if (!key) return false;
+
+  try {
+    localStorage.setItem(`mpm_release_deferred:${key}`, "1");
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("mpm:release-acknowledged"));
+    }
+
     return true;
   } catch {
     return false;

@@ -4,11 +4,10 @@
   "buildTimestamp": "2026-12-09T18:10:24.443Z",
   "environment": "production",
   "storageBucketId": "replit-objstore-2a68d585-4c50-4c2e-a7ff-a9973358bc5b",
-  "releaseId": "2026-09-19-1",
-  "releasedAt": "2026-09-19T05:27:45.639Z",
+  "releaseId": "2026-12-23-5",
+  "releasedAt": "2026-12-23T19:57:18.373Z",
   "notes": [
-    "New: My Perfect Menu — Get three personalized ideas for breakfast, lunch, dinner, or a snack.",
-    "More variety — Try 3 More explores a broader range of personalized meal ideas.",
-    "Easier meal planning — Choose an idea, pick when you want it, and My Perfect Meals creates it and adds it to your plan."
+    "What's New announcements now remain available in My Hub when you choose Later.",
+    "Personal Space is now highlighted in blue for easier navigation from the Business Suite."
   ]
 }

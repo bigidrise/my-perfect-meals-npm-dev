@@ -19,7 +19,7 @@
  * an empty notes array will never render a blank banner.
  */
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from "react";
 import { BUILD_RELEASE_ID, BUILD_VERSION } from "@/buildVersion";
 import {
   isDifferentCustomerRelease,
@@ -41,6 +41,9 @@ function formatDate(ts: string): string {
 
 interface UpdateState {
   hasUpdate: boolean;
+  runningBuildVersion: string;
+  latestBuildVersion: string;
+  checkForUpdate: () => Promise<void>;
   currentVersionLabel: string;
   releaseNotes: string[];
   /** The customer-facing release ID driving the current banner. Used as the dismiss key. */
@@ -49,6 +52,9 @@ interface UpdateState {
 
 const UpdateContext = createContext<UpdateState>({
   hasUpdate: false,
+  runningBuildVersion: BUILD_VERSION,
+  latestBuildVersion: "",
+  checkForUpdate: async () => {},
   currentVersionLabel: formatDate(BUILD_VERSION),
   releaseNotes: [],
   releaseId: "",
@@ -56,11 +62,11 @@ const UpdateContext = createContext<UpdateState>({
 
 export function UpdateProvider({ children }: { children: ReactNode }) {
   // `releaseId` is what the banner and dismiss key are keyed off.
+  const [latestBuildVersion, setLatestBuildVersion] = useState("");
   const [latestReleaseId, setLatestReleaseId] = useState<string>("");
   const [releaseNotes, setReleaseNotes] = useState<string[]>([]);
 
-  useEffect(() => {
-    const check = async () => {
+  const check = useCallback(async () => {
       try {
         const res = await fetch("/release-manifest.json?ts=" + Date.now(), { cache: "no-store" });
         if (!res.ok) {
@@ -70,6 +76,15 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           return;
         }
         const data = await res.json();
+
+        // Technical versions are independent of customer announcements.
+        if (
+          typeof data.version === "string" &&
+          /^\d+$/.test(data.version) &&
+          Number.isSafeInteger(Number(data.version))
+        ) {
+          setLatestBuildVersion(data.version);
+        }
         const release = parseCustomerReleaseManifest(data);
         if (!release) {
           if (import.meta.env.DEV) {
@@ -87,9 +102,10 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           );
         }
       }
-    };
+  }, []);
 
-    check();
+  useEffect(() => {
+    void check();
     const interval = setInterval(check, CHECK_INTERVAL_MS);
     const checkOnForeground = () => {
       if (document.visibilityState === "visible") void check();
@@ -101,7 +117,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", checkOnForeground);
       window.removeEventListener("focus", check);
     };
-  }, []);
+  }, [check]);
 
   const hasUpdate = isDifferentCustomerRelease(BUILD_RELEASE_ID, latestReleaseId);
 
@@ -109,6 +125,9 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     <UpdateContext.Provider
       value={{
         hasUpdate,
+        runningBuildVersion: BUILD_VERSION,
+        latestBuildVersion,
+        checkForUpdate: check,
         currentVersionLabel: formatDate(BUILD_VERSION),
         releaseNotes,
         releaseId: latestReleaseId,

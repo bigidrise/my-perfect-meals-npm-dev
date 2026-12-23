@@ -1180,7 +1180,7 @@ export default function DashboardNew() {
                 >
                   <span className="text-xs font-semibold text-orange-400">{t("hubLabel")}</span>
                   <span className="shrink-0 [&>div]:h-6 [&>div]:w-6 min-[375px]:[&>div]:h-8 min-[375px]:[&>div]:w-8">
-                    <HubControlIcon size="sm" />
+                    <HubControlIcon size="sm" accountId={user?.id} />
                   </span>
                 </button>
               </ProfileSheet>

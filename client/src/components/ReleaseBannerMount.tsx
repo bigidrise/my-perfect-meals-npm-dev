@@ -1,5 +1,12 @@
+import { useEffect, useRef } from "react";
+import { Capacitor } from "@capacitor/core";
+import {
+  claimSilentSignInRefresh,
+  isSignInEntry,
+} from "@/lib/silentSignInRefresh";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
-import { useUpdateState } from "@/contexts/UpdateContext";
+import { useReleaseNotice } from "@/hooks/useReleaseNotice";
 import { UpdateBanner } from "@/components/UpdateBanner";
 
 // Account entry/setup only. Ordinary tools, pricing and guest features retain
@@ -23,7 +30,69 @@ export function suppressReleaseBanner(path: string): boolean {
 
 export function ReleaseBannerMount() {
   const [location] = useLocation();
-  const { hasUpdate, releaseNotes, releaseId } = useUpdateState();
-  if (suppressReleaseBanner(location)) return null;
-  return <UpdateBanner show={hasUpdate} releaseNotes={releaseNotes} releaseId={releaseId} />;
+  const { user, loading } = useAuth();
+  const {
+    pending,
+    deferred,
+    releaseNotes,
+    releaseId,
+    runningBuildVersion,
+    latestBuildVersion,
+    checkForUpdate,
+  } = useReleaseNotice(user?.id);
+
+  const previousLocation = useRef<string | null>(null);
+
+  useEffect(() => {
+    const previous = previousLocation.current;
+
+    // Rechecking a manifest while someone is using the app must
+    // never trigger a refresh in the middle of their work.
+    if (previous === location) return;
+
+    previousLocation.current = location;
+
+    if (isSignInEntry(location)) {
+      void checkForUpdate?.();
+      return;
+    }
+
+    if (!previous) return;
+
+    try {
+      const shouldRefresh = claimSilentSignInRefresh({
+        previousPath: previous,
+        nextPath: location + window.location.search + window.location.hash,
+        authenticated: Boolean(user?.id && !loading && !user.id.startsWith("guest-")),
+        native: Capacitor.isNativePlatform(),
+        runningVersion: runningBuildVersion,
+        latestVersion: latestBuildVersion,
+        storage: window.sessionStorage,
+      });
+
+      if (shouldRefresh) window.location.reload();
+    } catch {
+      // Version checking must never prevent sign-in.
+    }
+  }, [
+    location,
+    user?.id,
+    loading,
+    runningBuildVersion,
+    latestBuildVersion,
+    checkForUpdate,
+  ]);
+  if (loading || suppressReleaseBanner(location)) return null;
+
+  // A signed-in account may have unread release notes even when its
+  // bundle already matches the current customer release.
+  return (
+    <UpdateBanner
+      key={user?.id ? `account:${user.id}` : "guest"}
+      show={pending && !deferred}
+      accountId={user?.id}
+      releaseNotes={releaseNotes}
+      releaseId={releaseId}
+    />
+  );
 }

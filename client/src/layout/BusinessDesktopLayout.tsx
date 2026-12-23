@@ -100,7 +100,7 @@ export default function BusinessDesktopLayout({
           <Link
             href="/dashboard"
             data-walkthrough-target="business-personal-space"
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/60 transition-colors hover:bg-white/5 hover:text-white"
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-blue-300 bg-blue-500/10 border border-blue-500/30 shadow-[0_0_14px_rgba(59,130,246,0.18)] transition-colors hover:bg-blue-500/20 hover:text-blue-200"
           >
             <LayoutDashboard className="h-4 w-4 shrink-0" />
             {t("desktopNav.personalSpace")}
