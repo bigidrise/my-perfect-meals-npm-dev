@@ -365,6 +365,84 @@
       "expiresOn": "2027-12-22",
       "scope": "product-interface-wording",
       "evidence": "docs/localization/studio-wording-approval-20261222.md"
+    },
+    {
+      "owner": "client/src/i18n",
+      "kind": "resource",
+      "text": "healthcarePartnershipIntro:referrals",
+      "occurrences": 1,
+      "enSha256": "92bb6978aba3f5a3d57bb4c8ffea4549feeeac33d2b47fa4088eee0fc1242b62",
+      "esSha256": "85b8f7383af3badb9618df33785c47f7666388216e458e0a567e59903ecdc723",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-23",
+      "expiresOn": "2027-12-23",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/healthcare-partnership-wording-20261223.md"
+    },
+    {
+      "owner": "client/src/i18n",
+      "kind": "resource",
+      "text": "translation:healthcarePartnershipIntro.referrals",
+      "occurrences": 1,
+      "enSha256": "92bb6978aba3f5a3d57bb4c8ffea4549feeeac33d2b47fa4088eee0fc1242b62",
+      "esSha256": "85b8f7383af3badb9618df33785c47f7666388216e458e0a567e59903ecdc723",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-23",
+      "expiresOn": "2027-12-23",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/healthcare-partnership-wording-20261223.md"
+    },
+    {
+      "owner": "client/src/pages/PublicHealthcarePartnerships.tsx",
+      "kind": "connection",
+      "text": "translation:healthcarePartnershipIntro.referrals",
+      "occurrences": 1,
+      "enSha256": "92bb6978aba3f5a3d57bb4c8ffea4549feeeac33d2b47fa4088eee0fc1242b62",
+      "esSha256": "85b8f7383af3badb9618df33785c47f7666388216e458e0a567e59903ecdc723",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-23",
+      "expiresOn": "2027-12-23",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/healthcare-partnership-wording-20261223.md"
+    },
+    {
+      "owner": "client/src/i18n",
+      "kind": "resource",
+      "text": "healthcarePartnershipIntro:responsibility",
+      "occurrences": 1,
+      "enSha256": "b472cad490e991198332baad0d60fd300b7304726281c94e78b2869a579fdf46",
+      "esSha256": "da50124d3c685f81a64f5e23bce42408db0d06b7e6d9035f951a95583fec2b6b",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-23",
+      "expiresOn": "2027-12-23",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/healthcare-partnership-wording-20261223.md"
+    },
+    {
+      "owner": "client/src/i18n",
+      "kind": "resource",
+      "text": "translation:healthcarePartnershipIntro.responsibility",
+      "occurrences": 1,
+      "enSha256": "b472cad490e991198332baad0d60fd300b7304726281c94e78b2869a579fdf46",
+      "esSha256": "da50124d3c685f81a64f5e23bce42408db0d06b7e6d9035f951a95583fec2b6b",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-23",
+      "expiresOn": "2027-12-23",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/healthcare-partnership-wording-20261223.md"
+    },
+    {
+      "owner": "client/src/pages/PublicHealthcarePartnerships.tsx",
+      "kind": "connection",
+      "text": "translation:healthcarePartnershipIntro.responsibility",
+      "occurrences": 1,
+      "enSha256": "b472cad490e991198332baad0d60fd300b7304726281c94e78b2869a579fdf46",
+      "esSha256": "da50124d3c685f81a64f5e23bce42408db0d06b7e6d9035f951a95583fec2b6b",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-23",
+      "expiresOn": "2027-12-23",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/healthcare-partnership-wording-20261223.md"
     }
   ]
 }

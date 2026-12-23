@@ -1,15 +1,8 @@
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { ArrowLeft } from "lucide-react";
-
-const TOTAL_STAGES = 14;
-const LS_KEY = "mpm.wl.progress";
-
-interface SavedProgress {
-  currentStage: number;
-  acknowledged: boolean[];
-}
 
 const STAGES = [
   {
@@ -376,80 +369,28 @@ const STAGES = [
 ] as const;
 
 
-function loadProgress(): SavedProgress | null {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as SavedProgress;
-    const len = STAGES.length;
-    const ack = parsed.acknowledged ?? [];
-    const normalized =
-      ack.length === len
-        ? ack
-        : ack.length < len
-          ? [...ack, ...new Array(len - ack.length).fill(false)]
-          : ack.slice(0, len);
-    return { ...parsed, acknowledged: normalized };
-  } catch {
-    return null;
-  }
-}
-
-function saveProgress(data: SavedProgress) {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(data));
-  } catch {}
-}
-
 
 export default function WhiteLabelSolutions() {
+  const { t } = useTranslation();
   const [location, setLocation] = useLocation();
   const isPublic = location.startsWith("/partners");
   const exitPath = isPublic ? "/partners" : "/business-center/partners";
 
-  const saved = loadProgress();
-  const [currentStage, setCurrentStage] = useState(saved?.currentStage ?? 0);
-  const [acknowledged, setAcknowledged] = useState<boolean[]>(
-    saved?.acknowledged ?? new Array(STAGES.length).fill(false)
-  );
+  const stage = STAGES.find(
+    (item): item is Extract<(typeof STAGES)[number], { isApplication: true }> =>
+      "isApplication" in item
+  )!;
+
   const [appChecks, setAppChecks] = useState<boolean[]>(
-    new Array(10).fill(false)
+    () => new Array(stage.checkboxes.length).fill(false)
   );
-  const stage = STAGES[currentStage];
-  const isLast = currentStage === STAGES.length - 1;
-  const ackDone = acknowledged[currentStage];
+
   const allBoxesChecked = appChecks.every(Boolean);
 
   useEffect(() => {
     document.title = "White Label Solutions | My Perfect Meals";
     return () => { document.title = "My Perfect Meals"; };
   }, []);
-
-  useEffect(() => {
-    saveProgress({ currentStage, acknowledged });
-  }, [currentStage, acknowledged]);
-
-  function goBack() {
-    if (currentStage > 0) {
-      setCurrentStage((s) => s - 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  }
-
-  function goNext() {
-    if (!isLast && ackDone) {
-      setCurrentStage((s) => s + 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  }
-
-  function toggleAck(i: number) {
-    setAcknowledged((prev) => {
-      const next = [...prev];
-      next[i] = !next[i];
-      return next;
-    });
-  }
 
   function toggleAppCheck(i: number) {
     setAppChecks((prev) => {
@@ -461,52 +402,43 @@ export default function WhiteLabelSolutions() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black flex flex-col">
-      {/* Progress header */}
       <div
-        className="px-4 pb-3 flex-shrink-0 max-w-2xl mx-auto w-full"
+        className="px-4 max-w-2xl mx-auto w-full"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1.5rem)" }}
       >
-        <div className="flex items-center justify-between mb-3 gap-2 flex-nowrap">
-          <span className="text-orange-400 text-xs font-semibold uppercase tracking-wider whitespace-nowrap flex-shrink-0">
-            Stage {stage.number} of {TOTAL_STAGES}
-          </span>
-          <div className="flex items-center gap-3 flex-shrink-0">
-            {currentStage > 0 && (
-              <button
-                onClick={goBack}
-                className="text-white/50 text-xs underline underline-offset-2 whitespace-nowrap"
-              >
-                ← <BackNavigationLabel />
-              </button>
-            )}
-            <button
-              onClick={() => setLocation(exitPath)}
-              className="flex items-center gap-1 text-orange-400 text-xs font-medium whitespace-nowrap"
-            >
-              <ArrowLeft className="h-3 w-3 flex-shrink-0" />
-              <BackNavigationLabel label="Partner Programs" />
-            </button>
-          </div>
-        </div>
-        <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-orange-500 rounded-full transition-all duration-500"
-            style={{ width: `${(stage.number / TOTAL_STAGES) * 100}%` }}
-          />
-        </div>
+        <button
+          type="button"
+          onClick={() => setLocation(exitPath)}
+          className="flex items-center gap-1.5 text-orange-400 text-sm font-medium"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <BackNavigationLabel label="Partner Programs" />
+        </button>
       </div>
 
-      {/* Content */}
       <div className="flex-1 px-4 pb-4 max-w-2xl mx-auto w-full">
         <div className="pt-5 pb-3">
-          <h1 className="text-xl font-bold leading-tight mb-1 text-white">{stage.title}</h1>
-          <p className="text-gray-400 text-sm">{stage.subtitle}</p>
+          <h1 className="text-xl font-bold leading-tight mb-1 text-white">
+            {t("whiteLabelIntro.title")}
+          </h1>
+          <p className="text-gray-300 text-sm">{stage.subtitle}</p>
         </div>
 
-        {/* Regular stage blocks */}
-        {!(stage as any).isApplication && (
+        <details className="mb-4 rounded-xl border border-white/10 bg-white/5 p-3">
+          <summary className="cursor-pointer text-sm font-medium text-gray-200">
+            {t("whiteLabelIntro.details")}
+          </summary>
+          <div className="mt-4 space-y-6">
+            {STAGES.map((info) => {
+              if (!("content" in info)) return null;
+              return (
+                <section key={info.number}>
+                  <h2 className="text-base font-semibold text-white">
+                    {info.title}
+                  </h2>
+                  <p className="text-sm text-gray-300">{info.subtitle}</p>
           <div className="space-y-4 mt-2">
-            {(stage.content as any[]).map((block: any, i: number) => {
+            {(info.content as any[]).map((block: any, i: number) => {
               if (block.tiers) {
                 return (
                   <div key={i} className="space-y-3">
@@ -560,16 +492,17 @@ export default function WhiteLabelSolutions() {
               );
             })}
           </div>
-        )}
-
-        {/* Application stage — open for enterprise partnership inquiries */}
-        {(stage as any).isApplication && (
+                </section>
+              );
+            })}
+          </div>
+        </details>
           <div className="mt-2 space-y-4" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 2rem)" }}>
             <div className="space-y-3">
               <p className="text-gray-500 text-xs uppercase tracking-wider font-semibold">
-                Confirm all {(stage as any).checkboxes.length} statements before applying
+                Confirm all {stage.checkboxes.length} statements before applying
               </p>
-              {(stage as any).checkboxes.map((label: string, i: number) => (
+              {stage.checkboxes.map((label: string, i: number) => (
                 <button
                   key={i}
                   onClick={() => toggleAppCheck(i)}
@@ -605,7 +538,9 @@ export default function WhiteLabelSolutions() {
               </div>
 
               <a
-                href="https://forms.gle/rko9vRTihcgVSAeJA"
+                href={allBoxesChecked ? "https://forms.gle/rko9vRTihcgVSAeJA" : undefined}
+                 aria-disabled={!allBoxesChecked}
+                 tabIndex={allBoxesChecked ? 0 : -1}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="block w-full py-4 rounded-xl font-semibold text-sm text-center bg-orange-600 text-white"
@@ -617,48 +552,7 @@ export default function WhiteLabelSolutions() {
               </p>
             </div>
           </div>
-        )}
       </div>
-
-      {/* Acknowledgment + Continue — non-application stages */}
-      {!(stage as any).isApplication && (
-        <div
-          className="px-4 pt-2 flex-shrink-0 border-t border-white/10 max-w-2xl mx-auto w-full"
-          style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 5rem)" }}
-        >
-          <button
-            onClick={() => toggleAck(currentStage)}
-            className={`w-full text-left flex items-start gap-3 rounded-xl border p-3 mt-4 mb-3 transition-colors ${
-              ackDone ? "bg-orange-500/10 border-orange-500/40" : "bg-white/5 border-white/15"
-            }`}
-          >
-            <div
-              className={`mt-0.5 flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
-                ackDone ? "bg-orange-600 border-orange-600" : "border-white/20 bg-transparent"
-              }`}
-            >
-              {ackDone && (
-                <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              )}
-            </div>
-            <span className="text-sm text-gray-300 leading-snug">{stage.ack}</span>
-          </button>
-
-          <button
-            onClick={goNext}
-            disabled={!ackDone}
-            className={`w-full py-4 rounded-xl font-semibold text-sm transition-colors ${
-              ackDone ? "bg-orange-600 text-white" : "bg-white/5 text-white/20 cursor-not-allowed"
-            }`}
-          >
-            {currentStage === STAGES.length - 2
-              ? "Proceed to Application →"
-              : `Continue to Stage ${stage.number + 1} →`}
-          </button>
-        </div>
-      )}
     </div>
   );
 }

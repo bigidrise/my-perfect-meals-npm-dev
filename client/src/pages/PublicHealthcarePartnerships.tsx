@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useLocation } from "wouter";
 import {
@@ -181,6 +182,7 @@ const IMPLEMENTATION_ITEMS = [
 ];
 
 export default function PublicHealthcarePartnerships() {
+  const { t } = useTranslation();
   const [location, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
   const isPublicRoute = location.startsWith("/partners");
@@ -226,6 +228,125 @@ export default function PublicHealthcarePartnerships() {
           <ArrowLeft className="h-4 w-4" />
           <BackNavigationLabel label="Partner Programs" />
         </button>
+
+
+        {/* Condensed partnership introduction */}
+        <section className="rounded-2xl border border-orange-500/30 bg-orange-500/15 p-5">
+          <Stethoscope className="mx-auto mb-3 h-8 w-8 text-orange-400" />
+          <h2 className="mb-3 text-center text-xl font-bold text-white">
+            {t("healthcarePartnershipIntro.headline")}
+          </h2>
+          <p className="text-sm leading-relaxed text-white">
+            {t("healthcarePartnershipIntro.description")}
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-gray-200">
+            {t("healthcarePartnershipIntro.purpose")}
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+          <h3 className="mb-3 text-base font-semibold text-white">
+            {t("healthcarePartnershipIntro.audienceTitle")}
+          </h3>
+          <ul className="space-y-3 text-sm text-gray-200">
+            {[
+              t("healthcarePartnershipIntro.physicians"),
+              t("healthcarePartnershipIntro.dietitians"),
+              t("healthcarePartnershipIntro.specializedClinics"),
+              t("healthcarePartnershipIntro.healthSystems"),
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-3">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-orange-400" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+          <h3 className="mb-3 text-base font-semibold text-white">
+            {t("healthcarePartnershipIntro.supportTitle")}
+          </h3>
+          <ul className="space-y-3 text-sm text-gray-200">
+            {[
+              t("healthcarePartnershipIntro.mealPlanning"),
+              t("healthcarePartnershipIntro.safeguards"),
+              t("healthcarePartnershipIntro.engagement"),
+              t("healthcarePartnershipIntro.professionalTools"),
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-3">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-orange-400" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+          <h3 className="mb-4 text-base font-semibold text-white">
+            {t("healthcarePartnershipIntro.opportunitiesTitle")}
+          </h3>
+          <div className="space-y-4">
+            {[
+              {
+                title: t("healthcarePartnershipIntro.referrals"),
+                body: t("healthcarePartnershipIntro.referralsDescription"),
+              },
+              {
+                title: t("healthcarePartnershipIntro.integration"),
+                body: t("healthcarePartnershipIntro.integrationDescription"),
+              },
+              {
+                title: t("healthcarePartnershipIntro.enterprise"),
+                body: t("healthcarePartnershipIntro.enterpriseDescription"),
+              },
+              {
+                title: t("healthcarePartnershipIntro.founding"),
+                body: t("healthcarePartnershipIntro.foundingDescription"),
+              },
+            ].map((item) => (
+              <div key={item.title}>
+                <h4 className="text-sm font-semibold text-orange-300">
+                  {item.title}
+                </h4>
+                <p className="mt-1 text-sm leading-relaxed text-gray-200">
+                  {item.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-orange-500/30 bg-orange-500/15 p-5">
+          <h3 className="mb-2 text-lg font-bold text-white">
+            {t("healthcarePartnershipIntro.ctaTitle")}
+          </h3>
+          <p className="mb-4 text-sm leading-relaxed text-gray-200">
+            {t("healthcarePartnershipIntro.ctaDescription")}
+          </p>
+          <a
+            href={CONSULTATION_FORM}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white"
+          >
+            <span>{t("healthcarePartnershipIntro.ctaButton")}</span>
+            <ExternalLink className="h-4 w-4 shrink-0" />
+          </a>
+          <p className="mt-3 text-center text-sm text-gray-200">
+            {t("healthcarePartnershipIntro.ctaNote")}
+          </p>
+        </section>
+
+        <p className="px-2 text-sm leading-relaxed text-gray-300">
+          {t("healthcarePartnershipIntro.responsibility")}
+        </p>
+
+        <details className="rounded-2xl border border-white/10 bg-white/5 p-4">
+          <summary className="cursor-pointer text-sm font-medium text-gray-200">
+            {t("healthcarePartnershipIntro.moreDetails")}
+          </summary>
+          <div className="mt-4 space-y-5">
 
         {/* Hero */}
         <motion.div
@@ -604,6 +725,9 @@ export default function PublicHealthcarePartnerships() {
             Every request is reviewed personally.
           </p>
         </motion.div>
+
+          </div>
+        </details>
 
         {/* Footer link */}
         <motion.div
