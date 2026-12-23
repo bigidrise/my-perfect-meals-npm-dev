@@ -50,6 +50,7 @@ export type ActiveWorkspaceContext = {
   locationName: string;
   locationRole: string;
   autoSelected: boolean;
+  availableWorkspaces?: WorkspaceOrganizationOption[];
 };
 
 export class WorkspaceContextError extends Error {
@@ -126,60 +127,62 @@ export function selectAuthorizedWorkspace(
 export async function discoverAuthorizedWorkspaces(
   userId: string,
 ): Promise<WorkspaceOrganizationOption[]> {
-  const rows = await db
-    .select({
-      organizationId: organizations.id,
-      sourceBusinessId: organizations.sourceBusinessId,
-      organizationName: organizations.name,
-      organizationRole: organizationMemberships.role,
-      organizationRelationshipType: organizationMemberships.relationshipType,
-      locationId: organizationLocations.id,
-      locationName: organizationLocations.name,
-      locationRole: locationMemberships.role,
-      isDefault: organizationLocations.isDefault,
-    })
-    .from(locationMemberships)
-    .innerJoin(
-      organizationLocations,
-      eq(organizationLocations.id, locationMemberships.locationId),
-    )
-    .innerJoin(
-      organizations,
-      eq(organizations.id, organizationLocations.organizationId),
-    )
-    .leftJoin(
-      businesses,
-      eq(businesses.id, organizations.sourceBusinessId),
-    )
-    .innerJoin(
-      organizationMemberships,
-      and(
-        eq(organizationMemberships.organizationId, organizations.id),
-        eq(organizationMemberships.userId, userId),
-        eq(organizationMemberships.status, "active"),
-      ),
-    )
-    .where(and(
-      eq(locationMemberships.userId, userId),
-      eq(locationMemberships.status, "active"),
-      eq(organizationLocations.status, "active"),
-      eq(organizations.activeStatus, "active"),
-      or(
-        isNull(organizations.sourceBusinessId),
-        eq(businesses.status, "active"),
-      ),
-    ))
-    .orderBy(organizations.name, organizationLocations.name);
-
-  // This is an owner-only presentation/access overlay. The tenant and all
-  // staff memberships remain active; every Location for this owner is hidden.
-  const disconnected = await db.select({
-    id: businesses.id,
-    organizationId: businesses.organizationId,
-  }).from(businesses).where(and(
-    eq(businesses.ownerUserId, userId),
-    isNotNull(businesses.ownerWorkspaceDisconnectedAt),
-  ));
+  // Run the membership lookup and owner-disconnected overlay lookup in parallel.
+  const [rows, disconnected] = await Promise.all([
+    db
+      .select({
+        organizationId: organizations.id,
+        sourceBusinessId: organizations.sourceBusinessId,
+        organizationName: organizations.name,
+        organizationRole: organizationMemberships.role,
+        organizationRelationshipType: organizationMemberships.relationshipType,
+        locationId: organizationLocations.id,
+        locationName: organizationLocations.name,
+        locationRole: locationMemberships.role,
+        isDefault: organizationLocations.isDefault,
+      })
+      .from(locationMemberships)
+      .innerJoin(
+        organizationLocations,
+        eq(organizationLocations.id, locationMemberships.locationId),
+      )
+      .innerJoin(
+        organizations,
+        eq(organizations.id, organizationLocations.organizationId),
+      )
+      .leftJoin(
+        businesses,
+        eq(businesses.id, organizations.sourceBusinessId),
+      )
+      .innerJoin(
+        organizationMemberships,
+        and(
+          eq(organizationMemberships.organizationId, organizations.id),
+          eq(organizationMemberships.userId, userId),
+          eq(organizationMemberships.status, "active"),
+        ),
+      )
+      .where(and(
+        eq(locationMemberships.userId, userId),
+        eq(locationMemberships.status, "active"),
+        eq(organizationLocations.status, "active"),
+        eq(organizations.activeStatus, "active"),
+        or(
+          isNull(organizations.sourceBusinessId),
+          eq(businesses.status, "active"),
+        ),
+      ))
+      .orderBy(organizations.name, organizationLocations.name),
+    // This is an owner-only presentation/access overlay. The tenant and all
+    // staff memberships remain active; every Location for this owner is hidden.
+    db.select({
+      id: businesses.id,
+      organizationId: businesses.organizationId,
+    }).from(businesses).where(and(
+      eq(businesses.ownerUserId, userId),
+      isNotNull(businesses.ownerWorkspaceDisconnectedAt),
+    )),
+  ]);
   const grouped = new Map<string, WorkspaceOrganizationOption>();
   for (const row of filterDisconnectedOwnerWorkspaces(rows, disconnected)) {
     let organization = grouped.get(row.organizationId);
@@ -224,23 +227,33 @@ export async function resolveActiveWorkspace(
   userId: string,
   sessionSelection?: { organizationId: string; locationId: string } | null,
 ): Promise<ActiveWorkspaceContext> {
-  const options = await discoverAuthorizedWorkspaces(userId);
   if (sessionSelection) {
-    return selectAuthorizedWorkspace(options, sessionSelection);
+    const options = await discoverAuthorizedWorkspaces(userId);
+    return {
+      ...selectAuthorizedWorkspace(options, sessionSelection),
+      availableWorkspaces: options,
+    };
   }
 
-  const [stored] = await db
-    .select({
-      organizationId: userWorkspaceSelections.organizationId,
-      locationId: userWorkspaceSelections.locationId,
-    })
-    .from(userWorkspaceSelections)
-    .where(eq(userWorkspaceSelections.userId, userId))
-    .limit(1);
+  const [options, storedRows] = await Promise.all([
+    discoverAuthorizedWorkspaces(userId),
+    db
+      .select({
+        organizationId: userWorkspaceSelections.organizationId,
+        locationId: userWorkspaceSelections.locationId,
+      })
+      .from(userWorkspaceSelections)
+      .where(eq(userWorkspaceSelections.userId, userId))
+      .limit(1),
+  ]);
+  const [stored] = storedRows;
 
   if (stored) {
     try {
-      return selectAuthorizedWorkspace(options, stored);
+      return {
+        ...selectAuthorizedWorkspace(options, stored),
+        availableWorkspaces: options,
+      };
     } catch (error) {
       if (
         !(error instanceof WorkspaceContextError)
@@ -273,7 +286,10 @@ export async function resolveActiveWorkspace(
         },
       });
   }
-  return context;
+  return {
+    ...context,
+    availableWorkspaces: options,
+  };
 }
 
 export async function ensureCanonicalWorkspaceForBusiness(

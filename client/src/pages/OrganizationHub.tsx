@@ -6,6 +6,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { OrganizationAccessCard } from "@/components/OrganizationAccessCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOrganizationQuickStart } from "@/hooks/useOrganizationQuickStart";
+import { getAuthHeaders } from "@/lib/auth";
+import {
+  noteWorkspaceSelected,
+  prefetchBusinessDashboard,
+  preloadBusinessDashboardChunk,
+  readOrganizationHubSnapshot,
+  writeOrganizationHubSnapshot,
+} from "@/lib/businessDashboardCache";
 import { OrganizationQuickStartModal } from "@/components/business/OrganizationQuickStartModal";
 import {
   clearOrganizationQuickStartJourney,
@@ -40,16 +48,36 @@ export default function OrganizationHub() {
   };
   const { user } = useAuth();
   const [, setLocation] = useLocation();
-  const [organizations, setOrganizations] = useState<WorkspaceOrganization[]>([]);
-  const [pendingPilots, setPendingPilots] = useState<PendingPilot[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedHub = readOrganizationHubSnapshot<{
+    userId: string;
+    savedAt: number;
+    organizations: WorkspaceOrganization[];
+    pendingPilots: PendingPilot[];
+    activeOrganizationId: string | null;
+    selectedKey: string | null;
+  }>(user?.id);
+  const [organizations, setOrganizations] = useState<WorkspaceOrganization[]>(
+    cachedHub?.organizations ?? [],
+  );
+  const [pendingPilots, setPendingPilots] = useState<PendingPilot[]>(
+    cachedHub?.pendingPilots ?? [],
+  );
+  const [loading, setLoading] = useState(!cachedHub);
   const [openingKey, setOpeningKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(null);
+  const [activeOrganizationId, setActiveOrganizationId] = useState<string | null>(
+    cachedHub?.activeOrganizationId ?? null,
+  );
   const quickStart = useOrganizationQuickStart(user?.id);
+  // What the server currently has selected, so an unchanged choice is not saved again.
+  const [selectedKey, setSelectedKey] = useState<string | null>(
+    cachedHub?.selectedKey ?? null,
+  );
 
   useEffect(() => {
     let active = true;
+    // Start loading the dashboard page code right away in parallel with Hub data.
+    preloadBusinessDashboardChunk();
     Promise.all([
       fetch("/api/business/workspace/options", { credentials: "include" }),
       fetch("/api/business/workspaces", { credentials: "include" }),
@@ -65,13 +93,39 @@ export default function OrganizationHub() {
       })
       .then(({ workspaceData, pilotData, activeData }) => {
         if (!active) return;
-        setOrganizations(Array.isArray(workspaceData?.organizations) ? workspaceData.organizations : []);
-        setActiveOrganizationId(activeData?.workspace?.organizationId ?? null);
-        setPendingPilots(
-          Array.isArray(pilotData?.workspaces)
-            ? pilotData.workspaces.filter((item: any) => item.action === "setup")
-            : [],
-        );
+        const resolvedOrganizations: WorkspaceOrganization[] = Array.isArray(workspaceData?.organizations)
+          ? workspaceData.organizations
+          : [];
+        const resolvedPendingPilots: PendingPilot[] = Array.isArray(pilotData?.workspaces)
+          ? pilotData.workspaces.filter((item: any) => item.action === "setup")
+          : [];
+        const current = activeData?.workspace;
+        const resolvedActiveOrgId = current?.organizationId ?? null;
+        const resolvedSelectedKey = current ? `${current.organizationId}:${current.locationId}` : null;
+        setOrganizations(resolvedOrganizations);
+        setActiveOrganizationId(resolvedActiveOrgId);
+        setSelectedKey(resolvedSelectedKey);
+        setPendingPilots(resolvedPendingPilots);
+        if (user?.id) {
+          writeOrganizationHubSnapshot({
+            userId: user.id,
+            savedAt: Date.now(),
+            organizations: resolvedOrganizations,
+            pendingPilots: resolvedPendingPilots,
+            activeOrganizationId: resolvedActiveOrgId,
+            selectedKey: resolvedSelectedKey,
+          });
+        }
+        if (current && user?.id) {
+          // Record the active workspace first so clicking it reuses the in-flight prefetch.
+          noteWorkspaceSelected(user.id, current.organizationId, current.locationId);
+          void prefetchBusinessDashboard({
+            userId: user.id,
+            workspaceOptions: resolvedOrganizations,
+            activeWorkspace: current,
+            headers: { ...getAuthHeaders() },
+          });
+        }
       })
       .catch((requestError) => {
         if (active) setError(requestError instanceof Error ? requestError.message : "Could not load your organizations.");
@@ -99,10 +153,31 @@ export default function OrganizationHub() {
     }
   }, [user?.id, quickStart.open]);
 
+  // Another tab may have changed the selection while this one was in the background.
+  useEffect(() => {
+    const recheck = () => {
+      setSelectedKey(null);
+      fetch("/api/business/workspace/active", { credentials: "include", cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          const current = data?.workspace;
+          setSelectedKey(current ? `${current.organizationId}:${current.locationId}` : null);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, []);
+
   async function openOrganization(organizationId: string, locationId: string) {
     const key = `${organizationId}:${locationId}`;
     setOpeningKey(key);
     setError(null);
+    if (selectedKey === key) {
+      noteWorkspaceSelected(user?.id, organizationId, locationId);
+      setLocation("/business-dashboard");
+      return;
+    }
     try {
       const response = await fetch("/api/business/workspace/select", {
         method: "POST",
@@ -118,6 +193,7 @@ export default function OrganizationHub() {
             : "Could not open this organization."
         );
       }
+      noteWorkspaceSelected(user?.id, organizationId, locationId);
       setLocation("/business-dashboard");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not open this organization.");

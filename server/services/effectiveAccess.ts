@@ -154,17 +154,6 @@ export async function computeEffectiveAccess(
   const ultimateEntitlements = getEntitlementsForTier("ultimate") as string[];
 
   const BILLING_ENFORCED = process.env.BILLING_ENFORCED === "true";
-  const pilotGrant = await getActivePilotProCareGrant(user.id);
-  const pilotFullAccess = await getActivePilotFullAccess(user.id);
-  const clinicTrial = await getActiveClinicTrialEntitlement(user.id);
-  const professionalTemporaryAccess = await getActiveProfessionalTemporaryAccess(user.id);
-  const businessOfferAccess = await getActiveBusinessOfferEntitlement(user.id);
-  const founderClinical = await getActiveBusinessPilotClinicalAccess(user.id);
-  const reconciliation = await getActivePersonalClinicalReconciliation(user.id);
-  const temporaryClinicalAccess = Boolean(clinicTrial || professionalTemporaryAccess || businessOfferAccess || founderClinical || reconciliation);
-  const pilotClientSponsorship = user.trialAccessType === "client"
-    ? await getPilotClientSponsorshipState(user.id)
-    : { linked: false, active: false };
 
   // Founders always get ultimate (permanent access regardless of billing mode).
   // Sandbox accounts get ultimate only in pre-launch mode — once billing is enforced
@@ -180,6 +169,10 @@ export async function computeEffectiveAccess(
   // We fall back to the synthetic "mpm_ultimate_monthly" key only when the
   // founder has no real paid plan on record (pure internal/founder accounts).
   if (user.isFounder || user.isSandbox || user.isTester) {
+    const [pilotGrant, pilotFullAccess] = await Promise.all([
+      getActivePilotProCareGrant(user.id),
+      getActivePilotFullAccess(user.id),
+    ]);
     // Prefer the real plan key; treat empty strings as absent.
     const realKey = user.planLookupKey || user.personalPlanLookupKey || null;
     return {
@@ -199,31 +192,56 @@ export async function computeEffectiveAccess(
     };
   }
 
-  const rawMemberships = await db
-    .select({
-      businessId: businesses.id,
-      businessName: businesses.name,
-      businessOwnerUserId: businesses.ownerUserId,
-      plan: businesses.plan,
-      commercialAccessMode: businesses.commercialAccessMode,
-      stripeCustomerId: businesses.stripeCustomerId,
-      stripeSubscriptionId: businesses.stripeSubscriptionId,
-      membershipRole: businessMembers.role,
-    })
-    .from(businessMembers)
-    .innerJoin(businesses, eq(businesses.id, businessMembers.businessId))
-    .where(
-      and(
-        eq(businessMembers.userId, user.id),
-        eq(businessMembers.status, "active"),
-        eq(businesses.status, "active"),
-        or(
-          isNull(businesses.commercialAccessMode),
-          ne(businesses.commercialAccessMode, "onboarding_pilot"),
-          gt(businesses.commercialAccessEndsAt, new Date()),
-        ),
-      )
-    );
+  // Run all independent entitlement and active-membership lookups in parallel
+  // rather than serially awaiting each database round-trip.
+  const [
+    pilotGrant,
+    pilotFullAccess,
+    clinicTrial,
+    professionalTemporaryAccess,
+    businessOfferAccess,
+    founderClinical,
+    reconciliation,
+    pilotClientSponsorship,
+    rawMemberships,
+  ] = await Promise.all([
+    getActivePilotProCareGrant(user.id),
+    getActivePilotFullAccess(user.id),
+    getActiveClinicTrialEntitlement(user.id),
+    getActiveProfessionalTemporaryAccess(user.id),
+    getActiveBusinessOfferEntitlement(user.id),
+    getActiveBusinessPilotClinicalAccess(user.id),
+    getActivePersonalClinicalReconciliation(user.id),
+    user.trialAccessType === "client"
+      ? getPilotClientSponsorshipState(user.id)
+      : Promise.resolve({ linked: false, active: false }),
+    db
+      .select({
+        businessId: businesses.id,
+        businessName: businesses.name,
+        businessOwnerUserId: businesses.ownerUserId,
+        plan: businesses.plan,
+        commercialAccessMode: businesses.commercialAccessMode,
+        stripeCustomerId: businesses.stripeCustomerId,
+        stripeSubscriptionId: businesses.stripeSubscriptionId,
+        membershipRole: businessMembers.role,
+      })
+      .from(businessMembers)
+      .innerJoin(businesses, eq(businesses.id, businessMembers.businessId))
+      .where(
+        and(
+          eq(businessMembers.userId, user.id),
+          eq(businessMembers.status, "active"),
+          eq(businesses.status, "active"),
+          or(
+            isNull(businesses.commercialAccessMode),
+            ne(businesses.commercialAccessMode, "onboarding_pilot"),
+            gt(businesses.commercialAccessEndsAt, new Date()),
+          ),
+        )
+      ),
+  ]);
+  const temporaryClinicalAccess = Boolean(clinicTrial || professionalTemporaryAccess || businessOfferAccess || founderClinical || reconciliation);
 
   const memberships = Array.isArray(rawMemberships)
     ? [...rawMemberships].sort((a, b) => a.businessId.localeCompare(b.businessId))

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CalendarDays, Check, CircleAlert, Clock3, Compass, Loader2, RefreshCw } from "lucide-react";
 import { getAuthHeaders } from "@/lib/auth";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  readPilotGuidanceSnapshot,
+  writePilotGuidanceSnapshot,
+} from "@/lib/businessDashboardCache";
 import { useTranslation } from "react-i18next";
 
 interface PilotAssignment {
@@ -52,6 +57,7 @@ function Skeleton() {
 }
 
 export default function GuidedBusinessPilot() {
+  const { user } = useAuth();
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage || i18n.language || "en";
   const tr = (key: string, options?: Record<string, unknown>) =>
@@ -60,13 +66,14 @@ export default function GuidedBusinessPilot() {
     t(`guidedBusinessPilotContent.${key}`, { defaultValue: fallback });
   const assignmentLabel = (assignment: PilotAssignment) =>
     content(`assignments.${assignment.key}`, tr("unknownAssignment"));
-  const [guidance, setGuidance] = useState<PilotGuidance | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedGuidance = readPilotGuidanceSnapshot<PilotGuidance>(user?.id);
+  const [guidance, setGuidance] = useState<PilotGuidance | null>(cachedGuidance);
+  const [loading, setLoading] = useState(!cachedGuidance);
   const [error, setError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
-  const loadGuidance = useCallback(async () => {
-    setLoading(true);
+  const loadGuidance = useCallback(async (background = false) => {
+    if (!background) setLoading(true);
     setError(null);
     try {
       const response = await fetch("/api/business/pilot-guidance", {
@@ -76,16 +83,18 @@ export default function GuidedBusinessPilot() {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "Pilot guidance could not be loaded.");
-      setGuidance(body as PilotGuidance);
+      const next = body as PilotGuidance;
+      setGuidance(next);
+      writePilotGuidanceSnapshot(user?.id, next);
     } catch (cause) {
-      setError("loadError");
+      if (!background) setError("loadError");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
-    if (import.meta.env.DEV) void loadGuidance();
+    if (import.meta.env.DEV) void loadGuidance(Boolean(cachedGuidance));
   }, [loadGuidance]);
 
   const daysRemaining = useMemo(() => {
@@ -108,6 +117,7 @@ export default function GuidedBusinessPilot() {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "That assignment could not be updated.");
       setGuidance(body as PilotGuidance);
+      writePilotGuidanceSnapshot(user?.id, body as PilotGuidance);
     } catch (cause) {
       setError("updateError");
     } finally {

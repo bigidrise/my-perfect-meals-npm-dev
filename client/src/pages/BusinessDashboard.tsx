@@ -46,6 +46,13 @@ import {
   HelpCircle,
   MapPin,
 } from "lucide-react";
+import {
+  awaitInFlightBusinessDashboardPrefetch,
+  clearDashboardSnapshot,
+  noteWorkspaceSelected,
+  readDashboardSnapshot,
+  writeDashboardSnapshot,
+} from "@/lib/businessDashboardCache";
 import OrganizationInvitationsAccess from "@/components/business/OrganizationInvitationsAccess";
 import OrganizationPaidContinuation from "@/components/business/OrganizationPaidContinuation";
 import OrganizationPaidOnboarding from "@/components/business/OrganizationPaidOnboarding";
@@ -155,8 +162,6 @@ interface OrganizationAffiliateSummary {
 }
 
 const DEFAULT_BUSINESS_NAME = "My Business Team";
-const DASHBOARD_SNAPSHOT_TTL_MS = 10 * 60 * 1000;
-
 interface DashboardSnapshot {
   userId: string;
   savedAt: number;
@@ -166,61 +171,6 @@ interface DashboardSnapshot {
   memberData: MembershipData | null;
   viewMode: "owner" | "admin" | "member" | "none" | null;
   affiliateSummary: OrganizationAffiliateSummary | null;
-}
-
-const dashboardSnapshotMemory = new Map<string, DashboardSnapshot>();
-
-function readDashboardSnapshot(userId?: string): DashboardSnapshot | null {
-  if (!userId) return null;
-  const now = Date.now();
-  const mem = dashboardSnapshotMemory.get(userId);
-  if (mem && now - mem.savedAt < DASHBOARD_SNAPSHOT_TTL_MS) return mem;
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(`mpm.businessDashboard.snapshot.${userId}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as DashboardSnapshot;
-    if (
-      !parsed ||
-      parsed.userId !== userId ||
-      typeof parsed.savedAt !== "number" ||
-      now - parsed.savedAt >= DASHBOARD_SNAPSHOT_TTL_MS ||
-      !parsed.viewMode ||
-      parsed.viewMode === "none"
-    ) {
-      window.sessionStorage.removeItem(`mpm.businessDashboard.snapshot.${userId}`);
-      return null;
-    }
-    dashboardSnapshotMemory.set(userId, parsed);
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeDashboardSnapshot(snapshot: DashboardSnapshot): void {
-  if (!snapshot.userId) return;
-  dashboardSnapshotMemory.set(snapshot.userId, snapshot);
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(
-      `mpm.businessDashboard.snapshot.${snapshot.userId}`,
-      JSON.stringify(snapshot),
-    );
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function clearDashboardSnapshot(userId?: string): void {
-  if (!userId) return;
-  dashboardSnapshotMemory.delete(userId);
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(`mpm.businessDashboard.snapshot.${userId}`);
-  } catch {
-    // Ignore storage errors
-  }
 }
 
 export default function BusinessDashboard() {
@@ -280,7 +230,7 @@ export default function BusinessDashboard() {
   const fromCheckout = params.get("checkout") === "success";
   const checkoutSessionId = params.get("session_id");
 
-  const cachedSnapshot = !fromCheckout ? readDashboardSnapshot(user?.id) : null;
+  const cachedSnapshot = !fromCheckout ? readDashboardSnapshot<DashboardSnapshot>(user?.id) : null;
   const [ownerData, setOwnerData] = useState<BusinessData | null>(cachedSnapshot?.ownerData ?? null);
   const [memberData, setMemberData] = useState<MembershipData | null>(cachedSnapshot?.memberData ?? null);
   // viewMode === null means the membership API has not yet responded.
@@ -451,7 +401,141 @@ export default function BusinessDashboard() {
     const seq = ++fetchSeqRef.current;
     try {
       const authHeaders = { ...getAuthHeaders() };
-      const [optionsRes, activeRes, ownerRes] = await Promise.all([
+      const loadAffiliateSummary = () => {
+        // Load partner/Rewardful summary in the background so it never blocks
+        // Active Organization or Organization Control Center from rendering.
+        void fetch("/api/affiliate/dashboard", {
+          headers: authHeaders,
+          credentials: "include",
+          cache: "no-store",
+        })
+          .then(async (res) => (res.ok ? res.json() : null))
+          .then((summary) => {
+            if (seq === fetchSeqRef.current) {
+              setAffiliateSummary(summary);
+              const existing = readDashboardSnapshot<DashboardSnapshot>(user?.id);
+              if (existing) {
+                writeDashboardSnapshot({ ...existing, affiliateSummary: summary, savedAt: Date.now() });
+              }
+            }
+          })
+          .catch(() => {
+            if (seq === fetchSeqRef.current) {
+              setAffiliateSummary(null);
+            }
+          });
+      };
+
+      // If OrganizationHub already started prefetching this exact workspace,
+      // reuse its in-flight result instead of firing a duplicate /api/business/mine.
+      const prefetched = await awaitInFlightBusinessDashboardPrefetch<DashboardSnapshot>(user?.id);
+      if (seq !== fetchSeqRef.current) return false;
+      if (prefetched?.ownerData && prefetched.activeWorkspace && prefetched.viewMode) {
+        setWorkspaceOptions(prefetched.workspaceOptions ?? []);
+        setActiveWorkspace(prefetched.activeWorkspace);
+        setWorkspaceSelectionRequired(false);
+        setOwnerData(prefetched.ownerData);
+        setViewMode(prefetched.viewMode);
+        if (prefetched.affiliateSummary) {
+          setAffiliateSummary(prefetched.affiliateSummary);
+        }
+        if (prefetched.ownerData.business?.name === DEFAULT_BUSINESS_NAME) {
+          setSetupMode(true);
+        }
+        loadAffiliateSummary();
+        return true;
+      }
+
+      // Single-request fast path for owners/admins: /api/business/mine includes
+      // the active workspace and authorized workspace options when available.
+      const ownerRes = await fetch("/api/business/mine", {
+        headers: authHeaders,
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (seq !== fetchSeqRef.current) return false;
+
+      if (ownerRes.ok) {
+        const json = await ownerRes.json();
+        if (seq !== fetchSeqRef.current) return false;
+        const hasBundledWorkspace =
+          Boolean(json.workspace?.organizationId)
+          && Boolean(json.workspace?.organizationName)
+          && Boolean(json.workspace?.locationId)
+          && Array.isArray(json.workspaceOptions);
+
+        let resolvedOptions: WorkspaceOption[] = hasBundledWorkspace ? json.workspaceOptions : [];
+        let resolvedWorkspace: ActiveWorkspace | null = hasBundledWorkspace
+          ? {
+              organizationId: json.workspace.organizationId,
+              organizationName: json.workspace.organizationName,
+              locationId: json.workspace.locationId,
+              locationName: json.workspace.locationName,
+            }
+          : null;
+
+        if (!hasBundledWorkspace) {
+          const [optionsRes, activeRes] = await Promise.all([
+            fetch("/api/business/workspace/options", {
+              headers: authHeaders,
+              credentials: "include",
+              cache: "no-store",
+            }),
+            fetch("/api/business/workspace/active", {
+              headers: authHeaders,
+              credentials: "include",
+              cache: "no-store",
+            }),
+          ]);
+          if (seq !== fetchSeqRef.current) return false;
+          if (optionsRes.ok) {
+            const optionsJson = await optionsRes.json();
+            if (seq !== fetchSeqRef.current) return false;
+            resolvedOptions = Array.isArray(optionsJson.organizations) ? optionsJson.organizations : [];
+          }
+          if (!activeRes.ok) {
+            const activeError = await activeRes.json().catch(() => ({}));
+            if (seq !== fetchSeqRef.current) return false;
+            clearDashboardSnapshot(user?.id);
+            if (activeError.code === "WORKSPACE_SELECTION_REQUIRED") {
+              setWorkspaceSelectionRequired(true);
+              setViewMode("none");
+              return false;
+            }
+            throw new Error(activeError.error || "Could not resolve workspace.");
+          }
+          const activeJson = await activeRes.json();
+          if (seq !== fetchSeqRef.current) return false;
+          resolvedWorkspace = activeJson.workspace;
+        }
+
+        const resolvedMode = json.callerRole === "admin" ? "admin" : "owner";
+        setWorkspaceOptions(resolvedOptions);
+        setActiveWorkspace(resolvedWorkspace);
+        setWorkspaceSelectionRequired(false);
+        setOwnerData(json);
+        setViewMode(resolvedMode);
+        if (json.business?.name === DEFAULT_BUSINESS_NAME) {
+          setSetupMode(true);
+        }
+        if (user?.id && resolvedWorkspace) {
+          writeDashboardSnapshot({
+            userId: user.id,
+            savedAt: Date.now(),
+            workspaceOptions: resolvedOptions,
+            activeWorkspace: resolvedWorkspace,
+            ownerData: json,
+            memberData: null,
+            viewMode: resolvedMode,
+            affiliateSummary: readDashboardSnapshot<DashboardSnapshot>(user.id)?.affiliateSummary ?? null,
+          });
+        }
+        loadAffiliateSummary();
+        return true;
+      }
+
+      // Non-owner/admin or workspace selection required: fetch workspace context and membership in parallel.
+      const [optionsRes, activeRes, initialMemberRes] = await Promise.all([
         fetch("/api/business/workspace/options", {
           headers: authHeaders,
           credentials: "include",
@@ -462,12 +546,14 @@ export default function BusinessDashboard() {
           credentials: "include",
           cache: "no-store",
         }),
-        fetch("/api/business/mine", {
+        fetch("/api/business/membership", {
           headers: authHeaders,
           credentials: "include",
+          cache: "no-store",
         }),
       ]);
       if (seq !== fetchSeqRef.current) return false;
+
       let resolvedOptions: WorkspaceOption[] = [];
       if (optionsRes.ok) {
         const optionsJson = await optionsRes.json();
@@ -491,61 +577,9 @@ export default function BusinessDashboard() {
       const resolvedWorkspace: ActiveWorkspace = activeJson.workspace;
       setActiveWorkspace(resolvedWorkspace);
       setWorkspaceSelectionRequired(false);
+      loadAffiliateSummary();
 
-      // Load partner/Rewardful summary in the background so it never blocks
-      // Active Organization or Organization Control Center from rendering.
-      void fetch("/api/affiliate/dashboard", {
-        headers: authHeaders,
-        credentials: "include",
-        cache: "no-store",
-      })
-        .then(async (res) => (res.ok ? res.json() : null))
-        .then((summary) => {
-          if (seq === fetchSeqRef.current) {
-            setAffiliateSummary(summary);
-            const existing = readDashboardSnapshot(user?.id);
-            if (existing) {
-              writeDashboardSnapshot({ ...existing, affiliateSummary: summary, savedAt: Date.now() });
-            }
-          }
-        })
-        .catch(() => {
-          if (seq === fetchSeqRef.current) {
-            setAffiliateSummary(null);
-          }
-        });
-
-      // Owner / admin response already fetched in parallel above
-      if (ownerRes.ok) {
-        const json = await ownerRes.json();
-        if (seq !== fetchSeqRef.current) return false;
-        const resolvedMode = json.callerRole === "admin" ? "admin" : "owner";
-        setOwnerData(json);
-        setViewMode(resolvedMode);
-        if (json.business?.name === DEFAULT_BUSINESS_NAME) {
-          setSetupMode(true);
-        }
-        if (user?.id) {
-          writeDashboardSnapshot({
-            userId: user.id,
-            savedAt: Date.now(),
-            workspaceOptions: resolvedOptions,
-            activeWorkspace: resolvedWorkspace,
-            ownerData: json,
-            memberData: null,
-            viewMode: resolvedMode,
-            affiliateSummary: readDashboardSnapshot(user.id)?.affiliateSummary ?? null,
-          });
-        }
-        return true;
-      }
-
-      // Try member
-      let memberRes = await fetch("/api/business/membership", {
-        headers: authHeaders,
-        credentials: "include",
-        cache: "no-store",
-      });
+      let memberRes = initialMemberRes;
 
       // A 403 here can happen when the client's auth session is stale right
       // after accepting a re-invite (access tier not yet updated). Refresh
@@ -605,12 +639,21 @@ export default function BusinessDashboard() {
       });
       const body = await response.json();
       if (!response.ok) throw body;
-      clearDashboardSnapshot(user?.id);
+      noteWorkspaceSelected(user?.id, organizationId, locationId);
+      // Show this location's saved copy at once, if any, while it refreshes.
+      const saved = readDashboardSnapshot<DashboardSnapshot>(user?.id);
       setActiveWorkspace(body.workspace);
       setOwnerData(null);
       setMemberData(null);
       setAffiliateSummary(null);
-      setLoading(true);
+      if (saved) {
+        setOwnerData(saved.ownerData);
+        setMemberData(saved.memberData);
+        setAffiliateSummary(saved.affiliateSummary);
+        setViewMode(saved.viewMode);
+      } else {
+        setLoading(true);
+      }
       const found = await fetchData();
       if (!found) throw new Error(t("businessDashboard.notifications.workspaceLoadFailed"));
     } catch (error: any) {

@@ -47,6 +47,8 @@ import { isOriginalDevelopmentStudioPath } from "@/lib/developmentPhysicianStudi
 const DevelopmentPhysicianStudio = lazy(() => import("@/components/pro/DevelopmentPhysicianStudio"));
 
 const PilotProgramAdmin = lazy(() => import("@/pages/PilotProgramAdmin"));
+const BusinessDashboard = lazy(() => import("@/pages/BusinessDashboard"));
+const OrganizationHub = lazy(() => import("@/pages/OrganizationHub"));
 
 // DEV-ONLY: responsive modal bounds test harness.
 // Static import (no lazy) so the module is compiled into the main bundle and
@@ -1270,9 +1272,9 @@ export default function Router() {
         <Route path="/activate/business-pilot" component={lazy(() => import("@/pages/BusinessPilotActivation"))} />
         <Route path="/business/start" component={lazy(() => import("@/pages/BusinessStart"))} />
         <Route path="/business/setup" component={lazy(() => import("@/pages/BusinessSetup"))} />
-        <Route path="/business/dashboard" component={lazy(() => import("@/pages/BusinessDashboard"))} />
-        <Route path="/business-dashboard" component={lazy(() => import("@/pages/BusinessDashboard"))} />
-        <Route path="/business-organizations" component={lazy(() => import("@/pages/OrganizationHub"))} />
+        <Route path="/business/dashboard" component={BusinessDashboard} />
+        <Route path="/business-dashboard" component={BusinessDashboard} />
+        <Route path="/business-organizations" component={OrganizationHub} />
         <Route path="/business/join" component={lazy(() => import("@/pages/BusinessInviteAccept"))} />
         <Route path="/org-success-center" component={lazy(() => import("@/pages/OrganizationSuccessCenter"))} />
         <Route path="/family-info" component={FamilyInfoPage} />
