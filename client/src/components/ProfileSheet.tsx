@@ -1,6 +1,7 @@
 import { WalkthroughSettings } from "@/components/walkthrough/WalkthroughControls";
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useOrgBranding } from "@/hooks/useOrgBranding";
 import { useOrgFlag } from "@/contexts/OrgContext";
 import { useLocation } from "wouter";
@@ -54,7 +55,8 @@ import { LegacyNarration } from "@/components/LegacyNarration";
 import { useToast } from "@/hooks/use-toast";
 import MealReminders from "@/components/MealReminders";
 import { MealReminderPanelFrame } from "@/components/MealReminderPanelFrame";
-import { useUpdateState } from "@/contexts/UpdateContext";
+import { useReleaseNotice } from "@/hooks/useReleaseNotice";
+import { UpdateBanner } from "@/components/UpdateBanner";
 import { canAccessMealBuilders } from "@/lib/subscriptionCheck";
 import { useUpgradeModal } from "@/contexts/UpgradeModalContext";
 import { Capacitor } from "@capacitor/core";
@@ -71,6 +73,7 @@ interface ProfileSheetProps {
 export function ProfileSheet({ children }: ProfileSheetProps) {
   const [, setLocation] = useLocation();
   const { t } = useTranslation();
+  const { t: releaseCopy } = useConsumerCopy();
   const { user, setUser, refreshUser } = useAuth();
   const { requestUpgrade } = useUpgradeModal();
   const { fontSize, setFontSize } = useFontSize();
@@ -83,7 +86,8 @@ export function ProfileSheet({ children }: ProfileSheetProps) {
   const [showPhotoOptions, setShowPhotoOptions] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { hasUpdate, currentVersionLabel } = useUpdateState();
+  const { pending, needsRefresh: hasUpdate, releaseId, releaseNotes } =
+    useReleaseNotice(user?.id);
 
   const userName = user?.name || user?.username || "User";
   const userEmail = user?.email || "";
@@ -461,10 +465,16 @@ export function ProfileSheet({ children }: ProfileSheetProps) {
                 {t("upToDate")}
               </span>
             ) : hasUpdate ? (
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-500/20 border border-amber-500/40 text-amber-300">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                {t("updateAvailable")}
-              </span>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                aria-label={releaseCopy("Refresh now")}
+                title={t("updateAvailable")}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-500/20 border border-amber-500/40 text-amber-300"
+              >
+                <RefreshCcw className="h-3 w-3" />
+                {releaseCopy("Refresh now")}
+              </button>
             ) : (
               <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-lime-500/15 border border-lime-500/30 text-lime-400">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-lime-400" />
@@ -473,6 +483,17 @@ export function ProfileSheet({ children }: ProfileSheetProps) {
             )}
           </div>
         </div>
+
+        {pending && (
+          <UpdateBanner
+            key={`${user?.id ?? "guest"}:${releaseId}`}
+            show={pending}
+            releaseNotes={releaseNotes}
+            releaseId={releaseId}
+            accountId={user?.id}
+            inline
+          />
+        )}
 
         {/* Meal Reminders */}
         <div className="mt-4">
