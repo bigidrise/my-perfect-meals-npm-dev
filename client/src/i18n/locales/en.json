@@ -5850,6 +5850,12 @@
     "navigation": "Business workspace navigation"
   },
   "organizationHub": {
+    "archive": "Archive",
+    "restore": "Restore",
+    "actions": "Options for {{name}}",
+    "archivedTitle": "Archived Organizations ({{total}})",
+    "archiveNote": "Only changes your list. Membership and billing stay the same.",
+    "archiveFailed": "Could not update your organization list. Please try again.",
     "title": "Your organizations",
     "description": "Each workspace keeps its own invitations, team, clients, locations, policies, and reporting.",
     "loading": "Loading organizations",

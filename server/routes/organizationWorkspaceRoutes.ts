@@ -18,6 +18,11 @@ import {
 } from "../services/organizationBillingLifecycleService";
 import { changeStudioAddonAttachment, StudioAddonAttachmentError } from "../services/studioAddonAttachment";
 import { changeOrganizationOwnerAttachment, OrganizationOwnerAttachmentError } from "../services/organizationOwnerAttachment";
+import {
+  listArchivedOrganizationIds,
+  OrganizationArchiveUnavailableError,
+  setOrganizationArchived,
+} from "../services/organizationArchiveService";
 import { resolveStripeRedirectOrigin } from "../services/stripeRedirectOrigin";
 
 const router = Router();
@@ -268,6 +273,33 @@ router.post("/organization-access/:businessId/:action", requireAuth, async (req,
     return res.status(503).json({
       error: "Unable to confirm the Organization renewal change. Please refresh before trying again.",
     });
+  }
+});
+
+router.get("/archived", async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  try {
+    return res.json(await listArchivedOrganizationIds((req as any).authUser.id));
+  } catch (error) {
+    return handleWorkspaceError(res, error);
+  }
+});
+
+const ORGANIZATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+router.post("/organizations/:organizationId/:action", requireAuth, async (req, res) => {
+  const { organizationId, action } = req.params;
+  if ((action !== "archive" && action !== "restore") || !ORGANIZATION_ID.test(organizationId)) {
+    return res.status(404).json({ error: "Unknown Organization action." });
+  }
+  try {
+    await setOrganizationArchived((req as any).authUser.id, organizationId, action === "archive");
+    return res.json({ organizationId, archived: action === "archive" });
+  } catch (error) {
+    if (error instanceof OrganizationArchiveUnavailableError) {
+      return res.status(503).json({ error: "Archiving is not available yet." });
+    }
+    return handleWorkspaceError(res, error);
   }
 });
 

@@ -1,7 +1,13 @@
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { Building2, ChevronRight, CircleHelp, Loader2, MapPin, Plus, ShieldCheck } from "lucide-react";
+import { Archive, Building2, ChevronDown, ChevronRight, CircleHelp, Loader2, MapPin, MoreVertical, Plus, ShieldCheck } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { OrganizationAccessCard } from "@/components/OrganizationAccessCard";
 import { useAuth } from "@/contexts/AuthContext";
@@ -55,6 +61,7 @@ export default function OrganizationHub() {
     pendingPilots: PendingPilot[];
     activeOrganizationId: string | null;
     selectedKey: string | null;
+    archivedIds?: string[] | null;
   }>(user?.id);
   const [organizations, setOrganizations] = useState<WorkspaceOrganization[]>(
     cachedHub?.organizations ?? [],
@@ -62,6 +69,10 @@ export default function OrganizationHub() {
   const [pendingPilots, setPendingPilots] = useState<PendingPilot[]>(
     cachedHub?.pendingPilots ?? [],
   );
+  // null: archiving is unavailable, so no archive controls are offered.
+  const [archivedIds, setArchivedIds] = useState<string[] | null>(cachedHub?.archivedIds ?? null);
+  const [archivingId, setArchivingId] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState(false);
   const [loading, setLoading] = useState(!cachedHub);
   const [openingKey, setOpeningKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,16 +93,21 @@ export default function OrganizationHub() {
       fetch("/api/business/workspace/options", { credentials: "include" }),
       fetch("/api/business/workspaces", { credentials: "include" }),
       fetch("/api/business/workspace/active", { credentials: "include", cache: "no-store" }),
+      // Optional: a failure here must never stop the organization list loading.
+      fetch("/api/business/workspace/archived", { credentials: "include", cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null),
     ])
-      .then(async ([workspaceResponse, pilotResponse, activeResponse]) => {
+      .then(async ([workspaceResponse, pilotResponse, activeResponse, archiveData]) => {
         if (!workspaceResponse.ok) throw new Error("Could not load your organizations.");
         return {
           workspaceData: await workspaceResponse.json(),
           pilotData: pilotResponse.ok ? await pilotResponse.json() : { workspaces: [] },
           activeData: activeResponse.ok ? await activeResponse.json() : null,
+          archiveData,
         };
       })
-      .then(({ workspaceData, pilotData, activeData }) => {
+      .then(({ workspaceData, pilotData, activeData, archiveData }) => {
         if (!active) return;
         const resolvedOrganizations: WorkspaceOrganization[] = Array.isArray(workspaceData?.organizations)
           ? workspaceData.organizations
@@ -106,6 +122,11 @@ export default function OrganizationHub() {
         setActiveOrganizationId(resolvedActiveOrgId);
         setSelectedKey(resolvedSelectedKey);
         setPendingPilots(resolvedPendingPilots);
+        const resolvedArchivedIds: string[] | null = archiveData?.available === true
+          && Array.isArray(archiveData.organizationIds)
+          ? archiveData.organizationIds
+          : null;
+        setArchivedIds(resolvedArchivedIds);
         if (user?.id) {
           writeOrganizationHubSnapshot({
             userId: user.id,
@@ -114,6 +135,7 @@ export default function OrganizationHub() {
             pendingPilots: resolvedPendingPilots,
             activeOrganizationId: resolvedActiveOrgId,
             selectedKey: resolvedSelectedKey,
+            archivedIds: resolvedArchivedIds,
           });
         }
         if (current && user?.id) {
@@ -168,6 +190,32 @@ export default function OrganizationHub() {
     window.addEventListener("focus", recheck);
     return () => window.removeEventListener("focus", recheck);
   }, []);
+
+  async function setArchived(organizationId: string, archived: boolean) {
+    setArchivingId(organizationId);
+    setArchiveError(false);
+    try {
+      const response = await fetch(
+        `/api/business/workspace/organizations/${organizationId}/${archived ? "archive" : "restore"}`,
+        { method: "POST", credentials: "include" },
+      );
+      if (!response.ok) throw new Error("archive failed");
+      const next = (archivedIds ?? []).filter((id) => id !== organizationId);
+      if (archived) next.push(organizationId);
+      setArchivedIds(next);
+      if (user?.id) {
+        const snapshot = readOrganizationHubSnapshot<any>(user.id);
+        if (snapshot) writeOrganizationHubSnapshot({ ...snapshot, archivedIds: next });
+      }
+    } catch {
+      setArchiveError(true);
+    } finally {
+      setArchivingId(null);
+    }
+  }
+
+  const activeList = organizations.filter((organization) => !archivedIds?.includes(organization.id));
+  const archivedList = organizations.filter((organization) => archivedIds?.includes(organization.id));
 
   async function openOrganization(organizationId: string, locationId: string) {
     const key = `${organizationId}:${locationId}`;
@@ -287,7 +335,13 @@ export default function OrganizationHub() {
           </Card>
         ))}
 
-        {organizations.map((organization) => (
+        {archiveError && (
+          <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
+            {tr("archiveFailed")}
+          </div>
+        )}
+
+        {activeList.map((organization) => (
           <Card key={organization.id} className="overflow-hidden border-white/10 bg-white/[0.05] text-white">
             <CardContent className="p-0">
               <div className="border-b border-white/10 p-5">
@@ -307,6 +361,25 @@ export default function OrganizationHub() {
                       </span>
                     </div>
                   </div>
+                  {archivedIds && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        disabled={archivingId !== null}
+                        aria-label={tr("actions", { name: organization.name })}
+                        className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg bg-white/10 text-white disabled:opacity-50"
+                      >
+                        {archivingId === organization.id
+                          ? <Loader2 className="h-4 w-4 animate-spin" />
+                          : <MoreVertical className="h-5 w-5" />}
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="max-w-[16rem] border-white/20 bg-zinc-950 text-white">
+                        <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => void setArchived(organization.id, true)}>
+                          <Archive className="h-4 w-4" /> {tr("archive")}
+                        </DropdownMenuItem>
+                        <p className="px-2 pb-1.5 text-xs text-gray-300">{tr("archiveNote")}</p>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </div>
               </div>
 
@@ -350,6 +423,34 @@ export default function OrganizationHub() {
           >
             <Plus className="h-4 w-4" /> {tr("addOrganization")}
           </button>
+        )}
+        {archivedList.length > 0 && (
+          <details className="rounded-2xl border border-white/10 bg-white/[0.05] p-4">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
+              <Archive className="h-4 w-4 text-blue-300" />
+              {tr("archivedTitle", { total: archivedList.length })}
+              <ChevronDown className="ml-auto h-4 w-4" />
+            </summary>
+            <p className="mt-1 text-xs text-gray-300">{tr("archiveNote")}</p>
+            <ul className="mt-3 space-y-2">
+              {archivedList.map((organization) => (
+                <li key={organization.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{organization.name}</p>
+                    <p className="text-xs text-gray-300">{localizedRole(organization.role)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={archivingId !== null}
+                    onClick={() => void setArchived(organization.id, false)}
+                    className="h-11 flex-shrink-0 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {tr("restore")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {!loading && user?.id && (
           <OrganizationAccessCard
