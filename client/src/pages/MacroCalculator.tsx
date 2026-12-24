@@ -1,3 +1,4 @@
+import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { resolveNutritionTimezone } from "@/components/BuilderCalendarBoundary";
 import { getTodayISOSafe } from "@/utils/midnight";
 import { MeasurementInput } from "@/components/macro-targeting/MeasurementInput";
@@ -3430,6 +3431,7 @@ function AccountMacroCounter() {
                       size="sm"
                       disabled={!isDirty || !isCalcInputValid || isSaving}
                       onClick={handleQuickSave}
+                      data-walkthrough-target="macro-maintenance-update"
                       className={`text-white font-semibold text-xs rounded-lg px-3 py-1.5 h-auto disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300 ${isDirty && isCalcInputValid ? "bg-lime-600 hover:bg-lime-500 ring-2 ring-orange-400 shadow-[0_0_14px_rgba(251,146,60,0.55)] animate-pulse" : "bg-lime-600 hover:bg-lime-500"}`}
                     >
                       <Save className="h-3 w-3 mr-1" />
@@ -3454,6 +3456,8 @@ function AccountMacroCounter() {
               {/* Spacer matching the fixed bar height so content isn't hidden underneath */}
               {results && <div className="h-28" />}
 
+              <WalkthroughPageButton />
+
               {/* Recalculate with Chef Button */}
               <Card className="bg-black/30 backdrop-blur-lg border border-lime-500/30 shadow-lg">
                 <CardContent className="p-4 flex items-center justify-between">
@@ -3469,6 +3473,7 @@ function AccountMacroCounter() {
                     variant="outline"
                     className="bg-black/60 text-white  border border-white/60 hover:bg-black/80 hover:text-white"
                     data-testid="recalculate-with-chef"
+                    data-walkthrough-target="macro-maintenance-recalculate"
                   >
                     <ChefHat className="h-4 w-4 mr-2 text-white" />
                     {t("recalculate")}
@@ -3640,6 +3645,7 @@ function AccountMacroCounter() {
               <Card
                 id="details-card"
                 data-testid="macro-details-card"
+                data-walkthrough-target="macro-maintenance-details"
                 className="bg-zinc-900/80 rounded-2xl border border-white/30 text-white mt-5"
               >
                 <CardContent className="p-5">
@@ -4042,6 +4048,7 @@ function AccountMacroCounter() {
               {results ? (
                 <Card
                   data-testid="macro-results"
+                  data-walkthrough-target="macro-maintenance-targets"
                   className="bg-zinc-900/80 border border-white/30 text-white"
                 >
                     <CardContent className="p-5">

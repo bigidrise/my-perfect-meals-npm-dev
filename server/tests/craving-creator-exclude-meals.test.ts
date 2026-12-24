@@ -127,7 +127,7 @@ jest.mock("../services/protocolEnvelope", () => ({
     alphaGalContext: null,
   }),
   enforceBeforeGenerate: jest.fn().mockReturnValue({ layers: { procedural: null } }),
-  scanGeneratedOutput:   jest.fn().mockReturnValue([]),
+  scanGeneratedOutput:   jest.fn().mockReturnValue({ passed: true, violations: [], instructionViolations: [], message: "" }),
   filterMealsByProtocol: jest.fn().mockImplementation((meals: any[]) => meals),
   buildGuestEnvelope:    jest.fn().mockReturnValue({ dietaryIdentity: [], allergies: [] }),
 }));

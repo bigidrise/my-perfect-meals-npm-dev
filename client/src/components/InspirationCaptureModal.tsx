@@ -21,6 +21,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { RecipePreviewDetails } from "@/components/RecipePreviewDetails";
 import { PillButton } from "@/components/ui/pill-button";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import AlphaGalBadge from "@/components/AlphaGalBadge";
@@ -628,6 +629,7 @@ export default function InspirationCaptureModal({
         body.content = capturedText;
       }
 
+      body.acceptsRecipePreview = true;
       const res = await fetch(apiUrl("/api/inspiration/capture"), {
         method: "POST",
         headers: {
@@ -792,6 +794,7 @@ export default function InspirationCaptureModal({
           : {}),
       };
 
+      (body as any).acceptsRecipePreview = true;
       const res = await fetch(apiUrl("/api/inspiration/capture"), {
         method: "POST",
         headers: { "Content-Type": "application/json", ...getAuthHeaders() },
@@ -1598,6 +1601,12 @@ export default function InspirationCaptureModal({
                                   })}
                             </p>
                           )}
+                          {opt.recipePreview && (
+                            <p className="mt-1.5 text-xs text-orange-300">{t("recipePreview.title")}</p>
+                          )}
+                          {opt.nutritionVerification === "consistency_checked_estimate" && (
+                            <p className="mt-1.5 text-xs text-white/80">{t("recipePreview.estimate")}</p>
+                          )}
                           {opt.nutrition && (
                             <div className="mt-1.5">
                               <p className="text-white/80 text-[11px] leading-snug">
@@ -1624,8 +1633,9 @@ export default function InspirationCaptureModal({
 
                 {/* Action buttons — always visible; cards stay up until user explicitly clears them */}
                 <div className="space-y-2">
+                  {mealData?.recipePreview && <RecipePreviewDetails meal={mealData} />}
                   <div className="flex gap-2">
-                    <button
+                    {!mealData?.recipePreview && <button
                       onClick={handleSave}
                       disabled={isSaving}
                       className="flex-1 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-semibold text-sm transition-all active:scale-95 flex items-center justify-center gap-2"
@@ -1646,7 +1656,7 @@ export default function InspirationCaptureModal({
                           {t("inspiration.saveThisVersion")}
                         </>
                       )}
-                    </button>
+                    </button>}
                     <button
                       onClick={() => void handleTryMore()}
                       disabled={isRegenerating}
@@ -1751,6 +1761,10 @@ export default function InspirationCaptureModal({
                         {mealData.description}
                       </p>
                     )}
+                    {mealData.recipePreview && <RecipePreviewDetails meal={mealData} showName={false} />}
+                    {mealData.nutritionVerification === "consistency_checked_estimate" && (
+                      <p className="text-white/80 text-xs">{t("recipePreview.estimate")}</p>
+                    )}
                     {mealData.nutrition && (
                       <div>
                         <p className="mb-2 text-white/80 text-xs leading-snug">
@@ -1805,7 +1819,7 @@ export default function InspirationCaptureModal({
 
                   <div className="space-y-2">
                     <div className="flex gap-2">
-                      <button
+                      {!mealData.recipePreview && <button
                         onClick={handleSave}
                         disabled={isSaving}
                         className="flex-1 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-semibold text-sm transition-all active:scale-95 flex items-center justify-center gap-2"
@@ -1817,7 +1831,7 @@ export default function InspirationCaptureModal({
                         ) : (
                           <><Heart className="h-4 w-4" />{t("inspiration.saveToFavorites")}</>
                         )}
-                      </button>
+                      </button>}
                       <button
                         onClick={clearScan}
                         className="px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/12 border border-white/10 text-white font-semibold text-sm transition-all active:scale-95"

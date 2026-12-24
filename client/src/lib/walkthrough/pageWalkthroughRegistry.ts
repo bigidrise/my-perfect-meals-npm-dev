@@ -54,7 +54,6 @@ const dashboardTargets = [
   "card-saved-meals",
   "card-inspiration",
   "medical-sources",
-  "meal-builders",
 ] as const;
 
 export const dashboardWalkthrough: PageWalkthrough = {
@@ -357,6 +356,21 @@ const pageWalkthroughs: Record<string, PageWalkthrough> = {
   "/anti-inflammatory-menu-builder": builderBoardWalkthrough("anti-inflammatory-board"),
   "/general-nutrition-builder/build": builderBoardWalkthrough("general-nutrition-board"),
   "/performance-competition-builder": builderBoardWalkthrough("performance-board"),
+  "/macro-calculator": {
+    id: "macro-calculator",
+    version: 1,
+    steps: [
+      "macro-maintenance-details",
+      "macro-maintenance-targets",
+      "macro-maintenance-update",
+      "macro-maintenance-recalculate",
+    ].map(id => ({
+      id,
+      target: `[data-walkthrough-target="${id}"]`,
+      titleKey: `macroMaintenance.${id}.title`,
+      descriptionKey: `macroMaintenance.${id}.description`,
+    })),
+  },
   "/dashboard": dashboardWalkthrough,
   "/builders": builderSelectionWalkthrough,
   "/diabetic-builder": builderEntryWalkthrough("diabetic-entry"),

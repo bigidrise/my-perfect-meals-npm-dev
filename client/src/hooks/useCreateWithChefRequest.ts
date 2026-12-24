@@ -57,6 +57,8 @@ interface Meal {
   starchyCarbs?: number;
   fibrousCarbs?: number;
   mealType?: string;
+  nutritionVerification?: string;
+  recipePreview?: boolean;
   nutrition?: {
     calories: number;
     protein: number;
@@ -81,6 +83,8 @@ interface SafetyOptions {
   governanceOverrideToken?: string;
   actionRequest?: string;
   authorizationAction?: string;
+  /** Only for callers that show a recipe without nutrition. */
+  acceptsRecipePreview?: boolean;
 }
 
 export interface ExplicitOverride {
@@ -194,6 +198,7 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
           governanceOverrideToken: safetyOptions?.governanceOverrideToken,
           actionRequest: safetyOptions?.actionRequest,
           authorizationAction: safetyOptions?.authorizationAction,
+          acceptsRecipePreview: safetyOptions?.acceptsRecipePreview === true,
           strictMode: strictMode === true,
           explicitOverride: explicitOverride || null,
           userDietOverride: userDietOverride === true,
@@ -229,7 +234,15 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
       const generatedMeal = data.meals[0];
       const mealId = generatedMeal.id || `chef-${Date.now()}`;
 
+      // No numbers at all for a preview: a zero would read as a verified value.
+      if (generatedMeal.recipePreview) {
+        stopProgressTicker();
+        setGenerating(false);
+        return { ...generatedMeal, id: mealId, title: generatedMeal.name } as Meal;
+      }
+
       const meal: Meal = {
+        nutritionVerification: generatedMeal.nutritionVerification,
         id: mealId,
         name: generatedMeal.name,
         title: generatedMeal.name,

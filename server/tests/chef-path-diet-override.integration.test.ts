@@ -41,17 +41,19 @@ const mockRecipeResponses: string[] = [];
 // If the pipeline still applied vegan validation after a keto override, the
 // compliance loop (line 3598-3646) would trigger a re-generation hint and
 // eventually set dietaryComplianceVerified = false — making the bug visible.
+// Quantities and figures describe one plausible serving: nutrition is checked
+// against the ingredients, so fixtures can no longer carry arbitrary numbers.
 const KETO_CAKE_RESPONSE = JSON.stringify({
   name: "Keto Strawberry Cream Cake",
   description:
     "A rich almond-flour cake layered with cream cheese frosting and fresh strawberries.",
   ingredients: [
-    { name: "almond flour",       quantity: "1",   unit: "cup"  },
-    { name: "cream cheese", notes: "full-fat",       quantity: "4",   unit: "oz"   }, // vegan-illegal
-    { name: "eggs",               quantity: "2",   unit: "large" }, // vegan-illegal
+    { name: "almond flour",       quantity: "2",   unit: "tbsp" },
+    { name: "cream cheese", notes: "full-fat",       quantity: "1",   unit: "oz"   }, // vegan-illegal
+    { name: "eggs",               quantity: "1",   unit: "large" }, // vegan-illegal
     { name: "erythritol",         quantity: "3",   unit: "tbsp" },
     { name: "fresh strawberries", quantity: "1/2", unit: "cup"  },
-    { name: "butter",             quantity: "2",   unit: "tbsp" }, // vegan-illegal
+    { name: "butter",             quantity: "1",   unit: "tsp"  }, // vegan-illegal
     { name: "vanilla extract",    quantity: "1",   unit: "tsp"  },
   ],
   instructions:
@@ -161,6 +163,10 @@ jest.mock("../services/protocolEnvelope", () => ({
 
 // ── Mock: hubCoupling ──────────────────────────────────────────────────────────
 jest.mock("../services/hubCoupling", () => ({
+  resolveMultiHubCoupling: jest.fn().mockResolvedValue({ couplings: [], activeHubTypes: [], primaryHubType: null, primaryCoupling: null, combinedPromptFragment: "" }),
+  validateMealForActiveHubs: jest.fn().mockReturnValue({ isValid: true, violations: [] }),
+  ProtocolConflictError: class ProtocolConflictError extends Error {},
+  MultiHubResolutionUnavailableError: class MultiHubResolutionUnavailableError extends Error {},
   ensureHubsRegistered:    jest.fn().mockResolvedValue(undefined),
   resolveHubCoupling:      jest.fn().mockResolvedValue(null),
   detectHubTypeFromProfile: jest.fn().mockResolvedValue(null),
@@ -421,14 +427,17 @@ describe("Create With Chef ordinary fat guidance and hard-rule repair before ima
       activeConstraints: { consumedStarchExhausted: false },
     },
   }) as unknown as HumanFoodContext;
-  const recipe = (fat: unknown) => JSON.stringify({
+  const recipe = (fat: unknown, starchyCarbs = 4) => JSON.stringify({
     ...JSON.parse(KETO_CAKE_RESPONSE),
     name: "Grilled Chicken Tacos",
     ingredients: [
       { name: "chicken breast", notes: "raw boneless skinless", quantity: "5", unit: "oz" },
       { name: "cabbage", quantity: "1", unit: "cup" },
-      { name: "olive oil", quantity: "1", unit: "tsp" },
+      { name: "lime juice", quantity: "1", unit: "tsp" },
     ],
+    protein: 35,
+    starchyCarbs,
+    calories: 4 * 35 + 4 * (starchyCarbs + 2) + 9 * (typeof fat === "number" && fat >= 0 ? fat : 0),
     fat,
   });
   const request = (foodContext = context()): MealGenerationRequest => ({
@@ -463,7 +472,7 @@ describe("Create With Chef ordinary fat guidance and hard-rule repair before ima
   });
 
   it("allows ordinary total carbohydrate overages when no actual starch or clinical limit fails", async () => {
-    const tooManyCarbs = JSON.stringify({ ...JSON.parse(recipe(24)), starchyCarbs: 45 });
+    const tooManyCarbs = recipe(24, 45);
     mockRecipeResponses.push(tooManyCarbs, tooManyCarbs);
     const result = await generateMealUnified(request());
     expect(result.success).toBe(true);
@@ -546,6 +555,24 @@ describe("Create With Chef ordinary fat guidance and hard-rule repair before ima
     expect(generateMealImageUnified).not.toHaveBeenCalled();
   });
 
+  it("offers a marked preview, never certified figures, when nutrition stays wrong", async () => {
+    const wrong = JSON.stringify({ ...JSON.parse(recipe(10)), protein: 2, calories: 118 });
+    mockRecipeResponses.push(wrong, wrong, wrong);
+    const result = await generateMealUnified({ ...request(), allowRecipePreview: true });
+    expect(result.success).toBe(true);
+    expect(result.meal).toMatchObject({ recipePreview: true, nutritionVerification: "unavailable" });
+  });
+
+  it("never previews against a medical limit or for a client that cannot show it", async () => {
+    const wrong = JSON.stringify({ ...JSON.parse(recipe(10)), protein: 2, calories: 118 });
+    for (const extra of [{}, { allowRecipePreview: true, protocolEnvelope: { ...VEGAN_ENVELOPE, dietaryIdentity: [], medicalHardLimits: ["cardiac"] } }]) {
+      mockRecipeResponses.push(wrong, wrong, wrong);
+      const result = await generateMealUnified({ ...request(), ...extra });
+      expect(result.success).toBe(false);
+      expect(result.meal).toBeUndefined();
+    }
+  });
+
   it("retains the ingredient exclusions during numeric repair", async () => {
     const foodContext = {
       ...context(),
@@ -574,13 +601,26 @@ describe("Create With Chef ordinary fat guidance and hard-rule repair before ima
 });
 
 describe("Create With Chef requested-macro handoff", () => {
-  const recipe = (overrides: Record<string, unknown> = {}) => JSON.stringify({
-    ...JSON.parse(KETO_CAKE_RESPONSE),
-    protein: 30,
-    starchyCarbs: 20,
-    fibrousCarbs: 5,
-    ...overrides,
-  });
+  const recipe = (overrides: Record<string, unknown> = {}) => {
+    const merged: any = {
+      ...JSON.parse(KETO_CAKE_RESPONSE),
+      // One ingredient without reference data keeps the provider estimate in
+      // play, so these cases test request targets rather than recalculation.
+      ingredients: [
+        ...JSON.parse(KETO_CAKE_RESPONSE).ingredients,
+        { name: "keto vanilla glaze", quantity: "1", unit: "tsp" },
+      ],
+      protein: 30,
+      starchyCarbs: 20,
+      fibrousCarbs: 5,
+      ...overrides,
+    };
+    if (!("calories" in overrides)) {
+      const energy = 4 * merged.protein + 4 * (merged.starchyCarbs + merged.fibrousCarbs) + 9 * merged.fat;
+      if (Number.isFinite(energy)) merged.calories = energy;
+    }
+    return JSON.stringify(merged);
+  };
   const chefRequest = (macroTargets?: MealGenerationRequest["macroTargets"]): MealGenerationRequest => ({
     type: "create-with-chef",
     mealType: "breakfast",
@@ -701,7 +741,14 @@ describe("Create With Chef requested-macro handoff", () => {
   });
 
   it("checks per-serving values without multiplying the request by recipe servings", async () => {
-    mockRecipeResponses.push(recipe());
+    // Three servings need three servings' worth of ingredients.
+    mockRecipeResponses.push(recipe({ ingredients: [
+      { name: "almond flour", quantity: "6", unit: "tbsp" },
+      { name: "cream cheese", notes: "full-fat", quantity: "3", unit: "oz" },
+      { name: "eggs", quantity: "3", unit: "large" },
+      { name: "butter", quantity: "1", unit: "tbsp" },
+      { name: "keto vanilla glaze", quantity: "1", unit: "tbsp" },
+    ] }));
     const result = await generateMealUnified({ ...chefRequest({ protein_g: 30, carbs_g: 25 }), servings: 3 });
     expect(result.success).toBe(true);
     expect(result.meal?.protein).toBe(30);
@@ -709,7 +756,10 @@ describe("Create With Chef requested-macro handoff", () => {
   });
 
   it("preserves a legitimate zero rather than replacing it with the legacy fat default", async () => {
-    mockRecipeResponses.push(recipe({ fat: 0 }));
+    mockRecipeResponses.push(recipe({ fat: 0, ingredients: [
+      { name: "plain Greek yogurt", notes: "nonfat", quantity: "2", unit: "cup" },
+      { name: "keto vanilla glaze", quantity: "1", unit: "tsp" },
+    ] }));
     const result = await generateMealUnified(chefRequest({
       fat_g: 0, relationships: { fat_g: "at_most" },
     }));

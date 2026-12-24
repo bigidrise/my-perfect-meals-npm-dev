@@ -41,7 +41,14 @@ describe("actual unified recipe-release wrappers with isolated generators", () =
       .mockResolvedValueOnce({ choices: [{ message: { content: JSON.stringify([invalid, valid]) } }] })
       .mockResolvedValueOnce({ choices: [{ message: { content: JSON.stringify([valid]) } }] });
     const context = vm.createContext({
-      refillSignal: undefined, refillModelCalls: 0, preparationIssues: [],
+      refillSignal: undefined, refillModelCalls: 0, preparationIssues: [], nutritionOnlyFailures: [],
+      varietyMultiHubBlock: "",
+      _varietyEffectiveEnvelope: undefined,
+      varietyMultiHub: { couplings: [] }, diabetesAttempt: undefined, protocolEnvelope: { hasDiabetes: false },
+      singleOption: false, isRefillAttempt: false,
+      // Nutrition reconciliation and specification rules have their own suites.
+      applyNutritionReconciliation: () => ({ ok: true }), normalizeGeneratedIngredientRows: (rows: unknown) => rows,
+      validateIngredientSpecifications: () => [], varietySpecificationLanguage: "en", ingredientSpecificationBlock: "",
       isRecipeMode: false, cravingInput: "lentil salad", validMealType: "lunch",
       category: "meal", dishFamily: "salad", dietBlock: "", dietRestrictions: [], excludeClause: "",
       allergyBlock: "", strictMode: false, avoidanceBlock: "", cuisineGroundingBlock: "",
@@ -58,7 +65,7 @@ describe("actual unified recipe-release wrappers with isolated generators", () =
     expect(context.preparationIssues).toEqual(expect.arrayContaining([expect.stringContaining("cooking method")]));
     expect(await attempt(true)).toEqual([valid]);
     expect(create).toHaveBeenCalledTimes(2);
-    expect(create.mock.calls[1][0].messages[0].content).toContain("Correct the previous ingredient-form/preparation issues");
+    expect(create.mock.calls[1][0].messages[0].content).toContain("Correct the previous ingredient-form/preparation/nutrition issues");
     expect(create.mock.calls[1][0].messages[0].content).toContain("cooking method");
     context.refillSignal = { aborted: true } as any;
     await expect(attempt(true)).rejects.toThrow("time budget");
@@ -106,7 +113,7 @@ describe("actual unified recipe-release wrappers with isolated generators", () =
     const normalize = vm.runInNewContext(`${compiled}\nnormalizeIngredients`, {
       normalizeIngredientsToUS: () => [{ name: "lentils", amount: "1", unit: "cup", preparationNote: "canned, drained" }],
     });
-    expect(normalize([{}], true)[0].notes).toBe("canned, drained");
-    expect(normalize([{}])[0].notes).toBeUndefined(); // Fridge Rescue's default is unchanged.
+    expect(normalize([{}], true)[0].preparationNote).toBe("canned, drained");
+    expect(normalize([{}])[0].preparationNote).toBeUndefined(); // Fridge Rescue's default is unchanged.
   });
 });

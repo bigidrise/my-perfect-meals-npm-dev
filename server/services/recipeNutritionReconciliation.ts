@@ -226,16 +226,44 @@ export function applyRefinedMealNutrition(
   return { ok: true };
 }
 
+/**
+ * A preview shows the recipe without any nutrition. It is allowed only when no
+ * active restriction needs a nutrient value and no recipe target was requested.
+ * The caller's client must also declare that it can display a preview.
+ */
+export function recipePreviewPermitted(input: {
+  accepted: boolean;
+  envelope: any;
+  numericClinicalAuthority: boolean;
+  requestedTargets?: boolean;
+}): boolean {
+  const e = input.envelope;
+  return input.accepted === true && !!e && !input.numericClinicalAuthority && !input.requestedTargets &&
+    !e.hasDiabetes && !e.specialty && !e.glp1DailyTolerance &&
+    (e.medicalHardLimits ?? []).length === 0 && (e.resolvedProtocolIds ?? []).length === 0;
+}
+
+const NUTRITION_FIELDS = ["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs", "totalCarbs",
+  "nutrition", "perServingNutrition", "macros", "nutritionBasis", "complianceSection", "protocolTags"];
+
+/** Removes every unsupported number so it can be neither shown nor logged. */
+export function asRecipePreview<T extends object>(meal: T): T {
+  const preview: any = { ...meal, recipePreview: true, nutritionVerification: "unavailable", medicalBadges: [] };
+  for (const field of NUTRITION_FIELDS) delete preview[field];
+  return preview;
+}
+
 /** Writes ingredient-based values onto the candidate; returns a repair hint if inconsistent. */
 export function applyNutritionReconciliation(
   recipe: any,
   ingredientServings: number,
   options: ReconciliationOptions = {},
-): { ok: true; recalculated: boolean } | { ok: false; hint: string } {
+): { ok: true; recalculated: boolean } | { ok: false; hint: string; reasons: string[] } {
   const result = reconcileRecipeNutrition(recipe, ingredientServings, options);
   if (result.status === "inconsistent") {
     return {
       ok: false,
+      reasons: result.reasons,
       hint: `NUTRITION MISMATCH: ${result.reasons.join("; ")}. Recalculate calories, protein, carbs, ` +
         "starchyCarbs, fibrousCarbs and fat per serving from the final ingredient quantities. " +
         "Preserve the requested dish and all active dietary and clinical protections.",

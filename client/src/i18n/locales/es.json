@@ -6963,6 +6963,24 @@
     }
   },
   "walkthrough": {
+    "macroMaintenance": {
+      "macro-maintenance-details": {
+        "title": "Tu nutrición evoluciona contigo",
+        "description": "Si cambian tu peso, edad, nivel de actividad u objetivos, tus necesidades nutricionales también pueden cambiar. Revisa y actualiza tus datos aquí."
+      },
+      "macro-maintenance-targets": {
+        "title": "Revisa tus nuevos objetivos",
+        "description": "Consulta las calorías, proteínas, carbohidratos y grasas calculados. No necesariamente tienes que cambiar los alimentos que disfrutas cuando cambian tus necesidades nutricionales."
+      },
+      "macro-maintenance-update": {
+        "title": "Actualiza tus macros",
+        "description": "Después de modificar tus datos, selecciona Actualizar macros para guardar tus nuevos objetivos. Cuando tus datos están actualizados, el botón muestra Guardado."
+      },
+      "macro-maintenance-recalculate": {
+        "title": "Repite la configuración guiada",
+        "description": "Selecciona Recalcular si quieres revisar toda la configuración con Chef. Para los cambios habituales, normalmente basta con actualizar tus datos actuales."
+      }
+    },
     "studioClinicianDashboard": {
       "clinician-overview": {
         "title": "Resumen del paciente",
@@ -7785,5 +7803,10 @@
         "description": "¿Todo listo para planificar tus comidas? Descubre las herramientas de planificación disponibles para ti."
       }
     }
+  },
+  "recipePreview": {
+    "title": "Vista previa de receta: nutrición no disponible",
+    "note": "No pudimos verificar la nutrición de esta receta, así que no mostramos calorías ni macros. No se puede guardar, añadir a tu plan ni registrar.",
+    "estimate": "La nutrición mostrada es una estimación."
   }
 }

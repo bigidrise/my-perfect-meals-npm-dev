@@ -36,12 +36,12 @@ const KETO_CRAVING_VARIETY_RESPONSE = JSON.stringify([
     calories: 280, protein: 8, fat: 22, starchyCarbs: 3, fibrousCarbs: 2,
     cookingTime: "35 minutes", difficulty: "Medium",
     ingredients: [
-      { name: "almond flour",       quantity: "1",   unit: "cup"   },
-      { name: "cream cheese", notes: "full-fat",       quantity: "4",   unit: "oz"    },
-      { name: "large eggs", quantity: "2", unit: "each"  },
+      { name: "almond flour",       quantity: "2",   unit: "tbsp"   },
+      { name: "cream cheese", notes: "full-fat",       quantity: "1",   unit: "oz"    },
+      { name: "large eggs", quantity: "1", unit: "each"  },
       { name: "erythritol",         quantity: "3",   unit: "tbsp"  },
       { name: "fresh strawberries", quantity: "1/2", unit: "cup"   },
-      { name: "butter",             quantity: "2",   unit: "tbsp"  },
+      { name: "butter",             quantity: "1",   unit: "tsp"  },
       { name: "vanilla extract",    quantity: "1",   unit: "tsp"   },
     ],
     instructions: "Mix dry. Fold in wet. Bake 22 min. Cool and frost.",
@@ -54,9 +54,9 @@ const KETO_CRAVING_VARIETY_RESPONSE = JSON.stringify([
     calories: 260, protein: 7, fat: 21, starchyCarbs: 2, fibrousCarbs: 2,
     cookingTime: "15 minutes", difficulty: "Easy",
     ingredients: [
-      { name: "cream cheese", notes: "full-fat",       quantity: "6",   unit: "oz"    },
-      { name: "pecans",             quantity: "1/4", unit: "cup"   },
-      { name: "heavy cream",        quantity: "2",   unit: "tbsp"  },
+      { name: "cream cheese", notes: "full-fat",       quantity: "1",   unit: "oz"    },
+      { name: "pecans",             quantity: "1", unit: "tbsp"   },
+      { name: "heavy cream",        quantity: "1",   unit: "tsp"  },
       { name: "erythritol",         quantity: "2",   unit: "tbsp"  },
       { name: "fresh strawberries", quantity: "1/4", unit: "cup"   },
     ],
@@ -70,12 +70,12 @@ const KETO_CRAVING_VARIETY_RESPONSE = JSON.stringify([
     calories: 300, protein: 6, fat: 26, starchyCarbs: 3, fibrousCarbs: 1,
     cookingTime: "40 minutes", difficulty: "Medium",
     ingredients: [
-      { name: "almond flour",  quantity: "3/4", unit: "cup"   },
-      { name: "butter",        quantity: "4",   unit: "tbsp"  },
-      { name: "large eggs", quantity: "3", unit: "each" },
+      { name: "almond flour",  quantity: "2", unit: "tbsp"   },
+      { name: "butter",        quantity: "1",   unit: "tsp"  },
+      { name: "large eggs", quantity: "1", unit: "each" },
       { name: "erythritol",    quantity: "4",   unit: "tbsp"  },
       { name: "strawberries",  quantity: "1/2", unit: "cup"   },
-      { name: "heavy cream",   quantity: "2",   unit: "tbsp"  },
+      { name: "heavy cream",   quantity: "1",   unit: "tsp"  },
     ],
     instructions: "Cream butter. Beat in eggs. Mix dry. Bake 30 min.",
     macros: { calories: 300, protein: 6, fat: 26, carbs: 4 },
@@ -600,13 +600,21 @@ describe("craving path — generateCravingMealOptions: vegan profile + keto over
     // and the mock would still return the KETO response, but a real model would refuse
     // cream cheese and eggs. Here we confirm the function succeeds end-to-end.
     const results = await generateCravingMealOptions(
-      "Strawberry Cake",             // cravingInput
-      "dinner",                      // mealType
-      "test-regression-vegan-001",   // userId — triggers DB lookup returning vegan profile
-      ["keto"],                      // dietaryRestrictionsOverride — replaces stored vegan
-      [],                            // excludeMeals
-      false,                         // strictMode
-      "meal",                        // generationMode
+      "Strawberry Cake",
+      "dinner",
+      "test-regression-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     expect(results).toBeDefined();
     expect(Array.isArray(results)).toBe(true);
@@ -615,8 +623,21 @@ describe("craving path — generateCravingMealOptions: vegan profile + keto over
 
   it("OpenAI was invoked — the pipeline reached LLM generation, not a cache/error short-circuit", async () => {
     await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-regression-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-regression-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     expect(capturedCravingCalls.length).toBeGreaterThanOrEqual(1);
   });
@@ -630,8 +651,21 @@ describe("craving path — generateCravingMealOptions: vegan profile + keto over
     // If the old Set-union merge bug were present (["vegan","keto"] merged diet),
     // buildDietPromptBlock would take the first element ("vegan") → "USER DIET: VEGAN".
     await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-regression-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-regression-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     const prompt = capturedCravingCalls[0]?.prompt ?? "";
     expect(prompt.length).toBeGreaterThan(0);
@@ -640,8 +674,21 @@ describe("craving path — generateCravingMealOptions: vegan profile + keto over
 
   it("OpenAI prompt does NOT contain vegan diet instructions — stored profile was replaced, not merged", async () => {
     await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-regression-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-regression-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     const prompt = capturedCravingCalls[0]?.prompt ?? "";
     // Primary vegan diet rule must be absent
@@ -654,8 +701,21 @@ describe("craving path — generateCravingMealOptions: vegan profile + keto over
     // allergyGuardrails.ts injects a keto-specific tone rule only when the diet is keto.
     // Its presence proves the pipeline used keto and not vegan after the override.
     await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-regression-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-regression-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     const prompt = capturedCravingCalls[0]?.prompt ?? "";
     expect(prompt).toMatch(/KETO TONE RULE/i);
@@ -665,8 +725,21 @@ describe("craving path — generateCravingMealOptions: vegan profile + keto over
     // cream cheese, eggs, and butter are in the mock response. If the pipeline had
     // applied vegan validation after generation, it would have rejected these.
     const results = await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-regression-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-regression-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     const allIngredients = results.flatMap(m =>
       (m.ingredients ?? []).map((ing: any) =>

@@ -1,4 +1,5 @@
 import { isSupportedCountry, SUPPORTED_COUNTRIES } from "@shared/regionalConfig";
+import { asRecipePreview } from "./services/recipeNutritionReconciliation";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE, retainPregnancySupport } from "@shared/pregnancyAvailability";
 import fs from "fs";
 import { requireLegacyNarration } from "./middleware/legacyNarration";
@@ -1900,6 +1901,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // scanGeneratedOutput to suppress post-gen violations for these allergens
         // (and their derivatives via ALLERGEN_EXPANSION) for this single generation.
         overriddenAllergens: _unifiedOverriddenAllergens.length ? _unifiedOverriddenAllergens : undefined,
+        allowRecipePreview: req.body.acceptsRecipePreview === true && type === "create-with-chef" &&
+          !householdSubjectId && !req.body.proClientId,
       };
       const result = await generateMealUnified(generationRequest);
 
@@ -2486,6 +2489,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         await humanFoodRequestScope.completeAuthorization();
       }
+      // The gates above ran on the draft figures; unverified ones never leave.
+      if (result.meal?.recipePreview) result.meal = asRecipePreview(result.meal);
+      if (result.meals) result.meals = result.meals.map((meal: any) => meal.recipePreview ? asRecipePreview(meal) : meal);
       res.json(result);
 
     } catch (error: any) {
@@ -7000,6 +7006,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         undefined,
         diabetesAttempt,
         cravingSelection,
+        { allowRecipePreview: req.body.acceptsRecipePreview === true && !String(humanFoodCreator).startsWith("create_a_dish") },
       )) ?? [];
 
       if (humanFoodCreator === "create_a_dish") {
@@ -7021,6 +7028,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             suggestedActions: [
               "Tap Generate again to retry with your saved recipe and settings",
             ],
+          });
+        }
+        if (!cravingSelection && emptyFailureKind === "nutrition_unreconciled") {
+          return res.status(422).json({
+            status: "unable_to_generate",
+            reasonCode: "nutrition_unreconciled",
+            retryable: true,
+            message: "We couldn't verify this recipe's nutrition against its ingredients, so we didn't show it. Your recipe and settings are still here.",
           });
         }
         const hasGlp1    = _cravingGlp1Targets != null;
@@ -8123,7 +8138,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       recordGeneration('/api/meals/craving-creator', 'ai' as any, Date.now() - startTime);
 
       res.json({
-        meals: responseOptions,
+        meals: responseOptions.map((meal: any) => meal.recipePreview ? asRecipePreview(meal) : meal),
         generationSource: 'ai',
         ...(cravingSelection && {
           culinarySelection: {

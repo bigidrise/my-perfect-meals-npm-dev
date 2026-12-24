@@ -237,6 +237,7 @@ router.post(
             servings: validatedServings,
             strictMode: healthMode === "healthier",
             generationMode,
+            acceptsRecipePreview: req.body?.acceptsRecipePreview === true,
             ...(normalizedGovernanceDecision
               ? { governanceDecision: normalizedGovernanceDecision }
               : {}),
@@ -417,6 +418,8 @@ router.post(
       const { mealData } = req.body;
       if (!mealData)
         return res.status(400).json({ error: "mealData required" });
+      if (mealData.recipePreview)
+        return res.status(422).json({ error: "A recipe preview without verified nutrition can't be saved." });
 
       const title = (
         mealData.title ||

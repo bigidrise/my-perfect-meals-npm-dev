@@ -6686,6 +6686,24 @@
     }
   },
   "walkthrough": {
+    "macroMaintenance": {
+      "macro-maintenance-details": {
+        "title": "Your Nutrition Evolves With You",
+        "description": "As your weight, age, activity level or goals change, your nutrition needs may change too. Review and update your current details here."
+      },
+      "macro-maintenance-targets": {
+        "title": "Review Your New Targets",
+        "description": "See your calculated calories, protein, carbohydrates and fats. You do not necessarily need to change the foods you enjoy as your nutrition needs change."
+      },
+      "macro-maintenance-update": {
+        "title": "Update Your Macros",
+        "description": "After changing your details, select Update Macros to save your new targets. When your settings are current, this button displays Saved."
+      },
+      "macro-maintenance-recalculate": {
+        "title": "Start the Guided Setup Again",
+        "description": "Select Recalculate if you want to review the entire setup with Chef. For everyday changes, updating your existing details is usually enough."
+      }
+    },
     "studioClinicianDashboard": {
       "clinician-overview": {
         "title": "Patient Overview",
@@ -7508,5 +7526,10 @@
         "description": "Ready to plan your meals? Open Meal Builders to discover the meal-planning tools available to you."
       }
     }
+  },
+  "recipePreview": {
+    "title": "Recipe preview: nutrition unavailable",
+    "note": "We couldn't verify the nutrition for this recipe, so no calories or macros are shown. It can't be saved, added to your plan or logged.",
+    "estimate": "Nutrition shown is an estimate."
   }
 }

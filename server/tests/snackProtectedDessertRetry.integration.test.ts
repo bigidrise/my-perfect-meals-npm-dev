@@ -62,6 +62,8 @@ const SAFE_ENVELOPE = {
   allergies: ["peanut"],
   avoidances: [],
   procedural: [],
+  medicalHardLimits: [],
+  medicalOptimization: [],
   specialty: null,
   dailyNutritionState: null,
   alphaGalContext: null,

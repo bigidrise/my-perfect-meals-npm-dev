@@ -100,6 +100,15 @@ export function recipeMakerFailure(data: any, status: number) {
       suggestedActions: [],
     };
   }
+  if (reasonCode === "nutrition_unreconciled") {
+    return {
+      error: "We couldn't verify this recipe's nutrition against its ingredients. Please try again — your recipe and settings are still intact.",
+      reasonCode,
+      reasonCodes,
+      retryable: true,
+      suggestedActions: [],
+    };
+  }
   const requirement = /allerg|intolerance/.test(combined) ? "your allergy or intolerance protections"
     : /starch_evidence_missing/.test(combined) ? "verified starch information"
     : /starch.*(exhaust|exceed)/.test(combined) ? "your remaining starch allowance"

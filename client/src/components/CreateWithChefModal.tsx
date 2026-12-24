@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
 import BreathingOrb from "@/components/BreathingOrb";
+import { RecipePreviewDetails } from "@/components/RecipePreviewDetails";
 import MealGenerationProgress from "@/components/MealGenerationProgress";
 import { UniversalDialog } from "@/components/ui/universal-modal";
 import { DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -94,6 +95,7 @@ export function CreateWithChefModal({
   // Phase 4: tracks the server-side image finalization step that runs after
   // generateMeal() returns text — keeps the loading orb visible throughout.
   const [finalizing, setFinalizing] = useState(false);
+  const [recipePreview, setRecipePreview] = useState<any>(null);
 
   // Starch Guard state
   const [starchBlocked, setStarchBlocked] = useState(false);
@@ -184,6 +186,7 @@ export function CreateWithChefModal({
       setFinalizing(false);
       clearSafetyAlert();
       clearDietAlert();
+      setRecipePreview(null);
       dietAdaptModeRef.current = false;
       setStarchBlocked(false);
       setStarchMatchedTerms([]);
@@ -220,6 +223,7 @@ export function CreateWithChefModal({
         governanceOverrideToken,
         actionRequest: mealDescription,
         authorizationAction: "recipe_maker",
+        acceptsRecipePreview: true,
       },
       strictMode,
       explicitOverride,
@@ -236,6 +240,12 @@ export function CreateWithChefModal({
         trackGuestGenerationUsage();
       }
       setStarchOverride(false);
+
+      // A preview never reaches the board, so it can't be planned or logged.
+      if ((meal as any).recipePreview) {
+        setRecipePreview(meal);
+        return;
+      }
 
       // ── Phase 4: Unified Image Pipeline ────────────────────────────────────
       // Finalize the meal server-side before handing it to the board. The loading
@@ -271,6 +281,7 @@ export function CreateWithChefModal({
           t("createWithChef.mealCreatedDesc", { name: finalMeal.name }),
           meal.macroGoalNotice?.message,
           meal.requestedMacroNotice,
+          (meal as any).nutritionVerification === "consistency_checked_estimate" && t("recipePreview.estimate"),
         ].filter(Boolean).join(" "),
         duration: meal.macroGoalNotice || meal.requestedMacroNotice ? 16000 : undefined,
       });
@@ -517,8 +528,18 @@ export function CreateWithChefModal({
         </DialogHeader>
 
         <div className="space-y-4 pt-2">
-          {/* STARCH GUARD INTERCEPT */}
-          {starchBlocked ? (
+          {recipePreview ? (
+            <div className="space-y-3 max-h-[65vh] overflow-y-auto">
+              <RecipePreviewDetails meal={recipePreview} />
+              <Button className="w-full bg-orange-600 hover:bg-orange-600 text-white" onClick={() => setRecipePreview(null)}>
+                {t("createWithChef.generateBtn")}
+              </Button>
+              <Button className="w-full bg-black/60 text-white" onClick={() => onOpenChange(false)}>
+                {t("createWithChef.cancel")}
+              </Button>
+            </div>
+          ) : /* STARCH GUARD INTERCEPT */
+          starchBlocked ? (
             <div className="rounded-lg border p-4 bg-orange-950/60 border-orange-500/50">
               <div className="flex items-start gap-3">
                 <div className="p-2 rounded-full bg-orange-500/20 text-2xl">
