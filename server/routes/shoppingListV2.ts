@@ -1,3 +1,4 @@
+import { voiceShoppingItem } from "../services/shopping-list/voiceAmount";
 import { Router } from "express";
 import { createMealShoppingSelectionsRouter } from "./mealShoppingSelections";
 import { db } from "../db";
@@ -303,15 +304,16 @@ shoppingRouter.post("/parse-voice", requireAuth, async (req: any, res: any) => {
 
 Return a JSON object with an "items" array. Each item has:
 - "name": the product name, capitalized naturally. Include brand names if mentioned (e.g. "Great Value Honey Roasted Peanuts", "Sprite Zero Sugar", "Kleenex").
-- "quantity": a positive number (1 if no amount is mentioned), or null if the amount mentioned is a range or unclear
-- "quantityText": only when quantity is null, the amount exactly as spoken
+- "quantity": the positive number the user stated, or null if they stated none, or the amount is a range or unclear. "a" or "an" means 1
+- "quantityText": the words the user used for the amount, copied exactly from their text (e.g. "an", "three", "six ounces", "some"); empty string if they said none
 - "unit": the unit string (e.g. "pack", "box", "bottle", "bag", "can", "lb", "oz") — empty string "" if just a count
 
 Rules:
 - "a six pack of Sprite" → name: "Sprite Zero Sugar", quantity: 6, unit: "pack" (NOT 1 six-pack)
 - "two boxes of Kleenex" → name: "Kleenex", quantity: 2, unit: "box"
 - Ignore filler words like "I want", "I need", "can you add", "also get me", "oh and"
-- If an amount is ambiguous, use quantity: null and quantityText; never guess a number
+- Never assume 1, a weight or a unit the user did not say: "chicken breast" has quantity null and unit ""
+- Keep the food, cut and preparation state in "name" (e.g. "Cooked brown rice", "Boneless skinless chicken thighs")
 - Never return an empty items array — if you cannot parse anything, return your best guess
 
 Only return valid JSON.`,
@@ -331,14 +333,8 @@ Only return valid JSON.`,
       ? raw.items
       : [];
 
-    res.json({ items: items.filter((item: any) => String(item?.name || "").trim()).map((item: any) => {
-      const amount = typeof item.quantity === "number" || typeof item.quantity === "string"
-        ? storedShoppingAmount(item.quantity) : null;
-      const base = { name: String(item.name).trim(), unit: String(item.unit || "") };
-      return amount !== null ? { ...base, quantity: amount } : {
-        ...base, quantity: 0, quantityReview: String(item.quantityText || item.quantity || "").slice(0, 120),
-      };
-    }) });
+    res.json({ items: items.filter((item: any) => String(item?.name || "").trim())
+      .map((item: any) => voiceShoppingItem(item, String(transcript))) });
   } catch (error: any) {
     console.error("parse-voice error:", error);
     res.status(500).json({ error: "Failed to parse voice transcript" });

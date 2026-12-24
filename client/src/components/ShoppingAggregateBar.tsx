@@ -185,7 +185,7 @@ export default function ShoppingAggregateBar({
       setShoppingError("");
       const prepared = (recipes || []).map(recipe => selectionForRecipe(
         canonicalShoppingRecipe(recipe, recipeYield), sourceSlug || source || "recipe-menu",
-        { recipeYield, shoppingServings },
+        { recipeYield, shoppingServings, allowReview: true },
       ));
       const invalid = prepared.find(value => !value.selection);
       if (!prepared.length || invalid) {

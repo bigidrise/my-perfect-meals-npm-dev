@@ -437,7 +437,8 @@ test("Grocery Coach recovers an unclear quantity only after explicit confirmatio
   expect(screen.getByText("Saved amount: to taste")).toBeVisible();
   expect(post).not.toHaveBeenCalled();
   const confirm = screen.getByRole("button", { name: "Confirm and add to Shopping" });
-  expect(confirm).toBeDisabled();
+  // Blank is allowed: the line is then saved for review, never as a number.
+  expect(confirm).toBeEnabled();
   fireEvent.change(screen.getByLabelText("Amount for basil"), { target: { value: "0.5" } });
   fireEvent.change(screen.getByLabelText("Unit for basil"), { target: { value: "tsp" } });
   fireEvent.click(confirm);
@@ -547,12 +548,17 @@ test("recipe changes require a second explicit Update Shopping action with the r
   expect(body.operation).toBe("replace");
   expect(body.selections[0]).toMatchObject({ expectedVersion: 1, ingredients: [{ name: "chicken", quantity: 4, unit: "lb" }] });
 });
-test("missing/to-taste quantities are explained rather than fabricated", async () => {
+test("missing/to-taste quantities are sent as written rather than fabricated", async () => {
   render(<MealCardActions source="fixture" shoppingRecipe={{ ...recipe(),
     ingredients: [{ name: "salt", quantity: "to taste", unit: "" }] }} />);
-  await screen.findByText(/unknown\/to-taste/);
-  expect(screen.getByRole("button", { name: "Shopping: Chicken" })).toBeDisabled();
-  expect(post).not.toHaveBeenCalled();
+  const button = screen.getByRole("button", { name: "Shopping: Chicken" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  const selection = JSON.parse(post.mock.calls[0][1].body).selections[0];
+  expect(selection.ingredients).toEqual([{ name: "salt", quantity: "to taste", unit: "" }]);
+  expect(prepareShoppingSelection(selection, { allowReview: true })[0])
+    .toMatchObject({ quantity: 0, quantityReview: "to taste" });
 });
 test("builder cards retain the hidden individual Shopping policy", () => {
   render(<MealCardActions source="builder" shoppingRecipe={recipe()} showShopping={false} />);

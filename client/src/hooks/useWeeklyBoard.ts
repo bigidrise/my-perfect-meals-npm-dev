@@ -11,15 +11,6 @@ const FETCH_TIMEOUT_MS = 8000;
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 300;
 
-const APPLE_REVIEW_USER_ID = '00000000-0000-0000-0000-000000000001';
-
-function getAppleReviewHeaders(userId: string): Record<string, string> {
-  if (userId === APPLE_REVIEW_USER_ID) {
-    return { 'x-apple-review-user': APPLE_REVIEW_USER_ID };
-  }
-  return {};
-}
-
 function cacheKey(userId: string, weekStartISO: string, namespace?: string): string {
   return namespace
     ? `${CACHE_NS}:${namespace}:${userId}:${weekStartISO}`
@@ -118,7 +109,7 @@ function loadWeeklyBoard({
         const res = await fetchWithRetry(url, { 
           credentials: "include",
           cache: "no-store",
-          headers: { ...getAuthHeaders(), ...getAppleReviewHeaders(userId) },
+          headers: { ...getAuthHeaders() },
         });
         
         if (!res.ok) {
@@ -203,7 +194,6 @@ async function saveWeeklyBoard({
     headers: { 
       "Content-Type": "application/json",
       ...getAuthHeaders(),
-      ...(proClientId ? {} : getAppleReviewHeaders(userId)),
     },
     credentials: "include",
     body: JSON.stringify(payload),

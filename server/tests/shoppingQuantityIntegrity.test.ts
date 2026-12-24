@@ -123,15 +123,33 @@ test("direct API stores review text only when the request says so", async () => 
   expect(inserts()[0][0].quantity).toBe("to taste");
 });
 
-test("voice results never turn an unclear amount into a number", async () => {
+test.each([
+  ["an apple", { name: "Apple", quantity: 1, quantityText: "an" }, 1, ""],
+  ["three apples", { name: "Apples", quantity: 3, quantityText: "three" }, 3, ""],
+  ["six ounces of chicken breast", { name: "Chicken breast", quantity: 6, quantityText: "six ounces", unit: "oz" }, 6, "oz"],
+  ["two pounds of ground beef", { name: "Ground beef", quantity: 2, quantityText: "two pounds", unit: "lb" }, 2, "lb"],
+  ["dos libras de carne molida cocida", { name: "Carne molida cocida", quantity: 2, quantityText: "dos libras", unit: "lb" }, 2, "lb"],
+  ["2 boxes of Kleenex", { name: "Kleenex", quantity: 2, quantityText: "2", unit: "box" }, 2, "box"],
+])("voice keeps a stated amount: %s", async (transcript, heard, quantity, unit) => {
   process.env.OPENAI_API_KEY = "sk-test";
-  mockVoice = { items: [{ name: "Apples", quantity: null, quantityText: "two or three", unit: "" },
-    { name: "Milk", quantity: 2, unit: "box" }, { name: "Eggs", quantity: 0, unit: "" }, { name: " " }] };
-  const response = await request(app).post("/api/shopping-list-v2/parse-voice").send({ transcript: "synthetic" }).expect(200);
-  expect(response.body.items).toEqual([
-    { name: "Apples", unit: "", quantity: 0, quantityReview: "two or three" },
-    { name: "Milk", unit: "box", quantity: 2 },
-    { name: "Eggs", unit: "", quantity: 0, quantityReview: "" },
-  ]);
+  mockVoice = { items: [heard] };
+  const response = await request(app).post("/api/shopping-list-v2/parse-voice").send({ transcript }).expect(200);
+  expect(response.body.items).toEqual([{ name: heard.name, quantity, unit }]);
+  expect(mockWrites).toEqual([]);
+});
+
+test.each([
+  ["chicken breast", { name: "Chicken breast", quantity: 1, unit: "" }, ""],
+  ["chicken breast", { name: "Chicken breast", quantity: 1, quantityText: "one", unit: "lb" }, ""],
+  ["a chicken breast", { name: "Chicken breast", quantity: 8, quantityText: "a", unit: "oz" }, "a"],
+  ["some olive oil", { name: "Olive oil", quantity: 1, quantityText: "some" }, "some"],
+  ["a little olive oil", { name: "Olive oil", quantity: 1, quantityText: "a little", unit: "tbsp" }, "a little"],
+  ["two or three lemons", { name: "Lemons", quantity: null, quantityText: "two or three" }, "two or three"],
+  ["eggs", { name: "Eggs", quantity: 0, unit: "" }, ""],
+])("voice sends an unstated or unclear amount to review: %s", async (transcript, heard, words) => {
+  process.env.OPENAI_API_KEY = "sk-test";
+  mockVoice = { items: [heard, { name: " " }] };
+  const response = await request(app).post("/api/shopping-list-v2/parse-voice").send({ transcript }).expect(200);
+  expect(response.body.items).toEqual([{ name: heard.name, quantity: 0, unit: "", quantityReview: words }]);
   expect(mockWrites).toEqual([]);
 });

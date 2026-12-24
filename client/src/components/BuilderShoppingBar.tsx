@@ -177,7 +177,7 @@ export default function BuilderShoppingBar({
         return [...lists.breakfast, ...lists.lunch, ...lists.dinner, ...lists.snacks];
       });
       const selections = meals.map(meal => selectionForRecipe(
-        canonicalShoppingRecipe(meal), sourceSlug || "meal-builder",
+        canonicalShoppingRecipe(meal), sourceSlug || "meal-builder", { allowReview: true },
       ));
       const invalid = selections.find(value => !value.selection);
       if (!selections.length || invalid) {
