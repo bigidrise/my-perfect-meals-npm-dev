@@ -8,6 +8,7 @@
  * Run: npx tsx scripts/verify-image-persistence.ts
  */
 
+import "./database-safety/requireIsolatedDatabase.cjs"; // must stay the first import
 import sharp from "sharp";
 import { ingestImageToPermanentStorage } from "../server/services/imageLifecycle";
 import { db } from "../server/db";

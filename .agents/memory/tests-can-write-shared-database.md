@@ -1,9 +1,9 @@
 ---
 name: Tests can write the shared database
-description: Running the whole server test folder created records in the shared Development/Production database.
+description: An earlier full test run wrote to the shared Development/Production database; tests now refuse unverified databases.
 ---
-Some integration tests use the application DATABASE_URL, which is the shared database, and leave rows behind.
+A full test-folder run once left test accounts, businesses and pilots in the shared database. A fail-closed guard now refuses database connections from tests unless an isolated test database is verified (see docs/test-database-safety.md).
 
-**Why:** A full-folder run created test accounts, businesses and pilots there, and also hung.
+**Why:** Development and Production share one database.
 
-**How to apply:** Run selected test files with DATABASE_URL pointed at an unreachable address; database tests should start their own disposable PostgreSQL.
+**How to apply:** A new integration test must be added to the integration suite list. Never loosen the guard or create its marker in the application database. Until the founder verifies isolation, do not restart the Development app.

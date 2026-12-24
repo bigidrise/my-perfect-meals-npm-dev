@@ -17,6 +17,7 @@
  * Run: npx tsx scripts/verify-reinvite-flow.ts
  */
 
+import "./database-safety/requireIsolatedDatabase.cjs"; // must stay the first import
 import "dotenv/config";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
