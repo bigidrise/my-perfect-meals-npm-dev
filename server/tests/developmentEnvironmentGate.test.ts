@@ -39,9 +39,22 @@ describe.each([["preview", preview], ["published Development", published]])("%s"
     expect(developmentEnvironmentProblems({ ...base, ...change }).length).toBeGreaterThan(0);
   });
 
-  it("never prints a configured value", () => {
-    const message = developmentRefusalMessage({ ...base, DATABASE_URL: "postgresql://u:secretpw@shared.neon.tech/neondb", STRIPE_SECRET_KEY: "sk_live_fixture" })!;
-    expect(message).not.toMatch(/secretpw|shared\.neon|sk_live_fixture/);
+  it("names only the refused host and database", () => {
+    const message = developmentRefusalMessage({ ...base, DATABASE_URL: "postgresql://someuser:secretpw@helium:5432/heliumdb?sslmode=disable", STRIPE_SECRET_KEY: "sk_live_fixture" })!;
+    expect(message).toContain('Received host "helium", database "heliumdb".');
+    expect(message).not.toMatch(/someuser|secretpw|5432|sslmode=|sk_live_fixture/);
+  });
+
+  test.each([
+    "postgresql://someuser:12/secretpw@shared.neon.tech/neondb",
+    "postgresql://someuser:12#secretpw@shared.neon.tech/neondb",
+    "postgresql://someuser:12?secretpw@shared.neon.tech/neondb",
+    "psql 'postgresql://someuser:secretpw@shared.neon.tech/neondb'",
+    "sk_live_secretpw",
+  ])("shows nothing from an unreadable value (%#)", value => {
+    const message = developmentRefusalMessage({ ...base, DATABASE_URL: value })!;
+    expect(message).toContain("none of it is shown");
+    expect(message).not.toMatch(/someuser|secretpw|shared\.neon/);
   });
 });
 

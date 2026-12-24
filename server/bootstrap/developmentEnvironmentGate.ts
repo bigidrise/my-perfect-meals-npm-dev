@@ -58,6 +58,25 @@ function isApprovedTestDatabase(env: Env): boolean {
   return env.TEST_DATABASE_APPROVAL === approval;
 }
 
+/**
+ * Names where a refused DATABASE_URL points: host and database name only.
+ * A password containing / ? or # splits the URL in the wrong place and leaves
+ * an @ behind, so nothing is shown in that case.
+ */
+function describeRefusedDatabase(value: string): string {
+  const url = parse(value);
+  const database = url?.pathname.slice(1) ?? "";
+  if (!url || !["postgres:", "postgresql:"].includes(url.protocol) ||
+      !/^[a-z0-9.-]+$/i.test(url.hostname) || !/^[a-z0-9_-]{1,63}$/i.test(database) ||
+      `${url.search}${url.hash}`.includes("@")) {
+    return "The received value is not a readable postgresql:// URL, so none of it is shown.";
+  }
+  const options = [...url.searchParams.keys()].some(key => key !== "sslmode" && key !== "channel_binding")
+    ? " It also has connection options other than sslmode and channel_binding, which are not allowed."
+    : "";
+  return `Received host "${url.hostname}", database "${database}".${options}`;
+}
+
 /** Problems that must stop startup. Never includes any configured value. */
 export function developmentEnvironmentProblems(env: Env): string[] {
   if (!isDevelopmentProject(env)) return [];
@@ -69,7 +88,8 @@ export function developmentEnvironmentProblems(env: Env): string[] {
   const allowedDatabase = Boolean(url && isAuthorizedEndpoint(url)) ||
     (!published && (LOCAL_SANDBOX_URLS.has(database) || isApprovedTestDatabase(env)));
   if (!allowedDatabase) {
-    problems.push(`DATABASE_URL is ${database ? "not" : "missing; it must be"} the authorized Development endpoint (${AUTHORIZED_DEVELOPMENT_ENDPOINT}).`);
+    problems.push(`DATABASE_URL is ${database ? "not" : "missing; it must be"} the authorized Development endpoint (${AUTHORIZED_DEVELOPMENT_ENDPOINT}).` +
+      (database ? ` ${describeRefusedDatabase(database)}` : ""));
   }
 
   if (!/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY ?? "")) {
