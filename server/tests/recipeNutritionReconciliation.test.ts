@@ -1,4 +1,9 @@
-import { applyNutritionReconciliation, reconcileRecipeNutrition } from "../services/recipeNutritionReconciliation";
+import { applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition } from "../services/recipeNutritionReconciliation";
+import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
+import { mealMacroSnapshot } from "../../client/src/lib/mealMacroSnapshot";
+import { selectionForRecipe } from "../../shared/mealShoppingSelection";
+import { parseMeasurementNumber } from "../../shared/units";
+import { CANONICAL_INGREDIENTS, canonicalComposition, canonicalIngredient, normalizeIngredientName } from "../services/canonicalIngredients";
 import { parseUsdaIngredient } from "../services/productDiscovery/usdaIngredientAdapter";
 
 // Per-100 g values and portions as published by USDA FoodData Central.
@@ -19,7 +24,7 @@ const table: Record<string, any> = {
   "low-fat mozzarella": food(298, 23.7, 4.44, 20.4, "non_starchy", [{ amount: 1, grams: 86.2, measure: "cup" }]),
   "oregano": food(265, 9, 68.92, 4.28, "non_starchy", [{ amount: 1, grams: 1, measure: "tsp, leaves" }], "leaves"),
 };
-const lookup = async (name: string) => table[name] ?? null;
+const lookup = (row: any) => table[String(row.name).replace(/^raw /, "")] ?? null;
 const row = (name: string, quantity: string, unit: string) => ({ name, quantity, unit });
 const pizza = () => ({
   calories: 400, protein: 68, carbs: 38, starchyCarbs: 34, fibrousCarbs: 4, fat: 8,
@@ -32,9 +37,9 @@ const pizza = () => ({
 });
 
 describe("recipe nutrition reconciliation", () => {
-  it("calculates the reported pizza per serving from all of its ingredients", async () => {
+  it("calculates the reported pizza per serving from all of its ingredients", () => {
     const recipe = pizza();
-    await expect(applyNutritionReconciliation(recipe, 2, { lookup })).resolves.toEqual({ ok: true, recalculated: true });
+    expect(applyNutritionReconciliation(recipe, 2, { lookup })).toEqual({ ok: true, recalculated: true });
     expect(recipe).toMatchObject({ calories: 838, protein: 52, carbs: 102, fat: 23 });
     expect(recipe.starchyCarbs + recipe.fibrousCarbs).toBe(recipe.carbs);
   });
@@ -59,9 +64,90 @@ describe("recipe nutrition reconciliation", () => {
     expect(result.status).toBe("model_estimate");
   });
 
-  it("does not wait on a slow source or invent values", async () => {
-    const recipe = { calories: 350, protein: 18, carbs: 55, fat: 8, ingredients: [row("water", "1", "cup")] };
-    const result = await reconcileRecipeNutrition(recipe, 1, { lookup: () => new Promise(() => {}), deadlineMs: 10 });
-    expect(result.status).toBe("model_estimate");
+  it("labels what the numbers rest on", () => {
+    const reconciled: any = pizza();
+    applyNutritionReconciliation(reconciled, 2);
+    expect(reconciled.nutritionVerification).toBe("ingredient_reconciled");
+    const estimate: any = { calories: 350, protein: 18, carbs: 55, fat: 8, ingredients: [row("lentils", "1", "cup")] };
+    applyNutritionReconciliation(estimate, 1);
+    expect(estimate.nutritionVerification).toBe("consistency_checked_estimate");
+  });
+});
+
+describe("shared English and Spanish ingredient identities", () => {
+  const spanish = () => [
+    row("pechuga de pollo cruda", "10", "onzas"), row("harina de trigo", "2", "tazas"),
+    row("levadura instantánea", "2", "cucharaditas"), row("agua", "2/3", "taza"),
+    row("aceite de oliva", "2", "cucharadas"), row("sal", "1/2", "cucharadita"),
+    row("salsa de tomate", "1/2", "taza"), row("queso mozzarella bajo en grasa", "1/2", "taza"),
+    row("orégano seco", "1", "cucharadita"),
+  ];
+
+  it("calculates the same pizza from either language using the bundled USDA records", () => {
+    const english = reconcileRecipeNutrition(pizza(), 2);
+    const translated = reconcileRecipeNutrition({ ...pizza(), ingredients: spanish() }, 2);
+    expect(english.status).toBe("ingredient_based");
+    expect(translated).toEqual(english);
+  });
+
+  it("has a USDA record for every identity and no name claimed twice", () => {
+    const owners = new Map<string, string>();
+    for (const entry of CANONICAL_INGREDIENTS) {
+      expect(canonicalComposition(entry)).not.toBeNull();
+      for (const name of [...entry.en, ...entry.es]) {
+        const key = normalizeIngredientName(name);
+        expect(owners.get(key) ?? entry.id).toBe(entry.id);
+        owners.set(key, entry.id);
+      }
+    }
+  });
+
+  it("does not apply a raw composition to a cooked or canned food", () => {
+    expect(canonicalIngredient({ name: "chicken breast", notes: "cooked and shredded" })).toBeNull();
+    expect(canonicalIngredient({ name: "pechuga de pollo", preparationNote: "asada" })).toBeNull();
+    expect(canonicalIngredient("cooked chicken breast")).toBeNull();
+    expect(canonicalIngredient("arroz blanco cocido")?.id).toBe("rice_white_cooked");
+    expect(canonicalIngredient("rice")).toBeNull();
+  });
+
+  it("uses USDA size and clove portions for counted items", () => {
+    const result = reconcileRecipeNutrition({
+      ingredients: [row("large eggs", "2", "each"), row("garlic", "2", "cloves"), row("onion", "1", "medium")],
+    }, 1);
+    expect(result.status).toBe("ingredient_based");
+  });
+
+  it("does not need a measured amount for salt or water", () => {
+    const recipe = { ingredients: [row("all-purpose flour", "1", "cup"), row("salt", "to taste", ""), row("water", "", "")] };
+    expect(reconcileRecipeNutrition(recipe, 1).status).toBe("ingredient_based");
+  });
+
+  it("keeps quantities and nutrition consistent through saving, shopping and macro logging", () => {
+    const recipe: any = { id: "pizza-1", name: "Pizza", ...pizza(), ingredients: pizza().ingredients.map((r: any) => ({ ...r })) };
+    applyNutritionReconciliation(recipe, 2);
+    const perServing = { calories: recipe.calories, protein: recipe.protein, carbs: recipe.carbs, fat: recipe.fat };
+    // Craving/Create a Dish release shape for twice the generated yield.
+    recipe.ingredients = recipe.ingredients.map((r: any) => ({ ...r, quantity: String(parseMeasurementNumber(r.quantity)! / 2) }));
+    const released = { ...recipe, ...formatCreatorRecipe(recipe, 4) };
+    const saved = JSON.parse(JSON.stringify(released));
+    expect(saved.nutritionVerification).toBe("ingredient_reconciled");
+    expect(mealMacroSnapshot(saved)).toMatchObject({ ...perServing, servings: 4 });
+    const shopping = selectionForRecipe(saved, "craving_creator").selection!;
+    expect(shopping).toMatchObject({ recipeYield: 4, quantityBasis: "recipe_total" });
+    const again = reconcileRecipeNutrition(saved, 4);
+    expect(again.status).toBe("ingredient_based");
+    if (again.status === "ingredient_based") {
+      expect(Math.abs(again.nutrition.calories - perServing.calories)).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it("reconciles batch totals and derives each serving from them", () => {
+    const dessert: any = {
+      nutrition: { calories: 100, protein: 1, carbs: 10, fat: 1 },
+      ingredients: [{ name: "all-purpose flour", amount: "1", unit: "cup" }],
+    };
+    expect(applyBatchNutritionReconciliation(dessert, 5)).toEqual({ ok: true });
+    expect(dessert.nutrition.calories).toBe(455);
+    expect(dessert.perServingNutrition.calories).toBe(91);
   });
 });

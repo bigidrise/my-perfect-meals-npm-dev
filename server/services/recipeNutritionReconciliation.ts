@@ -8,16 +8,38 @@
  * - Otherwise the candidate is inconsistent; callers regenerate or drop it.
  * Unknown values are never invented.
  */
-import {
-  hasUsdaIngredientRule,
-  lookupUsdaIngredient,
-  type IngredientComposition,
-} from "./productDiscovery/usdaIngredientAdapter";
+import { canonicalComposition, canonicalIngredient } from "./canonicalIngredients";
+import type { IngredientComposition } from "./productDiscovery/usdaIngredientAdapter";
 import { resolveRecipeIngredientGrams } from "./recipeIngredientMeasurement";
 import { classifyCarbohydrateSource } from "../../shared/carbSourcePolicy";
+import { ingredientMeasurementUnit } from "../../shared/ingredientMeasurements";
 import { isDeepFryingBathOil, type PlausibilityContext } from "./calorieEstimator";
 
-type Lookup = (name: string) => Promise<IngredientComposition | null>;
+type Lookup = (row: any) => IngredientComposition | null;
+
+const defaultLookup: Lookup = row => {
+  const entry = canonicalIngredient(row);
+  return entry ? canonicalComposition(entry) : null;
+};
+
+/** Grams from mass, USDA volume portions, or USDA's own size/clove portions. */
+function ingredientGrams(row: any, source: IngredientComposition): number | null {
+  const amount = String(row.quantity ?? row.amount ?? "");
+  const unit = String(row.unit ?? "");
+  const direct = resolveRecipeIngredientGrams({ name: String(row.name ?? ""), amount, unit }, source)?.grams;
+  if (direct) return direct;
+  let size = ingredientMeasurementUnit(unit).replace(/s$/, "");
+  // "2 each large eggs": the egg's USDA size portion, stated in the name.
+  if (source.portionForm === "large" && ["each", "whole", "egg"].includes(size)) {
+    size = String(row.name ?? "").match(/\b(small|medium|jumbo)\b/i) ? "" : "large";
+  }
+  if (!["large", "medium", "small", "clove"].includes(size)) return null;
+  const portion = source.portions.find(p =>
+    p.measure.toLowerCase().replace(/^potato /, "").match(/^[a-z]+/)?.[0] === size);
+  const count = portion ? resolveRecipeIngredientGrams(
+    { name: "", amount, unit: "g" }, source)?.grams : null;
+  return portion && count ? count * portion.grams / portion.amount : null;
+}
 
 export interface ReconciledNutrition {
   calories: number; protein: number; carbs: number; fat: number;
@@ -32,20 +54,14 @@ export type NutritionReconciliation =
 export interface ReconciliationOptions {
   context?: PlausibilityContext;
   lookup?: Lookup;
-  deadlineMs?: number;
 }
 
-const ALCOHOL = /\b(wine|beer|rum|vodka|whiske?y|bourbon|brandy|liqueur|tequila|sake|mirin)\b/i;
+const ALCOHOL = /\b(wine|beer|rum|vodka|gin|whiske?y|bourbon|brandy|liqueur|tequila|sake|mirin|champagne|prosecco|vermouth|vino|cerveza|ron|licor)\b/i;
 
 function number(value: unknown): number | null {
   const n = typeof value === "number" ? value
     : typeof value === "string" && value.trim() ? Number(value) : NaN;
   return Number.isFinite(n) && n >= 0 ? n : null;
-}
-
-/** "raw chicken breast", "chicken breast (raw)" and "chicken breast, raw" are one identity. */
-function identity(name: string): string {
-  return name.replace(/\(\s*raw\s*\)|,\s*raw\b|^\s*raw\s+/gi, "").trim();
 }
 
 /**
@@ -64,11 +80,11 @@ export function macroEnergyIssue(
   return null;
 }
 
-export async function reconcileRecipeNutrition(
+export function reconcileRecipeNutrition(
   recipe: any,
   ingredientServings: number,
   options: ReconciliationOptions = {},
-): Promise<NutritionReconciliation> {
+): NutritionReconciliation {
   const read = (key: string) => number(recipe?.[key] ?? recipe?.nutrition?.[key]);
   const starchy = read("starchyCarbs");
   const fibrous = read("fibrousCarbs");
@@ -79,25 +95,17 @@ export async function reconcileRecipeNutrition(
     fat: read("fat"),
   };
   const rows: any[] = Array.isArray(recipe?.ingredients) ? recipe.ingredients : [];
-  const lookup = options.lookup ?? lookupUsdaIngredient;
+  const lookup = options.lookup ?? defaultLookup;
 
-  let timer: NodeJS.Timeout | undefined;
-  const deadline = new Promise<null>(resolve => {
-    timer = setTimeout(resolve, options.deadlineMs ?? 4000, null);
-  });
-  const evidence = await Promise.all(rows.map(async row => {
-    const name = identity(String(row?.name ?? ""));
-    if (!hasUsdaIngredientRule(name)) return null;
-    const source = await Promise.race([lookup(name).catch(() => null), deadline]);
+  const evidence = rows.map(row => {
+    const source = lookup(row);
     if (!source) return null;
-    const grams = resolveRecipeIngredientGrams({
-      name,
-      amount: String(row.quantity ?? row.amount ?? ""),
-      unit: String(row.unit ?? ""),
-    }, source)?.grams;
-    return grams ? { row, name, source, grams } : null;
-  }));
-  clearTimeout(timer);
+    const name = String(row?.name ?? "");
+    // Water and salt carry no macros, so "to taste" does not block a calculation.
+    const noMacros = Object.values(source.macrosPer100g).every(value => value === 0);
+    const grams = ingredientGrams(row, source) ?? (noMacros ? 0 : null);
+    return grams === null ? null : { row, name, source, grams };
+  });
 
   // Frying-bath absorption cannot be derived from the weight of the oil.
   const fried = evidence.some(e => e && isDeepFryingBathOil(e.row, e.grams, options.context));
@@ -112,9 +120,10 @@ export async function reconcileRecipeNutrition(
       const amount = per100 * item.grams / 100;
       known[key] += amount;
       if (key !== "carbs" || amount === 0) continue;
-      const { category } = classifyCarbohydrateSource(item.name);
-      if (category === "starchy_concentrated" || item.source.carbSource === "starchy") starchyTotal += amount;
-      else if (item.source.carbSource === "unknown") complete = false;
+      const { category } = classifyCarbohydrateSource(item.source.description);
+      if (item.source.carbSource === "starchy" ||
+          (item.source.carbSource === "unknown" && category === "starchy_concentrated")) starchyTotal += amount;
+      else if (item.source.carbSource === "unknown" && category !== "starchy_concentrated") complete = false;
     }
   }
 
@@ -153,13 +162,36 @@ export async function reconcileRecipeNutrition(
   return reasons.length ? { status: "inconsistent", reasons } : { status: "model_estimate" };
 }
 
+/**
+ * For recipes whose `nutrition` is the whole batch (desserts and beverages):
+ * reconciles totals and re-derives `perServingNutrition` from them.
+ */
+export function applyBatchNutritionReconciliation(
+  recipe: any,
+  servings: number,
+  options: ReconciliationOptions = {},
+): { ok: true } | { ok: false; hint: string } {
+  if (!recipe || typeof recipe !== "object") return { ok: false, hint: "NUTRITION MISMATCH: no recipe returned." };
+  const totals: any = { ...recipe.nutrition, ingredients: recipe.ingredients };
+  const result = applyNutritionReconciliation(totals, 1, options);
+  if (!result.ok) return result;
+  const { ingredients: _ingredients, nutritionVerification, ...nutrition } = totals;
+  recipe.nutritionVerification = nutritionVerification;
+  if (result.recalculated) {
+    recipe.nutrition = nutrition;
+    recipe.perServingNutrition = Object.fromEntries(["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"]
+      .map(key => [key, Math.round(nutrition[key] / Math.max(1, servings) * 10) / 10]));
+  }
+  return { ok: true };
+}
+
 /** Writes ingredient-based values onto the candidate; returns a repair hint if inconsistent. */
-export async function applyNutritionReconciliation(
+export function applyNutritionReconciliation(
   recipe: any,
   ingredientServings: number,
   options: ReconciliationOptions = {},
-): Promise<{ ok: true; recalculated: boolean } | { ok: false; hint: string }> {
-  const result = await reconcileRecipeNutrition(recipe, ingredientServings, options);
+): { ok: true; recalculated: boolean } | { ok: false; hint: string } {
+  const result = reconcileRecipeNutrition(recipe, ingredientServings, options);
   if (result.status === "inconsistent") {
     return {
       ok: false,
@@ -168,6 +200,9 @@ export async function applyNutritionReconciliation(
         "Preserve the requested dish and all active dietary and clinical protections.",
     };
   }
+  // What the numbers rest on. Neither value is a clinical clearance.
+  recipe.nutritionVerification = result.status === "ingredient_based"
+    ? "ingredient_reconciled" : "consistency_checked_estimate";
   if (result.status === "ingredient_based") {
     Object.assign(recipe, result.nutrition);
     if (recipe.nutrition) recipe.nutrition = { ...recipe.nutrition, ...result.nutrition };

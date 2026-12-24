@@ -1937,3 +1937,17 @@ mtime_ms = 1797179167442
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/5ce237ca-fb83-47bf-8181-4b747b630eae/09ce388d-98e0-4825-b4c8-25b8c54d53df"
 storage_version_token = "1797179168922123"
 content_type = "text/html"
+
+[[outputs]]
+id = "-JnbE21_Dpob-SWLQz80w"
+uri = "file://.local/reports/nutrition-baseline-comparison.md"
+type = "text"
+title = "Nutrition work: baseline comparison"
+description = "Every existing test failure and TypeScript error, with causes, compared against the unchanged code."
+logical_id = "42f44008-7a83-473c-b92d-4ea4fe8ee8e4"
+content_hash = "sha256:8256e5c0282b74ebbd5e921931ade24ba25cb90593c4447fe53d3d0fc5c5f302"
+size = 78866
+mtime_ms = 1798075353662
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/42f44008-7a83-473c-b92d-4ea4fe8ee8e4/23bf775b-0fde-43ea-8e87-54c12cfd6197"
+storage_version_token = "1798075377401156"
+content_type = "text/markdown"

@@ -261,6 +261,11 @@ export interface UnifiedMeal {
   }>;
   source?: 'ai' | 'catalog' | 'fallback';
   /**
+   * What the nutrition numbers rest on: calculated from matched USDA ingredients,
+   * or a model estimate that only passed consistency checks. Not a clinical clearance.
+   */
+  nutritionVerification?: "ingredient_reconciled" | "consistency_checked_estimate";
+  /**
    * Set to 'beverages' when Create With Chef detects beverage intent.
    * Tells the client image hook to use beverage sourceType for image generation.
    */
@@ -1308,7 +1313,8 @@ The instructions field MUST be an array of ordered strings; each element is one 
         difficulty: 'Easy',
         imageUrl: FALLBACK_IMAGES[validMealType] || FALLBACK_IMAGES.default,
         medicalBadges: [],
-        source: 'ai'
+        source: 'ai',
+        nutritionVerification: aiMeal.nutritionVerification,
       };
       
       // ENFORCE CARBS: If AI returned 0s, derive from ingredients (data-layer enforcement)
@@ -2380,6 +2386,7 @@ export function mapToUnifiedMeal(opt: any, idx: number, cravingInput: string, va
     medicalBadges: [],
     source: 'ai',
     evidence: normalizeGeneratedFoodIdentityEvidence(opt.evidence),
+    nutritionVerification: opt.nutritionVerification,
   };
   return enforceCarbs(raw);
 }
@@ -3706,7 +3713,8 @@ export async function generateFridgeRescueUnified(
       difficulty: meal.difficulty,
       imageUrl: meal.imageUrl || getFallbackImage(validMealType),
       medicalBadges: meal.medicalBadges || [],
-      source: 'ai' as const
+      source: 'ai' as const,
+      nutritionVerification: meal.nutritionVerification,
     }));
 
     // ── Dietary identity validation (Step 4) ────────────────────────────────────
@@ -5073,6 +5081,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           { status: 422, code: "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" },
         );
       }
+      tempMeal.nutritionVerification = (reconciliationInput as any).nutritionVerification;
       if (nutritionCheck.recalculated) {
         const { calories, protein, carbs, fat, starchyCarbs: starch, fibrousCarbs: fibrous } = reconciliationInput;
         const values = { calories, protein, carbs, fat, starchyCarbs: starch, fibrousCarbs: fibrous };
@@ -6037,6 +6046,7 @@ Create the personalized snack for: "${cravingDescription}"`;
       const snackTotalCarbs = resolveAICarbsStrict(snackData);
       
       let tempSnack: UnifiedMeal = {
+        nutritionVerification: snackData.nutritionVerification,
         id: `snack-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         name: snackData.name,
         description: snackData.description,

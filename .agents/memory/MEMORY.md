@@ -163,3 +163,4 @@
 - [Nutrition intelligence and decision transparency](nutrition-intelligence-transparency.md) — adapt rather than reject (~95-96% engineering target); explain actual system decisions via one shared mechanism; evaluate validator completion impact.
 - [ProCare relationship ending](procare-relationship-ending.md) — no manual restore; fresh accepted invitation only; history migration needs release approval.
 - [Tests can write the shared database](tests-can-write-shared-database.md) — never run the whole server test folder against the app DATABASE_URL.
+- [Recipe nutrition reconciliation](recipe-nutrition-reconciliation.md) — bilingual USDA snapshot; consistency is not verification; dessert contract needs founder decision.

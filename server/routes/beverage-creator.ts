@@ -6,6 +6,7 @@ import { getMeasurementPromptBlock, MeasurementSystem } from "../../shared/units
 import { computeMedicalBadges, computeAlphaGalBadge } from "../services/medicalBadges";
 import { normalizeIngredients } from "../services/ingredientNormalizer";
 import { validateGeneratedIngredientMeasurements } from "../services/calorieEstimator";
+import { applyBatchNutritionReconciliation } from "../services/recipeNutritionReconciliation";
 import { enforceGeneratedMeasurementValidation } from "../services/humanFoodContext/generatedMeasurementValidation";
 import { db } from "../db";
 import { users } from "@shared/schema";
@@ -1150,6 +1151,8 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
             continue;
           }
 
+          if (!applyBatchNutritionReconciliation(candidate, serving.count).ok) continue;
+
           const candidateScan = scanBeverageOutput(candidate, beverageEnvelope, {
             generatorName: "beverage_creator_alternative",
             skipAdaptableConflicts: dietAdaptOverride === true || userDietOverride === true,
@@ -1301,6 +1304,22 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
           } };
         }
         beverageScan = { passed: false, message: `Output was food ("${meal.name}"), not a beverage. You MUST generate a ${categoryLabel} drink.` } as any;
+        beverageValidation = null;
+        continue;
+      }
+
+      // Settle nutrition against ingredients before any protocol or clinical gate.
+      const nutritionCheck = applyBatchNutritionReconciliation(meal, serving.count);
+      if (!nutritionCheck.ok) {
+        recordRejectedHumanFoodCandidate(humanFoodExecutionState, meal);
+        if (attempt >= MAX_BEVERAGE_ATTEMPTS) {
+          return { status: 422, body: {
+            error: "BEVERAGE_NUTRITION_INCONSISTENT",
+            message: "We couldn't verify the nutrition for this drink. Please try again.",
+            retryable: true,
+          } };
+        }
+        beverageScan = { passed: false, message: nutritionCheck.hint } as any;
         beverageValidation = null;
         continue;
       }
@@ -1606,6 +1625,7 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
         originalMeasurementsValid =
           validateGeneratedIngredientMeasurements(repaired?.ingredients);
         if (!originalMeasurementsValid) return [];
+        if (!applyBatchNutritionReconciliation(repaired, serving.count).ok) return [];
 
         repaired.ingredients = normalizeIngredients(repaired.ingredients || []);
         const repairedMedical = validateBeverageOutput(

@@ -13,6 +13,7 @@ export function formatCreatorRecipe(meal: any, servings: number) {
   return {
     ingredients, nutrition, servings, recipeYield: servings, shoppingRecipeYield: servings,
     nutritionBasis: "recipe-total" as const,
+    ...(meal.nutritionVerification ? { nutritionVerification: meal.nutritionVerification } : {}),
     shoppingQuantityBasis: "recipe_total" as const,
     servingSize: servings > 1 ? `${servings} servings` : "1 serving",
   };

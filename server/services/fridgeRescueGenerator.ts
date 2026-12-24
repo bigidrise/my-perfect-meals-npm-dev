@@ -114,6 +114,7 @@ interface FridgeRescueMeal {
   cookingTime: string;
   difficulty: 'Easy' | 'Medium';
   imageUrl?: string;
+  nutritionVerification?: "consistency_checked_estimate";
   medicalBadges: Array<{
     id: string;
     label: string;
@@ -568,7 +569,8 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         fibrousCarbs: fibrousCarbs,
         cookingTime: meal.cookingTime || displayCopy.minutes(20),
         difficulty: meal.difficulty || "Easy",
-        medicalBadges: getMedicalBadges({ ...meal, calories, protein, fat, carbs: totalCarbs, starchyCarbs, fibrousCarbs }, userConditions)
+        medicalBadges: getMedicalBadges({ ...meal, calories, protein, fat, carbs: totalCarbs, starchyCarbs, fibrousCarbs }, userConditions),
+        nutritionVerification: "consistency_checked_estimate",
       };
 
       processedMeals.push(processedMeal);

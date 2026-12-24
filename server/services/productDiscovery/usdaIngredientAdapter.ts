@@ -1,4 +1,5 @@
 import { USDA_NUTRIENT_FIELDS } from "./usdaBrandedAdapter";
+import { CANONICAL_INGREDIENTS, normalizeIngredientName } from "../canonicalIngredients";
 import type { RecipeNutrientValues } from "../../../shared/recipeNutritionContract";
 
 const ADDITIONAL_INGREDIENT_NUTRIENTS = {
@@ -34,47 +35,12 @@ interface IngredientRule {
   carbSource: IngredientComposition["carbSource"];
   portionForm?: string;
 }
-// Identity mappings only: all numeric composition and portion weights come from USDA.
-// Generic full-fat ground almonds are represented by ground whole almonds, not defatted flour.
-const RULES: IngredientRule[] = [
-  { names: ["almond flour", "almond meal"], description: "Nuts, almonds", carbSource: "non_starchy", portionForm: "ground" },
-  { names: ["almonds", "raw almonds"], description: "Nuts, almonds", carbSource: "non_starchy", portionForm: "whole" },
-  { names: ["blanched almond flour", "blanched almonds"], description: "Nuts, almonds, blanched", carbSource: "non_starchy", portionForm: "ground" },
-  { names: ["almond butter", "unsweetened almond butter"], description: "Nuts, almond butter, plain, without salt added", carbSource: "non_starchy" },
-  { names: ["coconut oil"], description: "Oil, coconut", carbSource: "non_starchy" },
-  { names: ["olive oil", "extra virgin olive oil"], description: "Oil, olive, salad or cooking", carbSource: "non_starchy" },
-  { names: ["honey"], description: "Honey", carbSource: "starchy" },
-  { names: ["sugar", "granulated sugar", "white sugar"], description: "Sugars, granulated", carbSource: "starchy" },
-  { names: ["brown sugar", "light brown sugar", "dark brown sugar"], description: "Sugars, brown", carbSource: "starchy" },
-  { names: ["maple syrup", "pure maple syrup"], description: "Syrups, maple", carbSource: "starchy" },
-  { names: ["cinnamon", "ground cinnamon"], description: "Spices, cinnamon, ground", carbSource: "non_starchy" },
-  { names: ["lemon zest", "fresh lemon zest", "lemon peel", "grated lemon zest"], description: "Lemon peel, raw", carbSource: "non_starchy" },
-  { names: ["lemon juice", "fresh lemon juice"], description: "Lemon juice, raw", carbSource: "non_starchy" },
-  { names: ["vanilla extract", "pure vanilla extract"], description: "Vanilla extract", carbSource: "non_starchy" },
-  { names: ["salt", "sea salt", "table salt", "fine sea salt"], description: "Salt, table", carbSource: "non_starchy" },
-  { names: ["all purpose flour", "all-purpose flour", "plain flour", "wheat flour"], description: "Wheat flour, white, all-purpose, unenriched", carbSource: "starchy" },
-  { names: ["unsalted butter", "butter"], description: "Butter, without salt", carbSource: "non_starchy" },
-  { names: ["salted butter"], description: "Butter, salted", carbSource: "non_starchy" },
-  { names: ["egg", "eggs", "large egg", "large eggs"], description: "Egg, whole, raw, fresh", carbSource: "non_starchy", portionForm: "large" },
-  { names: ["egg whites", "egg white"], description: "Egg, white, raw, fresh", carbSource: "non_starchy", portionForm: "large" },
-  { names: ["whole milk", "milk"], description: "Milk, whole, 3.25% milkfat, with added vitamin D", carbSource: "non_starchy" },
-  { names: ["cream cheese", "full fat cream cheese"], description: "Cheese, cream", carbSource: "non_starchy" },
-  { names: ["heavy cream", "heavy whipping cream"], description: "Cream, fluid, heavy whipping", carbSource: "non_starchy" },
-  { names: ["cocoa powder", "unsweetened cocoa powder", "cocoa"], description: "Cocoa, dry powder, unsweetened", carbSource: "non_starchy" },
-  { names: ["apples", "apple", "raw apples"], description: "Apples, raw, with skin", carbSource: "non_starchy" },
-  { names: ["chicken breast", "chicken breasts", "boneless skinless chicken breast", "boneless skinless chicken breasts", "skinless boneless chicken breast", "skinless chicken breast"], description: "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw", carbSource: "non_starchy" },
-  { names: ["instant yeast", "active dry yeast", "dry yeast", "instant dry yeast"], description: "Leavening agents, yeast, baker's, active dry", carbSource: "non_starchy" },
-  { names: ["water", "warm water", "lukewarm water", "cold water"], description: "Water, bottled, generic", carbSource: "non_starchy" },
-  { names: ["tomato sauce"], description: "Tomato products, canned, sauce", carbSource: "non_starchy" },
-  { names: ["low fat mozzarella", "low fat mozzarella cheese", "reduced fat mozzarella", "reduced fat mozzarella cheese", "part skim mozzarella", "part skim mozzarella cheese", "shredded low fat mozzarella", "shredded part skim mozzarella"], description: "Cheese, mozzarella, low moisture, part-skim", carbSource: "non_starchy" },
-  { names: ["mozzarella", "mozzarella cheese", "shredded mozzarella", "shredded mozzarella cheese", "whole milk mozzarella"], description: "Cheese, mozzarella, whole milk", carbSource: "non_starchy", portionForm: "shredded" },
-  { names: ["oregano", "dried oregano"], description: "Spices, oregano, dried", carbSource: "non_starchy", portionForm: "leaves" },
-  { names: ["black pepper", "ground black pepper"], description: "Spices, pepper, black", carbSource: "non_starchy", portionForm: "ground" },
-  { names: ["parmesan", "parmesan cheese", "grated parmesan", "grated parmesan cheese"], description: "Cheese, parmesan, grated", carbSource: "non_starchy" },
-  { names: ["baking soda"], description: "Leavening agents, baking soda", carbSource: "non_starchy" },
-  { names: ["baking powder"], description: "Leavening agents, baking powder, double-acting, sodium aluminum sulfate", carbSource: "starchy" },
-];
-const norm = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// Identities are shared with recipe reconciliation; numbers always come from USDA.
+const RULES: IngredientRule[] = CANONICAL_INGREDIENTS.map(entry => ({
+  names: [...entry.en, ...entry.es], description: entry.usda,
+  carbSource: entry.carbSource, portionForm: entry.portionForm,
+}));
+const norm = normalizeIngredientName;
 const cache = new Map<string, { expires: number; value: IngredientComposition | null }>();
 const inFlight = new Map<string, Promise<IngredientComposition | null>>();
 let sourceUnavailableUntil = 0;
@@ -155,12 +121,6 @@ export function parseUsdaIngredient(food: any, carbSource: IngredientComposition
     }),
   };
 }
-/** True only for identities with an approved USDA mapping (bounds lookup traffic). */
-export function hasUsdaIngredientRule(name: string): boolean {
-  const key = norm(name);
-  return RULES.some(rule => rule.names.some(alias => norm(alias) === key));
-}
-
 /**
  * Reuse available ingredient evidence without external requests.
  * Missing or expired evidence remains unavailable.
@@ -197,7 +157,8 @@ export async function lookupUsdaIngredient(name: string, fetcher: typeof fetch =
     const apiKey = process.env.USDA_FDC_API_KEY || process.env.USDA_API_KEY || "DEMO_KEY";
     const search = new URL("https://api.nal.usda.gov/fdc/v1/foods/search");
     search.searchParams.set("api_key", apiKey);
-    search.searchParams.set("query", description);
+    // The search syntax rejects parentheses and apostrophes; matching below stays exact.
+    search.searchParams.set("query", description.replace(/\(.*?\)/g, " ").replace(/['"]/g, " ").trim());
     search.searchParams.set("dataType", "SR Legacy,Foundation");
     search.searchParams.set("pageSize", "20");
     const response = await fetcher(search, { signal: AbortSignal.timeout(10000) });
