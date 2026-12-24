@@ -164,6 +164,12 @@ export function reconcileRecipeNutrition(
   const energyIssue = ingredientAwareEnergyIssue(values,
     rows.map(row => String(row?.name ?? row?.item ?? "")));
   if (energyIssue) reasons.push(energyIssue);
+  // Starchy and fibrous are parts of total carbohydrate, so they cannot exceed it.
+  // A smaller sum is allowed: some carbohydrate may remain unclassified.
+  const split = starchy !== null && fibrous !== null ? starchy + fibrous : null;
+  if (split !== null && split > values.carbs + Math.max(3, values.carbs * 0.1)) {
+    reasons.push(`starchy plus fibrous carbs (${Math.round(split)} g) exceed total carbs (${Math.round(values.carbs)} g)`);
+  }
   if (!fried) {
     const slack = { calories: 50, protein: 5, carbs: 8, fat: 4 };
     for (const key of Object.keys(slack) as Array<keyof typeof slack>) {

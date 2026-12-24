@@ -1,6 +1,7 @@
 // Development startup lock. Keep this import first.
 import "./bootstrap/enforceEnvironmentSafety";
 import "openai/shims/node";
+import "./lib/openaiQuotaGuard";
 import dotenv from "dotenv";
 dotenv.config(); // Load .env file FIRST before anything else
 

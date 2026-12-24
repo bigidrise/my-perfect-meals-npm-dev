@@ -99,7 +99,7 @@ import {
 import { storage } from '../storage';
 import OpenAI from 'openai';
 import { getLanguageInstruction, resolveRequestLanguagePreference } from '../utils/languageInstruction';
-import { resolveAICarbsStrict, safeMacroValue } from './guardrails/macroTruthContract';
+import { resolveAICarbsStrict, requireGeneratedMacro, safeMacroValue } from './guardrails/macroTruthContract';
 import { macroAudit, macroAuditPrompt, macroAuditCache } from '../utils/macroAuditLogger';
 import { derivePreferenceProfile, buildBehavioralMemoryPromptSection } from './behavioralMemoryService';
 import { buildOncologySupportPrompt, isOncologySupportEnabled, type OncologySupportContext } from './guardrails/prompt/oncologySupportPromptBuilder';
@@ -116,6 +116,8 @@ import { applyNutritionReconciliation, recipePreviewPermitted } from './recipeNu
 import { fromScratchComponentGuidance, withSubstitutionNotice } from "./wholeFoodStandard";
 import { normalizeAndCheckMealIngredients, recalculateNutritionIfImplausible, splitSpecificationFindings } from './mealCompletionPipeline';
 import { mealVerificationFailure } from "./mealVerificationFailure";
+import { aiQuotaFailureCount } from "../lib/openaiQuotaGuard";
+import { keepsSelectedFrozenDessert, menuSelectedTitle, selectedRecipeName } from "./selectedFoodTitle";
 import { isClinicalAdaptationActive } from './clinicalMacroGate';
 import { resolveVarietyClassificationInput } from './createDish/varietyClassificationInput';
 import { classifyFoodIdentity, protectedFoodIdentityLabel } from '../../shared/foodIdentity';
@@ -1308,12 +1310,12 @@ The instructions field MUST be an array of ordered strings; each element is one 
         description: aiMeal.description || `A delicious ${validMealType} inspired by ${cravingInput}`,
         ingredients: normalizedIngredients,
         instructions: parseGeneratedRecipeSteps(aiMeal.instructions),
-        calories: aiMeal.calories || 400,
-        protein: aiMeal.protein || 25,
+        calories: requireGeneratedMacro(aiMeal.calories),
+        protein: requireGeneratedMacro(aiMeal.protein),
         carbs: totalCarbs,
         starchyCarbs: starchyCarbs,
         fibrousCarbs: fibrousCarbs,
-        fat: aiMeal.fat || 15,
+        fat: requireGeneratedMacro(aiMeal.fat),
         cookingTime: aiMeal.cookingTime || '20 minutes',
         difficulty: 'Easy',
         imageUrl: FALLBACK_IMAGES[validMealType] || FALLBACK_IMAGES.default,
@@ -2398,12 +2400,12 @@ export function mapToUnifiedMeal(opt: any, idx: number, cravingInput: string, va
     description: opt.description || `A delicious ${validMealType} inspired by ${cravingInput}`,
     ingredients: normalizeIngredients(opt.ingredients || [], true),
     instructions: parseGeneratedRecipeSteps(opt.instructions),
-    calories: opt.calories || 400,
-    protein: opt.protein || 15,
+    calories: requireGeneratedMacro(opt.calories, opt.recipePreview === true),
+    protein: requireGeneratedMacro(opt.protein, opt.recipePreview === true),
     carbs: totalCarbs,
     starchyCarbs,
     fibrousCarbs,
-    fat: opt.fat || 12,
+    fat: requireGeneratedMacro(opt.fat, opt.recipePreview === true),
     cookingTime: opt.cookingTime || '25 minutes',
     difficulty: 'Easy',
     imageUrl: '',
@@ -5037,12 +5039,12 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         description: withSubstitutionNotice(mealData, description, preferredLanguage),
         ingredients: normalizeIngredients(mealData.ingredients || [], true),
         instructions: parseGeneratedRecipeSteps(mealData.instructions),
-        calories: mealData.calories || 400,
-        protein: requestedMacros.length ? (mealData.protein ?? 25) : (mealData.protein || 25),
+        calories: mealData.calories ?? 400,
+        protein: mealData.protein ?? 25,
         carbs: totalCarbs,
         starchyCarbs,
         fibrousCarbs,
-        fat: requestedMacros.length ? (mealData.fat ?? 15) : (mealData.fat || 15),
+        fat: mealData.fat ?? 15,
         cookingTime: mealData.cookingTime || '25 minutes',
         difficulty: mealData.difficulty || 'Easy',
         imageUrl: '',
@@ -5696,16 +5698,18 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       description: finalMealData.description,
       ingredients: normalizeIngredients(finalMealData.ingredients || [], true),
       instructions: parseGeneratedRecipeSteps(finalMealData.instructions),
-      calories: chefFoodContext ? Number(finalMealData.calories) : (finalMealData.calories || 400),
+      calories: chefFoodContext ? Number(finalMealData.calories)
+        : requireGeneratedMacro(finalMealData.calories, finalMealData.nutritionVerification === "unavailable"),
       protein: chefFoodContext
         ? finalMealData.protein == null || String(finalMealData.protein).trim() === ""
           ? NaN
           : Number(finalMealData.protein)
-        : requestedMacros.length ? (finalMealData.protein ?? 25) : (finalMealData.protein || 25),
+        : requireGeneratedMacro(finalMealData.protein, finalMealData.nutritionVerification === "unavailable"),
       carbs: finalMealData.totalCarbs,
       starchyCarbs: finalMealData.starchyCarbs,
       fibrousCarbs: finalMealData.fibrousCarbs,
-      fat: chefFoodContext ? Number(finalMealData.fat) : requestedMacros.length ? (finalMealData.fat ?? 15) : (finalMealData.fat || 15),
+      fat: chefFoodContext ? Number(finalMealData.fat)
+        : requireGeneratedMacro(finalMealData.fat, finalMealData.nutritionVerification === "unavailable"),
       cookingTime: finalMealData.cookingTime || '25 minutes',
       difficulty: finalMealData.difficulty || 'Easy',
       imageUrl: imageUrl ?? '',
@@ -6159,12 +6163,12 @@ Create the personalized snack for: "${cravingDescription}"`;
         description: snackData.description,
         ingredients: normalizeIngredients(snackData.ingredients || [], true),
         instructions: parseGeneratedRecipeSteps(snackData.instructions),
-        calories: snackData.calories || 150,
-        protein: snackData.protein || 8,
+        calories: requireGeneratedMacro(snackData.calories),
+        protein: requireGeneratedMacro(snackData.protein),
         carbs: snackTotalCarbs,
         starchyCarbs: snackStarchyCarbs,
         fibrousCarbs: snackFibrousCarbs,
-        fat: snackData.fat || 6,
+        fat: requireGeneratedMacro(snackData.fat),
         cookingTime: snackData.cookingTime || '5 minutes',
         difficulty: 'Easy',
         imageUrl: '',
@@ -6325,7 +6329,7 @@ Create the personalized snack for: "${cravingDescription}"`;
         };
       }
 
-      if (protectedIdentity) {
+      if (protectedIdentity && !keepsSelectedFrozenDessert(menuSelectedTitle(generationContext), tempSnack)) {
         const identityCheck = validateDishIdentity(protectedIdentity, tempSnack);
         if (!identityCheck.passed) {
           const identityFailure = identityCheck.failures.join("; ");
@@ -6465,16 +6469,16 @@ Create the personalized snack for: "${cravingDescription}"`;
 
     const unifiedSnack: UnifiedMeal = {
       id: `snack-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      name: finalSnackData.name,
+      name: selectedRecipeName(menuSelectedTitle(generationContext), finalSnackData),
       description: finalSnackData.description,
       ingredients: snackIngredients,
       instructions: parseGeneratedRecipeSteps(finalSnackData.instructions),
-      calories: finalSnackData.calories || 150,
-      protein: finalSnackData.protein || 8,
+      calories: requireGeneratedMacro(finalSnackData.calories),
+      protein: requireGeneratedMacro(finalSnackData.protein),
       carbs: finalSnackData.snackTotalCarbs,
       starchyCarbs: finalSnackData.snackStarchyCarbs,
       fibrousCarbs: finalSnackData.snackFibrousCarbs,
-      fat: finalSnackData.fat || 6,
+      fat: requireGeneratedMacro(finalSnackData.fat),
       cookingTime: finalSnackData.cookingTime || '5 minutes',
       difficulty: 'Easy',
       imageUrl,
@@ -6503,6 +6507,10 @@ Create the personalized snack for: "${cravingDescription}"`;
     console.error('❌ Snack Creator generation failed:', error);
     if (isPregnancyRecommendationPause(error)) {
       return { success: false, source: "error", error: PREGNANCY_PAUSE_MESSAGE };
+    }
+    if (["INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED", "INGREDIENT_SANITY_RETRY_EXHAUSTED",
+      "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED"].includes((error as any)?.code)) {
+      return mealVerificationFailure(error, preferredLanguage);
     }
 
     if (error instanceof SnackCompatibilityError ||
@@ -6591,6 +6599,17 @@ Create the personalized snack for: "${cravingDescription}"`;
  * Main unified generation function - routes to appropriate generator
  */
 export async function generateMealUnified(
+  request: MealGenerationRequest
+): Promise<MealGenerationResponse> {
+  const quotaFailuresBefore = aiQuotaFailureCount();
+  const result = await generateMealForRequest(request);
+  // A template or a food-rule message must not stand in for a provider outage.
+  return aiQuotaFailureCount() > quotaFailuresBefore && (!result.success || result.source !== "ai")
+    ? mealVerificationFailure({ code: "AI_SERVICE_UNAVAILABLE" }, request.preferredLanguage)
+    : result;
+}
+
+async function generateMealForRequest(
   request: MealGenerationRequest
 ): Promise<MealGenerationResponse> {
   if (request.diabetesSubjectScope === "household") {

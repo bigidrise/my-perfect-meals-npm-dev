@@ -69,6 +69,8 @@ export function useSnackCreatorRequest(userId?: string, householdProfileId?: str
   const [generating, setGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // The server's localized reason for the latest failure, readable right after the call.
+  const failureRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const tickerRef = useRef<number | null>(null);
 
@@ -143,6 +145,7 @@ export function useSnackCreatorRequest(userId?: string, householdProfileId?: str
 
       const data = await response.json();
       
+      failureRef.current = !data.success && data.failureReason ? data.error ?? null : null;
       if (!response.ok || !data.success) {
         if (handleDefinitiveAuthFailure(response, data)) {
           throw new Error(SESSION_EXPIRED_MESSAGE);
@@ -210,6 +213,7 @@ export function useSnackCreatorRequest(userId?: string, householdProfileId?: str
     generating,
     progress,
     error,
+    failureMessage: () => failureRef.current,
     generateSnack,
     cancel,
   };

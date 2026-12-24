@@ -248,8 +248,8 @@ export default function MyPerfectMenu() {
   const subjectRef = useRef(subjectUserId ?? user?.id ?? null);
   const subjectEpochRef = useRef(0);
   const glp1PreflightEpochRef = useRef(-1);
-  const { generateMeal, cancel: cancelMeal } = useCreateWithChefRequest(user?.id, undefined, subjectUserId);
-  const { generateSnack, cancel: cancelSnack } = useSnackCreatorRequest(user?.id, subjectUserId);
+  const { generateMeal, cancel: cancelMeal, failureMessage: mealFailure } = useCreateWithChefRequest(user?.id, undefined, subjectUserId);
+  const { generateSnack, cancel: cancelSnack, failureMessage: snackFailure } = useSnackCreatorRequest(user?.id, subjectUserId);
   const logGlucose = useLogGlucose();
   const concepts = ideaType
     ? (conceptSets[ideaType] ?? []).filter((concept) =>
@@ -886,7 +886,8 @@ export default function MyPerfectMenu() {
             resolvedBuilder.key === "performance_competition" ? conceptToGenerate.id : undefined,
             resolvedBuilder.key === "performance_competition",
           );
-      if (!meal) throw new Error(t("We couldn't finish this meal. Please choose it again."));
+      if (!meal) throw new Error((completionMealType === "snack" && !performance ? snackFailure?.() : mealFailure?.())
+        || t("We couldn't finish this meal. Please choose it again."));
       if (subjectRef.current !== requestedSubject) throw new Error(t("The active food profile changed. Please choose the meal again."));
       const finalMeal = await finalizeMeal(meal, completionMealType);
       if (subjectRef.current !== requestedSubject) throw new Error(t("The active food profile changed. Please choose the meal again."));

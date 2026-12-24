@@ -24,10 +24,10 @@ const cravingGenerator: GeneratorFn = async (c: ResolvedConstraints) => {
       })),
       instructions: (existingMeal as any).instructions || (existingMeal as any).steps || [],
       nutrition: {
-        calories: (existingMeal as any).nutrition?.calories || (existingMeal as any).calories || 400,
-        proteinG: (existingMeal as any).nutrition?.protein || (existingMeal as any).protein || 20,
-        carbsG: (existingMeal as any).nutrition?.carbs || (existingMeal as any).carbs || 45,
-        fatG: (existingMeal as any).nutrition?.fat || (existingMeal as any).fat || 15,
+        calories: (existingMeal as any).nutrition?.calories ?? (existingMeal as any).calories ?? null,
+        proteinG: (existingMeal as any).nutrition?.protein ?? (existingMeal as any).protein ?? null,
+        carbsG: (existingMeal as any).nutrition?.carbs ?? (existingMeal as any).carbs ?? null,
+        fatG: (existingMeal as any).nutrition?.fat ?? (existingMeal as any).fat ?? null,
       }
     };
 

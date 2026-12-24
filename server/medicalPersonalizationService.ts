@@ -220,33 +220,33 @@ export class MedicalPersonalizationService {
     if (userProfile.medicalConditions.includes('diabetes_type1') || 
         userProfile.medicalConditions.includes('diabetes_type2')) {
       if ((adjustedRecipe.carbs || 0) > 45) {
-        adjustedRecipe.carbs = Math.max(15, (adjustedRecipe.carbs || 45) - 15);
-        adjustedRecipe.calories = (adjustedRecipe.calories || 0) - 60;
+        adjustedRecipe.carbs = Math.max(15, adjustedRecipe.carbs! - 15);
+        if (typeof adjustedRecipe.calories === "number") adjustedRecipe.calories = Math.max(0, adjustedRecipe.calories - 60);
       }
       if ((adjustedRecipe.sugar || 0) > 12) {
-        adjustedRecipe.sugar = Math.max(5, (adjustedRecipe.sugar || 12) - 5);
+        adjustedRecipe.sugar = Math.max(5, adjustedRecipe.sugar! - 5);
       }
     }
 
     // Adjust for hypertension - reduce sodium
     if (userProfile.medicalConditions.includes('hypertension')) {
-      adjustedRecipe.sodium = Math.min(400, adjustedRecipe.sodium || 400);
+      if (typeof adjustedRecipe.sodium === "number") adjustedRecipe.sodium = Math.min(400, adjustedRecipe.sodium);
     }
 
     // Adjust for weight loss goals
     if (userProfile.primaryGoal === 'weight_loss') {
       if ((adjustedRecipe.calories || 0) > 450) {
         const reductionFactor = 0.85;
-        adjustedRecipe.calories = Math.round((adjustedRecipe.calories || 450) * reductionFactor);
-        adjustedRecipe.carbs = Math.round((adjustedRecipe.carbs || 30) * reductionFactor);
-        adjustedRecipe.fat = Math.round((adjustedRecipe.fat || 15) * reductionFactor);
+        adjustedRecipe.calories = Math.round(adjustedRecipe.calories! * reductionFactor);
+        if (typeof adjustedRecipe.carbs === "number") adjustedRecipe.carbs = Math.round(adjustedRecipe.carbs * reductionFactor);
+        if (typeof adjustedRecipe.fat === "number") adjustedRecipe.fat = Math.round(adjustedRecipe.fat * reductionFactor);
       }
     }
 
     // Adjust for muscle gain goals
     if (userProfile.primaryGoal === 'muscle_gain') {
-      adjustedRecipe.protein = (adjustedRecipe.protein || 20) + 5;
-      adjustedRecipe.calories = (adjustedRecipe.calories || 400) + 50;
+      if (typeof adjustedRecipe.protein === "number") adjustedRecipe.protein += 5;
+      if (typeof adjustedRecipe.calories === "number") adjustedRecipe.calories += 50;
     }
 
     return adjustedRecipe;

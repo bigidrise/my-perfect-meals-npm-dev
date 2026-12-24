@@ -2331,6 +2331,39 @@
   ],
   "retrievedAt": "2026-12-24"
  },
+ "Strawberries, frozen, unsweetened (Includes foods for USDA's Food Distribution Program)": {
+  "dataType": "SR Legacy",
+  "fdcId": 168173,
+  "macrosPer100g": {
+   "calories": 35.0,
+   "carbs": 9.13,
+   "fat": 0.11,
+   "protein": 0.43
+  },
+  "portions": [
+   {
+    "amount": 1.0,
+    "grams": 149.0,
+    "measure": "cup, unthawed"
+   },
+   {
+    "amount": 1.0,
+    "grams": 221.0,
+    "measure": "cup, thawed"
+   },
+   {
+    "amount": 1.0,
+    "grams": 10.6,
+    "measure": "berry"
+   },
+   {
+    "amount": 1.0,
+    "grams": 567.0,
+    "measure": "package (20 oz)"
+   }
+  ],
+  "retrievedAt": "2026-12-24"
+ },
  "Strawberries, raw": {
   "dataType": "SR Legacy",
   "fdcId": 167762,

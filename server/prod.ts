@@ -4,6 +4,7 @@ import "./bootstrap/enforceEnvironmentSafety";
 // preloads this shim via Node's --import flag because esbuild hoists external
 // OpenAI imports ahead of source-level imports.
 import "openai/shims/node";
+import "./lib/openaiQuotaGuard";
 
 // CRITICAL: Start server FIRST, import everything else AFTER
 // This ensures health checks pass even if other imports crash
