@@ -124,6 +124,8 @@ export const consumerSpanish: Record<string, string> = {
   "Show Explanation": "Ver explicación",
   "Continue Setup": "Continuar configuración",
   "Guidance controls": "Controles de orientación",
+  "Show Setup Steps": "Ver los pasos de configuración",
+  "Hide for Now": "Ocultar por ahora",
   "Restart Guidance": "Reiniciar orientación",
   "We couldn't check your progress": "No pudimos consultar tu progreso",
   "Open Ask Chef": "Abrir Ask Chef",

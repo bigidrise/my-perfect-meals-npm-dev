@@ -10,6 +10,8 @@ interface GettingStartedCardViewProps {
   onExplain?: () => void;
   canExplain?: boolean;
   presentationNotice?: string | null;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 const stateLabels: Record<string, string> = {
@@ -31,15 +33,34 @@ export function GettingStartedCardView({
   onExplain,
   canExplain = false,
   presentationNotice,
+  collapsed = false,
+  onToggleCollapsed,
 }: GettingStartedCardViewProps) {
   const { t } = useConsumerCopy();
+  const toggle = onToggleCollapsed && (
+    <button type="button" data-testid="guided-journey-collapse" onClick={onToggleCollapsed}
+      aria-expanded={!collapsed}
+      className="min-h-11 shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300">
+      {collapsed ? t("Show Setup Steps") : t("Hide for Now")}
+    </button>
+  );
+  if (collapsed) {
+    return (
+      <section data-testid="guided-journey-card" aria-label={t("Getting Started")}
+        className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-950 px-5 py-2 text-white">
+        <span className="text-sm font-semibold">{t("Getting Started")}</span>
+        {toggle}
+      </section>
+    );
+  }
   return (
     <section
       data-testid="guided-journey-card"
       aria-labelledby="getting-started-title"
       className="overflow-hidden rounded-2xl border border-white/10 bg-zinc-950 text-white shadow-lg shadow-black/20"
     >
-      <div className="border-b border-white/10 bg-gradient-to-r from-orange-500/10 via-transparent to-transparent px-5 py-4 sm:px-6">
+      <div className="flex items-start justify-between gap-3 border-b border-white/10 bg-gradient-to-r from-orange-500/10 via-transparent to-transparent px-5 py-4 sm:px-6">
+        <div className="min-w-0">
         <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-300">
           {t("Your next steps")}
         </p>
@@ -47,6 +68,8 @@ export function GettingStartedCardView({
           {t("Getting Started")}
         </h2>
         <p className="mt-0.5 text-sm text-zinc-300">{t("Your My Perfect Meals Journey.")}</p>
+        </div>
+        {toggle}
       </div>
 
       <div className="space-y-4 px-5 py-4 sm:px-6">

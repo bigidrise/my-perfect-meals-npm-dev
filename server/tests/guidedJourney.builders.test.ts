@@ -1,3 +1,4 @@
+import { createEmptyWeekStructure } from "../../shared/schema/weeklyBoard";
 import { createGuidedJourneyService } from "../services/guidedJourney/service";
 import { MEAL_BUILDER_GUIDANCE, type GuidedMealBuilderKey } from "../../shared/mealBuilderGuidance";
 import { manualJourneyDestination } from "../../client/src/lib/guidedJourney/dashboardModel";
@@ -51,4 +52,20 @@ test("professional actors never inherit the personal owner's setup or board evid
   const progress = await fixture.inspect.inspect({ ...actor, role: "physician", professionalRole: "physician" });
   expect(progress.status).toBe("not_applicable");
   expect(fixture.readSavedBoards).not.toHaveBeenCalled();
+});
+
+test("a meal saved on an Anti-Inflammatory protocol board counts", async () => {
+  const { week } = createEmptyWeekStructure("2026-12-21");
+  week.days!["2026-12-21"].breakfast.push({ id: "meal-one", title: "Oats" });
+  const boards: Record<string, any[]> = { heartFailure: [{ weekStartISO: "2026-12-21", boardJSON: week }] };
+  const service = createGuidedJourneyService({
+    readAccount: async () => ({ onboardingCompletedAt: "2026-12-01", dailyCalorieTarget: 2000, dailyProteinTarget: 150,
+      dailyCarbsTarget: 200, dailyFatTarget: 70, activeBoard: "anti_inflammatory", selectedMealBuilder: null,
+      activeHouseholdProfileId: null }),
+    readSavedBoards: async (_id, namespace) => ({ records: boards[namespace] ?? [], hasMore: false }),
+  });
+  const snapshot = await service.inspect({ id: "actor-one", role: "client", professionalRole: null,
+    isSandbox: false, mealPlanningAccess: "allowed" });
+  expect(snapshot.status).toBe("complete");
+  expect(snapshot.savedPlan).toEqual({ weekStartISO: "2026-12-21", namespace: "heartFailure" });
 });

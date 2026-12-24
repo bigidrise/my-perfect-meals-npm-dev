@@ -93,16 +93,20 @@ export function createGuidedJourneyService(repository: JourneyRepository) {
         return result();
       }
       try {
-        const history = await repository.readSavedBoards(actor.id, builder.namespace);
-        let uncertain = history.hasMore;
-        for (const record of history.records) {
-          const evidence = savedBoardEvidence(record);
-          if (evidence.state === "complete") {
-            steps[2].evidence = evidence;
-            savedPlan = { weekStartISO: record.weekStartISO, namespace: builder.namespace };
-            return result();
+        let uncertain = false;
+        const namespaces = [builder.namespace, ...("protocolNamespaces" in builder ? builder.protocolNamespaces : [])];
+        for (const namespace of namespaces) {
+          const history = await repository.readSavedBoards(actor.id, namespace);
+          uncertain ||= history.hasMore;
+          for (const record of history.records) {
+            const evidence = savedBoardEvidence(record);
+            if (evidence.state === "complete") {
+              steps[2].evidence = evidence;
+              savedPlan = { weekStartISO: record.weekStartISO, namespace };
+              return result();
+            }
+            if (evidence.state === "unknown") uncertain = true;
           }
-          if (evidence.state === "unknown") uncertain = true;
         }
         steps[2].evidence = uncertain ? unknown("saved_plan_history_unresolved")
           : incomplete("no_saved_meal_plan");
