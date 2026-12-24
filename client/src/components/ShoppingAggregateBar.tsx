@@ -2,6 +2,7 @@ import { CSSProperties, useState } from "react";
 import { useMealShopping } from "@/hooks/useMealShopping";
 import { canonicalShoppingRecipe } from "@/lib/mealShoppingApi";
 import { selectionForRecipe } from "@shared/mealShoppingSelection";
+import { readShoppingQuantity } from "@shared/shoppingRecipeIngredient";
 import { ShoppingCart, Share2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -39,11 +40,11 @@ type Props = {
 
 function formatQty(qty?: number | string): string {
   if (!qty) return "";
-  const num = typeof qty === "number" ? qty : parseFloat(String(qty));
-  if (isNaN(num)) return String(qty);
+  const num = readShoppingQuantity(qty);
+  if (num === undefined) return String(qty);
 
   const rounded = Math.round(num * 100) / 100;
-  return rounded.toString().replace(/\.?0+$/, "");
+  return String(rounded);
 }
 
 export default function ShoppingAggregateBar({
@@ -200,19 +201,21 @@ export default function ShoppingAggregateBar({
     }
     if (ingredients.length === 0) return;
 
-    const items = ingredients.map((i) => ({
+    // All or nothing: one unresolved amount must not produce a partial list.
+    const amounts = ingredients.map((i) => readShoppingQuantity(i.qty));
+    if (ingredients.some((i, n) => !i.name?.trim() || !amounts[n])) {
+      setShoppingError(t("Review ingredient names and quantities before adding to Shopping."));
+      return;
+    }
+    setShoppingError("");
+    const items = ingredients.map((i, n) => ({
       name: i.name,
       ...(shoppingMetadataEnabled ? {
         ingredientMetadata: recipeIngredientTransfer(i, {
           id: i.recipeId, name: i.recipeName, source,
         }).ingredientMetadata,
       } : {}),
-      quantity:
-        typeof i.qty === "number"
-          ? i.qty
-          : i.qty
-            ? parseFloat(String(i.qty))
-            : 1,
+      quantity: amounts[n]!,
       unit: i.unit || "",
       notes: source,
     }));

@@ -82,6 +82,25 @@ router.post("/macro-calculator/compute", requireAuth, async (req, res) => {
 
     const activity = VALID_ACTIVITY.has(b.activity as string) ? (b.activity as string) : "moderate";
 
+    // Preserve an explicit zero cap. Missing and null mean no cap.
+    let starchyCarbCap_g: number | null = null;
+
+    if (b.starchyCarbCap_g !== undefined &&
+        b.starchyCarbCap_g !== null) {
+      const rawCap = b.starchyCarbCap_g;
+
+      if (typeof rawCap !== "number" ||
+          !Number.isSafeInteger(rawCap) ||
+          rawCap < 0) {
+        return res.status(400).json({
+          ok: false,
+          error: "Invalid starchyCarbCap_g",
+        });
+      }
+
+      starchyCarbCap_g = rawCap;
+    }
+
     const input: MacroComputeInput = {
       sex: b.sex!,
       kg,
@@ -99,7 +118,7 @@ router.post("/macro-calculator/compute", requireAuth, async (req, res) => {
       fibrousCarbSafetyCap_g,
       cutIntensity: b.cutIntensity!,
       cutStyle: b.cutStyle!,
-      starchyCarbCap_g: b.starchyCarbCap_g !== undefined ? Number(b.starchyCarbCap_g) || null : null,
+      starchyCarbCap_g,
       allowZeroStarchyOnLowDay: !!b.allowZeroStarchyOnLowDay,
       strictMode: !!b.strictMode,
     };

@@ -8,14 +8,12 @@
  * Do NOT use for macro math or meal builder logic.
  */
 
-// Grains where "cooked X" → "X" (same dry-grain purchase item)
-const COOKED_GRAIN_NAMES = [
-  'quinoa', 'rice', 'farro', 'barley', 'bulgur', 'couscous',
-  'oat', 'oats', 'lentil', 'lentils',
-];
-
 export function normalizeIngredient(name: string): string {
   const n = name.toLowerCase().trim();
+
+  // A cooked weight or volume is not the raw one. Without yield evidence the
+  // item keeps its own name and is never added to the raw ingredient.
+  if (/(?<![\p{L}])(pre-?cooked|cooked|grilled|roasted|baked|boiled|steamed|fried|rotisserie|cocid[oa]s?|asad[oa]s?|hervid[oa]s?)(?![\p{L}])/u.test(n)) return name;
 
   // ── Poultry variants ────────────────────────────────────────────────────────
   if (n.includes("boneless") && n.includes("chicken breast")) return "skinless chicken breast";
@@ -40,16 +38,6 @@ export function normalizeIngredient(name: string): string {
   if ((n.includes("juice") || n.includes("zest")) && n.includes("lime")) return "lime";
   if ((n.includes("juice") || n.includes("zest")) && n.includes("orange")) return "orange";
   if ((n.includes("juice") || n.includes("zest")) && n.includes("grapefruit")) return "grapefruit";
-
-  // ── Cooked grains → raw canonical name ────────────────────────────────────
-  // "cooked quinoa" / "quinoa, cooked" → "quinoa" so they merge and retail
-  // layer uses the raw-grain density for the cup→lb conversion
-  for (const grain of COOKED_GRAIN_NAMES) {
-    // "cooked quinoa" pattern
-    if (n === `cooked ${grain}` || n.startsWith(`cooked ${grain} `)) return grain;
-    // "quinoa, cooked" pattern — comma already stripped by classifier, but handle here too
-    if (n === `${grain}, cooked` || n === `${grain} cooked`) return grain;
-  }
 
   // ── "garlic, minced" / "ginger, minced" style comma-descriptors ─────────
   // The classifier strips after comma, but the normalizer runs first.

@@ -2458,10 +2458,7 @@ export default function CreateDishPage() {
                     id: meal.id, name: meal.name, source: "create_a_dish",
                   }).ingredientMetadata,
                 } : {}),
-                qty:
-                  typeof ing.quantity === "string"
-                    ? parseFloat(ing.quantity) || undefined
-                    : ing.quantity,
+                qty: ing.quantity ?? (ing as any).amount,
                 unit: ing.unit,
               })),
             )}

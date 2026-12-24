@@ -762,6 +762,10 @@ export const consumerSpanish: Record<string, string> = {
   "Your onboarding is confirmed. Next: review and save your nutrition targets.": "Tu registro inicial está confirmado. Ahora revisa y guarda tus metas nutricionales.",
   "You are working in {{builder}} for the selected client. Use the existing meal controls to create or select a meal, then add it to the client's day and meal slot. The client's saved targets and applicable protocols remain in charge—not your personal setup.": "Estás trabajando en {{builder}} para el cliente seleccionado. Usa los controles de comidas para crear o elegir una comida y agrégala al día y horario del cliente. Mandan las metas guardadas y los protocolos del cliente, no tu configuración personal.",
   "Use the existing meal controls in {{builder}} to create or select a meal, then add it to a day and meal slot. You can duplicate meals or days using the board's existing controls. When ready, use the existing grocery tools to shop for your plan.": "Usa los controles de comidas de {{builder}} para crear o elegir una comida y agrégala a un día y horario. Puedes duplicar comidas o días con los controles del tablero. Cuando estés listo, usa las herramientas de compras para tu plan.",
+  "Review ingredient names and quantities before adding to Shopping.": "Revisa los nombres y las cantidades de los ingredientes antes de agregarlos a Compras.",
+  "Enter a quantity greater than zero.": "Introduce una cantidad mayor que cero.",
+  "Recipe quantity needs review": "Hay que revisar una cantidad de la receta",
+  "Some recipe amounts are unclear, so nothing was added. Add those ingredients yourself with the amount you want.": "Algunas cantidades de la receta no están claras, así que no se agregó nada. Agrega esos ingredientes tú mismo con la cantidad que quieras.",
 };
 
 export const consumerEnglish = Object.fromEntries(

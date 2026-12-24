@@ -8,6 +8,7 @@ import {
   preserveRecipeContributions,
 } from "@shared/shoppingIngredientMetadata";
 import { developmentShoppingGroups, mergeDevelopmentShoppingMetadata } from "@shared/developmentShoppingMerge";
+import { ShoppingQuantityError, requestedShoppingQuantity, shoppingQuantityFailure } from "./quantity";
 
 export const shoppingMetadataDevelopment = () => process.env.NODE_ENV === "development";
 
@@ -60,6 +61,7 @@ export function developmentSavedProductFields(item: {
 }
 
 export function metadataInputFailure(error: unknown, res: any): boolean {
+  if (shoppingQuantityFailure(error, res.req, res)) return true;
   if (error instanceof z.ZodError) {
     res.status(400).json({ ok: false, error: "Invalid shopping ingredient metadata", message: "Invalid shopping ingredient metadata" });
     return true;
@@ -133,7 +135,7 @@ export async function developmentShoppingPost(req: any, res: any, database: any,
     const rows = body.items.map((item: any) => ({
       userId,
       name: item.name || item.item || "",
-      quantity: String(z.coerce.number().finite().nonnegative().parse(item.quantity ?? item.qty ?? 1) * multiplier),
+      quantity: String(requestedShoppingQuantity(item, body.sourceBuilder) * multiplier),
       unit: item.unit || "",
       category: item.category || "",
       scopeType: scope.type,
@@ -182,6 +184,7 @@ export function developmentMealIngredients(meals: any[]) {
       id: meal.mealId || meal.id, name: meal.name || meal.mealName,
       source: meal.generator || "meal-plan",
     });
+    if (!prepared.name?.trim() || !prepared.qty) throw new ShoppingQuantityError();
     return {
       name: prepared.name,
       quantity: prepared.qty,

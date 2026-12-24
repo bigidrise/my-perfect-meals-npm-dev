@@ -2,7 +2,8 @@ import { Router } from "express";
 import { createMealShoppingSelectionsRouter } from "./mealShoppingSelections";
 import { db } from "../db";
 import { shoppingListItems, shoppingListSources } from "@shared/schema";
-import { normalizeShopping } from "../services/shopping-list/builder-v2";
+import { mealShoppingItems } from "../services/shopping-list/commit-items";
+import { parseMeasurementNumber } from "@shared/units";
 import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middleware/requireAuth";
 import { shoppingProductOptionsServerEnabled } from "../services/shopping-list/productOptionsGate";
@@ -31,10 +32,13 @@ shoppingPreviewRouter.post("/preview", async (req: any, res: any) => {
 
     const items = shoppingMetadataDevelopment()
       ? aggregateDevelopmentShoppingItems(developmentMealIngredients(meals).map(i => ({ ...i, ...developmentIngredientFields(i) })))
-      : normalizeShopping(meals);
+      : mealShoppingItems(meals).map(({ sources, ...item }) => ({
+          ...item, sourceMeal: sources[0].mealName, sourceMeals: [...new Set(sources.map(s => s.mealName))],
+        }));
     
     res.json(items);
   } catch (error: any) {
+    if (metadataInputFailure(error, res)) return;
     console.error("Error previewing shopping list:", error);
     res.status(500).json({ error: "Failed to preview shopping list" });
   }
@@ -52,11 +56,12 @@ shoppingRouter.post("/commit", requireAuth, async (req: any, res: any) => {
       return res.status(400).json({ error: "meals array is required" });
     }
 
-    const items = normalizeShopping(meals);
-    
-    const mealIds = meals.map(m => m.mealId);
-    const existingSources = await db.query.shoppingListSources.findMany({
-      where: (sources, { eq, inArray, and, exists }) => 
+    // Validate every ingredient of every meal before the first read or write.
+    mealShoppingItems(meals);
+
+    const mealIds = meals.map(m => m.mealId || m.id).filter(Boolean);
+    const existingSources = !mealIds.length ? [] : await db.query.shoppingListSources.findMany({
+      where: (sources, { eq, inArray, and, exists }) =>
         and(
           inArray(sources.mealId, mealIds),
           exists(
@@ -69,69 +74,60 @@ shoppingRouter.post("/commit", requireAuth, async (req: any, res: any) => {
           )
         )
     });
-    
+
     const existingMealIds = new Set(existingSources.map(s => s.mealId));
-    const newMeals = meals.filter(m => !existingMealIds.has(m.mealId));
-    
+    const newMeals = meals.filter(m => !existingMealIds.has(m.mealId || m.id));
+
     if (newMeals.length === 0) {
       return res.json({ message: "Meals already in shopping list", itemsAdded: 0 });
     }
 
-    // @ts-ignore — buildShoppingListFromMeals sourced from a removed import; stub until v3
-    const newItems = buildShoppingListFromMeals(newMeals);
-    
-    let itemsAdded = 0;
-    
-    for (const item of newItems) {
-      const existingItem = await db.query.shoppingListItems.findFirst({
-        where: (items, { eq, and }) => and(
-          eq(items.userId, userId),
-          eq(items.name, item.name),
-          eq(items.unit, item.unit || '')
-        )
-      });
-      
-      let itemId: string;
-      
-      if (existingItem) {
-        const newQty = (parseFloat(existingItem.quantity) + item.totalQty).toString();
-        await db.update(shoppingListItems)
-          .set({ quantity: newQty })
-          .where(eq(shoppingListItems.id, existingItem.id));
-        itemId = existingItem.id;
-      } else {
-        const [newItem] = await db.insert(shoppingListItems).values({
-          userId,
-          name: item.name,
-          quantity: item.totalQty.toString(),
-          unit: item.unit || '',
-          category: item.category,
-          scopeType: 'week',
-          scopeKey: newMeals[0]?.day || 'current',
-          sourceBuilder: newMeals[0]?.generator || 'manual',
-          checked: false,
-        }).returning();
-        itemId = newItem.id;
-        itemsAdded++;
-      }
-      
-      for (const source of item.sources) {
-        await db.insert(shoppingListSources).values({
-          userId,
-          itemId,
-          mealId: source.mealId,
-          mealName: source.mealName,
-          generator: source.generator,
-          day: source.day,
-          slot: source.slot,
-          qty: source.qty,
-          unit: source.unit,
+    const itemsAdded = await db.transaction(async tx => {
+      let added = 0;
+      for (const item of mealShoppingItems(newMeals)) {
+        const existingItem = await tx.query.shoppingListItems.findFirst({
+          where: (items, { eq, and }) => and(
+            eq(items.userId, userId),
+            eq(items.name, item.name),
+            eq(items.unit, item.unit)
+          )
         });
+        const held = existingItem ? parseMeasurementNumber(existingItem.quantity) : null;
+
+        let itemId: string;
+        if (existingItem && held !== null) {
+          await tx.update(shoppingListItems)
+            .set({ quantity: String(held + item.quantity) })
+            .where(and(eq(shoppingListItems.id, existingItem.id), eq(shoppingListItems.userId, userId)));
+          itemId = existingItem.id;
+        } else {
+          const [newItem] = await tx.insert(shoppingListItems).values({
+            userId,
+            name: item.name,
+            quantity: String(item.quantity),
+            unit: item.unit,
+            category: item.category,
+            scopeType: 'week',
+            scopeKey: newMeals[0]?.day || 'current',
+            sourceBuilder: newMeals[0]?.generator || 'manual',
+            checked: false,
+          }).returning();
+          itemId = newItem.id;
+          added++;
+        }
+
+        for (const source of item.sources) {
+          if (source.mealId) await tx.insert(shoppingListSources).values({
+            userId, itemId, ...source, mealId: source.mealId,
+          });
+        }
       }
-    }
-    
+      return added;
+    });
+
     res.json({ message: "Items added to shopping list", itemsAdded });
   } catch (error: any) {
+    if (metadataInputFailure(error, res)) return;
     console.error("Error committing to shopping list:", error);
     res.status(500).json({ error: "Failed to commit to shopping list" });
   }

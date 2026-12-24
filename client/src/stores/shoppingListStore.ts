@@ -2,6 +2,7 @@ import { create, type UseBoundStore, type StoreApi } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { classifyIngredient, normalizeIngredientName } from '@/utils/ingredientClassifier';
 import { normalizeIngredient } from '@shared/ingredientNormalizer';
+import { parseMeasurementNumber } from '@shared/units';
 import type { IngredientCategory } from '@/data/ingredientCategories';
 import { apiRequest } from '@/lib/apiRequest';
 import type { ShoppingIngredientMetadata } from '@shared/shoppingIngredientMetadata';
@@ -189,7 +190,7 @@ function mapServerItem(si: any): ShoppingListItem {
     ingredientMetadata: parseIngredientMetadata(si.ingredientMetadata),
     name: si.name || '',
     normalizedName: classified.normalizedName,
-    quantity: parseFloat(String(si.quantity)) || 1,
+    quantity: parseMeasurementNumber(String(si.quantity)) || 1,
     unit: si.unit || '',
     category: (si.category as IngredientCategory) || classified.category,
     isPantryStaple: classified.isPantryStaple,

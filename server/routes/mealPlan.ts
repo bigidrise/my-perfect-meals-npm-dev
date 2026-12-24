@@ -4,6 +4,7 @@ import { mealPlans, shoppingListItems, mealPlansCurrent } from "../../shared/sch
 import { and, eq, desc } from "drizzle-orm";
 import { extractIngredients, mergeIngredients } from "../services/ingredients";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
+import { shoppingQuantityFailure } from "../services/shopping-list/quantity";
 import { shoppingMetadataDevelopment, developmentShoppingPost, developmentMealIngredients, developmentPlanMeals } from "../services/shopping-list/metadataPersistence";
 
 const r = Router();
@@ -176,6 +177,7 @@ r.post("/:planId/add-to-shopping-list", async (req, res) => {
 
     res.json({ added: inserted.length, items: inserted });
   } catch (error) {
+    if (shoppingQuantityFailure(error, req, res)) return;
     console.error("Error adding ingredients to shopping list:", error);
     res.status(500).json({ error: "Failed to add ingredients to shopping list" });
   }

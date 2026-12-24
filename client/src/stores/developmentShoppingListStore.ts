@@ -23,6 +23,10 @@ const cacheKey = (id: string) => `shopping-list-storage:development:${encodeURIC
 const units: Record<string, [string, number]> = {
   g: ["weight", 1], gram: ["weight", 1], grams: ["weight", 1], kg: ["weight", 1000],
   oz: ["weight", 28.3495], lb: ["weight", 453.592], lbs: ["weight", 453.592],
+  ounce: ["weight", 28.3495], ounces: ["weight", 28.3495], pound: ["weight", 453.592], pounds: ["weight", 453.592],
+  kilogram: ["weight", 1000], kilograms: ["weight", 1000],
+  milliliter: ["volume", 1], milliliters: ["volume", 1], liter: ["volume", 1000], liters: ["volume", 1000],
+  teaspoon: ["volume", 4.929], teaspoons: ["volume", 4.929], tablespoon: ["volume", 14.787], tablespoons: ["volume", 14.787],
   ml: ["volume", 1], l: ["volume", 1000], tsp: ["volume", 4.929],
   tbsp: ["volume", 14.787], cup: ["volume", 236.588], cups: ["volume", 236.588],
 };
@@ -130,7 +134,7 @@ export function createDevelopmentShoppingListStore(request: typeof apiRequest = 
     }
     function add(input: UniversalIngredient & { category?: ShoppingListItem["category"] }) {
       account();
-      if (!Number.isFinite(input.quantity) || input.quantity < 0) throw new Error("Invalid shopping quantity");
+      if (!Number.isFinite(input.quantity) || input.quantity <= 0) throw new Error("Invalid shopping quantity");
       const metadata = makeIngredientMetadata({
         ...input, recipeName: input.recipeName || input.sourceMeals?.[0], source: input.notes,
       });

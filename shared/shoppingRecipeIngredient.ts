@@ -1,18 +1,33 @@
 import { makeIngredientMetadata } from "./shoppingIngredientMetadata";
 
-const amountPrefix = /^((?:\d+\s+)?\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?(?:\s*[½¼¾⅓⅔⅛⅜⅝⅞])?|[½¼¾⅓⅔⅛⅜⅝⅞])(?:\s+|$)(.*)$/;
-const unitPrefix = /^(cups?|tbsp|tsp|tablespoons?|teaspoons?|g|grams?|kg|oz|ounces?|lb|lbs|pounds?|ml|liters?|heads?|slices?|cloves?)(?:\s+|$)(.*)$/i;
+import { parseMeasurementNumber } from "./units";
+
+const glyphs = "½¼¾⅓⅔⅛⅜⅝⅞⅕⅖⅗⅘⅙⅚";
+// One leading numeric token. Its value always comes from the canonical parser.
+const numberToken = `(?:\\d+\\s+\\d+\\s*\\/\\s*\\d+|\\d+\\s*\\/\\s*\\d+|(?:\\d+(?:[.,]\\d+)?|[.,]\\d+)(?:[eE][+-]?\\d+)?(?:\\s*[${glyphs}])?|[${glyphs}])`;
+const attachedUnit = "(?:kg|g|ml|oz|lbs?)(?![\\p{L}])";
+const amountPrefix = new RegExp(`^(${numberToken})(?:\\s+|$|(?=${attachedUnit}))(.*)$`, "iu");
+const unitPrefix = /^(cups?|tbsp|tsp|tablespoons?|teaspoons?|g|grams?|kg|kilograms?|fl\.? oz|oz|ounces?|lb|lbs|pounds?|ml|milliliters?|liters?|heads?|slices?|cloves?)(?:\s+|$)(.*)$/i;
+// What may follow the number inside a quantity field (English and Spanish).
+const fieldUnit = new RegExp("^(?:(?:heaping|heaped|level|packed|rounded|scant)\\s+)?(?:\\(|(?:"
+  + "cups?|c|tbsps?|tbs|tsps?|tablespoons?|teaspoons?|g|grams?|kg|kilograms?|kilos?|mg|oz|ounces?|fl\\.?\\s*oz|fluid ounces?|lbs?|pounds?|ml|milliliters?|millilitres?|l|liters?|litres?|pints?|pt|quarts?|qt|gallons?"
+  + "|heads?|slices?|cloves?|pieces?|cans?|jars?|packets?|packages?|pkg|bags?|box(?:es)?|bottles?|containers?|cartons?|sticks?|strips?|stalks?|sprigs?|ribs?|leaf|leaves|bunch(?:es)?|pinch(?:es)?|dash(?:es)?|scoops?|servings?|fillets?|breasts?|thighs?|eggs?|items?|count|ct|each|ea|large|medium|small|whole"
+  + "|tazas?|cucharadas?|cucharaditas?|cdas?|cdtas?|gramos?|kilogramos?|onzas?|libras?|mililitros?|litros?|rebanadas?|rodajas?|dientes?|latas?|frascos?|paquetes?|bolsas?|cajas?|botellas?|piezas?|unidad(?:es)?|porci[oó]n(?:es)?|pizcas?|ramitas?|hojas?|grandes?|median[oa]s?|pequeñ[oa]s?|enter[oa]s?"
+  + ")(?![\\p{L}]))", "iu");
+// A second amount, a range or a sum means the quantity is not settled.
+const unsettledRest = new RegExp(`^(?:[-–—/+]|(?:to|or|a|o)\\s+[\\d.${glyphs}])`, "iu");
+const extraAmount = /(\+|\b(?:plus|and|más|y)\s+\d)/iu;
+
+/** Undefined means unresolved. Callers must never substitute 1 for it. */
 export function readShoppingQuantity(value: unknown): number | undefined {
-  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : undefined;
   if (typeof value !== "string") return undefined;
-  const prefix = value.trim().match(amountPrefix)?.[1];
-  if (!prefix) return undefined;
-  const fractions: Record<string, number> = { "½": .5, "¼": .25, "¾": .75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": .125, "⅜": .375, "⅝": .625, "⅞": .875 };
-  const unicode = Object.keys(fractions).find(f => prefix.includes(f));
-  if (unicode) return Number(prefix.replace(unicode, "").trim() || 0) + fractions[unicode];
-  const fraction = prefix.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
-  if (fraction) return Number(fraction[3]) ? Number(fraction[1] || 0) + Number(fraction[2]) / Number(fraction[3]) : undefined;
-  return Number(prefix.replace(",", "."));
+  const match = value.trim().match(amountPrefix);
+  if (!match) return undefined;
+  const rest = match[2].trim();
+  if (rest && (!fieldUnit.test(rest) || extraAmount.test(rest))) return undefined;
+  const amount = parseMeasurementNumber(match[1]);
+  return amount !== null && amount >= 0 ? amount : undefined;
 }
 
 /** Capture text and recipe amounts before display/retail normalization. */
@@ -21,7 +36,8 @@ export function prepareShoppingRecipeIngredient(
 ) {
   let name: string, unit: string, originalQuantity: number | string | undefined;
   if (typeof raw === "string") {
-    const match = raw.trim().match(amountPrefix);
+    const prefix = raw.trim().match(amountPrefix);
+    const match = prefix && !unsettledRest.test(prefix[2]) ? prefix : null;
     const rest = match?.[2] || raw.trim();
     const unitMatch = match && rest.match(unitPrefix);
     name = unitMatch ? unitMatch[2] : rest;
@@ -55,9 +71,10 @@ export function prepareShoppingRecipeIngredient(
   }
 
   return {
-    name, qty: readShoppingQuantity(originalQuantity) ?? 1, unit,
+    name, qty: readShoppingQuantity(originalQuantity), unit,
     ingredientMetadata: makeIngredientMetadata({
-      name, quantity: originalQuantity, unit,
+      // A non-finite number is unresolved, not evidence worth storing.
+      name, quantity: typeof originalQuantity === "number" && !Number.isFinite(originalQuantity) ? undefined : originalQuantity, unit,
       originalText,
       recipeId: recipe.id, recipeName: recipe.name, source: recipe.source,
       ingredientMetadata: typeof raw === "object" ? raw?.ingredientMetadata : undefined,

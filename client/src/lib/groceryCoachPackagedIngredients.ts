@@ -1,3 +1,4 @@
+import { parseMeasurementNumber } from "@shared/units";
 export interface GroceryIngredient {
   item: string;
   quantity: string;
@@ -43,20 +44,6 @@ export function catalogProductLabel(product: { brand: string; name: string }): s
 
 /** Exact recipe quantities only. Never turn a range or "to taste" into a package count. */
 export function recipeShoppingQuantity(raw: string): number | null {
-  const text = raw.trim();
-  if (/^\d+(?:\.\d+)?$/.test(text)) {
-    const amount = Number(text);
-    return amount > 0 && Number.isFinite(amount) ? amount : null;
-  }
-  const fraction = text.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
-  if (fraction && Number(fraction[3]) > 0) {
-    const amount = Number(fraction[1] || 0) + Number(fraction[2]) / Number(fraction[3]);
-    return amount > 0 ? amount : null;
-  }
-  const unicode = text.match(/^(\d*)\s*([¼½¾⅓⅔⅛⅜⅝⅞])$/);
-  if (unicode) {
-    const parts: Record<string, number> = { "¼": .25, "½": .5, "¾": .75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": .125, "⅜": .375, "⅝": .625, "⅞": .875 };
-    return Number(unicode[1] || 0) + parts[unicode[2]];
-  }
-  return null;
+  const amount = parseMeasurementNumber(raw.trim());
+  return amount !== null && amount > 0 ? amount : null
 }

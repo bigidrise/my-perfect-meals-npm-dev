@@ -657,10 +657,7 @@ export default function UltimateExperiencesPage() {
   const allIngredients = generatedCourses.flatMap((course) =>
     (course.ingredients || []).map((ing: StructuredIngredient) => ({
       name: ing.name,
-      qty:
-        typeof ing.quantity === "string"
-          ? parseFloat(ing.quantity) || undefined
-          : ing.quantity,
+      qty: ing.quantity ?? (ing as any).amount,
       unit: ing.unit,
     })),
   );

@@ -3,6 +3,7 @@ import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
 import { useMealShopping } from "@/hooks/useMealShopping";
 import { canonicalShoppingRecipe } from "@/lib/mealShoppingApi";
 import { selectionForRecipe } from "@shared/mealShoppingSelection";
+import { readShoppingQuantity } from "@shared/shoppingRecipeIngredient";
 import { useLocation } from "wouter";
 import { ShoppingCart, CalendarDays, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -200,15 +201,17 @@ export default function BuilderShoppingBar({
       });
       return;
     }
-    const items = ingredients.map((i) => ({
+    // All or nothing: one unresolved amount must not produce a partial list.
+    const amounts = ingredients.map((i) => readShoppingQuantity(i.qty));
+    if (ingredients.some((i, n) => !i.name?.trim() || !amounts[n])) {
+      setShoppingError(t("Review ingredient names and quantities before adding to Shopping."));
+      return;
+    }
+    setShoppingError("");
+    const items = ingredients.map((i, n) => ({
       name: i.name,
       ...(shoppingMetadataEnabled && "ingredientMetadata" in i ? { ingredientMetadata: i.ingredientMetadata } : {}),
-      quantity:
-        typeof i.qty === "number"
-          ? i.qty
-          : i.qty
-            ? parseFloat(String(i.qty))
-            : 1,
+      quantity: amounts[n]!,
       unit: i.unit || "",
       notes: label,
     }));

@@ -128,7 +128,7 @@ test("a six-serving recipe already scaled to 4 lb transfers 4 lb, not 24 lb", as
 });
 test.each(["1/2", "½", "1 1/2"])("shared preparation and real Development store preserve fraction %s", async q => {
   const prepared = recipeIngredientTransfer({ name: "flour", quantity: q, unit: "cup" }, { id: "fraction", name: "Fraction" });
-  mockStore.getState().addItems([{ name: prepared.name, quantity: prepared.qty, unit: prepared.unit, ingredientMetadata: prepared.ingredientMetadata }]);
+  mockStore.getState().addItems([{ name: prepared.name, quantity: prepared.qty!, unit: prepared.unit, ingredientMetadata: prepared.ingredientMetadata }]);
   await mockStore.getState().hydrate();
   expect(Number(rows[0].quantity)).toBe(q === "1 1/2" ? 1.5 : .5);
 });
@@ -144,11 +144,40 @@ test("different recipes preserve previous groceries and incompatible weight/volu
   expect(mockStore.getState().items.find(i => i.unit === "cup")?.quantity).toBe(1);
   expect(mockStore.getState().items.find(i => i.name === "apples")?.quantity).toBe(3);
 });
-test("characterization: current aggregate bar loses a fraction; Phase 1 must not silently rewrite shopping", async () => {
-  render(<ShoppingAggregateBar ingredients={[{ name: "flour", qty: "1/2", unit: "cup" }]} />);
-  fireEvent.click(screen.getByTestId("button-go-to-shopping-list"));
+test.each([["1/2", .5], ["¾", .75], ["0,5", .5], ["1 ½", 1.5]] as const)(
+  "aggregate bar sends %s cup as %s, never as one", async (qty, expected) => {
+    render(<ShoppingAggregateBar ingredients={[{ name: "flour", qty, unit: "cup" }]} />);
+    fireEvent.click(screen.getByTestId("button-go-to-shopping-list"));
+    await mockStore.getState().hydrate();
+    expect(Number(rows[0].quantity)).toBe(expected);
+  });
+test.each([undefined, "", "to taste", "2 to 3", 0, -1, Number.POSITIVE_INFINITY, "1/0"])(
+  "one unresolved amount (%p) adds nothing from the aggregate or builder bar", async bad => {
+    const view = render(<ShoppingAggregateBar ingredients={[
+      { name: "rice", qty: 1, unit: "cup" }, { name: "salt", qty: bad as any },
+    ]} />);
+    fireEvent.click(screen.getByTestId("button-go-to-shopping-list"));
+    expect(screen.getByRole("status").textContent).toMatch(/Review ingredient names and quantities/);
+    view.unmount();
+    const meals = board();
+    meals.days["2026-11-09"].lunch[0].ingredients.push({ name: "salt", quantity: bad });
+    render(<BuilderShoppingBar board={meals} activeDayISO="2026-11-09" currentWeekStartISO="2026-11-09" />);
+    fireEvent.click(screen.getByTestId("button-send-day-shopping"));
+    await mockStore.getState().hydrate();
+    expect(rows).toHaveLength(0);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+test("ounces, pounds and their long names consolidate; cups stay separate", async () => {
+  mockStore.getState().addItems([
+    { name: "ground beef", quantity: 1, unit: "pound" },
+    { name: "ground beef", quantity: 8, unit: "ounces" },
+    { name: "ground beef", quantity: 1, unit: "cup" },
+  ]);
   await mockStore.getState().hydrate();
-  expect(Number(rows[0].quantity)).toBe(1); // Known Phase 2 gap, not desired behavior.
+  const items = mockStore.getState().items;
+  expect(items).toHaveLength(2);
+  expect(items.find(i => i.unit === "pound")?.quantity).toBeCloseTo(1.5, 4);
+  expect(items.find(i => i.unit === "cup")?.quantity).toBe(1);
 });
 test("characterization: repeated current builder sends add again; Phase 2 must supply repeat protection", async () => {
   render(<BuilderShoppingBar board={board()} activeDayISO="2026-11-09" currentWeekStartISO="2026-11-09" />);

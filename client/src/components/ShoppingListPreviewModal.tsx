@@ -1,3 +1,4 @@
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { WorkflowModal } from "@/components/ui/universal-modal";
@@ -40,6 +41,11 @@ type ShoppingListPreviewModalProps = {
 
 export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: ShoppingListPreviewModalProps) {
   const { toast } = useToast();
+  const { t } = useConsumerCopy();
+  // The server rejects the whole meal when an amount is unresolved; say why.
+  const failureText = (error: unknown, fallback: string) =>
+    String((error as Error)?.message ?? "").match(/Review ingredient names|Revisa los nombres/)
+      ? t("Review ingredient names and quantities before adding to Shopping.") : fallback;
   const [, setLocation] = useLocation();
   const [previewData, setPreviewData] = useState<PreviewResponse | null>(null);
 
@@ -82,10 +88,10 @@ export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: Shop
     onSuccess: (data) => {
       setPreviewData(data);
     },
-    onError: () => {
+    onError: (error) => {
       toast({
         title: "Preview Failed",
-        description: "Could not preview shopping list items. Please try again.",
+        description: failureText(error, "Could not preview shopping list items. Please try again."),
         variant: "destructive",
       });
       onClose();
@@ -107,10 +113,10 @@ export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: Shop
       onClose();
       setPreviewData(null);
     },
-    onError: () => {
+    onError: (error) => {
       toast({
         title: "Error",
-        description: "Failed to add items to shopping list. Please try again.",
+        description: failureText(error, "Failed to add items to shopping list. Please try again."),
         variant: "destructive",
       });
     },

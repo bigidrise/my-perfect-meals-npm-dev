@@ -326,10 +326,19 @@ function applyBodyTypeTilt(base: any, bodyType: BodyType, activity: string) {
   };
 }
 
-function finalSafetyPass(base: any, { strictMode }: { strictMode: boolean }) {
-  if (strictMode) return base;
+function finalSafetyPass(
+  base: any,
+  { strictMode, starchyCarbCap_g }: {
+    strictMode: boolean;
+    starchyCarbCap_g: number | null;
+  },
+) {
+  const starchCap = starchyCarbCap_g ?? Infinity;
 
-  let starchyG = base.carbs.starchy as number;
+  let starchyG = Math.min(
+    base.carbs.starchy as number,
+    starchCap,
+  );
   const fibrousG = base.carbs.fibrous as number;
   const proteinG = base.protein.g as number;
   const fatG = base.fat.g as number;
@@ -337,21 +346,35 @@ function finalSafetyPass(base: any, { strictMode }: { strictMode: boolean }) {
   let carbsG = starchyG + fibrousG;
   let calories = proteinG * 4 + carbsG * 4 + fatG * 9;
 
-  if (calories < 1200) {
+  let safetyFloorUnmet = false;
+  let safetyFloorReason: string | undefined;
+
+  if (!strictMode && calories < 1200) {
     if (starchyG > 0) {
-      starchyG += Math.ceil((1200 - calories) / 4);
+      starchyG = Math.min(
+        starchCap,
+        starchyG + Math.ceil((1200 - calories) / 4),
+      );
       carbsG = starchyG + fibrousG;
       calories = proteinG * 4 + carbsG * 4 + fatG * 9;
-    } else {
-      return { ...base, safetyFloorUnmet: true, safetyFloorReason: "starchy_at_zero" };
     }
-  } else if (calories > 4000) {
+
+    if (calories < 1200) {
+      safetyFloorUnmet = true;
+      safetyFloorReason = starchyG === 0
+        ? "starchy_at_zero"
+        : "starchy_cap_reached";
+    }
+  } else if (!strictMode && calories > 4000) {
     starchyG = Math.max(0, starchyG - Math.ceil((calories - 4000) / 4));
     carbsG = starchyG + fibrousG;
     calories = proteinG * 4 + carbsG * 4 + fatG * 9;
   }
 
   return {
+    ...base,
+    safetyFloorUnmet,
+    safetyFloorReason,
     calories,
     protein: { g: proteinG, kcal: proteinG * 4 },
     fat: { g: fatG, kcal: fatG * 9 },
@@ -394,7 +417,10 @@ export function computeMacros(input: MacroComputeInput): MacroComputeOutput {
   });
 
   const tiltResult = applyBodyTypeTilt(stratResult, bodyType, activity);
-  const macros = finalSafetyPass(tiltResult, { strictMode });
+  const macros = finalSafetyPass(tiltResult, {
+    strictMode,
+    starchyCarbCap_g,
+  });
 
   return {
     bmr,

@@ -126,6 +126,7 @@ import inspirationRouter from "./routes/inspiration";
 import groceryCoachRouter from "./routes/groceryCoach";
 import mealRefinementRouter from "./routes/mealRefinement";
 import savedGroceriesRouter from "./routes/savedGroceries";
+import { requestedShoppingQuantity, shoppingQuantityFailure } from "./services/shopping-list/quantity";
 import { shoppingMetadataDevelopment, developmentShoppingPost } from "./services/shopping-list/metadataPersistence";
 import { groceryCoachProductMetadata } from "@shared/shoppingIngredientMetadata";
 import pregnancyCoachRouter from "./routes/pregnancyCoach";
@@ -3877,6 +3878,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Validate all Coach associations before a possible replace-scope write.
       const coachMetadata = items.map((item: any) =>
         groceryCoachProductMetadata(item.ingredientMetadata, item.name || item.item || ""));
+      // And every quantity, so a bad one can neither delete nor half-write a list.
+      const quantities = items.map((item: any) => requestedShoppingQuantity(item, sourceBuilder));
+      requestedShoppingQuantity({ quantity: multiplier });
 
       // Handle strategy
       if (strategy === "replace_scope") {
@@ -3893,7 +3897,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const itemsToInsert = items.map((item: any, index: number) => ({
         userId,
         name: item.name || item.item,
-        quantity: String((item.quantity || item.qty || 1) * multiplier),
+        quantity: String(quantities[index] * multiplier),
         unit: item.unit || "",
         category: item.category || "",
         scopeType: scope.type,
@@ -3929,6 +3933,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }).catch((err) => console.error("[ActivityEvents]", err.message));
       }
     } catch (error) {
+      if (shoppingQuantityFailure(error, req, res)) return;
       if (error instanceof z.ZodError) {
         return res.status(400).json({ ok: false, message: "Invalid Grocery Coach product association" });
       }

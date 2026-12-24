@@ -51,6 +51,7 @@ import { mealMacroSnapshot } from "@/lib/mealMacroSnapshot";
 import { resolveRecipeYield, resolveNutritionBasis } from "@shared/recipeServingContract";
 import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
 import { packagedProductEligibility, recipeShoppingQuantity } from "@/lib/groceryCoachPackagedIngredients";
+import { readShoppingQuantity } from "@shared/shoppingRecipeIngredient";
 import { shoppingMetadataEnabled } from "@/lib/shoppingMetadataGate";
 import { groceryCoachSelectedProductMetadata, groceryCoachStandaloneProductMetadata } from "@/lib/groceryCoachShoppingTransfer";
 import MealIngredientBrands from "./MealIngredientBrands";
@@ -1100,13 +1101,17 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
       toast({ title: t("Recipe quantity needs review"), description: t("A selected product has an unspecified recipe amount. Clear that shopping choice before adding the list; no package quantity has been invented.") });
       return;
     }
+    if ([...result.shoppingList, ...(result.ownedIngredients ?? [])].some(s => !readShoppingQuantity(s.quantity))) {
+      toast({ title: t("Recipe quantity needs review"), description: t("Some recipe amounts are unclear, so nothing was added. Add those ingredients yourself with the amount you want.") });
+      return;
+    }
     const mealName = result.meal?.name || "Grocery Coach";
     // Build list — wherever the user picked a brand, substitute it for the generic.
     const toItems = (arr: Array<{ item: string; quantity: string; unit: string }>): UniversalIngredient[] =>
       arr.map((s) => ({
         name: resolveItemName(s.item, pickedBrands),
         quantity: groceryCoachCatalogEnabled && pickedBrands.get(s.item.toLowerCase())?.catalogProduct
-          ? recipeShoppingQuantity(s.quantity)! : parseFloat(s.quantity) || 1,
+          ? recipeShoppingQuantity(s.quantity)! : readShoppingQuantity(s.quantity)!,
         unit: s.unit || "",
         sourceMeals: [mealName],
         ...(groceryCoachCatalogEnabled && pickedBrands.get(s.item.toLowerCase())?.catalogProduct ? {

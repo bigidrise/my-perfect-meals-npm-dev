@@ -20,6 +20,7 @@ jest.mock("drizzle-orm", () => ({
   and: (...parts: any[]) => ({ parts }),
 }));
 
+import { requestedShoppingQuantity, shoppingQuantityFailure } from "../services/shopping-list/quantity";
 import express from "express";
 import request from "supertest";
 import fs from "node:fs";
@@ -78,7 +79,7 @@ function primaryApp() {
     db: mockDb, shoppingListItems, groceryCoachProductMetadata, z,
     shoppingMetadataDevelopment: () => false,
     developmentShoppingPost: () => { throw new Error("Development persistence must stay disabled"); },
-    emitActivityEvent: jest.fn(async () => undefined), ...ops,
+    emitActivityEvent: jest.fn(async () => undefined), requestedShoppingQuantity, shoppingQuantityFailure, ...ops,
   };
   const handler = new Function(...Object.keys(deps), `${compiled}; return handler;`)(...Object.values(deps));
   return express().use(express.json()).post("/api/shopping-list", (req: any, _res: any, next: any) => {

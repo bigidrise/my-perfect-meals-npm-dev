@@ -44,7 +44,7 @@ function selected(name = ingredient.item) {
 function generic(name = ingredient.item, quantity = 1, unit = "cup") {
   const prepared = recipeIngredientTransfer({ name, quantity, unit },
     { id: "meal-card", name: "Meal Recipe", source: "meal_card" });
-  return { name: prepared.name, quantity: prepared.qty, unit: prepared.unit, ingredientMetadata: prepared.ingredientMetadata };
+  return { name: prepared.name, quantity: prepared.qty!, unit: prepared.unit, ingredientMetadata: prepared.ingredientMetadata };
 }
 function fixture() {
   let rows: any[] = [];
