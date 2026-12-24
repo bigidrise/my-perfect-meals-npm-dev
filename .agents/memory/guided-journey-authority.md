@@ -3,6 +3,13 @@ name: Guided Journey authority
 description: Current page-explanation scope; earlier task-completion direction is superseded.
 ---
 
+## Rollout: preview and published Development only
+
+The journey runs in the Development preview and on the published Development
+URL so the owner can test on a phone. Production stays off until the owner
+approves it; pushing code there must not turn it on. Projects are told apart by
+platform identity or host, never by NODE_ENV or deployment flags.
+
 ## Required setup versus optional education
 
 Personal setup is complete at account creation, onboarding and confirmed saved
