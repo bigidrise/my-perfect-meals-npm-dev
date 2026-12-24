@@ -61,6 +61,7 @@ import {
   DAIRY_ALLERGEN_KEYS,
   NUT_ALLERGEN_KEYS,
   maskPlantMilks,
+  foodMeaningDietaryText,
   maskNutButters,
 } from "./allergyGuardrails";
 import { structuredIngredientText } from "@shared/semanticDietaryIngredients";
@@ -2618,8 +2619,10 @@ export function scanGeneratedOutput(
   // hot.") remain strictly enforced.
   const activeInstructionsText = extractActiveInstructionText(instructionsText);
   const ingredientAndDirectionText = activeInstructionsText
-    ? `${ingredientText} ${activeInstructionsText}`
+    ? `${ingredientText} | ${activeInstructionsText}`
     : ingredientText;
+  const listedIngredients = (meal.ingredients ?? []).map(row =>
+    typeof row === "string" ? row : row.name ?? row.item ?? "").filter(Boolean);
   const rawIngredientViolations = scanForHiddenDietaryViolations(
     ingredientAndDirectionText,
     envelope.dietaryIdentity,
@@ -2627,6 +2630,7 @@ export function scanGeneratedOutput(
     {
       skipMeatDairyCombinationCheck: context?.skipAdaptableConflicts === true,
       avoidanceTitle: meal.name,
+      listedIngredients,
     }
   );
   // The hidden-term scanner catches derivatives but intentionally does not
@@ -2635,7 +2639,7 @@ export function scanGeneratedOutput(
   for (const diet of envelope.dietaryIdentity) {
     const normalizedDiet = diet.trim().toLowerCase();
     if (!["vegan", "vegetarian", "pescatarian"].includes(normalizedDiet)) continue;
-    const direct = violatesDietaryConstraints(ingredientAndDirectionText, [normalizedDiet]);
+    const direct = violatesDietaryConstraints(ingredientAndDirectionText, [normalizedDiet], listedIngredients);
     for (const term of direct.reasons) {
       if (!rawIngredientViolations.some(v => v.term.toLowerCase() === term.toLowerCase())) {
         rawIngredientViolations.push({
@@ -3003,15 +3007,15 @@ function buildWhyThisComplies(
   switch (primaryIdentity) {
     case "kosher":
       if (kosherCategory === "meat") {
-        return `${name} is a fleishig (meat) dish. No dairy ingredients are present. Any cream or creamy elements use pareve alternatives (cashew cream, coconut cream, or olive oil).`;
+        return `${name} is a fleishig (meat) dish. No dairy ingredients are present. Any cream or creamy elements use pareve alternatives (cashew cream, coconut cream, or olive oil). Kosher certification is not verified.`;
       }
       if (kosherCategory === "dairy") {
-        return `${name} is a milchig (dairy) dish. No meat or poultry ingredients are present. Dairy components are used throughout.`;
+        return `${name} is a milchig (dairy) dish. No meat or poultry ingredients are present. Dairy components are used throughout. Kosher certification is not verified.`;
       }
-      return `${name} is pareve — it contains neither meat nor dairy, making it compatible with both meat and dairy meals when prepared with appropriate utensils.`;
+      return `${name} is pareve — it contains neither meat nor dairy, making it compatible with both meat and dairy meals when prepared with appropriate utensils. Kosher certification is not verified.`;
 
     case "halal":
-      return `${name} contains no pork, alcohol, or blood products. All meat components should be sourced from halal-certified suppliers. No alcohol-based sauces, extracts, or marinades are used.`;
+      return `${name} contains no pork, alcohol, or blood products. All meat components should be sourced from halal-certified suppliers. No alcohol-based sauces, extracts, or marinades are used. Halal certification is not verified.`;
 
     case "vegan":
       return `${name} is entirely plant-based. No animal products, derivatives, or hidden animal-based ingredients (broth, gelatin, honey) are present.`;
@@ -3226,6 +3230,8 @@ export function buildDietClassification(
   const primaryIdentity = envelope.dietaryIdentity[0].trim().toLowerCase();
   const mealText = extractMealTextForScan(meal);
   const lower = mealText.toLowerCase();
+  const porkText = foodMeaningDietaryText(lower, "halal", (meal.ingredients ?? []).map(row =>
+    typeof row === "string" ? row : row.name ?? row.item ?? ""));
 
   const result: DietClassification = {};
 
@@ -3239,7 +3245,7 @@ export function buildDietClassification(
     const alcoholFree = !HALAL_ALCOHOL_SCAN_TERMS.some(t => lower.includes(t));
     const porkFree = !HALAL_PORK_SCAN_TERMS.some(t => {
       const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`\\b${esc}\\b`, "i").test(lower);
+      return new RegExp(`\\b${esc}\\b`, "i").test(porkText);
     });
     result.halalFlags = { alcoholFree, porkFree };
   }
@@ -3288,9 +3294,11 @@ export function validateDietConsistency(
 
   // Halal: porkFree must actually have no pork
   if (classification.halalFlags?.porkFree === true) {
+    const listed = (meal.ingredients ?? []).map(row => typeof row === "string" ? row : row.name ?? row.item ?? "");
+    const porkText = foodMeaningDietaryText(lower, "halal", listed);
     const hasPork = HALAL_PORK_SCAN_TERMS.some(t => {
       const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`\\b${esc}\\b`, "i").test(lower);
+      return new RegExp(`\\b${esc}\\b`, "i").test(porkText);
     });
     if (hasPork) {
       console.error(`[DietConsistency] MISMATCH: halalFlags.porkFree=true but pork term detected in "${name}"`);
@@ -3302,9 +3310,11 @@ export function validateDietConsistency(
   if (classification.veganFlags?.plantBased === true) {
     const ANIMAL_CHECK = ["beef", "chicken", "pork", "lamb", "bacon", "ham", "fish",
       "salmon", "tuna", "shrimp", "gelatin", "lard", "tallow", "anchovies"];
+    const plantText = foodMeaningDietaryText(lower, "vegan", (meal.ingredients ?? []).map(row =>
+      typeof row === "string" ? row : row.name ?? row.item ?? ""));
     const hasAnimal = ANIMAL_CHECK.some(t => {
       const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`\\b${esc}\\b`, "i").test(lower);
+      return new RegExp(`\\b${esc}\\b`, "i").test(plantText);
     });
     if (hasAnimal) {
       console.error(`[DietConsistency] MISMATCH: veganFlags.plantBased=true but animal term detected in "${name}"`);

@@ -37,7 +37,9 @@ export function resolveExplicitProteinFoodMeanings(text: string): Array<{
 }> {
   // Do not join separate lines/items or arbitrarily long whitespace into an
   // ingredient identity. Unknown formatting stays unresolved and fail-closed.
-  const pattern = /\b(turkey|beef|chicken|duck|lamb|bison|venison|pork)(?:[ \t]{1,8}|-)(bacon|sausages?|ham|salami|pepperoni|chorizo)\b/gi;
+  // Only these words may sit between the species and the product. "Turkey and
+  // pork sausage" keeps "pork sausage" visible because "and" is not one of them.
+  const pattern = /\b(turkey|beef|chicken|duck|lamb|bison|venison|pork)(?:[ \t]{1,8}|-)(?:(?:italian|breakfast|smoked|apple|ground|spicy|sweet|mild|breast)[ \t]{1,8}){0,2}(bacon|sausages?|ham|salami|pepperoni|chorizo|hot[ -]dogs?|bologna|bratwurst|mortadella|(?:(?:short|back|spare)[ \t]{1,8})?ribs)\b/gi;
   const spanishSources: Record<string, string> = {
     pavo: "turkey",
     pollo: "chicken",
