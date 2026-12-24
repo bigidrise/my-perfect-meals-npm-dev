@@ -1951,3 +1951,17 @@ mtime_ms = 1798077374625
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/42f44008-7a83-473c-b92d-4ea4fe8ee8e4/ec03fbee-a7fc-433d-9e2a-06c57eab5845"
 storage_version_token = "1798077406842068"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "YJgYFmKuFUWmSHe6ozC72"
+uri = "file://.local/reports/failure-triage.md"
+type = "text"
+title = "Test failure triage"
+description = "Each existing failure classified, with confidence and a recommended correction."
+logical_id = "84fbaf03-0078-440b-8052-ae10da4b9818"
+content_hash = "sha256:4e1ea6d65989a5c2d05da9865ebe46bd9fb4397a952e1a3075cb15f185f8f95a"
+size = 8417
+mtime_ms = 1798078695409
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/84fbaf03-0078-440b-8052-ae10da4b9818/196b4121-056c-4af1-99ce-e911bd02e06a"
+storage_version_token = "1798078697319227"
+content_type = "text/markdown"
