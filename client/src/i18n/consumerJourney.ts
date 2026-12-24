@@ -731,6 +731,11 @@ export const consumerSpanish: Record<string, string> = {
   "Need help building your meal plan?": "¿Necesitas ayuda para crear tu plan de comidas?",
   "See My Menu": "Ver mi menú",
   "Not sure what you want to eat? Get 3 personalized ideas for breakfast, lunch, dinner, or a snack. Choose what sounds good, and we’ll help you turn it into a meal and add it to your plan.": "¿No sabes qué quieres comer? Recibe 3 ideas personalizadas para el desayuno, el almuerzo, la cena o un snack. Elige la que te apetezca y te ayudaremos a convertirla en una comida y añadirla a tu plan.",
+  "Your setup is complete!": "¡Tu configuración está completa!",
+  "What you can do next (optional)": "Qué puedes hacer ahora (opcional)",
+  "Create Meals or Meal Plans": "Crear comidas o planes de comidas",
+  "Go to Dashboard": "Ir al panel",
+  "Quick Start, Page Walkthrough and How It Works explain the app whenever you want them.": "Inicio rápido, el recorrido de la página y «Cómo funciona» explican la app cuando quieras.",
 };
 
 export const consumerEnglish = Object.fromEntries(

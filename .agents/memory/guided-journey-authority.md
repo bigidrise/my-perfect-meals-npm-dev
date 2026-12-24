@@ -3,6 +3,20 @@ name: Guided Journey authority
 description: Current page-explanation scope; earlier task-completion direction is superseded.
 ---
 
+## Required setup versus optional education
+
+Personal setup is complete at account creation, onboarding and confirmed saved
+macro targets. Meals and meal plans never count toward completion, whatever the
+tier or Builder. Builder walkthroughs and saved-plan confirmation stay, as
+optional extras with their own access checks. After completion there is no
+required next step and no automatic redirect.
+
+**Why:** setup gets customers ready to use the app; everything afterward is
+their choice. A required meal step trapped the founder in a Builder loop.
+
+**How to apply:** never add optional activity evidence to completion status.
+This replaces any saved-plan completion requirement below.
+
 ## Current direction — supersedes the earlier scope below
 
 Page explanations only: enter a page, show its explanation, dismiss it, use the

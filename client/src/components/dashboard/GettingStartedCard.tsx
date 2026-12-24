@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHousehold } from "@/contexts/HouseholdContext";
+import { COACHES_CORNER_ENABLED } from "@/features/coachCornerFlag";
+import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { useGuidedJourneyDashboard } from "@/hooks/useGuidedJourneyDashboard";
 import {
@@ -55,6 +57,8 @@ export function GettingStartedCard() {
         onPauseResume={() => { if (!journey.model.paused) setCollapsed(true); journey.pauseResume(); }}
         onToggleAutomatic={() => { if (!journey.model.automaticDisabled) setCollapsed(true); journey.toggleAutomatic(); }}
         onRestart={journey.restart}
+        onOpen={navigate} showAskChef={COACHES_CORNER_ENABLED}
+        howItWorks={<HowThisWorksLink featureKey="dashboard" labelKey="tutorialControl.howItWorks" />}
         collapsed={collapsed} onToggleCollapsed={() => setCollapsed(!collapsed)}
         onExplain={() => { void journey.openExplanation(); }} canExplain={journey.canExplain}
         presentationNotice={journey.presentationNotice} />

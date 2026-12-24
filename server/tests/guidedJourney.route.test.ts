@@ -145,6 +145,6 @@ test("a client cache hint cannot establish saved-plan completion", async () => {
   const response = await request(f.app).get("/api/guided-journey/progress")
     .set("x-guided-journey-plan-saved", "true")
     .set("x-guided-journey-board-source", "cache").expect(200);
-  expect(response.body.steps[2].evidence.state).toBe("incomplete");
+  expect(response.body.mealPlan.state).toBe("incomplete");
   expect(response.body.savedPlan).toBeNull();
 });

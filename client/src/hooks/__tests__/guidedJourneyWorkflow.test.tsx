@@ -48,18 +48,21 @@ test("existing completed onboarding offers calculator without repeating onboardi
   expect(workflowHandoff(state, account)?.message).toContain("onboarding is confirmed");
   expect(state.nextStep).toBe("nutrition_targets");
 });
-test("existing zero-carb saved targets count without a new calculation or save", async () => {
-  expect(workflowHandoff(await snapshot({ onboarded: true, targets: true }), account)?.message).toContain("saved nutrition targets are confirmed");
+test("existing zero-carb saved targets complete setup without a new save or a standing prompt", async () => {
+  const state = await snapshot({ onboarded: true, targets: true });
+  expect(state.status).toBe("complete");
+  expect(workflowHandoff(state, account)).toBeNull();
   expect(request).not.toHaveBeenCalled();
 });
 test("ambiguous legacy targets do not offer success or a next destination", async () => {
   expect(workflowHandoff(await snapshot({ onboarded: true, targets: true, partial: true }), account)).toBeNull();
 });
-test("Free completed setup offers Dashboard instead of a paid meal stage", async () => {
+test("a save made now is acknowledged, with no meal stage", async () => {
   account.accessTier = "FREE";
   const state = await snapshot({ onboarded: true, targets: true, free: true });
-  expect(workflowHandoff(state, account)?.destination).toBe("dashboard");
-  expect(state.steps[2].evidence.state).toBe("not_applicable");
+  beginWorkflowSave(account.id, "get_to_know_you", true).saved();
+  expect(workflowHandoff(state, account)).toEqual({ message: "Your setup is complete!", destination: "dashboard" });
+  expect(state.mealPlan.state).toBe("not_applicable");
 });
 test("confirmed target save compares exact server values including zero carbs", async () => {
   beginWorkflowSave(account.id, "nutrition_targets", true, targets).saved();
@@ -114,10 +117,12 @@ test.each([
 ])("workflow scope excludes nonpersonal or nonapproved contexts %j", patch => {
   expect(isPersonalJourneyWorkflow(account, { ...context, ...patch })).toBe(false);
 });
-test("trial expiration/assignment changes cannot offer the meal destination", async () => {
+test("finished setup never offers a meal destination, whatever the access or assignment", async () => {
   const state = await snapshot({ onboarded: true, targets: true });
-  expect(workflowHandoff(state, { ...account, accessTier: "FREE" })).toBeNull();
-  expect(workflowHandoff(state, { ...account, studioMembership: { assignedBuilder: "diabetic" } as any })).toBeNull();
+  for (const owner of [account, { ...account, accessTier: "FREE" as const },
+    { ...account, studioMembership: { assignedBuilder: "diabetic" } as any }]) {
+    expect(workflowHandoff(state, owner)).toBeNull();
+  }
 });
 test("workflow event refreshes authority, but never opens or navigates automatically", async () => {
   let state = await snapshot();
@@ -175,6 +180,7 @@ test("native dialogs defer manual Next Step and their release does not reopen", 
 test("Free Next Step rechecks account/progress and goes only to Dashboard on explicit click", async () => {
   account.accessTier = "FREE";
   request.mockResolvedValue(await snapshot({ onboarded: true, targets: true, free: true }));
+  beginWorkflowSave(account.id, "get_to_know_you", true).saved();
   const options = input();
   const hook = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(hook.result.current.handoff).not.toBeNull());
@@ -196,6 +202,7 @@ test("Next Step uses current activity, not a stored explanation replay request",
 test("completion arriving before a manual Next Step goes to Dashboard, not completed activities", async () => {
   account.accessTier = "FREE";
   request.mockResolvedValue(await snapshot({ onboarded: true, free: true }));
+  beginWorkflowSave(account.id, "get_to_know_you", true).saved();
   const options = input();
   const hook = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(hook.result.current.handoff).not.toBeNull());

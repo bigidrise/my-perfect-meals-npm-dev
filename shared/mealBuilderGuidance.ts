@@ -19,3 +19,8 @@ export function mealBuilderGuidance(key: string | null | undefined) {
   return key && Object.prototype.hasOwnProperty.call(MEAL_BUILDER_GUIDANCE, key)
     ? MEAL_BUILDER_GUIDANCE[key as GuidedMealBuilderKey] : null;
 }
+
+/** Every board a Builder can save to, including its protocol boards. */
+export function mealBuilderNamespaces(builder: (typeof MEAL_BUILDER_GUIDANCE)[GuidedMealBuilderKey]): string[] {
+  return [builder.namespace, ...("protocolNamespaces" in builder ? builder.protocolNamespaces : [])];
+}

@@ -28,14 +28,14 @@ export function GuidedMealBoard({ journey }: { journey: ReturnType<typeof useGui
   const isEs = (i18n?.resolvedLanguage || i18n?.language || "en").toLowerCase().startsWith("es");
   const tr = (en: string) => (isEs ? (GUIDED_MEAL_BOARD_ES[en] ?? en) : en);
 
-  const retry = journey.failed || journey.unverifiedLocal || journey.model.canRetry || (journey.placed && !journey.confirmedPlan && !journey.model.loading && !journey.pending);
+  const retry = journey.failed || journey.unverifiedLocal || journey.model.canRetry || journey.mealUnknown || (journey.placed && !journey.confirmedPlan && !journey.model.loading && !journey.pending);
   return <>
     <section data-testid="guided-meal-board" aria-label={tr("First meal plan guidance")}
       className="rounded-xl border border-orange-300/30 bg-black/70 p-4 text-white">
       <p role="status" className="text-sm leading-relaxed">
         {journey.pending ? tr("Your board save is pending. Guidance will wait for server confirmation.")
           : journey.failed ? tr("The board save failed. Your local placement is not confirmed. Retry checks saved evidence; it doesn't save for you.")
-          : journey.model.canRetry || journey.unverifiedLocal ? tr("Your saved plan could not be verified. Retry, or keep using the Builder normally.")
+          : journey.model.canRetry || journey.mealUnknown || journey.unverifiedLocal ? tr("Your saved plan could not be verified. Retry, or keep using the Builder normally.")
           : journey.model.loading ? tr("Checking saved plan evidence…")
           : journey.confirmedPlan ? tr("Your saved meal plan is confirmed. Open the completion explanation when you're ready.")
           : journey.placed ? tr("A meal is placed locally, but this placement isn't server-confirmed yet.")

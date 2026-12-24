@@ -35,7 +35,7 @@ export function GuidedWorkflowNextStep({ busy = false, professionalSession = fal
         {journey.handoff && <button type="button" disabled={busy}
           onClick={() => { void journey.nextStep(); }} data-testid="guided-workflow-next-action"
           className="mt-3 min-h-11 scroll-mt-64 rounded-xl bg-orange-500 px-4 py-2 font-semibold text-zinc-950 disabled:opacity-50">
-          {translate("Next Step")}{journey.handoff.destination === "dashboard" ? translate(": Dashboard") : ""}
+          {translate(journey.handoff.destination === "dashboard" ? "Go to Dashboard" : "Next Step")}
         </button>}
         {journey.model.canRetry && <button type="button" disabled={busy}
           onClick={journey.retry} className="mt-3 min-h-11 scroll-mt-64 rounded-xl border border-white/30 px-4 py-2">

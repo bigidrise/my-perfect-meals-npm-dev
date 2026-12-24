@@ -20,14 +20,14 @@ function service(builderKey: string, boards: unknown[] = []) {
 }
 
 test.each(Object.keys(MEAL_BUILDER_GUIDANCE) as GuidedMealBuilderKey[])(
-  "%s handoff uses its own route and exact saved-board namespace, never General Nutrition fallback",
+  "%s reads its own boards, and a missing plan leaves setup complete",
   async key => {
     const fixture = service(key);
     const progress = await fixture.inspect.inspect(actor);
     const definition = MEAL_BUILDER_GUIDANCE[key];
     expect(fixture.readSavedBoards).toHaveBeenCalledWith(actor.id, definition.namespace);
-    expect(progress.nextStep).toBe("saved_meal_plan");
-    expect(manualJourneyDestination(progress)).toBe(definition.route);
+    expect(progress).toMatchObject({ status: "complete", mealPlan: { state: "incomplete" } });
+    expect(manualJourneyDestination(progress)).toBeNull();
     expect(parsePersonalJourneyProgress(progress, actor.id).builderKey).toBe(key);
   },
 );
@@ -68,4 +68,6 @@ test("a meal saved on an Anti-Inflammatory protocol board counts", async () => {
     isSandbox: false, mealPlanningAccess: "allowed" });
   expect(snapshot.status).toBe("complete");
   expect(snapshot.savedPlan).toEqual({ weekStartISO: "2026-12-21", namespace: "heartFailure" });
+  // The app must accept it too, not only the server.
+  expect(parsePersonalJourneyProgress(snapshot, "actor-one").mealPlan.state).toBe("complete");
 });
