@@ -47,4 +47,15 @@ Verification only reads the marker inside a read-only transaction.
   server uses.
 - Database access tunnelled over HTTPS to a server other than the application
   database server.
-- Starting the application itself (`npm run dev`, or the published app).
+
+## Development startup lock
+
+The application in this project (preview and published Development) refuses to
+start unless `DATABASE_URL` is the authorized Neon endpoint
+`ep-ancient-rain-ahi6gqas` and the Stripe keys are test keys. Actual Production
+is a different Replit project and is not affected. The two local sandbox apps
+and a verified test database are accepted in preview only.
+
+The rules are in `server/bootstrap/developmentEnvironmentGate.ts`. A copy of
+this project gets a new project ID and is not covered until the ID is added.
+To remove the lock, revert its commit.

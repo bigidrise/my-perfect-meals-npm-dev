@@ -6,4 +6,4 @@ A full test-folder run once left test accounts, businesses and pilots in the sha
 
 **Why:** Development and Production share one database.
 
-**How to apply:** A new integration test must be added to the integration suite list. Never loosen the guard or create its marker in the application database. Until the founder verifies isolation, do not restart the Development app.
+**How to apply:** A new integration test must be added to the integration suite list. Never loosen the guard or create its marker in the application database. The Development app has a startup lock: only the authorized isolated Neon endpoint and Stripe test keys. Published Development runs with Production flags, so tell the two apart by project identity, never NODE_ENV.

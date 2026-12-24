@@ -1,3 +1,5 @@
+// Development startup lock. Keep this import first.
+import "./bootstrap/enforceEnvironmentSafety";
 // Covers direct TypeScript execution. The bundled production command also
 // preloads this shim via Node's --import flag because esbuild hoists external
 // OpenAI imports ahead of source-level imports.
