@@ -1560,31 +1560,28 @@ function AccountMacroCounter() {
     return estimateBodyFatHybrid({ weightKg: kg, heightCm: cm, waistCm: waistCmVal, age, sex });
   }, [kg, cm, waistIn, waistCm, age, sex, units]);
 
-  const saveEstimatedBodyFat = async (): Promise<"saved" | "skipped_no_data" | "skipped_clinical"> => {
-    // No estimate computable (waist not entered) — skip silently.
-    if (!user?.id || user.id.startsWith("guest-") || !estimatedBodyFat) return "skipped_no_data";
-    let existingGoalBF: number | null = null;
-    try {
-      const latest = await apiRequest(`/api/users/${user.id}/body-composition/latest`);
-      // A professional measurement is on file — don't overwrite with an AI estimate.
-      if (latest?.source === "trainer" || latest?.source === "physician") return "skipped_clinical";
-      if (latest?.entry?.goalBodyFatPct) {
-        existingGoalBF = parseFloat(latest.entry.goalBodyFatPct);
-      }
-    } catch {
-      // Network failure fetching existing goal — proceed with null
+  const saveEstimatedBodyFat = async (): Promise<"saved" | "skipped_no_data" | "skipped_measurement"> => {
+    if (!user?.id || user.id.startsWith("guest-") || estimatedBodyFat === null) {
+      return "skipped_no_data";
     }
-    await apiRequest(`/api/users/${user.id}/body-composition`, {
+
+    const waistCmVal = units === "imperial" ? waistIn * 2.54 : waistCm;
+
+    const response = await apiRequest(`/api/users/${user.id}/body-composition/estimate`, {
       method: "POST",
       body: JSON.stringify({
-        currentBodyFatPct: estimatedBodyFat,
-        goalBodyFatPct: existingGoalBF,
-        scanMethod: "Other",
-        source: "client",
-        recordedAt: new Date().toISOString(),
+        weightKg: kg,
+        heightCm: cm,
+        waistCm: waistCmVal,
+        age,
+        sex,
       }),
     });
-    return "saved";
+
+    if (response?.status === "skipped_measurement") return "skipped_measurement";
+    if (response?.status === "saved") return "saved";
+
+    throw new Error("Unexpected body fat estimate save response");
   };
 
   // ── Shared helpers ───────────────────────────────────────────────────────────
@@ -1680,14 +1677,14 @@ function AccountMacroCounter() {
     // Step 6: Report — distinguish real HTTP failures from intentional skips.
     //   "rejected"         → network/server error   → named in failure toast
     //   "skipped_no_data"  → user hasn't entered waist/body-fat yet → silent (correct UX)
-    //   "skipped_clinical" → professional measurement on file → informational note
+    //   "skipped_measurement" → recorded measurement on file → informational note
     const failures: string[] = [];
     if (weightResult.status === "rejected") failures.push("weight");
     if (waistResult.status  === "rejected") failures.push("waist");
     if (bodyFatResult.status === "rejected") failures.push("body fat");
 
-    const bodyFatClinicalSkip =
-      bodyFatResult.status === "fulfilled" && bodyFatResult.value === "skipped_clinical";
+    const bodyFatMeasurementSkip =
+      bodyFatResult.status === "fulfilled" && bodyFatResult.value === "skipped_measurement";
 
     if (failures.length > 0) {
       console.warn("[MacroCalculator] Partial save — biometric failures:", failures);
@@ -1696,10 +1693,10 @@ function AccountMacroCounter() {
         description: t("Macros saved. Could not update: {{value1}}. Try saving again or visit the Biometrics page.", { value1: failures.map(field => t(field)).join(", ") }),
         duration: 8000,
       });
-    } else if (bodyFatClinicalSkip) {
+    } else if (bodyFatMeasurementSkip) {
       toast({
         title: t(options?.successTitle ?? "Macros & Stats Saved"),
-        description: t("Macro targets and body measurements updated. Body-fat estimate was not applied — a professional measurement is already on file."),
+        description: t("Macro targets and body measurements updated. Body-fat estimate was not applied — a recorded measurement is already on file."),
         duration: 6000,
       });
     } else {
@@ -4017,6 +4014,7 @@ function AccountMacroCounter() {
 
               {/* Body Composition - affects starchy carb allocation */}
               <BodyCompositionSection
+                calculatorEstimate={estimatedBodyFat}
                 onApplyAdjustments={(deltas) => {
                   setAdvisorySources((prev) => ({
                     ...prev,
@@ -4213,22 +4211,7 @@ function AccountMacroCounter() {
                   </CardContent>
               </Card>
 
-              {estimatedBodyFat && (
-                <Card className="bg-zinc-900/80 border border-orange-500/30 text-white">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <div className="text-xs text-white/60">{t("Estimated Body Fat")}</div>
-                        <div className="text-xl font-bold text-orange-400">{estimatedBodyFat}%</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-xs text-white/40">{t("Deurenberg + Waist hybrid")}</div>
-                        <div className="text-xs text-white/30">{t("Saved when you confirm macros")}</div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+
 
               {results && (
               <>{/* Save Targets - Two Options */}

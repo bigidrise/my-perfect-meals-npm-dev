@@ -3,11 +3,11 @@ name: Shared Neon and workspace release boundary
 description: Development and Production are separate workspaces sharing external Neon; publishing Development does not release Production.
 ---
 
-Development and production use the same external Neon database; this project does not use Replit's managed database. Do not suggest proving database isolation between the two or raise it as a blocker or follow-up.
+Development and Production currently share one external Neon database. As of late December 2026 the founder is establishing an isolated Development database and has paused all live database-writing tests, migrations, seeding and record-modifying end-to-end tests. Only source work and mocked regression testing are allowed until the founder says isolation is in place.
 
-**Why:** The user explicitly confirmed the shared Neon arrangement and asked us to stop revisiting the database question.
+**Why:** Anything written from Development lands in Production data.
 
-**How to apply:** Treat the arrangement as settled project context. Do not initiate database investigation or changes unless a future request explicitly requires them.
+**How to apply:** Run tests only with DATABASE_URL pointed at an unreachable address. Do not change database secrets, storage buckets or Production infrastructure without approval. Verify which database is configured before lifting the pause.
 
 A normal application restart is not necessarily migration-free. Account-maintenance suppression covers only part of boot mutations, not the entire startup sequence.
 

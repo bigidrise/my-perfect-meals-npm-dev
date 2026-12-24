@@ -2,6 +2,15 @@
  * Presentation only: preserve canonical values, saved evidence, units and clinical calculations.
  */
 export const macroCalculatorSpanish: Record<string, string> = {
+  "Target Body Fat": "Grasa corporal objetivo",
+  "Edit Goal": "Editar objetivo",
+  "Enter a valid body fat goal.": "Introduzca un objetivo de grasa corporal válido.",
+  "Unable to save your body fat goal.": "No se pudo guardar su objetivo de grasa corporal.",
+
+  "Current body fat is below the recorded goal": "La grasa corporal actual está por debajo del objetivo registrado.",
+  "Current body fat is above the recorded goal": "La grasa corporal actual está por encima del objetivo registrado.",
+  "Review your nutrition goal before changing your targets.": "Revise su objetivo nutricional antes de cambiar sus metas.",
+  "No automatic macro adjustment applied": "No se aplicó ningún ajuste automático de macros.",
   "Adjustment details are unavailable. Please try again.": "Los detalles del ajuste no están disponibles. Inténtelo de nuevo.",
   "Guide": "Guía",
   "How to use this page": "Cómo usar esta página",
@@ -51,7 +60,7 @@ export const macroCalculatorSpanish: Record<string, string> = {
   "Setup status unavailable": "Estado de configuración no disponible",
   "{{value1}} — some stats didn't update": "{{value1}} — algunas estadísticas no se actualizaron",
   "Macros saved. Could not update: {{value1}}. Try saving again or visit the Biometrics page.": "Macros guardados. No se pudo actualizar: {{value1}}. Intente guardar de nuevo o visite la página de Biometría.",
-  "Macro targets and body measurements updated. Body-fat estimate was not applied — a professional measurement is already on file.": "Objetivos de macros y medidas corporales actualizados. La estimación de grasa corporal no se aplicó: ya hay una medición profesional en archivo.",
+  "Macro targets and body measurements updated. Body-fat estimate was not applied — a recorded measurement is already on file.": "Objetivos de macros y medidas corporales actualizados. La estimación de grasa corporal no se aplicó: ya hay una medición profesional en archivo.",
   "Your macro targets and body stats have been updated.": "Sus objetivos de macros y estadísticas corporales se han actualizado.",
   "Update Failed": "Error de actualización",
   "Failed to save your macro targets. Please try again.": "Error al guardar sus objetivos de macros. Por favor, inténtelo de nuevo.",
@@ -322,6 +331,7 @@ export const macroCalculatorSpanish: Record<string, string> = {
   "Saves starch for your evening meal.": "Reserva el almidón para su comida de la noche.",
   "AI places starch intelligently based on your meal plan context.": "La IA coloca el almidón de forma inteligente según el contexto de su plan de alimentación.",
   "Estimated Body Fat": "Grasa corporal estimada",
+  "Calculator Estimate": "Estimación de la calculadora",
   "Deurenberg + Waist hybrid": "Híbrido de Deurenberg + Cintura",
   "Saved when you confirm macros": "Guardado al confirmar los macros",
   "Save Macros & Body Stats": "Guardar macros y estadísticas corporales",

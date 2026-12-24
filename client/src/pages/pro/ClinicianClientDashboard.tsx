@@ -276,7 +276,7 @@ export default function ClinicianClientDashboard({ syntheticSource }: { syntheti
     const c = proStore.getClient(clientId);
     const uid = c?.clientUserId || c?.userId;
     if (!uid) return;
-    apiRequest(`/api/users/${uid}/body-composition/latest`)
+    apiRequest(`/api/pro/clients/${uid}/body-composition`)
       .then((data) => {
         if (data?.entry) {
           setBodyComp(data.entry);

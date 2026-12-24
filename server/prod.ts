@@ -834,6 +834,8 @@ async function initializeApp() {
            await runProcareTrainingMigration(database as any);
            const { runPerformanceModeEnabledMigration } = await import("./db/migrations/runPerformanceModeEnabledMigration");
            await runPerformanceModeEnabledMigration(database as any);
+           const { runBodyFatEstimateMethodMigration } = await import("./db/migrations/runBodyFatEstimateMethodMigration");
+           await runBodyFatEstimateMethodMigration(database);
            const { runEmailIdentityReviewMigration } = await import("./db/migrations/runEmailIdentityReviewMigration");
            await runEmailIdentityReviewMigration(database as any);
           const { runStudioVoiceStorageMigration } = await import("./db/migrations/runStudioVoiceStorageMigration");

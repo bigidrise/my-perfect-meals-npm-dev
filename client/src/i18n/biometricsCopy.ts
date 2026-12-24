@@ -174,6 +174,8 @@ export const biometricsSpanish: Record<string, string> = {
   "Body fat is logged in the": "La grasa corporal se registra en la sección",
   "Body Composition": "Composición corporal",
   "section below. Each scan method (DEXA, BIA, calipers, etc.) is stored separately.": "de abajo. Cada método de medición (DEXA, BIA, plicómetro, etc.) se guarda por separado.",
+  "Manage body composition in the Macro Calculator": "Administre la composición corporal en la calculadora de macros",
+  "Calculator Estimate": "Estimación de la calculadora",
   "Estimated using the U.S. Navy Body Fat Formula.": "Estimación mediante la fórmula de grasa corporal de la Marina de los Estados Unidos.",
   "Target Body Fat": "Objetivo de grasa corporal",
   "Method": "Método",
