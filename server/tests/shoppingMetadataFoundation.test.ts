@@ -213,7 +213,8 @@ describe("Versioned shopping metadata", () => {
     expect(sauce.ingredientMetadata.contributions[0].originalText).toBe("1/2 cup low-sodium soy sauce");
     expect(cheese).toMatchObject({ name: "vegan cheese", quantity: 2 });
     // An amount the recipe does not state is never filled in as one.
-    expect(() => developmentMealIngredients([{ id: "recipe-b", ingredients: ["vegan cheese"] }])).toThrow();
+    expect(developmentMealIngredients([{ id: "recipe-b", ingredients: ["vegan cheese"] }])[0])
+      .toMatchObject({ name: "vegan cheese", quantity: "", quantityReview: true });
   });
 });
 

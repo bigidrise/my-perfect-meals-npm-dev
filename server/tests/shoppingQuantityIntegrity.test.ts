@@ -2,9 +2,13 @@ import express from "express";
 import request from "supertest";
 
 const mockWrites: any[] = [];
+let mockVoice: any = { items: [] };
+jest.mock("openai", () => ({ __esModule: true, default: class {
+  chat = { completions: { create: async () => ({ choices: [{ message: { content: JSON.stringify(mockVoice) } }] }) } };
+} }));
 let mockHeld: any = null;
 const mockTx = {
-  query: { shoppingListItems: { findFirst: jest.fn(async () => mockHeld) } },
+  query: { shoppingListItems: { findMany: jest.fn(async () => mockHeld ? [mockHeld] : []) } },
   update: () => ({ set: (value: any) => ({ where: async () => { mockWrites.push(["update", value]); } }) }),
   insert: () => ({ values: (value: any) => {
     mockWrites.push(["insert", value]);
@@ -57,7 +61,7 @@ test("V2 commit saves real amounts, sources and ownership without renaming foods
 });
 
 test("V2 commit adds to an existing row once and skips meals already added", async () => {
-  mockHeld = { id: "row-held", quantity: "1" };
+  mockHeld = { id: "row-held", quantity: "1", unit: "cup" };
   await request(app).post("/api/shopping-list-v2/commit").send({ meals: [meal([{ name: "milk", quantity: "1/2", unit: "cup" }])] }).expect(200);
   expect(mockWrites[0]).toEqual(["update", { quantity: "1.5" }]);
   mockWrites.length = 0;
@@ -68,11 +72,11 @@ test("V2 commit adds to an existing row once and skips meals already added", asy
 });
 
 test.each([["en", /^Review ingredient/], ["es", /^Revisa los nombres/]])(
-  "an unresolved amount writes nothing (%s)", async (language, message) => {
+  "an invalid amount writes nothing (%s)", async (language, message) => {
     for (const path of ["commit", "preview"]) {
       const response = await request(app).post(`/api/shopping-list-v2/${path}`).set("x-lang", language)
         .set("accept-language", language)
-        .send({ meals: [meal([{ name: "flour", quantity: 1, unit: "cup" }, { name: "salt" }])] }).expect(400);
+        .send({ meals: [meal([{ name: "flour", quantity: 1, unit: "cup" }, { name: "salt", quantity: 0 }])] }).expect(400);
       expect(response.body.code).toBe("SHOPPING_QUANTITY_REVIEW");
       expect(response.body.message).toMatch(message);
     }
@@ -94,4 +98,40 @@ test.each([0, -2, "abc", "Infinity", "1/0", "2 to 3"])("direct shopping API reje
 test("direct shopping API keeps fractions and manual entries", async () => {
   await request(app).post("/api/shopping-list").send({ items: [{ name: "beans", quantity: "1/2", unit: "lb" }, { name: "Soap" }] }).expect(200);
   expect(inserts()[0].map((row: any) => row.quantity)).toEqual(["0.5", "1"]);
+});
+
+test("V2 commit keeps unresolved amounts as written beside the measured ones", async () => {
+  mockHeld = { id: "row-held", quantity: "to taste", unit: "" };
+  const response = await request(app).post("/api/shopping-list-v2/commit").send({ meals: [meal([
+    { name: "chicken", quantity: 1, unit: "lb" }, { name: "black pepper", quantity: "to taste" },
+    { name: "milk", quantity: "2 to 3", unit: "cups" }, { name: "salt" },
+  ])] }).expect(200);
+  expect(response.body.itemsAdded).toBe(4);
+  expect(inserts().filter(row => row.quantity !== undefined).map(row => [row.name, row.quantity])).toEqual([
+    ["chicken", "1"], ["black pepper", "to taste"], ["milk", "2 to 3"], ["salt", ""],
+  ]);
+  expect(mockWrites.filter(w => w[0] === "update")).toEqual([]);
+});
+
+test("direct API stores review text only when the request says so", async () => {
+  await request(app).post("/api/shopping-list").send({ items: [{ name: "pepper", quantity: "to taste" }] }).expect(400);
+  for (const quantity of [0, -1, "0", "-2 cups", "1/0", "Infinity"]) {
+    await request(app).post("/api/shopping-list").send({ items: [{ name: "pepper", quantity, quantityReview: true }] }).expect(400);
+  }
+  expect(mockWrites).toEqual([]);
+  await request(app).post("/api/shopping-list").send({ items: [{ name: "pepper", quantity: "to taste", quantityReview: true }] }).expect(200);
+  expect(inserts()[0][0].quantity).toBe("to taste");
+});
+
+test("voice results never turn an unclear amount into a number", async () => {
+  process.env.OPENAI_API_KEY = "sk-test";
+  mockVoice = { items: [{ name: "Apples", quantity: null, quantityText: "two or three", unit: "" },
+    { name: "Milk", quantity: 2, unit: "box" }, { name: "Eggs", quantity: 0, unit: "" }, { name: " " }] };
+  const response = await request(app).post("/api/shopping-list-v2/parse-voice").send({ transcript: "synthetic" }).expect(200);
+  expect(response.body.items).toEqual([
+    { name: "Apples", unit: "", quantity: 0, quantityReview: "two or three" },
+    { name: "Milk", unit: "box", quantity: 2 },
+    { name: "Eggs", unit: "", quantity: 0, quantityReview: "" },
+  ]);
+  expect(mockWrites).toEqual([]);
 });

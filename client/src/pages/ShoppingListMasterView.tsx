@@ -378,7 +378,8 @@ export default function ShoppingListMasterView() {
       ids: row.allIds,
       sessionKey: productPickerSessionKey,
       ingredient,
-      quantityLabel: formatQuantity(row.quantity, row.unit, measurementSystem),
+      quantityLabel: row.quantityReview !== undefined
+        ? t("Review quantity") : formatQuantity(row.quantity, row.unit, measurementSystem),
       currentSelection: row.ingredientMetadata?.selectedProduct
         ? { ingredient, product: row.ingredientMetadata.selectedProduct }
         : null,
@@ -451,7 +452,9 @@ export default function ShoppingListMasterView() {
       return (e: React.ChangeEvent<HTMLInputElement>) => {
         const v =
           field === "quantity" ? parseMeasurementNumber(e.target.value) : e.target.value;
-        if (field === "quantity" && (v === null || Number(v) < 0)) {
+        // Leaving an unresolved amount blank simply keeps it for review.
+        if (field === "quantity" && !e.target.value.trim()) return;
+        if (field === "quantity" && (v === null || Number(v) <= 0)) {
           toast({ title: t("Qty"), description: t("measurementPreferences:invalidQuantity"), variant: "destructive" });
           return;
         }
@@ -497,7 +500,9 @@ export default function ShoppingListMasterView() {
       .filter((i) => !i.isChecked)
       .map(
         (i) =>
-          `• ${i.name}${i.quantity ? ` — ${formatQuantity(i.quantity, i.unit, measurementSystem)}` : ""}`,
+          `• ${i.name}${i.quantityReview !== undefined
+            ? ` — ${t("Review quantity")}${i.quantityReview ? ` (${i.quantityReview})` : ""}`
+            : i.quantity ? ` — ${formatQuantity(i.quantity, i.unit, measurementSystem)}` : ""}`,
       );
 
     const otherItems = readOtherItems()
@@ -633,9 +638,10 @@ export default function ShoppingListMasterView() {
   );
 
   const handleVoiceConfirm = useCallback(
-    (items: { name: string; quantity: number; unit: string }[]) => {
-      items.forEach(({ name, quantity, unit }) => {
-        addItem({ name, quantity, unit: unit || "", category: "Other" });
+    (items: { name: string; quantity: number; unit: string; quantityReview?: string }[]) => {
+      items.forEach(({ name, quantity, unit, quantityReview }) => {
+        addItem({ name, quantity, unit: unit || "", category: "Other",
+          ...(quantityReview !== undefined ? { quantityReview } : {}) });
       });
       toast({
         title: t("Items added"),
@@ -1123,7 +1129,10 @@ export default function ShoppingListMasterView() {
                               defaultValue={item.name}
                               onBlur={(e) => {
                                 updateItem(item.id, { name: e.target.value });
-                                setEditingId(null);
+                                // Moving on to the amount or unit field must keep the editor open.
+                                if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) {
+                                  setEditingId(null);
+                                }
                               }}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") {
@@ -1139,14 +1148,14 @@ export default function ShoppingListMasterView() {
                             />
                             <div className="shopping-item-edit-amounts">
                               <Input
-                                defaultValue={item.quantity ?? ""}
+                                defaultValue={(item as ConsolidatedItem).quantityReview !== undefined ? "" : item.quantity ?? ""}
                                 onBlur={onInlineEdit(item.id, "quantity")}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
                                     const val = parseMeasurementNumber(
                                       (e.target as HTMLInputElement).value,
                                     );
-                                    if (val !== null && val >= 0) updateItem(item.id, { quantity: val });
+                                    if (val !== null && val > 0) updateItem(item.id, { quantity: val });
                                   }
                                 }}
                                 className="shopping-item-edit-quantity w-16 bg-black/30 border-white/30 text-white h-8"

@@ -1081,7 +1081,7 @@ export default function weekBoardRoutes(app: Express) {
   }
 
   // GET shopping list for specific week
-  app.get("/api/shopping-list/:weekStartISO", async (req: Request, res: Response) => {
+  app.get("/api/shopping-list/:weekStartISO", requireAuth, async (req: Request, res: Response) => {
     const { weekStartISO } = req.params;
 
     // Basic shape check first (keeps error messages clear)
@@ -1340,7 +1340,7 @@ export default function weekBoardRoutes(app: Express) {
   });
 
   // DELETE shopping list item for specific week
-  app.delete("/api/shopping-list/:weekStartISO/item", async (req: Request, res: Response) => {
+  app.delete("/api/shopping-list/:weekStartISO/item", requireAuth, async (req: Request, res: Response) => {
     const { weekStartISO } = req.params;
     const { type, name, amount } = req.body;
 

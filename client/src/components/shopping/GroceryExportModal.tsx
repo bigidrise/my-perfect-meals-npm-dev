@@ -153,7 +153,9 @@ export default function GroceryExportModal({
               const wasOpened = opened.has(item.id);
               const searchName = selected ? retailerSearchName(productName, searchOptions) : normalizeForRetailerSearch(item.name);
 
-              const needed = item.requiredAmounts
+              const needed = item.quantityReview !== undefined
+                ? `${shoppingT("quantityReview")}${item.quantityReview ? ` (${item.quantityReview})` : ""}`
+                : item.requiredAmounts
                 .map((amount) =>
                   formatQuantity(amount.quantity, amount.unit, measurementSystem),
                 )

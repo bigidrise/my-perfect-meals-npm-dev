@@ -31,9 +31,13 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
   const [reviewOpenKey, setReviewOpenKey] = useState("");
   const [reviewed, setReviewed] = useState<{ key: string; recipe: any } | null>(null);
   const shoppingRecipe = reviewed?.key === reviewKey ? reviewed.recipe : canonical;
-  const { selection, reason } = selectionForRecipe(shoppingRecipe, source, { ...options, asListed: addAndView });
-  const issues = source === "grocery-coach" && addAndView && reason ===
-    "Review ingredient names and quantities; unknown/to-taste amounts cannot be transferred."
+  const { selection, reason } = selectionForRecipe(shoppingRecipe, source, {
+    ...options, asListed: addAndView,
+    // Only the direct save can keep an unresolved amount for later review.
+    allowReview: addAndView && !transfer.available,
+  });
+  const issues = source === "grocery-coach" && addAndView && (!transfer.available || reason ===
+    "Review ingredient names and quantities; unknown/to-taste amounts cannot be transferred.")
     ? groceryCoachQuantityIssues(shoppingRecipe) : [];
   const canReview = issues.length > 0;
   const signature = stableShoppingJson(selection);
@@ -87,11 +91,11 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
           || !available && availabilityReason || (lastResultCurrent ? transfer.message : "") || "")}
       </p>}
     {canReview && reviewOpenKey === reviewKey && <GroceryCoachShoppingQuantityReview
-      key={reviewKey} issues={issues} onCancel={() => setReviewOpenKey("")}
+      key={reviewKey} issues={issues} allowBlank={!transfer.available} onCancel={() => setReviewOpenKey("")}
       onConfirm={answers => {
         try {
-          const corrected = applyGroceryCoachShoppingQuantities(shoppingRecipe, answers);
-          const result = selectionForRecipe(corrected, source, { ...options, asListed: addAndView });
+          const corrected = applyGroceryCoachShoppingQuantities(shoppingRecipe, answers, !transfer.available);
+          const result = selectionForRecipe(corrected, source, { ...options, asListed: addAndView, allowReview: !transfer.available });
           if (!result.selection) throw new Error(result.reason);
           setReviewed({ key: reviewKey, recipe: corrected });
           setReviewOpenKey("");

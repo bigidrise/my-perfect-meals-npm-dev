@@ -32,12 +32,14 @@ export function groceryCoachQuantityIssues(recipe: any): ShoppingQuantityIssue[]
   return issues;
 }
 
-export function applyGroceryCoachShoppingQuantities(recipe: any, answers: ShoppingQuantityAnswer[]) {
+export function applyGroceryCoachShoppingQuantities(recipe: any, answers: ShoppingQuantityAnswer[], allowBlank = false) {
   const issues = groceryCoachQuantityIssues(recipe);
   if (!issues.length || answers.length !== issues.length) throw new Error("Review ingredient amounts for Shopping.");
   const ingredients = [...(recipe.shoppingCanonicalIngredients || recipe.ingredients)];
   issues.forEach((issue, position) => {
     const answer = answers[position];
+    // Left blank: the ingredient goes to Shopping as "review quantity".
+    if (allowBlank && !answer.quantity.trim()) return;
     const quantity = Number(answer.quantity);
     const unit = answer.unit.trim();
     if (!answer.quantity.trim() || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1e8 || !unit || unit.length > 40) {

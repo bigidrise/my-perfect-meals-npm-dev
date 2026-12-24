@@ -1,11 +1,10 @@
 import { Router } from "express";
 import { db } from "../db";
-import { mealPlans, shoppingListItems, mealPlansCurrent } from "../../shared/schema";
+import { mealPlans, mealPlansCurrent } from "../../shared/schema";
 import { and, eq, desc } from "drizzle-orm";
-import { extractIngredients, mergeIngredients } from "../services/ingredients";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
 import { shoppingQuantityFailure } from "../services/shopping-list/quantity";
-import { shoppingMetadataDevelopment, developmentShoppingPost, developmentMealIngredients, developmentPlanMeals } from "../services/shopping-list/metadataPersistence";
+import { developmentShoppingPost, developmentMealIngredients, developmentPlanMeals } from "../services/shopping-list/metadataPersistence";
 
 const r = Router();
 r.use(requireAuth);
@@ -146,36 +145,13 @@ r.post("/:planId/add-to-shopping-list", async (req, res) => {
       .where(and(eq(mealPlans.id, planId), eq(mealPlans.userId, userId)))).at(0);
     if (!row) return res.status(404).json({ error: "Meal plan not found." });
 
-    if (shoppingMetadataDevelopment()) {
-      const stored = (row as any).meals ?? (row as any).weeklyPlan;
-      const meals = developmentPlanMeals(stored);
-      const transfer = developmentMealIngredients(meals);
-      if (!transfer.length) return res.json({ added: 0, message: "No ingredients to add." });
-      return await developmentShoppingPost({
-        body: { items: transfer, sourceBuilder: "meal-plan", scope: { type: "adhoc", key: "inbox" } },
-      }, res, db, userId);
-    }
-
-    const raw = extractIngredients((row as any).meals ?? (row as any).weeklyPlan);
-    if (!raw.length) return res.json({ added: 0, message: "No ingredients to add." });
-
-    const merged = mergeIngredients(raw);
-
-    // Bulk insert with proper category mapping
-    const values = merged.map(m => ({
-      userId,
-      name: m.name,
-      normalized: m.name.toLowerCase().trim(),
-      category: m.aisle || "Other",
-      quantity: String(m.qty ?? 1),
-      unit: m.unit || "",
-      notes: m.notes || null,
-      purchased: false,
-    }));
-
-    const inserted = await db.insert(shoppingListItems).values(values as any).returning();
-
-    res.json({ added: inserted.length, items: inserted });
+    // One preparation and write path in every runtime; the owner is the session.
+    const stored = (row as any).meals ?? (row as any).weeklyPlan;
+    const transfer = developmentMealIngredients(developmentPlanMeals(stored));
+    if (!transfer.length) return res.json({ added: 0, message: "No ingredients to add." });
+    return await developmentShoppingPost({
+      body: { items: transfer, sourceBuilder: "meal-plan", scope: { type: "adhoc", key: "inbox" } },
+    }, res, db, userId);
   } catch (error) {
     if (shoppingQuantityFailure(error, req, res)) return;
     console.error("Error adding ingredients to shopping list:", error);

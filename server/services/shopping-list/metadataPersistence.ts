@@ -8,7 +8,8 @@ import {
   preserveRecipeContributions,
 } from "@shared/shoppingIngredientMetadata";
 import { developmentShoppingGroups, mergeDevelopmentShoppingMetadata } from "@shared/developmentShoppingMerge";
-import { ShoppingQuantityError, requestedShoppingQuantity, shoppingQuantityFailure } from "./quantity";
+import { ShoppingQuantityError, storedShoppingQuantity, shoppingQuantityFailure } from "./quantity";
+import { classifyShoppingAmount, storedShoppingAmount } from "@shared/shoppingAmount";
 
 export const shoppingMetadataDevelopment = () => process.env.NODE_ENV === "development";
 
@@ -79,7 +80,15 @@ export const shoppingItemPatchSchema = z.object({
 }).strict();
 
 export function developmentItemPatch(body: unknown, existing: any) {
-  const patch = shoppingItemPatchSchema.parse(body);
+  const requested = (body as any)?.quantity;
+  if (requested !== undefined) {
+    const amount = storedShoppingAmount(requested);
+    if (amount === null || amount > 1e8) throw new ShoppingQuantityError();
+  }
+  // Strict allowlist: owner, record id, scope, product identity and dates are
+  // never customer-editable. An unknown field rejects the whole edit.
+  const patch = shoppingItemPatchSchema.parse(
+    requested === undefined ? body : { ...(body as object), quantity: storedShoppingAmount(requested) });
   const updates: Record<string, unknown> = { ...patch };
   if (patch.quantity !== undefined) updates.quantity = String(patch.quantity);
   if (Object.prototype.hasOwnProperty.call(patch, "ingredientMetadata")) {
@@ -135,7 +144,7 @@ export async function developmentShoppingPost(req: any, res: any, database: any,
     const rows = body.items.map((item: any) => ({
       userId,
       name: item.name || item.item || "",
-      quantity: String(requestedShoppingQuantity(item, body.sourceBuilder) * multiplier),
+      quantity: storedShoppingQuantity(item, body.sourceBuilder, multiplier),
       unit: item.unit || "",
       category: item.category || "",
       scopeType: scope.type,
@@ -165,13 +174,15 @@ export async function developmentShoppingPost(req: any, res: any, database: any,
 }
 
 export function aggregateDevelopmentShoppingItems(items: any[]) {
-  return developmentShoppingGroups(items, (a, b) =>
+  const unresolved = items.filter(item => storedShoppingAmount(item.quantity) === null);
+  return developmentShoppingGroups(items.filter(item => !unresolved.includes(item)), (a, b) =>
     (a.unit || "") === (b.unit || "") && (a.category || "") === (b.category || "")
-  ).map(group => {
+  ).concat(unresolved.map(item => [item])).map(group => {
     const ingredientMetadata = group.reduce<ShoppingIngredientMetadata | undefined>((m, item) =>
       mergeDevelopmentShoppingMetadata(m, item.ingredientMetadata), undefined);
     return {
-      ...group[0], quantity: String(group.reduce((sum, item) => sum + Number(item.quantity), 0)),
+      ...group[0], quantity: storedShoppingAmount(group[0].quantity) === null ? group[0].quantity
+        : String(group.reduce((sum, item) => sum + storedShoppingAmount(item.quantity)!, 0)),
       ids: group.map(item => item.id), ingredientMetadata,
       productKey: ingredientMetadata?.selectedProduct?.productKey || group[0].productKey,
     };
@@ -184,10 +195,12 @@ export function developmentMealIngredients(meals: any[]) {
       id: meal.mealId || meal.id, name: meal.name || meal.mealName,
       source: meal.generator || "meal-plan",
     });
-    if (!prepared.name?.trim() || !prepared.qty) throw new ShoppingQuantityError();
+    const amount = classifyShoppingAmount(prepared.qty ?? prepared.original);
+    if (!prepared.name?.trim() || !amount) throw new ShoppingQuantityError();
     return {
       name: prepared.name,
-      quantity: prepared.qty,
+      quantity: amount.reviewText ?? amount.quantity,
+      ...(amount.reviewText !== undefined ? { quantityReview: true } : {}),
       unit: prepared.unit,
       category: typeof ing === "object" ? ing.category || "Other" : "Other",
       recipeId: meal.mealId || meal.id,
@@ -214,7 +227,6 @@ export async function developmentMealCommit(req: any, res: any, database: any, u
     // Validate all metadata before opening a write transaction.
     const prepared = developmentMealIngredients(meals).map(item => ({
       ...item, ...developmentIngredientFields(item),
-      quantity: z.coerce.number().finite().nonnegative().parse(item.quantity),
     }));
     const count = await database.transaction(async (tx: any) => {
       const sources = await tx.query.shoppingListSources.findMany({
@@ -228,7 +240,10 @@ export async function developmentMealCommit(req: any, res: any, database: any, u
       for (const item of prepared) {
         if (item.recipeId && seen.has(item.recipeId)) continue;
         const scopeKey = meals.find(m => (m.mealId || m.id) === item.recipeId)?.day || "current";
-        const group = developmentShoppingGroups([...existing, item], (a: any, b: any) => {
+        // An unresolved amount stays on its own row; it cannot be added up.
+        const countable = item.quantityReview ? [item]
+          : [...existing.filter((row: any) => storedShoppingAmount(row.quantity) !== null), item];
+        const group = developmentShoppingGroups(countable, (a: any, b: any) => {
           const inScope = (row: any) => row === item ||
             (row.scopeType === "week" && row.scopeKey === scopeKey);
           return inScope(a) && inScope(b) && (a.unit || "") === (b.unit || "");
@@ -239,7 +254,7 @@ export async function developmentMealCommit(req: any, res: any, database: any, u
         if (match) {
           const ingredientMetadata = mergeDevelopmentShoppingMetadata(match.ingredientMetadata, item.ingredientMetadata);
           const changes = {
-            quantity: String(Number(match.quantity) + item.quantity),
+            quantity: String(storedShoppingAmount(match.quantity)! + Number(item.quantity)),
             ingredientMetadata,
             productKey: ingredientMetadata?.selectedProduct?.productKey || match.productKey || null,
           };

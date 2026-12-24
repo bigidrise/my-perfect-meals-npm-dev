@@ -151,8 +151,8 @@ test.each([["1/2", .5], ["¾", .75], ["0,5", .5], ["1 ½", 1.5]] as const)(
     await mockStore.getState().hydrate();
     expect(Number(rows[0].quantity)).toBe(expected);
   });
-test.each([undefined, "", "to taste", "2 to 3", 0, -1, Number.POSITIVE_INFINITY, "1/0"])(
-  "one unresolved amount (%p) adds nothing from the aggregate or builder bar", async bad => {
+test.each([0, -1, Number.POSITIVE_INFINITY, "1/0"])(
+  "an invalid amount (%p) adds nothing from the aggregate or builder bar", async bad => {
     const view = render(<ShoppingAggregateBar ingredients={[
       { name: "rice", qty: 1, unit: "cup" }, { name: "salt", qty: bad as any },
     ]} />);
@@ -166,6 +166,25 @@ test.each([undefined, "", "to taste", "2 to 3", 0, -1, Number.POSITIVE_INFINITY,
     await mockStore.getState().hydrate();
     expect(rows).toHaveLength(0);
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+test.each([["to taste", "to taste"], ["2 to 3", "2 to 3"], [undefined, ""]] as const)(
+  "an unresolved amount (%p) keeps the measured ingredients and is saved for review", async (amount, saved) => {
+    const meals = board();
+    meals.days["2026-11-09"].lunch[0].ingredients.push({ name: "black pepper", quantity: amount });
+    render(<BuilderShoppingBar board={meals} activeDayISO="2026-11-09" currentWeekStartISO="2026-11-09" />);
+    fireEvent.click(screen.getByTestId("button-send-day-shopping"));
+    await mockStore.getState().hydrate();
+    expect(rows.map(r => [r.name, r.quantity, r.quantityReview])).toEqual([
+      ["chicken breast", 2, undefined], ["black pepper", saved, true],
+    ]);
+    expect(mockToast.mock.calls[0][0].description).toContain("need an amount");
+    const pepper = mockStore.getState().items.find(i => i.name === "black pepper")!;
+    expect(pepper.quantity).toBe(0);
+    mockStore.getState().updateItem(pepper.id, { isChecked: true });
+    mockStore.getState().updateItem(pepper.id, { quantity: 1, unit: "tsp" });
+    await mockStore.getState().hydrate();
+    expect(rows[1]).toMatchObject({ quantity: "1", unit: "tsp", checked: true });
+    expect(mockStore.getState().items.find(i => i.name === "black pepper")!.quantityReview).toBeUndefined();
   });
 test("ounces, pounds and their long names consolidate; cups stay separate", async () => {
   mockStore.getState().addItems([

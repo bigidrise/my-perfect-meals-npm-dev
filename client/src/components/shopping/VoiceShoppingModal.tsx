@@ -7,6 +7,7 @@ interface ParsedItem {
   name: string;
   quantity: number;
   unit: string;
+  quantityReview?: string;
 }
 
 interface Props {
@@ -282,7 +283,10 @@ export default function VoiceShoppingModal({ open, onClose, onConfirm }: Props) 
                     <span className="text-white text-sm font-medium truncate block">
                       {item.name}
                     </span>
-                    {(item.quantity > 1 || item.unit) && (
+                    {item.quantityReview !== undefined && (
+                        <span className="block text-amber-300 text-xs">{t("Review quantity")}{item.quantityReview ? ` (${item.quantityReview})` : ""}</span>
+                      )}
+                      {item.quantityReview === undefined && (item.quantity > 1 || item.unit) && (
                       <span className="text-white/50 text-xs">
                         {item.quantity}{item.unit ? ` ${item.unit}` : ""}
                       </span>

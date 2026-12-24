@@ -13,6 +13,7 @@ const AISLE_ORDER = ["Produce", "Meat", "Plant Proteins", "Dairy & Eggs", "Pantr
 type PreviewItem = {
   name: string;
   quantity: string;
+  quantityReview?: boolean;
   unit?: string;
   category?: string;
 };
@@ -71,6 +72,7 @@ export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: Shop
             quantity: item.quantity,
             unit: item.unit,
             category: item.category,
+            quantityReview: item.quantityReview,
           });
           totalItems++;
         });
@@ -253,7 +255,7 @@ export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: Shop
                           key={idx}
                           className="text-sm text-white/80 bg-white/5 px-3 py-1.5 rounded border border-white/10"
                         >
-                          {item.name} — {item.quantity} {item.unit || ''}
+                          {item.name} — {item.quantity} {item.unit || ''}{item.quantityReview ? ` (${t("Review quantity")})` : ""}
                         </div>
                       ))}
                     </div>

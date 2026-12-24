@@ -6,6 +6,8 @@ import { recipeShoppingQuantity } from "@/lib/groceryCoachPackagedIngredients";
 import { consumerSpanish } from "@/i18n/consumerJourney";
 import { readShoppingQuantity, prepareShoppingRecipeIngredient } from "@shared/shoppingRecipeIngredient";
 import { normalizeIngredient } from "@shared/ingredientNormalizer";
+import { classifyShoppingAmount, shoppingRequestRow, storedShoppingAmount } from "@shared/shoppingAmount";
+import { prepareShoppingSelection } from "@shared/mealShoppingSelection";
 
 jest.mock("@/lib/apiRequest", () => ({ apiRequest: jest.fn(async () => ({ ok: true })) }));
 jest.mock("@/lib/shoppingMetadataGate", () => ({ shoppingMetadataEnabled: false }));
@@ -81,4 +83,21 @@ test("cooked food is never merged into its raw ingredient", () => {
     ["arroz cocido", "arroz"]]) {
     expect(normalizeIngredient(cooked)).not.toBe(normalizeIngredient(raw));
   }
+});
+
+test("an unreadable saved amount is never shown or counted as one", () => {
+  for (const saved of ["", "to taste", "0", "abc", null]) expect(storedShoppingAmount(saved)).toBeNull();
+  expect(storedShoppingAmount("1/2")).toBe(.5);
+  expect(classifyShoppingAmount("to taste")).toEqual({ quantity: 0, reviewText: "to taste" });
+  for (const invalid of [0, -1, "0", "-2", "1/0", "Infinity", NaN, {}]) expect(classifyShoppingAmount(invalid)).toBeNull();
+  expect(shoppingRequestRow({ quantity: 0, quantityReview: "2 to 3" })).toEqual({ quantity: "2 to 3", quantityReview: true });
+});
+
+test("a saved recipe keeps to-taste pepper for review only when review is allowed", () => {
+  const selection = { selectionId: "s", recipeName: "Synthetic", source: "saved", subjectKind: "human" as const,
+    quantityBasis: "as_listed" as const, ingredients: [
+      { name: "chicken", quantity: 1, unit: "lb" }, { name: "black pepper", quantity: "to taste" }] };
+  expect(() => prepareShoppingSelection(selection)).toThrow();
+  expect(prepareShoppingSelection(selection, { allowReview: true }).map(i => [i.name, i.quantity, i.quantityReview]))
+    .toEqual([["chicken", 1, undefined], ["black pepper", 0, "to taste"]]);
 });

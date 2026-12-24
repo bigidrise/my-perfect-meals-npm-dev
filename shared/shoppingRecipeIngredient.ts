@@ -70,8 +70,11 @@ export function prepareShoppingRecipeIngredient(
     }
   }
 
+  const qty = readShoppingQuantity(originalQuantity);
   return {
-    name, qty: readShoppingQuantity(originalQuantity), unit,
+    name, qty, unit,
+    // The words behind an unresolved amount, so review can show them.
+    ...(qty === undefined && originalQuantity !== undefined ? { original: originalQuantity } : {}),
     ingredientMetadata: makeIngredientMetadata({
       // A non-finite number is unresolved, not evidence worth storing.
       name, quantity: typeof originalQuantity === "number" && !Number.isFinite(originalQuantity) ? undefined : originalQuantity, unit,

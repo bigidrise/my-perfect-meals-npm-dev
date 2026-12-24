@@ -2,7 +2,7 @@ import { create, type UseBoundStore, type StoreApi } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { classifyIngredient, normalizeIngredientName } from '@/utils/ingredientClassifier';
 import { normalizeIngredient } from '@shared/ingredientNormalizer';
-import { parseMeasurementNumber } from '@shared/units';
+import { shoppingRequestRow, storedShoppingAmount } from '@shared/shoppingAmount';
 import type { IngredientCategory } from '@/data/ingredientCategories';
 import { apiRequest } from '@/lib/apiRequest';
 import type { ShoppingIngredientMetadata } from '@shared/shoppingIngredientMetadata';
@@ -57,13 +57,13 @@ function findMergeable(
 ): number {
   const u = (unit || '').toLowerCase().trim();
   const exact = items.findIndex(
-    e => !e.ingredientMetadata && e.normalizedName === normalizedName && (e.unit || '').toLowerCase().trim() === u,
+    e => e.quantityReview === undefined && !e.ingredientMetadata && e.normalizedName === normalizedName && (e.unit || '').toLowerCase().trim() === u,
   );
   if (exact !== -1) return exact;
   const incomingType = getUnitType(unit);
   if (incomingType === 'count') return -1;
   return items.findIndex(
-    e => !e.ingredientMetadata && e.normalizedName === normalizedName && getUnitType(e.unit) === incomingType,
+    e => e.quantityReview === undefined && !e.ingredientMetadata && e.normalizedName === normalizedName && getUnitType(e.unit) === incomingType,
   );
 }
 
@@ -79,9 +79,12 @@ export interface UniversalIngredient {
   originalText?: string;
   recipeId?: string;
   recipeName?: string;
+  /** Set when the amount is unresolved; quantity is then 0 and not a count. */
+  quantityReview?: string;
 }
 
 export interface ShoppingListItem {
+  quantityReview?: string;
   id: string;
   /** DB UUID — present once this item has been synced to the server */
   serverId?: string;
@@ -190,7 +193,9 @@ function mapServerItem(si: any): ShoppingListItem {
     ingredientMetadata: parseIngredientMetadata(si.ingredientMetadata),
     name: si.name || '',
     normalizedName: classified.normalizedName,
-    quantity: parseMeasurementNumber(String(si.quantity)) || 1,
+    // An unreadable saved value is shown for review, never as one.
+    quantity: storedShoppingAmount(si.quantity) ?? 0,
+    ...(storedShoppingAmount(si.quantity) === null ? { quantityReview: String(si.quantity ?? '') } : {}),
     unit: si.unit || '',
     category: (si.category as IngredientCategory) || classified.category,
     isPantryStaple: classified.isPantryStaple,
@@ -209,6 +214,7 @@ function deduplicateServerItems(items: ShoppingListItem[]): ShoppingListItem[] {
   for (const si of items) {
     const existingIdx = deduped.findIndex(
       e =>
+        si.quantityReview === undefined && e.quantityReview === undefined &&
         !si.ingredientMetadata && !e.ingredientMetadata &&
         (si.productKey && e.productKey
           ? e.productKey === si.productKey
@@ -244,7 +250,7 @@ async function serverPost(items: ShoppingListItem[]): Promise<Array<{ id: string
     const data = await apiRequest('/api/shopping-list', {
       method: 'POST',
       body: JSON.stringify({
-        items,
+        items: items.map(shoppingRequestRow),
         scopeType: 'adhoc',
         scopeKey: 'cross-device',
       }),
@@ -305,6 +311,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
 
             const serverIdx = merged.findIndex(
               s =>
+                s.quantityReview === undefined && local.quantityReview === undefined &&
                 !s.ingredientMetadata && !local.ingredientMetadata && (s.productKey && local.productKey
                   ? s.productKey === local.productKey
                   : !s.productKey && !local.productKey &&
@@ -331,7 +338,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
               await apiRequest('/api/shopping-list', {
                 method: 'POST',
                 body: JSON.stringify({
-                  items: localOnly,
+                  items: localOnly.map(shoppingRequestRow),
                   scopeType: 'adhoc',
                   scopeKey: 'cross-device',
                 }),
@@ -399,7 +406,8 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
           }
 
           const metadata = groceryCoachProductMetadata(item.ingredientMetadata, item.name);
-          const existingIndex = metadata ? -1 : findMergeable(state.items, normalizedName, normUnit);
+          const existingIndex = metadata || item.quantityReview !== undefined
+            ? -1 : findMergeable(state.items, normalizedName, normUnit);
 
           if (existingIndex !== -1) {
             const updated = [...state.items];
@@ -482,9 +490,11 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
           newItems.forEach((newItem) => {
             const metadata = groceryCoachProductMetadata(newItem.ingredientMetadata, newItem.name);
             const { canonicalName, normalizedName, normQty, normUnit, category, isPantryStaple } =
-              normalizeForAggregation(newItem.name, newItem.quantity || 1, newItem.unit || '');
+              normalizeForAggregation(newItem.name,
+                newItem.quantityReview !== undefined ? 0 : newItem.quantity || 1, newItem.unit || '');
 
-            const existingIndex = metadata ? -1 : findMergeable(updatedItems, normalizedName, normUnit);
+            const existingIndex = metadata || newItem.quantityReview !== undefined
+              ? -1 : findMergeable(updatedItems, normalizedName, normUnit);
 
             if (existingIndex !== -1) {
               const existing = updatedItems[existingIndex];
@@ -513,6 +523,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
                 quantity: metadata ? newItem.quantity : normQty,
                 unit: metadata ? newItem.unit : normUnit,
                 ...(metadata ? { ingredientMetadata: metadata } : {}),
+                ...(newItem.quantityReview !== undefined ? { quantityReview: newItem.quantityReview } : {}),
                 category: newItem.category || category,
                 isPantryStaple,
                 isChecked: false,
@@ -655,11 +666,21 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
       },
 
       updateItem: (id, updates) => {
+        const current = get().items.find((item) => item.id === id);
+        const resolved = current?.quantityReview !== undefined && Number(updates.quantity) > 0;
         set((state) => ({
           items: state.items.map((item) =>
-            item.id === id ? { ...item, ...updates } : item
+            item.id === id ? { ...item, ...updates, ...(resolved ? { quantityReview: undefined } : {}) } : item
           ),
         }));
+        // A reviewed amount is saved, so it does not come back as unresolved.
+        if (resolved && current!.serverId) {
+          serverPatch(current!.serverId, Number(updates.quantity), current!.unit);
+        } else if (current?.quantityReview !== undefined && current.serverId && updates.unit !== undefined) {
+          apiRequest(`/api/shopping-list-v2/${current.serverId}`, {
+            method: 'PATCH', body: JSON.stringify({ unit: updates.unit }),
+          }).catch(() => {});
+        }
       },
 
       replaceItems: (items) => {

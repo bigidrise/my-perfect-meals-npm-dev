@@ -126,7 +126,7 @@ import inspirationRouter from "./routes/inspiration";
 import groceryCoachRouter from "./routes/groceryCoach";
 import mealRefinementRouter from "./routes/mealRefinement";
 import savedGroceriesRouter from "./routes/savedGroceries";
-import { requestedShoppingQuantity, shoppingQuantityFailure } from "./services/shopping-list/quantity";
+import { requestedShoppingQuantity, storedShoppingQuantity, shoppingQuantityFailure } from "./services/shopping-list/quantity";
 import { shoppingMetadataDevelopment, developmentShoppingPost } from "./services/shopping-list/metadataPersistence";
 import { groceryCoachProductMetadata } from "@shared/shoppingIngredientMetadata";
 import pregnancyCoachRouter from "./routes/pregnancyCoach";
@@ -3879,8 +3879,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const coachMetadata = items.map((item: any) =>
         groceryCoachProductMetadata(item.ingredientMetadata, item.name || item.item || ""));
       // And every quantity, so a bad one can neither delete nor half-write a list.
-      const quantities = items.map((item: any) => requestedShoppingQuantity(item, sourceBuilder));
       requestedShoppingQuantity({ quantity: multiplier });
+      const quantities = items.map((item: any) => storedShoppingQuantity(item, sourceBuilder, Number(multiplier)));
 
       // Handle strategy
       if (strategy === "replace_scope") {
@@ -3897,7 +3897,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const itemsToInsert = items.map((item: any, index: number) => ({
         userId,
         name: item.name || item.item,
-        quantity: String(quantities[index] * multiplier),
+        quantity: quantities[index],
         unit: item.unit || "",
         category: item.category || "",
         scopeType: scope.type,

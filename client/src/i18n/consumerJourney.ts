@@ -766,6 +766,9 @@ export const consumerSpanish: Record<string, string> = {
   "Enter a quantity greater than zero.": "Introduce una cantidad mayor que cero.",
   "Recipe quantity needs review": "Hay que revisar una cantidad de la receta",
   "Some recipe amounts are unclear, so nothing was added. Add those ingredients yourself with the amount you want.": "Algunas cantidades de la receta no están claras, así que no se agregó nada. Agrega esos ingredientes tú mismo con la cantidad que quieras.",
+  "{{count}} need an amount. Review them on your list.": "Falta la cantidad de {{count}}. Revísalos en tu lista.",
+  "Review quantity": "Revisar cantidad",
+  "Enter the amounts you know. Anything left blank is added to your list for you to review. Nothing is added until you confirm.": "Escribe las cantidades que conozcas. Lo que dejes en blanco se agregará a tu lista para que lo revises. No se agrega nada hasta que confirmes.",
 };
 
 export const consumerEnglish = Object.fromEntries(
