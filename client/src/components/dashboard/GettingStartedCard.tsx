@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useHousehold } from "@/contexts/HouseholdContext";
 import { COACHES_CORNER_ENABLED } from "@/features/coachCornerFlag";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
-import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
+import { GUIDED_SETUP_ENABLED } from "@/lib/guidedJourney/rollout";
 import { useGuidedJourneyDashboard } from "@/hooks/useGuidedJourneyDashboard";
 import {
   isPersonalJourneyDashboard, journeyDashboardContextKey,
@@ -21,13 +21,13 @@ function currentWorkspace(): string | null {
   try { return localStorage.getItem("mpm_active_space"); } catch { return "unknown"; }
 }
 
-/** Development-only entry point. This component never mounts a walkthrough. */
+/** Development preview and published Development only. This component never mounts a walkthrough. */
 export function GettingStartedCard() {
   const { user, loading, refreshUser } = useAuth();
   const { activeProfileId } = useHousehold();
   const [path, navigate] = useLocation();
   const context = {
-    development: IS_DEVELOPMENT, path, workspace: currentWorkspace(), householdProfileId: activeProfileId,
+    development: GUIDED_SETUP_ENABLED, path, workspace: currentWorkspace(), householdProfileId: activeProfileId,
   };
   const eligible = !loading && isPersonalJourneyDashboard(user, context);
   const journey = useGuidedJourneyDashboard({

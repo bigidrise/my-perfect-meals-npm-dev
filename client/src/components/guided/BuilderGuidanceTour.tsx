@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ComponentProps } from "react";
-import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
+import { GUIDED_SETUP_ENABLED } from "@/lib/guidedJourney/rollout";
 import { MEAL_BUILDER_GUIDANCE, type GuidedMealBuilderKey } from "@shared/mealBuilderGuidance";
 import { guidanceInteractionBlocked, observeGuidanceInteractions } from "@/lib/guidedJourney/presentation";
 import { QuickTourModal } from "./QuickTourModal";
@@ -16,9 +16,9 @@ export function BuilderGuidanceTour({ builderKey, professionalClient = false, us
   const { t } = useConsumerCopy();
   const [detailed, setDetailed] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
-  const [blocked, setBlocked] = useState(() => IS_DEVELOPMENT && guidanceInteractionBlocked());
+  const [blocked, setBlocked] = useState(() => GUIDED_SETUP_ENABLED && guidanceInteractionBlocked());
   useLayoutEffect(() => {
-    if (!IS_DEVELOPMENT || !useIntroduction || !tour.isOpen || detailed) return;
+    if (!GUIDED_SETUP_ENABLED || !useIntroduction || !tour.isOpen || detailed) return;
     const update = () => setBlocked(guidanceInteractionBlocked());
     update();
     return observeGuidanceInteractions(update);
@@ -26,7 +26,7 @@ export function BuilderGuidanceTour({ builderKey, professionalClient = false, us
   useEffect(() => {
     if (!tour.isOpen) { setDetailed(false); setDontShowAgain(false); }
   }, [tour.isOpen]);
-  if (!IS_DEVELOPMENT || !useIntroduction || detailed) return <QuickTourModal {...tour} />;
+  if (!GUIDED_SETUP_ENABLED || !useIntroduction || detailed) return <QuickTourModal {...tour} />;
   const definition = MEAL_BUILDER_GUIDANCE[builderKey];
   const close = () => tour.onClose(dontShowAgain);
   return <GuidedJourneyExplanation

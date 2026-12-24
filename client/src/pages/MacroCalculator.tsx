@@ -101,7 +101,7 @@ import {
 import ReadOnlyNote from "@/components/ReadOnlyNote";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHousehold } from "@/contexts/HouseholdContext";
-import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
+import { GUIDED_SETUP_ENABLED } from "@/lib/guidedJourney/rollout";
 import { beginWorkflowSave, personalWorkflowSaveEnabled } from "@/lib/guidedJourney/workflow";
 import { GuidedWorkflowNextStep } from "@/components/guided/GuidedWorkflowNextStep";
 import { getAuthHeaders } from "@/lib/auth";
@@ -719,9 +719,9 @@ function AccountMacroCounter() {
   const [isDirty, setIsDirty] = useState(false);
   const isDirtyFirstRenderRef = useRef(true);
   const [isProSession] = useState(() => localStorage.getItem("pro-session") === "true");
-  // This focused introduction is Development-only and personal-account-only.
+  // This focused introduction is Development-project-only and personal-account-only.
   // Professional, household, sandbox and Production tours keep their behavior.
-  const setupGuideEnabled = IS_DEVELOPMENT && !!user
+  const setupGuideEnabled = GUIDED_SETUP_ENABLED && !!user
     && user.role === "client" && !user.professionalRole
     && !user.id.startsWith("guest-") && !user.isSandbox
     && !user.studioMembership && !user.hasStudioMembership && !isProSession
@@ -1637,7 +1637,7 @@ function AccountMacroCounter() {
   ): Promise<void> => {
     // Step 1: Macro prescription — fatal; stop if this fails.
     const guidedSave = beginWorkflowSave(user?.id, "nutrition_targets",
-      personalWorkflowSaveEnabled(IS_DEVELOPMENT, user, guidedHouseholdProfileId, isProSession),
+      personalWorkflowSaveEnabled(GUIDED_SETUP_ENABLED, user, guidedHouseholdProfileId, isProSession),
       { calories: targets.calories, protein_g: targets.protein_g, carbs_g: targets.carbs_g, fat_g: targets.fat_g });
     try {
       await setMacroTargets(targets, user?.id);

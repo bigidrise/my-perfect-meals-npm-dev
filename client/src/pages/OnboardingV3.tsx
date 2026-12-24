@@ -13,6 +13,7 @@ import { ArrowRight, ArrowLeft, Shield, Eye, EyeOff, Check } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext";
 import { useHousehold } from "@/contexts/HouseholdContext";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
+import { GUIDED_SETUP_ENABLED } from "@/lib/guidedJourney/rollout";
 import { beginWorkflowSave, personalWorkflowSaveEnabled } from "@/lib/guidedJourney/workflow";
 import { GuidedWorkflowNextStep } from "@/components/guided/GuidedWorkflowNextStep";
 import {
@@ -664,7 +665,7 @@ function AccountOnboardingV3() {
       clearOnboardingResume(localStorage, user?.id);
       await refreshUser();
       beginWorkflowSave(user?.id, "get_to_know_you",
-        personalWorkflowSaveEnabled(IS_DEVELOPMENT, user, guidedHouseholdProfileId)).saved();
+        personalWorkflowSaveEnabled(GUIDED_SETUP_ENABLED, user, guidedHouseholdProfileId)).saved();
 
       // Show trial welcome modal if the server confirmed a trial was stamped
       if (completionData.trialEndsAt) {

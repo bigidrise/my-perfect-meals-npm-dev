@@ -1151,6 +1151,12 @@ async function initializeApp() {
     app.use("/api/restaurants", requireAuth, requireProAccess, resolveCuisineMiddleware, restaurantRoutes);
     app.use("/api", manualMacrosRouter);
     app.use("/api", macroCalculatorRouter);
+    // Getting Started: this entrypoint also serves published Development.
+    // The gate keeps it unmounted in Production.
+    const { createGuidedJourneyRouter, guidedJourneyDevelopmentEnabled } = await import("./routes/guidedJourney");
+    if (guidedJourneyDevelopmentEnabled()) {
+      app.use("/api/guided-journey", createGuidedJourneyRouter());
+    }
     app.use("/api/biometrics/labs", requireAuth, requireClinicalLabsAccess, clinicalLabsRouter);
 
     // Biometrics — ingest, history, weight/waist/body-measurement endpoints

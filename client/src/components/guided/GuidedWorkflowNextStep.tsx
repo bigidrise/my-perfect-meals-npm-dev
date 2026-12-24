@@ -1,7 +1,7 @@
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHousehold } from "@/contexts/HouseholdContext";
-import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
+import { GUIDED_SETUP_ENABLED } from "@/lib/guidedJourney/rollout";
 import { isPersonalJourneyWorkflow, journeyDashboardContextKey } from "@/lib/guidedJourney/dashboardScope";
 import { useGuidedJourneyDashboard } from "@/hooks/useGuidedJourneyDashboard";
 import { GuidedJourneyExplanation } from "./GuidedJourneyExplanation";
@@ -14,7 +14,7 @@ export function GuidedWorkflowNextStep({ busy = false, professionalSession = fal
   function workspace() {
     try { return localStorage.getItem("mpm_active_space"); } catch { return "unknown"; }
   }
-  const context = { development: IS_DEVELOPMENT, path, workspace: workspace(), householdProfileId: activeProfileId, professionalSession };
+  const context = { development: GUIDED_SETUP_ENABLED, path, workspace: workspace(), householdProfileId: activeProfileId, professionalSession };
   const eligible = !loading && !professionalSession && isPersonalJourneyWorkflow(user, context);
   const journey = useGuidedJourneyDashboard({
     account: user, eligible, contextKey: journeyDashboardContextKey(user, context),
