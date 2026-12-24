@@ -9,7 +9,9 @@ export interface BodyFatEstimationInput {
 export function estimateBodyFatHybrid(input: BodyFatEstimationInput): number | null {
   const { weightKg, heightCm, waistCm, age, sex } = input;
 
+  if (![weightKg, heightCm, waistCm, age].every(Number.isFinite)) return null;
   if (weightKg <= 0 || heightCm <= 0 || waistCm <= 0 || age <= 0) return null;
+  if (sex !== "male" && sex !== "female") return null;
 
   const heightM = heightCm / 100;
   const bmi = weightKg / (heightM * heightM);
