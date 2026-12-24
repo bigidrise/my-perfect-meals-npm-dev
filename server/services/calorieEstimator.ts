@@ -90,6 +90,19 @@ export function isDeepFryingBathOil(
   return true;
 }
 
+/**
+ * Water and ready-to-use broth are mostly water. Without this, "chicken broth"
+ * matched "chicken" and was counted as meat, failing ordinary soups.
+ */
+function thinLiquidKcalPer100g(name: string): number | null {
+  const n = name.toLowerCase().trim();
+  if (/^(?:(?:filtered|cold|warm|hot|boiling|tap)\s+)*(?:water|agua)$/.test(n)) return 0;
+  if (!/\b(?:broth|stock|caldo)\b/.test(n)) return null;
+  // Concentrates are dense, and "chicken poached in broth" is still chicken.
+  if (/\b(?:bouillon|cubes?|powder|concentrate[d]?|paste|base|condensed|granules|for|in|with|en|para|con)\b/.test(n)) return null;
+  return 15;
+}
+
 function estimateIngredientKcal(ing: SanityIngredient): { grams: number; kcal: number } | null {
   if (!ing || typeof ing.name !== "string" || !ing.name.trim()) return null;
   if (typeof ing.unit !== "string" || !ing.unit.trim()) return null;
@@ -100,6 +113,7 @@ function estimateIngredientKcal(ing: SanityIngredient): { grams: number; kcal: n
     const u = unit.toLowerCase().trim();
     const n = ingredientMeasurementName(name);
     if (u === 'cup' || u === 'cups') {
+      if (thinLiquidKcalPer100g(name) !== null) return q * 240;
       if (n.includes('flour') && !n.includes('almond')) return q * 125;
       if (n.includes('almond flour') || n.includes('almond meal')) return q * 96;
       if (n.includes('sugar') || n.includes('sweetener')) return q * 200;
@@ -121,6 +135,8 @@ function estimateIngredientKcal(ing: SanityIngredient): { grams: number; kcal: n
 
   const kcalPer100g = (name: string): number => {
     const n = name.toLowerCase();
+    const thinLiquid = thinLiquidKcalPer100g(name);
+    if (thinLiquid !== null) return thinLiquid;
     if (/\b(oil|coconut oil|vegetable oil|olive oil|avocado oil|canola)\b/.test(n)) return 884;
     if (/\b(butter|ghee|shortening|lard|margarine)\b/.test(n)) return 720;
     if (/\b(almond flour|almond meal)\b/.test(n)) return 580;

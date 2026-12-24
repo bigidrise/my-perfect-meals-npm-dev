@@ -261,22 +261,14 @@ describe("Meal slot highlighting and unknown-category fallback", () => {
 });
 
 describe("Builder Menu button destination", () => {
-  const open = (slot: "breakfast" | "lunch") => {
+  it.each(["breakfast", "lunch"] as const)("opens Add to Plan marking %s, and waits for the user's choice", async slot => {
     const onSelect = jest.fn();
     render(<MealPlanDestinationPicker open onOpenChange={jest.fn()} title="Frittata" menuIdeaType="breakfast"
       initialDestination={{ dateISO: "2026-10-09", slot }} onSelect={onSelect} />);
-    return onSelect;
-  };
-  it("creates directly in the empty slot the Builder sent, once", async () => {
-    const onSelect = open("lunch");
-    await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ dateISO: "2026-10-09", slot: "lunch" }));
-  });
-  it("still asks before replacing a filled slot", async () => {
-    const onSelect = open("breakfast");
-    expect(await screen.findByText("Replace existing meal?")).toBeInTheDocument();
-    expect(onSelect).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    const meal = slot === "breakfast" ? /Meal 1/ : /Meal 2/;
+    await waitFor(() => expect(screen.getByRole("button", { name: meal })).toBeEnabled());
+    expect(screen.getByRole("button", { name: meal })).toHaveTextContent("Suggested slot");
     expect(screen.queryByText("Replace existing meal?")).not.toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });
