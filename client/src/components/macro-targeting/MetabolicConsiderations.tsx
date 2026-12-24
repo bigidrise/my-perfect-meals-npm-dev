@@ -48,7 +48,10 @@ import {
 
 interface MetabolicConsiderationsProps {
   baseTargets: MacroTargets;
-  onApplyAdjustments: (deltas: MacroDeltas) => void;
+  onApplyAdjustments?: (deltas: MacroDeltas) => void;
+  serverManaged?: boolean;
+  serverComparison?: MacroDeltas;
+  comparisonPending?: boolean;
   onFlagsChange?: (flags: ClinicalAdvisoryState) => void;
 }
 
@@ -56,6 +59,9 @@ export default function MetabolicConsiderations({
   baseTargets,
   onApplyAdjustments,
   onFlagsChange,
+  serverManaged = false,
+  serverComparison,
+  comparisonPending = false,
 }: MetabolicConsiderationsProps) {
   const { t } = useConsumerCopy();
   const [isOpen, setIsOpen] = useState(false);
@@ -84,7 +90,9 @@ export default function MetabolicConsiderations({
   };
 
   const suggestions = calculateAdvisorySuggestions(advisory, baseTargets);
-  const aggregated = aggregateDeltas(suggestions);
+  const aggregated = serverManaged
+    ? serverComparison ?? { protein: 0, carbs: 0, fat: 0 }
+    : aggregateDeltas(suggestions);
   const hasActive = hasAnyActiveAdvisory(advisory);
 
   const handleToggle = (key: AdvisoryConditionKey, enabled: boolean) => {
@@ -105,14 +113,14 @@ export default function MetabolicConsiderations({
   };
 
   const handlePreviewChanges = () => {
-    if (suggestions.length === 0) return;
+    if (serverManaged || suggestions.length === 0) return;
     setPendingDeltas(aggregated);
     setShowConfirmDialog(true);
   };
 
   const handleConfirmApply = () => {
     if (pendingDeltas) {
-      onApplyAdjustments(pendingDeltas);
+      onApplyAdjustments?.(pendingDeltas);
     }
     setShowConfirmDialog(false);
     setPendingDeltas(null);
@@ -192,7 +200,7 @@ export default function MetabolicConsiderations({
                       {t(def.description)}
                     </p>
 
-                    {isEnabled && (
+                    {isEnabled && !serverManaged && (
                       <div className="mt-3 p-3 bg-black/30 rounded-lg">
                         <div className="text-xs font-medium text-white/80 mb-2">{t("Suggested adjustment:")}</div>
                         <div className="flex gap-4 text-xs mb-2">
@@ -238,7 +246,20 @@ export default function MetabolicConsiderations({
               })}
             </div>
 
-            {hasActive && suggestions.length > 0 && (
+            {serverManaged && !comparisonPending && !serverComparison && (
+              <p className="text-sm text-amber-300" role="status">
+                {t("Adjustment details are unavailable. Please try again.")}
+              </p>
+            )}
+
+            {serverManaged && comparisonPending && (
+              <p className="text-sm text-white/70">
+                {t("Calculating your targets…")}
+              </p>
+            )}
+
+            {hasActive && suggestions.length > 0 &&
+              (!serverManaged || (!comparisonPending && serverComparison)) && (
               <div className="mt-4 p-4 bg-black/60 rounded-lg">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-sm font-medium text-white">{t("Combined adjustments:")}</span>
@@ -275,10 +296,16 @@ export default function MetabolicConsiderations({
                   >{t("Fat:")}{" "}{aggregated.fat > 0 ? "+" : ""}
                     {aggregated.fat}{t("g")}</span>
                 </div>
+                {serverManaged ? (
+                  <p className="text-sm text-white/80">
+                    {t("Adjustment applied to your macros")}
+                  </p>
+                ) : (
                 <Button
                   onClick={handlePreviewChanges}
                   className="w-full bg-lime-600  border border-2 border-lime-400 text-white"
                 >{t("Preview Changes")}</Button>
+                )}
               </div>
             )}
 

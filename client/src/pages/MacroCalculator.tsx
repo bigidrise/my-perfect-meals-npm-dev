@@ -152,6 +152,10 @@ type CutStyle = "balanced" | "lowCarb";
 type ActivityLevel = "sedentary" | "light" | "moderate" | "very" | "extra";
 
 type MacroComputeResult = {
+  advisoryComparison?: {
+    metabolic: MacroDeltas;
+    waistRisk: MacroDeltas;
+  };
   bmr: number;
   tdee: number;
   target: number;
@@ -1480,8 +1484,11 @@ function AccountMacroCounter() {
   useEffect(() => {
     if (!isCalcInputValid) {
       setResults(null);
+      setResultsLoading(false);
       return;
     }
+
+    const computeController = new AbortController();
 
     // Waist risk is derived from shared utils (not proprietary) — computed client-side
     const waistCmForPipeline = units === "imperial" ? waistIn * 2.54 : waistCm;
@@ -1498,6 +1505,7 @@ function AccountMacroCounter() {
     computeDebounceRef.current = setTimeout(async () => {
       try {
         const response = await fetch(apiUrl("/api/macro-calculator/compute"), {
+          signal: computeController.signal,
           method: "POST",
           headers: { "Content-Type": "application/json", ...getAuthHeaders() },
           credentials: "include",
@@ -1516,18 +1524,29 @@ function AccountMacroCounter() {
             allowZeroStarchyOnLowDay, strictMode,
           }),
         });
-        if (response.ok) {
-          const data = await response.json();
+        if (!response.ok) {
+          throw new Error(`Macro calculation failed: ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (!computeController.signal.aborted) {
           setResults(data);
         }
       } catch (err) {
-        console.error("[MacroCalculator] compute failed:", err);
+        if (!computeController.signal.aborted) {
+          console.error("[MacroCalculator] compute failed:", err);
+          setResults(null);
+        }
       } finally {
-        setResultsLoading(false);
+        if (!computeController.signal.aborted) {
+          setResultsLoading(false);
+        }
       }
     }, 300);
 
     return () => {
+      computeController.abort();
       if (computeDebounceRef.current) clearTimeout(computeDebounceRef.current);
     };
   }, [isCalcInputValid, sex, kg, cm, age, activity, goal, bodyType, userType,
@@ -1572,6 +1591,9 @@ function AccountMacroCounter() {
 
   /** Build a macro-targets object from the current computed results + advisory deltas. */
   const buildMacroTargetsFromResults = () => {
+    if (!results || resultsLoading || !isCalcInputValid) {
+      throw new Error("Current macro calculation is not ready.");
+    }
     const adjustedProtein = Math.max(0, results!.macros.protein.g + advisoryDeltas.protein);
     const adjustedCarbs   = Math.max(0, results!.macros.carbs.g   + advisoryDeltas.carbs);
     const adjustedFat     = Math.max(0, results!.macros.fat.g     + advisoryDeltas.fat);
@@ -1691,7 +1713,7 @@ function AccountMacroCounter() {
   // ── Button handlers ──────────────────────────────────────────────────────────
 
   const handleQuickSave = async () => {
-    if (!results || !isCalcInputValid || isSaving) return;
+    if (!results || resultsLoading || !isCalcInputValid || isSaving) return;
     setIsSaving(true);
     try {
       await performMacroAndBiometricsSave(buildMacroTargetsFromResults(), {
@@ -1798,9 +1820,11 @@ function AccountMacroCounter() {
           className="max-w-5xl mx-auto space-y-6 px-4"
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6rem)" }}
         >
-          <div className="flex justify-end">
-            <HowThisWorksLink featureKey="macroCalculator" labelKey="tutorialControl.howItWorks" />
-          </div>
+          {guidedStep !== "done" && (
+            <div className="flex justify-end">
+              <HowThisWorksLink featureKey="macroCalculator" labelKey="tutorialControl.howItWorks" />
+            </div>
+          )}
           {(!setupGuideEnabled || savedMacroSetup.complete === true) &&
             <GuidedWorkflowNextStep busy={isSaving} professionalSession={isProSession} translate={text => t(text)}
               summaryVisible={guidedStep === "done" && !!results} />}
@@ -2555,6 +2579,9 @@ function AccountMacroCounter() {
                     <p className="text-sm text-white/60">{t("You can adjust these now or skip and do it later.")}</p>
                     {results && (
                       <WaistRiskSection
+                serverManaged
+                serverComparison={results?.advisoryComparison?.waistRisk}
+                comparisonPending={resultsLoading}
                         waistCm={waistCm}
                         heightCm={cm}
                         baseTargets={{
@@ -2562,44 +2589,22 @@ function AccountMacroCounter() {
                           carbs: results.macros.carbs.g,
                           fat: results.macros.fat.g,
                         }}
-                        onApplyAdjustments={(deltas) => {
-                          setAdvisorySources((prev) => ({
-                            ...prev,
-                            waistRisk: deltas,
-                          }));
-                          toast({
-                            title: t("Adjustments Applied"),
-                            description:
-                              t("Waist risk adjustments have been applied."),
-                          });
-                        }}
-                        onClearAdjustments={() => {
-                          setAdvisorySources((prev) => ({
-                            ...prev,
-                            waistRisk: null,
-                          }));
-                        }}
                       />
                     )}
                     {results && (
                       <MetabolicConsiderations
+                serverManaged
+                serverComparison={results?.advisoryComparison?.metabolic}
+                comparisonPending={resultsLoading}
                         baseTargets={{
                           protein: results.macros.protein.g,
                           carbs: results.macros.carbs.g,
                           fat: results.macros.fat.g,
                         }}
-                        onFlagsChange={(flags) => setClinicalFlags(flags)}
-                        onApplyAdjustments={(deltas) => {
-                          setAdvisorySources((prev) => ({
-                            ...prev,
-                            metabolic: deltas,
-                          }));
-                          toast({
-                            title: t("Adjustments Applied"),
-                            description:
-                              t("Your macro targets have been fine-tuned."),
-                          });
-                        }}
+                        onFlagsChange={(flags) => {
+                  setClinicalFlags(flags);
+                  setIsDirty(true);
+                }}
                       />
                     )}
                     <Button
@@ -3429,7 +3434,7 @@ function AccountMacroCounter() {
                     </div>
                     <Button
                       size="sm"
-                      disabled={!isDirty || !isCalcInputValid || isSaving}
+                      disabled={!isDirty || !isCalcInputValid || isSaving || resultsLoading}
                       onClick={handleQuickSave}
                       data-walkthrough-target="macro-maintenance-update"
                       className={`text-white font-semibold text-xs rounded-lg px-3 py-1.5 h-auto disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300 ${isDirty && isCalcInputValid ? "bg-lime-600 hover:bg-lime-500 ring-2 ring-orange-400 shadow-[0_0_14px_rgba(251,146,60,0.55)] animate-pulse" : "bg-lime-600 hover:bg-lime-500"}`}
@@ -3456,7 +3461,12 @@ function AccountMacroCounter() {
               {/* Spacer matching the fixed bar height so content isn't hidden underneath */}
               {results && <div className="h-28" />}
 
-              <WalkthroughPageButton />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <WalkthroughPageButton />
+                <div className="ml-auto">
+                  <HowThisWorksLink featureKey="macroCalculator" labelKey="tutorialControl.howItWorks" />
+                </div>
+              </div>
 
               {/* Recalculate with Chef Button */}
               <Card className="bg-black/30 backdrop-blur-lg border border-lime-500/30 shadow-lg">
@@ -3977,6 +3987,9 @@ function AccountMacroCounter() {
               </Card>
 
               <WaistRiskSection
+                serverManaged
+                serverComparison={results?.advisoryComparison?.waistRisk}
+                comparisonPending={resultsLoading}
                 waistCm={waistCm}
                 heightCm={cm}
                 baseTargets={{
@@ -3984,48 +3997,21 @@ function AccountMacroCounter() {
                   carbs: results?.macros.carbs.g ?? 0,
                   fat: results?.macros.fat.g ?? 0,
                 }}
-                onApplyAdjustments={(deltas) => {
-                  setAdvisorySources((prev) => ({
-                    ...prev,
-                    waistRisk: deltas,
-                  }));
-                  toast({
-                    title: t("Adjustments Applied"),
-                    description:
-                      t("Waist risk adjustments have been applied to your macros."),
-                  });
-                }}
-                onClearAdjustments={() => {
-                  setAdvisorySources((prev) => ({
-                    ...prev,
-                    waistRisk: null,
-                  }));
-                  toast({
-                    title: t("Adjustment Cleared"),
-                    description:
-                      t("Waist risk adjustments have been removed."),
-                  });
-                }}
               />
 
               {/* Metabolic & Hormonal Considerations - V1 Clinical Advisory */}
               <MetabolicConsiderations
+                serverManaged
+                serverComparison={results?.advisoryComparison?.metabolic}
+                comparisonPending={resultsLoading}
                 baseTargets={{
                   protein: results?.macros.protein.g ?? 0,
                   carbs: results?.macros.carbs.g ?? 0,
                   fat: results?.macros.fat.g ?? 0,
                 }}
-                onFlagsChange={(flags) => setClinicalFlags(flags)}
-                onApplyAdjustments={(deltas) => {
-                  setAdvisorySources((prev) => ({
-                    ...prev,
-                    metabolic: deltas,
-                  }));
-                  toast({
-                    title: t("Adjustments Applied"),
-                    description:
-                      t("Your macro targets have been fine-tuned based on your metabolic considerations."),
-                  });
+                onFlagsChange={(flags) => {
+                  setClinicalFlags(flags);
+                  setIsDirty(true);
                 }}
               />
 
@@ -4128,7 +4114,7 @@ function AccountMacroCounter() {
                       </div>
 
                       <Button
-                        disabled={!isDirty || !isCalcInputValid || isSaving}
+                        disabled={!isDirty || !isCalcInputValid || isSaving || resultsLoading}
                         onClick={handleQuickSave}
                         className={`w-full mt-4 text-white font-semibold text-base rounded-xl disabled:opacity-40 transition-all duration-300 ${isDirty && isCalcInputValid ? "bg-lime-600 ring-2 ring-orange-400 shadow-[0_0_18px_rgba(251,146,60,0.55)] animate-pulse" : "bg-lime-600"}`}
                         data-testid="macro-update-button"

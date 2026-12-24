@@ -2,6 +2,7 @@
  * Presentation only: preserve canonical values, saved evidence, units and clinical calculations.
  */
 export const macroCalculatorSpanish: Record<string, string> = {
+  "Adjustment details are unavailable. Please try again.": "Los detalles del ajuste no están disponibles. Inténtelo de nuevo.",
   "Guide": "Guía",
   "How to use this page": "Cómo usar esta página",
   "Self-Reported": "Declarado por el usuario",

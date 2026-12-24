@@ -403,3 +403,44 @@ export function computeMacros(input: MacroComputeInput): MacroComputeOutput {
     macros: macros as MacroResult,
   };
 }
+
+/**
+ * Actual marginal effects of active advisory inputs.
+ * Each comparison uses the same calculation engine and holds
+ * all unrelated inputs constant.
+ * Comparisons are informational and must not be added to results.
+ */
+export function computeMacroAdvisoryComparisons(
+  input: MacroComputeInput,
+  current: MacroComputeOutput = computeMacros(input),
+) {
+  const withoutMetabolic =
+    input.menopause || input.insulinResistance || input.highStress
+      ? computeMacros({
+          ...input,
+          menopause: false,
+          insulinResistance: false,
+          highStress: false,
+        })
+      : current;
+
+  const withoutWaistRisk = input.highWaistRisk
+    ? computeMacros({ ...input, highWaistRisk: false })
+    : current;
+
+  const difference = (baseline: MacroComputeOutput) => ({
+    calories: current.target - baseline.target,
+    protein: current.macros.protein.g - baseline.macros.protein.g,
+    carbs: current.macros.carbs.g - baseline.macros.carbs.g,
+    fat: current.macros.fat.g - baseline.macros.fat.g,
+    starchyCarbs:
+      current.macros.carbs.starchy - baseline.macros.carbs.starchy,
+    fibrousCarbs:
+      current.macros.carbs.fibrous - baseline.macros.carbs.fibrous,
+  });
+
+  return {
+    metabolic: difference(withoutMetabolic),
+    waistRisk: difference(withoutWaistRisk),
+  };
+}

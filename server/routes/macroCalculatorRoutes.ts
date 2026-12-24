@@ -9,6 +9,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth";
 import {
   computeMacros,
+  computeMacroAdvisoryComparisons,
   resolvePerformanceMacroStrategy,
   type MacroComputeInput,
   type PerformanceOverlay,
@@ -105,7 +106,11 @@ router.post("/macro-calculator/compute", requireAuth, async (req, res) => {
 
     const result = computeMacros(input);
 
-    return res.json({ ok: true, ...result });
+    return res.json({
+      ok: true,
+      ...result,
+      advisoryComparison: computeMacroAdvisoryComparisons(input, result),
+    });
   } catch (err) {
     console.error("[macro-calculator/compute]", err);
     return res.status(500).json({ ok: false, error: "Computation failed" });

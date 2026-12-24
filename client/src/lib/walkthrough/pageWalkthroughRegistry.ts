@@ -356,7 +356,7 @@ const pageWalkthroughs: Record<string, PageWalkthrough> = {
   "/anti-inflammatory-menu-builder": builderBoardWalkthrough("anti-inflammatory-board"),
   "/general-nutrition-builder/build": builderBoardWalkthrough("general-nutrition-board"),
   "/performance-competition-builder": builderBoardWalkthrough("performance-board"),
-  "/macro-calculator": {
+  "/macro-counter": {
     id: "macro-calculator",
     version: 1,
     steps: [

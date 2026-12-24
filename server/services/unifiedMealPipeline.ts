@@ -113,6 +113,7 @@ import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
 import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements, normalizeGeneratedIngredientRows } from './calorieEstimator';
 import { applyNutritionReconciliation, recipePreviewPermitted } from './recipeNutritionReconciliation';
+import { fromScratchComponentGuidance, withSubstitutionNotice } from "./wholeFoodStandard";
 import { normalizeAndCheckMealIngredients, recalculateNutritionIfImplausible, splitSpecificationFindings } from './mealCompletionPipeline';
 import { mealVerificationFailure } from "./mealVerificationFailure";
 import { isClinicalAdaptationActive } from './clinicalMacroGate';
@@ -2073,6 +2074,18 @@ const TECHNICAL_FORMAT_REJECTION_KEYS = new Set([
   "multi_hub_nutrition_inconsistent",
 ]);
 
+/** Tells a repair attempt how to satisfy a refused food rule. The rule is unchanged. */
+function protocolRepairInstruction(violation: { term: string; category?: string; reason?: string }): string {
+  const term = violation.term;
+  const fix = String(violation.category).startsWith("allergy")
+    ? `Leave "${term}" and every form of it out of the ingredients and directions.`
+    : violation.category === "whole-food-standard"
+    ? `No ingredient line may name "${term}": make that component from permitted whole ingredients, list each by its own name, and write "${term}-style" in the directions.`
+    : `Never write "${term}" by itself in the name, ingredients or directions. A permitted version must be ` +
+      `qualified every time it appears (for example "plant-based cheese" or "turkey pepperoni-style").`;
+  return `Do not use "${term}": ${violation.reason ?? ""} ${fix} Keep the requested dish.`;
+}
+
 function isPureTechnicalFormatRejection(rejections: Record<string, number>): boolean {
   const keys = Object.keys(rejections);
   if (keys.length === 0) return false;
@@ -2758,6 +2771,9 @@ export async function generateCravingMealOptions(
     console.log(`🍳 [RECIPE MODE] Using culinary-ratio prompt for "${cravingInput}" (${trigger})`);
   }
 
+  proceduralBlock = [proceduralBlock, fromScratchComponentGuidance(classificationInput ?? cravingInput, [...dietRestrictions, ...(_varietyEffectiveEnvelope?.dietaryIdentity ?? [])])]
+    .filter(Boolean).join('\n\n');
+
   const cuisineGroundingBlock = cuisineOverride && cuisineOverride.trim()
     ? buildCuisineGroundingBlock(cuisineOverride.trim(), createDishContract)
     : '';
@@ -2815,7 +2831,8 @@ export async function generateCravingMealOptions(
       model: fastMode ? "gpt-4o-mini" : "gpt-4o",
       messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (varietyMultiHubBlock ? varietyMultiHubBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + (ingredientSpecificationBlock ? ingredientSpecificationBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
       temperature: stricterMode ? 0.6 : singleOption ? 0.55 : 0.85,
-      max_tokens: singleOption ? 1300 : fastMode ? 1500 : 2500,
+      // Three complete from-scratch recipes do not fit in the shorter card limit.
+      max_tokens: singleOption ? 1300 : fastMode ? 1500 : isRecipeMode ? 5000 : 2500,
       response_format: { type: "json_object" },
     }, refillSignal ? { signal: refillSignal } : undefined);
     const content = response.choices[0]?.message?.content;
@@ -2923,10 +2940,7 @@ export async function generateCravingMealOptions(
           // Tell the repair what was refused so it can adapt the dish. The scan
           // itself is unchanged and runs again on the repaired recipe.
           for (const violation of (protocolScan.violations ?? []).slice(0, 3) as any[]) {
-            preparationIssues.push(
-              `Do not use "${violation.term}" as an ingredient: ${violation.reason} ` +
-              `No ingredient name may contain "${violation.term}". Keep the requested dish: make that component ` +
-              "from scratch out of permitted whole ingredients and list each of those ingredients by its own name.");
+            preparationIssues.push(protocolRepairInstruction(violation));
           }
           return false;
         }
@@ -3345,6 +3359,7 @@ export async function generateCravingMealOptions(
   const verifiedOptions = finalOptions.filter(isPreparedRecipe).map((opt, idx) => {
     const meal = mapToUnifiedMeal(opt, idx, cravingInput, validMealType);
     if (cuisineOverride) meal.name = culturalNameTransform(meal.name, cuisineOverride);
+    meal.description = withSubstitutionNotice(meal, classificationInput ?? cravingInput, varietySpecificationLanguage);
     return meal;
   }).filter(isPreparedRecipe).filter(meal =>
     validateIngredientSpecifications(meal.ingredients, {
@@ -4671,6 +4686,8 @@ ${INGREDIENT_MEASUREMENT_GUIDANCE}
     if (generationContext) {
       prompt += `\n\n=== AUTHORITATIVE REQUEST AND HUMAN FOOD CONTEXT ===\n${generationContext}`;
     }
+    const componentGuidance = fromScratchComponentGuidance(description, chefDietRestrictions);
+    if (componentGuidance) prompt += `\n\n${componentGuidance}`;
 
     // PERFORMANCE SESSION COACHING INJECTION
     // Appended after HFC so the session type keeps final authority over ingredient
@@ -5017,7 +5034,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       let tempMeal: UnifiedMeal = {
         id: `chef-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         name: culturalNameTransform(mealData.name, chefEnvelope.cuisinePreference ?? undefined),
-        description: mealData.description,
+        description: withSubstitutionNotice(mealData, description, preferredLanguage),
         ingredients: normalizeIngredients(mealData.ingredients || [], true),
         instructions: parseGeneratedRecipeSteps(mealData.instructions),
         calories: mealData.calories || 400,
@@ -5357,7 +5374,8 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       if (!chefScan.passed) {
         console.log(`🚫 [CREATE-WITH-CHEF] Post-gen protocol violation (attempt ${attemptCount}): ${chefScan.message}`);
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          lastFixHint = `PROTOCOL VIOLATION: ${chefScan.message}. Regenerate a fully compliant recipe.`;
+          lastFixHint = `PROTOCOL VIOLATION: ${chefScan.message}. Regenerate a fully compliant recipe. ` +
+            chefScan.violations.slice(0, 3).map(protocolRepairInstruction).join(" ");
           continue;
         }
         return {
@@ -5631,7 +5649,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
 
       // IMPORTANT: use tempMeal.ingredients (not mealData.ingredients) so that any
       // dietary substitutions applied during validation are persisted to the response.
-      finalMealData = { ...mealData, nutritionVerification: tempMeal.nutritionVerification, ingredients: tempMeal.ingredients, starchyCarbs, fibrousCarbs, totalCarbs, substitutionNotes, qualityStatus: (tempMeal as any).qualityStatus ?? undefined };
+      finalMealData = { ...mealData, description: tempMeal.description, nutritionVerification: tempMeal.nutritionVerification, ingredients: tempMeal.ingredients, starchyCarbs, fibrousCarbs, totalCarbs, substitutionNotes, qualityStatus: (tempMeal as any).qualityStatus ?? undefined };
       break;
     }
     
