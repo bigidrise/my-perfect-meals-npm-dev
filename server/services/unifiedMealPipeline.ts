@@ -112,6 +112,7 @@ import { applyOncologySymptomPriority, oncologySymptomPriorityEnabled } from './
 import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
 import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements, normalizeGeneratedIngredientRows } from './calorieEstimator';
+import { applyNutritionReconciliation } from './recipeNutritionReconciliation';
 import { normalizeAndCheckMealIngredients, recalculateNutritionIfImplausible, splitSpecificationFindings } from './mealCompletionPipeline';
 import { mealVerificationFailure } from "./mealVerificationFailure";
 import { isClinicalAdaptationActive } from './clinicalMacroGate';
@@ -1276,6 +1277,9 @@ The instructions field MUST be an array of ordered strings; each element is one 
       if (!validateGeneratedIngredientMeasurements(aiMeal.ingredients)) {
         throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
       }
+      if (!(await applyNutritionReconciliation(aiMeal, 1)).ok) {
+        throw new Error("CRAVING_INCONSISTENT_NUTRITION");
+      }
 
       
       // Normalize ingredients to U.S. measurements
@@ -1396,6 +1400,11 @@ The instructions field MUST be an array of ordered strings; each element is one 
                   throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
                 }
 
+                // New ingredients need their own nutrition, not the replaced recipe's.
+                if (!(await applyNutritionReconciliation(regenMeal, 1)).ok) {
+                  throw new Error("CRAVING_INCONSISTENT_NUTRITION");
+                }
+
                 const regenNormalized = normalizeIngredients(regenMeal.ingredients || [], true);
                 const regenRaw: UnifiedMeal = {
                   ...unifiedMeal,
@@ -1403,6 +1412,12 @@ The instructions field MUST be an array of ordered strings; each element is one 
                   description: regenMeal.description || unifiedMeal.description,
                   ingredients: regenNormalized,
                   instructions: regenMeal.instructions || unifiedMeal.instructions,
+                  calories: regenMeal.calories ?? unifiedMeal.calories,
+                  protein: regenMeal.protein ?? unifiedMeal.protein,
+                  carbs: resolveAICarbsStrict(regenMeal) ?? unifiedMeal.carbs,
+                  fat: regenMeal.fat ?? unifiedMeal.fat,
+                  starchyCarbs: regenMeal.starchyCarbs ?? unifiedMeal.starchyCarbs,
+                  fibrousCarbs: regenMeal.fibrousCarbs ?? unifiedMeal.fibrousCarbs,
                 };
                 const regenValidation = validateDietaryRestriction(
                   { name: regenRaw.name, ingredients: regenRaw.ingredients },
@@ -2965,19 +2980,29 @@ export async function generateCravingMealOptions(
 
       return true;
     });
+    // Settle nutrition against ingredients before any clinical validation reads it.
+    const reconciled = await Promise.all(prepared.map(candidate =>
+      applyNutritionReconciliation(candidate, 1, { context: { description: cravingInput } })));
+    const consistent = prepared.filter((_, index) => {
+      const result = reconciled[index];
+      if (result.ok) return true;
+      rejections.nutrition_inconsistent = (rejections.nutrition_inconsistent ?? 0) + 1;
+      preparationIssues.push(result.hint);
+      return false;
+    });
     lastAttemptRejections = { ...rejections };
     if (Object.keys(rejections).length) {
       // Aggregate reason codes only: never log photo text, ingredients, or profile data.
       console.warn("[VARIETY ENGINE] Candidate preflight", {
         attempt: stricterMode ? "strict" : "initial",
-        received: parsed.length, accepted: prepared.length, rejections,
+        received: parsed.length, accepted: consistent.length, rejections,
       });
     }
     // Keep valid candidates; existing bounded strict/refill attempts handle a
     // short set. No extra retry loop or provider call is introduced here.
     return cravingSelection
-      ? filterCravingSelectionCandidates(openai, prepared, cravingSelection, accepted, refillSignal)
-      : prepared;
+      ? filterCravingSelectionCandidates(openai, consistent, cravingSelection, accepted, refillSignal)
+      : consistent;
   };
 
   let rawOptions: any[];
@@ -3370,6 +3395,7 @@ export async function generateSingleCompliantFallback(
     console.log(`🛟 [FALLBACK] Generated compliant fallback: "${opt.name}"`);
     opt.ingredients = normalizeGeneratedIngredientRows(opt.ingredients);
     if (!validateGeneratedIngredientMeasurements(opt.ingredients)) return null;
+    if (!(await applyNutritionReconciliation(opt, 1)).ok) return null;
     const meal = mapToUnifiedMeal(opt, 0, cravingInput, validMealType);
     if (!isPreparedRecipe(meal)) return null;
     if (validateIngredientSpecifications(meal.ingredients, {
@@ -5032,6 +5058,31 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         }
       }
 
+      // Runs after the existing plausibility stage and before clinical validation.
+      const reconciliationInput = { ...mealData, carbs: totalCarbs ?? undefined };
+      const nutritionCheck = await applyNutritionReconciliation(reconciliationInput, requestedServings, {
+        context: { description },
+      });
+      if (!nutritionCheck.ok) {
+        if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
+          lastFixHint = `${nutritionCheck.hint} ${buildEarlySpecHint(mealData?.ingredients)}`;
+          continue;
+        }
+        throw Object.assign(
+          new Error("Nutrition evidence remained implausible after bounded regeneration."),
+          { status: 422, code: "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" },
+        );
+      }
+      if (nutritionCheck.recalculated) {
+        const { calories, protein, carbs, fat, starchyCarbs: starch, fibrousCarbs: fibrous } = reconciliationInput;
+        const values = { calories, protein, carbs, fat, starchyCarbs: starch, fibrousCarbs: fibrous };
+        tempMeal = { ...tempMeal, ...values };
+        Object.assign(mealData, values);
+        starchyCarbs = starch;
+        fibrousCarbs = fibrous;
+        totalCarbs = carbs;
+      }
+
       if (multiHubCoupling.couplings.length > 0) {
         const multiValidation = validateMealForActiveHubs(tempMeal, multiHubCoupling.couplings);
         if (!multiValidation.isValid) {
@@ -5966,6 +6017,18 @@ Create the personalized snack for: "${cravingDescription}"`;
         throw Object.assign(
           new Error("Ingredient quantities remained unsafe after bounded regeneration."),
           { status: 422, code: "INGREDIENT_SANITY_RETRY_EXHAUSTED" },
+        );
+      }
+
+      const snackNutritionCheck = await applyNutritionReconciliation(snackData, 1);
+      if (!snackNutritionCheck.ok) {
+        if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
+          snackLastFixHint = snackNutritionCheck.hint;
+          continue;
+        }
+        throw Object.assign(
+          new Error("Nutrition evidence remained implausible after bounded regeneration."),
+          { status: 422, code: "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" },
         );
       }
 

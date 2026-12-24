@@ -198,7 +198,7 @@ router.post(
           prepStyle: String(prepStyle),
         });
         const recipeIntent = await resolveRecipeMakerIntent(openai, mealDescription);
-        categorizedInput = `${recipeIntent.dishName}\n${enrichedInput}\n[Recipe Maker culinary occasion: ${recipeIntent.foodCategory}. Preserve this dish and format; adapt ingredients and portions only within all active food protections.]`;
+        categorizedInput = `${recipeIntent.dishName}\n${enrichedInput}\n[Recipe Maker culinary occasion: ${recipeIntent.foodCategory}. Preserve this dish and format; adapt ingredients and portions only within all active food protections. Respect explicitly requested preparation methods. When homemade components are requested, include their individual ingredients, measurements, and complete preparation steps; do not silently replace them with purchased components. Respect shortcuts when the customer explicitly requests them. When culinary fusion is explicitly requested, combine the requested culinary traditions coherently while retaining the recognizable identity of the dish. When adapting a supplied recipe, retain its characteristic ingredients and cooking techniques where compatible with all applicable food protections. Do not present inferred recipe details as facts from the original source. Explain meaningful substitutions required by applicable food protections in the recipe description.]`;
         targetMealType = recipeIntent.targetMealType;
         generationMode = recipeIntent.generationMode;
         foodCategory = recipeIntent.foodCategory;

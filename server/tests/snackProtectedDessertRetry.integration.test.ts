@@ -82,7 +82,7 @@ function snackResponse(name: string, description: string) {
     description,
     ingredients: [
       { name: "strawberries", quantity: "1/2", unit: "cup" },
-      { name: "cream cheese", notes: "full-fat", quantity: "4", unit: "oz" },
+      { name: "cream cheese", notes: "full-fat", quantity: "2", unit: "oz" },
       { name: "maple syrup", quantity: "1", unit: "tbsp" },
     ],
     instructions: "1. Mix the filling. 2. Chill until set. 3. Serve.",
@@ -106,7 +106,7 @@ function diabeticSnackResponse() {
       { name: "chia seeds", quantity: "1", unit: "tbsp" },
     ],
     instructions: ["Spoon the yogurt into a bowl.", "Top with blueberries and chia seeds."],
-    calories: 240,
+    calories: 180,
     protein: 20,
     starchyCarbs: 0,
     fibrousCarbs: 6,

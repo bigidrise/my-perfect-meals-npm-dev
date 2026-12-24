@@ -62,6 +62,15 @@ const RULES: IngredientRule[] = [
   { names: ["heavy cream", "heavy whipping cream"], description: "Cream, fluid, heavy whipping", carbSource: "non_starchy" },
   { names: ["cocoa powder", "unsweetened cocoa powder", "cocoa"], description: "Cocoa, dry powder, unsweetened", carbSource: "non_starchy" },
   { names: ["apples", "apple", "raw apples"], description: "Apples, raw, with skin", carbSource: "non_starchy" },
+  { names: ["chicken breast", "chicken breasts", "boneless skinless chicken breast", "boneless skinless chicken breasts", "skinless boneless chicken breast", "skinless chicken breast"], description: "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw", carbSource: "non_starchy" },
+  { names: ["instant yeast", "active dry yeast", "dry yeast", "instant dry yeast"], description: "Leavening agents, yeast, baker's, active dry", carbSource: "non_starchy" },
+  { names: ["water", "warm water", "lukewarm water", "cold water"], description: "Water, bottled, generic", carbSource: "non_starchy" },
+  { names: ["tomato sauce"], description: "Tomato products, canned, sauce", carbSource: "non_starchy" },
+  { names: ["low fat mozzarella", "low fat mozzarella cheese", "reduced fat mozzarella", "reduced fat mozzarella cheese", "part skim mozzarella", "part skim mozzarella cheese", "shredded low fat mozzarella", "shredded part skim mozzarella"], description: "Cheese, mozzarella, low moisture, part-skim", carbSource: "non_starchy" },
+  { names: ["mozzarella", "mozzarella cheese", "shredded mozzarella", "shredded mozzarella cheese", "whole milk mozzarella"], description: "Cheese, mozzarella, whole milk", carbSource: "non_starchy", portionForm: "shredded" },
+  { names: ["oregano", "dried oregano"], description: "Spices, oregano, dried", carbSource: "non_starchy", portionForm: "leaves" },
+  { names: ["black pepper", "ground black pepper"], description: "Spices, pepper, black", carbSource: "non_starchy", portionForm: "ground" },
+  { names: ["parmesan", "parmesan cheese", "grated parmesan", "grated parmesan cheese"], description: "Cheese, parmesan, grated", carbSource: "non_starchy" },
   { names: ["baking soda"], description: "Leavening agents, baking soda", carbSource: "non_starchy" },
   { names: ["baking powder"], description: "Leavening agents, baking powder, double-acting, sodium aluminum sulfate", carbSource: "starchy" },
 ];
@@ -146,6 +155,12 @@ export function parseUsdaIngredient(food: any, carbSource: IngredientComposition
     }),
   };
 }
+/** True only for identities with an approved USDA mapping (bounds lookup traffic). */
+export function hasUsdaIngredientRule(name: string): boolean {
+  const key = norm(name);
+  return RULES.some(rule => rule.names.some(alias => norm(alias) === key));
+}
+
 /**
  * Reuse available ingredient evidence without external requests.
  * Missing or expired evidence remains unavailable.

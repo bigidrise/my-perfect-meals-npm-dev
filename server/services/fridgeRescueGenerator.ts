@@ -6,6 +6,7 @@ import { getMeasurementPromptBlock } from '../../shared/units';
 import { buildPalateSection, PalatePreferences, buildStrictModeBlock } from './promptBuilder';
 import { getBaselineMacroPrompt } from './guardrails/promptPolicyGate';
 import { resolveAICarbsStrict, safeMacroValue } from './guardrails/macroTruthContract';
+import { macroEnergyIssue } from './recipeNutritionReconciliation';
 import { verifyGeneratedIngredients } from './generatedIngredientAdapter';
 import { buildIngredientSpecificationPromptBlock, validateIngredientSpecifications } from '../../shared/ingredientSpecificationStandard';
 import { resolveRequestLanguagePreference } from '../utils/languageInstruction';
@@ -545,6 +546,12 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         Math.abs(splitTotal - totalCarbs) > 0.1
       ) {
         throw new Error("FRIDGE_RESCUE_INCONSISTENT_CARBS");
+      }
+
+      const energyIssue = macroEnergyIssue({ calories, protein, carbs: totalCarbs, fat });
+      if (energyIssue) {
+        console.warn("[FRIDGE] Excluding meal with inconsistent nutrition:", energyIssue);
+        continue;
       }
 
       const processedMeal: FridgeRescueMeal = {

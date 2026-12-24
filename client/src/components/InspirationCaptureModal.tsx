@@ -1093,7 +1093,7 @@ export default function InspirationCaptureModal({
                     className={recipeTour.activeTarget === "recipe-modal-scratch"
                       ? "ring-2 ring-orange-400" : ""}
                   >
-                    {foodCopy("From Scratch")}
+                    {t("inspiration.cookFromScratch")}
                   </PillButton>
                 )}
                 {isCompanionScan && (
