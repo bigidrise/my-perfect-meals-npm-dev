@@ -111,7 +111,7 @@ export function GettingStartedCardView({
         )}
 
         {model.stages.length > 0 && (
-          <ol className="space-y-2" aria-label="Setup stages">
+          <ol className="space-y-2" aria-label={t("Setup stages")}>
             {model.stages.map((stage) => {
               const stateLabel = t(stateLabels[stage.state] ?? "Needs check");
               return (

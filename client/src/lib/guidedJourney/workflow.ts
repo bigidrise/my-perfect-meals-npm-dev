@@ -3,6 +3,7 @@ import { apiRequest } from "@/lib/apiRequest";
 import { explanationJourneyAllowed } from "./explanation";
 import { isPersonalJourneyWorkflow, type JourneyDashboardAccount } from "./dashboardScope";
 
+export const PREVIOUS_SAVE_NOTICE = "The latest save wasn't confirmed. Previously saved work hasn't been reset.";
 export type WorkflowStage = "get_to_know_you" | "nutrition_targets";
 export interface SavedTargetValues {
   calories: number;
@@ -86,7 +87,7 @@ export function workflowHandoff(snapshot: JourneySnapshot | null, account: Journ
     || workflowAttempt(account!.id)?.status === "saving") return null;
   const latest = workflowAttempt(account!.id);
   const previousSaveNotice = latest?.status === "failed"
-    ? "The latest save wasn't confirmed. Previously saved work hasn't been reset. " : "";
+    ? `${PREVIOUS_SAVE_NOTICE} ` : "";
   // Only acknowledge a save made now; a finished account gets no standing prompt.
   if (snapshot.status === "complete") return latest ? {
     message: `${previousSaveNotice}Your setup is complete!`,

@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import i18n from "@/i18n";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useGuidedJourneyDashboard } from "../useGuidedJourneyDashboard";
 import { apiRequest } from "@/lib/apiRequest";
@@ -365,3 +366,13 @@ test.each(["get_to_know_you", "nutrition_targets"] as const)(
     }
   },
 );
+
+test("the pop-up renders in Spanish without the page passing a translator", async () => {
+  await act(async () => { await i18n.changeLanguage("es"); });
+  const model = explanationModel(await snapshot(), "get_to_know_you", false, false)!;
+  render(<GuidedJourneyExplanation open model={model} busy={false} onPrimary={jest.fn()} onClose={jest.fn()} />);
+  expect(screen.getByRole("dialog", { name: "Conozcámonos" })).toBeTruthy();
+  expect(screen.getByText("Etapa 1 de 2")).toBeTruthy();
+  expect(screen.queryByText(model.description, { selector: "p" })).toBeNull();
+  await act(async () => { await i18n.changeLanguage("en"); });
+});

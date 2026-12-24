@@ -2,6 +2,7 @@
  * Presentation only: preserve canonical values, saved evidence, units and clinical calculations.
  */
 export const macroCalculatorSpanish: Record<string, string> = {
+  "Save": "Guardar",
   "Target Body Fat": "Grasa corporal objetivo",
   "Edit Goal": "Editar objetivo",
   "Enter a valid body fat goal.": "Introduzca un objetivo de grasa corporal válido.",

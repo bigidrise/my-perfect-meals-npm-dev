@@ -35,11 +35,11 @@ export function BuilderGuidanceTour({ builderKey, professionalClient = false, us
     model={{
       stageId: "saved_meal_plan",
       title: professionalClient ? t("Let's Build Your Client's Meals") : t("Let's Create Your First Meal"),
-      indicator: professionalClient ? t("Professional Client Builder Guide") : t("Stage 3 of 3"),
+      indicator: professionalClient ? t("Professional Client Builder Guide") : t("Optional"),
       description: professionalClient
-        ? `You are working in ${definition.name} for the selected client. Use the existing meal controls to create or select a meal, then add it to the client's day and meal slot. The client's saved targets and applicable protocols remain in charge—not your personal setup.`
-        : `Use the existing meal controls in ${definition.name} to create or select a meal, then add it to a day and meal slot. You can duplicate meals or days using the board's existing controls. When ready, use the existing grocery tools to shop for your plan.`,
-      builderName: definition.name,
+        ? t("You are working in {{builder}} for the selected client. Use the existing meal controls to create or select a meal, then add it to the client's day and meal slot. The client's saved targets and applicable protocols remain in charge—not your personal setup.", { builder: t(definition.name) })
+        : t("Use the existing meal controls in {{builder}} to create or select a meal, then add it to a day and meal slot. You can duplicate meals or days using the board's existing controls. When ready, use the existing grocery tools to shop for your plan.", { builder: t(definition.name) }),
+      builderName: t(definition.name),
       primaryLabel: t("Continue in Builder"), secondaryLabel: t("Close & Pause"),
       canPerform: true, activityNotice: null,
     }}
