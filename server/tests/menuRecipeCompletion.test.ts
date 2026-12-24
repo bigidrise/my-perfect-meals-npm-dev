@@ -301,6 +301,8 @@ describe("Menu-owned one-recipe completion (not connected to the manual Creators
       instructions: "Mix all ingredients, bake gently, and chill into a sliceable cheesecake.",
       starchyCarbs: 0,
       fibrousCarbs: 10,
+      // Cream cheese and almond flour alone supply about 41 g of fat.
+      calories: 560, fat: 42,
     };
     (generateMenuRecipe as jest.Mock).mockResolvedValue(cheesecakeDraft);
     (resolveContextualFoodEvidence as jest.Mock).mockResolvedValue([
@@ -749,11 +751,11 @@ describe("Menu-owned one-recipe completion (not connected to the manual Creators
       ...envelope, hasDiabetes: true, diabeticGlucoseState: "high-risk",
     });
     (generateMenuRecipe as jest.Mock).mockResolvedValueOnce({
-      ...draft, starchyCarbs: 10, fibrousCarbs: 10,
+      ...draft, starchyCarbs: 10, fibrousCarbs: 10, calories: 205,
     });
     expect(await completeMenuRecipe(input)).toMatchObject({ ok: false, code: "diabetes_rejected" });
     (generateMenuRecipe as jest.Mock).mockResolvedValue({
-      ...draft, starchyCarbs: 5, fibrousCarbs: 5,
+      ...draft, starchyCarbs: 5, fibrousCarbs: 5, calories: 165,
       ingredients: [...draft.ingredients, { name: "sugar", quantity: "1", unit: "tsp" }],
     });
     expect(await completeMenuRecipe(input)).toMatchObject({ ok: false, code: "diabetes_rejected" });

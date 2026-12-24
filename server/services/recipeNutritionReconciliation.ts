@@ -58,6 +58,8 @@ export interface ReconciliationOptions {
 
 const ALCOHOL = /\b(wine|beer|rum|vodka|gin|whiske?y|bourbon|brandy|liqueur|tequila|sake|mirin|champagne|prosecco|vermouth|vino|cerveza|ron|licor)\b/i;
 
+const LOW_ENERGY_CARB = /(erythritol|eritritol|allulose|alulosa|xylitol|xilitol|maltitol|sorbitol|isomalt|monk ?fruit|fruta del monje|stevia|sweetener|endulzante|edulcorante|sugar[- ]free|sin az[uú]car|psyllium|psilio|inulin|inulina|glucomannan|glucomanano|konjac)/i;
+
 function number(value: unknown): number | null {
   const n = typeof value === "number" ? value
     : typeof value === "string" && value.trim() ? Number(value) : NaN;
@@ -71,13 +73,25 @@ function number(value: unknown): number | null {
 export function macroEnergyIssue(
   n: { calories: number; protein: number; carbs: number; fat: number },
   mayContainAlcohol = false,
+  mayContainLowEnergyCarbs = false,
 ): string | null {
   const energy = 4 * n.protein + 4 * n.carbs + 9 * n.fat;
-  if (energy - n.calories > Math.max(40, energy * 0.15) ||
+  // Sugar alcohols, allulose and added fiber are carbohydrate that supplies far less than 4 kcal/g.
+  const minimum = mayContainLowEnergyCarbs ? energy - 4 * n.carbs : energy;
+  if (minimum - n.calories > Math.max(40, energy * 0.15) ||
       (!mayContainAlcohol && n.calories - energy > Math.max(50, n.calories * 0.2))) {
     return `${Math.round(n.calories)} kcal does not agree with protein, carbs and fat (about ${Math.round(energy)} kcal)`;
   }
   return null;
+}
+
+export function ingredientAwareEnergyIssue(
+  n: { calories: number; protein: number; carbs: number; fat: number },
+  ingredientNames: string[],
+): string | null {
+  return macroEnergyIssue(n,
+    ingredientNames.some(name => ALCOHOL.test(name)),
+    ingredientNames.some(name => LOW_ENERGY_CARB.test(name)));
 }
 
 export function reconcileRecipeNutrition(
@@ -147,8 +161,8 @@ export function reconcileRecipeNutrition(
 
   const values = reported as { calories: number; protein: number; carbs: number; fat: number };
   const reasons: string[] = [];
-  const energyIssue = macroEnergyIssue(values,
-    rows.some(row => ALCOHOL.test(String(row?.name ?? ""))));
+  const energyIssue = ingredientAwareEnergyIssue(values,
+    rows.map(row => String(row?.name ?? row?.item ?? "")));
   if (energyIssue) reasons.push(energyIssue);
   if (!fried) {
     const slack = { calories: 50, protein: 5, carbs: 8, fat: 4 };
@@ -180,8 +194,35 @@ export function applyBatchNutritionReconciliation(
   if (result.recalculated) {
     recipe.nutrition = nutrition;
     recipe.perServingNutrition = Object.fromEntries(["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"]
-      .map(key => [key, Math.round(nutrition[key] / Math.max(1, servings) * 10) / 10]));
+      .map(key => [key, Math.round(nutrition[key] / Math.max(1, servings) * 100) / 100]));
   }
+  return { ok: true };
+}
+
+/**
+ * For a modified meal with `nutrition`. Only a declared recipe total says which
+ * quantity the numbers describe; otherwise check the macros against calories alone.
+ */
+export function applyRefinedMealNutrition(
+  meal: any,
+  recipeTotal: boolean,
+): { ok: true } | { ok: false; hint: string } {
+  const n = meal?.nutrition;
+  if (!n) return { ok: true }; // Existing clinical gates decide whether absent numbers are acceptable.
+  delete meal.nutritionVerification;
+  if (recipeTotal) {
+    delete meal.perServingNutrition;
+    return applyBatchNutritionReconciliation(meal, Number(meal.servings) || 1);
+  }
+  const values = {
+    calories: number(n.calories), protein: number(n.protein),
+    carbs: number(n.carbs), fat: number(n.fat),
+  };
+  if (Object.values(values).some(value => value === null)) return { ok: true };
+  const issue = ingredientAwareEnergyIssue(values as Record<keyof typeof values, number>,
+    (meal.ingredients ?? []).map((row: any) => String(row?.name ?? row ?? "")));
+  if (issue) return { ok: false, hint: `NUTRITION MISMATCH: ${issue}. Recalculate the nutrition from the final ingredients.` };
+  meal.nutritionVerification = "consistency_checked_estimate";
   return { ok: true };
 }
 

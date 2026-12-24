@@ -28,6 +28,7 @@ import type { ContextualSourceDecision } from "../foodAdaptation/lowCarbPolicy";
 import { scaleIngredientQuantity } from "../servingScaling";
 import { generateMealImageUnified, normalizeMealTypeToSourceType } from "../mealImageGenerator";
 import { generateMenuRecipe, type MenuRecipeDraft } from "./menuRecipeGenerator";
+import { applyNutritionReconciliation } from "../recipeNutritionReconciliation";
 import { oneTouchContextFingerprint } from "./contextFingerprint";
 import type { GLP1GlobalContext } from "../glp1/resolveGLP1GlobalContext";
 import { assessMenuDietEvidence } from "./menuDietEvidence";
@@ -68,6 +69,7 @@ export interface MenuRecipeCard {
   cookingTime: string;
   servingSize: string;
   nutritionSource: "model_estimate";
+  nutritionVerification?: "ingredient_reconciled" | "consistency_checked_estimate";
   imageUrl?: string;
 }
 
@@ -136,6 +138,7 @@ function perServingCard(draft: MenuRecipeDraft): MenuRecipeCard {
       fat: draft.fat,
       starchyCarbs: draft.starchyCarbs,
     },
+    nutritionVerification: (draft as any).nutritionVerification,
     cookingTime: draft.cookingTime,
     servingSize: "1 serving",
     nutritionSource: "model_estimate",
@@ -336,7 +339,8 @@ export async function completeMenuRecipe(input: MenuRecipeCompletionInput): Prom
     let draft!: MenuRecipeDraft;
     let repairGuidance = "";
     let contextualDecisions: ContextualSourceDecision[] = [];
-    for (let attempt = 0; attempt < (lowCarbActive ? 3 : 1); attempt++) {
+    const maxAttempts = lowCarbActive ? 3 : 2; // one extra attempt for inconsistent nutrition
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         draft = await generateMenuRecipe({
           concept, cuisine: input.cuisine ?? null,
@@ -351,6 +355,13 @@ export async function completeMenuRecipe(input: MenuRecipeCompletionInput): Prom
         return fail("generation_failed", true);
       }
       if (!validMacros(draft)) return fail("nutrition_evidence_invalid");
+      // Settle one-serving nutrition against ingredients before any dietary or clinical gate.
+      const nutritionCheck = applyNutritionReconciliation(draft, 1);
+      if (!nutritionCheck.ok) {
+        if (attempt === maxAttempts - 1) return fail("nutrition_evidence_invalid");
+        repairGuidance = nutritionCheck.hint;
+        continue;
+      }
       if (lowCarbActive) {
         // Deterministic classifications run first inside the resolver; one
         // bounded batch call handles only unknown names for this draft.

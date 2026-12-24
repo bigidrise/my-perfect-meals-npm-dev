@@ -85,7 +85,8 @@ function fixture(category = "cake", key = "cake-9-2-12", index = 1) {
       { name: "cocoa powder", amount: "30", unit: "g" },
     ],
     instructions: `Mix the batter for the entire ${yieldChoice.label}. Bake at 350 F for 30 minutes, cool, then divide into ${yieldChoice.count} servings.`,
-    nutrition: { calories: 1200, protein: 60, carbs: 120, fat: 60, starchyCarbs: 40 },
+    // Matches the USDA values for 240 g ground almonds plus 30 g cocoa.
+    nutrition: { calories: 1458, protein: 57, carbs: 69, fat: 124, starchyCarbs: 0 },
     perServingNutrition: { calories: 9999, protein: 0, carbs: 0, fat: 0, starchyCarbs: 0 },
   };
 }
@@ -136,7 +137,7 @@ describe("Dessert Creator shared three-choice handler", () => {
       expect(meal.servingSize).toBe(yieldChoice.label);
       expect(meal.instructions).toContain(yieldChoice.label);
       expect(meal.instructions).toContain("350 F");
-      expect(meal.nutrition.calories).toBe(1200);
+      expect(meal.nutrition.calories).toBe(1458);
       for (const nutrient of ["calories", "protein", "carbs", "fat", "starchyCarbs"]) {
         expect(meal.perServingNutrition[nutrient] * meal.servings).toBeCloseTo(meal.nutrition[nutrient]);
       }
@@ -169,7 +170,8 @@ describe("Dessert Creator shared three-choice handler", () => {
   });
 
   it.each(["allergy", "vegan", "clinical", "nutrition", "quantity", "yield"])("never presents candidates failing %s checks", async (failure) => {
-    const invalid: any = fixture();
+    // Missing totals can only be calculated when every ingredient is known.
+    const invalid: any = failure === "nutrition" ? fixture("cake", "cake-9-2-12", 2) : fixture();
     if (failure === "allergy") {
       mockContext.safety.allergies = ["milk"]; mockEnvelope.allergies = ["milk"];
       invalid.ingredients.push({ name: "milk", amount: "100", unit: "g" });

@@ -23,6 +23,7 @@
  *     not a warning. Both initial and retry outputs are gated.
  */
 
+import { applyRefinedMealNutrition } from "./recipeNutritionReconciliation";
 import OpenAI from "openai";
 import { db } from "../db";
 import { getLanguageInstruction } from "../utils/languageInstruction";
@@ -1293,6 +1294,20 @@ Respond ONLY with valid JSON:
       }
     }
 
+    // ── Nutrition consistency — the swapped meal's numbers must add up ──────
+    const settleMacros = () => applyRefinedMealNutrition(
+      { nutrition: data.macros, ingredients: data.ingredients }, false);
+    let nutrition = settleMacros();
+    if (!nutrition.ok) {
+      data = await callLLM(`\n\n${nutrition.hint}`);
+      nutrition = settleMacros();
+      const fat = (data.macros as any)?.fat;
+      if (!nutrition.ok || getCarbViolation(data) ||
+          (fatCeiling !== null && !validateGLP1FatCompliance(typeof fat === "number" ? fat : null, fatCeiling).compliant)) {
+        throw new Error("Could not verify the nutrition for that swap. Please try again.");
+      }
+    }
+
     // ── 6. NDE scan — non-fatal, appends protocol note ─────────────────────
     try {
       const { scanGeneratedOutput } = await import("./protocolEnvelope");
@@ -1325,7 +1340,8 @@ Respond ONLY with valid JSON:
     const { changesSummary: _cs, new_component_fat_grams: _nf, ...mealFields } = data;
 
     return {
-      updatedMeal:    mealFields as Record<string, unknown>,
+      // Always overwrite: a label from the previous version no longer applies.
+      updatedMeal:    { ...mealFields, nutritionVerification: "consistency_checked_estimate" } as Record<string, unknown>,
       changesSummary,
       protocolNote:   typeof data.protocolNote === "string" ? data.protocolNote : null,
     };
@@ -1526,7 +1542,12 @@ function validateMeal(
   const ndeOrStarchFailed = !ndeScan.passed || starchGateTriggered;
   const glp1Failed = glp1Issues !== null &&
     (glp1Issues.fatViolation || glp1Issues.calViolation || glp1Issues.absentMacros);
-  const passed = !ndeOrStarchFailed && !glp1Failed;
+  // ── Nutrition consistency ────────────────────────────────────────────────
+  const nutrition = applyRefinedMealNutrition(
+    { nutrition: extractMacros(meal), ingredients: extractIngredientNames(meal) }, false);
+  if (!nutrition.ok) corrections.push(nutrition.hint);
+
+  const passed = !ndeOrStarchFailed && !glp1Failed && nutrition.ok;
 
   return {
     passed,
@@ -1873,6 +1894,7 @@ Return ONLY valid JSON — no markdown, no commentary outside the JSON.`;
     }
 
     validation = retryValidation;
+    workingMeal.nutritionVerification = "consistency_checked_estimate";
 
     // ── 9. Soft protocol note for GLP-1 protein floor ────────────────────────
     let protocolNote: string | null = null;
@@ -1890,6 +1912,8 @@ Return ONLY valid JSON — no markdown, no commentary outside the JSON.`;
       protocolNote,
     };
   }
+
+  workingMeal.nutritionVerification = "consistency_checked_estimate";
 
   // ── 9. Soft protocol note for GLP-1 protein floor (initial-pass success) ──
   let protocolNote: string | null = null;

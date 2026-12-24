@@ -31,6 +31,7 @@ import { getAuthUserId } from "../utils/getAuthUserId";
 import type { HumanFoodFinalValidationResult } from "../../shared/humanFoodValidation";
 import type { HumanFoodRequestScope } from "../services/humanFoodContext/requestScope";
 import { DESSERT_CATEGORY_LABELS } from "@shared/foodIdentity";
+import { applyBatchNutritionReconciliation } from "../services/recipeNutritionReconciliation";
 import { normalizeDessertRecipeNutrition, dessertNutritionDiscrepancies, DessertNutritionError } from "../services/dessertNutrition";
 import { resolveDessertYield } from "@shared/dessertYields";
 import { randomUUID } from "node:crypto";
@@ -517,6 +518,17 @@ ${getMeasurementPromptBlock((dessertMeasurementSystem) as MeasurementSystem)}
     }
     let originalMeasurementsValid =
       validateGeneratedIngredientMeasurements(meal?.ingredients);
+
+    // Settle whole-recipe nutrition against ingredients before any protocol or
+    // clinical gate. A rejected candidate is replaced by the existing bounded process.
+    if (originalMeasurementsValid && meal?.servings === serving.count &&
+        !applyBatchNutritionReconciliation(meal, serving.count).ok) {
+      return failure(422, {
+        error: "Failed to verify dessert",
+        code: "DESSERT_NUTRITION_UNVERIFIED",
+        retryable: true,
+      });
+    }
 
     // ── Post-gen protocol scan ──────────────────────────────────────────────
     const dessertScan = scanGeneratedOutput(meal, dessertEnvelope, {

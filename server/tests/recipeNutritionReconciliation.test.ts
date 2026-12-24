@@ -1,4 +1,4 @@
-import { applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition } from "../services/recipeNutritionReconciliation";
+import { applyRefinedMealNutrition, applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition } from "../services/recipeNutritionReconciliation";
 import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
 import { mealMacroSnapshot } from "../../client/src/lib/mealMacroSnapshot";
 import { selectionForRecipe } from "../../shared/mealShoppingSelection";
@@ -149,5 +149,36 @@ describe("shared English and Spanish ingredient identities", () => {
     expect(applyBatchNutritionReconciliation(dessert, 5)).toEqual({ ok: true });
     expect(dessert.nutrition.calories).toBe(455);
     expect(dessert.perServingNutrition.calories).toBe(91);
+  });
+});
+
+describe("low-energy carbohydrates and refined meals", () => {
+  const sugarFree = () => ({ calories: 150, protein: 4, carbs: 40, fat: 6 });
+
+  it("allows sugar alcohols to supply less energy without relaxing ordinary recipes", () => {
+    const sweetened: any = { ...sugarFree(), ingredients: [row("erythritol", "40", "g")] };
+    expect(applyNutritionReconciliation(sweetened, 1).ok).toBe(true);
+    const ordinary: any = { ...sugarFree(), ingredients: [row("rice syrup", "40", "g")] };
+    expect(applyNutritionReconciliation(ordinary, 1).ok).toBe(false);
+  });
+
+  it("recalculates a refined recipe total from its final ingredients", () => {
+    const meal: any = {
+      servings: 2, nutrition: { calories: 100, protein: 1, carbs: 1, fat: 1 },
+      ingredients: [row("olive oil", "2", "tbsp")], nutritionVerification: "stale",
+    };
+    expect(applyRefinedMealNutrition(meal, true)).toEqual({ ok: true });
+    expect(meal.nutrition.fat).toBeGreaterThan(25);
+    expect(meal.perServingNutrition.fat).toBeCloseTo(meal.nutrition.fat / 2);
+    expect(meal.nutritionVerification).toBe("ingredient_reconciled");
+  });
+
+  it("does not guess the basis of an undeclared refined meal", () => {
+    const meal: any = { nutrition: { calories: 450, protein: 35, carbs: 40, fat: 14 }, ingredients: [row("olive oil", "1", "cup")] };
+    expect(applyRefinedMealNutrition(meal, false)).toEqual({ ok: true });
+    expect(meal.nutrition.calories).toBe(450);
+    expect(meal.nutritionVerification).toBe("consistency_checked_estimate");
+    meal.nutrition.calories = 100;
+    expect(applyRefinedMealNutrition(meal, false).ok).toBe(false);
   });
 });
