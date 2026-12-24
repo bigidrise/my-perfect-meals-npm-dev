@@ -224,6 +224,8 @@ export function useWeeklyBoard(
   namespace?: string,
   householdProfileId?: string,
   saveObserver?: BoardSaveObserver,
+  /** False while the caller is still resolving which board (namespace) to open. */
+  ready: boolean = true,
 ) {
   const monday = weekStartISO ?? (() => {
     const now = new Date();
@@ -249,6 +251,7 @@ export function useWeeklyBoard(
     // next week loads so the board never flashes blank during week navigation.
     setLoading(true);
     const version = ++requestVersionRef.current;
+    if (!ready) return;
 
     const handleData = (boardData: WeekBoardResponse) => {
       if (mounted && version === requestVersionRef.current) {
@@ -272,9 +275,10 @@ export function useWeeklyBoard(
     return () => {
       mounted = false;
     };
-  }, [userId, monday, proClientId, namespace, householdProfileId]);
+  }, [userId, monday, proClientId, namespace, householdProfileId, ready]);
 
   useEffect(() => {
+    if (!ready) return;
     let intervalId: ReturnType<typeof setInterval> | null = null;
 
     const startPolling = () => {
@@ -366,7 +370,7 @@ export function useWeeklyBoard(
       window.removeEventListener("mpm:visibility-resumed", handleMpmResume);
       window.removeEventListener("mpm:board-slot-added", handleBoardSlotAdded);
     };
-  }, [userId, monday, proClientId, namespace, householdProfileId]);
+  }, [userId, monday, proClientId, namespace, householdProfileId, ready]);
 
   const save = useCallback(
     async (board: WeekBoard, opId?: string): Promise<void> => {
@@ -420,7 +424,7 @@ export function useWeeklyBoard(
     } finally {
       setLoading(false);
     }
-  }, [userId, monday, proClientId, namespace, householdProfileId]);
+  }, [userId, monday, proClientId, namespace, householdProfileId, ready]);
 
   const primeCache = useCallback((targetWeekISO: string, data: WeekBoardResponse): void => {
     if (proClientId) return;

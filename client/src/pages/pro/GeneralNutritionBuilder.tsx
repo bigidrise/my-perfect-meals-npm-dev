@@ -1096,6 +1096,7 @@ function WeeklyMealBoardContent() {
                     <div className="flex items-center justify-between mb-4">
                       <h2 className="text-white/90 text-lg font-medium">{label}</h2>
                       <GlobalMealActionBar
+                        menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                         slot={key as "breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal6"}
                         onCreateWithAI={() => {
                           setCreateWithChefSlot(key as "breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal6");
@@ -1164,6 +1165,7 @@ function WeeklyMealBoardContent() {
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-white/90 text-lg font-medium">{t("metabolicBuilder.snacks")}</h2>
                     <GlobalMealActionBar
+                      menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                       slot="snacks"
                       onCreateWithAI={() => {}}
                       onCreateWithChef={() => {}}
@@ -1224,6 +1226,7 @@ function WeeklyMealBoardContent() {
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-white/90 text-lg font-medium">{label}</h2>
                 <GlobalMealActionBar
+                  menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                   slot={key as "breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal6"}
                   onCreateWithAI={() => {
                     setCreateWithChefSlot(key as "breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal6");

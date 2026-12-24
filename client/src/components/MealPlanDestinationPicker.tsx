@@ -61,6 +61,8 @@ interface MealPlanDestinationPickerProps {
   onRetryAuthority?: () => Promise<void>;
   /** Opt-in Menu guidance only; other callers retain their existing behavior. */
   menuIdeaType?: string;
+  /** Day and slot already chosen on a Builder; applied once its board is checked. */
+  initialDestination?: { dateISO: string; slot: MealPlanSlot } | null;
   onSelect: (destination: MealPlanDestination) => void | Promise<void>;
 }
 
@@ -80,6 +82,7 @@ export function MealPlanDestinationPicker({
   authorityLoading = false,
   onRetryAuthority,
   menuIdeaType,
+  initialDestination,
   onSelect,
 }: MealPlanDestinationPickerProps) {
   const { t, i18n } = useConsumerCopy();
@@ -91,6 +94,7 @@ export function MealPlanDestinationPicker({
   const mobileDates = getRolling7Days(todayISO);
   const [selectedDate, setSelectedDate] = useState(todayISO);
   const [selectedSlot, setSelectedSlot] = useState<MealPlanSlot | null>(null);
+  const [pendingSlot, setPendingSlot] = useState<{ dateISO: string; slot: MealPlanSlot } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [slotGuidance, setSlotGuidance] = useState<ReturnType<typeof getMyPerfectMenuSlotGuidance>>();
   const slotGuidanceRef = useRef<HTMLDivElement>(null);
@@ -194,7 +198,9 @@ export function MealPlanDestinationPicker({
   useEffect(() => {
     if (!open) return;
     cache.current = {};
-    setSelectedDate(todayISO);
+    const preset = initialDestination && dates.includes(initialDestination.dateISO) ? initialDestination : null;
+    setPendingSlot(preset);
+    setSelectedDate(preset?.dateISO ?? todayISO);
     setSelectedSlot(null);
     setConfirming(false);
     setSlotGuidance(undefined);
@@ -215,6 +221,7 @@ export function MealPlanDestinationPicker({
 
   const selectSlot = (slot: MealPlanSlot) => {
     if (busy || authorityBlocked || !previewVerified || boardLoading || boardError || !boardDays) return;
+    setPendingSlot(null);
     const guidance = getMyPerfectMenuSlotGuidance(menuIdeaType, slot);
     if (guidance) {
       setSlotGuidance({ ...guidance });
@@ -235,6 +242,13 @@ export function MealPlanDestinationPicker({
         builderKey,
     });
   };
+
+  useEffect(() => {
+    if (!open || !pendingSlot || pendingSlot.dateISO !== selectedDate) return;
+    if (busy || authorityBlocked || !previewVerified || boardLoading || boardError) return;
+    if (!boardDays?.[pendingSlot.dateISO]) return;
+    selectSlot(pendingSlot.slot);
+  });
 
   return (
     <Drawer open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
@@ -295,7 +309,7 @@ export function MealPlanDestinationPicker({
                       type="button"
                       key={dateISO}
                       disabled={busy}
-                      onClick={() => { setSelectedDate(dateISO); setSelectedSlot(null); setSlotGuidance(undefined); }}
+                      onClick={() => { setPendingSlot(null); setSelectedDate(dateISO); setSelectedSlot(null); setSlotGuidance(undefined); }}
                       className={`flex min-h-16 min-w-0 flex-col items-center justify-center rounded-xl border px-1 transition-all ${
                         active ? "border-violet-500 bg-violet-600 text-white" : "border-white/15 bg-white/5 text-white/80"
                       }`}
@@ -317,7 +331,7 @@ export function MealPlanDestinationPicker({
                       type="button"
                       key={dateISO}
                       disabled={busy}
-                      onClick={() => { setSelectedDate(dateISO); setSelectedSlot(null); setSlotGuidance(undefined); }}
+                      onClick={() => { setPendingSlot(null); setSelectedDate(dateISO); setSelectedSlot(null); setSlotGuidance(undefined); }}
                       className={`flex h-14 w-12 flex-shrink-0 flex-col items-center justify-center rounded-xl border transition-all ${
                         active ? "border-violet-600 bg-violet-600 text-white" : "border-white/15 bg-white/5 text-white/70"
                       }`}

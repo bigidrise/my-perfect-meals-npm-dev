@@ -203,7 +203,7 @@ function AntiInflammatoryMenuBuilderContent() {
   // Tracks thyroid support when user self-selected via edit page / onboarding.
   // This is separate from primary clinicalModeState because thyroid is an
   // additive modifier — it never changes the primary mode.
-  const { protocols: scConditions } = useEffectiveClinicalProtocols(householdProfileId ? null : effectiveUserId);
+  const { protocols: scConditions, isPending: clinicalPending } = useEffectiveClinicalProtocols(householdProfileId ? null : effectiveUserId);
   const thyroidFromSpecialtyCondition = scConditions.some(c => ["thyroid-support", "hashimotos", "hypothyroid", "hyperthyroid"].includes(c));
 
   // Tracks ALL active specialty/lab-derived conditions for multi-protocol indicator display.
@@ -284,7 +284,8 @@ function AntiInflammatoryMenuBuilderContent() {
     source,
     refresh: refreshBoard,
     primeCache,
-  } = useWeeklyBoard("2", weekStartISO, proClientId, namespace, householdProfileId);
+  } = useWeeklyBoard("2", weekStartISO, proClientId, namespace, householdProfileId, undefined,
+    Boolean(householdProfileId) || !clinicalPending);
 
   // Local mutable board state for optimistic updates
   const [board, setBoard] = React.useState<WeekBoard | null>(null);
@@ -1471,6 +1472,7 @@ function AntiInflammatoryMenuBuilderContent() {
                         <div className="flex items-center justify-between mb-4">
                           <h2 className="text-white/90 text-lg font-medium">{label}</h2>
                           <GlobalMealActionBar
+                            menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                             slot={key as "breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal6"}
                             onCreateWithAI={() => {
                               setCreateWithChefSlot(key);
@@ -1522,6 +1524,7 @@ function AntiInflammatoryMenuBuilderContent() {
                       <div className="flex items-center justify-between mb-4">
                         <h2 className="text-white/90 text-lg font-medium">{t("metabolicBuilder.snacks")}</h2>
                         <GlobalMealActionBar
+                          menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                           slot="snacks"
                           onCreateWithAI={() => {}}
                           onCreateWithChef={() => {}}

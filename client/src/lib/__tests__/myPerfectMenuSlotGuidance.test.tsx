@@ -259,3 +259,24 @@ describe("Meal slot highlighting and unknown-category fallback", () => {
     expect(document.querySelector(".sm\\:flex")).toBeInTheDocument();
   });
 });
+
+describe("Builder Menu button destination", () => {
+  const open = (slot: "breakfast" | "lunch") => {
+    const onSelect = jest.fn();
+    render(<MealPlanDestinationPicker open onOpenChange={jest.fn()} title="Frittata" menuIdeaType="breakfast"
+      initialDestination={{ dateISO: "2026-10-09", slot }} onSelect={onSelect} />);
+    return onSelect;
+  };
+  it("creates directly in the empty slot the Builder sent, once", async () => {
+    const onSelect = open("lunch");
+    await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ dateISO: "2026-10-09", slot: "lunch" }));
+  });
+  it("still asks before replacing a filled slot", async () => {
+    const onSelect = open("breakfast");
+    expect(await screen.findByText("Replace existing meal?")).toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(screen.queryByText("Replace existing meal?")).not.toBeInTheDocument();
+  });
+});

@@ -1509,6 +1509,7 @@ function BeachBodyMealBoardContent() {
                             {label}
                           </h2>
                           <GlobalMealActionBar
+                            menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                             slot={key as "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6"}
                             onCreateWithAI={() => {
                               setAiMealSlot(key as "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6");
@@ -1719,6 +1720,7 @@ function BeachBodyMealBoardContent() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-white/90 text-lg font-medium">Snacks</h2>
               <GlobalMealActionBar
+                menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                 slot="snacks"
                 onCreateWithAI={() => {}}
                 onCreateWithChef={() => {}}

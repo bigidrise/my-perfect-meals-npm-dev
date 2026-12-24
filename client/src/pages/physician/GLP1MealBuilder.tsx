@@ -1272,6 +1272,7 @@ function GLP1MealBuilderContent() {
                       <div className="flex items-center justify-between mb-4">
                         <h2 className="text-white/90 text-lg font-medium">{label}</h2>
                         <GlobalMealActionBar
+                          menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                           slot={key as "breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal6"}
                           onCreateWithAI={() => {
                             setCreateWithChefSlot(key as "breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal6");
@@ -1343,6 +1344,7 @@ function GLP1MealBuilderContent() {
                     <div className="flex items-center justify-between mb-4">
                       <h2 className="text-white/90 text-lg font-medium">{t("weeklyBoard.snacks")}</h2>
                       <GlobalMealActionBar
+                        menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                         slot="snacks"
                         onCreateWithAI={() => {}}
                         onCreateWithChef={() => {}}

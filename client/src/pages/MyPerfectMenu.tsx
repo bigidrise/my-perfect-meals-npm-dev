@@ -191,6 +191,16 @@ export default function MyPerfectMenu() {
       builderType: "performanceCompetition",
     };
   }, [search]);
+  // Day and slot from a Builder's Menu button. Kept apart from destinationDate so
+  // it never changes which saved ideas are restored.
+  const builderSlot = useMemo(() => {
+    const params = new URLSearchParams(search);
+    const dateISO = params.get("menuDate");
+    const slot = params.get("menuSlot");
+    if (!dateISO || !/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) return null;
+    if (!["breakfast", "lunch", "dinner", "meal4", "meal5", "meal6", "snacks"].includes(slot ?? "")) return null;
+    return { dateISO, slot: slot as MealPlanDestination["slot"] };
+  }, [search]);
   const [ideaType, setIdeaType] = useState<IdeaType | null>(() => returnedIdeaType);
   const [conceptSets, setConceptSets] = useState<ConceptSets>({});
   const [partialChoicesEnabled, setPartialChoicesEnabled] = useState(false);
@@ -1329,6 +1339,7 @@ export default function MyPerfectMenu() {
           busy={savingMeal}
           builderKey={builderContext?.key}
           householdProfileId={subjectUserId}
+          initialDestination={builderSlot}
           busyContent={
             <MealGenerationProgress
               active={savingMeal}
