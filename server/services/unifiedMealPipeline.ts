@@ -5982,7 +5982,8 @@ REQUIREMENTS:
 
 CARBOHYDRATE BREAKDOWN (CRITICAL):
 - starchyCarbs: Carbs from rice, pasta, bread, potatoes, grains, beans, corn, oats, crackers
-- fibrousCarbs: Carbs from vegetables, leafy greens, fruits, berries
+- fibrousCarbs: Carbs from vegetables, leafy greens, fruits, berries, INCLUDING their natural sugars. This is NOT the dietary fiber amount.
+- carbs: TOTAL carbohydrate, including natural and added sugars. calories must agree with 4*protein + 4*carbs + 9*fat
 ${snackProtocolBlock ? `${snackProtocolBlock}\n` : ''}${snackHubCoupling?.promptFragment?.userPromptAddition || ''}
 INGREDIENT MEASUREMENT RULES (NON-NEGOTIABLE):
 Every ingredient MUST use a precise, measurable quantity:
@@ -5997,6 +5998,7 @@ Every ingredient MUST use a precise, measurable quantity:
 - Oils/dressings: tbsp or tsp — e.g. "1 tbsp almond butter"
 - Liquids: cup or fl oz — e.g. "8 fl oz almond milk"
 FORBIDDEN: "each", "piece", "serving", "handful", "unit", "units", "medium", "large", "small" as units
+"unit" is the bare measure only ("cup", "oz", "tbsp"). Put words like sliced, diced or chopped in "name" — write "sliced banana" with unit "cup", never unit "cup slices".
 
 FORMAT: Return as JSON object:
 {
@@ -6010,6 +6012,7 @@ FORMAT: Return as JSON object:
   "instructions": ["Prepare the ingredients.", "Assemble and serve the snack."],
   "calories": number (realistic for the food and supplied person-specific context),
   "protein": number (grams),
+  "carbs": number (grams of TOTAL carbohydrate per serving, including sugars),
   "starchyCarbs": number (grams from starches: crackers, oats, bread, granola),
   "fibrousCarbs": number (grams from vegetables, fruits, berries),
   "fat": number (grams),
@@ -6018,7 +6021,7 @@ FORMAT: Return as JSON object:
 }
 
 REQUESTED FOOD IDENTITY: ${JSON.stringify(requestedFoodIdentity)}
-${protectedIdentity ? `PROTECTED RECOGNIZABLE IDENTITY: ${protectedIdentity}. Failure to preserve it must be repaired or returned as an explicit failure, never replaced with an unrelated snack.` : ""}
+${protectedIdentity ? `PROTECTED RECOGNIZABLE IDENTITY: ${protectedIdentity}. Failure to preserve it must be repaired or returned as an explicit failure, never replaced with an unrelated snack. Use the requested title as "name"; do not rename it (for example to "Delight" or "Bliss").` : ""}
 ${generationContext ? `AUTHORITATIVE REQUEST AND HUMAN FOOD CONTEXT:\n${generationContext}` : ""}
 
 Create the personalized snack for: "${cravingDescription}"`;
@@ -6105,6 +6108,8 @@ Create the personalized snack for: "${cravingDescription}"`;
         ? checkIngredientSanity([{ ingredients: snackData.ingredients }], 1)
         : false;
       if (!snackMeasurementsValid || !snackSanityValid) {
+        console.warn(`[SNACK QUANTITY] attempt ${snackAttemptCount}: ${snackMeasurementsValid ? "implausible quantity" : "unsupported measurement"}`,
+          JSON.stringify((snackData?.ingredients ?? []).filter((row: any) => !snackMeasurementsValid && !validateGeneratedIngredientMeasurements([row])).map((row: any) => row?.unit ?? null)));
         if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
           snackLastFixHint = !snackMeasurementsValid
             ? buildIngredientMeasurementRepairHint(
@@ -6132,6 +6137,7 @@ Create the personalized snack for: "${cravingDescription}"`;
 
       const snackNutritionCheck = await applyNutritionReconciliation(snackData, 1);
       if (!snackNutritionCheck.ok) {
+        console.warn(`[NUTRITION RECONCILIATION] snack attempt ${snackAttemptCount}: ${snackNutritionCheck.reasons.join("; ")}`);
         if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
           snackLastFixHint = snackNutritionCheck.hint;
           continue;
@@ -6323,6 +6329,7 @@ Create the personalized snack for: "${cravingDescription}"`;
         const identityCheck = validateDishIdentity(protectedIdentity, tempSnack);
         if (!identityCheck.passed) {
           const identityFailure = identityCheck.failures.join("; ");
+          console.warn(`[SNACK IDENTITY] attempt ${snackAttemptCount}: ${identityFailure}`);
           if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
             snackLastFixHint = `FOOD IDENTITY VIOLATION: preserve recognizable ${protectedIdentity} identity. ${identityFailure}`;
             continue;
