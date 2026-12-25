@@ -25,6 +25,8 @@ export type DietType =
 export type BeachBodyPhase = 'lean' | 'carb-control' | 'maintenance' | 'sculpt';
 
 interface Snack {
+  servings?: number;
+  nutritionBasis?: "recipe-total" | "per-serving";
   id: string;
   name: string;
   title?: string;
@@ -168,6 +170,8 @@ export function useSnackCreatorRequest(userId?: string, householdProfileId?: str
       const generatedSnack = data.meals[0];
 
       const snack: Snack = {
+        ...(generatedSnack.servings != null ? { servings: generatedSnack.servings } : {}),
+        ...(generatedSnack.nutritionBasis ? { nutritionBasis: generatedSnack.nutritionBasis } : {}),
         id: generatedSnack.id || `snack-${Date.now()}`,
         name: generatedSnack.name,
         title: generatedSnack.name,

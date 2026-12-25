@@ -6606,7 +6606,27 @@ export async function generateMealUnified(
   // A template or a food-rule message must not stand in for a provider outage.
   return aiQuotaFailureCount() > quotaFailuresBefore && (!result.success || result.source !== "ai")
     ? mealVerificationFailure({ code: "AI_SERVICE_UNAVAILABLE" }, request.preferredLanguage)
-    : result;
+    : declareSingleServing(result, request);
+}
+
+/**
+ * A one-serving snack or Chef recipe says so, so its card does not ask for a
+ * serving-basis review. Larger yields and other recipe types keep their own
+ * declaration; nothing is assumed for them.
+ */
+export function declareSingleServing<T extends MealGenerationResponse>(
+  result: T,
+  request: Pick<MealGenerationRequest, "type" | "servings">,
+): T {
+  if (!result.success || (request.type !== "snack-creator" && request.type !== "create-with-chef") ||
+      Number(request.servings ?? 1) !== 1) return result;
+  for (const meal of [result.meal, ...(result.meals ?? [])] as any[]) {
+    if (meal && meal.servings == null && meal.recipeServings == null && meal.nutritionBasis == null) {
+      meal.servings = 1;
+      meal.nutritionBasis = "per-serving";
+    }
+  }
+  return result;
 }
 
 async function generateMealForRequest(

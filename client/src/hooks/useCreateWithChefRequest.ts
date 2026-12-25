@@ -43,6 +43,8 @@ export interface StarchContext {
 }
 
 interface Meal {
+  servings?: number;
+  nutritionBasis?: "recipe-total" | "per-serving";
   id: string;
   name: string;
   title?: string;
@@ -247,6 +249,8 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
 
       const meal: Meal = {
         nutritionVerification: generatedMeal.nutritionVerification,
+        ...(generatedMeal.servings != null ? { servings: generatedMeal.servings } : {}),
+        ...(generatedMeal.nutritionBasis ? { nutritionBasis: generatedMeal.nutritionBasis } : {}),
         id: mealId,
         name: generatedMeal.name,
         title: generatedMeal.name,

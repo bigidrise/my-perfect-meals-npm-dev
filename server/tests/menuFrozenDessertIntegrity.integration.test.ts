@@ -47,7 +47,7 @@ jest.mock("../services/protocolEnvelope", () => ({
 jest.mock("../storage", () => ({ storage: {} }));
 
 import "openai/shims/node";
-import { generateMealUnified } from "../services/unifiedMealPipeline";
+import { declareSingleServing, generateMealUnified } from "../services/unifiedMealPipeline";
 
 const ENVELOPE = {
   dietaryIdentity: [], allergies: [], avoidances: ["pork"], procedural: [],
@@ -112,5 +112,13 @@ describe("My Perfect Menu frozen dessert becomes a meal", () => {
     expect(result).toMatchObject({ success: false, failureReason: "nutrition_plausibility" });
     expect(result.meal).toBeUndefined();
     expect(result.error).toContain("No se agregó ninguna comida");
+  });
+});
+
+describe("serving basis", () => {
+  it("declares one serving for a one-serving snack and nothing for a larger yield", () => {
+    const meal = () => ({ success: true, source: "ai", meals: [{ name: "x" }] }) as any;
+    expect(declareSingleServing(meal(), { type: "snack-creator" }).meals![0]).toMatchObject({ servings: 1, nutritionBasis: "per-serving" });
+    expect((declareSingleServing(meal(), { type: "create-with-chef", servings: 4 }).meals![0] as any).servings).toBeUndefined();
   });
 });

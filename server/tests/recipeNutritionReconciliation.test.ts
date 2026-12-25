@@ -182,3 +182,23 @@ describe("low-energy carbohydrates and refined meals", () => {
     expect(applyRefinedMealNutrition(meal, false).ok).toBe(false);
   });
 });
+
+describe("recorded recipe fixtures", () => {
+  const rows = (list: string[][]) => list.map(([quantity, unit, name]) => ({ quantity, unit, name }));
+  const frittata = rows([["3", "large", "eggs"], ["2", "cups", "fresh spinach"], ["1", "cup", "cherry tomatoes"],
+    ["1/4", "cup", "onion"], ["1", "clove", "garlic"], ["1", "tbsp", "olive oil"]]);
+
+  it("calculates the frittata from every ingredient, weighing cherry tomatoes as cherry tomatoes", () => {
+    expect(reconcileRecipeNutrition({ calories: 1, protein: 1, carbs: 1, fat: 1, ingredients: frittata }, 1)).toEqual({
+      status: "ingredient_based",
+      nutrition: { calories: 395, protein: 22, carbs: 14, fat: 28, starchyCarbs: 0, fibrousCarbs: 14 },
+    });
+  });
+
+  it("does not claim a calculation for the deviled eggs while evidence is missing", () => {
+    const eggs = rows([["3", "large", "eggs"], ["1/4", "cup", "plain nonfat Greek yogurt"],
+      ["1", "tsp", "mustard powder"], ["1", "tsp", "lemon juice"], ["1/2", "tsp", "paprika"]]);
+    expect(reconcileRecipeNutrition({ calories: 219, protein: 19, carbs: 5, fat: 14, ingredients: eggs }, 1).status)
+      .toBe("model_estimate");
+  });
+});
