@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Mic } from "lucide-react";
+import { Mic } from "lucide-react";
 import ChefVoiceAvatar from "@/components/chef/ChefVoiceAvatar";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 type VoiceState = "idle" | "speaking" | "listening" | "processing";
 
@@ -77,13 +78,10 @@ export default function VoiceModeOverlay({
           className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center"
         >
           {/* Close button */}
-          <button
+          <ModalCloseButton
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
-            style={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}
-          >
-            <X className="w-6 h-6 text-white" />
-          </button>
+            className="absolute top-4 right-4"
+          />
 
           {/* Step indicator */}
           {voiceState !== "idle" && (

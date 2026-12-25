@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Mic, MicOff, X, Check, Trash2, Loader2 } from "lucide-react";
+import { Mic, MicOff, Check, Trash2, Loader2 } from "lucide-react";
 import { apiRequest } from "@/lib/apiRequest";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface ParsedItem {
   name: string;
@@ -150,13 +151,10 @@ export default function VoiceShoppingModal({ open, onClose, onConfirm }: Props) 
               {phase === "review" && (parsedItems.length === 1 ? t("{{count}} item found", { count: parsedItems.length }) : t("{{count}} items found", { count: parsedItems.length }))}
             </span>
           </div>
-          <button
+          <ModalCloseButton
             onClick={() => { stopRecognition(); onClose(); }}
             aria-label={t("Close")}
-            className="text-white/50 active:text-white p-1"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          />
         </div>
 
         {/* RECORD PHASE */}

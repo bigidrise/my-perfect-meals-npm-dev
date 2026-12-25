@@ -12,18 +12,10 @@ import { useState, useRef, useCallback } from "react";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  X,
-  Wand2,
-  Send,
-  Loader2,
-  RotateCcw,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
+import { Wand2, Send, Loader2, RotateCcw, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
 import { post, ApiError } from "@/lib/api";
 import VoiceInputButton from "@/components/voice/VoiceInputButton";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 // ── Quick-action chips ────────────────────────────────────────────────────────
 const QUICK_CHIPS = [
@@ -289,21 +281,9 @@ export default function MealRefinementSheet({
               {meal?.name ?? meal?.title ?? "Your meal"} · Version 2
             </div>
           </div>
-          <button
+          <ModalCloseButton
             onClick={handleClose}
-            style={{
-              padding: 8,
-              borderRadius: 12,
-              background: "rgba(255,255,255,0.05)",
-              border: "none",
-              color: "rgba(255,255,255,0.5)",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-            }}
-          >
-            <X style={{ width: 16, height: 16 }} />
-          </button>
+          />
         </div>
 
         {/* ── Scrollable body ── */}

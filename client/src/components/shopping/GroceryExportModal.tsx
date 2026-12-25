@@ -9,7 +9,7 @@ import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 //     → render tappable rows
 
 import { useState, useMemo } from "react";
-import { ExternalLink, X, ShoppingCart, Check } from "lucide-react";
+import { ExternalLink, ShoppingCart, Check } from "lucide-react";
 import {
   getGroceryRetailers,
   GroceryRetailerId,
@@ -25,6 +25,7 @@ import { formatQuantity } from "@/lib/formatQuantity";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { useTranslation } from "react-i18next";
 import "./GroceryExportModal.css";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -97,13 +98,10 @@ export default function GroceryExportModal({
               </div>
             </div>
           </div>
-          <button
+          <ModalCloseButton
             onClick={onClose}
             aria-label={t("Close Shop Online")}
-            className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          />
         </div>
 
         {/* Retailer tabs — single scrollable row, never wraps */}

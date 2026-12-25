@@ -9,6 +9,7 @@ import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
 import { useAuth } from "@/contexts/AuthContext";
 import { createProfessionalLegalRecoveryUrl } from "@/lib/professionalLegalRecovery";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface CertModule {
   id: string;
@@ -353,7 +354,10 @@ export default function PlatformCertDashboard() {
           <motion.div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center px-4 pb-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <motion.div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShowNameModal(false)} />
             <motion.div className="relative w-full max-w-sm bg-[#1a1a1a] border border-white/10 rounded-3xl p-6 space-y-5" initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}>
-              <button className="absolute top-4 right-4 p-1.5 rounded-xl bg-black/40 text-white/50 active:scale-95" onClick={() => setShowNameModal(false)}>✕</button>
+              <ModalCloseButton
+                onClick={() => setShowNameModal(false)}
+                className="absolute top-4 right-4"
+              />
               <div>
                 <h2 className="text-base font-bold text-white">Before Your Certificate Is Issued</h2>
                 <p className="text-xs text-white/50 mt-1 leading-relaxed">Enter your full name exactly as you want it to appear on your certificate.</p>

@@ -7,11 +7,9 @@
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  X, ChevronLeft, ChevronRight, ChefHat, Globe, Sparkles,
-  Instagram, Youtube, Wand2, CheckCircle2, Loader2,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, ChefHat, Globe, Sparkles, Instagram, Youtube, Wand2, CheckCircle2, Loader2 } from "lucide-react";
 import { apiUrl } from "@/lib/resolveApiBase";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 type PartnershipType =
   | "signature_kitchen"
@@ -238,10 +236,9 @@ export default function KitchenPartnerIntakeModal({ isOpen, onClose }: Props) {
                 </p>
                 <p className="text-[11px] text-white/70 mt-0.5">{STEPS[step].eyebrow} — {t(STEPS[step].labelKey)}</p>
               </div>
-              <button type="button" onClick={handleClose}
-                className="p-1.5 rounded-full bg-white/8 text-white/40 active:scale-95 transition-transform">
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <ModalCloseButton
+                onClick={handleClose}
+              />
             </div>
 
             {/* Scrollable content */}

@@ -77,6 +77,7 @@ import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
 import { shoppingIngredientFor, applyShoppingProductChoice, applyShoppingProductReference } from "@/lib/shoppingProductChoice";
 import { parseShoppingProductReference } from "@shared/shoppingProductSelection";
 import type { ShoppingIngredientRequest, ShoppingProductSelection } from "@shared/shoppingProductSelection";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const CATEGORY_ORDER = [
   'Produce',
@@ -1542,14 +1543,9 @@ export default function ShoppingListMasterView() {
                 <h2 className="text-white text-lg font-semibold">
                   {t("Bulk Add Items")}
                 </h2>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="text-white hover:bg-white/10"
+                <ModalCloseButton
                   onClick={() => setBulkModalOpen(false)}
-                >
-                  ✕
-                </Button>
+                />
               </div>
               <p className="text-xs text-white/70">
                 {t("Type or paste one item per line, or separate items with commas:")}

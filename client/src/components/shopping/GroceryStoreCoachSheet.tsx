@@ -11,30 +11,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  X,
-  ChefHat,
-  Send,
-  ShoppingCart,
-  RefreshCw,
-  CheckCircle2,
-  Clock,
-  Users,
-  ChevronDown,
-  ChevronUp,
-  Minus,
-  Plus,
-  Sparkles,
-  XCircle,
-  Loader2,
-  BookmarkCheck,
-  Bookmark,
-  AlertTriangle,
-  ArrowLeftRight,
-  Wand2,
-  RotateCcw,
-  PackageSearch,
-} from "lucide-react";
+import { ChefHat, Send, ShoppingCart, RefreshCw, CheckCircle2, Clock, Users, ChevronDown, ChevronUp, Minus, Plus, Sparkles, XCircle, Loader2, BookmarkCheck, Bookmark, AlertTriangle, ArrowLeftRight, Wand2, RotateCcw, PackageSearch } from "lucide-react";
 import { useConsumerCopy as useTranslation, useFoodCategoryLabels } from "@/i18n/useConsumerCopy";
 import { isProductVerificationCopy } from "@/i18n/productVerificationCopy";
 import MealRefinementSheet from "@/components/MealRefinementSheet";
@@ -60,6 +37,7 @@ import { IngredientIntelligenceSheet } from "@/components/biometrics/IngredientI
 import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 import { useGroceryCoachViewport } from "./useGroceryCoachViewport";
 import "./GroceryStoreCoachSheet.css";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 type Phase = "idle" | "loading" | "result";
 
@@ -1332,13 +1310,10 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
               {t("New")}
             </button>
           )}
-          <button
+          <ModalCloseButton
             onClick={() => onOpenChange(false)}
             aria-label={t("Close")}
-            style={{ padding: 8, borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-          >
-            <X style={{ width: 16, height: 16 }} />
-          </button>
+          />
         </div>
 
         {/* ── Scrollable body ── */}
@@ -2355,12 +2330,9 @@ export default function GroceryStoreCoachSheet({ open, onOpenChange }: Props) {
         }}>
           {/* Header */}
           <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 16px 12px", borderBottom: "1px solid rgba(255,255,255,0.08)", flexShrink: 0 }}>
-            <button
+            <ModalCloseButton
               onClick={() => { setSwapTarget(null); setSwapResult(null); setSwapError(null); setSwapCustom(""); }}
-              style={{ padding: 8, borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", display: "flex" }}
-            >
-              <X style={{ width: 18, height: 18 }} />
-            </button>
+            />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ color: "white", fontWeight: 700, fontSize: 15 }}>{t("Replace")} {swapTarget.item}</div>
               <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 12 }}>{t("Coach keeps the rest of your meal")}</div>

@@ -1,7 +1,8 @@
-import { X, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { therapeuticModalBody } from "@/lib/therapeuticModalPresentation";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface TherapeuticModalContent {
   headline: string;
@@ -33,13 +34,10 @@ export default function TherapeuticProtocolModal({ content, onClose }: Therapeut
             <h2 className="text-white font-bold text-lg leading-tight">{t(content.headline)}</h2>
             <p className="text-white/50 text-xs mt-0.5">{t("Therapeutic Nutrition Intelligence")}</p>
           </div>
-          <button
+          <ModalCloseButton
             onClick={onClose}
             aria-label={t("Close")}
-            className="flex-shrink-0 p-1.5 rounded-lg bg-white/5 text-white/50 active:bg-white/10"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
 
         <div className="relative p-5 space-y-4">

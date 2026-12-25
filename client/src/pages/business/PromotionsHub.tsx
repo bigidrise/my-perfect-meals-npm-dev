@@ -10,6 +10,7 @@ import {
   Tag, Clock, Users, ChevronDown, ChevronUp, Zap, QrCode,
 } from "lucide-react";
 import QRCode from "qrcode";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 type PromoType = "extended_trial" | "discount";
 type PromoStatus = "active" | "paused" | "deleted";
@@ -219,13 +220,10 @@ function QRPreviewModal({ link, promoName, onClose }: { link: string; promoName:
             <QrCode className="w-4 h-4 text-orange-400" />
             <p className="text-sm font-semibold text-white">QR Code</p>
           </div>
-          <button
+          <ModalCloseButton
             onClick={onClose}
-            className="text-white/40 hover:text-white/70 transition-colors text-lg leading-none"
             aria-label="Close"
-          >
-            ✕
-          </button>
+          />
         </div>
 
         <p className="text-xs text-white/50 text-center -mt-1 w-full truncate">{promoName}</p>

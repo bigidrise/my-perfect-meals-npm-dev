@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { PillButton } from "@/components/ui/pill-button";
 import { useGlycemicSettings } from "@/hooks/useGlycemicSettings";
@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useGlycemicFoodLabels } from "@/i18n/useConsumerChoiceLabels";
 import { useConsumerNotice } from "@/i18n/ConsumerNotice";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface GlycemicSettingsModalProps {
   open: boolean;
@@ -82,9 +83,10 @@ export function GlycemicSettingsModal({ open, onClose }: GlycemicSettingsModalPr
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between p-4 bg-zinc-900/95 backdrop-blur-sm border-b border-white/10">
           <h2 className="text-lg font-bold text-white">{t("Glucose-Based Carb Choices")}</h2>
-          <button onClick={onClose} aria-label={t("Close carb choices")} className="p-1 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors">
-            <X className="h-5 w-5" />
-          </button>
+          <ModalCloseButton
+            onClick={onClose}
+            aria-label={t("Close carb choices")}
+          />
         </div>
 
         <div className="p-4 space-y-5">

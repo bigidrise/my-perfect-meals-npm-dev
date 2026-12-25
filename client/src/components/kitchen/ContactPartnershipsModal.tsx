@@ -5,8 +5,9 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, CheckCircle2, Loader2 } from "lucide-react";
+import { Send, CheckCircle2, Loader2 } from "lucide-react";
 import { apiUrl } from "@/lib/resolveApiBase";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const SUBJECTS = [
   "Chef Partnership",
@@ -112,10 +113,9 @@ export default function ContactPartnershipsModal({ isOpen, onClose }: Props) {
                 </p>
                 <h2 className="text-lg font-bold text-white mt-1">Contact Partnerships</h2>
               </div>
-              <button type="button" onClick={handleClose}
-                className="p-1.5 rounded-full bg-white/8 text-white/40 active:scale-95 transition-transform">
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <ModalCloseButton
+                onClick={handleClose}
+              />
             </div>
 
             {/* Content */}
