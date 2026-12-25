@@ -66,4 +66,19 @@ for entry in json.load(open("server/data/canonicalIngredients.json")):
                              "retrievedAt": datetime.date.today().isoformat(),
                              "macrosPer100g": macros, "portions": portions}
     json.dump(snapshot, open(OUT, "w"), indent=1, sort_keys=True)
+
+# A household measure the composition record lacks, taken from the USDA record
+# named by "portionFrom" (same food); its identifiers are kept on the portion.
+for entry in json.load(open("server/data/canonicalIngredients.json")):
+    source_id, target = entry.get("portionFrom"), snapshot.get(entry["usda"])
+    if not source_id or not target or any(p.get("sourceFdcId") == source_id for p in target["portions"]):
+        continue
+    food = get(f"{API}/food/{source_id}?api_key={KEY}")
+    for p in food.get("foodPortions", []):
+        if p.get("portionDescription") == "1 cup" and p.get("gramWeight"):
+            target["portions"].append({"amount": 1, "grams": p["gramWeight"], "measure": "cup",
+                                       "sourceFdcId": source_id, "sourceDataType": food["dataType"],
+                                       "sourceDescription": food["description"],
+                                       "retrievedAt": datetime.date.today().isoformat()})
+    json.dump(snapshot, open(OUT, "w"), indent=1, sort_keys=True)
 sys.exit(1 if failed else 0)

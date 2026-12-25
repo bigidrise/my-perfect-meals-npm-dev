@@ -14,7 +14,7 @@
  {"id": "milk_2", "usda": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D", "carbSource": "non_starchy", "en": ["2% milk", "reduced fat milk"], "es": ["leche al 2%", "leche semidescremada", "leche reducida en grasa"]},
  {"id": "milk_skim", "usda": "Milk, nonfat, fluid, with added vitamin A and vitamin D (fat free or skim)", "carbSource": "non_starchy", "en": ["skim milk", "nonfat milk", "fat free milk"], "es": ["leche descremada", "leche desnatada"]},
  {"id": "almond_milk", "usda": "Beverages, almond milk, unsweetened, shelf stable", "carbSource": "non_starchy", "en": ["unsweetened almond milk"], "es": ["leche de almendras sin azúcar", "leche de almendra sin azúcar"]},
- {"id": "greek_yogurt_nonfat", "usda": "Yogurt, Greek, plain, nonfat", "carbSource": "non_starchy", "en": ["plain nonfat greek yogurt", "nonfat greek yogurt", "nonfat plain greek yogurt"], "es": ["yogur griego natural sin grasa", "yogur griego sin grasa"]},
+ {"id": "greek_yogurt_nonfat", "portionFrom": 2705424, "usda": "Yogurt, Greek, plain, nonfat", "carbSource": "non_starchy", "en": ["plain nonfat greek yogurt", "nonfat greek yogurt", "nonfat plain greek yogurt"], "es": ["yogur griego natural sin grasa", "yogur griego sin grasa"]},
  {"id": "butter", "usda": "Butter, without salt", "carbSource": "non_starchy", "en": ["butter", "unsalted butter"], "es": ["mantequilla", "mantequilla sin sal"]},
  {"id": "butter_salted", "usda": "Butter, salted", "carbSource": "non_starchy", "en": ["salted butter"], "es": ["mantequilla con sal"]},
  {"id": "cream_cheese", "usda": "Cheese, cream", "carbSource": "non_starchy", "en": ["cream cheese", "full fat cream cheese"], "es": ["queso crema"]},
@@ -93,6 +93,7 @@
  {"id": "yeast", "usda": "Leavening agents, yeast, baker's, active dry", "carbSource": "non_starchy", "en": ["instant yeast", "active dry yeast", "dry yeast", "instant dry yeast"], "es": ["levadura instantánea", "levadura seca", "levadura seca activa", "levadura de panadería"]},
  {"id": "soy_sauce", "usda": "Soy sauce made from soy and wheat (shoyu)", "carbSource": "non_starchy", "en": ["soy sauce"], "es": ["salsa de soya", "salsa de soja"]},
  {"id": "mustard", "usda": "Mustard, prepared, yellow", "carbSource": "non_starchy", "en": ["yellow mustard", "mustard"], "es": ["mostaza"]},
+ {"id": "mustard_powder", "usda": "Spices, mustard seed, ground", "fdcId": 170929, "carbSource": "non_starchy", "en": ["mustard powder", "dry mustard", "ground mustard", "dry mustard powder"], "es": ["mostaza en polvo", "mostaza molida"]},
  {"id": "water", "usda": "Water, bottled, generic", "carbSource": "non_starchy", "en": ["water", "warm water", "lukewarm water", "cold water"], "es": ["agua", "agua tibia", "agua fría", "agua caliente"]},
  {"id": "almonds_blanched", "usda": "Nuts, almonds, blanched", "carbSource": "non_starchy", "portionForm": "ground", "en": ["blanched almond flour", "blanched almonds"], "es": ["harina de almendra blanqueada", "almendras blanqueadas"]}
 ]

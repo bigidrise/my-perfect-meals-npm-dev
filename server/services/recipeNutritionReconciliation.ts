@@ -48,8 +48,8 @@ export interface ReconciledNutrition {
 
 export type NutritionReconciliation =
   | { status: "ingredient_based"; nutrition: ReconciledNutrition }
-  | { status: "model_estimate" }
-  | { status: "inconsistent"; reasons: string[] };
+  | { status: "model_estimate"; unresolved?: string[] }
+  | { status: "inconsistent"; reasons: string[]; unresolved?: string[] };
 
 export interface ReconciliationOptions {
   context?: PlausibilityContext;
@@ -155,9 +155,13 @@ export function reconcileRecipeNutrition(
     };
   }
 
+  // Ingredients with no usable USDA composition or weight.
+  const names = rows.filter((_, index) => !evidence[index]).map(row => String(row?.name ?? row?.item ?? "")).filter(Boolean);
+  const unresolved = names.length ? { unresolved: names } : {};
+
   const missing = (Object.keys(reported) as Array<keyof typeof reported>)
     .filter(key => reported[key] === null);
-  if (missing.length) return { status: "inconsistent", reasons: [`missing ${missing.join(", ")}`] };
+  if (missing.length) return { status: "inconsistent", reasons: [`missing ${missing.join(", ")}`], ...unresolved };
 
   const values = reported as { calories: number; protein: number; carbs: number; fat: number };
   const reasons: string[] = [];
@@ -179,7 +183,7 @@ export function reconcileRecipeNutrition(
       }
     }
   }
-  return reasons.length ? { status: "inconsistent", reasons } : { status: "model_estimate" };
+  return reasons.length ? { status: "inconsistent", reasons, ...unresolved } : { status: "model_estimate", ...unresolved };
 }
 
 /**
@@ -264,12 +268,13 @@ export function applyNutritionReconciliation(
   recipe: any,
   ingredientServings: number,
   options: ReconciliationOptions = {},
-): { ok: true; recalculated: boolean } | { ok: false; hint: string; reasons: string[] } {
+): { ok: true; recalculated: boolean } | { ok: false; hint: string; reasons: string[]; unresolved?: string[] } {
   const result = reconcileRecipeNutrition(recipe, ingredientServings, options);
   if (result.status === "inconsistent") {
     return {
       ok: false,
       reasons: result.reasons,
+      ...(result.unresolved ? { unresolved: result.unresolved } : {}),
       hint: `NUTRITION MISMATCH: ${result.reasons.join("; ")}. Recalculate calories, protein, carbs, ` +
         "starchyCarbs, fibrousCarbs and fat per serving from the final ingredient quantities. " +
         "Preserve the requested dish and all active dietary and clinical protections.",

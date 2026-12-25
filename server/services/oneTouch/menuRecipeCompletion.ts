@@ -357,11 +357,8 @@ export async function completeMenuRecipe(input: MenuRecipeCompletionInput): Prom
       if (!validMacros(draft)) return fail("nutrition_evidence_invalid");
       // Settle one-serving nutrition against ingredients before any dietary or clinical gate.
       const nutritionCheck = applyNutritionReconciliation(draft, 1);
-      if (!nutritionCheck.ok) {
-        if (attempt === maxAttempts - 1) return fail("nutrition_evidence_invalid");
-        repairGuidance = nutritionCheck.hint;
-        continue;
-      }
+      // Never buy another AI request to argue about numbers.
+      if (!nutritionCheck.ok) return fail("nutrition_evidence_invalid");
       if (lowCarbActive) {
         // Deterministic classifications run first inside the resolver; one
         // bounded batch call handles only unknown names for this draft.

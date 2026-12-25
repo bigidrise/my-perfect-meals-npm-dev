@@ -1,3 +1,4 @@
+import { deriveCarbs } from "../utils/carbClassifier";
 import { applyRefinedMealNutrition, applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition } from "../services/recipeNutritionReconciliation";
 import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
 import { mealMacroSnapshot } from "../../client/src/lib/mealMacroSnapshot";
@@ -195,10 +196,24 @@ describe("recorded recipe fixtures", () => {
     });
   });
 
-  it("does not claim a calculation for the deviled eggs while evidence is missing", () => {
-    const eggs = rows([["3", "large", "eggs"], ["1/4", "cup", "plain nonfat Greek yogurt"],
-      ["1", "tsp", "mustard powder"], ["1", "tsp", "lemon juice"], ["1/2", "tsp", "paprika"]]);
-    expect(reconcileRecipeNutrition({ calories: 219, protein: 19, carbs: 5, fat: 14, ingredients: eggs }, 1).status)
-      .toBe("model_estimate");
+  const eggs = rows([["3", "large", "eggs"], ["1/4", "cup", "plain nonfat Greek yogurt"],
+    ["1", "tsp", "mustard powder"], ["1", "tsp", "lemon juice"], ["1/2", "tsp", "paprika"]]);
+
+  it("replaces a low AI estimate for the deviled eggs with every ingredient's USDA value", () => {
+    expect(reconcileRecipeNutrition({ calories: 219, protein: 19, carbs: 5, fat: 14, ingredients: eggs }, 1)).toEqual({
+      status: "ingredient_based",
+      nutrition: { calories: 266, protein: 26, carbs: 5, fat: 15, starchyCarbs: 0, fibrousCarbs: 5 },
+    });
+  });
+
+  it("names the ingredient it has no data for instead of inventing a value", () => {
+    expect(reconcileRecipeNutrition({ calories: 100, protein: 1, carbs: 1, fat: 1,
+      ingredients: rows([["1", "tsp", "dragon salt blend"]]) }, 1)).toMatchObject({ unresolved: ["dragon salt blend"] });
+  });
+
+  it("does not count plain dairy sugar as starch when a split has to be estimated", () => {
+    expect(deriveCarbs(eggs, 5)).toMatchObject({ starchyCarbs: 0, fibrousCarbs: 5 });
+    expect(deriveCarbs(rows([["1", "cup", "greek yogurt"], ["1", "tbsp", "honey"]]), 20).starchyCarbs).toBeGreaterThan(0);
+    expect(deriveCarbs(rows([["1", "cup", "cooked rice"], ["1", "cup", "milk"]]), 40).starchyCarbs).toBe(40);
   });
 });

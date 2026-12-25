@@ -1,3 +1,4 @@
+import { reconcileRecipeNutrition } from "./recipeNutritionReconciliation";
 import {
   INGREDIENT_MEASUREMENT_GUIDANCE,
   buildIngredientMeasurementRepairHint,
@@ -5120,35 +5121,20 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           ` | ratio=${ratio.toFixed(2)} | servings=${requestedServings} | outcome=${plausible ? 'PASS' : 'FAIL'}`
         );
 
-        if (!plausible && attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          const dir = plausibility.direction === 'under-reported' ? 'under-reported' : 'over-reported';
-          const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
-          lastFixHint =
-            `NUTRITION MISMATCH: Recipe reports ${repPerServing} kcal/serving but ingredient quantities ` +
-            `imply approximately ${Math.round(plausibility.hasCookingMediumOil ? plausibility.baseFoodPerServing : estPerServing)} kcal/serving (ratio ${ratio.toFixed(2)} — ${dir}). ` +
-            (dir === 'under-reported'
-              ? `High-calorie ingredients (oil, butter, flour, sugar, cream) produce far more calories than reported. ` +
-                `Either reduce quantities to match ~${repPerServing} kcal/serving, or correct the reported calories to reflect the actual ingredients.`
-              : `Reported calories exceed what the ingredient quantities could plausibly contain. ` +
-                `Ensure ingredient amounts match the stated calorie level.`) +
-            ` Preserve the requested dish, cuisine and ${requestedServings} serving(s). ` +
-            `Reconcile ingredient quantities, preparation instructions and all per-serving nutrition estimates together. ` +
-            `Recalculate calories, protein, total carbohydrates, starchy carbohydrates, fibrous carbohydrates and fat from the final ingredients. ` +
-            `Do not proportionally scale unrelated macros or invent carbohydrate allocations. ` +
-            `Distinguish cooking-medium oil from oil actually consumed. ` +
-            `Preserve all active allergy, dietary, cultural, physician and clinical restrictions. ` +
-            earlySpecHint;
-          console.warn(`[NUTRITION PLAUSIBILITY] ${dir} — ratio=${ratio.toFixed(2)} — attempt ${attemptCount} — regenerating`);
-          continue;
-        }
-        if (!plausible && previewPermitted()) {
+        // USDA evidence for every ingredient replaces the estimate below, so the
+        // heuristic comparison is moot. Otherwise a mismatch is final: it never
+        // buys another AI request.
+        const fullyCalculable = reconcileRecipeNutrition(
+          { ...mealData, carbs: totalCarbs ?? undefined }, requestedServings,
+          { context: { description } }).status === "ingredient_based";
+        if (!plausible && !fullyCalculable && previewPermitted()) {
           implausibleNutrition = true;
-        } else if (!plausible) {
+        } else if (!plausible && !fullyCalculable) {
           console.error(
-            `[NUTRITION PLAUSIBILITY] Mismatch unresolvable after ${attemptCount} attempts — failing closed`
+            `[NUTRITION PLAUSIBILITY] Mismatch without complete ingredient evidence — failing closed, no AI retry`
           );
           throw Object.assign(
-            new Error("Nutrition evidence remained implausible after bounded regeneration."),
+            new Error("Nutrition evidence is implausible and cannot be calculated."),
             { status: 422, code: "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" },
           );
         }
@@ -5159,20 +5145,16 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       const nutritionCheck = await applyNutritionReconciliation(reconciliationInput, requestedServings, {
         context: { description },
       });
-      const previewThisRecipe = implausibleNutrition ||
-        (!nutritionCheck.ok && attemptCount >= MAX_REGENERATION_ATTEMPTS && previewPermitted());
+      const previewThisRecipe = implausibleNutrition || (!nutritionCheck.ok && previewPermitted());
       if (!nutritionCheck.ok && !previewThisRecipe) {
-        if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          lastFixHint = `${nutritionCheck.hint} ${buildEarlySpecHint(mealData?.ingredients)}`;
-          continue;
-        }
+        console.warn(`[NUTRITION RECONCILIATION] chef: ${nutritionCheck.reasons.join("; ")}; no USDA evidence for: ${nutritionCheck.unresolved?.join(", ") || "none"}`);
         // Say which evidence is missing; never fill it in or certify it.
         const missing = nutritionCheck.reasons.find(reason => reason.startsWith("missing "));
         return {
           success: false,
           source: "error",
           error: [
-            "We couldn't verify this recipe's nutrition against its ingredients. Please try again.",
+            unverifiedNutritionMessage(nutritionCheck.unresolved, preferredLanguage),
             ...(missing ? validateRequestedMealMacros(reconciliationInput, requestedMacros) : []),
           ].join(" "),
           foodProfileViolations: missing
@@ -6141,13 +6123,10 @@ Create the personalized snack for: "${cravingDescription}"`;
 
       const snackNutritionCheck = await applyNutritionReconciliation(snackData, 1);
       if (!snackNutritionCheck.ok) {
-        console.warn(`[NUTRITION RECONCILIATION] snack attempt ${snackAttemptCount}: ${snackNutritionCheck.reasons.join("; ")}`);
-        if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
-          snackLastFixHint = snackNutritionCheck.hint;
-          continue;
-        }
+        console.warn(`[NUTRITION RECONCILIATION] snack: ${snackNutritionCheck.reasons.join("; ")}; no USDA evidence for: ${snackNutritionCheck.unresolved?.join(", ") || "none"}`);
+        // Never buy another AI request to argue about numbers.
         throw Object.assign(
-          new Error("Nutrition evidence remained implausible after bounded regeneration."),
+          new Error("Nutrition evidence is inconsistent and cannot be calculated."),
           { status: 422, code: "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" },
         );
       }
@@ -6614,6 +6593,14 @@ export async function generateMealUnified(
  * serving-basis review. Larger yields and other recipe types keep their own
  * declaration; nothing is assumed for them.
  */
+export function unverifiedNutritionMessage(unresolved: string[] | undefined, language?: string): string {
+  const spanish = /^es(?:-|$)/i.test(language ?? "");
+  const names = unresolved?.join(", ");
+  return spanish
+    ? `No pudimos verificar la información nutricional de esta receta con sus ingredientes.${names ? ` Faltan datos para: ${names}.` : ""} Inténtalo de nuevo.`
+    : `We couldn't verify this recipe's nutrition against its ingredients.${names ? ` No nutrition data for: ${names}.` : ""} Please try again.`;
+}
+
 export function declareSingleServing<T extends MealGenerationResponse>(
   result: T,
   request: Pick<MealGenerationRequest, "type" | "servings">,

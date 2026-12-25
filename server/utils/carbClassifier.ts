@@ -88,6 +88,14 @@ export function deriveCarbs(
   const weightedFibrous = fibrousScore * FIBROUS_DENSITY;
   const totalWeight = weightedStarchy + weightedFibrous;
 
+  // Milk sugar is not starch. With nothing starchy or sweetened present, plain
+  // dairy carbohydrate belongs with the non-starchy sources.
+  const names = ingredients.map(ing => (typeof ing === 'string' ? ing : (ing.name || ing.item || '')).toLowerCase());
+  if (totalWeight === 0 && names.some(name => /\b(yogu?rt|yoghurt|yogur|milk|leche|kefir|kéfir|cottage cheese|ricotta)\b/.test(name)) &&
+      !names.some(name => /\b(sugar|honey|syrup|agave|sweetened|flavou?red|condensed|azúcar|miel|jarabe|condensada)\b/.test(name))) {
+    return { starchyCarbs: 0, fibrousCarbs: totalCarbs, totalCarbs, derived: true };
+  }
+
   if (totalWeight === 0) {
     // No classifiable ingredients — treat all carbs as starchy (conservative for
     // the starch budget: never silently zero-out starchy carbs when the split is unknown).

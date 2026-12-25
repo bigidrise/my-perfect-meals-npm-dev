@@ -2153,6 +2153,29 @@
   ],
   "retrievedAt": "2026-12-24"
  },
+ "Spices, mustard seed, ground": {
+  "dataType": "SR Legacy",
+  "fdcId": 170929,
+  "macrosPer100g": {
+   "calories": 508.0,
+   "carbs": 28.09,
+   "fat": 36.24,
+   "protein": 26.08
+  },
+  "portions": [
+   {
+    "amount": 1.0,
+    "grams": 6.3,
+    "measure": "tbsp"
+   },
+   {
+    "amount": 1.0,
+    "grams": 2.0,
+    "measure": "tsp"
+   }
+  ],
+  "retrievedAt": "2026-12-25"
+ },
  "Spices, onion powder": {
   "dataType": "SR Legacy",
   "fdcId": 171327,
@@ -2817,6 +2840,15 @@
     "amount": 1.0,
     "grams": 170.0,
     "measure": "RACC"
+   },
+   {
+    "amount": 1,
+    "grams": 245,
+    "measure": "cup",
+    "retrievedAt": "2026-12-25",
+    "sourceDataType": "Survey (FNDDS)",
+    "sourceDescription": "Yogurt, Greek, nonfat milk, plain",
+    "sourceFdcId": 2705424
    }
   ],
   "retrievedAt": "2026-12-24"
