@@ -22,6 +22,16 @@ const defaultLookup: Lookup = row => {
   return entry ? canonicalComposition(entry) : null;
 };
 
+// One shape, not a union: the server build runs without strictNullChecks, where
+// `!ok` cannot narrow a union.
+export interface NutritionCheck {
+  ok: boolean;
+  recalculated?: boolean;
+  hint?: string;
+  reasons?: string[];
+  unresolved?: string[];
+}
+
 /** Grams from mass, USDA volume portions, or USDA's own size/clove portions. */
 function ingredientGrams(row: any, source: IngredientComposition): number | null {
   const amount = String(row.quantity ?? row.amount ?? "");
@@ -194,7 +204,7 @@ export function applyBatchNutritionReconciliation(
   recipe: any,
   servings: number,
   options: ReconciliationOptions = {},
-): { ok: true } | { ok: false; hint: string } {
+): NutritionCheck {
   if (!recipe || typeof recipe !== "object") return { ok: false, hint: "NUTRITION MISMATCH: no recipe returned." };
   const totals: any = { ...recipe.nutrition, ingredients: recipe.ingredients };
   const result = applyNutritionReconciliation(totals, 1, options);
@@ -216,7 +226,7 @@ export function applyBatchNutritionReconciliation(
 export function applyRefinedMealNutrition(
   meal: any,
   recipeTotal: boolean,
-): { ok: true } | { ok: false; hint: string } {
+): NutritionCheck {
   const n = meal?.nutrition;
   if (!n) return { ok: true }; // Existing clinical gates decide whether absent numbers are acceptable.
   delete meal.nutritionVerification;
@@ -268,7 +278,7 @@ export function applyNutritionReconciliation(
   recipe: any,
   ingredientServings: number,
   options: ReconciliationOptions = {},
-): { ok: true; recalculated: boolean } | { ok: false; hint: string; reasons: string[]; unresolved?: string[] } {
+): NutritionCheck {
   const result = reconcileRecipeNutrition(recipe, ingredientServings, options);
   if (result.status === "inconsistent") {
     return {

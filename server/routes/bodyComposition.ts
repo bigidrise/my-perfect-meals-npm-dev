@@ -10,7 +10,7 @@ import { createBodyFatSchema, updateBodyFatSchema, CALCULATOR_ESTIMATE_METHOD } 
 import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
 import { assertSameOrg, handleOrgIsolationError } from "../lib/orgIsolation";
 
-import { estimateBodyFatHybrid } from "../../shared/bodyFatEstimation";
+import { estimateBodyFatHybrid, type BodyFatEstimationInput } from "../../shared/bodyFatEstimation";
 
 const router = Router();
 
@@ -249,7 +249,7 @@ router.post("/users/:userId/body-composition/estimate", requireAuth, async (req,
       });
     }
 
-    const estimate = estimateBodyFatHybrid(input);
+    const estimate = estimateBodyFatHybrid(input as BodyFatEstimationInput); // zod requires every field
 
     if (estimate === null || !Number.isFinite(estimate)) {
       return res.status(400).json({ error: "Unable to calculate body fat estimate" });
