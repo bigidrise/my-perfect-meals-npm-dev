@@ -854,6 +854,8 @@ export const consumerFeatureSpanish: Record<string, string> = {
   "Back to menu categories": "Volver a las categorías del menú",
   "Back to dashboard": "Volver al panel principal",
   "Back to Menu": "Volver al menú",
+  "Your dessert snack ideas are still saved. Choose Dessert Snack to see them. If you choose Food Snack, we'll ask before replacing them.": "Tus ideas de refrigerios de tipo postre siguen guardadas. Elige el refrigerio tipo postre para verlas. Si eliges el tipo comida, te preguntaremos antes de reemplazarlas.",
+  "Your food snack ideas are still saved. Choose Food Snack to see them. If you choose Dessert Snack, we'll ask before replacing them.": "Tus ideas de refrigerios tipo comida siguen guardadas. Elige el refrigerio tipo comida para verlas. Si eliges el tipo postre, te preguntaremos antes de reemplazarlas.",
   "Choosing for {{name}}": "Eligiendo para {{name}}",
   "Edit Performance setup": "Editar configuración de rendimiento",
   "1. Pick an idea type": "1. Elige un tipo de idea",

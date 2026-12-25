@@ -1362,6 +1362,13 @@ export default function MyPerfectMenu() {
           <DialogHeader>
             <DialogTitle>{t("What kind of snack would you like?")}</DialogTitle>
           </DialogHeader>
+          {conceptSets.snack?.[0]?.snackType && (
+            <p className="rounded-xl border border-orange-400/40 bg-orange-950/40 p-3 text-sm leading-relaxed text-white">
+              {conceptSets.snack[0].snackType === "dessert"
+                ? t("Your dessert snack ideas are still saved. Choose Dessert Snack to see them. If you choose Food Snack, we'll ask before replacing them.")
+                : t("Your food snack ideas are still saved. Choose Food Snack to see them. If you choose Dessert Snack, we'll ask before replacing them.")}
+            </p>
+          )}
           <div className="grid gap-3 py-2">
             <button type="button" onClick={() => chooseSnackType("food")} className="min-h-20 rounded-2xl border border-white/20 bg-white/5 p-4 text-left hover:border-violet-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300">
               <span className="block font-bold">{t("🍽️ Food Snack")}</span>
