@@ -1095,7 +1095,11 @@ export default function MyPerfectMenu() {
                  )}
               </div>
                {!loadingIdeas && restorationStatus === "succeeded" && (
-                 <div className="flex gap-2">
+                 <div className="flex flex-wrap gap-2">
+                    {/* Leaves this list without removing it; only Clear removes saved ideas. */}
+                    <button type="button" onClick={handleBack} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white">
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Back to Menu")}
+                    </button>
                     {builderContext?.key === "performance_competition" && (
                       <button
                         type="button"

@@ -853,6 +853,7 @@ export const consumerFeatureSpanish: Record<string, string> = {
   "Choose food-style or dessert-style ideas.": "Elige ideas de tipo comida o de tipo postre.",
   "Back to menu categories": "Volver a las categorías del menú",
   "Back to dashboard": "Volver al panel principal",
+  "Back to Menu": "Volver al menú",
   "Choosing for {{name}}": "Eligiendo para {{name}}",
   "Edit Performance setup": "Editar configuración de rendimiento",
   "1. Pick an idea type": "1. Elige un tipo de idea",
