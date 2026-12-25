@@ -50,7 +50,6 @@ const slides = [
 type ModalStep = "choose" | "account-type" | "pro-type";
 
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
-import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 export default function Welcome() {
   const { t } = useConsumerCopy();
@@ -235,14 +234,6 @@ export default function Welcome() {
               : "w-full max-w-sm mx-6"}
           >
             <div className="mpm-welcome-modal relative rounded-2xl bg-black/60 backdrop-blur-xl border border-white/10 p-6 shadow-2xl">
-              {modalStep === "choose" && (
-                <ModalCloseButton
-                  onClick={closeModal}
-                  aria-label={t("Close")}
-                  className="absolute top-4 right-4"
-                />
-              )}
-
               {(modalStep === "account-type" || modalStep === "pro-type") && (
                 <button
                   onClick={() => setModalStep(modalStep === "pro-type" ? "account-type" : "choose")}
@@ -251,14 +242,6 @@ export default function Welcome() {
                 >
                   <ArrowLeft className="h-4 w-4 text-white/60" />
                 </button>
-              )}
-
-              {(modalStep === "account-type" || modalStep === "pro-type") && (
-                <ModalCloseButton
-                  onClick={closeModal}
-                  aria-label={t("Close")}
-                  className="absolute top-4 right-4"
-                />
               )}
 
               {modalStep === "choose" && (
