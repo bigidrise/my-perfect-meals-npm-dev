@@ -38,7 +38,9 @@ export function useModalWalkthrough(tour: PageWalkthrough, open: boolean, availa
 
   const button = open && available && walkthrough ? (
     <button type="button" data-testid="button-modal-walkthrough"
-      onClick={() => setIndex(0)}
+      // Opens the tour; pressed again while it is showing, it closes it.
+      onClick={() => index === null ? setIndex(0) : finish("skipped")}
+      aria-expanded={index !== null}
       className="inline-flex items-center gap-2 rounded-full border border-orange-500/40 px-3 py-2 text-xs font-medium text-white">
       <Compass className="h-4 w-4 text-orange-400" aria-hidden="true" />
       {t("pageTour")}

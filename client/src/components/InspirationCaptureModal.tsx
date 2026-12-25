@@ -32,6 +32,7 @@ import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 import { useToast } from "@/hooks/use-toast";
 import { MealImageSlot } from "@/components/ui/MealImageSlot";
 import { useMealImages } from "@/hooks/useMealImages";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import { useModalWalkthrough } from "@/components/walkthrough/useModalWalkthrough";
 import { recipeMakerModalWalkthrough } from "@/lib/walkthrough/pageWalkthroughRegistry";
 import {
@@ -1004,17 +1005,14 @@ export default function InspirationCaptureModal({
                   <ChevronLeft className="h-5 w-5" /><span className="sr-only"><BackNavigationLabel /></span>
                 </button>
               )}
-              {/* Discard / close — all phases except 3-option preview (which has its own Trash2) */}
+              {/* Close — all phases except 3-option preview (which has its own discard control) */}
               {!(phase === "preview" && options && options.length > 1) && (
-                <button
+                <ModalCloseButton
                   onClick={() => onOpenChange(false)}
-                  title={t("inspiration.deleteScan", "Discard")}
-                  className="absolute right-0 p-1.5 rounded-lg text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-all active:scale-95"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                  className="absolute right-0"
+                />
               )}
-              <DialogTitle className="text-xl font-bold text-white">
+              <DialogTitle className="px-16 text-center text-xl font-bold text-white">
                 {isSmartScan
                   ? (isCompanionScan ? t("inspiration.scanFoodFor", { name: profileName }) : t("inspiration.productScan"))
                   : (phase === "options" ? t("inspiration.customizeMeal") : foodCopy("Recipe Maker"))}
