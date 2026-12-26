@@ -6151,6 +6151,9 @@
     "applicationNote": "Los afiliados estándar se inscriben directamente. Las colaboraciones fundadoras y estratégicas requieren solicitud y aprobación. Los creadores consolidados también pueden solicitar condiciones negociadas individualmente. Una suscripción de organización no concede automáticamente las condiciones de socio fundador."
   },
   "businessNavigation": {
+    "organizationRequiredTitle": "Primero configura tu organización",
+    "organizationRequiredBody": "Necesitas configurar una organización antes de poder abrir esta sección.",
+    "organizationRequiredAction": "Configurar organización",
     "suite": "Suite Empresarial",
     "organizations": "Organizaciones",
     "successCenter": "Centro de éxito",

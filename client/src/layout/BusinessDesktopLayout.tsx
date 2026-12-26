@@ -10,6 +10,7 @@ import {
   Megaphone,
 } from "lucide-react";
 import DesktopHeader from "./DesktopHeader";
+import { useOrganizationRequired } from "./useOrganizationRequired";
 import { preloadBusinessDashboardChunk } from "@/lib/businessDashboardCache";
 
 export const BUSINESS_NAV = [
@@ -53,6 +54,7 @@ export default function BusinessDesktopLayout({
 }) {
   const [location] = useLocation();
   const { t } = useTranslation();
+  const organization = useOrganizationRequired();
 
   return (
     <div className="flex h-screen overflow-hidden bg-neutral-950 text-white">
@@ -80,6 +82,7 @@ export default function BusinessDesktopLayout({
               <Link
                 key={path}
                 href={path}
+                onClick={organization.guard(path)}
                 onMouseEnter={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 onFocus={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
@@ -112,6 +115,7 @@ export default function BusinessDesktopLayout({
         <DesktopHeader />
         <main className="relative flex-1 overflow-y-auto">{children}</main>
       </div>
+      {organization.modal}
     </div>
   );
 }

@@ -5874,6 +5874,9 @@
     "applicationNote": "Standard affiliates enroll directly. Founding and strategic partnerships require application and approval. Established creators may also request individually negotiated terms. An Organization subscription does not automatically grant founding-partner terms."
   },
   "businessNavigation": {
+    "organizationRequiredTitle": "Set up your organization first",
+    "organizationRequiredBody": "You need to set up an organization before you can open this.",
+    "organizationRequiredAction": "Set up organization",
     "suite": "Business Suite",
     "organizations": "Organizations",
     "successCenter": "Success Center",
