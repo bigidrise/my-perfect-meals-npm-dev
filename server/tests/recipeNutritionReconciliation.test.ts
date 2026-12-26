@@ -1,5 +1,5 @@
 import { deriveCarbs } from "../utils/carbClassifier";
-import { applyRefinedMealNutrition, applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition } from "../services/recipeNutritionReconciliation";
+import { applyRefinedMealNutrition, applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition, applyIngredientNutritionWhenComplete } from "../services/recipeNutritionReconciliation";
 import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
 import { mealMacroSnapshot } from "../../client/src/lib/mealMacroSnapshot";
 import { selectionForRecipe } from "../../shared/mealShoppingSelection";
@@ -215,5 +215,21 @@ describe("recorded recipe fixtures", () => {
     expect(deriveCarbs(eggs, 5)).toMatchObject({ starchyCarbs: 0, fibrousCarbs: 5 });
     expect(deriveCarbs(rows([["1", "cup", "greek yogurt"], ["1", "tbsp", "honey"]]), 20).starchyCarbs).toBeGreaterThan(0);
     expect(deriveCarbs(rows([["1", "cup", "cooked rice"], ["1", "cup", "milk"]]), 40).starchyCarbs).toBe(40);
+  });
+
+  it("replaces numbers only when every ingredient is known, and never rejects", () => {
+    const known: any = { calories: 219, protein: 19, carbs: 5, fat: 14, ingredients: eggs };
+    expect(applyIngredientNutritionWhenComplete(known)).toBe(true);
+    expect(known).toMatchObject({ calories: 266, protein: 26, nutritionVerification: "ingredient_reconciled" });
+    const unknown: any = { calories: 100, ingredients: rows([["1", "tsp", "dragon salt blend"]]) };
+    expect(applyIngredientNutritionWhenComplete(unknown)).toBe(false);
+    expect(unknown).toEqual({ calories: 100, ingredients: unknown.ingredients });
+  });
+
+  it("corrects a rounding overshoot of starch in a batch without another request", () => {
+    const batch: any = { ingredients: rows([["1", "tsp", "dragon salt blend"]]),
+      nutrition: { calories: 400, protein: 10, carbs: 50, fat: 18, starchyCarbs: 52, fibrousCarbs: 0 } };
+    expect(applyBatchNutritionReconciliation(batch, 2).ok).toBe(true);
+    expect(batch.nutrition.starchyCarbs).toBe(50);
   });
 });

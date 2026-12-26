@@ -113,7 +113,7 @@ import { applyOncologySymptomPriority, oncologySymptomPriorityEnabled } from './
 import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
 import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements, normalizeGeneratedIngredientRows } from './calorieEstimator';
-import { applyNutritionReconciliation, recipePreviewPermitted } from './recipeNutritionReconciliation';
+import { applyNutritionReconciliation, recipePreviewPermitted, unverifiedNutritionMessage, applyIngredientNutritionWhenComplete } from './recipeNutritionReconciliation';
 import { fromScratchComponentGuidance, withSubstitutionNotice } from "./wholeFoodStandard";
 import { normalizeAndCheckMealIngredients, recalculateNutritionIfImplausible, splitSpecificationFindings } from './mealCompletionPipeline';
 import { mealVerificationFailure } from "./mealVerificationFailure";
@@ -3086,7 +3086,10 @@ export async function generateCravingMealOptions(
   );
 
   // If majority fail validation, regenerate once with stricter, targeted prompt
-  if (valid.length < minValidOptions) {
+  // A shortfall caused only by nutrition figures never buys another AI request.
+  const nutritionExplainsShortfall = (usable: number, wanted: number) =>
+    nutritionOnlyFailures.length > 0 && usable + nutritionOnlyFailures.length >= wanted;
+  if (valid.length < minValidOptions && !nutritionExplainsShortfall(valid.length, minValidOptions)) {
     const previousRawOptions = rawOptions;
     console.warn(`[VARIETY ENGINE] Only ${valid.length}/3 options passed validation — regenerating with strict prompt`);
 
@@ -3124,12 +3127,12 @@ export async function generateCravingMealOptions(
     }
   }
 
-  // One more bounded repair when nothing is usable and the problem is wrong
-  // nutrition figures or a refused ingredient. Formatting-only exhaustion keeps
+  // One more bounded repair when nothing is usable and an ingredient was refused.
+  // Wrong nutrition figures alone never trigger it. Formatting-only exhaustion keeps
   // the existing two-attempt limit.
   const { protocol_envelope_violation: _refused, ...otherRejections } = lastAttemptRejections;
   if (rawOptions.length === 0 && !refillSignal &&
-      (lastAttemptRejections.protocol_envelope_violation || lastAttemptRejections.nutrition_inconsistent) &&
+      lastAttemptRejections.protocol_envelope_violation &&
       (Object.keys(otherRejections).length === 0 || isRepairableRejection(otherRejections))) {
     try {
       rawOptions = await attempt(true);
@@ -3168,7 +3171,8 @@ export async function generateCravingMealOptions(
   // attempt to fill the missing slots.  Best-effort: if the retry also returns
   // excluded names or fails, the surviving options (1-2) are returned as-is.
   // The caller (route) returns a 422 only when rawFiltered is entirely empty.
-  if ((cravingSelection || (excludeMeals && excludeMeals.length > 0)) && rawFiltered.length < 3) {
+  if ((cravingSelection || (excludeMeals && excludeMeals.length > 0)) && rawFiltered.length < 3 &&
+      !nutritionExplainsShortfall(rawFiltered.length, 3)) {
     const missing = 3 - rawFiltered.length;
     console.warn(`[VARIETY ENGINE] excludeMeals: only ${rawFiltered.length}/3 options survive — retrying to fill ${missing} slot(s)`);
     try {
@@ -3378,6 +3382,11 @@ export async function generateCravingMealOptions(
       enumerable: false,
     });
   }
+  // Tells the route how much of a shortfall came from nutrition figures.
+  Object.defineProperty(verifiedOptions, "nutritionRejectedCount", {
+    value: nutritionOnlyFailures.length,
+    enumerable: false,
+  });
   return verifiedOptions;
 }
 
@@ -4199,6 +4208,8 @@ GENERATION RULES:
     source: 'ai',
     mealType: 'beverages',
   };
+  // Ingredient evidence replaces the estimate before any clinical check reads it.
+  applyIngredientNutritionWhenComplete(unifiedMeal);
 
   console.log(`✅ [CREATE-WITH-CHEF/BEVERAGE] Generated: ${unifiedMeal.name}`);
 
@@ -6593,14 +6604,6 @@ export async function generateMealUnified(
  * serving-basis review. Larger yields and other recipe types keep their own
  * declaration; nothing is assumed for them.
  */
-export function unverifiedNutritionMessage(unresolved: string[] | undefined, language?: string): string {
-  const spanish = /^es(?:-|$)/i.test(language ?? "");
-  const names = unresolved?.join(", ");
-  return spanish
-    ? `No pudimos verificar la información nutricional de esta receta con sus ingredientes.${names ? ` Faltan datos para: ${names}.` : ""} Inténtalo de nuevo.`
-    : `We couldn't verify this recipe's nutrition against its ingredients.${names ? ` No nutrition data for: ${names}.` : ""} Please try again.`;
-}
-
 export function declareSingleServing<T extends MealGenerationResponse>(
   result: T,
   request: Pick<MealGenerationRequest, "type" | "servings">,

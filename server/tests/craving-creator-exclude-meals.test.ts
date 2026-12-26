@@ -667,3 +667,21 @@ describe("Craving category generation, selection and refill — mocked Chef, act
     expect(reviews).toHaveLength(0);
   });
 });
+
+describe("nutrition figures never buy another AI request", () => {
+  it("keeps the verified recipe and makes one call when the others only fail nutrition", async () => {
+    const options = makeOpts(["Garlic Chicken Plate", "Smoky Chicken Plate", "Lemon Chicken Plate"]);
+    for (const option of options.slice(1)) {
+      option.ingredients = [{ name: "dragon salt blend", notes: "", quantity: "1", unit: "tsp" }];
+      option.calories = 40;
+    }
+    mockCreate.mockReset();
+    mockCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify(options) } }] });
+
+    const result = await generateCravingMealOptions("garlic chicken", "dinner", undefined, []);
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect((result ?? []).length).toBe(1);
+    expect((result as any).nutritionRejectedCount).toBe(2);
+  });
+});

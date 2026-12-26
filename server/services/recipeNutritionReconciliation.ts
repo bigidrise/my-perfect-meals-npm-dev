@@ -32,6 +32,14 @@ export interface NutritionCheck {
   unresolved?: string[];
 }
 
+export function unverifiedNutritionMessage(unresolved: string[] | undefined, language?: unknown): string {
+  const spanish = /^es(?:-|$)/i.test(String(language ?? ""));
+  const names = unresolved?.join(", ");
+  return spanish
+    ? `No pudimos verificar la información nutricional de esta receta con sus ingredientes.${names ? ` Faltan datos para: ${names}.` : ""} Inténtalo de nuevo.`
+    : `We couldn't verify this recipe's nutrition against its ingredients.${names ? ` No nutrition data for: ${names}.` : ""} Please try again.`;
+}
+
 /** Grams from mass, USDA volume portions, or USDA's own size/clove portions. */
 function ingredientGrams(row: any, source: IngredientComposition): number | null {
   const amount = String(row.quantity ?? row.amount ?? "");
@@ -197,6 +205,18 @@ export function reconcileRecipeNutrition(
 }
 
 /**
+ * Replaces the numbers only when every ingredient has USDA evidence; otherwise
+ * the recipe is left untouched for the caller's existing checks. For paths that
+ * did not reconcile before, so it never rejects a meal.
+ */
+export function applyIngredientNutritionWhenComplete(recipe: any, ingredientServings = 1): boolean {
+  const result = reconcileRecipeNutrition(recipe, ingredientServings);
+  if (result.status !== "ingredient_based") return false;
+  Object.assign(recipe, result.nutrition, { nutritionVerification: "ingredient_reconciled" });
+  return true;
+}
+
+/**
  * For recipes whose `nutrition` is the whole batch (desserts and beverages):
  * reconciles totals and re-derives `perServingNutrition` from them.
  */
@@ -211,6 +231,10 @@ export function applyBatchNutritionReconciliation(
   if (!result.ok) return result;
   const { ingredients: _ingredients, nutritionVerification, ...nutrition } = totals;
   recipe.nutritionVerification = nutritionVerification;
+  // A rounding overshoot within tolerance is corrected, not sent back to the model.
+  if (recipe.nutrition && Number(recipe.nutrition.starchyCarbs) > Number(recipe.nutrition.carbs)) {
+    recipe.nutrition.starchyCarbs = Number(recipe.nutrition.carbs);
+  }
   if (result.recalculated) {
     recipe.nutrition = nutrition;
     recipe.perServingNutrition = Object.fromEntries(["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"]

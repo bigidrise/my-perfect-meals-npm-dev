@@ -6,7 +6,7 @@ import { getMeasurementPromptBlock, MeasurementSystem } from "../../shared/units
 import { computeMedicalBadges, computeAlphaGalBadge } from "../services/medicalBadges";
 import { normalizeIngredients } from "../services/ingredientNormalizer";
 import { validateGeneratedIngredientMeasurements } from "../services/calorieEstimator";
-import { applyBatchNutritionReconciliation } from "../services/recipeNutritionReconciliation";
+import { applyBatchNutritionReconciliation, unverifiedNutritionMessage } from "../services/recipeNutritionReconciliation";
 import { enforceGeneratedMeasurementValidation } from "../services/humanFoodContext/generatedMeasurementValidation";
 import { db } from "../db";
 import { users } from "@shared/schema";
@@ -1311,17 +1311,14 @@ BEVERAGE INGREDIENT MEASUREMENT REQUIREMENTS:
       // Settle nutrition against ingredients before any protocol or clinical gate.
       const nutritionCheck = applyBatchNutritionReconciliation(meal, serving.count);
       if (!nutritionCheck.ok) {
+        // Ingredient evidence already had its chance to calculate the numbers.
+        // A remaining discrepancy never buys another AI request.
         recordRejectedHumanFoodCandidate(humanFoodExecutionState, meal);
-        if (attempt >= MAX_BEVERAGE_ATTEMPTS) {
-          return { status: 422, body: {
-            error: "BEVERAGE_NUTRITION_INCONSISTENT",
-            message: "We couldn't verify the nutrition for this drink. Please try again.",
-            retryable: true,
-          } };
-        }
-        beverageScan = { passed: false, message: nutritionCheck.hint } as any;
-        beverageValidation = null;
-        continue;
+        return { status: 422, body: {
+          error: "BEVERAGE_NUTRITION_INCONSISTENT",
+          message: unverifiedNutritionMessage(nutritionCheck.unresolved, req.body?.preferredLanguage),
+          retryable: true,
+        } };
       }
 
       // ── Layer 2: Post-gen protocol scan (dietary restriction compliance) ──

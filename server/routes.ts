@@ -7938,6 +7938,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const finalContract = createDishContract;
         const finalMeaning = createDishMeaningV1;
         const cravingAcceptedChoices = [...formattedOptions];
+        // A shortfall caused by nutrition figures never buys a replacement call.
+        const nutritionDropped = Number((mealOptions as any)?.nutritionRejectedCount ?? 0);
+        let nutritionShortfall = nutritionDropped > 0 && formattedOptions.length + nutritionDropped >= 3;
         const passesBglGate = (meal: any): boolean => {
           if (!protocolEnvelope.hasDiabetes) return true;
           return passesDiabeticGlucoseGate(meal);
@@ -7999,6 +8002,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           maxRefillCalls: 2,
           deadlineAt: Math.min(startTime + 100_000, Date.now() + 45_000),
           generate: async (_call, excludedNames, signal) => {
+            if (nutritionShortfall) return [];
             const replacements = await generateCravingMealOptions(
               `${cravingInput}\n\n[${cravingSelection ? "CRAVING CATEGORY" : "CREATE A DISH"} FINAL CHOICE REFILL] ` +
               `Produce meaningfully distinct dishes preserving the same culinary intent under the unchanged ` +
@@ -8024,6 +8028,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               diabetesAttempt,
               cravingSelection,
             );
+            if (Number((replacements as any)?.nutritionRejectedCount ?? 0) > 0) nutritionShortfall = true;
             return replacements ?? [];
           },
           validate: releaseReplacementBatch,

@@ -188,7 +188,8 @@ describe("Dessert Creator shared three-choice handler", () => {
     const result = await generate();
     expect(result.status).toBeGreaterThanOrEqual(400);
     expect(result.data.choices).toBeUndefined();
-    expect(mockCreate).toHaveBeenCalledTimes(4);
+    // A nutrition rejection never buys the spare replacement call.
+    expect(mockCreate).toHaveBeenCalledTimes(failure === "nutrition" ? 3 : 4);
     expect(mockComplete).not.toHaveBeenCalled();
     expect(mockRelease).toHaveBeenCalledTimes(1);
     expect(mockImage).not.toHaveBeenCalled();

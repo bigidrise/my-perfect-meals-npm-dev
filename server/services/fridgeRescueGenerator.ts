@@ -1,3 +1,4 @@
+import { applyIngredientNutritionWhenComplete } from "./recipeNutritionReconciliation";
 import { resolveMeasurementSystem } from "@shared/units";
 import OpenAI from 'openai';
 import { getLanguageInstruction } from '../utils/languageInstruction';
@@ -114,7 +115,7 @@ interface FridgeRescueMeal {
   cookingTime: string;
   difficulty: 'Easy' | 'Medium';
   imageUrl?: string;
-  nutritionVerification?: "consistency_checked_estimate";
+  nutritionVerification?: "consistency_checked_estimate" | "ingredient_reconciled";
   medicalBadges: Array<{
     id: string;
     label: string;
@@ -522,6 +523,12 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         continue;
       }
 
+      // Correct the numbers from the ingredients before judging them. Only for one
+      // serving: with more, this prompt does not say whether values are totals.
+      const reconciled: any = { ingredients: mealIngredients };
+      const ingredientBased = servings === 1 && applyIngredientNutritionWhenComplete(reconciled);
+      if (ingredientBased) Object.assign(meal, reconciled, { ingredients: meal.ingredients });
+
       // Preserve supplied nutrition, including genuine zero values.
       const calories = safeMacroValue(meal.calories);
       const protein = safeMacroValue(meal.protein);
@@ -570,7 +577,7 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         cookingTime: meal.cookingTime || displayCopy.minutes(20),
         difficulty: meal.difficulty || "Easy",
         medicalBadges: getMedicalBadges({ ...meal, calories, protein, fat, carbs: totalCarbs, starchyCarbs, fibrousCarbs }, userConditions),
-        nutritionVerification: "consistency_checked_estimate",
+        nutritionVerification: ingredientBased ? "ingredient_reconciled" : "consistency_checked_estimate",
       };
 
       processedMeals.push(processedMeal);
