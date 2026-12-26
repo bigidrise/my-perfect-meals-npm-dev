@@ -782,6 +782,7 @@
     "generationFailed": "Generación Fallida"
   },
   "savedMeals": {
+    "nutritionIncompleteNoLog": "La información nutricional está incompleta; no se puede registrar esta comida.",
     "removedDescription": "«{{title}}» se eliminó de favoritos.",
     "loadingMore": "Cargando…",
     "loadMore": "Cargar más ({{count}} restantes)",
@@ -1512,6 +1513,7 @@
     "unableToSwitch": "No se Puede Cambiar"
   },
   "weeklyBoard": {
+    "totalsIncomplete": "Totales incompletos: algunas comidas tienen información nutricional desconocida.",
     "bulkLogSkipped": "Se omitieron {{count}} con información nutricional incompleta.",
     "mealPlanSaveUnconfirmed": "Guardado no confirmado",
     "mealPlanSaveUnconfirmedDesc": "No se pudo confirmar el guardado de los cambios en tu plan de comidas. Revisa tu plan e inténtalo de nuevo.",

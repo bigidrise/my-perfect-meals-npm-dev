@@ -558,7 +558,7 @@ describe("My Perfect Menu protected dessert retry boundary", () => {
     expect(result.meal?.diabeticMemory).not.toEqual(older.snapshot);
   });
 
-  it("validates a deterministic Chef fallback with the same attempt before attaching its stamp", async () => {
+  it("returns no stock meal for a requested dish when the provider fails", async () => {
     const older = diabetesAttempt(80);
     const frozen = diabetesAttempt(100);
     mockCreate.mockImplementation(async (params: any) => {
@@ -577,18 +577,16 @@ describe("My Perfect Menu protected dessert retry boundary", () => {
       safetyAlreadyChecked: true,
     });
 
-    expect(result.success).toBe(true);
-    expect(result.source).toBe("fallback");
-    expect(mockLoadGenerationProtocolEnvelope).toHaveBeenCalledWith("patient", frozen);
-    expect(resolveHubCouplingSpy.mock.calls.every((call) => call[3] === frozen)).toBe(true);
-    expect(validateMealForHubSpy).toHaveBeenCalledWith(
-      expect.any(Object),
-      "diabetic",
-      expect.objectContaining({
-        customRules: expect.objectContaining({ glucoseState: frozen.context.latestGlucose?.state }),
-      }),
-    );
-    expect(result.meal?.diabeticMemory).toEqual(frozen.snapshot);
-    expect(result.meal?.diabeticMemory).not.toEqual(older.snapshot);
+    expect(result.success).toBe(false);
+    expect(result.meal).toBeUndefined();
+    expect(result.error).toContain("No substitute was used");
+
+    const snack = await generateMealUnified({
+      type: "snack-creator", mealType: "snack", input: "apple cinnamon snack",
+      userId: "patient", safetyAlreadyChecked: true, preferredLanguage: "es",
+    });
+    expect(snack.success).toBe(false);
+    expect(snack.meal).toBeUndefined();
+    expect(snack.error).toContain("No se usó ningún sustituto");
   });
 });

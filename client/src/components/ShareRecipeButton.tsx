@@ -11,6 +11,7 @@
  * appends ?via=TOKEN so attribution survives the signup → checkout journey.
  */
 
+import { knownNutrient } from "@shared/knownNutrition";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Share2, Lock } from "lucide-react";
@@ -62,7 +63,12 @@ export default function ShareRecipeButton({
   const description = recipe.description || "";
 
   const macroSummary = recipe.nutrition
-    ? `${recipe.nutrition.calories || 0} cal | ${recipe.nutrition.protein || 0}g protein | ${recipe.nutrition.carbs || 0}g carbs | ${recipe.nutrition.fat || 0}g fat`
+    // Unrecorded values are left out rather than shared as zero.
+    ? ([["calories", " cal"], ["protein", "g protein"], ["carbs", "g carbs"], ["fat", "g fat"]] as const)
+        .flatMap(([key, label]) => {
+          const value = knownNutrient(recipe.nutrition?.[key]);
+          return value === null ? [] : [`${value}${label}`];
+        }).join(" | ")
     : "";
 
   const ingredientsList =

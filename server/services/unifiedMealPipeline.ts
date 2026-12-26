@@ -824,6 +824,17 @@ function unavailableTemplateResponse(language?: string): MealGenerationResponse 
   };
 }
 
+/** A dish the person asked for is never swapped for a stock meal when creation fails. */
+function requestedDishUnavailableResponse(language?: string): MealGenerationResponse {
+  return {
+    success: false,
+    source: 'error',
+    error: /^es(?:[-_]|$)/i.test(language ?? '')
+      ? 'No pudimos crear el platillo que pediste en este intento. No se usó ningún sustituto. Inténtalo de nuevo.'
+      : "We couldn't create the dish you asked for this time. No substitute was used. Please try again.",
+  };
+}
+
 export async function generateCravingMealUnified(
   cravingInput: string,
   mealType: string,
@@ -1587,71 +1598,8 @@ The instructions field MUST be an array of ordered strings; each element is one 
         throw aiError;
       }
 
-      // AI failed for a non-GLP-1 reason - fall back to deterministic catalog
-      console.error(`❌ AI generation failed, using catalog fallback:`, aiError.message);
-      
-      let fallback: ReturnType<typeof getDeterministicFallback>;
-    try {
-      fallback = getDeterministicFallback(validMealType, [cravingInput]);
-    } catch (fallbackError) {
-      if (fallbackError instanceof TemplateNutritionError) {
-        return unavailableTemplateResponse(preferredLanguage);
-      }
-      throw fallbackError;
-    }
-      const CRAVING_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
-      const rawFallbackMeal: UnifiedMeal = {
-        id: fallback.id,
-        name: fallback.name,
-        description: fallback.description,
-        ingredients: fallback.ingredients,
-        instructions: fallback.instructions,
-        calories: fallback.calories,
-        protein: fallback.protein,
-        carbs: fallback.carbs,
-        starchyCarbs: 0,
-        fibrousCarbs: 0,
-        fat: fallback.fat,
-        cookingTime: '20 minutes',
-        difficulty: 'Easy',
-        imageUrl: fallback.imageUrl,
-        medicalBadges: [],
-        source: 'catalog',
-        // Hard guarantee: unverified catalog fallbacks are never vegan/veg/pesc compliant
-        dietaryComplianceVerified: CRAVING_DIET_VALIDATION_REQUIRED.includes(cravingPrimaryDiet) ? false : undefined,
-      };
-      
-      // ENFORCE CARBS: Derive from ingredients for catalog fallback
-      const unifiedMeal = enforceCarbs(rawFallbackMeal);
-
-      if (!hasCravingIngredientIntegrity(unifiedMeal.ingredients)) {
-        return unavailableTemplateResponse(preferredLanguage);
-      }
-
-
-      // ── GLP-1 defense-in-depth: validate fallback before serving ─────────────
-      // Even for non-GLP-1 AI errors, the catalog fallback must pass GLP-1 targets
-      // before it can be returned to an active GLP-1 patient.
-      if (glp1Targets) {
-        const fallbackVr = validateMealForDiet(unifiedMeal as any, 'glp1', undefined, validMealType === 'snack', glp1Targets);
-        if (!fallbackVr.isValid) {
-          console.warn(
-            `💊 [CRAVING/UNIFIED] Catalog fallback "${unifiedMeal.name}" fails GLP-1 validation — ` +
-            `rejecting rather than serving non-compliant meal. Violations:`, fallbackVr.violations
-          );
-          // Throw so the outer retry loop can try a different prompt variant.
-          throw new Error(`GLP-1 validation failed (catalog fallback): ${fallbackVr.violations.join('; ')}`);
-        }
-        console.log(`✅ [CRAVING/UNIFIED] Catalog fallback "${unifiedMeal.name}" passes GLP-1 validation`);
-      }
-      
-      await cacheMeals(signature, [unifiedMeal], validMealType, 'template');
-      
-      return {
-        success: true,
-        meal: unifiedMeal,
-        source: 'catalog'
-      };
+      console.error("Requested dish generation failed; no stock meal substituted.");
+      return requestedDishUnavailableResponse(preferredLanguage);
     }
   }
 }
@@ -5775,82 +5723,8 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       return mealVerificationFailure(error, preferredLanguage);
     }
     
-    // Fallback to deterministic template
-    // Never manufacture nutrition to satisfy clinical targets.
-    if (glp1Targets) {
-      return unavailableTemplateResponse(preferredLanguage);
-    }
-
-    let fallback: ReturnType<typeof getDeterministicFallback>;
-    try {
-      fallback = getDeterministicFallback(validMealType, [description]);
-    } catch (fallbackError) {
-      if (fallbackError instanceof TemplateNutritionError) {
-        return unavailableTemplateResponse(preferredLanguage);
-      }
-      throw fallbackError;
-    }
-    const CHEF_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
-    const chefFallbackPrimaryDiet = dietType ? String(dietType).toLowerCase() : '';
-    const fallbackMeal: UnifiedMeal = {
-      id: fallback.id,
-      name: fallback.name,
-      description: fallback.description,
-      ingredients: fallback.ingredients,
-      instructions: fallback.instructions,
-      calories: fallback.calories,
-      protein: fallback.protein,
-      carbs: fallback.carbs,
-      starchyCarbs: 0,
-      fibrousCarbs: 0,
-      fat: fallback.fat,
-      cookingTime: '20 minutes',
-      difficulty: 'Easy',
-      imageUrl: fallback.imageUrl,
-      medicalBadges: [],
-      source: 'fallback',
-      // Hard guarantee: unverified fallbacks are never vegan/veg/pesc compliant
-      dietaryComplianceVerified: CHEF_DIET_VALIDATION_REQUIRED.includes(chefFallbackPrimaryDiet) ? false : undefined,
-    };
-
-    // ── Post-scan the deterministic fallback (full envelope + PIN override) ──
-    // The resilience path must never bypass safety enforcement.
-    const _chefFallbackEnvelope = protocolEnvelope ?? (userId
-      ? diabetesSubjectScope === "personal"
-        ? await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt, { personalSubject: true })
-        : await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt)
-      : buildGuestEnvelope());
-    const _chefFallbackScan = scanGeneratedOutput(fallbackMeal, _chefFallbackEnvelope, {
-      generatorName: 'create_with_chef_fallback',
-      overriddenAllergens: overriddenAllergens?.length ? overriddenAllergens : undefined,
-    });
-    if (!_chefFallbackScan.passed) {
-      console.error(`🚫 [CREATE-WITH-CHEF] Deterministic fallback "${fallbackMeal.name}" failed the protocol scan — returning safe failure.`);
-      return {
-        success: false,
-        source: 'error',
-        error: 'We could not generate a meal that meets your dietary safety requirements right now. Please try again.',
-      };
-    }
-
-    const requestedFallbackViolations = validateRequestedMealMacros(fallbackMeal, requestedMacros);
-    if (requestedFallbackViolations.length) {
-      return {
-        success: false,
-        source: 'error',
-        error: `The fallback could not meet your requested meal macros. ${requestedFallbackViolations.join(" ")}`,
-      };
-    }
-
-    const fallbackResult: MealGenerationResponse = {
-      success: true,
-      meal: fallbackMeal,
-      meals: [fallbackMeal],
-      source: 'fallback'
-    };
-    return resolvedDiabetesAttempt && userId
-      ? validateAndStampDiabetesResult(fallbackResult, userId, validMealType, resolvedDiabetesAttempt)
-      : fallbackResult;
+    console.error("Requested dish generation failed; no stock meal substituted.");
+    return requestedDishUnavailableResponse(preferredLanguage);
   }
 }
 /**
@@ -6541,73 +6415,8 @@ Create the personalized snack for: "${cravingDescription}"`;
       };
     }
     
-    // Fallback to deterministic template for snacks
-    // Never manufacture nutrition to satisfy clinical targets.
-    if (glp1Targets) {
-      return unavailableTemplateResponse(preferredLanguage);
-    }
-
-    let fallback: ReturnType<typeof getDeterministicFallback>;
-    try {
-      fallback = getDeterministicFallback('snack', [cravingDescription]);
-    } catch (fallbackError) {
-      if (fallbackError instanceof TemplateNutritionError) {
-        return unavailableTemplateResponse(preferredLanguage);
-      }
-      throw fallbackError;
-    }
-    const SNACK_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
-    const snackFallbackPrimaryDiet = dietType ? String(dietType).toLowerCase() : '';
-    const fallbackSnack: UnifiedMeal = {
-      id: fallback.id,
-      name: fallback.name,
-      description: fallback.description,
-      ingredients: fallback.ingredients,
-      instructions: fallback.instructions,
-      calories: fallback.calories,
-      protein: fallback.protein,
-      carbs: fallback.carbs,
-      starchyCarbs: 0,
-      fibrousCarbs: 0,
-      fat: fallback.fat,
-      cookingTime: '5 minutes',
-      difficulty: 'Easy',
-      imageUrl: fallback.imageUrl,
-      medicalBadges: [],
-      source: 'fallback',
-      // Hard guarantee: unverified fallbacks are never vegan/veg/pesc compliant
-      dietaryComplianceVerified: snackFallbackPrimaryDiet && SNACK_DIET_VALIDATION_REQUIRED.includes(snackFallbackPrimaryDiet) ? false : undefined,
-    };
-
-    // ── Post-scan the deterministic fallback (full envelope + PIN override) ──
-    // The resilience path must never bypass safety enforcement.
-    const _snackFallbackEnvelope = protocolEnvelope ?? (userId
-      ? diabetesSubjectScope === "personal"
-        ? await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt, { personalSubject: true })
-        : await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt)
-      : buildGuestEnvelope());
-    const _snackFallbackScan = scanGeneratedOutput(fallbackSnack, _snackFallbackEnvelope, {
-      generatorName: 'snack_creator_fallback',
-      overriddenAllergens: overriddenAllergens?.length ? overriddenAllergens : undefined,
-    });
-    if (!_snackFallbackScan.passed) {
-      console.error(`🚫 [SNACK] Deterministic fallback "${fallbackSnack.name}" failed the protocol scan — returning safe failure.`);
-      return {
-        success: false,
-        source: 'error',
-        error: 'We could not generate a snack that meets your dietary safety requirements right now. Please try again.',
-      };
-    }
-
-    const fallbackResult: MealGenerationResponse = {
-      success: true,
-      meal: fallbackSnack,
-      meals: [fallbackSnack],
-      source: 'fallback'
-    };
-    return resolvedDiabetesAttempt && userId
-      ? validateAndStampDiabetesResult(fallbackResult, userId, "snack", resolvedDiabetesAttempt)
-      : fallbackResult;
+    console.error("Requested dish generation failed; no stock meal substituted.");
+    return requestedDishUnavailableResponse(preferredLanguage);
   }
 }
 

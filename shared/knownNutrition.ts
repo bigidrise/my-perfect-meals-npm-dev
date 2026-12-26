@@ -23,3 +23,52 @@ export function boardNutrition(nutrition: any) {
     carbs: knownNutrient(n.carbs), fat: knownNutrient(n.fat),
   };
 }
+
+type Macro = "calories" | "protein" | "carbs" | "fat";
+const MACROS = ["protein", "carbs", "fat"] as const;
+
+/** The recorded value under any stored name, or null when it was never recorded. */
+export function readNutrient(meal: any, key: string): number | null {
+  for (const source of [meal?.nutrition, meal?.macros, meal]) {
+    for (const name of [key, ...(ALIASES[key] ?? [])]) {
+      const value = knownNutrient(source?.[name]);
+      if (value !== null) return value;
+    }
+  }
+  return null;
+}
+
+/** Calories can also be worked out when all three macros are recorded. */
+export function isNutrientKnown(meal: any, key: Macro): boolean {
+  return hasNutrient(meal, key) || (key === "calories" && canLogNutrition(meal));
+}
+
+/** A meal with a missing macro must not be logged, because it would count as zero. */
+export function canLogNutrition(meal: any): boolean {
+  return MACROS.every(key => hasNutrient(meal, key));
+}
+
+/** Blanks (null) the values a meal never recorded, for display. */
+export function maskUnknownNutrition<T extends Record<string, any>>(meal: any, values: T) {
+  const masked: Record<string, any> = { ...values };
+  for (const key of ["calories", ...MACROS] as Macro[]) {
+    if (!isNutrientKnown(meal, key)) masked[key] = null;
+  }
+  if (!hasNutrient(meal, "carbs")) masked.starchyCarbs = masked.fibrousCarbs = null;
+  return masked as { [K in keyof T]: T[K] | null };
+}
+
+/** Totals of the recorded values, plus which totals are missing something. */
+export function knownSubtotals(meals: readonly any[]) {
+  const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  const uncertain = new Set<Macro | "starchyCarbs" | "fibrousCarbs">();
+  for (const meal of meals) {
+    for (const key of ["calories", ...MACROS] as Macro[]) {
+      const value = readNutrient(meal, key);
+      totals[key] += value ?? 0;
+      if (value === null) uncertain.add(key);
+    }
+    if (!hasNutrient(meal, "carbs")) uncertain.add("starchyCarbs").add("fibrousCarbs");
+  }
+  return { ...totals, uncertainFields: [...uncertain] };
+}

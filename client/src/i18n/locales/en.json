@@ -809,6 +809,7 @@
     "generationFailed": "Generation Failed"
   },
   "savedMeals": {
+    "nutritionIncompleteNoLog": "Nutrition is incomplete, so this meal can't be logged.",
     "removedDescription": "“{{title}}” removed from favorites.",
     "loadingMore": "Loading…",
     "loadMore": "Load more ({{count}} remaining)",
@@ -1539,6 +1540,7 @@
     "unableToSwitch": "Unable to Switch"
   },
   "weeklyBoard": {
+    "totalsIncomplete": "Totals incomplete: some meals have unknown nutrition.",
     "bulkLogSkipped": "Skipped {{count}} with incomplete nutrition.",
     "mealPlanSaveUnconfirmed": "Save not confirmed",
     "mealPlanSaveUnconfirmedDesc": "Your meal plan changes could not be confirmed. Please check your plan and try again.",

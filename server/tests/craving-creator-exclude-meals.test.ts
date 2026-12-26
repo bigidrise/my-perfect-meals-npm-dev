@@ -704,3 +704,16 @@ describe("single craving whose nutrition cannot be verified", () => {
   });
 });
 
+describe("single craving when the provider fails", () => {
+  it("returns no stock meal in place of the requested dish", async () => {
+    mockCreate.mockReset();
+    mockCreate.mockRejectedValue(new Error("Offline provider failure"));
+
+    const result = await generateCravingMealUnified("garlic chicken", "dinner");
+
+    expect(result.success).toBe(false);
+    expect(result.meal).toBeUndefined();
+    expect(result.error).toContain("No substitute was used");
+  });
+});
+

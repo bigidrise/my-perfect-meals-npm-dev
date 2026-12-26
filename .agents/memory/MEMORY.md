@@ -167,3 +167,4 @@
 - [Comparing existing test failures](comparing-test-failures.md) — broken mocks can mask regressions; identical messages are not identical causes.
 - [Dietary ingredient naming](dietary-ingredient-naming.md) — composition decides compatibility; unnamed meats stay blocked; cultural rules also run in the browser
 - [Clinical board namespace](clinical-board-namespace.md) — Builder key is not the board; meals "disappear" when a path skips protocol resolution.
+- [Unknown nutrition and requested dishes](unknown-nutrition-and-substitution.md) — unknown is never zero; failed requested dishes get no stock substitute.

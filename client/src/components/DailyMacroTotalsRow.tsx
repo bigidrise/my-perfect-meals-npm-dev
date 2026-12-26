@@ -146,7 +146,8 @@ export function DailyMacroTotalsRow({ totals, prescription, activeDayISO, fallba
           );
         })}
       </div>
-      {(totals.estimated || totals.issues?.length || (totals.unclassifiedCarbs ?? 0) > 0.01) && (
+      {(totals.estimated || totals.issues?.length || totals.uncertainFields?.length ||
+        (totals.unclassifiedCarbs ?? 0) > 0.01) && (
         <p className="text-[10px] text-white/60">
           {totals.estimated && t("Carb split estimated. ")}
           {(totals.unclassifiedCarbs ?? 0) > 0.01 && t("{{grams}}g other/unclassified carbs. ", { grams: Math.round(totals.unclassifiedCarbs!) })}

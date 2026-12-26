@@ -1,4 +1,4 @@
-import { hasNutrient } from "@shared/knownNutrition";
+import { hasNutrient, knownSubtotals } from "@shared/knownNutrition";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -1807,10 +1807,7 @@ function WeeklyMealBoardContent() {
                 }
                 return {
                   count: meals.length,
-                  calories: meals.reduce((sum, m) => sum + (m.nutrition?.calories || 0), 0),
-                  protein: meals.reduce((sum, m) => sum + (m.nutrition?.protein || 0), 0),
-                  carbs: meals.reduce((sum, m) => sum + (m.nutrition?.carbs || 0), 0),
-                  fat: meals.reduce((sum, m) => sum + (m.nutrition?.fat || 0), 0),
+                  ...knownSubtotals(meals),
                   starchyCarbs: sc,
                   fibrousCarbs: fc,
                 };
@@ -1821,7 +1818,12 @@ function WeeklyMealBoardContent() {
                 dinner: computeSlotMacros(dayLists.dinner),
                 snacks: computeSlotMacros(dayLists.snacks),
               };
+              const incompleteFields = Array.from(new Set(
+                Object.values(slots).flatMap(slot => slot.uncertainFields),
+              ));
               const consumed = {
+                uncertainFields: incompleteFields,
+                issues: incompleteFields.length ? [t("totalsIncomplete", { ns: "weeklyBoard" })] : [],
                 calories:
                   slots.breakfast.calories +
                   slots.lunch.calories +

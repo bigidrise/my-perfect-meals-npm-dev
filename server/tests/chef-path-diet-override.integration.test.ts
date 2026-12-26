@@ -786,11 +786,12 @@ describe("Create With Chef requested-macro handoff", () => {
     expect(result.error).toContain("The beverage could not meet your requested meal macros");
   });
 
-  it("rejects a deterministic fallback that misses the requested target", async () => {
+  it("returns no stock meal when the requested dish cannot be created", async () => {
     mockRecipeResponses.push("invalid provider JSON");
     const result = await generateMealUnified(chefRequest({ protein_g: 999 }));
     expect(result.success).toBe(false);
-    expect(result.error).toContain("The fallback could not meet your requested meal macros");
+    expect(result.meal).toBeUndefined();
+    expect(result.error).toContain("No substitute was used");
   });
 
   it("leaves the prompt unchanged when explicit targets are absent or empty", async () => {

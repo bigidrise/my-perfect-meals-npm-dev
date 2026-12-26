@@ -1,5 +1,5 @@
 import { normalizeMealPlanNutrition } from "../../shared/mealPlanNutritionTransfer";
-import { boardNutrition, hasNutrient } from "../../shared/knownNutrition";
+import { boardNutrition, hasNutrient, canLogNutrition, knownSubtotals, maskUnknownNutrition } from "../../shared/knownNutrition";
 import { deriveCarbs } from "../utils/carbClassifier";
 import { applyRefinedMealNutrition, applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition, applyIngredientNutritionWhenComplete, recipeTotalServingFields } from "../services/recipeNutritionReconciliation";
 import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
@@ -280,3 +280,25 @@ describe("serving and measurement integrity", () => {
     expect(hasNutrient({ nutrition: { fat: null } }, "fat")).toBe(false);
   });
 });
+
+describe("unknown nutrition in totals and displays", () => {
+  const known = { nutrition: { calories: 300, protein: 20, carbs: 30, fat: 10 } };
+  const partial = { nutrition: { calories: 100, protein: null, carbs: 0 }, fat: 2 };
+
+  it("keeps the known subtotal and names the incomplete totals", () => {
+    expect(knownSubtotals([known, partial])).toEqual({
+      calories: 400, protein: 20, carbs: 30, fat: 12, uncertainFields: ["protein"],
+    });
+    expect(knownSubtotals([known]).uncertainFields).toEqual([]);
+    expect(knownSubtotals([{}]).uncertainFields).toEqual(
+      expect.arrayContaining(["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"]));
+  });
+
+  it("blanks only unrecorded values and blocks logging an incomplete meal", () => {
+    expect(maskUnknownNutrition(partial, { calories: 100, protein: 0, carbs: 0, fat: 2 }))
+      .toEqual({ calories: 100, protein: null, carbs: 0, fat: 2 });
+    expect(canLogNutrition(partial)).toBe(false);
+    expect(canLogNutrition(known)).toBe(true);
+  });
+});
+
