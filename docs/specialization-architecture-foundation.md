@@ -1,6 +1,6 @@
 # Ask Chef Specializations: Pregnancy Coach and Parent's Corner
 
-Date: December 25, 2026. Development only. Design and inventory; nothing here activates a coach.
+Date: December 25, 2026. Development only. Nothing here activates a coach. Step A (section 2) is built; sections 3 to 7 remain design and inventory.
 Basis: code inspection. No external sources were requested, so no publication or link below is newly verified.
 
 ## 1. Containment (implemented)
@@ -12,37 +12,27 @@ Basis: code inspection. No external sources were requested, so no publication or
 | `POST /api/pregnancy/ask` and `/setup` | Existing pause unchanged |
 | `POST /api/coaching/message` | Accepts `corner` only |
 
-Not covered by this pause, because they are meal generation and not coaching: `/api/my-perfect-beginning/meal-options`, `/generated-meals`, and the create-dish routes. They also use AI for children. **Founder decision 1:** leave them on, or review them too.
+Not covered by this pause, because they are meal generation and not coaching: `/api/my-perfect-beginning/meal-options`, `/generated-meals`, and the create-dish routes. They also use AI for children. Code review found safety gaps; see `docs/parents-corner-production-containment-plan.md` (**decision 1**).
 
 Production is unchanged until a release is approved.
 
-## 2. Modern conversational path
+## 2. Modern conversational path (step A, implemented)
 
-### Current
-- `server/services/coaching/engine.ts`, `CoachingEngine.run`: anything other than `corner` goes to `StructuredCoachingEngine` (the old path).
-- `conciergeConversation.ts` and `conciergeInstructions.ts` assume `corner`: instructions, navigation, creator handoffs, response schema and the returned `meta.specialization`.
-- `shared/coaching/types.ts` already allows `pregnancy` and `pediatric`; `adapters/index.ts` registers only `corner`.
-- `server/routes/coachingEngine.ts` accepts only `corner`.
+### What changed
+- **Routing:** general Ask Chef is unchanged. Another coach needs a registered adapter with a `scopedConversation` profile; otherwise it is unavailable. It never falls back to the structured engine, which now refuses non-general coaches.
+- **Scoped turn:** `runScopedConversation` in `conciergeConversation.ts` shares the model policy, language handling and reply envelope. One call, no navigation, creator handoffs, platform knowledge or member targets. Every reply passes the adapter's `screenReply`; failures return a fixed notice.
+- **Isolation:** conversations match on owner, coach, subject type and subject id, including a supplied conversation id. Summaries are partitioned per child.
+- **Child context:** `childSubject.ts` authorizes the child by owner and reloads that child's allergies, conditions and feeding context each turn. It reads no parent profile or child name.
+- **Account-level records:** child turns create no action plans or follow-ups.
+- **History routes:** general-coach history endpoints serve only the member's own conversations.
 
-### Problems to fix before any new specialization
-1. **Conversations are not separated by child.** `resolveConversation` finds the open conversation by owner and specialization. Two children would share one history.
-2. A supplied `conversationId` is checked for owner only, not specialization or subject.
-3. Coaching memories are loaded by owner and specialization, not subject.
-4. Adapter safety rules are plain substrings and receive no age or stage.
-
-Items 1 to 3 are design risks for new specializations. They are not a current Parent's Corner path, which uses its own per-child table.
-
-### Smallest safe extension
-1. Add an optional `conversationProfile` to `CoachSpecializationAdapter`: instructions, allowed response fields, navigation on/off, pre-check and post-check. `corner` supplies today's values.
-2. In `run`, route on whether the adapter has a profile, not on the name `corner`. A specialization without one returns "unavailable". **It never falls back to the structured engine.**
-3. In `runConciergeConversation`, take instructions and specialization from the profile. New specializations start with no navigation, creator handoffs or member macro targets.
-4. Match conversations and memories on owner, specialization, subject type and subject id.
-5. `loadSubject` authorizes the child with the existing `loadOwnedActiveChildProfile`.
-6. Keep authentication, turn persistence, clear-conversation, `getAIChatParameters("coaching")` and regional localization as they are.
-
-Protect general Ask Chef with a test that its instructions, response schema and routing are unchanged.
-
-Integration points: `shared/coaching/types.ts`, `engine.ts`, `conciergeConversation.ts`, `adapters/index.ts`, new `adapters/pregnancyAdapter.ts` and `adapters/pediatricAdapter.ts`, `routes/coachingEngine.ts`, `shared/coaching/askChefRelease.ts` (a separate off-by-default switch per specialization).
+### Still true
+- No pregnancy or pediatric adapter is registered and `POST /api/coaching/message` accepts `corner` only.
+- Coaching memories are not used by the scoped turn.
+- Adapter safety rules are plain substrings with no age or stage (step B).
+- The safety check runs after the child is authorized, so a failed profile lookup would also block the emergency reply (fix in step B).
+- Future child or pregnancy history screens need their own subject-aware routes.
+- Pregnancy subject and context loading is not built.
 
 Legacy history stays in `pregnancy_conversations` and `parents_corner_conversations`. **Decision 2:** show it read-only, or start fresh without deleting it.
 
@@ -130,7 +120,7 @@ Privacy items needing assessment (no compliance is claimed): adult-caregiver-onl
 
 | Suite | Cases |
 |---|---|
-| Routing and general Ask Chef unchanged; no structured fallback | 12 |
+| Routing and general Ask Chef unchanged; no structured fallback (step A covered) | 12 |
 | Authorization and child or conversation isolation | 16 |
 | Emergency triggers, English and Spanish, no AI call | 36 |
 | Post-response screening and citations | 20 |
@@ -144,17 +134,17 @@ My working time, rough; excludes your review and clinicians.
 
 | Step | Estimate |
 |---|---|
-| A. Engine extension and conversation isolation, coaches off | 20–40 minutes |
+| A. Engine extension and conversation isolation, coaches off | Done |
 | B. Safety checks before and after, both languages | 30–60 minutes |
 | C. Registry fields, knowledge index, shared Sources and Learn data | 30–60 minutes |
 | D. Two adapters and screens, still off | 30–45 minutes |
 
-Recommended order: A, B, C, D. Clinical review time is unknown.
+Recommended order: B, C, D. Clinical review time is unknown.
 
 ## Decisions needed
-1. Review child meal generation routes too?
+1. Child meal generation containment: option A, B or C in the containment plan?
 2. Legacy conversation history: read-only or fresh start?
 3. Expired pediatric records: what should apply meanwhile (with a clinician)?
 4. May I verify the 2022 AAP policy and reference links online?
 5. Who are the clinical reviewers?
-6. Approve step A?
+6. Approve step B?

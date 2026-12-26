@@ -24,7 +24,8 @@ import { sql } from "drizzle-orm";
 import { ReasoningResultSchema, CoachResponseSchema, ConciergeResponseSchema, ConciergeMessageSchema, type ConciergeDecision } from "../../../shared/coaching/schemas";
 import { CHEF_CONCIERGE_REVISION, conciergeRenderingInstructions } from "./conciergeInstructions";
 import { CONCIERGE_GOAL_INSTRUCTIONS, validateConciergeGoal } from "./conciergeGoal";
-import { runConciergeConversation } from "./conciergeConversation";
+import { runConciergeConversation, runScopedConversation } from "./conciergeConversation";
+import { memoryScope } from "./subjectScope";
 import { loadChefKnowledgeAccess } from "./platformKnowledgeAccess";
 import { isMfaVerifiedForUser } from "../../lib/sessionSecurity";
 import { runSafetyGate, buildSafetyResponse } from "./safety";
@@ -228,22 +229,27 @@ async function resolveConversation(
   specialization: string
 ): Promise<string> {
   if (conversationId) {
-    // Verify the conversation belongs to this owner
+    // Verify owner, coach and person: one child's id must not open another's chat
     const result = await db.execute<{ id: string }>(sql`
       SELECT id FROM coach_conversations
       WHERE id = ${conversationId}
         AND owner_id = ${subject.ownerId}
+        AND specialization = ${specialization}
+        AND subject_type = ${subject.subjectType}
+        AND subject_id = ${subject.subjectId}
         AND status = 'open'
       LIMIT 1
     `);
     if (result.rows[0]) return result.rows[0].id;
   }
 
-  // Find existing open conversation for this owner + specialization
+  // Find existing open conversation for this owner, specialization and person
   const existing = await db.execute<{ id: string }>(sql`
     SELECT id FROM coach_conversations
     WHERE owner_id = ${subject.ownerId}
       AND specialization = ${specialization}
+      AND subject_type = ${subject.subjectType}
+      AND subject_id = ${subject.subjectId}
       AND status = 'open'
     ORDER BY last_message_at DESC NULLS LAST
     LIMIT 1
@@ -307,10 +313,8 @@ async function persistTurn(
   // Care guidance is rendered from contact_care,
   // not the blank legacy fields. Persist the same complete wording for history
   // without duplicating it in the visible response.
-  const careHistory = response.meta.specialization === "corner"
-    ? response.todayPlan.items.filter(item => item.kind === "contact_care")
-      .map(item => item.text).filter(text => text.trim()).join("\n\n")
-    : "";
+  const careHistory = response.todayPlan.items.filter(item => item.kind === "contact_care")
+    .map(item => item.text).filter(text => text.trim()).join("\n\n");
   const assistantContent = careHistory || response.whatIFound + "\n\n" + response.whatItCouldMean;
 
   // Save assistant message with full structured payload
@@ -348,7 +352,8 @@ async function persistTurn(
   const investigationId = investigation.rows[0].id;
 
   // Save action plan if there are items
-  if (response.todayPlan.items.length > 0) {
+  // Plans and follow-ups are listed per account, so only the member's own are saved.
+  if (subject.subjectType === "user" && response.todayPlan.items.length > 0) {
     const followUpAt = response.todayPlan.followUpAt
       ? new Date(response.todayPlan.followUpAt).toISOString()
       : null;
@@ -1299,6 +1304,10 @@ async function buildFallbackResponse(
 
 // ─── Engine ───────────────────────────────────────────────────────────────────
 
+function unavailableSpecialization(specialization: string) {
+  return Object.assign(new Error(`Specialization '${specialization}' is not yet available`), { status: 400 });
+}
+
 export class StructuredCoachingEngine {
   async run(
     request: CoachRequest,
@@ -1306,6 +1315,9 @@ export class StructuredCoachingEngine {
   ): Promise<CoachResponse & { conversationId: string; messageId: string }> {
     const { specialization, userMessage } = request;
     const developmentConcierge = isAskChefConversationEnabled(process.env.NODE_ENV) && specialization === "corner";
+
+    // Specialized coaches must never fall back to this older engine.
+    if (specialization !== "corner") throw unavailableSpecialization(specialization);
 
     console.log(`[Engine] run — specialization=${specialization}, intent detection starting`);
 
@@ -1521,11 +1533,17 @@ export class StructuredCoachingEngine {
 /** Production and other specializations retain the historical engine unchanged. */
 export class CoachingEngine {
   async run(request: CoachRequest, req: Request): Promise<CoachResponse & { conversationId: string; messageId: string }> {
-    if (!isAskChefConversationEnabled(process.env.NODE_ENV) || request.specialization !== "corner") {
+    const isCorner = request.specialization === "corner";
+    if (isCorner && !isAskChefConversationEnabled(process.env.NODE_ENV)) {
       return new StructuredCoachingEngine().run(request, req);
     }
-    const adapter = getAdapter(request.specialization);
+    const adapter = getAdapter(request.specialization); // unregistered coaches stop here
+    const scoped = isCorner ? undefined : adapter.scopedConversation;
+    if (!isCorner && !scoped) throw unavailableSpecialization(request.specialization);
     const subject = await adapter.loadSubject(req);
+    if (!isCorner && subject.ownerId !== (req as any).authUser?.id) {
+      throw Object.assign(new Error("Forbidden"), { status: 403 });
+    }
     const safety = await runSafetyGate(request.userMessage, adapter.safetyRules);
     const conversationId = await resolveConversation(request.conversationId, subject, request.specialization);
     const confidence: ConfidenceAssessment = {
@@ -1535,6 +1553,17 @@ export class CoachingEngine {
     let response: CoachResponse;
     if (safety.triggered) {
       response = buildSafetyResponse(safety, (req as any).authUser?.preferredLanguage) as CoachResponse;
+      response.meta.specialization = request.specialization;
+    } else if (scoped) {
+      const { history, rollingContext } = await loadConversationHistory(
+        conversationId, subject.ownerId, memoryScope(request.specialization, subject),
+      );
+      response = await runScopedConversation({
+        client: getOpenAI(), specialization: request.specialization, profile: scoped,
+        userMessage: request.userMessage, history, rollingContext,
+        context: await adapter.loadAdditionalContext(subject),
+        preferredLanguage: (req as any).authUser?.preferredLanguage,
+      });
     } else {
       const { history, rollingContext } = await loadConversationHistory(
         conversationId, subject.ownerId, request.specialization,
