@@ -1341,7 +1341,8 @@ Respond ONLY with valid JSON:
 
     return {
       // Always overwrite: a label from the previous version no longer applies.
-      updatedMeal:    { ...mealFields, nutritionVerification: "consistency_checked_estimate" } as Record<string, unknown>,
+      updatedMeal:    { ...mealFields, nutritionVerification: "consistency_checked_estimate",
+        nutritionPrecise: undefined, nutritionKnown: undefined } as Record<string, unknown>,
       changesSummary,
       protocolNote:   typeof data.protocolNote === "string" ? data.protocolNote : null,
     };
@@ -1895,6 +1896,8 @@ Return ONLY valid JSON — no markdown, no commentary outside the JSON.`;
 
     validation = retryValidation;
     workingMeal.nutritionVerification = "consistency_checked_estimate";
+    delete workingMeal.nutritionPrecise;
+    delete workingMeal.nutritionKnown;
 
     // ── 9. Soft protocol note for GLP-1 protein floor ────────────────────────
     let protocolNote: string | null = null;
@@ -1914,6 +1917,8 @@ Return ONLY valid JSON — no markdown, no commentary outside the JSON.`;
   }
 
   workingMeal.nutritionVerification = "consistency_checked_estimate";
+  delete workingMeal.nutritionPrecise;
+  delete workingMeal.nutritionKnown;
 
   // ── 9. Soft protocol note for GLP-1 protein floor (initial-pass success) ──
   let protocolNote: string | null = null;

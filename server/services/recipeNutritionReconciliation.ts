@@ -10,7 +10,7 @@
  */
 import { canonicalComposition, canonicalIngredient } from "./canonicalIngredients";
 import type { IngredientComposition } from "./productDiscovery/usdaIngredientAdapter";
-import { resolveRecipeIngredientGrams } from "./recipeIngredientMeasurement";
+import { recipeIngredientQuantity, resolveRecipeIngredientGrams } from "./recipeIngredientMeasurement";
 import { classifyCarbohydrateSource } from "../../shared/carbSourcePolicy";
 import { ingredientMeasurementUnit } from "../../shared/ingredientMeasurements";
 import { isDeepFryingBathOil, type PlausibilityContext } from "./calorieEstimator";
@@ -44,7 +44,8 @@ export function unverifiedNutritionMessage(unresolved: string[] | undefined, lan
 function ingredientGrams(row: any, source: IngredientComposition): number | null {
   const amount = String(row.quantity ?? row.amount ?? "");
   const unit = String(row.unit ?? "");
-  const direct = resolveRecipeIngredientGrams({ name: String(row.name ?? ""), amount, unit }, source)?.grams;
+  const preparation = `${row.preparation ?? ""} ${row.preparationNote ?? ""} ${row.notes ?? ""} ${row.prepNote ?? ""}`;
+  const direct = resolveRecipeIngredientGrams({ name: String(row.name ?? ""), amount, unit, preparation }, source)?.grams;
   if (direct) return direct;
   let size = ingredientMeasurementUnit(unit).replace(/s$/, "");
   // "2 each large eggs": the egg's USDA size portion, stated in the name.
@@ -64,10 +65,66 @@ export interface ReconciledNutrition {
   starchyCarbs: number; fibrousCarbs: number;
 }
 
+/** What the numbers rest on: calculated, supported estimate, or not verified. */
+export type NutritionState = "calculated" | "estimated" | "incomplete";
+
+type Macros = { calories: number; protein: number; carbs: number; fat: number };
+
+/** Unrounded ingredient calculation for the whole recipe and one serving. */
+export interface PreciseNutrition {
+  servings: number;
+  recipe: ReconciledNutrition;
+  perServing: ReconciledNutrition;
+}
+
+/** What the matched ingredients supply. A lower bound, never a complete total. */
+export interface KnownNutrition {
+  servings: number;
+  recipe: Macros;
+  perServing: Macros;
+  unresolved: string[];
+}
+
 export type NutritionReconciliation =
-  | { status: "ingredient_based"; nutrition: ReconciledNutrition }
-  | { status: "model_estimate"; unresolved?: string[] }
-  | { status: "inconsistent"; reasons: string[]; unresolved?: string[] };
+  | { status: "ingredient_based"; nutritionState: "calculated"; nutrition: ReconciledNutrition; precise: PreciseNutrition }
+  | { status: "model_estimate"; nutritionState: "estimated" | "incomplete"; known: KnownNutrition; unresolved?: string[] }
+  | { status: "inconsistent"; nutritionState: "incomplete"; known: KnownNutrition; reasons: string[]; unresolved?: string[] };
+
+// Upper limits used only to judge an estimate, never to produce a value:
+// no food is denser than this, or supplies more than 9 kcal or 1 g of a macro per gram.
+const MAX_GRAMS_PER_ML = 1.5;
+const MAX_UNKNOWN_CALORIE_SHARE = 0.25;
+
+/** The most an unmatched ingredient could weigh, or null when its amount gives no limit. */
+function maximumGrams(row: any): number | null {
+  const amount = String(row?.quantity ?? row?.amount ?? "");
+  const unit = ingredientMeasurementUnit(String(row?.unit ?? "")).toLowerCase().replace(/(ch|sh)es$/, "$1").replace(/s$/, "");
+  const count = recipeIngredientQuantity(amount);
+  if (count === null) return null;
+  if (unit === "pinch" || unit === "dash") return count;
+  const mass: Record<string, number> = { g: 1, gram: 1, kg: 1000, kilogram: 1000, mg: 0.001, oz: 28.349523125, ounce: 28.349523125, lb: 453.59237, pound: 453.59237 };
+  if (mass[unit]) return count * mass[unit];
+  const ml: Record<string, number> = { ml: 1, milliliter: 1, millilitre: 1, l: 1000, liter: 1000, litre: 1000,
+    tsp: 4.92892159375, teaspoon: 4.92892159375, tbsp: 14.78676478125, tablespoon: 14.78676478125, cup: 236.5882365, "fl oz": 29.5735295625 };
+  return ml[unit] ? count * ml[unit] * MAX_GRAMS_PER_ML : null;
+}
+
+/** An estimate is supported only if the unmatched ingredients could physically explain it. */
+function estimateSupported(values: Macros, known: Macros, unmatched: any[], servings: number): boolean {
+  if (!unmatched.length || !(known.calories > 0)) return false;
+  let grams = 0;
+  for (const row of unmatched) {
+    const max = maximumGrams(row);
+    if (max === null) return false;
+    grams += max / servings;
+  }
+  if (grams * 9 > values.calories * MAX_UNKNOWN_CALORIE_SHARE) return false;
+  return (Object.keys(known) as Array<keyof Macros>).every(key => {
+    const slack = Math.max(values[key] * 0.05, key === "calories" ? 10 : 2);
+    return values[key] >= known[key] - slack &&
+      values[key] <= known[key] + grams * (key === "calories" ? 9 : 1) + slack;
+  });
+}
 
 export interface ReconciliationOptions {
   context?: PlausibilityContext;
@@ -144,7 +201,13 @@ export function reconcileRecipeNutrition(
   const known = { calories: 0, protein: 0, carbs: 0, fat: 0 };
   let starchyTotal = 0;
   let complete = rows.length > 0 && !fried;
-  for (const item of evidence) {
+  // Rows whose contribution is not known: unmatched, unweighed or frying oil.
+  const unmatched = rows.filter((_, index) => !evidence[index]);
+  for (let item of evidence) {
+    if (item && fried && isDeepFryingBathOil(item.row, item.grams, options.context)) {
+      unmatched.push({ quantity: item.grams, unit: "g" });
+      item = null;
+    }
     if (!item) { complete = false; continue; }
     for (const key of Object.keys(known) as Array<keyof typeof known>) {
       const per100 = number(item.source.macrosPer100g[key]);
@@ -161,25 +224,40 @@ export function reconcileRecipeNutrition(
 
   const servings = Number.isInteger(ingredientServings) && ingredientServings > 0 ? ingredientServings : 1;
   if (complete && known.calories > 0) {
-    const round = (value: number) => Math.round(value / servings);
-    const carbs = round(known.carbs);
-    const starchyCarbs = Math.min(carbs, round(starchyTotal));
+    const split = (totals: Macros, starch: number): ReconciledNutrition => ({
+      ...totals, starchyCarbs: Math.min(totals.carbs, starch),
+      fibrousCarbs: Math.max(0, totals.carbs - starch),
+    });
+    const perServing = split({ calories: known.calories / servings, protein: known.protein / servings,
+      carbs: known.carbs / servings, fat: known.fat / servings }, starchyTotal / servings);
+    // Screen values are rounded once, from the unrounded per-serving result.
+    const carbs = Math.round(perServing.carbs);
+    const starchyCarbs = Math.min(carbs, Math.round(perServing.starchyCarbs));
     return {
       status: "ingredient_based",
+      nutritionState: "calculated",
       nutrition: {
-        calories: round(known.calories), protein: round(known.protein), carbs,
-        fat: round(known.fat), starchyCarbs, fibrousCarbs: carbs - starchyCarbs,
+        calories: Math.round(perServing.calories), protein: Math.round(perServing.protein), carbs,
+        fat: Math.round(perServing.fat), starchyCarbs, fibrousCarbs: carbs - starchyCarbs,
       },
+      precise: { servings, recipe: split({ ...known }, starchyTotal), perServing },
     };
   }
 
   // Ingredients with no usable USDA composition or weight.
   const names = rows.filter((_, index) => !evidence[index]).map(row => String(row?.name ?? row?.item ?? "")).filter(Boolean);
   const unresolved = names.length ? { unresolved: names } : {};
+  const knownNutrition: KnownNutrition = {
+    servings, recipe: { ...known },
+    perServing: { calories: known.calories / servings, protein: known.protein / servings,
+      carbs: known.carbs / servings, fat: known.fat / servings },
+    unresolved: names,
+  };
+  const incomplete = { nutritionState: "incomplete" as const, known: knownNutrition };
 
   const missing = (Object.keys(reported) as Array<keyof typeof reported>)
     .filter(key => reported[key] === null);
-  if (missing.length) return { status: "inconsistent", reasons: [`missing ${missing.join(", ")}`], ...unresolved };
+  if (missing.length) return { status: "inconsistent", ...incomplete, reasons: [`missing ${missing.join(", ")}`], ...unresolved };
 
   const values = reported as { calories: number; protein: number; carbs: number; fat: number };
   const reasons: string[] = [];
@@ -201,7 +279,31 @@ export function reconcileRecipeNutrition(
       }
     }
   }
-  return reasons.length ? { status: "inconsistent", reasons, ...unresolved } : { status: "model_estimate", ...unresolved };
+  if (reasons.length) return { status: "inconsistent", ...incomplete, reasons, ...unresolved };
+  const supported = estimateSupported(values, knownNutrition.perServing, unmatched, servings);
+  return { status: "model_estimate", ...incomplete, nutritionState: supported ? "estimated" : "incomplete", ...unresolved };
+}
+
+/** The evidence fields to copy whenever a meal is rebuilt field by field. */
+export function nutritionEvidenceFields(source: any) {
+  return {
+    ...(source?.nutritionPrecise ? { nutritionPrecise: source.nutritionPrecise } : {}),
+    ...(source?.nutritionKnown ? { nutritionKnown: source.nutritionKnown } : {}),
+  };
+}
+
+/** Records on the recipe what its numbers rest on. Neither label is a clinical clearance. */
+function recordNutritionEvidence(recipe: any, result: NutritionReconciliation): void {
+  delete recipe.nutritionPrecise;
+  delete recipe.nutritionKnown;
+  if (result.status === "ingredient_based") {
+    recipe.nutritionVerification = "ingredient_reconciled";
+    recipe.nutritionPrecise = result.precise;
+  } else {
+    recipe.nutritionVerification = result.nutritionState === "estimated"
+      ? "consistency_checked_estimate" : "incomplete";
+    recipe.nutritionKnown = result.known;
+  }
 }
 
 /**
@@ -212,17 +314,25 @@ export function reconcileRecipeNutrition(
 export function applyIngredientNutritionWhenComplete(recipe: any, ingredientServings = 1): boolean {
   const result = reconcileRecipeNutrition(recipe, ingredientServings);
   if (result.status !== "ingredient_based") return false;
-  Object.assign(recipe, result.nutrition, { nutritionVerification: "ingredient_reconciled" });
+  Object.assign(recipe, result.nutrition);
+  recordNutritionEvidence(recipe, result);
   return true;
 }
 
 const NUTRIENTS = ["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"] as const;
 
+const hundredths = (values: any) => Object.fromEntries(NUTRIENTS.map(key =>
+  [key, Math.round(Number(values[key]) * 100) / 100]));
+
 /** Yield and derived per-serving values for nutrition that is a whole-recipe total. */
 export function recipeTotalServingFields(totals: any, servings: number) {
+  // Divide the unrounded calculation when there is one, not the screen values.
+  const source = totals.nutritionPrecise?.recipe ?? totals;
   const perServingNutrition = Object.fromEntries(NUTRIENTS.map(key =>
-    [key, Math.round(Number(totals[key]) / servings * 100) / 100])) as Record<typeof NUTRIENTS[number], number>;
+    [key, Math.round(Number(source[key]) / servings * 100) / 100])) as Record<typeof NUTRIENTS[number], number>;
   return {
+    // A recipe total keeps the precision its per-serving values are divided from.
+    ...(totals.nutritionPrecise?.recipe ? hundredths(source) : {}),
     servings, recipeYield: servings, shoppingRecipeYield: servings,
     nutritionBasis: "recipe-total" as const, shoppingQuantityBasis: "recipe_total" as const,
     servingSize: servings > 1 ? `${servings} servings` : "1 serving",
@@ -243,16 +353,22 @@ export function applyBatchNutritionReconciliation(
   const totals: any = { ...recipe.nutrition, ingredients: recipe.ingredients };
   const result = applyNutritionReconciliation(totals, 1, options);
   if (!result.ok) return result;
-  const { ingredients: _ingredients, nutritionVerification, ...nutrition } = totals;
+  const { ingredients: _ingredients, nutritionVerification, nutritionPrecise, nutritionKnown, ...nutrition } = totals;
+  const yielded = Math.max(1, servings);
+  const perYield = (values: any) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value) / yielded]));
   recipe.nutritionVerification = nutritionVerification;
+  delete recipe.nutritionPrecise;
+  delete recipe.nutritionKnown;
+  if (nutritionPrecise) recipe.nutritionPrecise = { servings: yielded, recipe: nutritionPrecise.recipe, perServing: perYield(nutritionPrecise.recipe) };
+  if (nutritionKnown) recipe.nutritionKnown = { ...nutritionKnown, servings: yielded, perServing: perYield(nutritionKnown.recipe) };
   // A rounding overshoot within tolerance is corrected, not sent back to the model.
   if (recipe.nutrition && Number(recipe.nutrition.starchyCarbs) > Number(recipe.nutrition.carbs)) {
     recipe.nutrition.starchyCarbs = Number(recipe.nutrition.carbs);
   }
   if (result.recalculated) {
-    recipe.nutrition = nutrition;
+    recipe.nutrition = { ...nutrition, ...hundredths(nutritionPrecise.recipe) };
     recipe.perServingNutrition = Object.fromEntries(["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"]
-      .map(key => [key, Math.round(nutrition[key] / Math.max(1, servings) * 100) / 100]));
+      .map(key => [key, Math.round(nutritionPrecise.recipe[key] / yielded * 100) / 100]));
   }
   return { ok: true };
 }
@@ -268,6 +384,8 @@ export function applyRefinedMealNutrition(
   const n = meal?.nutrition;
   if (!n) return { ok: true }; // Existing clinical gates decide whether absent numbers are acceptable.
   delete meal.nutritionVerification;
+  delete meal.nutritionPrecise;
+  delete meal.nutritionKnown;
   if (recipeTotal) {
     delete meal.perServingNutrition;
     return applyBatchNutritionReconciliation(meal, Number(meal.servings) || 1);
@@ -328,9 +446,7 @@ export function applyNutritionReconciliation(
         "Preserve the requested dish and all active dietary and clinical protections.",
     };
   }
-  // What the numbers rest on. Neither value is a clinical clearance.
-  recipe.nutritionVerification = result.status === "ingredient_based"
-    ? "ingredient_reconciled" : "consistency_checked_estimate";
+  recordNutritionEvidence(recipe, result);
   if (result.status === "ingredient_based") {
     Object.assign(recipe, result.nutrition);
     if (recipe.nutrition) recipe.nutrition = { ...recipe.nutrition, ...result.nutrition };

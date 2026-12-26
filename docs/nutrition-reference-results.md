@@ -1,6 +1,31 @@
-# Nutrition Reference Recipes: First Results
+# Nutrition Reference Recipes: Results
 
 Date: December 25, 2026. Development only. This is not evidence of platform-wide accuracy.
+
+## Phase N2: after the corrections (December 25, 2026)
+Same reference recipes and expected values. 60 runs; 4% and 5% gave the same results.
+
+| All four nutrients pass | Before | After |
+|---|---|---|
+| MPM as it is, screen values | 12 of 60 (20%) | 36 of 60 (60%) |
+| MPM as it is, unrounded values | not available | 36 of 60 (60%) |
+| Reference records supplied, unrounded | not available | 60 of 60 |
+| Reference records supplied, whole-number screen values | 12 of 60 | 36 of 60 (fat rounding only) |
+
+- Each nutrient: MPM as it is passes calories, protein, carbs and fat in 36 of 60.
+- The other 24 runs are chicken with green beans and dal: those ingredients are not in MPM's data, which was not changed.
+- The three recipes with an unverified ingredient are still excluded and are now returned as incomplete or estimated.
+- One harness correction: with reference records, the onion now uses the catalog's declared "chopped" cup, as MPM's own data already did. The first report's statement that MPM refused 1/4 cup onion was wrong. The refused amounts in MPM were teaspoon and millilitre butter and millilitre soy sauce.
+
+### Rules added
+- **Calculated:** every ingredient has USDA evidence.
+- **Estimated:** unmatched ingredients have a measurable amount, could supply at most 25% of the calories, and can physically explain the AI's figures. These limits (1.5 g per ml ceiling, 25%) are engineering choices awaiting founder approval.
+- **Incomplete:** anything else. The meal is labelled, matched-ingredient subtotals are kept, and logging is withheld.
+- USDA cup or spoon weights that depend on an unstated preparation are refused.
+
+---
+
+## First results (before Phase N2)
 
 ## Method
 - 8 reference recipes, 5 complete and 3 with an ingredient lacking a verified record.

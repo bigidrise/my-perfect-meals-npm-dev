@@ -1,3 +1,4 @@
+import { isIncompleteNutrition } from "@shared/knownNutrition";
 import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -81,6 +82,7 @@ export function DayByDayMealBoard({
 
       // Log each meal to the canonical macro logging endpoint
       for (const meal of allDayMeals) {
+        if (isIncompleteNutrition(meal)) continue;
         const totalCarbs = meal.nutrition?.carbs || 0;
 
         // Read existing split carbs if present (AI-generated meals carry them);

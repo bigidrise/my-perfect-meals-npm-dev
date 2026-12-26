@@ -114,7 +114,9 @@ interface FridgeRescueMeal {
   cookingTime: string;
   difficulty: 'Easy' | 'Medium';
   imageUrl?: string;
-  nutritionVerification?: "consistency_checked_estimate" | "ingredient_reconciled";
+  nutritionVerification?: "consistency_checked_estimate" | "ingredient_reconciled" | "incomplete";
+  nutritionPrecise?: unknown;
+  nutritionKnown?: unknown;
   servings?: number;
   recipeYield?: number;
   shoppingRecipeYield?: number;
@@ -574,7 +576,13 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         nutritionRejected++;
         continue;
       }
-      const serving = recipeTotalServingFields(totals, recipeServings);
+      // Per-serving values are divided once from the unrounded batch calculation.
+      const precise = ingredientBased ? reconciled.nutritionPrecise.recipe : null;
+      const serving = recipeTotalServingFields(
+        precise ? { ...totals, nutritionPrecise: { recipe: precise } } : totals, recipeServings);
+      const yielded = Math.max(1, recipeServings);
+      const share = (values: any) => Object.fromEntries(
+        Object.entries(values).map(([key, value]) => [key, Number(value) / yielded]));
 
       const processedMeal: FridgeRescueMeal = {
         id: `fridge-rescue-${index}-${Date.now()}`,
@@ -592,7 +600,11 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         difficulty: meal.difficulty || "Easy",
         medicalBadges: getMedicalBadges({ ...meal, ...serving.perServingNutrition }, userConditions),
         ...serving,
-        nutritionVerification: ingredientBased ? "ingredient_reconciled" : "consistency_checked_estimate",
+        nutritionVerification: ingredientBased ? "ingredient_reconciled"
+          : check.nutritionState === "estimated" ? "consistency_checked_estimate" : "incomplete",
+        ...(precise ? { nutritionPrecise: { servings: yielded, recipe: precise, perServing: share(precise) } } : {}),
+        ...(!ingredientBased && check.status !== "ingredient_based"
+          ? { nutritionKnown: { ...check.known, servings: yielded, perServing: share(check.known.recipe) } } : {}),
       };
 
       processedMeals.push(processedMeal);

@@ -6,12 +6,13 @@ import fs from "node:fs";
 import records from "./fixtures/usdaReferenceRecords.json";
 import reference from "./fixtures/nutritionReferenceRecipes.json";
 import { canonicalComposition, canonicalIngredient } from "../services/canonicalIngredients";
-import { reconcileRecipeNutrition } from "../services/recipeNutritionReconciliation";
+import { applyNutritionReconciliation, reconcileRecipeNutrition } from "../services/recipeNutritionReconciliation";
 import { resolveRecipeIngredientGrams } from "../services/recipeIngredientMeasurement";
 import {
   calculateIngredientNutrition, calculatePerServingNutrition, sumRecipeNutrition,
 } from "../services/recipeNutritionMath";
 import { scaleIngredientQuantity } from "../services/servingScaling";
+import { canLogNutrition, knownSubtotals } from "../../shared/knownNutrition";
 
 const NUTRIENTS = ["calories", "protein", "carbs", "fat"] as const;
 const SYSTEMS = ["us", "metric"] as const;
@@ -27,7 +28,8 @@ const composition = (key: string): any => ({
   macrosPer100g: RECORDS[key]?.per100g ?? zero,
   portions: RECORDS[key]?.portions ?? (key === "water" ? [{ amount: 1, grams: 237, measure: "cup" }] : []),
   carbSource: STARCHY.has(key) ? "starchy" : "non_starchy",
-  portionForm: key === "egg" ? "large" : undefined,
+  // The catalog's declared cup form, matching the reference recipes ("chopped onion").
+  portionForm: key === "egg" ? "large" : key === "onion" ? "chopped" : undefined,
 });
 /** MPM's arithmetic using the reference compositions, independent of its catalog. */
 const referenceLookup = (recipe: any) => (row: any) => {
@@ -58,10 +60,13 @@ function measure(lookup?: (recipe: any) => any) {
       lookup ? { lookup: lookup(recipe) } : {}) as any;
     const check = (tolerance: number) => Object.fromEntries(NUTRIENTS.map(n => [n,
       result.status === "ingredient_based" && agrees(n, result.nutrition[n], recipe.perServing[n], tolerance)]));
+    const precise = (tolerance: number) => Object.fromEntries(NUTRIENTS.map(n => [n,
+      !!result.precise && agrees(n, result.precise.perServing[n], recipe.perServing[n], tolerance)]));
     return {
       recipe: recipe.id, servings, system, status: result.status,
       unresolved: result.unresolved ?? [], expected: recipe.perServing,
       actual: result.nutrition ?? null, at4: check(0.04), at5: check(0.05),
+      precise4: precise(0.04), precise5: precise(0.05),
     };
   })));
 }
@@ -81,7 +86,7 @@ describe("nutrition reference recipes", () => {
     expect(weightErrors(unit => MASS.has(unit))).toEqual([]);
   });
 
-  test.failing("DEFECT: cup, spoon and millilitre quantities resolve to the reference weights", () => {
+  test("cup, spoon and millilitre quantities resolve to the reference weights", () => {
     expect([...new Set(weightErrors(unit => !MASS.has(unit)))]).toEqual([]);
   });
 
@@ -150,13 +155,14 @@ describe("nutrition reference recipes", () => {
     expect(measure().filter(r => r.status !== "ingredient_based")).toEqual([]);
   });
 
-  test.failing("DEFECT: known ingredient values are kept when another ingredient is unmatched", () => {
+  test("known ingredient values are kept when another ingredient is unmatched", () => {
     const recipe = incomplete[0];
     const result = reconcileRecipeNutrition(mpmRecipe(recipe, "metric", 1), 1, { lookup: referenceLookup(recipe) }) as any;
-    expect(result.knownSubtotal ?? result.nutrition).toBeDefined();
+    for (const n of NUTRIENTS) expect(result.known.perServing[n]).toBeCloseTo(recipe.knownPerServingSubtotal[n], 4);
+    expect(result.known.unresolved).toEqual(recipe.unresolved);
   });
 
-  test.failing("DEFECT: a consistent but wrong AI estimate is not accepted", () => {
+  test("a consistent but unsupported AI estimate is marked incomplete", () => {
     const recipe = incomplete[0];
     const truth = recipe.knownPerServingSubtotal;
     // 40% high, yet calories agree with the macros.
@@ -164,16 +170,49 @@ describe("nutrition reference recipes", () => {
     guess.calories = 4 * guess.protein + 4 * guess.carbs + 9 * guess.fat;
     const result = reconcileRecipeNutrition({ ...mpmRecipe(recipe, "metric", 1), ...guess }, 1,
       { lookup: referenceLookup(recipe) });
-    expect(result.status).not.toBe("model_estimate");
+    expect(result.nutritionState).toBe("incomplete");
   });
 
-  test.failing("DEFECT: per-serving values times 12 servings stay within 0.5 of the whole recipe", () => {
-    for (const recipe of complete) for (const system of SYSTEMS) {
-      const result = reconcileRecipeNutrition(mpmRecipe(recipe, system, 12), 12, { lookup: referenceLookup(recipe) }) as any;
-      if (result.status !== "ingredient_based") continue;
+  test("unrounded per-serving values times the yield equal the whole recipe", () => {
+    for (const recipe of complete) for (const servings of reference.yields) for (const system of SYSTEMS) {
+      const result = reconcileRecipeNutrition(mpmRecipe(recipe, system, servings), servings, { lookup: referenceLookup(recipe) }) as any;
+      expect(result.precise.servings).toBe(servings);
       for (const n of NUTRIENTS) {
-        expect(Math.abs(result.nutrition[n] * 12 - recipe.wholeRecipe["12"][n])).toBeLessThanOrEqual(0.5);
+        expect(result.precise.perServing[n] * servings).toBeCloseTo(recipe.wholeRecipe[String(servings)][n], 3);
+        expect(result.precise.recipe[n]).toBeCloseTo(recipe.wholeRecipe[String(servings)][n], 3);
       }
     }
+  });
+
+  test("an estimate the unmatched ingredient can explain is labelled estimated", () => {
+    const recipe = incomplete[0]; // 2 g of garam masala
+    const truth = recipe.knownPerServingSubtotal;
+    const result = reconcileRecipeNutrition({ ...mpmRecipe(recipe, "metric", 1), ...truth }, 1,
+      { lookup: referenceLookup(recipe) }) as any;
+    expect(result).toMatchObject({ status: "model_estimate", nutritionState: "estimated" });
+  });
+
+  test("incomplete nutrition keeps its label and subtotal and cannot be logged", () => {
+    const recipe = incomplete[0];
+    const meal: any = { ...mpmRecipe(recipe, "metric", 1), calories: 600, protein: 60, carbs: 30, fat: 26.7 };
+    expect(applyNutritionReconciliation(meal, 1, { lookup: referenceLookup(recipe) }).ok).toBe(true);
+    expect(meal.nutritionVerification).toBe("incomplete");
+    expect(meal.nutritionKnown.perServing.calories).toBeCloseTo(recipe.knownPerServingSubtotal.calories, 4);
+    expect(canLogNutrition(meal)).toBe(false);
+    expect(knownSubtotals([meal]).uncertainFields).toContain("calories");
+    expect(canLogNutrition({ ...meal, nutritionVerification: "consistency_checked_estimate" })).toBe(true);
+  });
+
+  test("a cup weight that depends on an unstated preparation is refused, not guessed", () => {
+    const source = (portions: [string, number][]): any => ({
+      portions: portions.map(([measure, grams]) => ({ amount: 1, measure, grams })) });
+    const grams = (portions: [string, number][], preparation = "") => resolveRecipeIngredientGrams(
+      { name: "food", amount: "1", unit: "cup", preparation }, source(portions))?.grams ?? null;
+    const cut: [string, number][] = [["cup, chopped", 160], ["cup, sliced", 115]];
+    expect(grams(cut)).toBeNull();
+    expect(grams(cut, "sliced")).toBe(115);
+    expect(grams([["cup packed", 220], ["cup unpacked", 145]])).toBeNull();
+    expect(grams([["cup, whipped", 120]])).toBeNull();
+    expect(grams([["cup, whipped", 120], ["cup, fluid (yields 2 cups whipped)", 238]])).toBe(238);
   });
 });

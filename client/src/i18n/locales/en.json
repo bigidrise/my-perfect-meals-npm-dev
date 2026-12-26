@@ -7536,6 +7536,8 @@
   "recipePreview": {
     "title": "Recipe preview: nutrition unavailable",
     "note": "We couldn't verify the nutrition for this recipe, so no calories or macros are shown. It can't be saved, added to your plan or logged.",
-    "estimate": "Nutrition shown is an estimate."
+    "estimate": "Nutrition shown is an estimate.",
+    "incomplete": "Nutrition is incomplete. Some ingredients could not be verified, so this meal cannot be logged yet.",
+    "knownSubtotal": "Matched ingredients alone, per serving: {{calories}} kcal, {{protein}} g protein, {{carbs}} g carbs, {{fat}} g fat."
   }
 }

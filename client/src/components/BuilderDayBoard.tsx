@@ -1,3 +1,4 @@
+import { isIncompleteNutrition } from "@shared/knownNutrition";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 
 import React, { useEffect, useMemo, useState, useImperativeHandle, forwardRef } from "react";
@@ -93,6 +94,7 @@ async function logDayToMacros(day: PlanDay) {
   ];
   let ok = 0;
   for (const meal of all) {
+    if (isIncompleteNutrition(meal)) continue;
     const entry = {
       mealName: meal.name || "Meal",
       calories: Number(meal.nutrition?.calories ?? 0),

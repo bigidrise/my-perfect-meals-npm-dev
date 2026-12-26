@@ -28,7 +28,7 @@ import type { ContextualSourceDecision } from "../foodAdaptation/lowCarbPolicy";
 import { scaleIngredientQuantity } from "../servingScaling";
 import { generateMealImageUnified, normalizeMealTypeToSourceType } from "../mealImageGenerator";
 import { generateMenuRecipe, type MenuRecipeDraft } from "./menuRecipeGenerator";
-import { applyNutritionReconciliation } from "../recipeNutritionReconciliation";
+import { applyNutritionReconciliation, nutritionEvidenceFields } from "../recipeNutritionReconciliation";
 import { oneTouchContextFingerprint } from "./contextFingerprint";
 import type { GLP1GlobalContext } from "../glp1/resolveGLP1GlobalContext";
 import { assessMenuDietEvidence } from "./menuDietEvidence";
@@ -69,7 +69,9 @@ export interface MenuRecipeCard {
   cookingTime: string;
   servingSize: string;
   nutritionSource: "model_estimate";
-  nutritionVerification?: "ingredient_reconciled" | "consistency_checked_estimate";
+  nutritionVerification?: "ingredient_reconciled" | "consistency_checked_estimate" | "incomplete";
+  nutritionPrecise?: unknown;
+  nutritionKnown?: unknown;
   imageUrl?: string;
 }
 
@@ -139,6 +141,7 @@ function perServingCard(draft: MenuRecipeDraft): MenuRecipeCard {
       starchyCarbs: draft.starchyCarbs,
     },
     nutritionVerification: (draft as any).nutritionVerification,
+    ...nutritionEvidenceFields(draft),
     cookingTime: draft.cookingTime,
     servingSize: "1 serving",
     nutritionSource: "model_estimate",

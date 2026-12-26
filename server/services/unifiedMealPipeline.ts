@@ -113,7 +113,7 @@ import { applyOncologySymptomPriority, oncologySymptomPriorityEnabled } from './
 import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
 import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements, normalizeGeneratedIngredientRows } from './calorieEstimator';
-import { applyNutritionReconciliation, recipePreviewPermitted, unverifiedNutritionMessage, applyIngredientNutritionWhenComplete } from './recipeNutritionReconciliation';
+import { applyNutritionReconciliation, recipePreviewPermitted, unverifiedNutritionMessage, applyIngredientNutritionWhenComplete, nutritionEvidenceFields } from './recipeNutritionReconciliation';
 import { fromScratchComponentGuidance, withSubstitutionNotice } from "./wholeFoodStandard";
 import { normalizeAndCheckMealIngredients, recalculateNutritionIfImplausible, splitSpecificationFindings } from './mealCompletionPipeline';
 import { mealVerificationFailure } from "./mealVerificationFailure";
@@ -268,7 +268,11 @@ export interface UnifiedMeal {
    * What the nutrition numbers rest on: calculated from matched USDA ingredients,
    * or a model estimate that only passed consistency checks. Not a clinical clearance.
    */
-  nutritionVerification?: "ingredient_reconciled" | "consistency_checked_estimate" | "unavailable";
+  nutritionVerification?: "ingredient_reconciled" | "consistency_checked_estimate" | "incomplete" | "unavailable";
+  /** Unrounded recipe and per-serving calculation; absent for estimates. */
+  nutritionPrecise?: unknown;
+  /** Known ingredient subtotals when the recipe could not be fully calculated. */
+  nutritionKnown?: unknown;
   /** Set only when nutrition could not be verified; numbers are stripped before release. */
   recipePreview?: boolean;
   /**
@@ -1335,6 +1339,7 @@ The instructions field MUST be an array of ordered strings; each element is one 
         medicalBadges: [],
         source: 'ai',
         nutritionVerification: aiMeal.nutritionVerification,
+        ...nutritionEvidenceFields(aiMeal),
       };
       
       // ENFORCE CARBS: If AI returned 0s, derive from ingredients (data-layer enforcement)
@@ -1442,6 +1447,10 @@ The instructions field MUST be an array of ordered strings; each element is one 
                   protein: regenMeal.protein ?? unifiedMeal.protein,
                   carbs: resolveAICarbsStrict(regenMeal) ?? unifiedMeal.carbs,
                   fat: regenMeal.fat ?? unifiedMeal.fat,
+                  // The replaced recipe's evidence does not describe the new one.
+                  nutritionVerification: regenMeal.nutritionVerification,
+                  nutritionPrecise: regenMeal.nutritionPrecise,
+                  nutritionKnown: regenMeal.nutritionKnown,
                   starchyCarbs: regenMeal.starchyCarbs ?? unifiedMeal.starchyCarbs,
                   fibrousCarbs: regenMeal.fibrousCarbs ?? unifiedMeal.fibrousCarbs,
                 };
@@ -2372,6 +2381,7 @@ export function mapToUnifiedMeal(opt: any, idx: number, cravingInput: string, va
     source: 'ai',
     evidence: normalizeGeneratedFoodIdentityEvidence(opt.evidence),
     nutritionVerification: opt.nutritionVerification,
+    ...nutritionEvidenceFields(opt),
     ...(opt.recipePreview ? { recipePreview: true } : {}),
   };
   return enforceCarbs(raw);
@@ -3766,6 +3776,7 @@ export async function generateFridgeRescueUnified(
       medicalBadges: meal.medicalBadges || [],
       source: 'ai' as const,
       nutritionVerification: meal.nutritionVerification,
+      ...nutritionEvidenceFields(meal),
       ...fridgeServingFields(meal),
     }));
 
@@ -4169,6 +4180,8 @@ GENERATION RULES:
     description: bev.description || '',
     ingredients,
     instructions: bev.instructions || '',
+    nutritionVerification: bev.nutritionVerification,
+    ...nutritionEvidenceFields(bev),
     calories: Number(nutrition.calories) || 0,
     protein: Number(nutrition.protein) || 0,
     carbs: totalCarbs,
@@ -5149,6 +5162,8 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       }
       tempMeal.nutritionVerification = previewThisRecipe
         ? "unavailable" : (reconciliationInput as any).nutritionVerification;
+      const chefEvidence = previewThisRecipe ? {} : nutritionEvidenceFields(reconciliationInput);
+      Object.assign(tempMeal, chefEvidence);
       if (!previewThisRecipe && nutritionCheck.ok && nutritionCheck.recalculated) {
         const { calories, protein, carbs, fat, starchyCarbs: starch, fibrousCarbs: fibrous } = reconciliationInput;
         const values = { calories, protein, carbs, fat, starchyCarbs: starch, fibrousCarbs: fibrous };
@@ -5618,7 +5633,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
 
       // IMPORTANT: use tempMeal.ingredients (not mealData.ingredients) so that any
       // dietary substitutions applied during validation are persisted to the response.
-      finalMealData = { ...mealData, description: tempMeal.description, nutritionVerification: tempMeal.nutritionVerification, ingredients: tempMeal.ingredients, starchyCarbs, fibrousCarbs, totalCarbs, substitutionNotes, qualityStatus: (tempMeal as any).qualityStatus ?? undefined };
+      finalMealData = { ...mealData, description: tempMeal.description, nutritionVerification: tempMeal.nutritionVerification, ...chefEvidence, ingredients: tempMeal.ingredients, starchyCarbs, fibrousCarbs, totalCarbs, substitutionNotes, qualityStatus: (tempMeal as any).qualityStatus ?? undefined };
       break;
     }
     
@@ -5685,6 +5700,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       source: 'ai',
       dietaryComplianceVerified,
       nutritionVerification: finalMealData.nutritionVerification,
+      ...nutritionEvidenceFields(finalMealData),
       ...(finalMealData.nutritionVerification === "unavailable" ? { recipePreview: true } : {}),
     };
     
@@ -6048,6 +6064,7 @@ Create the personalized snack for: "${cravingDescription}"`;
       
       let tempSnack: UnifiedMeal = {
         nutritionVerification: snackData.nutritionVerification,
+        ...nutritionEvidenceFields(snackData),
         id: `snack-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         name: snackData.name,
         description: snackData.description,

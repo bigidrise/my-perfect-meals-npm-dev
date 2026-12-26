@@ -43,9 +43,14 @@ export function isNutrientKnown(meal: any, key: Macro): boolean {
   return hasNutrient(meal, key) || (key === "calories" && canLogNutrition(meal));
 }
 
+/** Numbers that could not be verified against the ingredients. They are not complete. */
+export function isIncompleteNutrition(meal: any): boolean {
+  return [meal, meal?.nutrition, meal?.mealData].some(source => source?.nutritionVerification === "incomplete");
+}
+
 /** A meal with a missing macro must not be logged, because it would count as zero. */
 export function canLogNutrition(meal: any): boolean {
-  return MACROS.every(key => hasNutrient(meal, key));
+  return !isIncompleteNutrition(meal) && MACROS.every(key => hasNutrient(meal, key));
 }
 
 /** Blanks (null) the values a meal never recorded, for display. */
@@ -66,7 +71,7 @@ export function knownSubtotals(meals: readonly any[]) {
     for (const key of ["calories", ...MACROS] as Macro[]) {
       const value = readNutrient(meal, key);
       totals[key] += value ?? 0;
-      if (value === null) uncertain.add(key);
+      if (value === null || isIncompleteNutrition(meal)) uncertain.add(key);
     }
     if (!hasNutrient(meal, "carbs")) uncertain.add("starchyCarbs").add("fibrousCarbs");
   }

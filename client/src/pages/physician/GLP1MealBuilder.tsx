@@ -1,4 +1,4 @@
-import { hasNutrient } from "@shared/knownNutrition";
+import { isIncompleteNutrition, hasNutrient } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -1033,7 +1033,7 @@ function GLP1MealBuilderContent() {
       let skippedCount = 0;
       for (const meal of allMeals) {
         // Unknown nutrition is not logged as zero.
-        if (!["protein", "carbs", "fat"].every(key => hasNutrient(meal, key))) {
+        if (isIncompleteNutrition(meal) || !["protein", "carbs", "fat"].every(key => hasNutrient(meal, key))) {
           skippedCount++;
           continue;
         }

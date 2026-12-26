@@ -1602,6 +1602,9 @@ export default function InspirationCaptureModal({
                           {opt.recipePreview && (
                             <p className="mt-1.5 text-xs text-orange-300">{t("recipePreview.title")}</p>
                           )}
+                          {opt.nutritionVerification === "incomplete" && (
+                            <p className="text-white/80 text-xs">{t("recipePreview.incomplete")}</p>
+                          )}
                           {opt.nutritionVerification === "consistency_checked_estimate" && (
                             <p className="mt-1.5 text-xs text-white/80">{t("recipePreview.estimate")}</p>
                           )}
@@ -1760,6 +1763,9 @@ export default function InspirationCaptureModal({
                       </p>
                     )}
                     {mealData.recipePreview && <RecipePreviewDetails meal={mealData} showName={false} />}
+                    {mealData.nutritionVerification === "incomplete" && (
+                      <p className="text-white/80 text-xs">{t("recipePreview.incomplete")}</p>
+                    )}
                     {mealData.nutritionVerification === "consistency_checked_estimate" && (
                       <p className="text-white/80 text-xs">{t("recipePreview.estimate")}</p>
                     )}

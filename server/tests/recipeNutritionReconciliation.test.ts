@@ -73,7 +73,8 @@ describe("recipe nutrition reconciliation", () => {
     expect(reconciled.nutritionVerification).toBe("ingredient_reconciled");
     const estimate: any = { calories: 350, protein: 18, carbs: 55, fat: 8, ingredients: [row("lentils", "1", "cup")] };
     applyNutritionReconciliation(estimate, 1);
-    expect(estimate.nutritionVerification).toBe("consistency_checked_estimate");
+    // Nothing about an entirely unmatched recipe supports its numbers.
+    expect(estimate.nutritionVerification).toBe("incomplete");
   });
 });
 
@@ -134,7 +135,10 @@ describe("shared English and Spanish ingredient identities", () => {
     const released = { ...recipe, ...formatCreatorRecipe(recipe, 4) };
     const saved = JSON.parse(JSON.stringify(released));
     expect(saved.nutritionVerification).toBe("ingredient_reconciled");
-    expect(mealMacroSnapshot(saved)).toMatchObject({ ...perServing, servings: 4 });
+    // Totals now come from the unrounded serving, so allow the screen rounding.
+    const released4 = mealMacroSnapshot(saved) as any;
+    expect(released4.servings).toBe(4);
+    for (const [key, value] of Object.entries(perServing)) expect(Math.abs(released4[key] - value)).toBeLessThanOrEqual(0.5);
     const shopping = selectionForRecipe(saved, "craving_creator").selection!;
     expect(shopping).toMatchObject({ recipeYield: 4, quantityBasis: "recipe_total" });
     const again = reconcileRecipeNutrition(saved, 4);
@@ -192,7 +196,7 @@ describe("recorded recipe fixtures", () => {
     ["1/4", "cup", "onion"], ["1", "clove", "garlic"], ["1", "tbsp", "olive oil"]]);
 
   it("calculates the frittata from every ingredient, weighing cherry tomatoes as cherry tomatoes", () => {
-    expect(reconcileRecipeNutrition({ calories: 1, protein: 1, carbs: 1, fat: 1, ingredients: frittata }, 1)).toEqual({
+    expect(reconcileRecipeNutrition({ calories: 1, protein: 1, carbs: 1, fat: 1, ingredients: frittata }, 1)).toMatchObject({
       status: "ingredient_based",
       nutrition: { calories: 395, protein: 22, carbs: 14, fat: 28, starchyCarbs: 0, fibrousCarbs: 14 },
     });
@@ -202,7 +206,7 @@ describe("recorded recipe fixtures", () => {
     ["1", "tsp", "mustard powder"], ["1", "tsp", "lemon juice"], ["1/2", "tsp", "paprika"]]);
 
   it("replaces a low AI estimate for the deviled eggs with every ingredient's USDA value", () => {
-    expect(reconcileRecipeNutrition({ calories: 219, protein: 19, carbs: 5, fat: 14, ingredients: eggs }, 1)).toEqual({
+    expect(reconcileRecipeNutrition({ calories: 219, protein: 19, carbs: 5, fat: 14, ingredients: eggs }, 1)).toMatchObject({
       status: "ingredient_based",
       nutrition: { calories: 266, protein: 26, carbs: 5, fat: 15, starchyCarbs: 0, fibrousCarbs: 5 },
     });

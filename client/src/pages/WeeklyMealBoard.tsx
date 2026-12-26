@@ -1,4 +1,4 @@
-import { hasNutrient, knownSubtotals } from "@shared/knownNutrition";
+import { isIncompleteNutrition, hasNutrient, knownSubtotals } from "@shared/knownNutrition";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -1334,7 +1334,7 @@ function WeeklyMealBoardContent() {
       let skippedCount = 0;
       for (const meal of allMeals) {
         // Unknown nutrition is not logged as zero.
-        if (!["protein", "carbs", "fat"].every(key => hasNutrient(meal, key))) {
+        if (isIncompleteNutrition(meal) || !["protein", "carbs", "fat"].every(key => hasNutrient(meal, key))) {
           skippedCount++;
           continue;
         }

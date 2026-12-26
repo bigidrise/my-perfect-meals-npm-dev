@@ -282,6 +282,7 @@ export function CreateWithChefModal({
           meal.macroGoalNotice?.message,
           meal.requestedMacroNotice,
           (meal as any).nutritionVerification === "consistency_checked_estimate" && t("recipePreview.estimate"),
+          (meal as any).nutritionVerification === "incomplete" && t("recipePreview.incomplete"),
         ].filter(Boolean).join(" "),
         duration: meal.macroGoalNotice || meal.requestedMacroNotice ? 16000 : undefined,
       });

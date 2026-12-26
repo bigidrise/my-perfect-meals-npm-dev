@@ -60,6 +60,8 @@ interface Meal {
   fibrousCarbs?: number;
   mealType?: string;
   nutritionVerification?: string;
+  nutritionPrecise?: unknown;
+  nutritionKnown?: unknown;
   recipePreview?: boolean;
   nutrition?: {
     calories: number;
@@ -249,6 +251,8 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
 
       const meal: Meal = {
         nutritionVerification: generatedMeal.nutritionVerification,
+        nutritionPrecise: (generatedMeal as any).nutritionPrecise,
+        nutritionKnown: (generatedMeal as any).nutritionKnown,
         ...(generatedMeal.servings != null ? { servings: generatedMeal.servings } : {}),
         ...(generatedMeal.nutritionBasis ? { nutritionBasis: generatedMeal.nutritionBasis } : {}),
         id: mealId,

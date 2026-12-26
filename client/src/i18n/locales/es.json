@@ -7813,6 +7813,8 @@
   "recipePreview": {
     "title": "Vista previa de receta: nutrición no disponible",
     "note": "No pudimos verificar la nutrición de esta receta, así que no mostramos calorías ni macros. No se puede guardar, añadir a tu plan ni registrar.",
-    "estimate": "La nutrición mostrada es una estimación."
+    "estimate": "La nutrición mostrada es una estimación.",
+    "incomplete": "La nutrición está incompleta. No se pudieron verificar algunos ingredientes, así que esta comida todavía no se puede registrar.",
+    "knownSubtotal": "Solo los ingredientes identificados, por porción: {{calories}} kcal, {{protein}} g de proteína, {{carbs}} g de carbohidratos, {{fat}} g de grasa."
   }
 }
