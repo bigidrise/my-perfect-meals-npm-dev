@@ -42,6 +42,7 @@ export async function completeFridgeRescueChoices<T extends MealIdentity>(option
   const signatures = new Set<string>();
   const reasons = new Set<string>();
   let attempts = 0;
+  let nutritionDropped = 0;
   while (attempts < maxAttempts && accepted.length < requestedCount) {
     attempts++;
     const missing = requestedCount - accepted.length;
@@ -50,6 +51,7 @@ export async function completeFridgeRescueChoices<T extends MealIdentity>(option
         count: missing,
         excludedMeals: accepted.map(meal => meal.name),
       });
+      nutritionDropped += Number((generated as any).nutritionRejectedCount ?? 0);
       if (generated.length < missing) reasons.add("GENERATOR_SHORTFALL");
       const checked = await options.validate(generated);
       for (const reason of checked.reasonCodes) reasons.add(reason);
@@ -66,6 +68,8 @@ export async function completeFridgeRescueChoices<T extends MealIdentity>(option
         if (signature) signatures.add(signature);
         if (options.enabled && accepted.length === requestedCount) break;
       }
+      // A shortfall caused only by nutrition figures never buys another AI request.
+      if (nutritionDropped > 0 && accepted.length + nutritionDropped >= requestedCount) break;
     } catch (error) {
       // Preserve the established initial-error path. A failed top-up must not
       // discard already verified choices or allow unvalidated ones through.

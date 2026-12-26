@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import MacroBridgeButton from "@/components/biometrics/MacroBridgeButton";
 import { mealMacroSnapshot } from "@/lib/mealMacroSnapshot";
+import { hasNutrient } from "@shared/knownNutrition";
 import { builderMealMacros, type BuilderMacroKey } from "@/lib/builderMacroCalculation";
 import TrashButton from "@/components/ui/TrashButton";
 import { formatIngredientWithGrams } from "@/utils/unitConversions";
@@ -257,6 +258,10 @@ export function MealCard({
     : deriveSplitCarbs(meal.ingredients ?? [], carbs);
   const displayNutritionValue = (key: BuilderMacroKey, value: number | null | undefined) =>
     builderSnapshot?.uncertainFields.includes(key) ||
+    // An unrecorded value is shown as unknown, never as zero.
+    (["protein", "carbs", "fat"].includes(key) && !hasNutrient(meal, key)) ||
+    (key === "calories" && !hasNutrient(meal, key) &&
+      !["protein", "carbs", "fat"].every(macro => hasNutrient(meal, macro))) ||
     value == null || !Number.isFinite(value) || value < 0
       ? null : value;
 
@@ -637,7 +642,9 @@ export function MealCard({
             onContentUpdate={(updated) => setTranslatedContent((prev) => ({ ...prev, ...updated }))}
           >
             <MealCardAction kind="macros">
-              {date !== "board" && !builderSnapshot?.uncertainFields.length && (
+              {date !== "board" && !builderSnapshot?.uncertainFields.length &&
+                displayNutrition.calories != null && displayNutrition.protein != null &&
+                displayNutrition.carbs != null && displayNutrition.fat != null && (
                 <MacroBridgeButton
                   meal={{
                     protein: protein || 0,

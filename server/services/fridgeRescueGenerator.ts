@@ -1,4 +1,4 @@
-import { applyIngredientNutritionWhenComplete } from "./recipeNutritionReconciliation";
+import { applyIngredientNutritionWhenComplete, reconcileRecipeNutrition, recipeTotalServingFields } from "./recipeNutritionReconciliation";
 import { resolveMeasurementSystem } from "@shared/units";
 import OpenAI from 'openai';
 import { getLanguageInstruction } from '../utils/languageInstruction';
@@ -7,7 +7,6 @@ import { getMeasurementPromptBlock } from '../../shared/units';
 import { buildPalateSection, PalatePreferences, buildStrictModeBlock } from './promptBuilder';
 import { getBaselineMacroPrompt } from './guardrails/promptPolicyGate';
 import { resolveAICarbsStrict, safeMacroValue } from './guardrails/macroTruthContract';
-import { macroEnergyIssue } from './recipeNutritionReconciliation';
 import { verifyGeneratedIngredients } from './generatedIngredientAdapter';
 import { buildIngredientSpecificationPromptBlock, validateIngredientSpecifications } from '../../shared/ingredientSpecificationStandard';
 import { resolveRequestLanguagePreference } from '../utils/languageInstruction';
@@ -116,6 +115,13 @@ interface FridgeRescueMeal {
   difficulty: 'Easy' | 'Medium';
   imageUrl?: string;
   nutritionVerification?: "consistency_checked_estimate" | "ingredient_reconciled";
+  servings?: number;
+  recipeYield?: number;
+  shoppingRecipeYield?: number;
+  nutritionBasis?: "recipe-total";
+  shoppingQuantityBasis?: "recipe_total";
+  servingSize?: string;
+  perServingNutrition?: Record<"calories" | "protein" | "carbs" | "fat" | "starchyCarbs" | "fibrousCarbs", number>;
   medicalBadges: Array<{
     id: string;
     label: string;
@@ -217,6 +223,8 @@ export async function generateFridgeRescueMeals(request: FridgeRescueRequest): P
     measurementSystem = protocolEnvelope?.measurementSystem ?? resolveMeasurementSystem(user?.measurementSystem, user?.countryCode),
   } = request;
   const requestedCount = Math.max(1, Math.min(3, Math.trunc(request.count || 3)));
+  const yieldCount = Number(servings);
+  const recipeServings = Number.isInteger(yieldCount) && yieldCount >= 1 ? yieldCount : 2;
   const excludedMealBlock = request.excludedMeals?.length
     ? `\nDo not repeat these already accepted meals or rename the same recipe: ${JSON.stringify(request.excludedMeals)}\n`
     : "";
@@ -349,7 +357,8 @@ This is for athlete meal planning - precision is critical for contest preparatio
   const prompt = `${fridgeLangInstruction ? fridgeLangInstruction + "\n\n" : ""}You are a creative chef helping someone make meals with limited ingredients from their fridge.
 ${fridgeEnforcementBlock ? `\n${fridgeEnforcementBlock}\n` : ""}${fridgeBehavioralMemorySection ? `\n${fridgeBehavioralMemorySection}\n` : ""}${strictMode ? `\n${buildStrictModeBlock(fridgeItems.join(", "))}\n` : ""}
 TASK: Create ${requestedCount} different, realistic meals using ONLY these ingredients: ${fridgeItems.join(', ')}${excludedMealBlock}
-Each meal should be portioned for ${servings} serving${servings > 1 ? 's' : ''}. Scale all ingredient quantities and nutritional values accordingly.
+Each meal is one recipe that makes ${recipeServings} serving${recipeServings > 1 ? 's' : ''}. Ingredient quantities are for the whole recipe.
+Every nutrition number in the JSON is the TOTAL for the whole recipe. The nutrition ranges and macro targets given here are per serving: multiply them by ${recipeServings}.
 ${macroTargetingText}
 ${palateGuidance}
 
@@ -487,6 +496,7 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
     console.log("✅ Found", meals.length, "meals in response");
 
     const processedMeals: FridgeRescueMeal[] = [];
+    let nutritionRejected = 0;
     
     for (let index = 0; index < meals.length; index++) {
       const meal = meals[index];
@@ -523,10 +533,9 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         continue;
       }
 
-      // Correct the numbers from the ingredients before judging them. Only for one
-      // serving: with more, this prompt does not say whether values are totals.
+      // Correct the whole-recipe numbers from the ingredients before judging them.
       const reconciled: any = { ingredients: mealIngredients };
-      const ingredientBased = servings === 1 && applyIngredientNutritionWhenComplete(reconciled);
+      const ingredientBased = applyIngredientNutritionWhenComplete(reconciled);
       if (ingredientBased) Object.assign(meal, reconciled, { ingredients: meal.ingredients });
 
       // Preserve supplied nutrition, including genuine zero values.
@@ -556,11 +565,16 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         throw new Error("FRIDGE_RESCUE_INCONSISTENT_CARBS");
       }
 
-      const energyIssue = macroEnergyIssue({ calories, protein, carbs: totalCarbs, fat });
-      if (energyIssue) {
-        console.warn("[FRIDGE] Excluding meal with inconsistent nutrition:", energyIssue);
+      // Without complete ingredient data, the estimate must still agree with its
+      // own macros and with what the known ingredients supply.
+      const totals = { calories, protein, carbs: totalCarbs, fat, starchyCarbs, fibrousCarbs };
+      const check = reconcileRecipeNutrition({ ...totals, ingredients: mealIngredients }, 1);
+      if (check.status === "inconsistent") {
+        console.warn("[FRIDGE] Excluding meal with inconsistent nutrition:", check.reasons.join("; "));
+        nutritionRejected++;
         continue;
       }
+      const serving = recipeTotalServingFields(totals, recipeServings);
 
       const processedMeal: FridgeRescueMeal = {
         id: `fridge-rescue-${index}-${Date.now()}`,
@@ -576,7 +590,8 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
         fibrousCarbs: fibrousCarbs,
         cookingTime: meal.cookingTime || displayCopy.minutes(20),
         difficulty: meal.difficulty || "Easy",
-        medicalBadges: getMedicalBadges({ ...meal, calories, protein, fat, carbs: totalCarbs, starchyCarbs, fibrousCarbs }, userConditions),
+        medicalBadges: getMedicalBadges({ ...meal, ...serving.perServingNutrition }, userConditions),
+        ...serving,
         nutritionVerification: ingredientBased ? "ingredient_reconciled" : "consistency_checked_estimate",
       };
 
@@ -585,8 +600,10 @@ ${strictMode ? "Do not add any ingredient not listed." : "Complementary pantry a
 
     // Images are generated client-side in parallel — return meals immediately
     console.log("✅ Fridge rescue meals generated — images will hydrate client-side");
+    // Lets the caller avoid paying to replace a meal rejected only for its numbers.
+    Object.defineProperty(processedMeals, "nutritionRejectedCount", { value: nutritionRejected, enumerable: false });
     if (!processedMeals.length) {
-      throw new Error("FRIDGE_RESCUE_EMPTY_RESULT");
+      throw new Error(nutritionRejected ? "FRIDGE_RESCUE_UNVERIFIED_NUTRITION" : "FRIDGE_RESCUE_EMPTY_RESULT");
     }
     return processedMeals;
 

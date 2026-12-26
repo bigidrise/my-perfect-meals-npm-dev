@@ -1290,8 +1290,9 @@ The instructions field MUST be an array of ordered strings; each element is one 
       if (!validateGeneratedIngredientMeasurements(aiMeal.ingredients)) {
         throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
       }
-      if (!(await applyNutritionReconciliation(aiMeal, 1)).ok) {
-        throw new Error("CRAVING_INCONSISTENT_NUTRITION");
+      const cravingNutrition = await applyNutritionReconciliation(aiMeal, 1);
+      if (!cravingNutrition.ok) {
+        throw Object.assign(new Error("CRAVING_INCONSISTENT_NUTRITION"), { unresolved: cravingNutrition.unresolved });
       }
 
       
@@ -1565,6 +1566,15 @@ The instructions field MUST be an array of ordered strings; each element is one 
           error: resolveRequestLanguagePreference(preferredLanguage) === "es"
             ? "No pudimos verificar los detalles de los ingredientes. Inténtalo de nuevo."
             : "We couldn't verify the ingredient details. Please try again.",
+        };
+      }
+
+      // Never serve a different, stock dish because this one's numbers failed.
+      if (aiError?.message === "CRAVING_INCONSISTENT_NUTRITION") {
+        return {
+          success: false,
+          source: "error",
+          error: unverifiedNutritionMessage(aiError.unresolved, preferredLanguage),
         };
       }
 
@@ -3505,6 +3515,14 @@ export async function generateSingleCompliantFallback(
  * Flow: Cache → REAL Fridge Rescue AI Generator (same as Fridge Rescue page)
  * This is the UNIFIED approach - all meal generation uses the same stable system
  */
+function fridgeServingFields(meal: any) {
+  return meal.servings ? {
+    servings: meal.servings, recipeYield: meal.recipeYield, shoppingRecipeYield: meal.shoppingRecipeYield,
+    nutritionBasis: meal.nutritionBasis, shoppingQuantityBasis: meal.shoppingQuantityBasis,
+    servingSize: meal.servingSize,
+  } : {};
+}
+
 export async function generateFridgeRescueUnified(
   fridgeItems: string[],
   mealType: string,
@@ -3551,7 +3569,7 @@ export async function generateFridgeRescueUnified(
     ingredients: fridgeItems,
     mealType: validMealType,
     primaryDiet: fridgePrimaryDiet,
-    policyVersion: `fridge-integrity-v2-spec${INGREDIENT_SPEC_VERSION}-${fridgeLanguage}`
+    policyVersion: `fridge-integrity-v2-serving-spec${INGREDIENT_SPEC_VERSION}-${fridgeLanguage}`
   });
 
   // ── Load protocol envelope (same pattern as create-with-chef / craving / snack) ─
@@ -3777,6 +3795,8 @@ export async function generateFridgeRescueUnified(
       protocolEnvelope: fridgeEnvelope,
       builderBlock: oncologyFridgeEnhancement,
       preferredLanguage: fridgeLanguage,
+      // A premade or board meal is one serving.
+      servings: 1,
     });
     
     // Convert verified meals without changing ingredient measurements
@@ -3798,6 +3818,7 @@ export async function generateFridgeRescueUnified(
       medicalBadges: meal.medicalBadges || [],
       source: 'ai' as const,
       nutritionVerification: meal.nutritionVerification,
+      ...fridgeServingFields(meal),
     }));
 
     // ── Dietary identity validation (Step 4) ────────────────────────────────────
@@ -3830,6 +3851,7 @@ export async function generateFridgeRescueUnified(
             strictMode: true,
             builderBlock: oncologyFridgeEnhancement,
             preferredLanguage: fridgeLanguage,
+            servings: 1,
           });
           const retryConverted: UnifiedMeal[] = retryMeals.filter(hasFridgeMealIntegrity).slice(0, violatingMeals.length).map(meal => ({
             id: meal.id,
@@ -3915,6 +3937,10 @@ export async function generateFridgeRescueUnified(
     console.error('❌ Fridge Rescue AI generation failed:', error);
     if (isPregnancyRecommendationPause(error)) {
       return { success: false, source: "error", error: PREGNANCY_PAUSE_MESSAGE };
+    }
+    // Recipes refused for their numbers are never swapped for a stock meal.
+    if (/^FRIDGE_RESCUE_(UNVERIFIED_NUTRITION|INVALID_NUTRITION|INCONSISTENT_CARBS)$/.test((error as Error)?.message)) {
+      return { success: false, source: "error", error: unverifiedNutritionMessage(undefined, fridgeLanguage) };
     }
     
     // Catalog fallback recipes currently contain English-only content.
@@ -5158,9 +5184,9 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       });
       const previewThisRecipe = implausibleNutrition || (!nutritionCheck.ok && previewPermitted());
       if (!nutritionCheck.ok && !previewThisRecipe) {
-        console.warn(`[NUTRITION RECONCILIATION] chef: ${nutritionCheck.reasons.join("; ")}; no USDA evidence for: ${nutritionCheck.unresolved?.join(", ") || "none"}`);
+        console.warn(`[NUTRITION RECONCILIATION] chef: ${nutritionCheck.reasons!.join("; ")}; no USDA evidence for: ${nutritionCheck.unresolved?.join(", ") || "none"}`);
         // Say which evidence is missing; never fill it in or certify it.
-        const missing = nutritionCheck.reasons.find(reason => reason.startsWith("missing "));
+        const missing = nutritionCheck.reasons!.find(reason => reason.startsWith("missing "));
         return {
           success: false,
           source: "error",
@@ -6134,7 +6160,7 @@ Create the personalized snack for: "${cravingDescription}"`;
 
       const snackNutritionCheck = await applyNutritionReconciliation(snackData, 1);
       if (!snackNutritionCheck.ok) {
-        console.warn(`[NUTRITION RECONCILIATION] snack: ${snackNutritionCheck.reasons.join("; ")}; no USDA evidence for: ${snackNutritionCheck.unresolved?.join(", ") || "none"}`);
+        console.warn(`[NUTRITION RECONCILIATION] snack: ${snackNutritionCheck.reasons!.join("; ")}; no USDA evidence for: ${snackNutritionCheck.unresolved?.join(", ") || "none"}`);
         // Never buy another AI request to argue about numbers.
         throw Object.assign(
           new Error("Nutrition evidence is inconsistent and cannot be calculated."),

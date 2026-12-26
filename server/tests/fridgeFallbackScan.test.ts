@@ -147,6 +147,18 @@ describe("generateFridgeRescueUnified — deterministic fallback is scanned", ()
 });
 
 
+describe("Fridge Rescue unverified nutrition", () => {
+  test("is never replaced by a stock meal", async () => {
+    const generator = jest.requireMock("../services/fridgeRescueGenerator");
+    generator.generateFridgeRescueMeals.mockRejectedValueOnce(new Error("FRIDGE_RESCUE_UNVERIFIED_NUTRITION"));
+    mockLoadEnvelope.mockResolvedValue(buildGuestEnvelope());
+    mockGetDeterministicFallback.mockClear();
+    const result = await generateFridgeRescueUnified(["chicken"], "dinner");
+    expect(result.success).toBe(false);
+    expect(mockGetDeterministicFallback).not.toHaveBeenCalled();
+  });
+});
+
 describe("Fridge Rescue cache integrity", () => {
   const cache = jest.requireMock("../services/mealCachePersistent");
   const generator = jest.requireMock("../services/fridgeRescueGenerator");

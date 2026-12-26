@@ -674,10 +674,10 @@ const FridgeRescuePage = () => {
       mealType: replaceCtx.mealType,
       dayIndex: replaceCtx.dayIndex,
       weekKey: replaceCtx.weekKey,
-      calories: meal.calories || 0,
-      protein: meal.protein || 0,
-      carbs: meal.carbs || 0,
-      fat: meal.fat || 0,
+      calories: creatorMealNutrition(meal, servings).calories,
+      protein: creatorMealNutrition(meal, servings).protein,
+      carbs: creatorMealNutrition(meal, servings).carbs,
+      fat: creatorMealNutrition(meal, servings).fat,
       badges:
         meal.medicalBadges?.map((b: any) =>
           typeof b === "string" ? b : b.badge || b.id || b.condition || b.label,
@@ -1646,12 +1646,7 @@ const FridgeRescuePage = () => {
                             recipe={{
                               name: meal.name,
                               description: meal.description,
-                              nutrition: {
-                                calories: meal.calories,
-                                protein: meal.protein,
-                                carbs: meal.carbs,
-                                fat: meal.fat,
-                              },
+                              nutrition: creatorMealNutrition(meal, servings),
                               instructions: meal.instructions,
                               ingredients: (meal.ingredients ?? []).map(
                                 (ing: any) => ({

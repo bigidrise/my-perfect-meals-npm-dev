@@ -2846,11 +2846,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 quantity: i.quantity ?? undefined,
                 unit: i.unit ?? undefined,
               }));
+              // GLP-1 limits apply to one serving of the recipe.
+              const portion: any = (meal as any).perServingNutrition ?? meal;
               const macros = {
-                calories: (meal as any).calories,
-                protein: (meal as any).protein,
-                fat: (meal as any).fat,
-                carbs: ((meal as any).starchyCarbs ?? 0) + ((meal as any).fibrousCarbs ?? 0),
+                calories: portion.calories,
+                protein: portion.protein,
+                fat: portion.fat,
+                carbs: (portion.starchyCarbs ?? 0) + (portion.fibrousCarbs ?? 0),
               };
               const vr = _validateFridgeGlp1(
                 { name: meal.name, ingredients: ingList, macros },
@@ -2997,6 +2999,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { recordGeneration } = await import("./services/aiHealthMetrics");
       recordGeneration('/api/meals/fridge-rescue', 'error', Date.now() - startTime, error.message);
       
+      if (/^FRIDGE_RESCUE_(UNVERIFIED_NUTRITION|INVALID_NUTRITION|INCONSISTENT_CARBS)$/.test(error.message)) {
+        return res.status(422).json({
+          error: "NO_VERIFIED_FRIDGE_CHOICES",
+          message: /^es/i.test(String(req.body?.preferredLanguage ?? ""))
+            ? "No pudimos verificar la información nutricional de estas recetas. Inténtalo de nuevo."
+            : "We couldn't verify the nutrition for these recipes. Please try again.",
+          retryable: true,
+        });
+      }
       res.status(500).json({ error: error.message || "Failed to generate fridge rescue meals" });
     }
   });

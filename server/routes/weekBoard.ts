@@ -1,3 +1,4 @@
+import { boardNutrition } from "../../shared/knownNutrition";
 import { resolveMyPerfectMenuBuilderForActor } from "../services/myPerfectMenu/builderResolver";
 import { resolveEffectiveClinicalProtocolStatus } from "../services/healthProtocols/effectiveClinicalProtocolStatus";
 import { resolveClinicalModeFromProtocols } from "@shared/clinical/clinicalModeResolver";
@@ -241,12 +242,7 @@ function normalizeMeal(meal: any, idx: number = 0) {
 
   // nutrition required
   const n = m.nutrition || {};
-  m.nutrition = {
-    calories: Number(n.calories) || 0,
-    protein:  Number(n.protein)  || 0,
-    carbs:    Number(n.carbs)    || 0,
-    fat:      Number(n.fat)      || 0,
-  };
+  m.nutrition = boardNutrition(n);
 
   // badges optional
   m.badges = Array.isArray(m.badges) ? m.badges.map(String) : undefined;
@@ -481,7 +477,7 @@ function appendSnack(day: any, snack: any): any {
     servings: snack.servings ?? 1,
     ingredients: snack.ingredients ?? [],
     instructions: snack.instructions ?? [],
-    nutrition: snack.nutrition ?? { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    nutrition: snack.nutrition ?? boardNutrition(undefined),
     orderIndex: nextIndex,
   };
 
@@ -1268,10 +1264,10 @@ export default function weekBoardRoutes(app: Express) {
         // no-starch or all-fibrous meal is preserved — || would lose it
         // by falling through to the sibling field, then to undefined.
         nutrition: normalizedTransfer?.nutrition ?? {
-          calories: meal.nutrition?.calories || meal.calories || 0,
-          protein: meal.nutrition?.protein || meal.protein || 0,
-          carbs: meal.nutrition?.carbs || meal.carbs || 0,
-          fat: meal.nutrition?.fat || meal.fat || 0,
+          calories: meal.nutrition?.calories ?? meal.calories ?? null,
+          protein: meal.nutrition?.protein ?? meal.protein ?? null,
+          carbs: meal.nutrition?.carbs ?? meal.carbs ?? null,
+          fat: meal.nutrition?.fat ?? meal.fat ?? null,
           starchyCarbs: meal.nutrition?.starchyCarbs ?? meal.starchyCarbs,
           fibrousCarbs: meal.nutrition?.fibrousCarbs ?? meal.fibrousCarbs,
         },

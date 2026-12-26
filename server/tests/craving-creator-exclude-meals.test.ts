@@ -136,6 +136,7 @@ jest.mock("../services/protocolEnvelope", () => ({
 import { describe, it, expect, beforeEach } from "@jest/globals";
 import {
   generateCravingMealOptions,
+  generateCravingMealUnified,
   filterExcludedMealNames,
   normalizeForExclusion,
 } from "../services/unifiedMealPipeline";
@@ -685,3 +686,21 @@ describe("nutrition figures never buy another AI request", () => {
     expect((result as any).nutritionRejectedCount).toBe(2);
   });
 });
+
+describe("single craving whose nutrition cannot be verified", () => {
+  it("fails for the requested dish instead of serving a stock catalog meal", async () => {
+    const [option] = makeOpts(["Garlic Chicken Plate"]);
+    option.calories = 40;
+    option.ingredients = [{ name: "dragon salt blend", notes: "", quantity: "1", unit: "tsp" }];
+    mockCreate.mockReset();
+    mockCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify(option) } }] });
+
+    const result = await generateCravingMealUnified("garlic chicken", "dinner");
+
+    expect(result.success).toBe(false);
+    expect(result.meal).toBeUndefined();
+    expect(result.error).toContain("dragon salt blend");
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+});
+

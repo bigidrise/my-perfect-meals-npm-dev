@@ -1,5 +1,7 @@
+import { normalizeMealPlanNutrition } from "../../shared/mealPlanNutritionTransfer";
+import { boardNutrition, hasNutrient } from "../../shared/knownNutrition";
 import { deriveCarbs } from "../utils/carbClassifier";
-import { applyRefinedMealNutrition, applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition, applyIngredientNutritionWhenComplete } from "../services/recipeNutritionReconciliation";
+import { applyRefinedMealNutrition, applyBatchNutritionReconciliation, applyNutritionReconciliation, reconcileRecipeNutrition, applyIngredientNutritionWhenComplete, recipeTotalServingFields } from "../services/recipeNutritionReconciliation";
 import { formatCreatorRecipe } from "../services/formatCreatorRecipe";
 import { mealMacroSnapshot } from "../../client/src/lib/mealMacroSnapshot";
 import { selectionForRecipe } from "../../shared/mealShoppingSelection";
@@ -231,5 +233,50 @@ describe("recorded recipe fixtures", () => {
       nutrition: { calories: 400, protein: 10, carbs: 50, fat: 18, starchyCarbs: 52, fibrousCarbs: 0 } };
     expect(applyBatchNutritionReconciliation(batch, 2).ok).toBe(true);
     expect(batch.nutrition.starchyCarbs).toBe(50);
+  });
+});
+
+describe("serving and measurement integrity", () => {
+  const one = (factor: number) => [["3", "large", "eggs"], ["1", "tbsp", "olive oil"]]
+    .map(([quantity, unit, name]) => ({ quantity: String(Number(quantity) * factor), unit, name }));
+  const single = (reconcileRecipeNutrition({ ingredients: one(1) }, 1) as any).nutrition;
+
+  it.each([1, 2, 4])("keeps %s-serving totals and one-serving values apart through save, plan and shopping", servings => {
+    const meal: any = { id: "fixture", name: "Fried eggs", ingredients: one(servings) };
+    expect(applyIngredientNutritionWhenComplete(meal)).toBe(true);
+    Object.assign(meal, recipeTotalServingFields(meal, servings));
+    // Rounded once per recipe, so allow half a unit per serving.
+    expect(Math.abs(meal.calories - single.calories * servings)).toBeLessThanOrEqual(servings / 2);
+    expect(Math.abs(meal.perServingNutrition.calories - single.calories)).toBeLessThanOrEqual(0.5);
+
+    const saved = JSON.parse(JSON.stringify(meal)); // Favorites store the card as is.
+    expect(mealMacroSnapshot(saved).calories).toBeCloseTo(meal.perServingNutrition.calories, 1);
+    expect(normalizeMealPlanNutrition(saved).nutrition.calories).toBeCloseTo(meal.perServingNutrition.calories, 0);
+    expect(selectionForRecipe(saved, "fridge-rescue").selection).toMatchObject({ recipeYield: servings });
+  });
+
+  it("gives the same nutrition for ounces, pounds, grams and kilograms, and never equates weight with protein", () => {
+    const results = [["8", "oz"], ["0.5", "lb"], ["226.8", "g"], ["0.2268", "kg"]].map(([quantity, unit]) =>
+      (reconcileRecipeNutrition({ ingredients: [{ quantity, unit, name: "chicken breast" }] }, 1) as any).nutrition);
+    for (const result of results) expect(result).toEqual(results[0]);
+    expect(results[0].protein).toBeGreaterThan(30);
+    expect(results[0].protein).toBeLessThan(70);
+  });
+
+  it("does not treat a cooked ingredient as the raw one", () => {
+    expect(canonicalIngredient({ name: "chicken breast", notes: "cooked" })).toBeNull();
+    expect(canonicalIngredient({ name: "chicken breast", notes: "raw" })).not.toBeNull();
+  });
+
+  it("rejects one-serving numbers reported for a four-serving recipe", () => {
+    const ingredients = [...one(4), { quantity: "1", unit: "tsp", name: "dragon salt blend" }];
+    expect(reconcileRecipeNutrition({ calories: 340, protein: 19, carbs: 1, fat: 28, ingredients }, 1).status)
+      .toBe("inconsistent");
+  });
+
+  it("keeps unknown board nutrition separate from a recorded zero", () => {
+    expect(boardNutrition({ calories: 0, protein: "12", carbs: "" })).toEqual({ calories: 0, protein: 12, carbs: null, fat: null });
+    expect(hasNutrient({ nutrition: { fat: 0 } }, "fat")).toBe(true);
+    expect(hasNutrient({ nutrition: { fat: null } }, "fat")).toBe(false);
   });
 });

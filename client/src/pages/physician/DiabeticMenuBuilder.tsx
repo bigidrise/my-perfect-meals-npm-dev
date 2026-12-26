@@ -1,3 +1,4 @@
+import { hasNutrient } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -1101,7 +1102,13 @@ function DiabeticMenuBuilderContent() {
       let successCount = 0;
       const { post } = await import("@/lib/api");
 
+      let skippedCount = 0;
       for (const meal of allMeals) {
+        // Unknown nutrition is not logged as zero.
+        if (!["protein", "carbs", "fat"].every(key => hasNutrient(meal, key))) {
+          skippedCount++;
+          continue;
+        }
         const logEntry = {
           mealName: meal.title || meal.name || "Meal",
           calories: meal.nutrition?.calories ?? 0,
@@ -1133,7 +1140,8 @@ function DiabeticMenuBuilderContent() {
 
       toast({
         title: t("metabolicBuilder.allMealsLoggedTitle"),
-        description: t("metabolicBuilder.allMealsLoggedDesc", { count: successCount }),
+        description: t("metabolicBuilder.allMealsLoggedDesc", { count: successCount }) +
+          (skippedCount ? ` ${t("bulkLogSkipped", { ns: "weeklyBoard", count: skippedCount })}` : ""),
       });
     } catch (error) {
       toast({

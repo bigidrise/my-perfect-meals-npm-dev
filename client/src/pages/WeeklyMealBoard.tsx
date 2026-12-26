@@ -1,3 +1,4 @@
+import { hasNutrient } from "@shared/knownNutrition";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -1330,7 +1331,13 @@ function WeeklyMealBoardContent() {
       let successCount = 0;
       const { post } = await import("@/lib/api");
 
+      let skippedCount = 0;
       for (const meal of allMeals) {
+        // Unknown nutrition is not logged as zero.
+        if (!["protein", "carbs", "fat"].every(key => hasNutrient(meal, key))) {
+          skippedCount++;
+          continue;
+        }
         const logEntry = {
           mealName: meal.title || meal.name || "Meal",
           calories: meal.nutrition?.calories ?? 0,
@@ -1356,7 +1363,8 @@ function WeeklyMealBoardContent() {
 
       toast({
         title: "All Meals Logged!",
-        description: `Successfully logged ${successCount} meal(s) to your macros.`,
+        description: `Successfully logged ${successCount} meal(s) to your macros.` +
+          (skippedCount ? ` ${t("bulkLogSkipped", { count: skippedCount })}` : ""),
       });
     } catch (error) {
       toast({
@@ -1365,7 +1373,7 @@ function WeeklyMealBoardContent() {
         variant: "destructive",
       });
     }
-  }, [board, toast, queryClient]);
+  }, [board, toast, queryClient, t]);
 
   if (loading || !board)
     return (

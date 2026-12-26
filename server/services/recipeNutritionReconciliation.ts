@@ -216,6 +216,20 @@ export function applyIngredientNutritionWhenComplete(recipe: any, ingredientServ
   return true;
 }
 
+const NUTRIENTS = ["calories", "protein", "carbs", "fat", "starchyCarbs", "fibrousCarbs"] as const;
+
+/** Yield and derived per-serving values for nutrition that is a whole-recipe total. */
+export function recipeTotalServingFields(totals: any, servings: number) {
+  const perServingNutrition = Object.fromEntries(NUTRIENTS.map(key =>
+    [key, Math.round(Number(totals[key]) / servings * 100) / 100])) as Record<typeof NUTRIENTS[number], number>;
+  return {
+    servings, recipeYield: servings, shoppingRecipeYield: servings,
+    nutritionBasis: "recipe-total" as const, shoppingQuantityBasis: "recipe_total" as const,
+    servingSize: servings > 1 ? `${servings} servings` : "1 serving",
+    perServingNutrition,
+  };
+}
+
 /**
  * For recipes whose `nutrition` is the whole batch (desserts and beverages):
  * reconciles totals and re-derives `perServingNutrition` from them.
