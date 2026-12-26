@@ -1965,3 +1965,17 @@ mtime_ms = 1798078695409
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/84fbaf03-0078-440b-8052-ae10da4b9818/196b4121-056c-4af1-99ce-e911bd02e06a"
 storage_version_token = "1798078697319227"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "VbXLhfqXQSw24gTBbKXWD"
+uri = "file://docs/specialization-architecture-foundation.md"
+type = "text"
+title = "Pregnancy Coach and Parent's Corner plan"
+description = "Design, knowledge and evidence inventory, safety, clinical review, tests and estimate. Can be shared with ChatGPT."
+logical_id = "aa940b5e-6314-4800-a8ad-986548a5b2f7"
+content_hash = "sha256:1f4a3b56abf413cf26b7c3d30410353e1029dd195ac057024bef69515d581cba"
+size = 11129
+mtime_ms = 1798259736409
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/aa940b5e-6314-4800-a8ad-986548a5b2f7/5916d9b2-c2c2-4983-8661-bbdae61d01e1"
+storage_version_token = "1798259742596080"
+content_type = "text/markdown"

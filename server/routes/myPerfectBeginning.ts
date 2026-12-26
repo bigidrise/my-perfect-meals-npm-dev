@@ -16,7 +16,12 @@ import { Router } from "express";
 import OpenAI from "openai";
 import { requireAuth } from "../middleware/requireAuth";
 import type { AuthenticatedRequest } from "../middleware/requireAuth";
-import { getLanguageInstruction } from "../utils/languageInstruction";
+import { getLanguageInstruction, resolveRequestLanguagePreference } from "../utils/languageInstruction";
+import {
+  PARENTS_CORNER_COACHING_AVAILABLE,
+  PARENTS_CORNER_PAUSE_CODE,
+  parentsCornerPauseMessage,
+} from "../../shared/parentsCornerAvailability";
 import { db } from "../db";
 import { sql } from "drizzle-orm";
 import {
@@ -688,6 +693,13 @@ router.patch("/parents-corner/conversation", requireAuth, async (req, res) => {
 // Loads authoritative child profile server-side; never trusts client-supplied context
 // for safety constraints. No adult nutrition fields are read.
 router.post("/parents-corner", requireAuth, async (req, res) => {
+  // Paused before any profile lookup or AI call. Conversation routes stay open.
+  if (!PARENTS_CORNER_COACHING_AVAILABLE) {
+    const message = parentsCornerPauseMessage(
+      resolveRequestLanguagePreference((req as AuthenticatedRequest).authUser?.preferredLanguage),
+    );
+    return res.status(403).json({ code: PARENTS_CORNER_PAUSE_CODE, error: message, message });
+  }
   try {
     const userId = (req as AuthenticatedRequest).authUser?.id;
     if (!userId) return res.status(401).json({ error: "Unauthorized" });
