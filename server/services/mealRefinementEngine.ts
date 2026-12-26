@@ -1546,7 +1546,7 @@ function validateMeal(
   // ── Nutrition consistency ────────────────────────────────────────────────
   const nutrition = applyRefinedMealNutrition(
     { nutrition: extractMacros(meal), ingredients: extractIngredientNames(meal) }, false);
-  if (!nutrition.ok) corrections.push(nutrition.hint);
+  if (!nutrition.ok && nutrition.hint) corrections.push(nutrition.hint);
 
   const passed = !ndeOrStarchFailed && !glp1Failed && nutrition.ok;
 
