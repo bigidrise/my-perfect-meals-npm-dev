@@ -39,9 +39,25 @@ The two existing files differ from `production` only by this change.
 
 Rollback: revert that commit and publish. No schema or data changes.
 
-## Stage 2: child meal generation (needs a founder decision; not built)
-- **Option A (recommended): narrow blocks.** Apply the under-6-months, PKU and feeding-tube blocks to `/meal-options` and to multi-child `/create-dish`. Keeps the feature for everyone else. Does not fix condition handling in meal ideas.
-- **Option B: pause `/meal-options` only.** The page can generate directly through `/create-dish`; confirm that on screen first. Multi-child still needs the block.
-- **Option C: pause all child meal generation.** Safest, removes the feature.
+## Stage 2: child meal generation (Option A built in Development; not released)
+The table above describes the code before this fix, which is what `production` still has.
 
-Test in Development with mocked AI and synthetic profiles, then release the same way as Stage 1. A clinician should still review conditions, expired records and no-profile mode.
+Also found while fixing: saved allergies could be lost. The profile page saves an allergy name, while single-child recipes read a different field and family recipes skipped plain names.
+
+Built:
+- Under-6-months (stage or birth date), PKU and feeding-tube blocks on `/meal-options` and `/create-dish`, for every selected child, before any AI call.
+- Saved allergies of every selected child are applied by the server. Request values can add restrictions, not remove them.
+- Meal ideas receive medical conditions and feeding notes. Ideas, recipes and suggested sides that contain an excluded food are removed or rejected, including gluten for celiac disease.
+- Side recipes carry the selected children. Block messages are in English and Spanish.
+
+Limits: the check matches food words; it is not a clinical clearance. Other conditions (for example diabetes) are sent to the model but not independently checked. No-profile mode still takes age and allergies from the request. A clinician should still review conditions and expired records.
+
+Patch: `docs/patches/2-child-meal-safety.patch`. It applies to current `production` alone; its 23 tests passed on a copy of `production` with the patch applied. The screen was not checked signed in.
+
+## Releasing (after founder approval)
+1. Branch from current `production`; apply `docs/patches/1-parents-corner-pause.patch` and `docs/patches/2-child-meal-safety.patch` (independent; either order). Do not merge `dev`.
+2. Run the pause tests, the child safety tests and the release type gate on that branch.
+3. Review the pull request into `production`, merge, then follow the deployment cheat sheet and publish.
+4. Verify signed in with synthetic test profiles.
+
+Rollback: revert the commit and publish. No schema or data changes.

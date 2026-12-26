@@ -2007,3 +2007,17 @@ mtime_ms = 1798261238959
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/c3734093-f80a-4d4d-a041-62be429e5309/61fd1561-9efd-4a94-a194-167a6e0ab239"
 storage_version_token = "1798261240112194"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "fairjjZHKwWMLA4WpNTvj"
+uri = "file://docs/nutrition-reference-results.md"
+type = "text"
+title = "Nutrition reference results"
+description = "First accuracy measurement and exposed defects"
+logical_id = "e76f356f-f211-4983-81f5-75735237a71c"
+content_hash = "sha256:064ef0367f9ed11a70041e2b9eceb25b88dbc4710389c69ed6b2e95ccaafcf71"
+size = 3248
+mtime_ms = 1798262167426
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e76f356f-f211-4983-81f5-75735237a71c/bb4dea43-15c8-4fa1-8057-de86b6133fdc"
+storage_version_token = "1798262168212699"
+content_type = "text/markdown"

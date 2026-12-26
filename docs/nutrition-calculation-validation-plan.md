@@ -1,6 +1,6 @@
 # Nutrition Calculation Integrity: Coverage and Validation Plan
 
-Date: December 25, 2026. Plan only; no app code changed and no tests run for it. Based on code reading, so "not found" means not found in the places searched.
+Date: December 25, 2026. Step N1 has since been done; see `docs/nutrition-reference-results.md`. The plan below was written before it, by code reading only, so "not found" means not found in the places searched.
 
 ## 1. What exists
 
@@ -84,4 +84,4 @@ Conversions 18; aggregation and incomplete data 16; scaling across six sizes 24;
 5. Dessert Creator has tests that require accepting AI totals; change that contract?
 6. Start with N1?
 
-Separate and still open: child meal generation safety containment (`docs/parents-corner-production-containment-plan.md`).
+Separate: child meal safety is corrected in Development and not yet released (`docs/parents-corner-production-containment-plan.md`).
