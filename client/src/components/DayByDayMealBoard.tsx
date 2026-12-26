@@ -1,4 +1,4 @@
-import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { aggregateNutrient, isIncompleteNutrition } from "@shared/knownNutrition";
 import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,10 +59,10 @@ export function DayByDayMealBoard({
   ];
 
   const dailyTotals = {
-    calories: Math.round(allDayMeals.reduce((sum, m) => sum + (m.nutrition?.calories ?? 0), 0)),
-    protein: Math.round(allDayMeals.reduce((sum, m) => sum + (m.nutrition?.protein ?? 0), 0)),
-    carbs: Math.round(allDayMeals.reduce((sum, m) => sum + (m.nutrition?.carbs ?? 0), 0)),
-    fat: Math.round(allDayMeals.reduce((sum, m) => sum + (m.nutrition?.fat ?? 0), 0))
+    calories: Math.round(allDayMeals.reduce((sum, m) => sum + (aggregateNutrient(m, "calories") ?? 0), 0)),
+    protein: Math.round(allDayMeals.reduce((sum, m) => sum + (aggregateNutrient(m, "protein") ?? 0), 0) * 10) / 10,
+    carbs: Math.round(allDayMeals.reduce((sum, m) => sum + (aggregateNutrient(m, "carbs") ?? 0), 0) * 10) / 10,
+    fat: Math.round(allDayMeals.reduce((sum, m) => sum + (aggregateNutrient(m, "fat") ?? 0), 0) * 10) / 10
   };
 
   // Send day's meals to macros
@@ -83,7 +83,7 @@ export function DayByDayMealBoard({
       // Log each meal to the canonical macro logging endpoint
       for (const meal of allDayMeals) {
         if (isIncompleteNutrition(meal)) continue;
-        const totalCarbs = meal.nutrition?.carbs || 0;
+        const totalCarbs = aggregateNutrient(meal, "carbs") ?? 0;
 
         // Read existing split carbs if present (AI-generated meals carry them);
         // otherwise derive from ingredients using the shared carb classifier.
@@ -99,10 +99,10 @@ export function DayByDayMealBoard({
         await post("/api/macros/log", {
           loggedAt: new Date().toISOString(),
           mealType: "lunch",
-          kcal: meal.nutrition?.calories || 0,
-          protein: meal.nutrition?.protein || 0,
+          kcal: aggregateNutrient(meal, "calories") ?? 0,
+          protein: aggregateNutrient(meal, "protein") ?? 0,
           carbs: totalCarbs,
-          fat: meal.nutrition?.fat || 0,
+          fat: aggregateNutrient(meal, "fat") ?? 0,
           starchyCarbs,
           fibrousCarbs,
           source: "day-by-day-board",

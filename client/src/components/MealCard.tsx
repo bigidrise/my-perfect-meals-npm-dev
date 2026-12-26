@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import MacroBridgeButton from "@/components/biometrics/MacroBridgeButton";
 import { mealMacroSnapshot } from "@/lib/mealMacroSnapshot";
-import { hasNutrient } from "@shared/knownNutrition";
+import { hasNutrient, isIncompleteNutrition } from "@shared/knownNutrition";
 import { builderMealMacros, type BuilderMacroKey } from "@/lib/builderMacroCalculation";
 import TrashButton from "@/components/ui/TrashButton";
 import { formatIngredientWithGrams } from "@/utils/unitConversions";
@@ -257,6 +257,7 @@ export function MealCard({
     ? { starchyCarbs: storedStarchy ?? 0, fibrousCarbs: storedFibrous ?? 0 }
     : deriveSplitCarbs(meal.ingredients ?? [], carbs);
   const displayNutritionValue = (key: BuilderMacroKey, value: number | null | undefined) =>
+    isIncompleteNutrition(meal) ||
     builderSnapshot?.uncertainFields.includes(key) ||
     // An unrecorded value is shown as unknown, never as zero.
     (["protein", "carbs", "fat"].includes(key) && !hasNutrient(meal, key)) ||

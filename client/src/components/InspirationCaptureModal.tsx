@@ -1,3 +1,4 @@
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { recipeMakerCustomization } from "@shared/recipeMakerCustomization";
 import { resolveRecipeYield } from "@shared/recipeServingContract";
@@ -1777,9 +1778,9 @@ export default function InspirationCaptureModal({
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                           {[
                             { label: t("inspiration.macroCal"), value: mealData.nutrition.calories },
-                            { label: t("inspiration.macroProtein"), value: `${mealData.nutrition.protein}g` },
-                            { label: t("inspiration.macroCarbs"), value: `${mealData.nutrition.carbs}g` },
-                            { label: t("inspiration.macroFat"), value: `${mealData.nutrition.fat}g` },
+                            { label: t("inspiration.macroProtein"), value: gramsText(mealData, mealData.nutrition.protein) },
+                            { label: t("inspiration.macroCarbs"), value: gramsText(mealData, mealData.nutrition.carbs) },
+                            { label: t("inspiration.macroFat"), value: gramsText(mealData, mealData.nutrition.fat) },
                           ].map((m) => (
                             <div
                               key={m.label}

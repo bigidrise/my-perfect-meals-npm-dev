@@ -1,3 +1,4 @@
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel, useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
@@ -1229,8 +1230,9 @@ export default function DessertCreator() {
                             className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md"
                           >
                             <div className="text-lg font-bold text-white">
-                              {value}
-                              {key !== "calories" && "g"}
+                              {key === "calories"
+                                ? caloriesText(generatedDessert, value)
+                                : gramsText(generatedDessert, value)}
                             </div>
                             <div className="text-xs text-white capitalize">
                               {key}

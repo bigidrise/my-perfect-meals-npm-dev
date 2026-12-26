@@ -2852,5 +2852,170 @@
    }
   ],
   "retrievedAt": "2026-12-24"
+ },
+ "Beans, snap, green, raw": {
+  "dataType": "SR Legacy",
+  "fdcId": 169961,
+  "macrosPer100g": {
+   "calories": 31.0,
+   "carbs": 6.97,
+   "fat": 0.22,
+   "protein": 1.83
+  },
+  "portions": [
+   {
+    "amount": 10.0,
+    "grams": 55.0,
+    "measure": "beans (4\" long)"
+   },
+   {
+    "amount": 1.0,
+    "grams": 100.0,
+    "measure": "cup 1/2\" pieces"
+   }
+  ],
+  "retrievedAt": "2026-12-25"
+ },
+ "Lentils, raw": {
+  "dataType": "SR Legacy",
+  "fdcId": 172420,
+  "macrosPer100g": {
+   "calories": 352.0,
+   "carbs": 63.35,
+   "fat": 1.06,
+   "protein": 24.63
+  },
+  "portions": [
+   {
+    "amount": 1.0,
+    "grams": 12.0,
+    "measure": "tablespoon"
+   },
+   {
+    "amount": 1.0,
+    "grams": 192.0,
+    "measure": "cup"
+   }
+  ],
+  "retrievedAt": "2026-12-25"
+ },
+ "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw": {
+  "dataType": "SR Legacy",
+  "fdcId": 173756,
+  "macrosPer100g": {
+   "calories": 378.0,
+   "carbs": 62.95,
+   "fat": 6.04,
+   "protein": 20.47
+  },
+  "portions": [
+   {
+    "amount": 1.0,
+    "grams": 12.5,
+    "measure": "tbsp"
+   },
+   {
+    "amount": 1.0,
+    "grams": 200.0,
+    "measure": "cup"
+   }
+  ],
+  "retrievedAt": "2026-12-25"
+ },
+ "Butter, Clarified butter (ghee)": {
+  "dataType": "SR Legacy",
+  "fdcId": 171314,
+  "macrosPer100g": {
+   "calories": 900.0,
+   "carbs": 0.0,
+   "fat": 100.0,
+   "protein": 0.0
+  },
+  "portions": [],
+  "retrievedAt": "2026-12-25"
+ },
+ "Spices, turmeric, ground": {
+  "dataType": "SR Legacy",
+  "fdcId": 172231,
+  "macrosPer100g": {
+   "calories": 312.0,
+   "carbs": 67.14,
+   "fat": 3.25,
+   "protein": 9.68
+  },
+  "portions": [
+   {
+    "amount": 1.0,
+    "grams": 3.0,
+    "measure": "tsp"
+   },
+   {
+    "amount": 1.0,
+    "grams": 9.4,
+    "measure": "tbsp"
+   }
+  ],
+  "retrievedAt": "2026-12-25"
+ },
+ "Ginger root, raw": {
+  "dataType": "SR Legacy",
+  "fdcId": 169231,
+  "macrosPer100g": {
+   "calories": 80.0,
+   "carbs": 17.77,
+   "fat": 0.75,
+   "protein": 1.82
+  },
+  "portions": [
+   {
+    "amount": 5.0,
+    "grams": 11.0,
+    "measure": "slices (1\" dia)"
+   },
+   {
+    "amount": 0.25,
+    "grams": 24.0,
+    "measure": "cup slices (1\" dia)"
+   },
+   {
+    "amount": 1.0,
+    "grams": 2.0,
+    "measure": "tsp"
+   }
+  ],
+  "retrievedAt": "2026-12-25"
+ },
+ "Yogurt, plain, whole milk": {
+  "dataType": "SR Legacy",
+  "fdcId": 171284,
+  "macrosPer100g": {
+   "calories": 61.0,
+   "carbs": 4.66,
+   "fat": 3.25,
+   "protein": 3.47
+  },
+  "portions": [
+   {
+    "amount": 1.0,
+    "grams": 227.0,
+    "measure": "container (8 oz)"
+   },
+   {
+    "amount": 1.0,
+    "grams": 170.0,
+    "measure": "container (6 oz)"
+   },
+   {
+    "amount": 0.5,
+    "grams": 113.0,
+    "measure": "container (4 oz)"
+   },
+   {
+    "amount": 1.0,
+    "grams": 245.0,
+    "measure": "cup (8 fl oz)"
+   }
+  ],
+  "retrievedAt": "2026-12-25"
  }
 }

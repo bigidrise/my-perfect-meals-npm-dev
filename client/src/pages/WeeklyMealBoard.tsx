@@ -1,4 +1,4 @@
-import { isIncompleteNutrition, hasNutrient, knownSubtotals } from "@shared/knownNutrition";
+import { aggregateNutrient, isIncompleteNutrition, hasNutrient, knownSubtotals } from "@shared/knownNutrition";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -1340,10 +1340,10 @@ function WeeklyMealBoardContent() {
         }
         const logEntry = {
           mealName: meal.title || meal.name || "Meal",
-          calories: meal.nutrition?.calories ?? 0,
-          protein: meal.nutrition?.protein ?? 0,
-          carbs: meal.nutrition?.carbs ?? 0,
-          fat: meal.nutrition?.fat ?? 0,
+          calories: aggregateNutrient(meal, "calories") ?? 0,
+          protein: aggregateNutrient(meal, "protein") ?? 0,
+          carbs: aggregateNutrient(meal, "carbs") ?? 0,
+          fat: aggregateNutrient(meal, "fat") ?? 0,
           starchyCarbs: meal.starchyCarbs ?? meal.nutrition?.starchyCarbs ?? 0,
           fibrousCarbs: meal.fibrousCarbs ?? meal.nutrition?.fibrousCarbs ?? 0,
           servings: meal.servings || 1,

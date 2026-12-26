@@ -1,4 +1,4 @@
-import { readNutrient } from "@shared/knownNutrition";
+import { aggregateNutrient } from "@shared/knownNutrition";
 import { useMemo } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import type { WeekBoard } from "@/lib/boardApi";
@@ -47,14 +47,14 @@ export default function WeeklyOverviewModal({
     return all.reduce(
       (acc, m) => {
         const s = m.servings ?? 1;
-        acc.calories += (readNutrient(m, "calories") ?? 0) * s;
-        if (readNutrient(m, "calories") === null) acc.missing.add("calories");
-        acc.protein += (readNutrient(m, "protein") ?? 0) * s;
-        if (readNutrient(m, "protein") === null) acc.missing.add("protein");
-        acc.carbs += (readNutrient(m, "carbs") ?? 0) * s;
-        if (readNutrient(m, "carbs") === null) acc.missing.add("carbs");
-        acc.fat += (readNutrient(m, "fat") ?? 0) * s;
-        if (readNutrient(m, "fat") === null) acc.missing.add("fat");
+        acc.calories += (aggregateNutrient(m, "calories") ?? 0) * s;
+        if (aggregateNutrient(m, "calories") === null) acc.missing.add("calories");
+        acc.protein += (aggregateNutrient(m, "protein") ?? 0) * s;
+        if (aggregateNutrient(m, "protein") === null) acc.missing.add("protein");
+        acc.carbs += (aggregateNutrient(m, "carbs") ?? 0) * s;
+        if (aggregateNutrient(m, "carbs") === null) acc.missing.add("carbs");
+        acc.fat += (aggregateNutrient(m, "fat") ?? 0) * s;
+        if (aggregateNutrient(m, "fat") === null) acc.missing.add("fat");
         return acc;
       },
       { calories: 0, protein: 0, carbs: 0, fat: 0, missing: new Set<string>() }
@@ -112,15 +112,15 @@ export default function WeeklyOverviewModal({
                 </div>
                 <div>
                   <div className="text-white/60">{t("Protein")}</div>
-                  <div className="font-semibold text-white/95">{totals.missing.has("protein") ? "≥ " : ""}{Math.round(totals.protein)} g</div>
+                  <div className="font-semibold text-white/95">{totals.missing.has("protein") ? "≥ " : ""}{Math.round(totals.protein * 10) / 10} g</div>
                 </div>
                 <div>
                   <div className="text-white/60">{t("Carbs")}</div>
-                  <div className="font-semibold text-white/95">{totals.missing.has("carbs") ? "≥ " : ""}{Math.round(totals.carbs)} g</div>
+                  <div className="font-semibold text-white/95">{totals.missing.has("carbs") ? "≥ " : ""}{Math.round(totals.carbs * 10) / 10} g</div>
                 </div>
                 <div>
                   <div className="text-white/60">{t("Fat")}</div>
-                  <div className="font-semibold text-white/95">{totals.missing.has("fat") ? "≥ " : ""}{Math.round(totals.fat)} g</div>
+                  <div className="font-semibold text-white/95">{totals.missing.has("fat") ? "≥ " : ""}{Math.round(totals.fat * 10) / 10} g</div>
                 </div>
               </div>
               {totals.missing.size > 0 && (

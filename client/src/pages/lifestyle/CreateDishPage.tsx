@@ -1,3 +1,5 @@
+import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useState, useEffect, useRef } from "react";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
@@ -2041,19 +2043,19 @@ export default function CreateDishPage() {
                       <div className="grid grid-cols-4 gap-4 mb-4 text-center">
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).calories)}
+                            {caloriesText(meal, getMealNutrition(meal, servings).calories)}
                           </div>
                           <div className="text-xs text-white">{t("Calories")}</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).protein_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).protein_g)}
                           </div>
                           <div className="text-xs text-white">{t("Protein")}</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).carbs_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).carbs_g)}
                           </div>
                           <div className="text-xs text-white">{t("Carbs")}</div>
                           {(() => {
@@ -2064,13 +2066,13 @@ export default function CreateDishPage() {
                             const { starchyCarbs, fibrousCarbs } = (typeof storedS === "number" && typeof storedF === "number")
                               ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
-                            if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
+                            if (isIncompleteNutrition(meal) || (!totalCarbs && !starchyCarbs && !fibrousCarbs)) return null;
                             return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />;
                           })()}
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).fat_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).fat_g)}
                           </div>
                           <div className="text-xs text-white">{t("Fat")}</div>
                         </div>

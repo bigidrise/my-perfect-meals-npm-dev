@@ -1,3 +1,5 @@
+import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
@@ -1318,18 +1320,18 @@ const FridgeRescuePage = () => {
                       <div className="grid grid-cols-4 gap-2 text-center">
                         <div className="bg-white/10 backdrop-blur-sm border border-white/20 p-2 rounded-md">
                           <div className="text-sm font-bold text-green-400">
-                            {Math.round(creatorMealNutrition(meal, servings).calories)}
+                            {caloriesText(meal, creatorMealNutrition(meal, servings).calories)}
                           </div>
                           <div className="text-xs text-white/70">Cal</div>
                         </div>
                         <div className="bg-white/10 backdrop-blur-sm border border-white/20 p-2 rounded-md">
                           <div className="text-sm font-bold text-blue-400">
-                            {Math.round(creatorMealNutrition(meal, servings).protein)}g
+                            {gramsText(meal, creatorMealNutrition(meal, servings).protein)}
                           </div>
                           <div className="text-xs text-white/70">{t("Protein")}</div>
                         </div>
                         <div className="bg-white/10 backdrop-blur-sm border border-white/20 p-2 rounded-md">
-                          <div className="text-sm font-bold text-orange-400">{Math.round(creatorMealNutrition(meal, servings).carbs)}g</div>
+                          <div className="text-sm font-bold text-orange-400">{gramsText(meal, creatorMealNutrition(meal, servings).carbs)}</div>
                           <div className="text-xs text-white/70">{t("Carbs")}</div>
                           {(() => {
                             const totalCarbs = creatorMealNutrition(meal, servings).carbs;
@@ -1337,13 +1339,13 @@ const FridgeRescuePage = () => {
                             const { starchyCarbs, fibrousCarbs } = (typeof oneServing.starchyCarbs === "number" && typeof oneServing.fibrousCarbs === "number")
                               ? { starchyCarbs: oneServing.starchyCarbs, fibrousCarbs: oneServing.fibrousCarbs }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
-                            if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
+                            if (isIncompleteNutrition(meal) || (!totalCarbs && !starchyCarbs && !fibrousCarbs)) return null;
                             return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} compact />;
                           })()}
                         </div>
                         <div className="bg-white/10 backdrop-blur-sm border border-white/20 p-2 rounded-md">
                           <div className="text-sm font-bold text-purple-400">
-                            {Math.round(creatorMealNutrition(meal, servings).fat)}g
+                            {gramsText(meal, creatorMealNutrition(meal, servings).fat)}
                           </div>
                           <div className="text-xs text-white/70">{t("Fat")}</div>
                         </div>

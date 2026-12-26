@@ -1,4 +1,4 @@
-import { isIncompleteNutrition, hasNutrient } from "@shared/knownNutrition";
+import { aggregateNutrient, isIncompleteNutrition, hasNutrient } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -1111,10 +1111,10 @@ function DiabeticMenuBuilderContent() {
         }
         const logEntry = {
           mealName: meal.title || meal.name || "Meal",
-          calories: meal.nutrition?.calories ?? 0,
-          protein: meal.nutrition?.protein ?? 0,
-          carbs: meal.nutrition?.carbs ?? 0,
-          fat: meal.nutrition?.fat ?? 0,
+          calories: aggregateNutrient(meal, "calories") ?? 0,
+          protein: aggregateNutrient(meal, "protein") ?? 0,
+          carbs: aggregateNutrient(meal, "carbs") ?? 0,
+          fat: aggregateNutrient(meal, "fat") ?? 0,
           starchyCarbs:
             (meal as any).starchyCarbs ??
             (meal.nutrition as any)?.starchyCarbs ??

@@ -1,3 +1,5 @@
+import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel, useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
@@ -1920,19 +1922,19 @@ export default function CravingCreator() {
                       <div className="grid grid-cols-4 gap-4 mb-4 text-center">
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).calories)}
+                            {caloriesText(meal, getMealNutrition(meal, servings).calories)}
                           </div>
                           <div className="text-xs text-white">Calories</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).protein_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).protein_g)}
                           </div>
                           <div className="text-xs text-white">Protein</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).carbs_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).carbs_g)}
                           </div>
                           <div className="text-xs text-white">Carbs</div>
                           {(() => {
@@ -1943,13 +1945,13 @@ export default function CravingCreator() {
                             const { starchyCarbs, fibrousCarbs } = (typeof storedS === "number" && typeof storedF === "number")
                               ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
-                            if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
+                            if (isIncompleteNutrition(meal) || (!totalCarbs && !starchyCarbs && !fibrousCarbs)) return null;
                             return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />;
                           })()}
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).fat_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).fat_g)}
                           </div>
                           <div className="text-xs text-white">Fat</div>
                         </div>

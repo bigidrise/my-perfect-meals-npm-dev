@@ -10,7 +10,7 @@
  */
 import { canonicalComposition, canonicalIngredient } from "./canonicalIngredients";
 import type { IngredientComposition } from "./productDiscovery/usdaIngredientAdapter";
-import { recipeIngredientQuantity, resolveRecipeIngredientGrams } from "./recipeIngredientMeasurement";
+import { resolveRecipeIngredientGrams } from "./recipeIngredientMeasurement";
 import { classifyCarbohydrateSource } from "../../shared/carbSourcePolicy";
 import { ingredientMeasurementUnit } from "../../shared/ingredientMeasurements";
 import { isDeepFryingBathOil, type PlausibilityContext } from "./calorieEstimator";
@@ -90,42 +90,6 @@ export type NutritionReconciliation =
   | { status: "model_estimate"; nutritionState: "estimated" | "incomplete"; known: KnownNutrition; unresolved?: string[] }
   | { status: "inconsistent"; nutritionState: "incomplete"; known: KnownNutrition; reasons: string[]; unresolved?: string[] };
 
-// Upper limits used only to judge an estimate, never to produce a value:
-// no food is denser than this, or supplies more than 9 kcal or 1 g of a macro per gram.
-const MAX_GRAMS_PER_ML = 1.5;
-const MAX_UNKNOWN_CALORIE_SHARE = 0.25;
-
-/** The most an unmatched ingredient could weigh, or null when its amount gives no limit. */
-function maximumGrams(row: any): number | null {
-  const amount = String(row?.quantity ?? row?.amount ?? "");
-  const unit = ingredientMeasurementUnit(String(row?.unit ?? "")).toLowerCase().replace(/(ch|sh)es$/, "$1").replace(/s$/, "");
-  const count = recipeIngredientQuantity(amount);
-  if (count === null) return null;
-  if (unit === "pinch" || unit === "dash") return count;
-  const mass: Record<string, number> = { g: 1, gram: 1, kg: 1000, kilogram: 1000, mg: 0.001, oz: 28.349523125, ounce: 28.349523125, lb: 453.59237, pound: 453.59237 };
-  if (mass[unit]) return count * mass[unit];
-  const ml: Record<string, number> = { ml: 1, milliliter: 1, millilitre: 1, l: 1000, liter: 1000, litre: 1000,
-    tsp: 4.92892159375, teaspoon: 4.92892159375, tbsp: 14.78676478125, tablespoon: 14.78676478125, cup: 236.5882365, "fl oz": 29.5735295625 };
-  return ml[unit] ? count * ml[unit] * MAX_GRAMS_PER_ML : null;
-}
-
-/** An estimate is supported only if the unmatched ingredients could physically explain it. */
-function estimateSupported(values: Macros, known: Macros, unmatched: any[], servings: number): boolean {
-  if (!unmatched.length || !(known.calories > 0)) return false;
-  let grams = 0;
-  for (const row of unmatched) {
-    const max = maximumGrams(row);
-    if (max === null) return false;
-    grams += max / servings;
-  }
-  if (grams * 9 > values.calories * MAX_UNKNOWN_CALORIE_SHARE) return false;
-  return (Object.keys(known) as Array<keyof Macros>).every(key => {
-    const slack = Math.max(values[key] * 0.05, key === "calories" ? 10 : 2);
-    return values[key] >= known[key] - slack &&
-      values[key] <= known[key] + grams * (key === "calories" ? 9 : 1) + slack;
-  });
-}
-
 export interface ReconciliationOptions {
   context?: PlausibilityContext;
   lookup?: Lookup;
@@ -201,11 +165,8 @@ export function reconcileRecipeNutrition(
   const known = { calories: 0, protein: 0, carbs: 0, fat: 0 };
   let starchyTotal = 0;
   let complete = rows.length > 0 && !fried;
-  // Rows whose contribution is not known: unmatched, unweighed or frying oil.
-  const unmatched = rows.filter((_, index) => !evidence[index]);
   for (let item of evidence) {
     if (item && fried && isDeepFryingBathOil(item.row, item.grams, options.context)) {
-      unmatched.push({ quantity: item.grams, unit: "g" });
       item = null;
     }
     if (!item) { complete = false; continue; }
@@ -280,8 +241,9 @@ export function reconcileRecipeNutrition(
     }
   }
   if (reasons.length) return { status: "inconsistent", ...incomplete, reasons, ...unresolved };
-  const supported = estimateSupported(values, knownNutrition.perServing, unmatched, servings);
-  return { status: "model_estimate", ...incomplete, nutritionState: supported ? "estimated" : "incomplete", ...unresolved };
+  // Consistency is not evidence. No unmatched ingredient has a documented
+  // estimate record, so the figures stay unverified ("estimated" is reserved).
+  return { status: "model_estimate", ...incomplete, ...unresolved };
 }
 
 /** The evidence fields to copy whenever a meal is rebuilt field by field. */

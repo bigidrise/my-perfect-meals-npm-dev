@@ -2,6 +2,51 @@
 
 Date: December 25, 2026. Development only. This is not evidence of platform-wide accuracy.
 
+## Phase N3: seven USDA records added (December 25, 2026)
+Same 60 cases and unchanged reference values, calculated with MPM's own catalog, not injected records.
+
+Added: green beans 169961, raw lentils 172420, raw mature chickpeas 173756, ghee 171314, ground turmeric 172231, raw ginger root 169231, plain whole-milk yogurt 171284. Dry legumes match only names that say dry or raw. Ghee converts by weight only.
+
+| 60 runs | Calculated | Estimated | Incomplete |
+|---|---|---|---|
+| | 60 | 0 | 0 |
+
+The 3 recipes holding garam masala, paneer or basmati are incomplete and outside these 60.
+
+| Agreement (runs passing of 60; 4% and 5% identical) | Calories | Protein | Carbs | Fat | All four |
+|---|---|---|---|---|---|
+| Whole recipe, unrounded | 60 | 60 | 60 | 60 | 60 |
+| Per serving, unrounded | 60 | 60 | 60 | 60 | 60 |
+| Per serving, calories whole and grams one decimal | 60 | 60 | 60 | 60 | 60 |
+| Per serving, all whole numbers (old card fields) | 60 | 60 | 60 | 36 | 36 |
+
+Serving sizes 1, 2, 4, 6, 8 and 12: 10 of 10 each. US and metric: 30 of 30 each. One-decimal display resolves all 24 presentation failures. Mobile readability was not checked signed in.
+
+These 60 runs are five recipes, and the added records were chosen to cover them. This is not a platform accuracy figure.
+
+## Phase N3: how often recipes are incomplete
+`npx tsx scripts/nutrition/measure-incomplete-frequency.ts`
+
+| Set | Calculated | Estimated | Incomplete |
+|---|---|---|---|
+| General meal builders | 1 | 0 | 5 |
+| Cook from Scratch | 2 | 0 | 4 |
+| Craving Creator | 2 | 0 | 4 |
+| Dessert Creator | 1 | 0 | 5 |
+| Fridge Rescue | 1 | 0 | 5 |
+| Indian cuisine | 0 | 0 | 6 |
+| Mixed dishes, sauces and seasonings | 0 | 0 | 6 |
+| **Synthetic total (42)** | **7** | **0** | **35** |
+| Ingredient lists from existing test files (82) | 5 | 0 | 77 |
+
+The synthetic recipes were written for this measurement, not captured from the generators. Test-file lists include deliberately odd inputs. Neither predicts the rate for real customers, but both show it is high.
+
+Unresolved ingredient rows: 214 not matched in the catalog (including naming and preparation variants), 32 matched but the amount could not be converted.
+- Frequent unmatched: chicken thighs, chili powder, garam masala, pasta, cauliflower, erythritol, canned chickpeas, all-purpose wheat flour, ground beef (no fat level), cumin seeds.
+- Frequent unconvertible: cups or spoons with no usable USDA measure (broccoli, blueberries, oats, chia, ghee), USDA measures that disagree (lime juice tablespoon), preparation-dependent (brown sugar), counted pieces (avocado, tomato slices).
+
+---
+
 ## Phase N2: after the corrections (December 25, 2026)
 Same reference recipes and expected values. 60 runs; 4% and 5% gave the same results.
 
@@ -20,7 +65,7 @@ Same reference recipes and expected values. 60 runs; 4% and 5% gave the same res
 ### Rules added
 - **Calculated:** every ingredient has USDA evidence.
 - **Estimated:** unmatched ingredients have a measurable amount, could supply at most 25% of the calories, and can physically explain the AI's figures. These limits (1.5 g per ml ceiling, 25%) are engineering choices awaiting founder approval.
-- **Incomplete:** anything else. The meal is labelled, matched-ingredient subtotals are kept, and logging is withheld.
+- **Incomplete:** anything else. The meal is labelled, matched-ingredient subtotals are kept, and logging is withheld. The "Estimated" rule above was removed in Phase N3; see `docs/nutrition-confidence-integration.md`.
 - USDA cup or spoon weights that depend on an unstated preparation are refused.
 
 ---

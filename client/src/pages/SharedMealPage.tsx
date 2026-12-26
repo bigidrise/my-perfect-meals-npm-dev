@@ -8,6 +8,7 @@
  * signup → checkout flow without any extra work here.
  */
 
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { Flame, Drumstick, Wheat, Droplets, ChefHat, ArrowRight, Star } from "lucide-react";
@@ -133,16 +134,16 @@ export default function SharedMealPage() {
         {hasMacros && (
           <div className="grid grid-cols-4 gap-2 mb-6">
             {meal.calories != null && (
-              <MacroTile icon={<Flame className="w-4 h-4 text-orange-400" />} value={meal.calories} label="cal" />
+              <MacroTile icon={<Flame className="w-4 h-4 text-orange-400" />} value={caloriesText(meal, meal.calories)} label="cal" />
             )}
             {meal.protein != null && (
-              <MacroTile icon={<Drumstick className="w-4 h-4 text-blue-400" />} value={Math.round(meal.protein)} label="protein" suffix="g" />
+              <MacroTile icon={<Drumstick className="w-4 h-4 text-blue-400" />} value={gramsText(meal, meal.protein)} label="protein" />
             )}
             {meal.carbs != null && (
-              <MacroTile icon={<Wheat className="w-4 h-4 text-yellow-400" />} value={Math.round(meal.carbs)} label="carbs" suffix="g" />
+              <MacroTile icon={<Wheat className="w-4 h-4 text-yellow-400" />} value={gramsText(meal, meal.carbs)} label="carbs" />
             )}
             {meal.fat != null && (
-              <MacroTile icon={<Droplets className="w-4 h-4 text-green-400" />} value={Math.round(meal.fat)} label="fat" suffix="g" />
+              <MacroTile icon={<Droplets className="w-4 h-4 text-green-400" />} value={gramsText(meal, meal.fat)} label="fat" />
             )}
           </div>
         )}
@@ -190,7 +191,7 @@ function MacroTile({
   suffix = "",
 }: {
   icon: React.ReactNode;
-  value: number;
+  value: number | string;
   label: string;
   suffix?: string;
 }) {

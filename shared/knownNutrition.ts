@@ -48,6 +48,25 @@ export function isIncompleteNutrition(meal: any): boolean {
   return [meal, meal?.nutrition, meal?.mealData].some(source => source?.nutritionVerification === "incomplete");
 }
 
+/**
+ * The unrounded calculated value behind a screen value. Ignored when the two no
+ * longer agree, so an edited meal cannot keep its old calculation.
+ */
+export function preciseNutrient(meal: any, key: string, shown: number): number {
+  for (const basis of [meal?.nutritionPrecise?.perServing, meal?.nutritionPrecise?.recipe]) {
+    const value = knownNutrient(basis?.[key]);
+    if (value !== null && Math.abs(value - shown) <= 0.51) return value;
+  }
+  return shown;
+}
+
+/** What a meal contributes to a total. Unverified figures are never added. */
+export function aggregateNutrient(meal: any, key: string): number | null {
+  if (isIncompleteNutrition(meal)) return knownNutrient(meal?.nutritionKnown?.perServing?.[key]);
+  const value = readNutrient(meal, key);
+  return value === null ? null : preciseNutrient(meal, key, value);
+}
+
 /** A meal with a missing macro must not be logged, because it would count as zero. */
 export function canLogNutrition(meal: any): boolean {
   return !isIncompleteNutrition(meal) && MACROS.every(key => hasNutrient(meal, key));
@@ -57,9 +76,9 @@ export function canLogNutrition(meal: any): boolean {
 export function maskUnknownNutrition<T extends Record<string, any>>(meal: any, values: T) {
   const masked: Record<string, any> = { ...values };
   for (const key of ["calories", ...MACROS] as Macro[]) {
-    if (!isNutrientKnown(meal, key)) masked[key] = null;
+    if (isIncompleteNutrition(meal) || !isNutrientKnown(meal, key)) masked[key] = null;
   }
-  if (!hasNutrient(meal, "carbs")) masked.starchyCarbs = masked.fibrousCarbs = null;
+  if (isIncompleteNutrition(meal) || !hasNutrient(meal, "carbs")) masked.starchyCarbs = masked.fibrousCarbs = null;
   return masked as { [K in keyof T]: T[K] | null };
 }
 
@@ -69,11 +88,13 @@ export function knownSubtotals(meals: readonly any[]) {
   const uncertain = new Set<Macro | "starchyCarbs" | "fibrousCarbs">();
   for (const meal of meals) {
     for (const key of ["calories", ...MACROS] as Macro[]) {
-      const value = readNutrient(meal, key);
+      const value = aggregateNutrient(meal, key);
       totals[key] += value ?? 0;
       if (value === null || isIncompleteNutrition(meal)) uncertain.add(key);
     }
     if (!hasNutrient(meal, "carbs")) uncertain.add("starchyCarbs").add("fibrousCarbs");
   }
+  // Rounded once, after aggregation, for the screen.
+  for (const key of ["calories", ...MACROS] as Macro[]) totals[key] = Math.round(totals[key] * 10) / 10;
   return { ...totals, uncertainFields: [...uncertain] };
 }

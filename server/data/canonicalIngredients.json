@@ -95,5 +95,12 @@
  {"id": "mustard", "usda": "Mustard, prepared, yellow", "carbSource": "non_starchy", "en": ["yellow mustard", "mustard"], "es": ["mostaza"]},
  {"id": "mustard_powder", "usda": "Spices, mustard seed, ground", "fdcId": 170929, "carbSource": "non_starchy", "en": ["mustard powder", "dry mustard", "ground mustard", "dry mustard powder"], "es": ["mostaza en polvo", "mostaza molida"]},
  {"id": "water", "usda": "Water, bottled, generic", "carbSource": "non_starchy", "en": ["water", "warm water", "lukewarm water", "cold water"], "es": ["agua", "agua tibia", "agua fría", "agua caliente"]},
- {"id": "almonds_blanched", "usda": "Nuts, almonds, blanched", "carbSource": "non_starchy", "portionForm": "ground", "en": ["blanched almond flour", "blanched almonds"], "es": ["harina de almendra blanqueada", "almendras blanqueadas"]}
+ {"id": "almonds_blanched", "usda": "Nuts, almonds, blanched", "carbSource": "non_starchy", "portionForm": "ground", "en": ["blanched almond flour", "blanched almonds"], "es": ["harina de almendra blanqueada", "almendras blanqueadas"]},
+ {"id": "green_beans", "usda": "Beans, snap, green, raw", "carbSource": "non_starchy", "en": ["green beans", "green bean", "string beans", "snap beans"], "es": ["judías verdes", "ejotes", "habichuelas verdes"]},
+ {"id": "lentils_dry", "usda": "Lentils, raw", "carbSource": "starchy", "en": ["dry lentils", "dried lentils", "uncooked lentils", "raw lentils"], "es": ["lentejas secas", "lentejas crudas"]},
+ {"id": "chickpeas_dry", "usda": "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw", "carbSource": "starchy", "en": ["dry chickpeas", "dried chickpeas", "uncooked chickpeas", "dry garbanzo beans"], "es": ["garbanzos secos", "garbanzos crudos"]},
+ {"id": "ghee", "usda": "Butter, Clarified butter (ghee)", "carbSource": "non_starchy", "en": ["ghee", "clarified butter"], "es": ["mantequilla clarificada", "manteca clarificada"]},
+ {"id": "turmeric", "usda": "Spices, turmeric, ground", "carbSource": "non_starchy", "en": ["turmeric", "ground turmeric", "turmeric powder"], "es": ["cúrcuma", "cúrcuma molida"]},
+ {"id": "ginger", "usda": "Ginger root, raw", "carbSource": "non_starchy", "en": ["ginger", "ginger root", "fresh ginger", "fresh ginger root"], "es": ["jengibre", "jengibre fresco"]},
+ {"id": "whole_yogurt", "usda": "Yogurt, plain, whole milk", "carbSource": "non_starchy", "en": ["whole milk yogurt", "plain whole milk yogurt", "whole milk plain yogurt"], "es": ["yogur entero", "yogur natural entero"]}
 ]
