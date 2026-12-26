@@ -2,6 +2,7 @@ import { create, type UseBoundStore, type StoreApi } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { classifyIngredient, normalizeIngredientName } from '@/utils/ingredientClassifier';
 import { normalizeIngredient } from '@shared/ingredientNormalizer';
+import { shoppingRequestRow, storedShoppingAmount } from '@shared/shoppingAmount';
 import type { IngredientCategory } from '@/data/ingredientCategories';
 import { apiRequest } from '@/lib/apiRequest';
 import type { ShoppingIngredientMetadata } from '@shared/shoppingIngredientMetadata';
@@ -56,13 +57,13 @@ function findMergeable(
 ): number {
   const u = (unit || '').toLowerCase().trim();
   const exact = items.findIndex(
-    e => !e.ingredientMetadata && e.normalizedName === normalizedName && (e.unit || '').toLowerCase().trim() === u,
+    e => e.quantityReview === undefined && !e.ingredientMetadata && e.normalizedName === normalizedName && (e.unit || '').toLowerCase().trim() === u,
   );
   if (exact !== -1) return exact;
   const incomingType = getUnitType(unit);
   if (incomingType === 'count') return -1;
   return items.findIndex(
-    e => !e.ingredientMetadata && e.normalizedName === normalizedName && getUnitType(e.unit) === incomingType,
+    e => e.quantityReview === undefined && !e.ingredientMetadata && e.normalizedName === normalizedName && getUnitType(e.unit) === incomingType,
   );
 }
 
@@ -78,12 +79,17 @@ export interface UniversalIngredient {
   originalText?: string;
   recipeId?: string;
   recipeName?: string;
+  /** Set when the amount is unresolved; quantity is then 0 and not a count. */
+  quantityReview?: string;
 }
 
 export interface ShoppingListItem {
+  quantityReview?: string;
   id: string;
   /** DB UUID — present once this item has been synced to the server */
   serverId?: string;
+  /** Every DB row combined into this line, when there is more than one. */
+  serverIds?: string[];
   /** Stable Saved Grocery identity; absent for ingredient-only list rows. */
   productKey?: string;
   ingredientMetadata?: ShoppingIngredientMetadata;
@@ -103,6 +109,8 @@ export interface ShoppingListItem {
 export interface ShoppingListStore {
   /** Present only in the isolated Development cache. */
   ownerId?: string;
+  /** Set when an edit could not be saved; not persisted. */
+  lastSyncError?: string | null;
   items: ShoppingListItem[];
   /** True while the initial server fetch is in progress */
   isHydrating: boolean;
@@ -189,7 +197,9 @@ function mapServerItem(si: any): ShoppingListItem {
     ingredientMetadata: parseIngredientMetadata(si.ingredientMetadata),
     name: si.name || '',
     normalizedName: classified.normalizedName,
-    quantity: parseFloat(String(si.quantity)) || 1,
+    // An unreadable saved value is shown for review, never as one.
+    quantity: storedShoppingAmount(si.quantity) ?? 0,
+    ...(storedShoppingAmount(si.quantity) === null ? { quantityReview: String(si.quantity ?? '') } : {}),
     unit: si.unit || '',
     category: (si.category as IngredientCategory) || classified.category,
     isPantryStaple: classified.isPantryStaple,
@@ -208,6 +218,7 @@ function deduplicateServerItems(items: ShoppingListItem[]): ShoppingListItem[] {
   for (const si of items) {
     const existingIdx = deduped.findIndex(
       e =>
+        si.quantityReview === undefined && e.quantityReview === undefined &&
         !si.ingredientMetadata && !e.ingredientMetadata &&
         (si.productKey && e.productKey
           ? e.productKey === si.productKey
@@ -222,6 +233,7 @@ function deduplicateServerItems(items: ShoppingListItem[]): ShoppingListItem[] {
         ...deduped[existingIdx],
         quantity: deduped[existingIdx].quantity + si.quantity,
         sourceRowCount: (deduped[existingIdx].sourceRowCount ?? 1) + (si.sourceRowCount ?? 1),
+        serverIds: [...rowIds(deduped[existingIdx]), ...rowIds(si)],
         // Only mark checked if ALL duplicates are checked
         isChecked: deduped[existingIdx].isChecked && si.isChecked,
       };
@@ -243,7 +255,7 @@ async function serverPost(items: ShoppingListItem[]): Promise<Array<{ id: string
     const data = await apiRequest('/api/shopping-list', {
       method: 'POST',
       body: JSON.stringify({
-        items,
+        items: items.map(shoppingRequestRow),
         scopeType: 'adhoc',
         scopeKey: 'cross-device',
       }),
@@ -254,19 +266,104 @@ async function serverPost(items: ShoppingListItem[]): Promise<Array<{ id: string
   }
 }
 
-/** Fire-and-forget PATCH of a quantity update to an existing server item */
-function serverPatch(serverId: string, quantity: number, unit: string) {
-  apiRequest(`/api/shopping-list-v2/${serverId}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ quantity: quantity.toString(), unit }),
-  }).catch(() => {});
+const rowIds = (item: ShoppingListItem): string[] =>
+  item.serverIds ?? (item.serverId ? [item.serverId] : []);
+const EDITABLE = ['name', 'quantity', 'unit', 'category', 'isChecked'] as const;
+
+/** Sends only what changed. `item` is the line as it stands now, with its row IDs. */
+async function serverEdit(item: ShoppingListItem, before: ShoppingListItem, after: ShoppingListItem) {
+  const [primary, ...extras] = rowIds(item);
+  if (!primary) return; // Not saved yet; the first save carries the current values.
+  const shared: Record<string, unknown> = {};
+  if (after.name !== before.name) shared.name = after.name;
+  if (after.category !== before.category) shared.category = after.category;
+  if (after.isChecked !== before.isChecked) shared.checked = after.isChecked;
+  const amount: Record<string, unknown> = {};
+  const counted = after.quantityReview === undefined && after.quantity > 0;
+  if (after.quantity !== before.quantity || after.unit !== before.unit) {
+    if (counted) Object.assign(amount, { quantity: String(after.quantity), unit: after.unit });
+    else if (after.unit !== before.unit) amount.unit = after.unit;
+  }
+  const patch = (id: string, body: object) => apiRequest(`/api/shopping-list-v2/${id}`, {
+    method: 'PATCH', body: JSON.stringify(body),
+  });
+  const first = { ...shared, ...amount };
+  if (Object.keys(first).length) await patch(primary, first);
+  // The entered amount is the line's total, so its other rows are removed.
+  const combined = amount.quantity !== undefined;
+  for (const id of extras) {
+    if (combined) await apiRequest(`/api/shopping-list-v2/${id}`, { method: 'DELETE' });
+    else if (Object.keys(shared).length) await patch(id, shared);
+  }
+}
+
+async function serverDelete(ids: string[]) {
+  for (const id of ids) await apiRequest(`/api/shopping-list-v2/${id}`, { method: 'DELETE' });
 }
 
 export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = isDevelopmentRuntime ? createDevelopmentShoppingListStore() : create<ShoppingListStore>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+    // Writes run in order, so an edit made while a row is still being created
+    // reaches that row once its ID is known.
+    let writes: Promise<void> = Promise.resolve();
+    const enqueue = (action: () => Promise<unknown>, rollback?: () => void) => {
+      writes = writes.then(async () => { await action(); }).catch((error: unknown) => {
+        rollback?.();
+        set({ lastSyncError: `${Date.now()}:${error instanceof Error ? error.message : 'Shopping save failed'}` });
+      });
+    };
+    const saveEdit = (before: ShoppingListItem, after: ShoppingListItem) => {
+      if (EDITABLE.every(field => before[field] === after[field])) return;
+      enqueue(async () => {
+        const current = get().items.find(i => i.id === after.id);
+        if (!current) return;
+        await serverEdit(current, before, after);
+        const amountSaved = after.quantityReview === undefined &&
+          (after.quantity !== before.quantity || after.unit !== before.unit);
+        if (amountSaved && rowIds(current).length > 1) {
+          set({ items: get().items.map(i => i.id === after.id
+            ? { ...i, serverIds: undefined, sourceRowCount: undefined } : i) });
+        }
+      }, () => set({
+        items: get().items.map(i => i.id !== after.id ? i : {
+          ...i, ...Object.fromEntries(EDITABLE.filter(f => before[f] !== after[f] && i[f] === after[f])
+            .map(f => [f, before[f]])),
+          ...(before.quantityReview !== undefined && i.quantity === after.quantity
+            ? { quantityReview: before.quantityReview, quantity: before.quantity } : {}),
+        }),
+      }));
+    };
+    const remove = (removed: ShoppingListItem[]) => {
+      // A row still being created is deleted by the save that receives its ID.
+      for (const item of removed) {
+        if (!item.serverId) continue;
+        enqueue(() => serverDelete(rowIds(item)), () => {
+          if (!get().items.some(i => i.id === item.id)) set({ items: [...get().items, item] });
+        });
+      }
+    };
+    const create = (created: ShoppingListItem[]) => {
+      const localIds = created.map(i => i.id);
+      const genAtPost = get()._clearGen;
+      const sent = serverPost(created);
+      enqueue(async () => {
+        const serverItems = await sent;
+        // Deleted or cleared while saving: remove what just landed on the server.
+        const orphaned = serverItems.map((row, n) =>
+          row?.id && (get()._clearGen !== genAtPost || !get().items.some(i => i.id === localIds[n])) ? row.id : '')
+          .filter(Boolean);
+        set({ items: get().items.map(i => {
+          const n = localIds.indexOf(i.id);
+          return n >= 0 && serverItems[n]?.id ? { ...i, serverId: serverItems[n].id } : i;
+        }) });
+        await serverDelete(orphaned);
+      });
+    };
+    return {
       items: [],
       isHydrating: false,
+      lastSyncError: null,
       _clearGen: 0,
 
       // ── HYDRATE ────────────────────────────────────────────────────────────
@@ -285,6 +382,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
         const genAtStart = get()._clearGen;
 
         try {
+          await writes; // Never read over an edit that is still saving.
           const { items: serverItems } = await apiRequest('/api/shopping-list-v2/') as { items: any[] };
 
           // Bail if clearAll() fired while we were waiting for the network
@@ -304,6 +402,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
 
             const serverIdx = merged.findIndex(
               s =>
+                s.quantityReview === undefined && local.quantityReview === undefined &&
                 !s.ingredientMetadata && !local.ingredientMetadata && (s.productKey && local.productKey
                   ? s.productKey === local.productKey
                   : !s.productKey && !local.productKey &&
@@ -330,7 +429,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
               await apiRequest('/api/shopping-list', {
                 method: 'POST',
                 body: JSON.stringify({
-                  items: localOnly,
+                  items: localOnly.map(shoppingRequestRow),
                   scopeType: 'adhoc',
                   scopeKey: 'cross-device',
                 }),
@@ -373,10 +472,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
        */
       addItem: (item) => {
         let created: ShoppingListItem | null = null;
-        let mergedServerId: string | null = null;
-        let mergedQty = 0;
-        let mergedUnit = '';
-
+        let merged: [ShoppingListItem, ShoppingListItem] | null = null;
         set((state) => {
           // For manually-entered items (category: "Other"), skip ingredient normalization
           // so that brand names like "Planters cashews" are preserved verbatim and never
@@ -398,7 +494,8 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
           }
 
           const metadata = groceryCoachProductMetadata(item.ingredientMetadata, item.name);
-          const existingIndex = metadata ? -1 : findMergeable(state.items, normalizedName, normUnit);
+          const existingIndex = metadata || item.quantityReview !== undefined
+            ? -1 : findMergeable(state.items, normalizedName, normUnit);
 
           if (existingIndex !== -1) {
             const updated = [...state.items];
@@ -417,11 +514,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
                 ? `${existing.notes || ''}${existing.notes ? ', ' : ''}${item.notes}`
                 : existing.notes,
             };
-            if (existing.serverId) {
-              mergedServerId = existing.serverId;
-              mergedQty = finalQty;
-              mergedUnit = finalUnit;
-            }
+            merged = [existing, updated[existingIndex]];
             return { items: updated };
           }
 
@@ -443,28 +536,9 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
 
         // Server sync — assign serverId back so future deletes work
         const createdItem = created as ShoppingListItem | null;
-        if (createdItem) {
-          const localId = createdItem.id;
-          const genAtPost = get()._clearGen;
-          serverPost([createdItem]).then((serverItems) => {
-            const serverRow = serverItems[0];
-            if (!serverRow?.id) return;
-            // If clearAll() fired while we were posting, delete what just landed on the server
-            if (get()._clearGen !== genAtPost) {
-              apiRequest(`/api/shopping-list-v2/${serverRow.id}`, {
-                method: 'DELETE',
-              }).catch(() => {});
-              return;
-            }
-            set((state) => ({
-              items: state.items.map((i) =>
-                i.id === localId ? { ...i, serverId: serverRow.id } : i
-              ),
-            }));
-          });
-        } else if (mergedServerId) {
-          serverPatch(mergedServerId, mergedQty, mergedUnit);
-        }
+        if (createdItem) create([createdItem]);
+        const change = merged as [ShoppingListItem, ShoppingListItem] | null;
+        if (change) saveEdit(...change);
       },
 
       /**
@@ -473,7 +547,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
        */
       addItems: (newItems) => {
         const toPost: ShoppingListItem[] = [];
-        const toMergePatch: Array<{ serverId: string; quantity: number; unit: string }> = [];
+        const merged = new Map<string, [ShoppingListItem, ShoppingListItem]>();
 
         set((state) => {
           const updatedItems = [...state.items];
@@ -481,9 +555,11 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
           newItems.forEach((newItem) => {
             const metadata = groceryCoachProductMetadata(newItem.ingredientMetadata, newItem.name);
             const { canonicalName, normalizedName, normQty, normUnit, category, isPantryStaple } =
-              normalizeForAggregation(newItem.name, newItem.quantity || 1, newItem.unit || '');
+              normalizeForAggregation(newItem.name,
+                newItem.quantityReview !== undefined ? 0 : newItem.quantity || 1, newItem.unit || '');
 
-            const existingIndex = metadata ? -1 : findMergeable(updatedItems, normalizedName, normUnit);
+            const existingIndex = metadata || newItem.quantityReview !== undefined
+              ? -1 : findMergeable(updatedItems, normalizedName, normUnit);
 
             if (existingIndex !== -1) {
               const existing = updatedItems[existingIndex];
@@ -501,9 +577,9 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
                   ? [...(existing.sourceMeals || []), ...newItem.sourceMeals]
                   : existing.sourceMeals,
               };
-              if (existing.serverId) {
-                toMergePatch.push({ serverId: existing.serverId, quantity: finalQty, unit: finalUnit });
-              }
+              if (!toPost.some(i => i.id === existing.id)) {
+                merged.set(existing.id, [merged.get(existing.id)?.[0] ?? existing, updatedItems[existingIndex]]);
+              } else toPost[toPost.findIndex(i => i.id === existing.id)] = updatedItems[existingIndex];
             } else {
               const newEntry: ShoppingListItem = {
                 id: generateId(),
@@ -512,6 +588,7 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
                 quantity: metadata ? newItem.quantity : normQty,
                 unit: metadata ? newItem.unit : normUnit,
                 ...(metadata ? { ingredientMetadata: metadata } : {}),
+                ...(newItem.quantityReview !== undefined ? { quantityReview: newItem.quantityReview } : {}),
                 category: newItem.category || category,
                 isPantryStaple,
                 isChecked: false,
@@ -527,104 +604,29 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
         });
 
         // Server sync — assign serverIds back so future deletes work
-        if (toPost.length > 0) {
-          const localIds = toPost.map((i) => i.id);
-          const genAtPost = get()._clearGen;
-          serverPost(toPost).then((serverItems) => {
-            if (!serverItems.length) return;
-            // If clearAll() fired while we were posting, delete everything that just landed on the server
-            if (get()._clearGen !== genAtPost) {
-              serverItems.forEach((si) => {
-                if (si.id) {
-                  apiRequest(`/api/shopping-list-v2/${si.id}`, {
-                    method: 'DELETE',
-                  }).catch(() => {});
-                }
-              });
-              return;
-            }
-            set((state) => ({
-              items: state.items.map((i) => {
-                const localIdx = localIds.indexOf(i.id);
-                if (localIdx === -1) return i;
-                const serverRow = serverItems[localIdx];
-                return serverRow?.id ? { ...i, serverId: serverRow.id } : i;
-              }),
-            }));
-          });
-        }
-        toMergePatch.forEach(({ serverId, quantity, unit }) => serverPatch(serverId, quantity, unit));
+        if (toPost.length > 0) create(toPost);
+        merged.forEach(change => saveEdit(...change));
       },
 
-      /**
-       * Optimistic toggle + server PATCH. Rolls back locally if server fails.
-       */
+      /** Optimistic toggle + server PATCH. Rolls back locally if the save fails. */
       toggleItem: (id) => {
         const item = get().items.find(i => i.id === id);
-        if (!item) return;
-
-        set((state) => ({
-          items: state.items.map((i) =>
-            i.id === id ? { ...i, isChecked: !i.isChecked } : i
-          ),
-        }));
-
-        if (item.serverId) {
-          apiRequest(`/api/shopping-list-v2/${item.serverId}`, {
-            method: 'PATCH',
-            body: JSON.stringify({ checked: !item.isChecked }),
-          }).catch(() => {
-            set((state) => ({
-              items: state.items.map((i) =>
-                i.id === id ? { ...i, isChecked: item.isChecked } : i
-              ),
-            }));
-          });
-        }
+        if (item) get().updateItem(id, { isChecked: !item.isChecked });
       },
 
-      /**
-       * Optimistic remove + server DELETE. Rolls back by re-inserting if server fails.
-       */
+      /** Optimistic remove + server DELETE. Re-inserts if the delete fails. */
       removeItem: (id) => {
         const item = get().items.find(i => i.id === id);
         if (!item) return;
-
         set((state) => ({ items: state.items.filter((i) => i.id !== id) }));
-
-        if (item.serverId) {
-          apiRequest(`/api/shopping-list-v2/${item.serverId}`, {
-            method: 'DELETE',
-          }).catch(() => {
-            set((state) => ({ items: [...state.items, item] }));
-          });
-        }
+        remove([item]);
       },
 
-      /**
-       * Optimistic clear-checked + server DELETE for each checked server item.
-       * Rolls back all checked items if any server call fails.
-       */
+      /** Optimistic clear-checked + server DELETE for each checked row. */
       clearChecked: () => {
-        const checkedItems = get().items.filter(i => i.isChecked);
-        const serverChecked = checkedItems.filter(i => i.serverId);
-
+        const checked = get().items.filter(i => i.isChecked);
         set((state) => ({ items: state.items.filter((i) => !i.isChecked) }));
-
-        if (serverChecked.length > 0) {
-          (async () => {
-            const results = await Promise.allSettled(
-              serverChecked.map(item =>
-                apiRequest(`/api/shopping-list-v2/${item.serverId}`, {
-                  method: 'DELETE',
-                })
-              )
-            );
-            if (results.some(r => r.status === 'rejected')) {
-              set((state) => ({ items: [...state.items, ...checkedItems] }));
-            }
-          })();
-        }
+        remove(checked);
       },
 
       /**
@@ -654,15 +656,30 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
       },
 
       updateItem: (id, updates) => {
-        set((state) => ({
-          items: state.items.map((item) =>
-            item.id === id ? { ...item, ...updates } : item
-          ),
-        }));
+        const current = get().items.find((item) => item.id === id);
+        if (!current) return;
+        const resolved = current.quantityReview !== undefined && Number(updates.quantity) > 0;
+        const next: ShoppingListItem = {
+          ...current, ...updates, id: current.id,
+          ...(updates.name !== undefined && updates.name !== current.name
+            ? { normalizedName: classifyIngredient(updates.name).normalizedName } : {}),
+          ...(resolved ? { quantityReview: undefined } : {}),
+        };
+        // An empty name or a non-positive amount is never saved over a real one.
+        if (!next.name.trim() || (next.quantityReview === undefined && !(next.quantity > 0))) return;
+        set((state) => ({ items: state.items.map((item) => item.id === id ? next : item) }));
+        saveEdit(current, next);
       },
 
       replaceItems: (items) => {
+        const previous = get().items;
         set({ items });
+        const next = new Map(items.map(i => [i.id, i]));
+        remove(previous.filter(i => !next.has(i.id)));
+        for (const before of previous) {
+          const after = next.get(before.id);
+          if (after) saveEdit(before, after);
+        }
       },
 
       getGroupedByCategory: () => {
@@ -696,7 +713,8 @@ export const useShoppingListStore: UseBoundStore<StoreApi<ShoppingListStore>> = 
         if (!excludePantryStaples) return items;
         return items.filter(item => !item.isPantryStaple);
       }
-    }),
+    };
+    },
     {
       name: 'shopping-list-storage',
       version: 4,

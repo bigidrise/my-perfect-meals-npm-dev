@@ -5,7 +5,7 @@ import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { isUnambiguousChefClosing, chefClosingAcknowledgement } from "./conversationReliability";
-import type { CoachResponse, CoachingTool } from "../../../shared/coaching/types";
+import type { CoachResponse, CoachingTool, CoachSpecialization, ScopedConversationProfile } from "../../../shared/coaching/types";
 import { ConciergeDecisionSchema, ConciergeGoalSchema, ConciergeMessageSchema } from "../../../shared/coaching/schemas";
 import { validateConciergeGoal } from "./conciergeGoal";
 import { CHEF_CONCIERGE_REVISION, getChefConversationInstructions } from "./conciergeInstructions";
@@ -133,6 +133,51 @@ function envelope(message: string, destinationId?: NonNullable<CoachResponse["pr
       patternKeys: [], observersRun: [], redFlag: false,
       concierge: { revision: CHEF_CONCIERGE_REVISION, reasoning: "validated", rendering: "primary" } },
   };
+}
+
+const ScopedReplySchema = z.object({ message: z.string() });
+
+/**
+ * One restricted turn for a specialized coach, sharing this engine's model policy,
+ * language handling and reply envelope. Any failure returns a fixed notice; it
+ * never falls back to another engine.
+ */
+export async function runScopedConversation(params: {
+  client: OpenAI; specialization: CoachSpecialization; profile: ScopedConversationProfile;
+  userMessage: string; history: Array<{ role: string; content: string }>;
+  rollingContext: string | null; context: Record<string, unknown>; preferredLanguage?: string;
+}): Promise<CoachResponse> {
+  const unavailable = resolveRequestLanguagePreference(params.preferredLanguage) === "es"
+    ? "No pude responder en este momento. Si te preocupa la salud, comunícate con tu profesional médico. En una emergencia, llama al número local de emergencias."
+    : "I couldn't answer just now. For a health concern, contact your clinician. In an emergency, call your local emergency number.";
+  let message = unavailable;
+  try {
+    const completion = await params.client.chat.completions.create({
+      ...getAIChatParameters("coaching", { maxCompletionTokens: 1200 }),
+      response_format: zodResponseFormat(ScopedReplySchema, "scoped_coach"),
+      messages: [
+        { role: "system", content: [params.profile.instructions,
+          getLanguageInstruction(params.preferredLanguage)].filter(Boolean).join("\n") },
+        { role: "user", content: JSON.stringify({
+          subjectContext: params.context,
+          earlierConversation: params.rollingContext,
+          history: params.history,
+          latestMemberMessage: params.userMessage,
+        }) },
+      ],
+    });
+    const parsed = ScopedReplySchema.parse(JSON.parse(completion.choices[0]?.message?.content ?? ""));
+    const reply = parsed.message.trim();
+    if (reply) {
+      const check = params.profile.screenReply(reply, params.context);
+      message = check.allowed === true ? reply : check.replacement;
+    }
+  } catch {
+    message = unavailable;
+  }
+  const response = envelope(message);
+  response.meta.specialization = params.specialization;
+  return response;
 }
 
 /** One foreground call. No assessment, style resolution, behavioral hypotheses, or second expression call. */

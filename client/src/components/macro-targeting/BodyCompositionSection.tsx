@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
-import { apiUrl } from "@/lib/resolveApiBase";
+import { apiRequest } from "@/lib/queryClient";
 import BodyCompositionSheet from "./BodyCompositionSheet";
 import { MacroDeltas } from "@/lib/clinicalAdvisory";
 
@@ -37,11 +37,13 @@ interface BodyFatEntry {
 }
 
 interface BodyCompositionSectionProps {
+  calculatorEstimate?: number | null;
   builderType?: string;
   onApplyAdjustments?: (deltas: MacroDeltas) => void;
 }
 
 export default function BodyCompositionSection({
+  calculatorEstimate = null,
   builderType,
   onApplyAdjustments,
 }: BodyCompositionSectionProps) {
@@ -49,6 +51,12 @@ export default function BodyCompositionSection({
   const [isOpen, setIsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [latestEntry, setLatestEntry] = useState<BodyFatEntry | null>(null);
+  const [memberGoal, setMemberGoal] = useState<string | null>(null);
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [goalInput, setGoalInput] = useState("");
+  const [goalSaving, setGoalSaving] = useState(false);
+  const [goalError, setGoalError] = useState("");
+
   const [latestSource, setLatestSource] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
@@ -78,20 +86,46 @@ export default function BodyCompositionSection({
     if (!userId) return;
     setIsLoading(true);
     try {
-      const res = await fetch(
-        apiUrl(`/api/users/${userId}/body-composition/latest`)
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.entry) {
-          setLatestEntry(data.entry);
-          setLatestSource(data.source);
-        }
-      }
+      const data = await apiRequest(`/api/users/${userId}/body-composition/latest`);
+
+      if (getCurrentUser()?.id !== userId) return;
+
+      setLatestEntry(data?.entry ?? null);
+      setLatestSource(data?.source ?? null);
+      setMemberGoal(data?.goalBodyFatPct ?? data?.entry?.goalBodyFatPct ?? null);
     } catch (err) {
       console.error("Error loading body composition:", err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const saveGoal = async () => {
+    if (!userId || builderType) return;
+
+    const goal = Number(goalInput);
+
+    if (!goalInput.trim() || !Number.isFinite(goal) || goal < 3 || goal > 60) {
+      setGoalError(t("Enter a valid body fat goal."));
+      return;
+    }
+
+    setGoalSaving(true);
+    setGoalError("");
+
+    try {
+      await apiRequest(`/api/users/${userId}/body-composition/goal`, {
+        method: "PATCH",
+        body: JSON.stringify({ goalBodyFatPct: goal }),
+      });
+
+      setEditingGoal(false);
+      setAdjustmentApplied(false);
+      await loadLatest();
+    } catch {
+      setGoalError(t("Unable to save your body fat goal."));
+    } finally {
+      setGoalSaving(false);
     }
   };
 
@@ -145,11 +179,19 @@ export default function BodyCompositionSection({
       proteinDelta: 0,
       fatDelta: 0,
       direction: "neutral" as const,
-      label: `${currentBf.toFixed(1)}% is moderately above goal (${goalBf.toFixed(1)}%)`,
-      explanation: "Your starchy carb allocation stays standard for now",
+      label: diff < 0
+        ? "Current body fat is below the recorded goal"
+        : "Current body fat is above the recorded goal",
+      explanation: "Review your nutrition goal before changing your targets.",
       color: "green",
     };
   }, [latestEntry, builderType]);
+
+  useEffect(() => {
+    const refresh = () => { void loadLatest(); };
+    window.addEventListener("mpm:targetsUpdated", refresh);
+    return () => window.removeEventListener("mpm:targetsUpdated", refresh);
+  }, [userId]);
 
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
@@ -203,6 +245,21 @@ export default function BodyCompositionSection({
 
   const hasOverride = latestSource === "trainer" || latestSource === "physician";
   const hasData = !!latestEntry;
+  const showEstimatePreview =
+    !isLoading &&
+    calculatorEstimate !== null &&
+    Number.isFinite(calculatorEstimate) &&
+    (
+      !latestEntry ||
+      (
+        latestEntry.scanMethod === "Calculator Estimate" &&
+        Number(latestEntry.currentBodyFatPct) !== calculatorEstimate
+      )
+    );
+
+  const displayedBodyFat = showEstimatePreview
+    ? calculatorEstimate
+    : latestEntry?.currentBodyFatPct ?? null;
 
   const isRelevantBuilder =
     builderType === "beach_body" ||
@@ -227,9 +284,9 @@ export default function BodyCompositionSection({
             <div className="flex items-center justify-between">
               <div className="flex flex-col">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <Scale className="h-5 w-5 text-blue-400" />{t("Body Composition")}{hasData && (
+                  <Scale className="h-5 w-5 text-blue-400" />{t("Body Composition")}{displayedBodyFat !== null && (
                     <span className="text-xs bg-black/60 text-blue-200 px-2 py-0.5 rounded-full ml-2">
-                      {latestEntry.currentBodyFatPct}{t("% BF")}</span>
+                      {displayedBodyFat}{t("% BF")}</span>
                   )}
                   {hasOverride && (
                     <span className="text-xs bg-amber-900/60 text-amber-200 px-2 py-0.5 rounded-full">
@@ -258,6 +315,27 @@ export default function BodyCompositionSection({
           <CardContent className="pt-0 px-5 pb-5 space-y-4">
             {isLoading ? (
               <div className="text-white/60 text-sm py-4">{t("Loading...")}</div>
+            ) : showEstimatePreview ? (
+              <>
+                <div className="p-4 bg-black/40 rounded-lg border border-white/10">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-3xl font-bold text-white">
+                      {calculatorEstimate}%
+                    </div>
+                    <div className="text-right text-sm text-white/80">
+                      <div>{t("Calculator Estimate")}</div>
+                      <div>{t("Saved when you confirm macros")}</div>
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  onClick={openSheet}
+                  variant="outline"
+                  className="w-full bg-white/5 border-white/20 text-white"
+                >
+                  <Plus className="h-4 w-4 mr-2" />{t("Add New Entry")}
+                </Button>
+              </>
             ) : hasData ? (
               <>
                 <div className="p-4 bg-black/40 rounded-lg border border-white/10">
@@ -273,14 +351,6 @@ export default function BodyCompositionSection({
                     </div>
                   </div>
 
-                  {latestEntry.goalBodyFatPct && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <span className="text-white/60">{t("Goal:")}</span>
-                      <span className="text-green-400 font-medium">
-                        {latestEntry.goalBodyFatPct}%
-                      </span>
-                    </div>
-                  )}
 
                   {hasOverride && (
                     <div className="mt-3 p-2 bg-amber-900/30 rounded border border-amber-400/30 flex items-start gap-2">
@@ -336,7 +406,7 @@ export default function BodyCompositionSection({
                     {starchImpact.carbsDelta === 0 && (
                       <div className="flex items-center gap-2 text-sm text-green-400">
                         <Check className="h-4 w-4" />
-                        <span>{t("No macro changes needed")}</span>
+                        <span>{t("No automatic macro adjustment applied")}</span>
                       </div>
                     )}
                   </div>
@@ -379,6 +449,61 @@ export default function BodyCompositionSection({
                 >
                   <Scale className="h-4 w-4 mr-2" />{t("Add Body Composition")}</Button>
               </>
+            )}
+
+            {!isLoading && (
+              <div className="rounded-lg border border-white/10 bg-black/30 p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm text-white/80">{t("Target Body Fat")}</div>
+                    <div className="font-semibold text-white">
+                      {memberGoal ? `${Number(memberGoal).toFixed(1)}%` : "—"}
+                    </div>
+                  </div>
+
+                  {!builderType && !editingGoal && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setGoalInput(memberGoal ?? "");
+                        setGoalError("");
+                        setEditingGoal(true);
+                      }}
+                      className="border-white/20 bg-white/5 text-white"
+                    >
+                      {t("Edit Goal")}
+                    </Button>
+                  )}
+                </div>
+
+                {!builderType && editingGoal && (
+                  <div className="mt-3 space-y-2">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      aria-label={t("Target Body Fat")}
+                      value={goalInput}
+                      onChange={(event) => setGoalInput(event.target.value)}
+                      className="w-full rounded-md border border-white/20 bg-black/40 p-2 text-white"
+                    />
+                    <div className="flex gap-2">
+                      <Button onClick={saveGoal} disabled={goalSaving}>
+                        {t("Save")}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => setEditingGoal(false)}
+                        disabled={goalSaving}
+                      >
+                        {t("Cancel")}
+                      </Button>
+                    </div>
+                    {goalError && (
+                      <p role="alert" className="text-sm text-amber-300">{goalError}</p>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </CardContent>
         </CollapsibleContent>

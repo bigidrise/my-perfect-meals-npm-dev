@@ -1,3 +1,4 @@
+import { boardNutrition } from "../../shared/knownNutrition";
 import { resolveMyPerfectMenuBuilderForActor } from "../services/myPerfectMenu/builderResolver";
 import { resolveEffectiveClinicalProtocolStatus } from "../services/healthProtocols/effectiveClinicalProtocolStatus";
 import { resolveClinicalModeFromProtocols } from "@shared/clinical/clinicalModeResolver";
@@ -139,6 +140,22 @@ async function resolveBoardScope(req: Request, actorUserId: string, requestedId?
   return deriveBoardScope(actorUserId, profileId, actor.activeHouseholdProfileId, profile?.ownerUserId, builderNamespace);
 }
 
+/**
+ * "anti_inflammatory" names a Builder, not a board: clinical support (cardiac,
+ * renal, liver, oncology) has its own board. Without this, Menu meals land on a
+ * board the Builder never shows. Household boards are unaffected.
+ */
+async function withClinicalBoard<T extends { householdProfileId?: string; builderNamespace?: string }>(
+  req: Request, actorUserId: string, requested: T,
+): Promise<T> {
+  if (requested.householdProfileId || requestValue(req, "mpmBuilderKey") !== "anti_inflammatory") return requested;
+  const protocols = await resolveEffectiveClinicalProtocolStatus(actorUserId);
+  if (!protocols) throw new UnverifiedClinicalBoardError("Clinical protocol status could not be verified.");
+  return { ...requested, builderNamespace: resolveClinicalModeFromProtocols(protocols).namespace };
+}
+
+class UnverifiedClinicalBoardError extends Error {}
+
 function requestValue(req: Request, key: string): string | undefined {
   const query = req.query[key];
   const body = (req.body as any)?.[key];
@@ -225,12 +242,7 @@ function normalizeMeal(meal: any, idx: number = 0) {
 
   // nutrition required
   const n = m.nutrition || {};
-  m.nutrition = {
-    calories: Number(n.calories) || 0,
-    protein:  Number(n.protein)  || 0,
-    carbs:    Number(n.carbs)    || 0,
-    fat:      Number(n.fat)      || 0,
-  };
+  m.nutrition = boardNutrition(n);
 
   // badges optional
   m.badges = Array.isArray(m.badges) ? m.badges.map(String) : undefined;
@@ -465,7 +477,7 @@ function appendSnack(day: any, snack: any): any {
     servings: snack.servings ?? 1,
     ingredients: snack.ingredients ?? [],
     instructions: snack.instructions ?? [],
-    nutrition: snack.nutrition ?? { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    nutrition: snack.nutrition ?? boardNutrition(undefined),
     orderIndex: nextIndex,
   };
 
@@ -861,7 +873,7 @@ export default function weekBoardRoutes(app: Express) {
       const weekStartISO = weekParam && isValidISODate(weekParam)
         ? weekParam
         : getWeekStartISO(undefined, await getUserTimezoneStrict(userId));
-      const requested = requestedScopeValues(req);
+      const requested = await withClinicalBoard(req, userId, requestedScopeValues(req));
       const scope = await resolveBoardScope(req, userId, requested.householdProfileId, requested.builderNamespace);
       const builderType = scope.builderType;
       let board = await getWeekBoard(userId, weekStartISO, builderType);
@@ -885,6 +897,7 @@ export default function weekBoardRoutes(app: Express) {
         return res.status(401).json({ error: 'Authentication required' });
       }
       if (error instanceof InaccessibleHouseholdProfileError) return res.status(404).json({ error: "Weekly board not found" });
+      if (error instanceof UnverifiedClinicalBoardError) return res.status(503).json({ error: error.message });
       if (error instanceof Error && (error.message.startsWith("Mismatched ") || error instanceof InvalidBoardScopeError)) return res.status(400).json({ error: error.message });
       throw error;
     }
@@ -905,7 +918,7 @@ export default function weekBoardRoutes(app: Express) {
       const weekStartISO = weekParam && isValidISODate(weekParam)
         ? weekParam
         : getWeekStartISO(undefined, await getUserTimezoneStrict(userId));
-      const requested = requestedScopeValues(req);
+      const requested = await withClinicalBoard(req, userId, requestedScopeValues(req));
       const scope = await resolveBoardScope(req, userId, requested.householdProfileId, requested.builderNamespace);
       const builderType = scope.builderType;
       if (hasUnsafeGeneratedMeal(req.body?.week ?? req.body)) {
@@ -968,6 +981,7 @@ export default function weekBoardRoutes(app: Express) {
         return res.status(401).json({ error: 'Authentication required' });
       }
       if (error instanceof InaccessibleHouseholdProfileError) return res.status(404).json({ error: "Weekly board not found" });
+      if (error instanceof UnverifiedClinicalBoardError) return res.status(503).json({ error: error.message });
       if (error instanceof Error && (error.message.startsWith("Mismatched ") || error instanceof InvalidBoardScopeError)) return res.status(400).json({ error: error.message });
       throw error;
     }
@@ -1081,7 +1095,7 @@ export default function weekBoardRoutes(app: Express) {
   }
 
   // GET shopping list for specific week
-  app.get("/api/shopping-list/:weekStartISO", async (req: Request, res: Response) => {
+  app.get("/api/shopping-list/:weekStartISO", requireAuth, async (req: Request, res: Response) => {
     const { weekStartISO } = req.params;
 
     // Basic shape check first (keeps error messages clear)
@@ -1140,7 +1154,8 @@ export default function weekBoardRoutes(app: Express) {
       // Determine the week this date belongs to
       const mondayISO = toMondayISO(dateISO);
       const userId = await resolveUserId(req);
-      const scope = await resolveBoardScope(req, userId, requested.householdProfileId, requested.builderNamespace);
+      const destination = await withClinicalBoard(req, userId, requested);
+      const scope = await resolveBoardScope(req, userId, destination.householdProfileId, destination.builderNamespace);
       if (req.body.destinationAuthority === "assigned-builder") {
         let expectedNamespace: string;
 
@@ -1249,10 +1264,10 @@ export default function weekBoardRoutes(app: Express) {
         // no-starch or all-fibrous meal is preserved — || would lose it
         // by falling through to the sibling field, then to undefined.
         nutrition: normalizedTransfer?.nutrition ?? {
-          calories: meal.nutrition?.calories || meal.calories || 0,
-          protein: meal.nutrition?.protein || meal.protein || 0,
-          carbs: meal.nutrition?.carbs || meal.carbs || 0,
-          fat: meal.nutrition?.fat || meal.fat || 0,
+          calories: meal.nutrition?.calories ?? meal.calories ?? null,
+          protein: meal.nutrition?.protein ?? meal.protein ?? null,
+          carbs: meal.nutrition?.carbs ?? meal.carbs ?? null,
+          fat: meal.nutrition?.fat ?? meal.fat ?? null,
           starchyCarbs: meal.nutrition?.starchyCarbs ?? meal.starchyCarbs,
           fibrousCarbs: meal.nutrition?.fibrousCarbs ?? meal.fibrousCarbs,
         },
@@ -1333,6 +1348,7 @@ export default function weekBoardRoutes(app: Express) {
         return res.status(401).json({ error: 'Authentication required' });
       }
       if (error instanceof InaccessibleHouseholdProfileError) return res.status(404).json({ error: "Weekly board not found" });
+      if (error instanceof UnverifiedClinicalBoardError) return res.status(503).json({ error: error.message });
       if (error instanceof Error && (error.message.startsWith("Mismatched ") || error instanceof InvalidBoardScopeError)) return res.status(400).json({ error: error.message });
       console.error("❌ Error adding meal to board:", error);
       return res.status(500).json({ error: "Failed to add meal to board" });
@@ -1340,7 +1356,7 @@ export default function weekBoardRoutes(app: Express) {
   });
 
   // DELETE shopping list item for specific week
-  app.delete("/api/shopping-list/:weekStartISO/item", async (req: Request, res: Response) => {
+  app.delete("/api/shopping-list/:weekStartISO/item", requireAuth, async (req: Request, res: Response) => {
     const { weekStartISO } = req.params;
     const { type, name, amount } = req.body;
 

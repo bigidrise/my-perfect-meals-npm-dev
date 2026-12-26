@@ -1,3 +1,4 @@
+import "./database-safety/requireIsolatedDatabase.cjs"; // must stay the first import
 import { db } from "../server/db/index.js";
 import { users } from "../shared/schema.js";
 import { eq, count } from "drizzle-orm";

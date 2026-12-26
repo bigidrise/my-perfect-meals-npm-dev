@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 // Simple heuristic parser. It finds chunks like "2 eggs", "1 cup rice", "6 oz chicken"
 const ITEM_REGEX = /(\d+(?:\.\d+)?)\s*(oz|g|gram|grams|cup|cups|tbsp|tsp|slice|slices|piece|pieces)?\s*([^,]+?)(?=\band\b|,|$)/gi;
@@ -84,9 +85,9 @@ export function VoiceAddModal({
       <div className="bg-white/10 backdrop-blur-lg border border-white/20 rounded-xl p-6 w-full max-w-lg space-y-4">
         <div className="flex items-center justify-between">
           <div className="font-semibold text-lg text-white">Voice Add</div>
-          <button onClick={onClose} className="text-white/70 hover:text-white text-xl">
-            ✕
-          </button>
+          <ModalCloseButton
+            onClick={onClose}
+          />
         </div>
 
         {supported ? (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { ShoppingBag, X } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface Props {
   open: boolean;
@@ -70,12 +71,9 @@ export function ScanNameModal({ open, onConfirm, onCancel }: Props) {
               <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-400">
                 Add to Shopping List
               </p>
-              <button
+              <ModalCloseButton
                 onClick={onCancel}
-                className="w-6 h-6 flex items-center justify-center rounded-full bg-white/10 text-white/50"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              />
             </div>
 
             <h3 className="text-white font-bold text-base mb-1">

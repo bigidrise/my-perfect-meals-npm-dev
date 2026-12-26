@@ -1,9 +1,9 @@
 import type { JourneySnapshot } from "../../../../shared/guidedJourney";
-import { mealBuilderGuidance } from "@shared/mealBuilderGuidance";
 import { apiRequest } from "@/lib/apiRequest";
 import { explanationJourneyAllowed } from "./explanation";
 import { isPersonalJourneyWorkflow, type JourneyDashboardAccount } from "./dashboardScope";
 
+export const PREVIOUS_SAVE_NOTICE = "The latest save wasn't confirmed. Previously saved work hasn't been reset.";
 export type WorkflowStage = "get_to_know_you" | "nutrition_targets";
 export interface SavedTargetValues {
   calories: number;
@@ -87,17 +87,14 @@ export function workflowHandoff(snapshot: JourneySnapshot | null, account: Journ
     || workflowAttempt(account!.id)?.status === "saving") return null;
   const latest = workflowAttempt(account!.id);
   const previousSaveNotice = latest?.status === "failed"
-    ? "The latest save wasn't confirmed. Previously saved work hasn't been reset. " : "";
-  if (snapshot.status === "complete") return {
-    message: `${previousSaveNotice}Your saved setup is confirmed. You can return to the Dashboard.`,
+    ? `${PREVIOUS_SAVE_NOTICE} ` : "";
+  // Only acknowledge a save made now; a finished account gets no standing prompt.
+  if (snapshot.status === "complete") return latest ? {
+    message: `${previousSaveNotice}Your setup is complete!`,
     destination: "dashboard" as const,
-  };
+  } : null;
   if (snapshot.nextStep === "nutrition_targets") return {
     message: `${previousSaveNotice}Your onboarding is confirmed. Next: review and save your nutrition targets.`,
-    destination: "explanation" as const,
-  };
-  if (snapshot.nextStep === "saved_meal_plan") return {
-    message: `${previousSaveNotice}${latest?.status === "failed" ? "Previously saved nutrition targets remain available." : "Your saved nutrition targets are confirmed."} Next: create your first meal in ${mealBuilderGuidance(snapshot.builderKey)?.name ?? "your Meal Builder"}.`,
     destination: "explanation" as const,
   };
   return null;

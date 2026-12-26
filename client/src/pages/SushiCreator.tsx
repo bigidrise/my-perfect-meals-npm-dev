@@ -1,3 +1,5 @@
+import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
@@ -1412,25 +1414,11 @@ export default function SushiCreator() {
                             </strong>
                             <br />
                             Per serving:{" "}
-                            {Math.round(
-                              (meal.nutrition?.calories || meal.calories || 0) /
-                                servings,
-                            )}{" "}
+                            {caloriesText(meal, (meal.nutrition?.calories || meal.calories || 0) / servings)}{" "}
                             cal |{" "}
-                            {Math.round(
-                              (meal.nutrition?.protein || meal.protein || 0) /
-                                servings,
-                            )}
-                            g protein |{" "}
-                            {Math.round(
-                              (meal.nutrition?.carbs || meal.carbs || 0) /
-                                servings,
-                            )}
-                            g carbs |{" "}
-                            {Math.round(
-                              (meal.nutrition?.fat || meal.fat || 0) / servings,
-                            )}
-                            g fat
+                            {gramsText(meal, (meal.nutrition?.protein || meal.protein || 0) / servings)} protein |{" "}
+                            {gramsText(meal, (meal.nutrition?.carbs || meal.carbs || 0) / servings)} carbs |{" "}
+                            {gramsText(meal, (meal.nutrition?.fat || meal.fat || 0) / servings)} fat
                           </div>
                         </div>
                       )}
@@ -1439,19 +1427,19 @@ export default function SushiCreator() {
                       <div className="grid grid-cols-4 gap-4 mb-4 text-center">
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).calories)}
+                            {caloriesText(meal, getMealNutrition(meal, servings).calories)}
                           </div>
                           <div className="text-xs text-white">Calories</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).protein_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).protein_g)}
                           </div>
                           <div className="text-xs text-white">Protein</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).carbs_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).carbs_g)}
                           </div>
                           <div className="text-xs text-white">Carbs</div>
                           {(() => {
@@ -1462,13 +1450,13 @@ export default function SushiCreator() {
                             const { starchyCarbs, fibrousCarbs } = (typeof storedS === "number" && typeof storedF === "number")
                               ? { starchyCarbs: storedS, fibrousCarbs: storedF }
                               : deriveSplitCarbs(meal.ingredients ?? [], totalCarbs);
-                            if (!totalCarbs && !starchyCarbs && !fibrousCarbs) return null;
+                            if (isIncompleteNutrition(meal) || (!totalCarbs && !starchyCarbs && !fibrousCarbs)) return null;
                             return <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />;
                           })()}
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(meal, servings).fat_g)}g
+                            {gramsText(meal, getMealNutrition(meal, servings).fat_g)}
                           </div>
                           <div className="text-xs text-white">Fat</div>
                         </div>
@@ -1751,10 +1739,7 @@ export default function SushiCreator() {
             ingredients={generatedMeals.flatMap((meal) =>
               meal.ingredients.map((ing: StructuredIngredient) => ({
                 name: ing.name,
-                qty:
-                  typeof ing.quantity === "string"
-                    ? parseFloat(ing.quantity) || undefined
-                    : ing.quantity,
+                qty: ing.quantity ?? (ing as any).amount,
                 unit: ing.unit,
               })),
             )}

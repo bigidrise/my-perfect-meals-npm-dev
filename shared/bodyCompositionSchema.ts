@@ -8,6 +8,16 @@ import { z } from "zod";
  */
 
 export const SCAN_METHODS = ["DEXA", "BodPod", "Calipers", "Smart Scale", "Other"] as const;
+// Reserved for system-generated estimates, not manual entry.
+export const CALCULATOR_ESTIMATE_METHOD = "Calculator Estimate" as const;
+
+export const STORED_SCAN_METHODS = [
+  ...SCAN_METHODS,
+  CALCULATOR_ESTIMATE_METHOD,
+] as const;
+
+export type StoredScanMethod = typeof STORED_SCAN_METHODS[number];
+
 export const BODY_COMP_SOURCES = ["client", "trainer", "physician"] as const;
 
 export const createBodyFatSchema = z.object({

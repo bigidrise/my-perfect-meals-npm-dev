@@ -43,6 +43,8 @@ export interface StarchContext {
 }
 
 interface Meal {
+  servings?: number;
+  nutritionBasis?: "recipe-total" | "per-serving";
   id: string;
   name: string;
   title?: string;
@@ -57,6 +59,10 @@ interface Meal {
   starchyCarbs?: number;
   fibrousCarbs?: number;
   mealType?: string;
+  nutritionVerification?: string;
+  nutritionPrecise?: unknown;
+  nutritionKnown?: unknown;
+  recipePreview?: boolean;
   nutrition?: {
     calories: number;
     protein: number;
@@ -81,6 +87,8 @@ interface SafetyOptions {
   governanceOverrideToken?: string;
   actionRequest?: string;
   authorizationAction?: string;
+  /** Only for callers that show a recipe without nutrition. */
+  acceptsRecipePreview?: boolean;
 }
 
 export interface ExplicitOverride {
@@ -107,6 +115,7 @@ interface UseCreateWithChefRequestResult {
   generating: boolean;
   progress: number;
   error: string | null;
+  failureMessage: () => string | null;
   generateMeal: (description: string, mealType: "breakfast" | "lunch" | "dinner" | "meal4" | "meal5" | "meal6" | "snack", dietType?: DietType, dietPhase?: BeachBodyPhase, starchContext?: StarchContext, safetyOptions?: SafetyOptions, strictMode?: boolean, explicitOverride?: ExplicitOverride, userDietOverride?: boolean, diversityContext?: DiversityContext, remainingMacros?: RemainingMacros, builderMode?: BuilderMode, performanceSessionContext?: PerformanceSessionContext, generationContext?: string, dietOverride?: string | null, servings?: number, mpmAuthorityToken?: string, mpmConceptId?: string, mpmGeneration?: boolean) => Promise<Meal | null>;
   cancel: () => void;
 }
@@ -115,6 +124,8 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
   const [generating, setGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // The server's localized reason for the latest failure, readable right after the call.
+  const failureRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const tickerRef = useRef<number | null>(null);
 
@@ -194,6 +205,7 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
           governanceOverrideToken: safetyOptions?.governanceOverrideToken,
           actionRequest: safetyOptions?.actionRequest,
           authorizationAction: safetyOptions?.authorizationAction,
+          acceptsRecipePreview: safetyOptions?.acceptsRecipePreview === true,
           strictMode: strictMode === true,
           explicitOverride: explicitOverride || null,
           userDietOverride: userDietOverride === true,
@@ -212,6 +224,7 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
 
       const data = await response.json();
       
+      failureRef.current = !data.success && data.failureReason ? data.error ?? null : null;
       if (!response.ok || !data.success) {
         if (handleDefinitiveAuthFailure(response, data)) {
           throw new Error(SESSION_EXPIRED_MESSAGE);
@@ -229,7 +242,19 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
       const generatedMeal = data.meals[0];
       const mealId = generatedMeal.id || `chef-${Date.now()}`;
 
+      // No numbers at all for a preview: a zero would read as a verified value.
+      if (generatedMeal.recipePreview) {
+        stopProgressTicker();
+        setGenerating(false);
+        return { ...generatedMeal, id: mealId, title: generatedMeal.name } as Meal;
+      }
+
       const meal: Meal = {
+        nutritionVerification: generatedMeal.nutritionVerification,
+        nutritionPrecise: (generatedMeal as any).nutritionPrecise,
+        nutritionKnown: (generatedMeal as any).nutritionKnown,
+        ...(generatedMeal.servings != null ? { servings: generatedMeal.servings } : {}),
+        ...(generatedMeal.nutritionBasis ? { nutritionBasis: generatedMeal.nutritionBasis } : {}),
         id: mealId,
         name: generatedMeal.name,
         title: generatedMeal.name,
@@ -281,6 +306,7 @@ export function useCreateWithChefRequest(userId?: string, proClientId?: string, 
     generating,
     progress,
     error,
+    failureMessage: () => failureRef.current,
     generateMeal,
     cancel,
   };

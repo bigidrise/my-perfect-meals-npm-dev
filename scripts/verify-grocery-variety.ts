@@ -39,6 +39,7 @@
  *       Seeds 5 rows tagged "omnivore", queries as "vegan" — expects 0 rows.
  *       No OpenAI calls are made; this is a pure DB isolation check.
  */
+import "./database-safety/requireIsolatedDatabase.cjs"; // must stay the first import
 import OpenAI from "openai";
 import { db } from "../server/db";
 import { sql } from "drizzle-orm";

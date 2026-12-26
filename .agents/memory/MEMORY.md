@@ -163,3 +163,8 @@
 - [Nutrition intelligence and decision transparency](nutrition-intelligence-transparency.md) — adapt rather than reject (~95-96% engineering target); explain actual system decisions via one shared mechanism; evaluate validator completion impact.
 - [ProCare relationship ending](procare-relationship-ending.md) — no manual restore; fresh accepted invitation only; history migration needs release approval.
 - [Tests can write the shared database](tests-can-write-shared-database.md) — never run the whole server test folder against the app DATABASE_URL.
+- [Recipe nutrition reconciliation](recipe-nutrition-reconciliation.md) — bilingual USDA snapshot; consistency is not verification; dessert contract needs founder decision.
+- [Comparing existing test failures](comparing-test-failures.md) — broken mocks can mask regressions; identical messages are not identical causes.
+- [Dietary ingredient naming](dietary-ingredient-naming.md) — composition decides compatibility; unnamed meats stay blocked; cultural rules also run in the browser
+- [Clinical board namespace](clinical-board-namespace.md) — Builder key is not the board; meals "disappear" when a path skips protocol resolution.
+- [Unknown nutrition and requested dishes](unknown-nutrition-and-substitution.md) — unknown is never zero; failed requested dishes get no stock substitute.

@@ -90,7 +90,7 @@ describe("GLP-1 cheese generation and bounded retries with controlled model outp
   function cheeseOptions(fat = 4, spanish = false) {
     return options("Cheese Omelette", fat, ["Bake gently until set, then serve with the measured cheese."])
       .map(recipe => ({
-        ...recipe, calories: 250, protein: 30, fat, carbs: 5, starchyCarbs: 0, fibrousCarbs: 0,
+        ...recipe, calories: 140 + 9 * fat, protein: 30, fat, carbs: 5, starchyCarbs: 0, fibrousCarbs: 0,
         ingredients: [
           { name: spanish ? "claras de huevo grandes" : "large egg whites", quantity: "3", unit: "each" },
           { name: spanish ? "queso cheddar reducido en grasa" : "reduced-fat cheddar", quantity: "0.25", unit: "oz" },

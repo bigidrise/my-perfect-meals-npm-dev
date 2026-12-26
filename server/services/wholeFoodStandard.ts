@@ -144,6 +144,108 @@ function matched(text: string, terms: string[]): string[] {
   return terms.filter((term) => text.includes(term));
 }
 
+/** Products that a recipe can only contain by buying them or by deliberately making a version. */
+const CURED_PRODUCT_TERMS = new Set(["pepperoni", "salami", "bologna", "hot dog", "processed meat", "deli meat"]);
+const BOUGHT = "(?:store[- ]bought|packaged|pre[- ]?packaged|ready[- ]made|bagged|deli[- ]sliced|comprad[oa]s?)";
+
+function escapeTerm(term: string): string {
+  return term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** The preparation itself says this component is being made, not opened. */
+function describesMadeVersion(text: string, term: string): boolean {
+  const t = escapeTerm(term);
+  return new RegExp(
+    `${t}[- ]style|estilo ${t}|(?:home[- ]?made|house[- ]made|from[- ]scratch) (?:(?:turkey|beef|chicken|vegan) )?${t}(?! (?:pizza|sandwich|calzone|roll))`,
+  ).test(text);
+}
+
+/**
+ * Text that counts as evidence of a packaged product.
+ *
+ * A recipe with its own ingredient list and method is judged by what has to be
+ * bought, so a dish name ("Pepperoni Pizza", "Homemade Chicken Nuggets") is not
+ * by itself a product. Menus, labels, packaged items and free text have no such
+ * list, so all of their text still counts.
+ */
+function productEvidence(candidate: WholeFoodCandidate, allText: string): (term: string) => boolean {
+  const rows = (candidate.ingredients ?? []).map((row: any) =>
+    typeof row === "string" ? row : [row.name ?? row.item, row.notes, row.preparationNote].filter(Boolean).join(" "),
+  ).join(" | ").toLowerCase();
+  const method = [candidate.instructions ?? ""].flat().map(String).join(" ").toLowerCase();
+  const isRecipe = rows.trim() !== "" && method.trim() !== "" && !candidate.isPackagedProduct &&
+    !candidate.ingredientLabel?.length && candidate.preparationEvidence !== "unknown";
+  if (!isRecipe) return (term) => allText.includes(term);
+  // "shape into rounds to resemble pepperoni" compares; it does not add a product.
+  const used = (term: string) => method.replace(new RegExp(
+    `(?:resembl\\w+|mimic\\w*|imitat\\w+|shaped like|similar to) (?:(?:a|the|classic|traditional) )?${escapeTerm(term)}`, "g"), "");
+  // "tofu, crumbled for pepperoni-style topping" says what an ingredient is for.
+  const listed = (term: string) => rows.replace(new RegExp(
+    `\\bfor (?:the )?(?:[a-z-]+ )?${escapeTerm(term)}[- ]style(?: (?:topping|slices|seasoning))?`, "g"), "").includes(term);
+  return (term) => listed(term) ||
+    new RegExp(`${BOUGHT} (?:[a-z-]+ )?${escapeTerm(term)}`).test(method) ||
+    (CURED_PRODUCT_TERMS.has(term) && used(term).includes(term) && !describesMadeVersion(method, term));
+}
+
+const REQUESTED_CURED_FOOD = /\b(pepperoni|salami)\b|\b(?<=pizza de )peperoni\b/i;
+
+/** The cured food a member asked for, unless they asked to leave it out. */
+function requestedCuredFood(request: string): string | null {
+  const match = REQUESTED_CURED_FOOD.exec(request);
+  if (!match) return null;
+  if (/\b(?:no|without|hold the|sin)\s+(?:\w+\s+)?(?:pepperoni|peperoni|salami)\b/i.test(request)) return null;
+  return match[0].toLowerCase() === "salami" ? "salami" : "pepperoni";
+}
+
+/** Extra generation direction so the requested food stays in the dish. */
+export function fromScratchComponentGuidance(request: string, dietaryIdentity: string[] = []): string {
+  const food = requestedCuredFood(request);
+  if (!food) return "";
+  // The vegan check reads every word, so the wording matters as much as the food.
+  const veganWording = dietaryIdentity.some(diet => diet.trim().toLowerCase() === "vegan")
+    ? `\n- VEGAN WORDING: every time, in ingredients and every direction, write "plant-based cheese" in full (including "until the plant-based cheese melts") and never a cheese variety name. Never write "cheese" or "${food}" on its own, and never "resembling ${food}".`
+    : "";
+  return `REQUESTED COMPONENT — KEEP THE DISH: the member asked for ${food}. Do not replace it with plain chicken, tofu, sausage or vegetables.
+Make a ${food}-style topping from scratch and call it "${food}-style" in the directions.
+- Never list "${food}" itself as an ingredient and never use a packaged cured product. List every component of the topping by its own name with an exact measurement.
+- Choose a base that satisfies every dietary, allergy, cultural and clinical rule above. Those rules override this direction.
+- When those rules allow meat, make the topping from meat. Use a plant base only when a rule requires it.
+- Name ground poultry completely, for example "raw ground turkey breast, 93% lean".
+- If pork is not allowed, write the permitted source every single time you use the word, in the dish name, description and every direction ("Turkey ${food}-style Pizza", "turkey ${food}-style slices").
+- Do not compare the topping with the product: never write "to resemble ${food}" or "to mimic ${food}". Say "thin ${food}-style rounds".
+- The directions must cover seasoning and shaping the topping, cooking it safely, assembling the dish and baking it.
+- If no version is compatible, say plainly that the topping is a different food and do not call it ${food}.${veganWording}`;
+}
+
+/**
+ * Says what the topping really is. Returns the description unchanged when the
+ * request did not name a cured food or the recipe lists a product by that name.
+ */
+export function withSubstitutionNotice(
+  meal: { name?: string; description?: string; ingredients?: any[]; instructions?: string | string[] },
+  request: string,
+  language?: string,
+): string {
+  const description = meal.description ?? "";
+  const food = requestedCuredFood(request);
+  if (!food) return description;
+  const rows = JSON.stringify(meal.ingredients ?? []).toLowerCase();
+  const method = [meal.instructions ?? ""].flat().map(String).join(" ").toLowerCase();
+  if (rows.includes(food) && !describesMadeVersion(rows, food)) return description;
+  const made = describesMadeVersion(`${meal.name ?? ""} ${description} ${method} ${rows}`.toLowerCase(), food);
+  const spanish = language?.toLowerCase().startsWith("es");
+  // No food names here: later dietary scans read the description too, and an
+  // unqualified name would be read as the product itself.
+  const notice = made
+    ? spanish
+      ? "La cobertura se prepara desde cero con los ingredientes indicados; no es un embutido envasado."
+      : "The topping is made from scratch from the listed ingredients; it is not a packaged cured meat."
+    : spanish
+      ? "Esta versión usa una cobertura distinta a la solicitada."
+      : "This version uses a different topping from the one you asked for.";
+  return description.includes(notice) ? description : `${description} ${notice}`.trim();
+}
+
 export function evaluateWholeFoodCandidate(
   candidate: WholeFoodCandidate,
   context: WholeFoodPolicyContext = {},
@@ -158,10 +260,11 @@ export function evaluateWholeFoodCandidate(
       ingredients: candidate.ingredients,
       ingredientLabel: candidate.ingredientLabel,
     }).includes("protein shake");
+  const isProduct = productEvidence(candidate, text);
   const matchesProduct = (term: string) =>
-    text.includes(term) && (term !== "protein shake" || proteinShakeProductEvidence);
+    isProduct(term) && (term !== "protein shake" || proteinShakeProductEvidence);
 
-  const productMatches = matched(text, NON_EXEMPTABLE_UPF_PRODUCT_TERMS);
+  const productMatches = NON_EXEMPTABLE_UPF_PRODUCT_TERMS.filter(isProduct);
   if (productMatches.length > 0) {
     const shouldBlock = context.practicalAlternativeAvailable !== false;
     return {

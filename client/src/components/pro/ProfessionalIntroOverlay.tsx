@@ -8,19 +8,8 @@ import {
   TRAINER_INTRO_SCRIPT,
   PHYSICIAN_INTRO_SCRIPT,
 } from "@/components/copilot/scripts/professionalIntroScripts";
-import {
-  Target,
-  Dumbbell,
-  Users,
-  Utensils,
-  Shield,
-  HeartPulse,
-  Activity,
-  Stethoscope,
-  ChevronRight,
-  Award,
-  X,
-} from "lucide-react";
+import { Target, Dumbbell, Users, Utensils, Shield, HeartPulse, Activity, Stethoscope, ChevronRight, Award } from "lucide-react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 type WorkspaceType = "trainer" | "physician";
 
@@ -255,12 +244,9 @@ export function ProfessionalIntroOverlay({
       >
         <div className="min-h-full flex flex-col">
           <div className="flex justify-end p-4">
-            <button
+            <ModalCloseButton
               onClick={handleEnter}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
-            >
-              <X className="h-5 w-5 text-white/70" />
-            </button>
+            />
           </div>
 
           <div className="flex-1 max-w-2xl mx-auto px-5 pb-8">

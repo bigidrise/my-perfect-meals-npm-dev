@@ -3,6 +3,9 @@
 // This module provides hard-block enforcement for allergies across ALL meal generators
 import {
   maskNonAnimalDietaryCompounds,
+  maskPlantAnalogues,
+  PLANT_ANALOGUE_MARKER,
+  foodMeaningDietaryText,
   proteinSourceIngredientText,
   hasExplicitPlantProduct,
 } from "@shared/semanticDietaryIngredients";
@@ -242,13 +245,7 @@ export function normalizeForDietaryScan(text: string): string {
   return butterMasked;
 }
 
-/** Apply explicit protein-source identity consistently across runtimes.
- * Never use this normalization for allergies or direct product avoidances. */
-export function foodMeaningDietaryText(text: string, rule: string): string {
-  const sourceRule = ["pork", "no pork", "no red meat", "kosher", "halal", "kosher-halal"]
-    .includes(rule.trim().toLowerCase());
-  return sourceRule ? proteinSourceIngredientText(text) : text;
-}
+export { foodMeaningDietaryText };
 
 
 /**
@@ -1072,13 +1069,14 @@ export function resolveDietCategoryStrategy(
  */
 export function violatesDietaryConstraints(
   text: string,
-  restrictions: string[]
+  restrictions: string[],
+  listed?: string[],
 ): { violates: boolean; reasons: string[] } {
   const diet = getPrimaryDiet(restrictions);
   if (!diet) return { violates: false, reasons: [] };
 
   const forbidden = RESTRICTION_EXPANSION[diet] || [];
-  const lower = foodMeaningDietaryText(text, diet).toLowerCase();
+  const lower = foodMeaningDietaryText(text, diet, listed).toLowerCase();
   const recognitionText = normalizeSpanishPlantCompounds(lower);
 
   const recognitionDairyMasked =
@@ -1092,7 +1090,8 @@ export function violatesDietaryConstraints(
 
   // Reuse the shared semantic recognition used by the structured
   // dietary validator for explicitly declared plant products.
-  if (diet === "carnivore" && hasExplicitPlantProduct(text)) {
+  if (diet === "carnivore" && (hasExplicitPlantProduct(text) ||
+      maskPlantAnalogues(text, "vegetarian").includes(PLANT_ANALOGUE_MARKER))) {
     reasons.push("plant-based product");
   }
 
@@ -2021,6 +2020,14 @@ export interface HiddenViolation {
  * hidden dairy, hidden egg, animal fats, and fish-derived sauces.
  */
 const VEGAN_HIDDEN_TERMS: Array<{ term: string; reason: string }> = [
+  // Unqualified meat products
+  { term: "sausage", reason: "\"sausage\" has no plant source stated, so it is not assumed to be vegan" },
+  { term: "sausages", reason: "\"sausages\" has no plant source stated, so it is not assumed to be vegan" },
+  { term: "pepperoni", reason: "\"pepperoni\" has no plant source stated, so it is not assumed to be vegan" },
+  { term: "salami", reason: "\"salami\" has no plant source stated, so it is not assumed to be vegan" },
+  { term: "chorizo", reason: "\"chorizo\" has no plant source stated, so it is not assumed to be vegan" },
+  { term: "hot dog", reason: "\"hot dog\" has no plant source stated, so it is not assumed to be vegan" },
+  { term: "bologna", reason: "\"bologna\" has no plant source stated, so it is not assumed to be vegan" },
   // Hidden dairy derivatives
   { term: "butter",          reason: "Butter is an animal dairy product — not vegan" },
   { term: "ghee",            reason: "Ghee is clarified butter — not vegan" },
@@ -2062,6 +2069,14 @@ const VEGAN_HIDDEN_TERMS: Array<{ term: string; reason: string }> = [
  * that often appear in sauces, condiments, and soups.
  */
 const VEGETARIAN_HIDDEN_TERMS: Array<{ term: string; reason: string }> = [
+  // Unqualified meat products
+  { term: "sausage", reason: "\"sausage\" has no plant source stated, so it is not assumed to be vegetarian" },
+  { term: "sausages", reason: "\"sausages\" has no plant source stated, so it is not assumed to be vegetarian" },
+  { term: "pepperoni", reason: "\"pepperoni\" has no plant source stated, so it is not assumed to be vegetarian" },
+  { term: "salami", reason: "\"salami\" has no plant source stated, so it is not assumed to be vegetarian" },
+  { term: "chorizo", reason: "\"chorizo\" has no plant source stated, so it is not assumed to be vegetarian" },
+  { term: "hot dog", reason: "\"hot dog\" has no plant source stated, so it is not assumed to be vegetarian" },
+  { term: "bologna", reason: "\"bologna\" has no plant source stated, so it is not assumed to be vegetarian" },
   // Hidden fish/seafood-derived condiments
   { term: "fish sauce",      reason: "Fish sauce is made from fermented fish — not vegetarian" },
   { term: "worcestershire",  reason: "Worcestershire sauce traditionally contains anchovies — not vegetarian unless certified" },
@@ -2089,6 +2104,24 @@ const VEGETARIAN_HIDDEN_TERMS: Array<{ term: string; reason: string }> = [
  * Includes pork derivatives, shellfish derivatives, and meat/dairy mixing signals.
  */
 const KOSHER_HIDDEN_TERMS: Array<{ term: string; reason: string }> = [
+  // Cured and processed meats with no stated source
+  { term: "pepperoni", reason: "\"pepperoni\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "salami", reason: "\"salami\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "chorizo", reason: "\"chorizo\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "sausage", reason: "\"sausage\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "sausages", reason: "\"sausages\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "hot dog", reason: "\"hot dog\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "bologna", reason: "\"bologna\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "mortadella", reason: "\"mortadella\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "bratwurst", reason: "\"bratwurst\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "carnitas", reason: "\"carnitas\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "chicharron", reason: "\"chicharron\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "pork rinds", reason: "\"pork rinds\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "prosciutto", reason: "\"prosciutto\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "pancetta", reason: "\"pancetta\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "ham", reason: "\"ham\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "bacon", reason: "\"bacon\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
+  { term: "pork", reason: "\"pork\" has no specified meat source, so it is not assumed to be kosher. Name a permitted source." },
   // Pork-derived additives
   { term: "gelatin",         reason: "Gelatin is typically pork-derived and not kosher unless certified" },
   { term: "lard",            reason: "Lard is rendered pork fat — not kosher" },
@@ -2128,6 +2161,24 @@ const KOSHER_HIDDEN_TERMS: Array<{ term: string; reason: string }> = [
  * Hidden forms that violate halal law beyond the obvious ingredient names.
  */
 const HALAL_HIDDEN_TERMS: Array<{ term: string; reason: string }> = [
+  // Cured and processed meats with no stated source
+  { term: "pepperoni", reason: "\"pepperoni\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "salami", reason: "\"salami\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "chorizo", reason: "\"chorizo\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "sausage", reason: "\"sausage\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "sausages", reason: "\"sausages\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "hot dog", reason: "\"hot dog\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "bologna", reason: "\"bologna\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "mortadella", reason: "\"mortadella\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "bratwurst", reason: "\"bratwurst\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "carnitas", reason: "\"carnitas\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "chicharron", reason: "\"chicharron\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "pork rinds", reason: "\"pork rinds\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "prosciutto", reason: "\"prosciutto\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "pancetta", reason: "\"pancetta\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "ham", reason: "\"ham\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "bacon", reason: "\"bacon\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
+  { term: "pork", reason: "\"pork\" has no specified meat source, so it is not assumed to be halal. Name a permitted source." },
   { term: "gelatin",         reason: "Gelatin is typically pork-derived and not halal unless certified" },
   { term: "lard",            reason: "Lard is rendered pork fat — not halal" },
   { term: "l-cysteine",     reason: "L-cysteine may be derived from pork bristles — not halal unless certified" },
@@ -2184,7 +2235,7 @@ function resolveKosherIngredientCategories(mealText: string): {
   hasMeat: boolean;
   hasDairy: boolean;
 } {
-  const normalized = maskNonAnimalDietaryCompounds(mealText.toLowerCase());
+  const normalized = maskPlantAnalogues(maskNonAnimalDietaryCompounds(mealText.toLowerCase()), "kosher");
 
   const matches = (terms: string[]): boolean =>
     terms.some(term =>
@@ -2233,6 +2284,8 @@ export function scanForHiddenDietaryViolations(
   options?: {
     skipMeatDairyCombinationCheck?: boolean;
     avoidanceTitle?: string;
+    /** The recipe's ingredient names: composition evidence for references. */
+    listedIngredients?: string[];
   }
 ): HiddenViolation[] {
   const violations: HiddenViolation[] = [];
@@ -2243,12 +2296,15 @@ export function scanForHiddenDietaryViolations(
   const isHalal       = normalizedDiets.some(d => d === "halal"  || d === "kosher-halal");
   const isVegan       = normalizedDiets.some(d => d === "vegan");
   const isVegetarian  = normalizedDiets.some(d => d === "vegetarian");
+  const listed = options?.listedIngredients;
+  const veganText = isVegan ? foodMeaningDietaryText(lower, "vegan", listed) : lower;
+  const vegetarianText = isVegetarian ? foodMeaningDietaryText(lower, "vegetarian", listed) : lower;
 
   // ── Vegan hidden term scan ────────────────────────────────────────────────
   if (isVegan) {
     for (const { term, reason } of VEGAN_HIDDEN_TERMS) {
       if (expandFoodRecognitionTerms([term]).some(alias =>
-        containsFoodRecognitionTerm(lower, alias)
+        containsFoodRecognitionTerm(veganText, alias)
       )) {
         violations.push({ term, category: "vegan", reason });
       }
@@ -2259,7 +2315,7 @@ export function scanForHiddenDietaryViolations(
   if (isVegetarian && !isVegan) {
     for (const { term, reason } of VEGETARIAN_HIDDEN_TERMS) {
       if (expandFoodRecognitionTerms([term]).some(alias =>
-        containsFoodRecognitionTerm(lower, alias)
+        containsFoodRecognitionTerm(vegetarianText, alias)
       )) {
         if (!violations.find(v => v.term === term)) {
           violations.push({ term, category: "vegetarian", reason });
@@ -2270,7 +2326,7 @@ export function scanForHiddenDietaryViolations(
 
   // ── Kosher hidden term scan ───────────────────────────────────────────────
   if (isKosher) {
-    const kosherText = foodMeaningDietaryText(lower, "kosher");
+    const kosherText = foodMeaningDietaryText(lower, "kosher", listed);
 
     for (const { term, reason } of KOSHER_HIDDEN_TERMS) {
       if (expandFoodRecognitionTerms([term]).some(alias =>
@@ -2309,7 +2365,7 @@ export function scanForHiddenDietaryViolations(
 
   // ── Halal hidden term scan ────────────────────────────────────────────────
   if (isHalal) {
-    const halalText = foodMeaningDietaryText(lower, "halal");
+    const halalText = foodMeaningDietaryText(lower, "halal", listed);
 
     for (const { term, reason } of HALAL_HIDDEN_TERMS) {
       if (expandFoodRecognitionTerms([term]).some(alias =>
@@ -2360,10 +2416,13 @@ export function scanForHiddenDietaryViolations(
     const avoidanceSourceText = options?.avoidanceTitle
       ? `${mealText}\n${options.avoidanceTitle}`
       : mealText;
-    const avoidanceLower = maskNonAnimalDietaryCompounds(
-      avoidanceSourceText.toLowerCase()
-    );
-    const avoidanceText = foodMeaningDietaryText(avoidanceLower, key);
+    // Body and title are read separately: a title may refer to a listed food.
+    const avoidanceText = [
+      foodMeaningDietaryText(maskNonAnimalDietaryCompounds(mealText.toLowerCase()), key, listed),
+      options?.avoidanceTitle
+        ? foodMeaningDietaryText(maskNonAnimalDietaryCompounds(options.avoidanceTitle.toLowerCase()), key, listed, { isTitle: true })
+        : "",
+    ].filter(Boolean).join("\n");
     const productText = normalizeSpanishPlantCompounds(avoidanceSourceText);
     for (const term of expanded) {
       const productTerm = normalizeSpanishPlantCompounds(term);

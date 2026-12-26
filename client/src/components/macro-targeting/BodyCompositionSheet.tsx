@@ -55,9 +55,9 @@ export default function BodyCompositionSheet({
     if (!userId) return;
     try {
       const data = await apiRequest(`/api/users/${userId}/body-composition/latest`);
-      if (data.entry?.goalBodyFatPct) {
-        setGoalBodyFatPct(String(data.entry.goalBodyFatPct));
-      }
+      setGoalBodyFatPct(
+        String(data?.goalBodyFatPct ?? data?.entry?.goalBodyFatPct ?? "")
+      );
     } catch (err) {
       console.error("Error loading latest goal:", err);
     }

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowRight, Trophy, TrendingUp, Star, Users, Flame, ChevronDown, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Trophy, TrendingUp, Star, Users, Flame, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 // i18n: leave for content team
 const TIERS = [
@@ -243,12 +244,10 @@ export default function ProCareRewards() {
             <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-6" />
 
             {/* Close */}
-            <button
+            <ModalCloseButton
               onClick={() => setSelectedFounder(null)}
-              className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 flex items-center justify-center active:scale-[0.98]"
-            >
-              <X className="w-4 h-4 text-white/60" />
-            </button>
+              className="absolute top-5 right-5"
+            />
 
             {/* Photo + Name */}
             <div className="flex items-center gap-4 mb-5">

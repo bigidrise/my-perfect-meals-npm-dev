@@ -3,7 +3,7 @@ import "@/styles/entry-readability.css";
 import { entryReadabilityClassName } from "@/styles/entryReadabilityGate";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Sparkles, LogIn, X, ArrowLeft, UserPlus, Stethoscope, User, Dumbbell, Building2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Sparkles, LogIn, ArrowLeft, UserPlus, Stethoscope, User, Dumbbell, Building2 } from "lucide-react";
 import { bustImageCache } from "@/utils/imageCache";
 import { startGuestSession, endGuestSession } from "@/lib/guestMode";
 import { motion, AnimatePresence } from "framer-motion";
@@ -234,16 +234,6 @@ export default function Welcome() {
               : "w-full max-w-sm mx-6"}
           >
             <div className="mpm-welcome-modal relative rounded-2xl bg-black/60 backdrop-blur-xl border border-white/10 p-6 shadow-2xl">
-              {modalStep === "choose" && (
-                <button
-                  onClick={closeModal}
-                  className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 active:scale-[0.98] transition-transform"
-                  aria-label={t("Close")}
-                >
-                  <X className="h-4 w-4 text-white/60" />
-                </button>
-              )}
-
               {(modalStep === "account-type" || modalStep === "pro-type") && (
                 <button
                   onClick={() => setModalStep(modalStep === "pro-type" ? "account-type" : "choose")}
@@ -251,16 +241,6 @@ export default function Welcome() {
                   aria-label={t("Back")}
                 >
                   <ArrowLeft className="h-4 w-4 text-white/60" />
-                </button>
-              )}
-
-              {(modalStep === "account-type" || modalStep === "pro-type") && (
-                <button
-                  onClick={closeModal}
-                  className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 active:scale-[0.98] transition-transform"
-                  aria-label={t("Close")}
-                >
-                  <X className="h-4 w-4 text-white/60" />
                 </button>
               )}
 

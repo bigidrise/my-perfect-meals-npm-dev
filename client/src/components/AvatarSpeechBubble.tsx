@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface AvatarSpeechBubbleProps {
   text: string;
@@ -42,13 +43,11 @@ export const AvatarSpeechBubble = ({ text, visible, onClose }: AvatarSpeechBubbl
         
         {/* Close button */}
         {onClose && (
-          <button
+          <ModalCloseButton
             onClick={handleClose}
-            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors"
             aria-label="Close speech bubble"
-          >
-            <X size={12} className="text-gray-600" />
-          </button>
+            className="absolute top-2 right-2"
+          />
         )}
         
         {/* Avatar indicator */}

@@ -11,6 +11,13 @@
  * Rules are data, not code. Adding a new protocol = adding new rule entries.
  */
 
+import {
+  maskNonAnimalDietaryCompounds,
+  maskPlantAnalogues,
+  maskPlantNamedRequest,
+  foodMeaningDietaryText,
+} from "../../../../shared/semanticDietaryIngredients";
+
 export type RuleKind =
   | "ingredient_pair_conflict"
   | "ingredient_condition"
@@ -327,6 +334,24 @@ function extractMeatDairyPresence(ingredients: string[]): { hasMeat: boolean; ha
   return { hasMeat, hasDairy };
 }
 
+// Whole words only: "kale" is not ale, "drumstick" is not rum, "hamburger" is not ham.
+const COMPOUND_FORMS = ["lardons", "lardo", "baconnaise", "hamsteak", "porkchop", "porkbelly", "sausagemeat", "crabmeat", "crabcake"];
+
+function containsWholeTerm(text: string, terms: string[]): string | null {
+  const norm = normalize(text);
+  for (const term of [...terms, ...COMPOUND_FORMS.filter(form => terms.some(t => form.startsWith(t.replace(/ /g, ""))))]) {
+    const escaped = normalize(term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`(?<![\\p{L}])${escaped}(?:s|es)?(?![\\p{L}])`, "u").test(norm)) return term;
+  }
+  return null;
+}
+
+/** Plant alternatives and butter- or cream-named plants are not meat or dairy. */
+function meatDairyView(value: string): string {
+  return maskPlantAnalogues(maskNonAnimalDietaryCompounds(value.toLowerCase()), "kosher")
+    .replace(/\bbutternut|\bbutter lettuce|\bbutter beans?|\bcream of tartar/g, "__plant__");
+}
+
 export function evaluateRelationshipRules(
   inputText: string,
   ingredients: string[],
@@ -334,6 +359,11 @@ export function evaluateRelationshipRules(
   activeProtocols: string[]
 ): RuleViolation[] {
   const violations: RuleViolation[] = [];
+  // With no ingredient list yet, this is a request rather than a recipe.
+  if (!ingredients.length) {
+    inputText = maskPlantNamedRequest(inputText);
+    dishName = maskPlantNamedRequest(dishName);
+  }
 
   for (const rule of CULTURAL_RULES) {
     if (!rule.protocols.some(p => activeProtocols.includes(p))) continue;
@@ -349,7 +379,7 @@ export function evaluateRelationshipRules(
         const textSources = ingredients.length > 0
           ? ingredients
           : [inputText, dishName].filter(Boolean);
-        const { hasMeat, hasDairy } = extractMeatDairyPresence(textSources);
+        const { hasMeat, hasDairy } = extractMeatDairyPresence(textSources.map(meatDairyView));
         if (hasMeat && hasDairy) {
           matched = "meat + dairy combination";
         }
@@ -358,8 +388,9 @@ export function evaluateRelationshipRules(
 
     if (rule.kind === "ingredient_condition" || rule.kind === "ingredient_pair_conflict") {
       if (!matched && rule.when.anyIngredient) {
-        matched = textContainsAny(inputText, rule.when.anyIngredient)
-          || textContainsAny(ingredients.join(" "), rule.when.anyIngredient);
+        const protocol = rule.protocols.find(p => activeProtocols.includes(p))!;
+        matched = containsWholeTerm(foodMeaningDietaryText(inputText, protocol, ingredients), rule.when.anyIngredient)
+          || containsWholeTerm(ingredients.map(row => foodMeaningDietaryText(row, protocol)).join(" | "), rule.when.anyIngredient);
       }
     }
 

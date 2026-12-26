@@ -156,6 +156,26 @@ describe("/api/users/:userId/body-composition self-service authorization", () =>
     expect(mockDb.mutations).toBe(0);
   });
 
+  test.each(["trainer", "physician"])(
+    "cannot impersonate a %s when creating a personal measurement",
+    async (source) => {
+      mockAuth.user = { id: OWNER_ID };
+
+      const response = await request(await app())
+        .post(`/api/users/${OWNER_ID}/body-composition`)
+        .send({
+          ...createPayload,
+          source,
+          createdById: OTHER_ID,
+        });
+
+      expect(response.status).toBe(200);
+      expect(mockDb.insertedValues?.source).toBe("client");
+      expect(mockDb.insertedValues?.createdById).toBe(OWNER_ID);
+      expect(mockDb.insertedValues?.userId).toBe(OWNER_ID);
+    }
+  );
+
   test("permits the owner to read latest and history entries", async () => {
     mockAuth.user = { id: OWNER_ID };
     mockDb.selectResults = [[entry], [entry]];
@@ -163,7 +183,7 @@ describe("/api/users/:userId/body-composition self-service authorization", () =>
 
     expect((await request(server).get(`/api/users/${OWNER_ID}/body-composition/latest`)).status).toBe(200);
     expect((await request(server).get(`/api/users/${OWNER_ID}/body-composition/history`)).status).toBe(200);
-    expect(mockDb.queries).toBe(2);
+    expect(mockDb.queries).toBe(3);
   });
 
   test.each([
@@ -231,15 +251,97 @@ describe("/api/pro/clients/:clientId/body-composition professional authorization
     expect(response.body.entry.id).toBe(17);
   });
 
-  test.each(["trainer", "physician"])("binds a %s-created entry to the authenticated professional", async (professionalRole) => {
+  test.each(["trainer", "physician"])("denies body composition writes by an authorized %s", async (professionalRole) => {
     mockAuth.user = { id: OWNER_ID, professionalRole };
     mockDb.selectResults = [[{ id: "active-care-team-link" }]];
     const response = await request(await app())
       .post(`/api/pro/clients/${OTHER_ID}/body-composition`)
       .send({ ...createPayload, createdById: "forged-user-id" });
 
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe("BODY_COMPOSITION_READ_ONLY");
+    expect(mockDb.mutations).toBe(0);
+    expect(mockDb.queries).toBe(0);
+  });
+});
+
+describe("Calculator-generated estimates", () => {
+  const input = {
+    weightKg: 86,
+    heightCm: 175,
+    waistCm: 84,
+    age: 42,
+    sex: "female",
+  };
+
+  test.each(["DEXA", "BodPod", "Calipers", "Smart Scale", "Other"])(
+    "preserves an existing %s measurement",
+    async (scanMethod) => {
+      mockAuth.user = { id: OWNER_ID };
+      mockDb.selectResults = [[{
+        ...entry,
+        scanMethod,
+        currentBodyFatPct: "25",
+      }]];
+
+      const response = await request(await app())
+        .post(`/api/users/${OWNER_ID}/body-composition/estimate`)
+        .send(input);
+
+      expect(response.status).toBe(200);
+      expect(response.body.status).toBe("skipped_measurement");
+      expect(mockDb.mutations).toBe(0);
+    },
+  );
+
+  test("creates a system estimate when no measurement exists", async () => {
+    mockAuth.user = { id: OWNER_ID };
+
+    const response = await request(await app())
+      .post(`/api/users/${OWNER_ID}/body-composition/estimate`)
+      .send(input);
+
     expect(response.status).toBe(200);
+    expect(response.body.status).toBe("saved");
+    expect(mockDb.insertedValues?.scanMethod).toBe("Calculator Estimate");
+    expect(mockDb.insertedValues?.source).toBe("client");
     expect(mockDb.insertedValues?.createdById).toBe(OWNER_ID);
-    expect(mockDb.insertedValues?.userId).toBe(OTHER_ID);
+  });
+
+  test("rejects invalid estimation inputs", async () => {
+    mockAuth.user = { id: OWNER_ID };
+
+    const response = await request(await app())
+      .post(`/api/users/${OWNER_ID}/body-composition/estimate`)
+      .send({ ...input, heightCm: 0 });
+
+    expect(response.status).toBe(400);
+    expect(mockDb.mutations).toBe(0);
+  });
+
+  test("denies cross-account estimation", async () => {
+    mockAuth.user = { id: OWNER_ID };
+
+    const response = await request(await app())
+      .post(`/api/users/${OTHER_ID}/body-composition/estimate`)
+      .send(input);
+
+    expect(response.status).toBe(403);
+    expect(mockDb.mutations).toBe(0);
+    expect(mockDb.queries).toBe(0);
+  });
+
+  test("manual entries cannot declare calculator-estimate provenance", async () => {
+    mockAuth.user = { id: OWNER_ID };
+
+    const response = await request(await app())
+      .post(`/api/users/${OWNER_ID}/body-composition`)
+      .send({
+        ...createPayload,
+        scanMethod: "Calculator Estimate",
+      });
+
+    expect(response.status).toBe(400);
+    expect(mockDb.mutations).toBe(0);
   });
 });

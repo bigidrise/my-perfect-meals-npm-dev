@@ -26,6 +26,7 @@ import { assessLowCarbRecipeRelease } from "../oneTouch/lowCarbRecipeRelease";
 import { validateGlycemicProduce } from "../glycemicProduceValidator";
 import {
   maskNonAnimalDietaryCompounds,
+  maskPlantAnalogues,
   structuredIngredientText,
 } from "@shared/semanticDietaryIngredients";
 import {
@@ -390,9 +391,12 @@ export function validateHumanFoodCandidate(
 
   for (const diet of context.diet.effective) {
     const key = normalize(diet);
-    const deterministicDietText = maskNonAnimalDietaryCompounds(
+    const compoundDietText = maskNonAnimalDietaryCompounds(
       normalize(structuredIngredientText(candidate.ingredients, candidate.ingredientLabel)),
     );
+    const deterministicDietText = ["vegan", "vegetarian", "pescatarian"].includes(key)
+      ? maskPlantAnalogues(compoundDietText, key)
+      : compoundDietText;
     const requiresStructuredEvidence = DIETS_REQUIRING_STRUCTURED_EVIDENCE.has(key);
     const dietaryRequestAuthorized = hasAuthorizedDietaryRequest(
       context,

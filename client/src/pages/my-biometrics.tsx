@@ -1253,9 +1253,7 @@ function AccountMyBiometrics() {
   const [bodyCompLatest, setBodyCompLatest] = useState<BodyCompEntry | null>(null);
   const [bodyCompHistory, setBodyCompHistory] = useState<BodyCompEntry[]>([]);
   const [bodyCompSource, setBodyCompSource] = useState<string | null>(null);
-  const [editingGoalBF, setEditingGoalBF] = useState(false);
-  const [goalBFInput, setGoalBFInput] = useState("");
-  const [goalBFSaving, setGoalBFSaving] = useState(false);
+  const [bodyCompGoal, setBodyCompGoal] = useState<string | null>(null);
 
   useEffect(() => {
     const currentUser = getCurrentUser();
@@ -1264,40 +1262,26 @@ function AccountMyBiometrics() {
 
     apiRequest(`/api/users/${uid}/body-composition/latest`)
       .then((data) => {
-        if (data?.entry) {
-          setBodyCompLatest(data.entry);
-          setBodyCompSource(data.source);
-        }
+        setBodyCompLatest(data?.entry ?? null);
+        setBodyCompSource(data?.source ?? null);
+        setBodyCompGoal(
+          data?.goalBodyFatPct ?? data?.entry?.goalBodyFatPct ?? null
+        );
       })
       .catch(() => {});
 
     apiRequest(`/api/users/${uid}/body-composition/history`)
       .then((data) => {
-        if (data?.items) setBodyCompHistory(data.items);
+        if (data?.items) {
+          setBodyCompHistory(data.items.filter(
+            (entry: BodyCompEntry) => Number(entry.currentBodyFatPct) > 0
+          ));
+        }
       })
       .catch(() => {});
   }, []);
 
-  const handleSaveGoalBF = async () => {
-    const currentUser = getCurrentUser();
-    if (!currentUser?.id) return;
-    const val = parseFloat(goalBFInput);
-    if (isNaN(val) || val < 3 || val > 60) return;
-    setGoalBFSaving(true);
-    try {
-      const data = await apiRequest(`/api/users/${currentUser.id}/body-composition/goal`, {
-        method: "PATCH",
-        body: JSON.stringify({ goalBodyFatPct: val }),
-      });
-      if (data.entry) {
-        setBodyCompLatest(data.entry);
-      }
-      setEditingGoalBF(false);
-    } catch {
-    } finally {
-      setGoalBFSaving(false);
-    }
-  };
+
 
   // ------- BODY / WEIGHT (local) -------
   // SAFE: Start with defaults, load from storage in useEffect
@@ -2554,133 +2538,53 @@ function AccountMyBiometrics() {
           </CardContent>
         </Card>
 
-        {/* BODY COMPOSITION — Read-Only Dashboard */}
+        {/* BODY COMPOSITION — Macro Calculator read-only snapshot */}
         <Card className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-2xl shadow-xl">
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader>
             <CardTitle data-walkthrough-target="biometrics-composition" className="text-white text-xl flex items-center gap-2">
               <Ruler className="h-5 w-5" /> {t("Body Composition")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {bodyCompLatest ? (
-              <>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {parseFloat(bodyCompLatest.currentBodyFatPct) > 0 && (
-                    <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                      <div className="text-sm font-medium text-white">{t("Body Fat")}</div>
-                      <div className="text-lg font-bold text-white">{parseFloat(bodyCompLatest.currentBodyFatPct).toFixed(1)}%</div>
-                      <div className="text-sm text-white mt-1">{t("Estimated using the U.S. Navy Body Fat Formula.")}</div>
-                    </div>
-                  )}
-                  <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                    <div className="text-sm font-medium text-white">{t("Target Body Fat")}</div>
-                    {editingGoalBF ? (
-                      <div className="flex items-center gap-2 mt-1">
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          value={goalBFInput}
-                          onChange={(e) => setGoalBFInput(e.target.value)}
-                          className="w-16 bg-black/40 border border-white/20 rounded-md px-2 py-1 text-sm text-white focus:outline-none focus:border-orange-400"
-                          placeholder="%"
-                          min={3}
-                          max={60}
-                        />
-                        <button
-                          onClick={handleSaveGoalBF}
-                          disabled={goalBFSaving || !goalBFInput.trim() || goalBFInput === (bodyCompLatest?.goalBodyFatPct ? parseFloat(bodyCompLatest.goalBodyFatPct).toString() : "")}
-                          className="px-2 py-1 text-xs font-semibold rounded-md bg-orange-600 text-white disabled:opacity-40"
-                        >
-                          {goalBFSaving ? "..." : t("Save")}
-                        </button>
-                        <button
-                          onClick={() => setEditingGoalBF(false)}
-                          className="px-2 py-1 text-xs rounded-md bg-white/10 text-white/60"
-                        >
-                          {t("Cancel")}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <div className="text-lg font-bold text-lime-400">
-                          {bodyCompLatest.goalBodyFatPct ? `${parseFloat(bodyCompLatest.goalBodyFatPct).toFixed(1)}%` : "—"}
-                        </div>
-                        <button
-                          onClick={() => {
-                            setGoalBFInput(bodyCompLatest.goalBodyFatPct ? parseFloat(bodyCompLatest.goalBodyFatPct).toString() : "");
-                            setEditingGoalBF(true);
-                          }}
-                          className="px-2 py-0.5 text-xs rounded-md bg-orange-600/20 text-orange-400 font-medium"
-                        >
-                          {t("Edit")}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  {parseFloat(bodyCompLatest.currentBodyFatPct) > 0 && (
-                    <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                      <div className="text-sm font-medium text-white">{t("Method")}</div>
-                      <div className="text-base font-medium text-white">{["Other", "other"].includes(bodyCompLatest.scanMethod) ? t("Other") : bodyCompLatest.scanMethod}</div>
-                    </div>
-                  )}
-                </div>
-                {parseFloat(bodyCompLatest.currentBodyFatPct) > 0 && (
-                  <div className="flex items-center gap-2 text-sm text-white">
-                    <span>{t("Recorded:")} {displayRecordedAt(bodyCompLatest.recordedAt)}</span>
-                    {bodyCompSource && (
-                      <span className={`px-2.5 py-0.5 rounded-full text-sm ${bodyCompSource !== "client" ? "bg-amber-500/20 text-amber-300" : "bg-white/15 text-white"}`}>
-                        {bodyCompSource === "client" ? t("client") : bodyCompSource}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="py-4 space-y-3">
-                <div className="text-center">
-                  <Ruler className="h-8 w-8 text-white/30 mx-auto mb-2" />
-                  <p className="text-white/60 text-sm mb-1">{t("No body composition data yet")}</p>
-                  <p className="text-white/40 text-xs">{t("Use the Macro Calculator to estimate or enter your body fat")}</p>
-                </div>
-                <div className="p-3 rounded-xl bg-black/25 border border-white/10">
-                  <div className="text-xs text-white/60 mb-1">{t("Set Your Target Body Fat %")}</div>
-                  {editingGoalBF ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={goalBFInput}
-                        onChange={(e) => setGoalBFInput(e.target.value)}
-                        className="w-16 bg-black/40 border border-white/20 rounded-md px-2 py-1 text-sm text-white focus:outline-none focus:border-orange-400"
-                        placeholder="%"
-                        min={3}
-                        max={60}
-                      />
-                      <button
-                        onClick={handleSaveGoalBF}
-                        disabled={goalBFSaving || !goalBFInput.trim()}
-                        className="px-2 py-1 text-xs font-semibold rounded-md bg-orange-600 text-white disabled:opacity-40"
-                      >
-                        {goalBFSaving ? "..." : t("Save")}
-                      </button>
-                      <button
-                        onClick={() => setEditingGoalBF(false)}
-                        className="px-2 py-1 text-xs rounded-md bg-white/10 text-white/60"
-                      >
-                        {t("Cancel")}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => { setGoalBFInput(""); setEditingGoalBF(true); }}
-                      className="px-3 py-1.5 text-xs font-semibold rounded-md bg-orange-600 text-white"
-                    >
-                      {t("Set Goal")}
-                    </button>
-                  )}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="p-3 rounded-xl bg-black/25 border border-white/10">
+                <div className="text-sm font-medium text-white">{t("Body Fat")}</div>
+                <div className="text-lg font-bold text-white">
+                  {bodyCompLatest
+                    ? `${parseFloat(bodyCompLatest.currentBodyFatPct).toFixed(1)}%`
+                    : "—"}
                 </div>
               </div>
+              <div className="p-3 rounded-xl bg-black/25 border border-white/10">
+                <div className="text-sm font-medium text-white">{t("Target Body Fat")}</div>
+                <div className="text-lg font-bold text-lime-400">
+                  {bodyCompGoal ? `${parseFloat(bodyCompGoal).toFixed(1)}%` : "—"}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-black/25 border border-white/10">
+                <div className="text-sm font-medium text-white">{t("Method")}</div>
+                <div className="text-base font-medium text-white">
+                  {bodyCompLatest?.scanMethod ? t(bodyCompLatest.scanMethod) : "—"}
+                </div>
+              </div>
+            </div>
+            {bodyCompLatest && (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-white">
+                <span>{t("Recorded:")} {displayRecordedAt(bodyCompLatest.recordedAt)}</span>
+                {bodyCompSource && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white">
+                    {t(bodyCompSource)}
+                  </span>
+                )}
+              </div>
             )}
+            <button
+              type="button"
+              onClick={() => setLocation("/macro-counter")}
+              className="text-sm text-white underline underline-offset-4"
+            >
+              {t("Manage body composition in the Macro Calculator")}
+            </button>
           </CardContent>
         </Card>
 

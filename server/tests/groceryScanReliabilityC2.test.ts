@@ -9,6 +9,7 @@ jest.mock("../services/groceryChoiceMemory", () => ({
   developmentGroceryChoiceStore: jest.fn(async () => null),
 }));
 jest.mock("../services/productDiscovery/catalogShoppingOptionsDevelopment", () => ({
+  ...jest.requireActual("../services/productDiscovery/catalogShoppingOptionsDevelopment"),
   catalogShoppingOptionsDevelopment: jest.fn(),
 }));
 

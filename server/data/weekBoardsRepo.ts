@@ -116,9 +116,8 @@ export class AuthenticationRequiredError extends Error {
   }
 }
 
-// Apple Review mode user ID - hardcoded for App Store review testing
-const APPLE_REVIEW_USER_ID = '00000000-0000-0000-0000-000000000001';
-
+// Identity comes only from a verified session or token. App Review signs in
+// with its review account like any other customer; no header selects an account.
 export async function resolveUserId(req: any): Promise<string> {
   const userId = req.authUser?.id || req.user?.id || req.session?.userId;
   if (userId) {
@@ -135,12 +134,6 @@ export async function resolveUserId(req: any): Promise<string> {
     } catch (error) {
       console.error('[WeekBoard Auth] Token lookup error:', error);
     }
-  }
-  
-  const appleReviewHeader = req.headers['x-apple-review-user'];
-  if (appleReviewHeader === APPLE_REVIEW_USER_ID) {
-    console.log('[Auth] Apple Review mode active for weekly board');
-    return APPLE_REVIEW_USER_ID;
   }
   
   throw new AuthenticationRequiredError();

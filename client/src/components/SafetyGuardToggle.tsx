@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { X, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { PillButton } from "@/components/ui/pill-button";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface SafetyGuardToggleProps {
   safetyEnabled: boolean;
@@ -149,12 +150,9 @@ export function SafetyGuardToggle({
                 <Shield className="w-5 h-5 text-orange-400" />
                 <h3 className="text-lg font-semibold text-white">{t("safetyGuard.overrideProtection")}</h3>
               </div>
-              <button
+              <ModalCloseButton
                 onClick={() => setShowPinEntry(false)}
-                className="text-white/60 hover:text-white p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              />
             </div>
 
             <p className="text-sm text-white/70 mb-4">

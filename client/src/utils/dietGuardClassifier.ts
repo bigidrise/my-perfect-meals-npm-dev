@@ -1,7 +1,11 @@
 import {
   evaluateRelationshipRules,
 } from "../../../server/services/guardrails/rules/culturalRules";
-import { maskFoodIntentDietaryCompounds } from "@shared/semanticDietaryIngredients";
+import {
+  maskFoodIntentDietaryCompounds,
+  maskPlantAnalogues,
+  maskPlantNamedRequest,
+} from "@shared/semanticDietaryIngredients";
 
 export type SupportedDiet = "vegan" | "vegetarian" | "keto" | "pescatarian" | "kosher" | "halal" | "paleo" | "gluten-free" | "carnivore";
 
@@ -286,7 +290,10 @@ export function detectDietConflicts(
 
   // Normalize BEFORE any term matching — masks plant milks and nut butters
   // so compound vegan-safe phrases never trigger bare-term false positives.
-  const normalizedText = normalizeForDietaryScanClient(text);
+  const plantView = diet === "vegan" || diet === "vegetarian" || diet === "pescatarian"
+    ? maskPlantAnalogues(maskPlantNamedRequest(text), diet)
+    : text;
+  const normalizedText = normalizeForDietaryScanClient(plantView);
 
   const matched: string[] = [];
 

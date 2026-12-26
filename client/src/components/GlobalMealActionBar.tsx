@@ -23,6 +23,10 @@ interface GlobalMealActionBarProps {
   showCreateWithChef?: boolean;
   showSnackCreator?: boolean;
   showLogSnack?: boolean;
+  /** Day shown on the Builder; Menu uses it with the slot as the destination. */
+  menuDateISO?: string;
+  /** Performance Builder ideas are created for one session, so they need it up front. */
+  menuNeedsSession?: boolean;
 }
 
 export function GlobalMealActionBar({
@@ -38,6 +42,8 @@ export function GlobalMealActionBar({
   showCreateWithChef = true,
   showSnackCreator = true,
   showLogSnack = false,
+  menuDateISO,
+  menuNeedsSession = false,
 }: GlobalMealActionBarProps) {
   const { t } = useConsumerCopy();
   const [, setLocation] = useLocation();
@@ -104,7 +110,11 @@ export function GlobalMealActionBar({
 
       <div className="inline-flex flex-col items-center gap-1">
         <PillButton
-          onClick={() => setLocation("/foods-i-enjoy")}
+          onClick={() => setLocation(menuDateISO
+            ? menuNeedsSession
+              ? `/foods-i-enjoy?destinationDate=${menuDateISO}&destinationSlot=${slot}`
+              : `/foods-i-enjoy?menuDate=${menuDateISO}&menuSlot=${slot}`
+            : "/foods-i-enjoy")}
           disabled={disabled}
           title={t("Open My Perfect Menu")}
           aria-label={t("Open My Perfect Menu")}

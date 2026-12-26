@@ -2,23 +2,13 @@ import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import {
-  Award,
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  Clock,
-  Loader2,
-  X,
-  GraduationCap,
-  RefreshCw,
-  Building2,
-} from "lucide-react";
+import { Award, CheckCircle2, ChevronRight, Circle, Clock, Loader2, GraduationCap, RefreshCw, Building2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const LESSONS = [
   { id: "lesson-01", num: 1, title: "Your Profile & Nutrition Protocol", subtitle: "Setting up your dietary identity and health constraints" },
@@ -370,12 +360,10 @@ export default function PlatformMasteryDashboard() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 40 }}
             >
-              <button
-                className="absolute top-4 right-4 p-1.5 rounded-xl bg-black/40 text-white/50 active:scale-95"
+              <ModalCloseButton
                 onClick={() => setShowNameModal(false)}
-              >
-                <X className="h-4 w-4" />
-              </button>
+                className="absolute top-4 right-4"
+              />
               <div>
                 <h2 className="text-base font-bold text-white">
                   {translateHeading("Before Your Certificate Is Issued")}

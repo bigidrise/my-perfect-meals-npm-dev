@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localizeBusinessApiError } from "@/lib/businessApiErrors";
-import { X, Users, ShieldCheck, ShieldAlert, HelpCircle, Building2, Loader2 } from "lucide-react";
+import { Users, ShieldCheck, ShieldAlert, HelpCircle, Building2, Loader2 } from "lucide-react";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface MemberClientData {
   member: {
@@ -146,14 +147,10 @@ export default function MemberClientAccountingModal({ memberId, onClose }: Props
             <Users className="w-4 h-4 text-orange-400" />
             <span className="text-white font-semibold text-sm">{t("memberClientAccounting.title")}</span>
           </div>
-          <button
-            type="button"
+          <ModalCloseButton
             aria-label={t("common.close")}
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 text-white/85 hover:text-white transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          />
         </div>
 
         <div className="p-4 space-y-4">

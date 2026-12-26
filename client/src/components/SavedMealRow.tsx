@@ -7,6 +7,7 @@
  * All nutrition values, allergen identifiers, and structured safety data
  * always come from the canonical mealData — never from the translation payload.
  */
+import { maskUnknownNutrition } from "@shared/knownNutrition";
 import { useState, useRef, useEffect } from "react";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
@@ -83,7 +84,7 @@ export default function SavedMealRow({
 
   const d = row.mealData as any;
   const canonicalInstructions = embeddedMeal ? d?.instructions || d?.cookingInstructions : d?.instructions;
-  const perServingNutrition = mealMacroSnapshot(d);
+  const perServingNutrition = maskUnknownNutrition(d, mealMacroSnapshot(d));
   const recipeYield = resolveRecipeYield(d);
   const isGroceryMeal = row.sourceType === "grocery-coach";
 
@@ -141,7 +142,7 @@ export default function SavedMealRow({
               <span aria-hidden="true" className="text-white/25">·</span>
               <span>{recipePackage
                 ? t("savedMeals.recipeCount", { count: recipePackage.meals.length })
-                : <>{Math.round(perServingNutrition.calories)} {t("savedMeals.cal")} / {recipeYield != null || d?.nutritionBasis === "per-serving"
+                : <>{perServingNutrition.calories == null ? "—" : Math.round(perServingNutrition.calories)} {t("savedMeals.cal")} / {recipeYield != null || d?.nutritionBasis === "per-serving"
                   ? t("savedMeals.serving") : foodCopy("recipe")}</>}</span>
               {!recipePackage && recipeYield != null && (
                 <>

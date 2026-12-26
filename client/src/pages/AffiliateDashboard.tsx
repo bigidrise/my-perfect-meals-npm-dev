@@ -5,13 +5,7 @@ import { useTranslation } from "react-i18next";
 import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
 import { useLocation, useSearch } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowLeft, Copy, Check, ExternalLink, Award, BarChart2,
-  DollarSign, Link2, Shield, Package, Users, X, Send,
-  UserPlus, Clock, RefreshCw, QrCode, Download, ChevronDown, ChevronUp,
-  Smartphone, Mail, Youtube, Instagram, Presentation, Megaphone, AlertTriangle, Monitor, Calendar,
-  CheckCircle, MapPin
-} from "lucide-react";
+import { ArrowLeft, Copy, Check, ExternalLink, Award, BarChart2, DollarSign, Link2, Shield, Package, Users, Send, UserPlus, Clock, RefreshCw, QrCode, Download, ChevronDown, ChevronUp, Smartphone, Mail, Youtube, Instagram, Presentation, Megaphone, AlertTriangle, Monitor, Calendar, CheckCircle, MapPin } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
@@ -21,6 +15,7 @@ import { computePartnerLifecycle, LifecycleResult } from "@shared/partnerLifecyc
 import OpenMyStudioButton from "@/components/business/OpenMyStudioButton";
 import RewardfulPayoutGuidance from "@/components/business/RewardfulPayoutGuidance";
 import HistoricalOrganizationRevenueView from "@/components/business/HistoricalOrganizationRevenueView";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface AffiliateAccount {
   scope?: "personal" | "organization";
@@ -1440,12 +1435,9 @@ function AffiliateDashboardActive() {
                   </div>
                   <h2 className="text-base font-bold text-white">{t("partnerOnboarding.inviteSomeoneCta")}</h2>
                 </div>
-                <button
+                <ModalCloseButton
                   onClick={() => setShowInvite(false)}
-                  className="p-1.5 rounded-xl bg-black/40 text-white/60 active:scale-[0.95] transition-transform"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                />
               </div>
 
               <p className="px-5 text-xs text-white/50 leading-relaxed mb-4">

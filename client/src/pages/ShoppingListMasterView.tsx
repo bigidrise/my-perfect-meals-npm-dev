@@ -77,6 +77,7 @@ import { groceryCoachCatalogEnabled } from "@/lib/groceryCoachCatalogGate";
 import { shoppingIngredientFor, applyShoppingProductChoice, applyShoppingProductReference } from "@/lib/shoppingProductChoice";
 import { parseShoppingProductReference } from "@shared/shoppingProductSelection";
 import type { ShoppingIngredientRequest, ShoppingProductSelection } from "@shared/shoppingProductSelection";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const CATEGORY_ORDER = [
   'Produce',
@@ -378,7 +379,8 @@ export default function ShoppingListMasterView() {
       ids: row.allIds,
       sessionKey: productPickerSessionKey,
       ingredient,
-      quantityLabel: formatQuantity(row.quantity, row.unit, measurementSystem),
+      quantityLabel: row.quantityReview !== undefined
+        ? t("Review quantity") : formatQuantity(row.quantity, row.unit, measurementSystem),
       currentSelection: row.ingredientMetadata?.selectedProduct
         ? { ingredient, product: row.ingredientMetadata.selectedProduct }
         : null,
@@ -446,25 +448,43 @@ export default function ShoppingListMasterView() {
     [items],
   );
 
-  const onInlineEdit = useCallback(
-    (id: string, field: "quantity" | "unit" | "name" | "notes") => {
-      return (e: React.ChangeEvent<HTMLInputElement>) => {
-        const v =
-          field === "quantity" ? parseMeasurementNumber(e.target.value) : e.target.value;
-        if (field === "quantity" && (v === null || Number(v) < 0)) {
-          toast({ title: t("Qty"), description: t("measurementPreferences:invalidQuantity"), variant: "destructive" });
-          return;
-        }
-        updateItem(
-          id,
-          field === "quantity"
-            ? { quantity: v as number }
-            : { [field]: v },
-        );
-      };
-    },
-    [updateItem, toast, t],
+  // A line made of one row is edited as stored. A combined line is edited as
+  // shown, and the entry becomes that line's total.
+  const editableRow = useCallback(
+    (line: ConsolidatedItem) =>
+      (line.allIds.length === 1 && items.find((i) => i.id === line.allIds[0])) || line,
+    [items],
   );
+
+  const saveInlineEdit = useCallback(
+    (line: ConsolidatedItem, field: "quantity" | "unit" | "name", raw: string) => {
+      const row = editableRow(line);
+      // Leaving an unresolved amount blank simply keeps it for review.
+      if (field === "quantity" && !raw.trim()) return;
+      const value = field === "quantity" ? parseMeasurementNumber(raw) : raw;
+      if (field === "quantity" && (value === null || Number(value) <= 0)) {
+        toast({ title: t("Qty"), description: t("measurementPreferences:invalidQuantity"), variant: "destructive" });
+        return;
+      }
+      // Leaving a field untouched never rewrites the saved value.
+      if (value === row[field]) return;
+      if (line.allIds.length === 1) {
+        updateItem(line.allIds[0], { [field]: value });
+      } else if (field === "name") {
+        line.allIds.forEach((id) => updateItem(id, { name: raw }));
+      } else {
+        const extras = new Set(line.allIds.filter((id) => id !== line.id));
+        replaceItems(items.filter((i) => !extras.has(i.id)).map((i) => i.id === line.id
+          ? { ...i, quantity: line.quantity, unit: line.unit, [field]: value } : i));
+      }
+    },
+    [editableRow, items, updateItem, replaceItems, toast, t],
+  );
+
+  const syncError = useShoppingListStore((s) => s.lastSyncError);
+  useEffect(() => {
+    if (syncError) toast({ title: t("Shopping was not saved. Please try again."), variant: "destructive" });
+  }, [syncError, toast, t]);
 
   const onClearChecked = useCallback(() => {
     if (!confirm(t("Clear all checked items?"))) return;
@@ -497,7 +517,9 @@ export default function ShoppingListMasterView() {
       .filter((i) => !i.isChecked)
       .map(
         (i) =>
-          `• ${i.name}${i.quantity ? ` — ${formatQuantity(i.quantity, i.unit, measurementSystem)}` : ""}`,
+          `• ${i.name}${i.quantityReview !== undefined
+            ? ` — ${t("Review quantity")}${i.quantityReview ? ` (${i.quantityReview})` : ""}`
+            : i.quantity ? ` — ${formatQuantity(i.quantity, i.unit, measurementSystem)}` : ""}`,
       );
 
     const otherItems = readOtherItems()
@@ -633,9 +655,10 @@ export default function ShoppingListMasterView() {
   );
 
   const handleVoiceConfirm = useCallback(
-    (items: { name: string; quantity: number; unit: string }[]) => {
-      items.forEach(({ name, quantity, unit }) => {
-        addItem({ name, quantity, unit: unit || "", category: "Other" });
+    (items: { name: string; quantity: number; unit: string; quantityReview?: string }[]) => {
+      items.forEach(({ name, quantity, unit, quantityReview }) => {
+        addItem({ name, quantity, unit: unit || "", category: "Other",
+          ...(quantityReview !== undefined ? { quantityReview } : {}) });
       });
       toast({
         title: t("Items added"),
@@ -1122,14 +1145,15 @@ export default function ShoppingListMasterView() {
                             <Input
                               defaultValue={item.name}
                               onBlur={(e) => {
-                                updateItem(item.id, { name: e.target.value });
-                                setEditingId(null);
+                                saveInlineEdit(item as ConsolidatedItem, "name", e.target.value);
+                                // Moving on to the amount or unit field must keep the editor open.
+                                if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) {
+                                  setEditingId(null);
+                                }
                               }}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") {
-                                  updateItem(item.id, {
-                                    name: (e.target as HTMLInputElement).value,
-                                  });
+                                  saveInlineEdit(item as ConsolidatedItem, "name", (e.target as HTMLInputElement).value);
                                   setEditingId(null);
                                 }
                               }}
@@ -1139,14 +1163,11 @@ export default function ShoppingListMasterView() {
                             />
                             <div className="shopping-item-edit-amounts">
                               <Input
-                                defaultValue={item.quantity ?? ""}
-                                onBlur={onInlineEdit(item.id, "quantity")}
+                                defaultValue={(item as ConsolidatedItem).quantityReview !== undefined ? "" : editableRow(item as ConsolidatedItem).quantity ?? ""}
+                                onBlur={(e) => saveInlineEdit(item as ConsolidatedItem, "quantity", e.target.value)}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
-                                    const val = parseMeasurementNumber(
-                                      (e.target as HTMLInputElement).value,
-                                    );
-                                    if (val !== null && val >= 0) updateItem(item.id, { quantity: val });
+                                    saveInlineEdit(item as ConsolidatedItem, "quantity", (e.target as HTMLInputElement).value);
                                   }
                                 }}
                                 className="shopping-item-edit-quantity w-16 bg-black/30 border-white/30 text-white h-8"
@@ -1155,13 +1176,11 @@ export default function ShoppingListMasterView() {
                                 data-testid={`input-qty-${item.id}`}
                               />
                               <Input
-                                defaultValue={item.unit ?? ""}
-                                onBlur={onInlineEdit(item.id, "unit")}
+                                defaultValue={editableRow(item as ConsolidatedItem).unit ?? ""}
+                                onBlur={(e) => saveInlineEdit(item as ConsolidatedItem, "unit", e.target.value)}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
-                                    updateItem(item.id, {
-                                      unit: (e.target as HTMLInputElement).value,
-                                    });
+                                    saveInlineEdit(item as ConsolidatedItem, "unit", (e.target as HTMLInputElement).value);
                                   }
                                 }}
                                 className="shopping-item-edit-unit w-20 bg-black/30 border-white/30 text-white h-8"
@@ -1524,14 +1543,9 @@ export default function ShoppingListMasterView() {
                 <h2 className="text-white text-lg font-semibold">
                   {t("Bulk Add Items")}
                 </h2>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="text-white hover:bg-white/10"
+                <ModalCloseButton
                   onClick={() => setBulkModalOpen(false)}
-                >
-                  ✕
-                </Button>
+                />
               </div>
               <p className="text-xs text-white/70">
                 {t("Type or paste one item per line, or separate items with commas:")}

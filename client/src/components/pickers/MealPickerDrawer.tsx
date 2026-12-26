@@ -357,7 +357,6 @@ export function MealPickerDrawer({
                       clone.id = `tpl_pick_${stableId.toString(36)}`;
                       if (!Array.isArray(clone.ingredients)) clone.ingredients = [];
                       if (!Array.isArray(clone.instructions)) clone.instructions = [];
-                      if (!clone.nutrition) clone.nutrition = { calories:0, protein:0, carbs:0, fat:0 };
                       onPick(clone);
                     }}
                     className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-900/80 p-2 sm:p-3"
@@ -365,7 +364,7 @@ export function MealPickerDrawer({
                   >
                     <div className="text-white/90 font-medium text-xs sm:text-base">{t.title}</div>
                     <div className="text-white/60 text-xs mt-0.5 sm:mt-1">
-                      {t.nutrition?.calories || 0} kcal · P {t.nutrition?.protein || 0} · C {t.nutrition?.carbs || 0} · F {t.nutrition?.fat || 0}
+                      {t.nutrition?.calories ?? "—"} kcal · P {t.nutrition?.protein ?? "—"} · C {t.nutrition?.carbs ?? "—"} · F {t.nutrition?.fat ?? "—"}
                     </div>
                     {t.badges?.length ? (
                       <div className="mt-1 flex flex-wrap gap-1">

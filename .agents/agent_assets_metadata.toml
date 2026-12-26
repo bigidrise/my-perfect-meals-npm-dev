@@ -1937,3 +1937,101 @@ mtime_ms = 1797179167442
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/5ce237ca-fb83-47bf-8181-4b747b630eae/09ce388d-98e0-4825-b4c8-25b8c54d53df"
 storage_version_token = "1797179168922123"
 content_type = "text/html"
+
+[[outputs]]
+id = "-JnbE21_Dpob-SWLQz80w"
+uri = "file://.local/reports/nutrition-baseline-comparison.md"
+type = "text"
+title = "Nutrition work: baseline comparison"
+description = "Existing test failures and TypeScript errors with causes, compared against the unchanged code."
+logical_id = "42f44008-7a83-473c-b92d-4ea4fe8ee8e4"
+content_hash = "sha256:e59d8c17d9ab61fd7cc1b875c57e6ea144c7c0659e32838116c2157f6e84a615"
+size = 82814
+mtime_ms = 1798077374625
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/42f44008-7a83-473c-b92d-4ea4fe8ee8e4/ec03fbee-a7fc-433d-9e2a-06c57eab5845"
+storage_version_token = "1798077406842068"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "YJgYFmKuFUWmSHe6ozC72"
+uri = "file://.local/reports/failure-triage.md"
+type = "text"
+title = "Test failure triage"
+description = "Each existing failure classified, with confidence and a recommended correction."
+logical_id = "84fbaf03-0078-440b-8052-ae10da4b9818"
+content_hash = "sha256:4e1ea6d65989a5c2d05da9865ebe46bd9fb4397a952e1a3075cb15f185f8f95a"
+size = 8417
+mtime_ms = 1798078695409
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/84fbaf03-0078-440b-8052-ae10da4b9818/196b4121-056c-4af1-99ce-e911bd02e06a"
+storage_version_token = "1798078697319227"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "VbXLhfqXQSw24gTBbKXWD"
+uri = "file://docs/specialization-architecture-foundation.md"
+type = "text"
+title = "Pregnancy Coach and Parent's Corner plan"
+description = "Updated with step A built. Full file for ChatGPT."
+logical_id = "aa940b5e-6314-4800-a8ad-986548a5b2f7"
+content_hash = "sha256:bd886c1f23a920a459894db0b330c87d24f8d3775b287da7ee1f2d49bf5bd512"
+size = 10485
+mtime_ms = 1798260966120
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/aa940b5e-6314-4800-a8ad-986548a5b2f7/48b590bc-9990-45d2-ac4c-65c4a5dcff23"
+storage_version_token = "1798260967847928"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "CMdwzWDVLvm-XWU4rfB9y"
+uri = "file://docs/parents-corner-production-containment-plan.md"
+type = "text"
+title = "Live app containment plan"
+description = "Parent's Corner pause release steps and child meal generation gaps and options."
+logical_id = "3b5eabf4-fd28-4947-a150-80208eccf36c"
+content_hash = "sha256:5b8f40d0d13fb04c2dfe79ac2d7f2d246b2fafe47ed91e01f95a1acd8a694fbe"
+size = 3388
+mtime_ms = 1798260782341
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/3b5eabf4-fd28-4947-a150-80208eccf36c/581a77c9-1637-4974-a84a-78a728823403"
+storage_version_token = "1798260968373897"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "0bPAxYyaf4s0JXseOj6Wd"
+uri = "file://docs/nutrition-calculation-validation-plan.md"
+type = "text"
+title = "Nutrition calculation integrity plan"
+description = "What exists, the gaps, the validation method including Indian dishes, phases and decisions."
+logical_id = "c3734093-f80a-4d4d-a041-62be429e5309"
+content_hash = "sha256:6d7618913295c1fca88b3f85d0bf9721ff0900cfc14570afa11f966872041a6a"
+size = 6374
+mtime_ms = 1798261238959
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/c3734093-f80a-4d4d-a041-62be429e5309/61fd1561-9efd-4a94-a194-167a6e0ab239"
+storage_version_token = "1798261240112194"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "fairjjZHKwWMLA4WpNTvj"
+uri = "file://docs/nutrition-reference-results.md"
+type = "text"
+title = "Nutrition reference results"
+description = "Phase N3 results and incomplete-recipe frequency"
+logical_id = "e76f356f-f211-4983-81f5-75735237a71c"
+content_hash = "sha256:14d69925439b8d4d322f81838a7fdc8915959137c824a3b657a3e53a3acfe2d7"
+size = 7652
+mtime_ms = 1798264213276
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/e76f356f-f211-4983-81f5-75735237a71c/2e2005fd-cb46-4c32-ba91-1cef629ec6de"
+storage_version_token = "1798264401123284"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "NBjDmj8-RoUaik8kL1Q_D"
+uri = "file://docs/nutrition-confidence-integration.md"
+type = "text"
+title = "Nutrition confidence: remaining integration"
+description = "Estimate rule, display standard and paths not yet covered"
+logical_id = "2c0ba886-827d-4e5b-9a38-0728150e6874"
+content_hash = "sha256:30cb5f160fff39e301e43dd61eb280d2283308ee6248ac11fe2c935d7221d774"
+size = 3334
+mtime_ms = 1798264211116
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/2c0ba886-827d-4e5b-9a38-0728150e6874/4521769d-c0b0-478b-b86b-db9d2916adf0"
+storage_version_token = "1798264401707654"
+content_type = "text/markdown"

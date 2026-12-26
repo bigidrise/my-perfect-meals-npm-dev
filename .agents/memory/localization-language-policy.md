@@ -262,3 +262,11 @@ Platform-wide protected translations follow a reusable three-tier policy: Tier 1
 **Why:** The founder adopted this as a platform-wide architectural policy after reviewing the safety risk of English-only fallback for non-English users and distinguishing faithful translation of existing authoritative outputs from authoring medical guidance.
 
 **How to apply:** Reuse the shared protected translation policy registry, centralized glossary, shared resolver (including safe localized unavailability fallback), coverage report, and feature-localization workflow for every feature rather than creating per-feature translation engines. Routine faithful translations do not require repeated founder wording approval; escalate genuine ambiguities, policy changes, or unresolved safety concerns. Never claim human or clinical credentials on AI-assisted verification records, and never modify clinical algorithms, thresholds, allergy enforcement, or physician authority.
+
+## Keep new text translatable
+
+Every new customer-facing string goes through the shared translation catalogs, never a component-local language dictionary.
+
+**Why:** the owner wants adding a language to be a catalog addition, not code changes.
+
+**How to apply:** ship Spanish with the text. Note that the code-based catalogs cover only English and Spanish; other locales have JSON files only, so a new language still needs those catalogs added and Spanish-only code checks generalised.

@@ -312,6 +312,9 @@ if [ "$NO_START" -eq 1 ] || [ -n "${MPM_IS_HOOK:-}" ]; then
   echo -e "${CYAN}  ℹ️  Application startup deliberately skipped (no-start/hook mode).${NC}"
   echo -e "${CYAN}     This result does not verify application boot or live Production.${NC}"
   echo ""
+elif ! DB_REFUSAL=$(node scripts/database-safety/verify.cjs 2>&1); then
+  # Fail closed: the boot test is never run against the application database.
+  warn "Application boot NOT verified: no verified isolated test database (${DB_REFUSAL})"
 else
 echo "  Starting an isolated test server (separate port) to verify clean boot..."
 echo "  The existing dev server on port 5000 is never touched."
@@ -342,7 +345,7 @@ echo -e "  Using isolated test port: ${CYAN}${VALIDATE_PORT}${NC}"
 echo ""
 
 TMPLOG=$(mktemp /tmp/mpm-validate-XXXXXX.log)
-PORT=$VALIDATE_PORT NODE_ENV=development DEVELOPMENT_SAFE_RESTART=true SKIP_DEVELOPMENT_ACCOUNT_MAINTENANCE=true tsx server/devBootstrap.ts >"$TMPLOG" 2>&1 &
+env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE DATABASE_URL="$TEST_DATABASE_URL" PORT=$VALIDATE_PORT NODE_ENV=development DEVELOPMENT_SAFE_RESTART=true SKIP_DEVELOPMENT_ACCOUNT_MAINTENANCE=true tsx server/devBootstrap.ts >"$TMPLOG" 2>&1 &
 SERVER_PID=$!
 
 # Poll /api/health on VALIDATE_PORT for a bounded, configurable startup window.

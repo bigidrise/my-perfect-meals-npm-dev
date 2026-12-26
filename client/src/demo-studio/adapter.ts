@@ -106,14 +106,12 @@ export async function demoRequest(store: DemoStore, input: string, init: Request
         { id: "nutrition_targets", evidence: {
           state: targets() ? "complete" : "incomplete", reason: "Synthetic macro save evidence",
         }, action: { kind: "open_existing_activity", route: "/macro-counter" } },
-        { id: "saved_meal_plan", evidence: {
-          state: "not_applicable", reason: "Meal planning is outside Phase 1 Demo Mode",
-        }, action: null },
       ];
-      return json({ version: 1, journeyType: "personal",
+      return json({ version: 2, journeyType: "personal",
         scope: { actorId: uid, subjectId: uid, workspace: "personal" },
         steps, ...evaluateOrderedJourney(steps),
-        builderKey: null, savedPlan: null, completionGoal: "personal_setup",
+        builderKey: null, savedPlan: null,
+        mealPlan: { state: "not_applicable", reason: "Meal planning is outside Phase 1 Demo Mode" },
       });
     }
     if (path === "/api/nutrition-summary/baseline") {

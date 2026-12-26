@@ -206,12 +206,15 @@ describe("Versioned shopping metadata", () => {
   });
   test("nested plan transfers preserve names, original strings and fractional amounts", () => {
     const meals = developmentPlanMeals({ days: [{ meals: [{
-      id: "recipe-a", name: "Synthetic recipe", ingredients: ["1/2 cup low-sodium soy sauce", "vegan cheese"],
+      id: "recipe-a", name: "Synthetic recipe", ingredients: ["1/2 cup low-sodium soy sauce", "2 slices vegan cheese"],
     }] }] });
     const [sauce, cheese] = developmentMealIngredients(meals);
     expect(sauce).toMatchObject({ name: "low-sodium soy sauce", quantity: .5, unit: "cup" });
     expect(sauce.ingredientMetadata.contributions[0].originalText).toBe("1/2 cup low-sodium soy sauce");
-    expect(cheese.name).toBe("vegan cheese");
+    expect(cheese).toMatchObject({ name: "vegan cheese", quantity: 2 });
+    // An amount the recipe does not state is never filled in as one.
+    expect(developmentMealIngredients([{ id: "recipe-b", ingredients: ["vegan cheese"] }])[0])
+      .toMatchObject({ name: "vegan cheese", quantity: "", quantityReview: true });
   });
 });
 
@@ -272,9 +275,9 @@ describe("Development routes use synthetic database only", () => {
     const js = ts.transpileModule(`async function fixture(){${block};return insertedItems}`, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
     }).outputText;
-    const run = new Function("db", "shoppingListItems", "and", "eq", "userId", "items", "scope", "strategy", "multiplier", "sourceBuilder", "coachMetadata",
+    const run = new Function("db", "shoppingListItems", "and", "eq", "userId", "items", "scope", "strategy", "multiplier", "sourceBuilder", "coachMetadata", "quantities",
       `${js};return fixture()`);
-    const rows = await run(mockDatabase, shoppingListItems, ops.and, ops.eq, "synthetic-a", [{ name: "Bread", quantity: 1, ingredientMetadata: m }], { type: "adhoc", key: "inbox" }, "replace_scope", 1, "fixture", [undefined]);
+    const rows = await run(mockDatabase, shoppingListItems, ops.and, ops.eq, "synthetic-a", [{ name: "Bread", quantity: 1, ingredientMetadata: m }], { type: "adhoc", key: "inbox" }, "replace_scope", 1, "fixture", [undefined], [1]);
     expect(rows).toHaveLength(1);
     expect(rows[0].ingredientMetadata).toBeUndefined();
     expect(state.rows[0].ingredientMetadata).toBeUndefined();

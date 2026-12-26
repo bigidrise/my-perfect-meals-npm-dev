@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { GettingStartedCardModel } from "../../lib/guidedJourney/dashboardModel";
 
 interface GettingStartedCardViewProps {
@@ -10,6 +11,12 @@ interface GettingStartedCardViewProps {
   onExplain?: () => void;
   canExplain?: boolean;
   presentationNotice?: string | null;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
+  /** Shown once setup is complete. Every destination keeps its own access check. */
+  onOpen?: (route: string) => void;
+  showAskChef?: boolean;
+  howItWorks?: ReactNode;
 }
 
 const stateLabels: Record<string, string> = {
@@ -31,15 +38,37 @@ export function GettingStartedCardView({
   onExplain,
   canExplain = false,
   presentationNotice,
+  collapsed = false,
+  onToggleCollapsed,
+  onOpen,
+  showAskChef = false,
+  howItWorks,
 }: GettingStartedCardViewProps) {
   const { t } = useConsumerCopy();
+  const toggle = onToggleCollapsed && (
+    <button type="button" data-testid="guided-journey-collapse" onClick={onToggleCollapsed}
+      aria-expanded={!collapsed}
+      className="min-h-11 shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300">
+      {collapsed ? t("Show Setup Steps") : t("Hide for Now")}
+    </button>
+  );
+  if (collapsed) {
+    return (
+      <section data-testid="guided-journey-card" aria-label={t("Getting Started")}
+        className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-950 px-5 py-2 text-white">
+        <span className="text-sm font-semibold">{t("Getting Started")}</span>
+        {toggle}
+      </section>
+    );
+  }
   return (
     <section
       data-testid="guided-journey-card"
       aria-labelledby="getting-started-title"
       className="overflow-hidden rounded-2xl border border-white/10 bg-zinc-950 text-white shadow-lg shadow-black/20"
     >
-      <div className="border-b border-white/10 bg-gradient-to-r from-orange-500/10 via-transparent to-transparent px-5 py-4 sm:px-6">
+      <div className="flex items-start justify-between gap-3 border-b border-white/10 bg-gradient-to-r from-orange-500/10 via-transparent to-transparent px-5 py-4 sm:px-6">
+        <div className="min-w-0">
         <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-300">
           {t("Your next steps")}
         </p>
@@ -47,6 +76,8 @@ export function GettingStartedCardView({
           {t("Getting Started")}
         </h2>
         <p className="mt-0.5 text-sm text-zinc-300">{t("Your My Perfect Meals Journey.")}</p>
+        </div>
+        {toggle}
       </div>
 
       <div className="space-y-4 px-5 py-4 sm:px-6">
@@ -80,7 +111,7 @@ export function GettingStartedCardView({
         )}
 
         {model.stages.length > 0 && (
-          <ol className="space-y-2" aria-label="Setup stages">
+          <ol className="space-y-2" aria-label={t("Setup stages")}>
             {model.stages.map((stage) => {
               const stateLabel = t(stateLabels[stage.state] ?? "Needs check");
               return (
@@ -119,6 +150,25 @@ export function GettingStartedCardView({
           </ol>
         )}
 
+        {model.complete && onOpen && (
+          <div data-testid="guided-journey-optional" className="space-y-2">
+            <p className="text-sm font-semibold text-zinc-100">{t("What you can do next (optional)")}</p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              {[["/builders", "Create Meals or Meal Plans"], ...(showAskChef ? [["/coach-corner/home", "Open Ask Chef"]] : []),
+                ["/learn", "Explore App Library"]].map(([route, label]) => (
+                <button key={route} type="button" onClick={() => onOpen(route)}
+                  className="min-h-11 rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-100 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300">
+                  {t(label)}
+                </button>
+              ))}
+              {howItWorks}
+            </div>
+            <p className="text-sm leading-relaxed text-zinc-300">
+              {t("Quick Start, Page Walkthrough and How It Works explain the app whenever you want them.")}
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           {onExplain && (
             <button type="button" data-testid="guided-journey-explain" onClick={onExplain}
@@ -127,7 +177,7 @@ export function GettingStartedCardView({
               {t("Show Explanation")}
             </button>
           )}
-          <button
+          {!model.complete && <button
             type="button"
             data-testid="guided-journey-continue"
             onClick={onContinue}
@@ -135,7 +185,7 @@ export function GettingStartedCardView({
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-zinc-950 transition-colors hover:bg-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
           >
             {t("Continue Setup")}
-          </button>
+          </button>}
           {model.canRetry && (
             <button
               type="button"

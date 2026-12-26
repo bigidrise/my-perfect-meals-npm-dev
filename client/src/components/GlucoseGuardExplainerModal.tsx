@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Droplets, Target, AlertTriangle, Activity } from "lucide-react";
+import { Droplets, Target, AlertTriangle, Activity } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import { ttsService } from "@/lib/tts";
 import { LegacyNarration } from "@/components/LegacyNarration";
@@ -9,6 +9,7 @@ import {
   GLUCOSE_GUARD_EXPLANATION_SCRIPT_ES,
 } from "@/components/copilot/scripts/glucoseGuardScripts";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface GlucoseGuardExplainerModalProps {
   isOpen: boolean;
@@ -134,13 +135,10 @@ export function GlucoseGuardExplainerModal({ isOpen, onClose }: GlucoseGuardExpl
       >
         <div className="min-h-full flex flex-col">
           <div className="flex justify-end p-4">
-            <button
+            <ModalCloseButton
               onClick={handleClose}
               aria-label={t("Close")}
-              className="p-2 rounded-full bg-white/10 active:scale-[0.98] transition-transform"
-            >
-              <X className="h-5 w-5 text-white/70" />
-            </button>
+            />
           </div>
 
           <div className="flex-1 max-w-2xl mx-auto px-5 pb-8">

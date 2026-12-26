@@ -11,15 +11,6 @@ const FETCH_TIMEOUT_MS = 8000;
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 300;
 
-const APPLE_REVIEW_USER_ID = '00000000-0000-0000-0000-000000000001';
-
-function getAppleReviewHeaders(userId: string): Record<string, string> {
-  if (userId === APPLE_REVIEW_USER_ID) {
-    return { 'x-apple-review-user': APPLE_REVIEW_USER_ID };
-  }
-  return {};
-}
-
 function cacheKey(userId: string, weekStartISO: string, namespace?: string): string {
   return namespace
     ? `${CACHE_NS}:${namespace}:${userId}:${weekStartISO}`
@@ -118,7 +109,7 @@ function loadWeeklyBoard({
         const res = await fetchWithRetry(url, { 
           credentials: "include",
           cache: "no-store",
-          headers: { ...getAuthHeaders(), ...getAppleReviewHeaders(userId) },
+          headers: { ...getAuthHeaders() },
         });
         
         if (!res.ok) {
@@ -203,7 +194,6 @@ async function saveWeeklyBoard({
     headers: { 
       "Content-Type": "application/json",
       ...getAuthHeaders(),
-      ...(proClientId ? {} : getAppleReviewHeaders(userId)),
     },
     credentials: "include",
     body: JSON.stringify(payload),
@@ -234,6 +224,8 @@ export function useWeeklyBoard(
   namespace?: string,
   householdProfileId?: string,
   saveObserver?: BoardSaveObserver,
+  /** False while the caller is still resolving which board (namespace) to open. */
+  ready: boolean = true,
 ) {
   const monday = weekStartISO ?? (() => {
     const now = new Date();
@@ -259,6 +251,7 @@ export function useWeeklyBoard(
     // next week loads so the board never flashes blank during week navigation.
     setLoading(true);
     const version = ++requestVersionRef.current;
+    if (!ready) return;
 
     const handleData = (boardData: WeekBoardResponse) => {
       if (mounted && version === requestVersionRef.current) {
@@ -282,9 +275,10 @@ export function useWeeklyBoard(
     return () => {
       mounted = false;
     };
-  }, [userId, monday, proClientId, namespace, householdProfileId]);
+  }, [userId, monday, proClientId, namespace, householdProfileId, ready]);
 
   useEffect(() => {
+    if (!ready) return;
     let intervalId: ReturnType<typeof setInterval> | null = null;
 
     const startPolling = () => {
@@ -376,7 +370,7 @@ export function useWeeklyBoard(
       window.removeEventListener("mpm:visibility-resumed", handleMpmResume);
       window.removeEventListener("mpm:board-slot-added", handleBoardSlotAdded);
     };
-  }, [userId, monday, proClientId, namespace, householdProfileId]);
+  }, [userId, monday, proClientId, namespace, householdProfileId, ready]);
 
   const save = useCallback(
     async (board: WeekBoard, opId?: string): Promise<void> => {
@@ -430,7 +424,7 @@ export function useWeeklyBoard(
     } finally {
       setLoading(false);
     }
-  }, [userId, monday, proClientId, namespace, householdProfileId]);
+  }, [userId, monday, proClientId, namespace, householdProfileId, ready]);
 
   const primeCache = useCallback((targetWeekISO: string, data: WeekBoardResponse): void => {
     if (proClientId) return;

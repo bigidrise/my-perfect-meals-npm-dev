@@ -62,12 +62,12 @@ const KETO_VARIETY_RESPONSE = JSON.stringify([
     calories: 280, protein: 8, fat: 22, starchyCarbs: 3, fibrousCarbs: 2,
     cookingTime: "35 minutes", difficulty: "Medium",
     ingredients: [
-      { name: "almond flour",       quantity: "1",   unit: "cup"  },
-      { name: "cream cheese", notes: "full-fat",       quantity: "4",   unit: "oz"   },
-      { name: "large eggs", quantity: "2", unit: "each" },
+      { name: "almond flour",       quantity: "2",   unit: "tbsp"  },
+      { name: "cream cheese", notes: "full-fat",       quantity: "1",   unit: "oz"   },
+      { name: "large eggs", quantity: "1", unit: "each" },
       { name: "erythritol",         quantity: "3",   unit: "tbsp" },
       { name: "fresh strawberries", quantity: "1/2", unit: "cup"  },
-      { name: "butter",             quantity: "2",   unit: "tbsp" },
+      { name: "butter",             quantity: "1",   unit: "tsp" },
       { name: "vanilla extract",    quantity: "1",   unit: "tsp"  },
     ],
     instructions: "Mix dry. Fold in wet. Bake 22 min. Cool and frost.",
@@ -80,9 +80,9 @@ const KETO_VARIETY_RESPONSE = JSON.stringify([
     calories: 260, protein: 7, fat: 21, starchyCarbs: 2, fibrousCarbs: 2,
     cookingTime: "15 minutes", difficulty: "Easy",
     ingredients: [
-      { name: "cream cheese", notes: "full-fat",       quantity: "6",   unit: "oz"   },
-      { name: "pecans",             quantity: "1/4", unit: "cup"  },
-      { name: "heavy cream",        quantity: "2",   unit: "tbsp" },
+      { name: "cream cheese", notes: "full-fat",       quantity: "1",   unit: "oz"   },
+      { name: "pecans",             quantity: "1", unit: "tbsp"  },
+      { name: "heavy cream",        quantity: "1",   unit: "tsp" },
       { name: "erythritol",         quantity: "2",   unit: "tbsp" },
       { name: "fresh strawberries", quantity: "1/4", unit: "cup"  },
     ],
@@ -96,12 +96,12 @@ const KETO_VARIETY_RESPONSE = JSON.stringify([
     calories: 300, protein: 6, fat: 26, starchyCarbs: 3, fibrousCarbs: 1,
     cookingTime: "40 minutes", difficulty: "Medium",
     ingredients: [
-      { name: "almond flour",       quantity: "3/4", unit: "cup"  },
-      { name: "butter",             quantity: "4",   unit: "tbsp" },
-      { name: "large eggs", quantity: "3", unit: "each" },
+      { name: "almond flour",       quantity: "2", unit: "tbsp"  },
+      { name: "butter",             quantity: "1",   unit: "tsp" },
+      { name: "large eggs", quantity: "1", unit: "each" },
       { name: "erythritol",         quantity: "4",   unit: "tbsp" },
       { name: "strawberries",       quantity: "1/2", unit: "cup"  },
-      { name: "heavy cream",        quantity: "2",   unit: "tbsp" },
+      { name: "heavy cream",        quantity: "1",   unit: "tsp" },
     ],
     instructions: "Cream butter. Beat in eggs. Mix dry ingredients. Bake 30 min.",
     macros: { calories: 300, protein: 6, fat: 26, carbs: 4 },
@@ -381,17 +381,21 @@ describe("B. Integration — generateCravingMealOptions: vegan profile + keto ov
     //   dietRestrictions = ["vegan", "keto"]  → contradictory prompt → often fails
     //   or dietRestrictions = ["vegan"]       → vegan meals returned, not keto
     const results = await generateCravingMealOptions(
-      "Strawberry Cake",        // cravingInput — exact UI input
-      "dinner",                 // mealType
-      "test-user-vegan-001",    // userId — triggers DB lookup returning vegan profile
-      ["keto"],                 // dietaryRestrictionsOverride — the exact arg the route passes
-      [],                       // excludeMeals
-      false,                    // strictMode
-      "meal",                   // generationMode
-      undefined,                // cuisineOverride
-      undefined,                // glp1Targets
-      undefined,                // overriddenAllergens
-      null,                     // dishDirective
+      "Strawberry Cake",
+      "dinner",
+      "test-user-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     expect(results).toBeDefined();
     expect(Array.isArray(results)).toBe(true);
@@ -400,8 +404,21 @@ describe("B. Integration — generateCravingMealOptions: vegan profile + keto ov
 
   it("OpenAI was called — the pipeline reached LLM generation, not a cache/error short-circuit", async () => {
     await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-user-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-user-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     expect(capturedCalls.length).toBeGreaterThanOrEqual(1);
   });
@@ -416,8 +433,21 @@ describe("B. Integration — generateCravingMealOptions: vegan profile + keto ov
     //   buildDietPromptBlock would take the FIRST element ("vegan") and generate
     //   "USER DIET: VEGAN" — making the model refuse cream cheese and eggs.
     await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-user-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-user-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     const prompt = capturedCalls[0]?.prompt ?? "";
     expect(prompt.length).toBeGreaterThan(0);
@@ -438,8 +468,21 @@ describe("B. Integration — generateCravingMealOptions: vegan profile + keto ov
     // Its presence confirms that buildDietPromptBlock ran with keto (not vegan).
     // If the prompt used vegan, this block would be replaced by vegan-specific rules.
     await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-user-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-user-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     const prompt = capturedCalls[0]?.prompt ?? "";
     // allergyGuardrails.ts line 598: "KETO TONE RULE: Never describe carbohydrates..."
@@ -451,8 +494,21 @@ describe("B. Integration — generateCravingMealOptions: vegan profile + keto ov
     // If the pipeline applied vegan validation (old bug), it would have rejected or
     // rewritten these ingredients. With keto override, they pass straight through.
     const results = await generateCravingMealOptions(
-      "Strawberry Cake", "dinner", "test-user-vegan-001", ["keto"],
-      [], false, "meal",
+      "Strawberry Cake",
+      "dinner",
+      "test-user-vegan-001",
+      ["keto"],
+      [],
+      false,
+      "meal",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      ["vegan"],
     );
     const allIngredients = results.flatMap(m =>
       (m.ingredients ?? []).map((ing: any) =>

@@ -31,6 +31,7 @@ import { getAuthUserId } from "../utils/getAuthUserId";
 import type { HumanFoodFinalValidationResult } from "../../shared/humanFoodValidation";
 import type { HumanFoodRequestScope } from "../services/humanFoodContext/requestScope";
 import { DESSERT_CATEGORY_LABELS } from "@shared/foodIdentity";
+import { applyBatchNutritionReconciliation, unverifiedNutritionMessage } from "../services/recipeNutritionReconciliation";
 import { normalizeDessertRecipeNutrition, dessertNutritionDiscrepancies, DessertNutritionError } from "../services/dessertNutrition";
 import { resolveDessertYield } from "@shared/dessertYields";
 import { randomUUID } from "node:crypto";
@@ -500,6 +501,7 @@ ${getMeasurementPromptBlock((dessertMeasurementSystem) as MeasurementSystem)}
     }
     type DessertResponse = { status: number; body: any };
     let firstFailure: DessertResponse | undefined;
+    let nutritionRejected = false;
     const failure = (status: number, body: any): DessertResponse => ({ status, body });
     const generateDessert = async (candidatePrompt: string, signal?: AbortSignal) => {
       candidatePrompt += `\n\n${RECIPE_PREPARATION_GUIDANCE}`;
@@ -517,6 +519,20 @@ ${getMeasurementPromptBlock((dessertMeasurementSystem) as MeasurementSystem)}
     }
     let originalMeasurementsValid =
       validateGeneratedIngredientMeasurements(meal?.ingredients);
+
+    // Settle whole-recipe nutrition against ingredients before any protocol or
+    // clinical gate. A nutrition rejection is never replaced by another AI request.
+    const nutritionCheck = originalMeasurementsValid && meal?.servings === serving.count
+      ? applyBatchNutritionReconciliation(meal, serving.count) : null;
+    if (nutritionCheck && !nutritionCheck.ok) {
+      nutritionRejected = true;
+      return failure(422, {
+        error: "Failed to verify dessert",
+        message: unverifiedNutritionMessage(nutritionCheck.unresolved, req.body?.preferredLanguage),
+        code: "DESSERT_NUTRITION_UNVERIFIED",
+        retryable: true,
+      });
+    }
 
     // ── Post-gen protocol scan ──────────────────────────────────────────────
     const dessertScan = scanGeneratedOutput(meal, dessertEnvelope, {
@@ -776,6 +792,9 @@ ${getMeasurementPromptBlock((dessertMeasurementSystem) as MeasurementSystem)}
         if (dessertCreatorSystem) {
           repaired = await applyCreatorTransformation(repaired, dessertCreatorSystem, "dessert");
         }
+        // Repaired ingredients need the same ingredient-based nutrition check.
+        if (repaired?.servings === serving.count &&
+            !applyBatchNutritionReconciliation(repaired, serving.count).ok) return [];
         const repairedOriginalIngredients = Array.isArray(repaired.ingredients)
           ? repaired.ingredients.map((row: any) => ({ ...row })) : [];
         repaired = normalizeDessertRecipeNutrition({
@@ -869,6 +888,8 @@ ${getMeasurementPromptBlock((dessertMeasurementSystem) as MeasurementSystem)}
           if (result.status === 200) accepted.push(result.body);
           else firstFailure ??= result;
         } catch (error: any) {
+          if (error instanceof DessertNutritionError &&
+              error.fields.some(field => field.startsWith("nutrition."))) nutritionRejected = true;
           firstFailure ??= failure(error instanceof DessertNutritionError ? 422 : 500, {
             error: "Failed to verify dessert",
             ...(error instanceof DessertNutritionError ? { code: error.code } : {}),
@@ -884,7 +905,8 @@ ${getMeasurementPromptBlock((dessertMeasurementSystem) as MeasurementSystem)}
         initial: [], initialCandidates: [], maxRefillCalls: 4,
         signature: dessertChoiceSignature,
         deadlineAt: Date.now() + 100_000,
-        generate: async (call, excludedNames, signal) => [await generateDessert(
+        // Three planned recipes. The spare call never replaces a nutrition rejection.
+        generate: async (call, excludedNames, signal) => call > 3 && nutritionRejected ? [] : [await generateDessert(
           `${prompt}\n\nDESSERT CHOICE ATTEMPT ${call}:\n` +
           `Create one complete recipe, preserving every requested dessert, flavor, texture, sweetness, ` +
           `cake style, pan size and batch yield above. Where the request permits, vary meaningful base ` +

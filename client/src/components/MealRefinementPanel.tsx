@@ -25,7 +25,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { Wand2, X, ArrowLeftRight, RotateCcw, Clock } from "lucide-react";
+import { Wand2, ArrowLeftRight, RotateCcw, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -37,6 +37,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMealRefinement } from "@/hooks/useMealRefinement";
 import type { SlotContext, MealComponent } from "../../../shared/refinement";
 import { MEAL_COMPONENT_LABELS } from "../../../shared/refinement";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 // ── Restore-token localStorage helpers ───────────────────────────────────────
 
@@ -235,9 +236,9 @@ export function MealRefinementPanel({
               <SheetTitle className="text-white text-base font-medium">
                 Swap a Meal Component
               </SheetTitle>
-              <button onClick={handleClose} className="text-white/50 hover:text-white">
-                <X className="h-4 w-4" />
-              </button>
+              <ModalCloseButton
+                onClick={handleClose}
+              />
             </div>
           </SheetHeader>
 

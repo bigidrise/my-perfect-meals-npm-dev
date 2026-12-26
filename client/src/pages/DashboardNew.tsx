@@ -2122,29 +2122,7 @@ export default function DashboardNew() {
           />
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.6, duration: 0.5 }}
-        >
-          <Card className="bg-black/30 backdrop-blur-lg border border-white/10 hover:shadow-[0_0_30px_rgba(249,115,22,0.3)] transition-all">
-            <CardContent className="p-6 text-center">
-              <h3 className="text-white font-semibold mb-2">
-                {t("readyToPlan")}
-              </h3>
-              <p className="text-white/70 text-sm mb-4">
-                {t("readyToPlanDesc")}
-              </p>
-              <button
-                onClick={() => setLocation("/planner")}
-                className="px-6 py-2 bg-gradient-to-r from-orange-500 to-orange-700 hover:from-orange-600 hover:to-orange-800 text-white font-semibold rounded-lg transition-all shadow-lg hover:shadow-xl"
-                data-testid="button-go-to-planner" data-walkthrough-target="meal-builders"
-              >
-                {t("goToBuilders")}
-              </button>
-            </CardContent>
-          </Card>
-        </motion.div>
+
 
       </div>
 

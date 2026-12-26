@@ -1,4 +1,5 @@
 import { isSupportedCountry, SUPPORTED_COUNTRIES } from "@shared/regionalConfig";
+import { asRecipePreview } from "./services/recipeNutritionReconciliation";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE, retainPregnancySupport } from "@shared/pregnancyAvailability";
 import fs from "fs";
 import { requireLegacyNarration } from "./middleware/legacyNarration";
@@ -125,6 +126,7 @@ import inspirationRouter from "./routes/inspiration";
 import groceryCoachRouter from "./routes/groceryCoach";
 import mealRefinementRouter from "./routes/mealRefinement";
 import savedGroceriesRouter from "./routes/savedGroceries";
+import { requestedShoppingQuantity, storedShoppingQuantity, shoppingQuantityFailure } from "./services/shopping-list/quantity";
 import { shoppingMetadataDevelopment, developmentShoppingPost } from "./services/shopping-list/metadataPersistence";
 import { groceryCoachProductMetadata } from "@shared/shoppingIngredientMetadata";
 import pregnancyCoachRouter from "./routes/pregnancyCoach";
@@ -1900,6 +1902,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // scanGeneratedOutput to suppress post-gen violations for these allergens
         // (and their derivatives via ALLERGEN_EXPANSION) for this single generation.
         overriddenAllergens: _unifiedOverriddenAllergens.length ? _unifiedOverriddenAllergens : undefined,
+        allowRecipePreview: req.body.acceptsRecipePreview === true && type === "create-with-chef" &&
+          !householdSubjectId && !req.body.proClientId,
       };
       const result = await generateMealUnified(generationRequest);
 
@@ -2486,6 +2490,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         await humanFoodRequestScope.completeAuthorization();
       }
+      // The gates above ran on the draft figures; unverified ones never leave.
+      if (result.meal?.recipePreview) result.meal = asRecipePreview(result.meal);
+      if (result.meals) result.meals = result.meals.map((meal: any) => meal.recipePreview ? asRecipePreview(meal) : meal);
       res.json(result);
 
     } catch (error: any) {
@@ -2839,11 +2846,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 quantity: i.quantity ?? undefined,
                 unit: i.unit ?? undefined,
               }));
+              // GLP-1 limits apply to one serving of the recipe.
+              const portion: any = (meal as any).perServingNutrition ?? meal;
               const macros = {
-                calories: (meal as any).calories,
-                protein: (meal as any).protein,
-                fat: (meal as any).fat,
-                carbs: ((meal as any).starchyCarbs ?? 0) + ((meal as any).fibrousCarbs ?? 0),
+                calories: portion.calories,
+                protein: portion.protein,
+                fat: portion.fat,
+                carbs: (portion.starchyCarbs ?? 0) + (portion.fibrousCarbs ?? 0),
               };
               const vr = _validateFridgeGlp1(
                 { name: meal.name, ingredients: ingList, macros },
@@ -2990,6 +2999,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { recordGeneration } = await import("./services/aiHealthMetrics");
       recordGeneration('/api/meals/fridge-rescue', 'error', Date.now() - startTime, error.message);
       
+      if (/^FRIDGE_RESCUE_(UNVERIFIED_NUTRITION|INVALID_NUTRITION|INCONSISTENT_CARBS)$/.test(error.message)) {
+        return res.status(422).json({
+          error: "NO_VERIFIED_FRIDGE_CHOICES",
+          message: /^es/i.test(String(req.body?.preferredLanguage ?? ""))
+            ? "No pudimos verificar la información nutricional de estas recetas. Inténtalo de nuevo."
+            : "We couldn't verify the nutrition for these recipes. Please try again.",
+          retryable: true,
+        });
+      }
       res.status(500).json({ error: error.message || "Failed to generate fridge rescue meals" });
     }
   });
@@ -3871,6 +3889,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Validate all Coach associations before a possible replace-scope write.
       const coachMetadata = items.map((item: any) =>
         groceryCoachProductMetadata(item.ingredientMetadata, item.name || item.item || ""));
+      // And every quantity, so a bad one can neither delete nor half-write a list.
+      requestedShoppingQuantity({ quantity: multiplier });
+      const quantities = items.map((item: any) => storedShoppingQuantity(item, sourceBuilder, Number(multiplier)));
 
       // Handle strategy
       if (strategy === "replace_scope") {
@@ -3887,7 +3908,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const itemsToInsert = items.map((item: any, index: number) => ({
         userId,
         name: item.name || item.item,
-        quantity: String((item.quantity || item.qty || 1) * multiplier),
+        quantity: quantities[index],
         unit: item.unit || "",
         category: item.category || "",
         scopeType: scope.type,
@@ -3923,6 +3944,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }).catch((err) => console.error("[ActivityEvents]", err.message));
       }
     } catch (error) {
+      if (shoppingQuantityFailure(error, req, res)) return;
       if (error instanceof z.ZodError) {
         return res.status(400).json({ ok: false, message: "Invalid Grocery Coach product association" });
       }
@@ -7000,6 +7022,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         undefined,
         diabetesAttempt,
         cravingSelection,
+        { allowRecipePreview: req.body.acceptsRecipePreview === true && !String(humanFoodCreator).startsWith("create_a_dish") },
       )) ?? [];
 
       if (humanFoodCreator === "create_a_dish") {
@@ -7021,6 +7044,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             suggestedActions: [
               "Tap Generate again to retry with your saved recipe and settings",
             ],
+          });
+        }
+        if (!cravingSelection && emptyFailureKind === "nutrition_unreconciled") {
+          return res.status(422).json({
+            status: "unable_to_generate",
+            reasonCode: "nutrition_unreconciled",
+            retryable: true,
+            message: "We couldn't verify this recipe's nutrition against its ingredients, so we didn't show it. Your recipe and settings are still here.",
           });
         }
         const hasGlp1    = _cravingGlp1Targets != null;
@@ -7918,6 +7949,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const finalContract = createDishContract;
         const finalMeaning = createDishMeaningV1;
         const cravingAcceptedChoices = [...formattedOptions];
+        // A shortfall caused by nutrition figures never buys a replacement call.
+        const nutritionDropped = Number((mealOptions as any)?.nutritionRejectedCount ?? 0);
+        let nutritionShortfall = nutritionDropped > 0 && formattedOptions.length + nutritionDropped >= 3;
         const passesBglGate = (meal: any): boolean => {
           if (!protocolEnvelope.hasDiabetes) return true;
           return passesDiabeticGlucoseGate(meal);
@@ -7979,6 +8013,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           maxRefillCalls: 2,
           deadlineAt: Math.min(startTime + 100_000, Date.now() + 45_000),
           generate: async (_call, excludedNames, signal) => {
+            if (nutritionShortfall) return [];
             const replacements = await generateCravingMealOptions(
               `${cravingInput}\n\n[${cravingSelection ? "CRAVING CATEGORY" : "CREATE A DISH"} FINAL CHOICE REFILL] ` +
               `Produce meaningfully distinct dishes preserving the same culinary intent under the unchanged ` +
@@ -8004,6 +8039,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               diabetesAttempt,
               cravingSelection,
             );
+            if (Number((replacements as any)?.nutritionRejectedCount ?? 0) > 0) nutritionShortfall = true;
             return replacements ?? [];
           },
           validate: releaseReplacementBatch,
@@ -8123,7 +8159,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       recordGeneration('/api/meals/craving-creator', 'ai' as any, Date.now() - startTime);
 
       res.json({
-        meals: responseOptions,
+        meals: responseOptions.map((meal: any) => meal.recipePreview ? asRecipePreview(meal) : meal),
         generationSource: 'ai',
         ...(cravingSelection && {
           culinarySelection: {

@@ -1,0 +1,144 @@
+diff --git a/client/src/components/my-perfect-beginning/ParentsCorner.tsx b/client/src/components/my-perfect-beginning/ParentsCorner.tsx
+index 0c639df58..a1fab8216 100644
+--- a/client/src/components/my-perfect-beginning/ParentsCorner.tsx
++++ b/client/src/components/my-perfect-beginning/ParentsCorner.tsx
+@@ -33,7 +33,11 @@ import {
+   X,
+   RotateCcw,
+ } from "lucide-react";
+-import { get, post, patch, del } from "@/lib/api";
++import { get, post, patch, del, ApiError } from "@/lib/api";
++import {
++  PARENTS_CORNER_PAUSE_CODE,
++  parentsCornerPauseMessage,
++} from "@shared/parentsCornerAvailability";
+ import { VoiceInputButton } from "@/components/voice/VoiceInputButton";
+ 
+ // ─── Types ────────────────────────────────────────────────────────────────────
+@@ -170,7 +174,7 @@ function stageBadgeLabelKey(stage?: string): string {
+ // ─── Component ────────────────────────────────────────────────────────────────
+ 
+ export default function ParentsCorner({ childContext = {}, onBack }: ParentsCornerProps) {
+-  const { t } = useTranslation();
++  const { t, i18n } = useTranslation();
+   const [, setLocation] = useLocation();
+ 
+   const childProfileId = childContext.id ?? null;
+@@ -286,12 +290,15 @@ export default function ParentsCorner({ childContext = {}, onBack }: ParentsCorn
+       const finalMessages = [...updatedMessages, assistantMsg];
+       setMessages(finalMessages);
+       persistConversation(finalMessages);
+-    } catch {
++    } catch (err) {
++      const paused = err instanceof ApiError && err.body.includes(PARENTS_CORNER_PAUSE_CODE);
+       setMessages((prev) => [
+         ...prev,
+         {
+           role: "assistant",
+-          content: t("parentsCorner.connectionError"),
++          content: paused
++            ? parentsCornerPauseMessage(i18n.resolvedLanguage || i18n.language)
++            : t("parentsCorner.connectionError"),
+         },
+       ]);
+     } finally {
+diff --git a/server/routes/myPerfectBeginning.ts b/server/routes/myPerfectBeginning.ts
+index 9c455df5b..a6bcb4a66 100644
+--- a/server/routes/myPerfectBeginning.ts
++++ b/server/routes/myPerfectBeginning.ts
+@@ -16,7 +16,12 @@ import { Router } from "express";
+ import OpenAI from "openai";
+ import { requireAuth } from "../middleware/requireAuth";
+ import type { AuthenticatedRequest } from "../middleware/requireAuth";
+-import { getLanguageInstruction } from "../utils/languageInstruction";
++import { getLanguageInstruction, resolveRequestLanguagePreference } from "../utils/languageInstruction";
++import {
++  PARENTS_CORNER_COACHING_AVAILABLE,
++  PARENTS_CORNER_PAUSE_CODE,
++  parentsCornerPauseMessage,
++} from "../../shared/parentsCornerAvailability";
+ import { db } from "../db";
+ import { sql } from "drizzle-orm";
+ import {
+@@ -688,6 +693,13 @@ router.patch("/parents-corner/conversation", requireAuth, async (req, res) => {
+ // Loads authoritative child profile server-side; never trusts client-supplied context
+ // for safety constraints. No adult nutrition fields are read.
+ router.post("/parents-corner", requireAuth, async (req, res) => {
++  // Paused before any profile lookup or AI call. Conversation routes stay open.
++  if (!PARENTS_CORNER_COACHING_AVAILABLE) {
++    const message = parentsCornerPauseMessage(
++      resolveRequestLanguagePreference((req as AuthenticatedRequest).authUser?.preferredLanguage),
++    );
++    return res.status(403).json({ code: PARENTS_CORNER_PAUSE_CODE, error: message, message });
++  }
+   try {
+     const userId = (req as AuthenticatedRequest).authUser?.id;
+     if (!userId) return res.status(401).json({ error: "Unauthorized" });
+diff --git a/server/tests/parentsCornerPause.test.ts b/server/tests/parentsCornerPause.test.ts
+new file mode 100644
+index 000000000..6d2e3660f
+--- /dev/null
++++ b/server/tests/parentsCornerPause.test.ts
+@@ -0,0 +1,42 @@
++import express from "express";
++import request from "supertest";
++
++const create = jest.fn();
++const dbCall = jest.fn(() => { throw new Error("database must not be touched"); });
++jest.mock("openai", () => jest.fn(() => ({ chat: { completions: { create } } })));
++jest.mock("../services/imageLifecycle", () => ({ processMealImageForSave: jest.fn() }));
++jest.mock("../services/pediatric/readOnlyImageRecovery", () => ({ recoverOriginalPediatricImage: jest.fn() }));
++jest.mock("../db", () => ({ db: { execute: dbCall, select: dbCall, insert: dbCall, update: dbCall, delete: dbCall } }));
++jest.mock("../middleware/requireAuth", () => ({
++  requireAuth: (req: any, res: any, next: any) => {
++    if (!req.headers["x-test-user"]) return res.status(401).json({ error: "Unauthorized" });
++    req.authUser = { id: "synthetic-user", preferredLanguage: req.headers["x-test-lang"] ?? "en" };
++    next();
++  },
++}));
++
++import router from "../routes/myPerfectBeginning";
++
++const app = express();
++app.use(express.json());
++app.use("/api/my-perfect-beginning", router);
++const post = () => request(app).post("/api/my-perfect-beginning/parents-corner");
++const body = { message: "My baby has a fever", childContext: { id: "child" } };
++
++describe("Parent's Corner coaching pause", () => {
++  it("still requires sign-in", async () => {
++    expect((await post().send(body)).status).toBe(401);
++  });
++
++  it.each([
++    ["en", "paused"],
++    ["es", "en pausa"],
++  ])("answers in %s without touching profiles or AI", async (lang, phrase) => {
++    const res = await post().set("x-test-user", "1").set("x-test-lang", lang).send(body);
++    expect(res.status).toBe(403);
++    expect(res.body.code).toBe("parents_corner_paused");
++    expect(res.body.error).toContain(phrase);
++    expect(dbCall).not.toHaveBeenCalled();
++    expect(create).not.toHaveBeenCalled();
++  });
++});
+diff --git a/shared/parentsCornerAvailability.ts b/shared/parentsCornerAvailability.ts
+new file mode 100644
+index 000000000..ee7fda234
+--- /dev/null
++++ b/shared/parentsCornerAvailability.ts
+@@ -0,0 +1,14 @@
++/** Parent's Corner coaching pause. Saved profiles and conversations are untouched. */
++export const PARENTS_CORNER_COACHING_AVAILABLE: boolean = false;
++export const PARENTS_CORNER_PAUSE_CODE = "parents_corner_paused";
++
++/** Add a language here to translate the notice; English is the fallback. */
++const PAUSE_MESSAGES: Record<string, string> = {
++  en: "Parent's Corner questions are paused while we rebuild this feature. Your child profiles and saved conversations are kept. For health or feeding concerns, contact your pediatrician. In an emergency, call your local emergency number.",
++  es: "Las preguntas en Parent's Corner están en pausa mientras reconstruimos esta función. Se conservan los perfiles de tus hijos y las conversaciones guardadas. Si tienes dudas sobre salud o alimentación, consulta a tu pediatra. En una emergencia, llama al número local de emergencias.",
++};
++
++export function parentsCornerPauseMessage(language?: string | null): string {
++  const base = (language ?? "").toLowerCase().split("-")[0];
++  return PAUSE_MESSAGES[base] ?? PAUSE_MESSAGES.en;
++}

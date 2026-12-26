@@ -205,3 +205,21 @@ test("Production replenishes bounded rejected batches and reports verified parti
   expect(partial.body.completion).toMatchObject({ returnedCount: 1, partial: true, attempts: 3 });
   expect(generate).toHaveBeenCalledTimes(3);
 });
+
+test("GLP-1 limits are checked on one serving, not the recipe total", async () => {
+  const perServingNutrition = { calories: 300, protein: 25, carbs: 20, starchyCarbs: 15, fibrousCarbs: 5, fat: 7 };
+  generate.mockResolvedValue(["Soup", "Salad", "Skillet"].map(name => ({
+    ...makeMeal(name), calories: 1200, protein: 100, fat: 28, servings: 4, perServingNutrition,
+  })));
+  await invoke({ servings: 4 });
+  expect(generate.mock.calls[0][0]).toMatchObject({ servings: 4 });
+  expect(glp1.mock.calls[0][0].macros).toEqual({ calories: 300, protein: 25, fat: 7, carbs: 20 });
+});
+
+test("a choice dropped only for its nutrition is not replaced by another AI request", async () => {
+  generate.mockResolvedValue(Object.assign([makeMeal("Soup"), makeMeal("Salad")], { nutritionRejectedCount: 1 }));
+  const res = await invoke();
+  expect(res.body.meals).toHaveLength(2);
+  expect(generate).toHaveBeenCalledTimes(1);
+});
+

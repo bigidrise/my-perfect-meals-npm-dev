@@ -1,15 +1,14 @@
 import type { JourneySnapshot, JourneyStepId, CompletionState } from "../../../../shared/guidedJourney";
 import type { GuidancePreferenceResult } from "./preferences";
-import { mealBuilderGuidance } from "@shared/mealBuilderGuidance";
 
 export const JOURNEY_STAGE_LABELS: Record<JourneyStepId, string> = {
   get_to_know_you: "Get to Know You",
   nutrition_targets: "Your Nutrition Targets",
-  saved_meal_plan: "Create Your Meal Plan",
 };
 export interface GettingStartedCardModel {
   stages: { id: JourneyStepId; label: string; state: CompletionState; current: boolean }[];
   statusText: string;
+  complete: boolean;
   loading: boolean;
   busy: boolean;
   canContinue: boolean;
@@ -30,13 +29,10 @@ export function manualJourneyDestination(snapshot: JourneySnapshot): string | nu
   const routes: Record<JourneyStepId, string> = {
     get_to_know_you: "/onboarding",
     nutrition_targets: "/macro-counter",
-    saved_meal_plan: mealBuilderGuidance(snapshot.builderKey)?.route ?? "",
   };
   const id = snapshot.nextStep;
   if (!id || snapshot.nextAction.route !== routes[id]
     || snapshot.steps.find(step => step.id === id)?.evidence.state !== "incomplete") return null;
-  if (id === "saved_meal_plan" && (!mealBuilderGuidance(snapshot.builderKey)
-    || snapshot.completionGoal !== "saved_meal_plan")) return null;
   return routes[id];
 }
 
@@ -48,13 +44,10 @@ export function gettingStartedCardModel(
   let statusText = options.loading ? "Checking your progress…" : options.busy
     ? "Checking your current access…" : "Continue your setup when you're ready.";
   if (options.error) statusText = "We couldn't check your progress. Your saved work hasn't been reset.";
-  else if (snapshot?.status === "complete") statusText = "Your setup is complete.";
+  else if (snapshot?.status === "complete") statusText = "Your setup is complete!";
   else if (snapshot && (snapshot.status === "blocked"
     || snapshot.steps.some(step => step.evidence.state === "unknown"))) {
-    const reason = snapshot.steps.find(step => step.evidence.state === "unknown")?.evidence.reason;
-    statusText = reason === "builder_adapter_not_enabled"
-      ? "Guidance for your assigned Meal Builder isn't available yet. Your assignment is unchanged."
-      : "We couldn't confirm the next step. You can keep using the app.";
+    statusText = "We couldn't confirm the next step. You can keep using the app.";
   } else if (snapshot && !options.destinationAllowed && manualJourneyDestination(snapshot)) {
     statusText = "We need to confirm your access before continuing.";
   }
@@ -69,7 +62,7 @@ export function gettingStartedCardModel(
       id: step.id, label: JOURNEY_STAGE_LABELS[step.id], state: step.evidence.state,
       current: step.id === snapshot.nextStep,
     })) ?? [],
-    statusText, loading: options.loading, busy: options.busy,
+    statusText, complete: !options.error && snapshot?.status === "complete", loading: options.loading, busy: options.busy,
     canContinue: !!snapshot && !!manualJourneyDestination(snapshot) && options.destinationAllowed
       && !options.loading && !options.busy && !!preferences,
     canRetry: !options.loading && !options.busy

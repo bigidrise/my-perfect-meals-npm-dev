@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
-import { X, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PillButton } from "@/components/ui/pill-button";
 import TrashButton from "@/components/ui/TrashButton";
@@ -14,6 +14,7 @@ import {
 import { Capacitor } from "@capacitor/core";
 import { logEnvironmentFingerprint, ApiError } from "@/lib/api";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const MEDICATION_OPTIONS = [
   "Ozempic",
@@ -164,9 +165,10 @@ export default function ShotTrackerPanel({ onClose, userId }: { onClose: () => v
       <div className="flex items-center justify-between">
         <h3 className="text-white font-bold text-lg">{t("Shot Tracker")}</h3>
         <div className="flex flex-col items-center gap-1">
-          <PillButton onClick={onClose} aria-label={t("Close")}>
-            <X className="w-3 h-3" />
-          </PillButton>
+          <ModalCloseButton
+            onClick={onClose}
+            aria-label={t("Close")}
+          />
           <span className="text-[11px] text-white font-medium">{t("Close")}</span>
         </div>
       </div>
