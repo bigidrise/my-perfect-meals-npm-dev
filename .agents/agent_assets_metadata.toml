@@ -1993,3 +1993,17 @@ mtime_ms = 1798260782341
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/3b5eabf4-fd28-4947-a150-80208eccf36c/581a77c9-1637-4974-a84a-78a728823403"
 storage_version_token = "1798260968373897"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "0bPAxYyaf4s0JXseOj6Wd"
+uri = "file://docs/nutrition-calculation-validation-plan.md"
+type = "text"
+title = "Nutrition calculation integrity plan"
+description = "What exists, the gaps, the validation method including Indian dishes, phases and decisions."
+logical_id = "c3734093-f80a-4d4d-a041-62be429e5309"
+content_hash = "sha256:6d7618913295c1fca88b3f85d0bf9721ff0900cfc14570afa11f966872041a6a"
+size = 6374
+mtime_ms = 1798261238959
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/c3734093-f80a-4d4d-a041-62be429e5309/61fd1561-9efd-4a94-a194-167a6e0ab239"
+storage_version_token = "1798261240112194"
+content_type = "text/markdown"
