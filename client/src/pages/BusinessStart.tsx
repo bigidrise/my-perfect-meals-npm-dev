@@ -159,7 +159,7 @@ export default function BusinessStart() {
             type="button"
             disabled={loading}
             onClick={() => setLocation(user ? "/business-center/partners" : "/")}
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-transparent px-4 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-transparent px-4 py-2.5 text-sm font-semibold text-orange-400 active:scale-[0.98] disabled:opacity-60"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             {user ? t("businessNavigation.suite") : <BackNavigationLabel />}
