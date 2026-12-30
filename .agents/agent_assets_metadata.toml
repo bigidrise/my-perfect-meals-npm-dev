@@ -2035,3 +2035,17 @@ mtime_ms = 1798264211116
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/2c0ba886-827d-4e5b-9a38-0728150e6874/4521769d-c0b0-478b-b86b-db9d2916adf0"
 storage_version_token = "1798264401707654"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "ZMqdzsvQlpmBLUq5AGKVY"
+uri = "file://docs/release-inventory-pr525.md"
+type = "text"
+title = "Release inventory for PR #525"
+description = "What is ready, what is not, database changes and the causes of each failed check"
+logical_id = "437bf9ed-7339-4370-966c-c6f654174c3e"
+content_hash = "sha256:55355d041422b28dd40d6c2a0acb8ba67f819b7b4e260f0ad40fa1bfe667fade"
+size = 5713
+mtime_ms = 1798653740753
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:379eabec-1527-4de0-99b0-f3d40f5cfdad/437bf9ed-7339-4370-966c-c6f654174c3e/1a066d8f-2e79-4214-b623-1ae375cb0f79"
+storage_version_token = "1798653744345556"
+content_type = "text/markdown"
