@@ -50,6 +50,7 @@ import { useUpgradeModal } from "@/contexts/UpgradeModalContext";
 import { isGuestMode, markStepCompleted } from "@/lib/guestMode";
 import type { IngredientScanResult } from "@/lib/photoIngredientCapture";
 import { apiRequest } from "@/lib/queryClient";
+import { apiJSON, ApiError } from "@/lib/api";
 import InspirationCaptureModal from "@/components/InspirationCaptureModal";
 import GroceryStoreCoachSheet from "@/components/shopping/GroceryStoreCoachSheet";
 import SavedGroceriesSheet from "@/components/shopping/SavedGroceriesSheet";
@@ -256,7 +257,7 @@ export default function ShoppingListMasterView() {
     if (!barcode || barcodeLoading) return;
     setBarcodeLoading(true);
     try {
-      const data = await apiRequest(
+      const data = await apiJSON(
         "/api/biometrics/ingredient-scan-by-barcode",
         {
           method: "POST",
@@ -309,8 +310,22 @@ export default function ShoppingListMasterView() {
           ),
         });
       }
-    } catch {
-      // Network / server error — fall back gracefully
+    } catch (error) {
+      let unresolvedBarcode = false;
+
+      if (error instanceof ApiError && error.status === 404) {
+        try {
+          const body = JSON.parse(error.body);
+          unresolvedBarcode =
+            body?.ok === false &&
+            body?.resolvedFromDb === false &&
+            body?.unresolvedBarcode === true;
+        } catch {
+          // An unrelated 404 remains a lookup failure.
+        }
+      }
+
+      // Preserve the barcode as an unknown product, never verified nutrition.
       addItem({
         name: `Unknown product — Barcode: ${barcode}`,
         quantity: 1,
@@ -320,10 +335,27 @@ export default function ShoppingListMasterView() {
       setBarcodeText("");
       setBarcodeModalOpen(false);
       setBarcodeScanMode("manual");
-      toast({
-        title: t("Couldn't look up product"),
-        description: t("Added to your list. Check your connection and try again."),
-      });
+      setBarcodeScanMode("manual");
+
+      if (unresolvedBarcode) {
+        toast({
+          title: t("Barcode {{barcode}} not found", { barcode }),
+          description: t("This product isn't in our database. Try scanning the label for a photo-based lookup."),
+          action: (
+            <ToastAction
+              altText="Scan label"
+              onClick={() => setScanModalOpen(true)}
+            >
+              {t("Scan label")}
+            </ToastAction>
+          ),
+        });
+      } else {
+        toast({
+          title: t("Couldn't look up product"),
+          description: t("Added to your list. Check your connection and try again."),
+        });
+      }
     } finally {
       setBarcodeLoading(false);
     }

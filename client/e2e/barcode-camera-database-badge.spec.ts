@@ -6,7 +6,7 @@
  * IngredientIntelligenceSheet renders the right badge:
  *
  *   Case 1 (resolvedFromDb: true)  → "Database match · Open Food Facts" (green)
- *   Case 2 (resolvedFromDb: false) → "Not in database · AI estimate"    (amber)
+ *   Case 2 (unresolved HTTP 404) → offer label scanning, no invented analysis
  *
  * MobileBarcodeCamera requires real hardware / BarcodeDetector API, so the
  * test drives the camera path via window.__mpmFireCameraBarcode — a hook wired
@@ -111,6 +111,15 @@ function makeBarcodeScanResult(
 
 /** Mock all auth + infrastructure routes so the page can mount. */
 async function mockInfraRoutes(page: Page) {
+  const origin = new URL(test.info().project.use.baseURL!).origin;
+
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin !== origin) {
+      return route.abort("blockedbyclient");
+    }
+    return route.continue();
+  });
+
   // Playwright evaluates the last matching handler first. Register the
   // fallback before specific mocks so it cannot shadow authentication.
   await page.route("/api/**", (route) =>
@@ -294,20 +303,19 @@ test.describe("Camera barcode scan → BarcodeDatabaseBadge", () => {
   );
 
   test(
-    'shows "Not in database · AI estimate" badge when resolvedFromDb is false',
+    'offers label scanning without inventing an analysis when a barcode is unresolved',
     async ({ page }) => {
       await mockInfraRoutes(page);
 
-      // Mock barcode API — barcode not found in DB, AI estimate used
+      // Mock barcode API — explicitly unresolved barcode
       await page.route("/api/biometrics/ingredient-scan-by-barcode", (route) =>
         route.fulfill({
-          status: 200,
+          status: 404,
           contentType: "application/json",
           body: JSON.stringify({
-            ok: true,
+            ok: false,
             resolvedFromDb: false,
-            resolvedName: null,
-            result: makeBarcodeScanResult({ productName: "Unknown Brand Crackers" }),
+            unresolvedBarcode: true,
           }),
         })
       );
@@ -322,12 +330,21 @@ test.describe("Camera barcode scan → BarcodeDatabaseBadge", () => {
 
       await fireCameraBarcode(page, "099999999999");
 
-      await expandIngredientAnalysisDetails(page);
+      await expect(
+        page.getByText("Barcode 099999999999 not found", { exact: true })
+      ).toBeVisible({ timeout: 8_000 });
 
-      // IngredientIntelligenceSheet should open and show the AI estimate badge
+      await expect(
+        page.getByText("Scan label", { exact: true })
+      ).toBeVisible();
+
       await expect(
         page.getByText("Not in database · AI estimate")
-      ).toBeVisible({ timeout: 8_000 });
+      ).toHaveCount(0);
+
+      await expect(
+        page.getByTestId("analysis-details")
+      ).toHaveCount(0);
     }
   );
 });
@@ -376,20 +393,19 @@ test.describe("Manual barcode entry → BarcodeDatabaseBadge", () => {
   );
 
   test(
-    'shows "Not in database · AI estimate" badge when resolvedFromDb is false',
+    'offers label scanning without inventing an analysis when a barcode is unresolved',
     async ({ page }) => {
       await mockInfraRoutes(page);
 
-      // Mock barcode API — barcode not found in DB, AI estimate used
+      // Mock barcode API — explicitly unresolved barcode
       await page.route("/api/biometrics/ingredient-scan-by-barcode", (route) =>
         route.fulfill({
-          status: 200,
+          status: 404,
           contentType: "application/json",
           body: JSON.stringify({
-            ok: true,
+            ok: false,
             resolvedFromDb: false,
-            resolvedName: null,
-            result: makeBarcodeScanResult({ productName: "Unknown Brand Crackers" }),
+            unresolvedBarcode: true,
           }),
         })
       );
@@ -407,12 +423,21 @@ test.describe("Manual barcode entry → BarcodeDatabaseBadge", () => {
       await page.getByTestId("input-barcode").fill("099999999999");
       await page.getByTestId("input-barcode").press("Enter");
 
-      await expandIngredientAnalysisDetails(page);
+      await expect(
+        page.getByText("Barcode 099999999999 not found", { exact: true })
+      ).toBeVisible({ timeout: 8_000 });
 
-      // IngredientIntelligenceSheet should open and show the AI estimate badge
+      await expect(
+        page.getByText("Scan label", { exact: true })
+      ).toBeVisible();
+
       await expect(
         page.getByText("Not in database · AI estimate")
-      ).toBeVisible({ timeout: 8_000 });
+      ).toHaveCount(0);
+
+      await expect(
+        page.getByTestId("analysis-details")
+      ).toHaveCount(0);
     }
   );
 });

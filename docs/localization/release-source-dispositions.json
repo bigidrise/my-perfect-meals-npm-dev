@@ -33,8 +33,8 @@
       "proposedKey": "academyhome.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "ce5dd8cf4f9643c21368d9193c8264cc1cadcc119a23025f706c99ba57fc7aae",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed.",
+      "sourceSha256": "43668bba795ddc10a2864c03f8ac9836a4e10c760f24f36c2596d86fbd84b2e8",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed. December 30, 2026 source renewal: replaced AcademyBackButton with a native button while preserving the existing translated navigation label and destination. Both retired clinical phrases remain absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -42,8 +42,8 @@
       "proposedKey": "academyhome.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "ce5dd8cf4f9643c21368d9193c8264cc1cadcc119a23025f706c99ba57fc7aae",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed.",
+      "sourceSha256": "43668bba795ddc10a2864c03f8ac9836a4e10c760f24f36c2596d86fbd84b2e8",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed. December 30, 2026 source renewal: replaced AcademyBackButton with a native button while preserving the existing translated navigation label and destination. Both retired clinical phrases remain absent. No new clinical wording approval granted.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -51,7 +51,7 @@
       "proposedKey": "diabeticmenubuilder.diabetes_hub",
       "text": "Diabetes Hub",
       "disposition": "localized-display-owner",
-      "sourceSha256": "b86f9c8a740bec93a12a61e434934d069acef7c75c19d4efc876b0d0302ce4bf",
+      "sourceSha256": "a345fce62bd8a612ba1c073ab95cbabc485e9b11afa16935b97e6fd283ea20b1",
       "reason": "Unchanged English navigation label now owned by its existing EN/ES dictionary and bound translation call.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
@@ -65,7 +65,7 @@
       "proposedKey": "onboardingv3.not_a_medical_protocol",
       "text": "not a medical protocol",
       "disposition": "retired",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Founder-authorized retirement of obsolete pregnancy wording only; feature and current safeguards preserved. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md"
     },
@@ -75,7 +75,7 @@
       "proposedKey": "onboardingv3.not_a_medical_diagnosis",
       "text": "not a medical diagnosis",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -91,7 +91,7 @@
       "proposedKey": "onboardingv3.not_a_treatment_plan",
       "text": ", not a treatment plan, and",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -107,7 +107,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for",
       "text": "not a substitute for your doctor or endocrinologist's care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -123,7 +123,7 @@
       "proposedKey": "onboardingv3.not_a_medical_protocol",
       "text": "not a medical protocol",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -139,7 +139,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for_2",
       "text": "not a substitute for your doctor's care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -155,7 +155,7 @@
       "proposedKey": "onboardingv3.not_a_diagnosis",
       "text": "not a diagnosis",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -171,7 +171,7 @@
       "proposedKey": "onboardingv3.not_a_treatment_plan",
       "text": ", not a treatment plan, and",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -187,7 +187,7 @@
       "proposedKey": "onboardingv3.not_a_substitute_for_3",
       "text": "not a substitute for your oncology team's medical care",
       "disposition": "localized-rich-text-owner",
-      "sourceSha256": "16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1",
+      "sourceSha256": "0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471",
       "reason": "Exact historical wording retained in a protected bilingual rich-text translation. Founder-approved renewed source review: commit 5a3c5a28a updated Next/Finish step button validation at lines 1616-1660 only. All clinical disclaimers at lines 823-880 remain unchanged.",
       "evidence": "docs/localization/onboarding-clinical-source-review.md",
       "resource": {
@@ -275,7 +275,7 @@
       "proposedKey": "safetyguardtoggle.allergy_protection_disabled_for",
       "text": "Allergy protection disabled for this meal only.",
       "disposition": "localized-display-owner",
-      "sourceSha256": "b7823bbbec440b1eeb292d07fc0ca79783e2a1341a1c60bd8784b4b958c4bd76",
+      "sourceSha256": "6353cffbedf528e40552080e2f8a9d884143ff672d325255ec53ac7b54abc9a1",
       "reason": "Founder-authorized Group A localization ownership transfer: unchanged English text owned by translation:safetyGuard.overrideDescription with verified Spanish translation and bound t() call.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
@@ -288,7 +288,7 @@
       "proposedKey": "safetyguardtoggle.allergy_protection",
       "text": "Allergy Protection",
       "disposition": "localized-display-owner",
-      "sourceSha256": "b7823bbbec440b1eeb292d07fc0ca79783e2a1341a1c60bd8784b4b958c4bd76",
+      "sourceSha256": "6353cffbedf528e40552080e2f8a9d884143ff672d325255ec53ac7b54abc9a1",
       "reason": "Founder-authorized Group A localization ownership transfer: unchanged English text owned by translation:safetyGuard.allergyProtection with verified Spanish translation and bound t() call.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
@@ -387,7 +387,7 @@
       "proposedKey": "learn.realtime_diabetic_meal_adjustment",
       "text": "Real-time diabetic meal adjustment",
       "disposition": "retired",
-      "sourceSha256": "2f88ea94e9713a3bc110ab7d32044c90e690de8897cb92f3cc7ca693fca72f22",
+      "sourceSha256": "d09efebe7d3c6fd5492e1e0a827a00c1805cf834f0327159ceb1e47343eff0ae",
       "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard wording accurately reflects existing approved glucose-context functionality.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -396,7 +396,7 @@
       "proposedKey": "learn.glucoseguard_is_for_diabetics",
       "text": "GlucoseGuard is for diabetics only. It reads your actual blood glucose level (mg/dL) from the Diabetic Hub and adjusts meal generation based on your current glucose state.",
       "disposition": "retired",
-      "sourceSha256": "2f88ea94e9713a3bc110ab7d32044c90e690de8897cb92f3cc7ca693fca72f22",
+      "sourceSha256": "d09efebe7d3c6fd5492e1e0a827a00c1805cf834f0327159ceb1e47343eff0ae",
       "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard documentation accurately reflects logged glucose context across supported builders/creators.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -405,7 +405,7 @@
       "proposedKey": "learn.starch_guard_is_about",
       "text": "Starch Guard is about weight management and limiting high-glycemic carbs. GlucoseGuard is about real-time glucose monitoring for diabetics. Most users don",
       "disposition": "retired",
-      "sourceSha256": "2f88ea94e9713a3bc110ab7d32044c90e690de8897cb92f3cc7ca693fca72f22",
+      "sourceSha256": "d09efebe7d3c6fd5492e1e0a827a00c1805cf834f0327159ceb1e47343eff0ae",
       "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production Starch Guard / GlucoseGuard comparison accurately reflects existing approved functionality.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -441,7 +441,7 @@
       "proposedKey": "glucoseguardexplainermodal.balanced_diabeticfriendly_meal_moderate",
       "text": "Balanced diabetic-friendly meal. Moderate, quality complex carbohydrates to maintain good control.",
       "disposition": "retired",
-      "sourceSha256": "23dcb2590dc4c4d0814e374e074f44458672605d80ef580b4689db22f2c6b935",
+      "sourceSha256": "c695c4c1e5b14f5d9b0ef742cfcdae60e34480ad3a33a3d67abb57c172279a53",
       "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard in-range wording removes prescriptive carb-gram claims while preserving clinical safeguards.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -450,7 +450,7 @@
       "proposedKey": "glucoseguardexplainermodal.most_recent_blood_glucose",
       "text": "most recent blood glucose reading",
       "disposition": "retired",
-      "sourceSha256": "23dcb2590dc4c4d0814e374e074f44458672605d80ef580b4689db22f2c6b935",
+      "sourceSha256": "c695c4c1e5b14f5d9b0ef742cfcdae60e34480ad3a33a3d67abb57c172279a53",
       "reason": "Founder-authorized controlled retirement of superseded historical phrase after review of exact replacement EN/ES explanation and narration in GlucoseGuardExplainerModal.tsx and glucoseGuardScripts.ts. Does not claim independent clinical or legal certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
@@ -498,7 +498,7 @@
       "proposedKey": "glp1companionmodal.active_alongside_your_diabetic",
       "text": "Active alongside your diabetic protocol",
       "disposition": "localized-display-owner",
-      "sourceSha256": "7c285c3f13f0428211119ee3b5983e26cf3ee133e91e40784ca3db670fd80427",
+      "sourceSha256": "ac64f9403883e52ab126916481cdd24fc97436a24404e8e8f64e25482f1e3b84",
       "resource": {
         "namespace": "translation",
         "key": "diabeticHub.companionActive"
@@ -512,7 +512,7 @@
       "proposedKey": "glp1companionmodal.metabolic_medication_guardrails",
       "text": "Metabolic Medication Guardrails",
       "disposition": "localized-display-owner",
-      "sourceSha256": "7c285c3f13f0428211119ee3b5983e26cf3ee133e91e40784ca3db670fd80427",
+      "sourceSha256": "ac64f9403883e52ab126916481cdd24fc97436a24404e8e8f64e25482f1e3b84",
       "resource": {
         "namespace": "translation",
         "key": "diabeticHub.companionGuardrails"
@@ -526,7 +526,7 @@
       "proposedKey": "glycemicsettingsmodal.when_your_glucose_is",
       "text": "When your glucose is",
       "disposition": "localized-display-owner",
-      "sourceSha256": "e6cc2d7f2d030af6eca4423f1d7169f29f1bbe7c94dec3dca0bc886308027dff",
+      "sourceSha256": "00d6cb90e85f47161a9dab3c48c70663ecbd01a45de42a70d93ec7b85314305a",
       "resource": {
         "namespace": "translation",
         "key": "diabeticHub.glycemicLowExplanation",
@@ -542,7 +542,7 @@
       "proposedKey": "glycemicsettingsmodal.when_your_glucose_is",
       "text": "When your glucose is",
       "disposition": "localized-display-owner",
-      "sourceSha256": "e6cc2d7f2d030af6eca4423f1d7169f29f1bbe7c94dec3dca0bc886308027dff",
+      "sourceSha256": "00d6cb90e85f47161a9dab3c48c70663ecbd01a45de42a70d93ec7b85314305a",
       "resource": {
         "namespace": "translation",
         "key": "diabeticHub.glycemicMidExplanation",
@@ -558,7 +558,7 @@
       "proposedKey": "glycemicsettingsmodal.when_your_glucose_is",
       "text": "When your glucose is",
       "disposition": "localized-display-owner",
-      "sourceSha256": "e6cc2d7f2d030af6eca4423f1d7169f29f1bbe7c94dec3dca0bc886308027dff",
+      "sourceSha256": "00d6cb90e85f47161a9dab3c48c70663ecbd01a45de42a70d93ec7b85314305a",
       "resource": {
         "namespace": "translation",
         "key": "diabeticHub.glycemicHighExplanation",
@@ -601,7 +601,7 @@
       "proposedKey": "trainerclientdashboard.physicianmanaged_see_advisory_above",
       "text": "Physician-managed — see advisory above",
       "disposition": "retired",
-      "sourceSha256": "44cee241266bda0ac65afbc5e550d1ce85542039c22e0ba5e57cb56c1ad1fdc9",
+      "sourceSha256": "aaa2a174f92a2cc65a489f19278b235a1b9162d905b8319ebdd341000bb5c391",
       "reason": "Redundant tooltip retired during the assigned-builder layout change. The visible Physician-Managed Meal Mode advisory and medical authorization warning remain present.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
