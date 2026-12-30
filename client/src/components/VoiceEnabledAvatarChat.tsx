@@ -3,12 +3,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { X, Send, Settings, Volume2, VolumeX, Minimize2, Mic, MicOff } from "lucide-react";
+import { Send, Settings, Volume2, VolumeX, Minimize2, Mic, MicOff } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { AvatarSelector } from './AvatarSelector';
 import { AvatarSettingsPanel } from './AvatarSettingsPanel';
 import { apiUrl } from '@/lib/resolveApiBase';
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 // AvatarCustomization removed - will be replaced with new system
 interface AvatarConfig {
   appearance: string;
@@ -454,14 +455,9 @@ export default function VoiceEnabledAvatarChat({
                 >
                   <Minimize2 className="w-5 h-5" />
                 </Button>
-                <Button
+                <ModalCloseButton
                   onClick={onClose}
-                  variant="ghost"
-                  size="sm"
-                  className="text-white hover:bg-white/20"
-                >
-                  <X className="w-5 h-5" />
-                </Button>
+                />
               </div>
             </div>
           </div>

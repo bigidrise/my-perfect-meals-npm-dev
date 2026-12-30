@@ -844,10 +844,10 @@ export default function MealPremadePicker({
         instructions: generatedMeal.instructions || [],
         imageUrl: generatedMeal.imageUrl || "/images/cravings/satisfy-cravings.jpg",
         nutrition: generatedMeal.nutrition || {
-          calories: generatedMeal.calories || 350,
-          protein: generatedMeal.protein || 30,
+          calories: generatedMeal.calories ?? null,
+          protein: generatedMeal.protein ?? null,
           carbs: generatedMeal.carbs ?? null,
-          fat: generatedMeal.fat || 15,
+          fat: generatedMeal.fat ?? null,
         },
         medicalBadges: generatedMeal.medicalBadges || [],
         ...projectServerDiabeticMemory(

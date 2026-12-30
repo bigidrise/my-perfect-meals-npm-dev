@@ -40,7 +40,7 @@ describe("Recipe Maker capture layout contract", () => {
 
     expect(pill).toContain('data-testid="recipe-maker-from-scratch"');
     expect(pill).toContain('switchMode("text")');
-    expect(pill).toContain('foodCopy("From Scratch")');
+    expect(pill).toContain('t("inspiration.cookFromScratch")');
     expect(pill).not.toContain("Coming soon");
     expect(source).toContain('data-testid="recipe-maker-written-entry"');
     expect(source).toContain('data-testid="recipe-maker-written-recipe"');

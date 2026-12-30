@@ -1,3 +1,4 @@
+import { useMacroCalculatorCopy } from "../../i18n/useMacroCalculatorCopy";
 import { UniversalDialog } from "../ui/universal-modal";
 import type { GuidedJourneyExplanationModel } from "../../lib/guidedJourney/explanation";
 import type { ReactNode } from "react";
@@ -23,8 +24,11 @@ export function GuidedJourneyExplanation({
   onClose,
   onRestoreFocus,
   extraContent,
-  translate = (text: string) => text,
+  translate: translateProp,
 }: GuidedJourneyExplanationProps) {
+  // Translated by default, so no caller can leave the pop-up in English.
+  const { t } = useMacroCalculatorCopy();
+  const translate = translateProp ?? ((text: string) => t(text));
   return (
     <UniversalDialog
       open={open}
@@ -72,7 +76,7 @@ export function GuidedJourneyExplanation({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close and pause guidance"
+            aria-label={translate("Close and pause guidance")}
             className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-3 text-sm font-semibold text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
           >
             {translate("Close")}

@@ -1,3 +1,4 @@
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useState, useEffect, useRef } from "react";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
@@ -657,10 +658,7 @@ export default function UltimateExperiencesPage() {
   const allIngredients = generatedCourses.flatMap((course) =>
     (course.ingredients || []).map((ing: StructuredIngredient) => ({
       name: ing.name,
-      qty:
-        typeof ing.quantity === "string"
-          ? parseFloat(ing.quantity) || undefined
-          : ing.quantity,
+      qty: ing.quantity ?? (ing as any).amount,
       unit: ing.unit,
     })),
   );
@@ -1535,15 +1533,9 @@ export default function UltimateExperiencesPage() {
                                 0) / servings,
                             )}
                             {t("g protein |")}{" "}
-                            {Math.round(
-                              (course.nutrition?.carbs || course.carbs || 0) /
-                                servings,
-                            )}
+                            {gramsText(course, (course.nutrition?.carbs || course.carbs || 0) / servings)}
                             {t("g carbs |")}{" "}
-                            {Math.round(
-                              (course.nutrition?.fat || course.fat || 0) /
-                                servings,
-                            )}
+                            {gramsText(course, (course.nutrition?.fat || course.fat || 0) / servings)}
                             {t("g fat")}
                           </div>
                         </div>
@@ -1553,25 +1545,25 @@ export default function UltimateExperiencesPage() {
                       <div className="grid grid-cols-4 gap-4 mb-4 text-center">
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(course, servings).calories)}
+                            {caloriesText(course, getMealNutrition(course, servings).calories)}
                           </div>
                           <div className="text-xs text-white">{t("Calories")}</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(course, servings).protein_g)}g
+                            {gramsText(course, getMealNutrition(course, servings).protein_g)}
                           </div>
                           <div className="text-xs text-white">{t("Protein")}</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(course, servings).carbs_g)}g
+                            {gramsText(course, getMealNutrition(course, servings).carbs_g)}
                           </div>
                           <div className="text-xs text-white">{t("Carbs")}</div>
                         </div>
                         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
                           <div className="text-lg font-bold text-white">
-                            {Math.round(getMealNutrition(course, servings).fat_g)}g
+                            {gramsText(course, getMealNutrition(course, servings).fat_g)}
                           </div>
                           <div className="text-xs text-white">{t("Fat")}</div>
                         </div>

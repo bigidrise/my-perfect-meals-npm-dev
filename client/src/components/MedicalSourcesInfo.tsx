@@ -62,6 +62,7 @@ export function MedicalSourcesInfo({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>{trigger || defaultTrigger}</SheetTrigger>
       <SheetContent
+        closeStyle="pill"
         side="bottom"
         className="bg-black/95 border-t border-white/20 text-white max-h-[85vh] overflow-y-auto rounded-t-3xl"
       >

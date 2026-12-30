@@ -8,6 +8,7 @@
  * Usage:  npx tsx scripts/test-grocery-variety.ts
  */
 
+import "./database-safety/requireIsolatedDatabase.cjs"; // must stay the first import
 import "dotenv/config";
 import OpenAI from "openai";
 import { Pool } from "pg";

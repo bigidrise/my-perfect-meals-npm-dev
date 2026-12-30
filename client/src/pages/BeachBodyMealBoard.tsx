@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { knownSubtotals } from "@shared/knownNutrition";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel, useBackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -216,6 +218,7 @@ function BeachBodyMealBoardContent() {
   const nutritionTimezone = useBuilderTimezone();
   const navigationLabel = useBackNavigationLabel();
   const { t: translatePageTitle } = usePageTitleCopy();
+  const { t } = useTranslation("weeklyBoard");
   usePageTitle(translatePageTitle("Performance Nutrition Builder", { defaultValue: "Performance Nutrition Builder" }));
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -1080,22 +1083,13 @@ function BeachBodyMealBoardContent() {
       ];
     }
 
+    const known = knownSubtotals(allMeals);
     return {
-      calories: Math.round(
-        allMeals.reduce(
-          (sum, meal) => sum + (meal.nutrition?.calories ?? 0),
-          0,
-        ),
-      ),
-      protein: Math.round(
-        allMeals.reduce((sum, meal) => sum + (meal.nutrition?.protein ?? 0), 0),
-      ),
-      carbs: Math.round(
-        allMeals.reduce((sum, meal) => sum + (meal.nutrition?.carbs ?? 0), 0),
-      ),
-      fat: Math.round(
-        allMeals.reduce((sum, meal) => sum + (meal.nutrition?.fat ?? 0), 0),
-      ),
+      calories: Math.round(known.calories),
+      protein: Math.round(known.protein),
+      carbs: Math.round(known.carbs),
+      fat: Math.round(known.fat),
+      uncertainFields: known.uncertainFields,
       // starchyCarbs tracks only the starchy carb allocation (rice, oats, potatoes, etc.)
       // Fibrous carbs (vegetables) are NOT counted here — they are unrestricted.
       starchyCarbs: Math.round(
@@ -1509,6 +1503,7 @@ function BeachBodyMealBoardContent() {
                             {label}
                           </h2>
                           <GlobalMealActionBar
+                            menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                             slot={key as "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6"}
                             onCreateWithAI={() => {
                               setAiMealSlot(key as "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6");
@@ -1719,6 +1714,7 @@ function BeachBodyMealBoardContent() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-white/90 text-lg font-medium">Snacks</h2>
               <GlobalMealActionBar
+                menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
                 slot="snacks"
                 onCreateWithAI={() => {}}
                 onCreateWithChef={() => {}}
@@ -1897,10 +1893,7 @@ function BeachBodyMealBoardContent() {
                 }
                 return {
                   count: meals.length,
-                  calories: meals.reduce((sum, m) => sum + (m.nutrition?.calories || 0), 0),
-                  protein: meals.reduce((sum, m) => sum + (m.nutrition?.protein || 0), 0),
-                  carbs: meals.reduce((sum, m) => sum + (m.nutrition?.carbs || 0), 0),
-                  fat: meals.reduce((sum, m) => sum + (m.nutrition?.fat || 0), 0),
+                  ...knownSubtotals(meals),
                   starchyCarbs: sc,
                   fibrousCarbs: fc,
                 };
@@ -1911,7 +1904,12 @@ function BeachBodyMealBoardContent() {
                 dinner: computeSlotMacros(dayLists.dinner),
                 snacks: computeSlotMacros(dayLists.snacks),
               };
+              const incompleteFields = Array.from(new Set(
+                Object.values(slots).flatMap(slot => slot.uncertainFields),
+              ));
               const consumed = {
+                uncertainFields: incompleteFields,
+                issues: incompleteFields.length ? [t("totalsIncomplete", { ns: "weeklyBoard" })] : [],
                 calories:
                   slots.breakfast.calories +
                   slots.lunch.calories +

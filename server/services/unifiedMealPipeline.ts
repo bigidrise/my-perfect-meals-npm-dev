@@ -1,3 +1,4 @@
+import { reconcileRecipeNutrition } from "./recipeNutritionReconciliation";
 import {
   INGREDIENT_MEASUREMENT_GUIDANCE,
   buildIngredientMeasurementRepairHint,
@@ -99,7 +100,7 @@ import {
 import { storage } from '../storage';
 import OpenAI from 'openai';
 import { getLanguageInstruction, resolveRequestLanguagePreference } from '../utils/languageInstruction';
-import { resolveAICarbsStrict, safeMacroValue } from './guardrails/macroTruthContract';
+import { resolveAICarbsStrict, requireGeneratedMacro, safeMacroValue } from './guardrails/macroTruthContract';
 import { macroAudit, macroAuditPrompt, macroAuditCache } from '../utils/macroAuditLogger';
 import { derivePreferenceProfile, buildBehavioralMemoryPromptSection } from './behavioralMemoryService';
 import { buildOncologySupportPrompt, isOncologySupportEnabled, type OncologySupportContext } from './guardrails/prompt/oncologySupportPromptBuilder';
@@ -112,8 +113,12 @@ import { applyOncologySymptomPriority, oncologySymptomPriorityEnabled } from './
 import { generateMealImageUnified } from './mealImageGenerator';
 import { normalizeMealName, culturalNameTransform } from './mealNameNormalizer';
 import { evaluateNutritionPlausibility, checkIngredientSanity, validateGeneratedIngredientMeasurements, normalizeGeneratedIngredientRows } from './calorieEstimator';
+import { applyNutritionReconciliation, recipePreviewPermitted, unverifiedNutritionMessage, applyIngredientNutritionWhenComplete, nutritionEvidenceFields } from './recipeNutritionReconciliation';
+import { fromScratchComponentGuidance, withSubstitutionNotice } from "./wholeFoodStandard";
 import { normalizeAndCheckMealIngredients, recalculateNutritionIfImplausible, splitSpecificationFindings } from './mealCompletionPipeline';
 import { mealVerificationFailure } from "./mealVerificationFailure";
+import { aiQuotaFailureCount } from "../lib/openaiQuotaGuard";
+import { keepsSelectedFrozenDessert, menuSelectedTitle, selectedRecipeName } from "./selectedFoodTitle";
 import { isClinicalAdaptationActive } from './clinicalMacroGate';
 import { resolveVarietyClassificationInput } from './createDish/varietyClassificationInput';
 import { classifyFoodIdentity, protectedFoodIdentityLabel } from '../../shared/foodIdentity';
@@ -260,6 +265,17 @@ export interface UnifiedMeal {
   }>;
   source?: 'ai' | 'catalog' | 'fallback';
   /**
+   * What the nutrition numbers rest on: calculated from matched USDA ingredients,
+   * or a model estimate that only passed consistency checks. Not a clinical clearance.
+   */
+  nutritionVerification?: "ingredient_reconciled" | "consistency_checked_estimate" | "incomplete" | "unavailable";
+  /** Unrounded recipe and per-serving calculation; absent for estimates. */
+  nutritionPrecise?: unknown;
+  /** Known ingredient subtotals when the recipe could not be fully calculated. */
+  nutritionKnown?: unknown;
+  /** Set only when nutrition could not be verified; numbers are stripped before release. */
+  recipePreview?: boolean;
+  /**
    * Set to 'beverages' when Create With Chef detects beverage intent.
    * Tells the client image hook to use beverage sourceType for image generation.
    */
@@ -360,6 +376,8 @@ export interface MealGenerationRequest {
 
   nutritionStrategy?: NutritionStrategyContext; // Vegetable system + cut intensity guardrails
 
+  /** The requesting client can display a recipe without nutrition. */
+  allowRecipePreview?: boolean;
   safetyAlreadyChecked?: boolean; // Skip duplicate intent precheck only; never skip finished-recipe safety
 
   strictMode?: boolean; // "Keep It Simple" — AI uses ONLY user-listed ingredients, no additions
@@ -807,6 +825,17 @@ function unavailableTemplateResponse(language?: string): MealGenerationResponse 
     error: /^es(?:[-_]|$)/i.test(language ?? '')
       ? 'No pudimos verificar la información nutricional de una receta alternativa. Inténtalo de nuevo.'
       : 'We could not verify the nutrition of an alternative recipe. Please try again.',
+  };
+}
+
+/** A dish the person asked for is never swapped for a stock meal when creation fails. */
+function requestedDishUnavailableResponse(language?: string): MealGenerationResponse {
+  return {
+    success: false,
+    source: 'error',
+    error: /^es(?:[-_]|$)/i.test(language ?? '')
+      ? 'No pudimos crear el platillo que pediste en este intento. No se usó ningún sustituto. Inténtalo de nuevo.'
+      : "We couldn't create the dish you asked for this time. No substitute was used. Please try again.",
   };
 }
 
@@ -1276,6 +1305,10 @@ The instructions field MUST be an array of ordered strings; each element is one 
       if (!validateGeneratedIngredientMeasurements(aiMeal.ingredients)) {
         throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
       }
+      const cravingNutrition = await applyNutritionReconciliation(aiMeal, 1);
+      if (!cravingNutrition.ok) {
+        throw Object.assign(new Error("CRAVING_INCONSISTENT_NUTRITION"), { unresolved: cravingNutrition.unresolved });
+      }
 
       
       // Normalize ingredients to U.S. measurements
@@ -1294,17 +1327,19 @@ The instructions field MUST be an array of ordered strings; each element is one 
         description: aiMeal.description || `A delicious ${validMealType} inspired by ${cravingInput}`,
         ingredients: normalizedIngredients,
         instructions: parseGeneratedRecipeSteps(aiMeal.instructions),
-        calories: aiMeal.calories || 400,
-        protein: aiMeal.protein || 25,
+        calories: requireGeneratedMacro(aiMeal.calories),
+        protein: requireGeneratedMacro(aiMeal.protein),
         carbs: totalCarbs,
         starchyCarbs: starchyCarbs,
         fibrousCarbs: fibrousCarbs,
-        fat: aiMeal.fat || 15,
+        fat: requireGeneratedMacro(aiMeal.fat),
         cookingTime: aiMeal.cookingTime || '20 minutes',
         difficulty: 'Easy',
         imageUrl: FALLBACK_IMAGES[validMealType] || FALLBACK_IMAGES.default,
         medicalBadges: [],
-        source: 'ai'
+        source: 'ai',
+        nutritionVerification: aiMeal.nutritionVerification,
+        ...nutritionEvidenceFields(aiMeal),
       };
       
       // ENFORCE CARBS: If AI returned 0s, derive from ingredients (data-layer enforcement)
@@ -1396,6 +1431,11 @@ The instructions field MUST be an array of ordered strings; each element is one 
                   throw new Error("CRAVING_INVALID_INGREDIENT_MEASUREMENTS");
                 }
 
+                // New ingredients need their own nutrition, not the replaced recipe's.
+                if (!(await applyNutritionReconciliation(regenMeal, 1)).ok) {
+                  throw new Error("CRAVING_INCONSISTENT_NUTRITION");
+                }
+
                 const regenNormalized = normalizeIngredients(regenMeal.ingredients || [], true);
                 const regenRaw: UnifiedMeal = {
                   ...unifiedMeal,
@@ -1403,6 +1443,16 @@ The instructions field MUST be an array of ordered strings; each element is one 
                   description: regenMeal.description || unifiedMeal.description,
                   ingredients: regenNormalized,
                   instructions: regenMeal.instructions || unifiedMeal.instructions,
+                  calories: regenMeal.calories ?? unifiedMeal.calories,
+                  protein: regenMeal.protein ?? unifiedMeal.protein,
+                  carbs: resolveAICarbsStrict(regenMeal) ?? unifiedMeal.carbs,
+                  fat: regenMeal.fat ?? unifiedMeal.fat,
+                  // The replaced recipe's evidence does not describe the new one.
+                  nutritionVerification: regenMeal.nutritionVerification,
+                  nutritionPrecise: regenMeal.nutritionPrecise,
+                  nutritionKnown: regenMeal.nutritionKnown,
+                  starchyCarbs: regenMeal.starchyCarbs ?? unifiedMeal.starchyCarbs,
+                  fibrousCarbs: regenMeal.fibrousCarbs ?? unifiedMeal.fibrousCarbs,
                 };
                 const regenValidation = validateDietaryRestriction(
                   { name: regenRaw.name, ingredients: regenRaw.ingredients },
@@ -1539,6 +1589,15 @@ The instructions field MUST be an array of ordered strings; each element is one 
         };
       }
 
+      // Never serve a different, stock dish because this one's numbers failed.
+      if (aiError?.message === "CRAVING_INCONSISTENT_NUTRITION") {
+        return {
+          success: false,
+          source: "error",
+          error: unverifiedNutritionMessage(aiError.unresolved, preferredLanguage),
+        };
+      }
+
       // ── GLP-1 validation failures must never enter the catalog fallback ──────
       // The GLP-1 post-gen check throws a typed error so the outer attempt loop
       // (variety engine) can retry the slot with a new prompt variant.
@@ -1548,71 +1607,8 @@ The instructions field MUST be an array of ordered strings; each element is one 
         throw aiError;
       }
 
-      // AI failed for a non-GLP-1 reason - fall back to deterministic catalog
-      console.error(`❌ AI generation failed, using catalog fallback:`, aiError.message);
-      
-      let fallback: ReturnType<typeof getDeterministicFallback>;
-    try {
-      fallback = getDeterministicFallback(validMealType, [cravingInput]);
-    } catch (fallbackError) {
-      if (fallbackError instanceof TemplateNutritionError) {
-        return unavailableTemplateResponse(preferredLanguage);
-      }
-      throw fallbackError;
-    }
-      const CRAVING_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
-      const rawFallbackMeal: UnifiedMeal = {
-        id: fallback.id,
-        name: fallback.name,
-        description: fallback.description,
-        ingredients: fallback.ingredients,
-        instructions: fallback.instructions,
-        calories: fallback.calories,
-        protein: fallback.protein,
-        carbs: fallback.carbs,
-        starchyCarbs: 0,
-        fibrousCarbs: 0,
-        fat: fallback.fat,
-        cookingTime: '20 minutes',
-        difficulty: 'Easy',
-        imageUrl: fallback.imageUrl,
-        medicalBadges: [],
-        source: 'catalog',
-        // Hard guarantee: unverified catalog fallbacks are never vegan/veg/pesc compliant
-        dietaryComplianceVerified: CRAVING_DIET_VALIDATION_REQUIRED.includes(cravingPrimaryDiet) ? false : undefined,
-      };
-      
-      // ENFORCE CARBS: Derive from ingredients for catalog fallback
-      const unifiedMeal = enforceCarbs(rawFallbackMeal);
-
-      if (!hasCravingIngredientIntegrity(unifiedMeal.ingredients)) {
-        return unavailableTemplateResponse(preferredLanguage);
-      }
-
-
-      // ── GLP-1 defense-in-depth: validate fallback before serving ─────────────
-      // Even for non-GLP-1 AI errors, the catalog fallback must pass GLP-1 targets
-      // before it can be returned to an active GLP-1 patient.
-      if (glp1Targets) {
-        const fallbackVr = validateMealForDiet(unifiedMeal as any, 'glp1', undefined, validMealType === 'snack', glp1Targets);
-        if (!fallbackVr.isValid) {
-          console.warn(
-            `💊 [CRAVING/UNIFIED] Catalog fallback "${unifiedMeal.name}" fails GLP-1 validation — ` +
-            `rejecting rather than serving non-compliant meal. Violations:`, fallbackVr.violations
-          );
-          // Throw so the outer retry loop can try a different prompt variant.
-          throw new Error(`GLP-1 validation failed (catalog fallback): ${fallbackVr.violations.join('; ')}`);
-        }
-        console.log(`✅ [CRAVING/UNIFIED] Catalog fallback "${unifiedMeal.name}" passes GLP-1 validation`);
-      }
-      
-      await cacheMeals(signature, [unifiedMeal], validMealType, 'template');
-      
-      return {
-        success: true,
-        meal: unifiedMeal,
-        source: 'catalog'
-      };
+      console.error("Requested dish generation failed; no stock meal substituted.");
+      return requestedDishUnavailableResponse(preferredLanguage);
     }
   }
 }
@@ -2048,12 +2044,31 @@ const TECHNICAL_FORMAT_REJECTION_KEYS = new Set([
   "multi_hub_nutrition_inconsistent",
 ]);
 
+/** Tells a repair attempt how to satisfy a refused food rule. The rule is unchanged. */
+function protocolRepairInstruction(violation: { term: string; category?: string; reason?: string }): string {
+  const term = violation.term;
+  const fix = String(violation.category).startsWith("allergy")
+    ? `Leave "${term}" and every form of it out of the ingredients and directions.`
+    : violation.category === "whole-food-standard"
+    ? `No ingredient line may name "${term}": make that component from permitted whole ingredients, list each by its own name, and write "${term}-style" in the directions.`
+    : `Never write "${term}" by itself in the name, ingredients or directions. A permitted version must be ` +
+      `qualified every time it appears (for example "plant-based cheese" or "turkey pepperoni-style").`;
+  return `Do not use "${term}": ${violation.reason ?? ""} ${fix} Keep the requested dish.`;
+}
+
 function isPureTechnicalFormatRejection(rejections: Record<string, number>): boolean {
   const keys = Object.keys(rejections);
   if (keys.length === 0) return false;
   return keys.every(
     (key) => TECHNICAL_FORMAT_REJECTION_KEYS.has(key) || key.startsWith("spec:"),
   );
+}
+
+/** Only measurement, specification or nutrition-figure problems; no food-rule conflict. */
+function isRepairableRejection(rejections: Record<string, number>): boolean {
+  const keys = Object.keys(rejections);
+  return keys.length > 0 && keys.every(key => key === "nutrition_inconsistent" ||
+    TECHNICAL_FORMAT_REJECTION_KEYS.has(key) || key.startsWith("spec:"));
 }
 
 /**
@@ -2063,10 +2078,10 @@ function isPureTechnicalFormatRejection(rejections: Record<string, number>): boo
  */
 export function getVarietyEmptyFailureKind(
   options: readonly unknown[] | null | undefined,
-): "generation_format_error" | null {
+): "generation_format_error" | "nutrition_unreconciled" | null {
   if (!options || !Array.isArray(options) || options.length > 0) return null;
   const kind = (options as any)[VARIETY_EMPTY_FAILURE_KIND_SYMBOL];
-  return kind === "generation_format_error" ? "generation_format_error" : null;
+  return kind === "generation_format_error" || kind === "nutrition_unreconciled" ? kind : null;
 }
 
 /** Creator-specific contract; do not change other generators' measurement rules. */
@@ -2353,18 +2368,21 @@ export function mapToUnifiedMeal(opt: any, idx: number, cravingInput: string, va
     description: opt.description || `A delicious ${validMealType} inspired by ${cravingInput}`,
     ingredients: normalizeIngredients(opt.ingredients || [], true),
     instructions: parseGeneratedRecipeSteps(opt.instructions),
-    calories: opt.calories || 400,
-    protein: opt.protein || 15,
+    calories: requireGeneratedMacro(opt.calories, opt.recipePreview === true),
+    protein: requireGeneratedMacro(opt.protein, opt.recipePreview === true),
     carbs: totalCarbs,
     starchyCarbs,
     fibrousCarbs,
-    fat: opt.fat || 12,
+    fat: requireGeneratedMacro(opt.fat, opt.recipePreview === true),
     cookingTime: opt.cookingTime || '25 minutes',
     difficulty: 'Easy',
     imageUrl: '',
     medicalBadges: [],
     source: 'ai',
     evidence: normalizeGeneratedFoodIdentityEvidence(opt.evidence),
+    nutritionVerification: opt.nutritionVerification,
+    ...nutritionEvidenceFields(opt),
+    ...(opt.recipePreview ? { recipePreview: true } : {}),
   };
   return enforceCarbs(raw);
 }
@@ -2408,6 +2426,7 @@ export async function generateCravingMealOptions(
   varietyOptions?: {
     singleOption?: boolean;
     preloadedEnvelope?: UserProtocolEnvelope;
+    allowRecipePreview?: boolean;
   },
 ): Promise<UnifiedMeal[]> {
   const singleOption = varietyOptions?.singleOption === true;
@@ -2723,6 +2742,9 @@ export async function generateCravingMealOptions(
     console.log(`🍳 [RECIPE MODE] Using culinary-ratio prompt for "${cravingInput}" (${trigger})`);
   }
 
+  proceduralBlock = [proceduralBlock, fromScratchComponentGuidance(classificationInput ?? cravingInput, [...dietRestrictions, ...(_varietyEffectiveEnvelope?.dietaryIdentity ?? [])])]
+    .filter(Boolean).join('\n\n');
+
   const cuisineGroundingBlock = cuisineOverride && cuisineOverride.trim()
     ? buildCuisineGroundingBlock(cuisineOverride.trim(), createDishContract)
     : '';
@@ -2734,6 +2756,8 @@ export async function generateCravingMealOptions(
   /** One attempt at calling AI and parsing result */
   let refillModelCalls = 0;
   let preparationIssues: string[] = [];
+  /** Candidates that passed every other check but whose nutrition did not. */
+  let nutritionOnlyFailures: any[] = [];
   let lastAttemptRejections: Record<string, number> = {};
   const attempt = async (stricterMode: boolean, violationHint?: string, accepted: any[] = []): Promise<any[]> => {
     if (refillSignal?.aborted) throw new Error("Create a Dish refill time budget exceeded");
@@ -2778,7 +2802,8 @@ export async function generateCravingMealOptions(
       model: fastMode ? "gpt-4o-mini" : "gpt-4o",
       messages: [{ role: "user", content: (varietyLanguageInstruction ? varietyLanguageInstruction + '\n\n' : '') + contractBlock + dalBlock + selectionBlock + (specialtyMedicalBlock ? specialtyMedicalBlock + '\n\n' : '') + (varietyMultiHubBlock ? varietyMultiHubBlock + '\n\n' : '') + (proceduralBlock ? proceduralBlock + '\n\n' : '') + (ingredientSpecificationBlock ? ingredientSpecificationBlock + '\n\n' : '') + prompt + stricter + hintAddendum + '\n\n' + RECIPE_PREPARATION_GUIDANCE + measurementUnitsBlock + preparationCorrection + singleOptionBlock }],
       temperature: stricterMode ? 0.6 : singleOption ? 0.55 : 0.85,
-      max_tokens: singleOption ? 1300 : fastMode ? 1500 : 2500,
+      // Three complete from-scratch recipes do not fit in the shorter card limit.
+      max_tokens: singleOption ? 1300 : fastMode ? 1500 : isRecipeMode ? 5000 : 2500,
       response_format: { type: "json_object" },
     }, refillSignal ? { signal: refillSignal } : undefined);
     const content = response.choices[0]?.message?.content;
@@ -2793,6 +2818,12 @@ export async function generateCravingMealOptions(
       const measured = validateGeneratedIngredientMeasurements(candidate?.ingredients);
       const plausible = measured && checkIngredientSanity([candidate], 1, cravingInput);
       if (!measured || !plausible) {
+        // Report every formatting problem at once so one repair can fix them all.
+        preparationIssues.push(...validateIngredientSpecifications(
+          (Array.isArray(candidate?.ingredients) ? candidate.ingredients : []).map((item: any) =>
+            typeof item === "string" ? { name: item } : { ...item, name: item?.name || item?.item || "" }),
+          { sourceType: "generated_recipe", language: varietySpecificationLanguage },
+        ).map(finding => 'Ingredient "' + finding.ingredientName + '": ' + finding.repairHint));
         const reason = !measured ? "generated_measurements_invalid" : "individual_serving_quantities_implausible";
         rejections[reason] = (rejections[reason] ?? 0) + 1;
         preparationIssues.push(
@@ -2877,6 +2908,11 @@ export async function generateCravingMealOptions(
         );
         if (!protocolScan.passed) {
           rejections.protocol_envelope_violation = (rejections.protocol_envelope_violation ?? 0) + 1;
+          // Tell the repair what was refused so it can adapt the dish. The scan
+          // itself is unchanged and runs again on the repaired recipe.
+          for (const violation of (protocolScan.violations ?? []).slice(0, 3) as any[]) {
+            preparationIssues.push(protocolRepairInstruction(violation));
+          }
           return false;
         }
       }
@@ -2965,19 +3001,31 @@ export async function generateCravingMealOptions(
 
       return true;
     });
+    // Settle nutrition against ingredients before any clinical validation reads it.
+    const reconciled = await Promise.all(prepared.map(candidate =>
+      applyNutritionReconciliation(candidate, 1, { context: { description: cravingInput } })));
+    const consistent = prepared.filter((_, index) => {
+      const result = reconciled[index];
+      if (result.ok) return true;
+      rejections.nutrition_inconsistent = (rejections.nutrition_inconsistent ?? 0) + 1;
+      preparationIssues.push(result.hint + " The ingredient quantities must make exactly ONE serving: " +
+        "scale down dough, sauce and other batch ingredients to match the per-serving nutrition.");
+      nutritionOnlyFailures.push(prepared[index]);
+      return false;
+    });
     lastAttemptRejections = { ...rejections };
     if (Object.keys(rejections).length) {
       // Aggregate reason codes only: never log photo text, ingredients, or profile data.
       console.warn("[VARIETY ENGINE] Candidate preflight", {
         attempt: stricterMode ? "strict" : "initial",
-        received: parsed.length, accepted: prepared.length, rejections,
+        received: parsed.length, accepted: consistent.length, rejections,
       });
     }
     // Keep valid candidates; existing bounded strict/refill attempts handle a
     // short set. No extra retry loop or provider call is introduced here.
     return cravingSelection
-      ? filterCravingSelectionCandidates(openai, prepared, cravingSelection, accepted, refillSignal)
-      : prepared;
+      ? filterCravingSelectionCandidates(openai, consistent, cravingSelection, accepted, refillSignal)
+      : consistent;
   };
 
   let rawOptions: any[];
@@ -3006,7 +3054,10 @@ export async function generateCravingMealOptions(
   );
 
   // If majority fail validation, regenerate once with stricter, targeted prompt
-  if (valid.length < minValidOptions) {
+  // A shortfall caused only by nutrition figures never buys another AI request.
+  const nutritionExplainsShortfall = (usable: number, wanted: number) =>
+    nutritionOnlyFailures.length > 0 && usable + nutritionOnlyFailures.length >= wanted;
+  if (valid.length < minValidOptions && !nutritionExplainsShortfall(valid.length, minValidOptions)) {
     const previousRawOptions = rawOptions;
     console.warn(`[VARIETY ENGINE] Only ${valid.length}/3 options passed validation — regenerating with strict prompt`);
 
@@ -3044,6 +3095,29 @@ export async function generateCravingMealOptions(
     }
   }
 
+  // One more bounded repair when nothing is usable and an ingredient was refused.
+  // Wrong nutrition figures alone never trigger it. Formatting-only exhaustion keeps
+  // the existing two-attempt limit.
+  const { protocol_envelope_violation: _refused, ...otherRejections } = lastAttemptRejections;
+  if (rawOptions.length === 0 && !refillSignal &&
+      lastAttemptRejections.protocol_envelope_violation &&
+      (Object.keys(otherRejections).length === 0 || isRepairableRejection(otherRejections))) {
+    try {
+      rawOptions = await attempt(true);
+    } catch (repairErr) {
+      console.error("[VARIETY ENGINE] Final repair attempt failed:", repairErr);
+    }
+  }
+  if (rawOptions.length === 0 && nutritionOnlyFailures.length > 0 && !cravingSelection &&
+      recipePreviewPermitted({
+        accepted: varietyOptions?.allowRecipePreview === true,
+        envelope: _varietyEffectiveEnvelope,
+        numericClinicalAuthority: Boolean(glp1Targets || diabetesAttempt || varietyMultiHub?.couplings.length ||
+          _varietySpecialtyConditions.length),
+      })) {
+    rawOptions = [{ ...nutritionOnlyFailures[nutritionOnlyFailures.length - 1], recipePreview: true }];
+  }
+
   // ── Excluded-name filter (Try 3 More guarantee) ──────────────────────────
   // Applied BEFORE slicing to 3 so the full raw pool is available for selection.
   // Primary enforcement is the ANTI-REPETITION clause in the prompt; this is the
@@ -3065,7 +3139,8 @@ export async function generateCravingMealOptions(
   // attempt to fill the missing slots.  Best-effort: if the retry also returns
   // excluded names or fails, the surviving options (1-2) are returned as-is.
   // The caller (route) returns a 422 only when rawFiltered is entirely empty.
-  if ((cravingSelection || (excludeMeals && excludeMeals.length > 0)) && rawFiltered.length < 3) {
+  if ((cravingSelection || (excludeMeals && excludeMeals.length > 0)) && rawFiltered.length < 3 &&
+      !nutritionExplainsShortfall(rawFiltered.length, 3)) {
     const missing = 3 - rawFiltered.length;
     console.warn(`[VARIETY ENGINE] excludeMeals: only ${rawFiltered.length}/3 options survive — retrying to fill ${missing} slot(s)`);
     try {
@@ -3259,6 +3334,7 @@ export async function generateCravingMealOptions(
   const verifiedOptions = finalOptions.filter(isPreparedRecipe).map((opt, idx) => {
     const meal = mapToUnifiedMeal(opt, idx, cravingInput, validMealType);
     if (cuisineOverride) meal.name = culturalNameTransform(meal.name, cuisineOverride);
+    meal.description = withSubstitutionNotice(meal, classificationInput ?? cravingInput, varietySpecificationLanguage);
     return meal;
   }).filter(isPreparedRecipe).filter(meal =>
     validateIngredientSpecifications(meal.ingredients, {
@@ -3266,12 +3342,19 @@ export async function generateCravingMealOptions(
       language: varietySpecificationLanguage,
     }).length === 0
   );
-  if (verifiedOptions.length === 0 && isPureTechnicalFormatRejection(lastAttemptRejections)) {
+  const emptyKind = isPureTechnicalFormatRejection(lastAttemptRejections) ? "generation_format_error"
+    : isRepairableRejection(lastAttemptRejections) ? "nutrition_unreconciled" : null;
+  if (verifiedOptions.length === 0 && emptyKind) {
     Object.defineProperty(verifiedOptions, VARIETY_EMPTY_FAILURE_KIND_SYMBOL, {
-      value: "generation_format_error",
+      value: emptyKind,
       enumerable: false,
     });
   }
+  // Tells the route how much of a shortfall came from nutrition figures.
+  Object.defineProperty(verifiedOptions, "nutritionRejectedCount", {
+    value: nutritionOnlyFailures.length,
+    enumerable: false,
+  });
   return verifiedOptions;
 }
 
@@ -3370,6 +3453,7 @@ export async function generateSingleCompliantFallback(
     console.log(`🛟 [FALLBACK] Generated compliant fallback: "${opt.name}"`);
     opt.ingredients = normalizeGeneratedIngredientRows(opt.ingredients);
     if (!validateGeneratedIngredientMeasurements(opt.ingredients)) return null;
+    if (!(await applyNutritionReconciliation(opt, 1)).ok) return null;
     const meal = mapToUnifiedMeal(opt, 0, cravingInput, validMealType);
     if (!isPreparedRecipe(meal)) return null;
     if (validateIngredientSpecifications(meal.ingredients, {
@@ -3389,6 +3473,14 @@ export async function generateSingleCompliantFallback(
  * Flow: Cache → REAL Fridge Rescue AI Generator (same as Fridge Rescue page)
  * This is the UNIFIED approach - all meal generation uses the same stable system
  */
+function fridgeServingFields(meal: any) {
+  return meal.servings ? {
+    servings: meal.servings, recipeYield: meal.recipeYield, shoppingRecipeYield: meal.shoppingRecipeYield,
+    nutritionBasis: meal.nutritionBasis, shoppingQuantityBasis: meal.shoppingQuantityBasis,
+    servingSize: meal.servingSize,
+  } : {};
+}
+
 export async function generateFridgeRescueUnified(
   fridgeItems: string[],
   mealType: string,
@@ -3435,7 +3527,7 @@ export async function generateFridgeRescueUnified(
     ingredients: fridgeItems,
     mealType: validMealType,
     primaryDiet: fridgePrimaryDiet,
-    policyVersion: `fridge-integrity-v2-spec${INGREDIENT_SPEC_VERSION}-${fridgeLanguage}`
+    policyVersion: `fridge-integrity-v2-serving-spec${INGREDIENT_SPEC_VERSION}-${fridgeLanguage}`
   });
 
   // ── Load protocol envelope (same pattern as create-with-chef / craving / snack) ─
@@ -3661,6 +3753,8 @@ export async function generateFridgeRescueUnified(
       protocolEnvelope: fridgeEnvelope,
       builderBlock: oncologyFridgeEnhancement,
       preferredLanguage: fridgeLanguage,
+      // A premade or board meal is one serving.
+      servings: 1,
     });
     
     // Convert verified meals without changing ingredient measurements
@@ -3680,7 +3774,10 @@ export async function generateFridgeRescueUnified(
       difficulty: meal.difficulty,
       imageUrl: meal.imageUrl || getFallbackImage(validMealType),
       medicalBadges: meal.medicalBadges || [],
-      source: 'ai' as const
+      source: 'ai' as const,
+      nutritionVerification: meal.nutritionVerification,
+      ...nutritionEvidenceFields(meal),
+      ...fridgeServingFields(meal),
     }));
 
     // ── Dietary identity validation (Step 4) ────────────────────────────────────
@@ -3713,6 +3810,7 @@ export async function generateFridgeRescueUnified(
             strictMode: true,
             builderBlock: oncologyFridgeEnhancement,
             preferredLanguage: fridgeLanguage,
+            servings: 1,
           });
           const retryConverted: UnifiedMeal[] = retryMeals.filter(hasFridgeMealIntegrity).slice(0, violatingMeals.length).map(meal => ({
             id: meal.id,
@@ -3798,6 +3896,10 @@ export async function generateFridgeRescueUnified(
     console.error('❌ Fridge Rescue AI generation failed:', error);
     if (isPregnancyRecommendationPause(error)) {
       return { success: false, source: "error", error: PREGNANCY_PAUSE_MESSAGE };
+    }
+    // Recipes refused for their numbers are never swapped for a stock meal.
+    if (/^FRIDGE_RESCUE_(UNVERIFIED_NUTRITION|INVALID_NUTRITION|INCONSISTENT_CARBS)$/.test((error as Error)?.message)) {
+      return { success: false, source: "error", error: unverifiedNutritionMessage(undefined, fridgeLanguage) };
     }
     
     // Catalog fallback recipes currently contain English-only content.
@@ -4078,6 +4180,8 @@ GENERATION RULES:
     description: bev.description || '',
     ingredients,
     instructions: bev.instructions || '',
+    nutritionVerification: bev.nutritionVerification,
+    ...nutritionEvidenceFields(bev),
     calories: Number(nutrition.calories) || 0,
     protein: Number(nutrition.protein) || 0,
     carbs: totalCarbs,
@@ -4091,6 +4195,8 @@ GENERATION RULES:
     source: 'ai',
     mealType: 'beverages',
   };
+  // Ingredient evidence replaces the estimate before any clinical check reads it.
+  applyIngredientNutritionWhenComplete(unifiedMeal);
 
   console.log(`✅ [CREATE-WITH-CHEF/BEVERAGE] Generated: ${unifiedMeal.name}`);
 
@@ -4192,6 +4298,7 @@ export async function generateFromDescriptionUnified(
   diabetesSubjectScope?: MealGenerationRequest["diabetesSubjectScope"],
   requestedMacroTargets?: RequestedMealMacroTargets,
   chefFoodContext?: import("../../shared/humanFoodContext").HumanFoodContext,
+  allowRecipePreview: boolean = false,
 ): Promise<MealGenerationResponse> {
   let requestedMacros: RequestedMealMacroConstraint[];
   try {
@@ -4580,6 +4687,8 @@ ${INGREDIENT_MEASUREMENT_GUIDANCE}
     if (generationContext) {
       prompt += `\n\n=== AUTHORITATIVE REQUEST AND HUMAN FOOD CONTEXT ===\n${generationContext}`;
     }
+    const componentGuidance = fromScratchComponentGuidance(description, chefDietRestrictions);
+    if (componentGuidance) prompt += `\n\n${componentGuidance}`;
 
     // PERFORMANCE SESSION COACHING INJECTION
     // Appended after HFC so the session type keeps final authority over ingredient
@@ -4726,6 +4835,14 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
     // true  = compliance confirmed   false = compliance failed / unresolvable
     let dietaryComplianceVerified: boolean | undefined = undefined;
 
+    // One rule for both nutrition checks: a preview only where nothing needs a number.
+    const previewPermitted = () => recipePreviewPermitted({
+      accepted: allowRecipePreview,
+      envelope: chefEnvelope,
+      numericClinicalAuthority: Boolean(glp1Targets || resolvedDiabetesAttempt || clinicalGenerationContext ||
+        multiHubCoupling.couplings.length || dietType === "diabetic" || dietType === "glp1"),
+      requestedTargets: requestedMacros.length > 0,
+    });
     while (attemptCount < MAX_REGENERATION_ATTEMPTS) {
       attemptCount++;
       const activeTargetedSpecRepair: TargetedSpecRepairState | null = pendingTargetedSpecRepair;
@@ -4913,18 +5030,20 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       let fibrousCarbs = typeof mealData.fibrousCarbs === 'number' ? mealData.fibrousCarbs : 0;
       let totalCarbs = resolveAICarbsStrict(mealData);
       
+      // Set only for this candidate, when a preview is allowed for it.
+      let implausibleNutrition = false;
       let tempMeal: UnifiedMeal = {
         id: `chef-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         name: culturalNameTransform(mealData.name, chefEnvelope.cuisinePreference ?? undefined),
-        description: mealData.description,
+        description: withSubstitutionNotice(mealData, description, preferredLanguage),
         ingredients: normalizeIngredients(mealData.ingredients || [], true),
         instructions: parseGeneratedRecipeSteps(mealData.instructions),
-        calories: mealData.calories || 400,
-        protein: requestedMacros.length ? (mealData.protein ?? 25) : (mealData.protein || 25),
+        calories: mealData.calories ?? 400,
+        protein: mealData.protein ?? 25,
         carbs: totalCarbs,
         starchyCarbs,
         fibrousCarbs,
-        fat: requestedMacros.length ? (mealData.fat ?? 15) : (mealData.fat || 15),
+        fat: mealData.fat ?? 15,
         cookingTime: mealData.cookingTime || '25 minutes',
         difficulty: mealData.difficulty || 'Easy',
         imageUrl: '',
@@ -5000,36 +5119,59 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
           ` | ratio=${ratio.toFixed(2)} | servings=${requestedServings} | outcome=${plausible ? 'PASS' : 'FAIL'}`
         );
 
-        if (!plausible && attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          const dir = plausibility.direction === 'under-reported' ? 'under-reported' : 'over-reported';
-          const earlySpecHint = buildEarlySpecHint(mealData?.ingredients);
-          lastFixHint =
-            `NUTRITION MISMATCH: Recipe reports ${repPerServing} kcal/serving but ingredient quantities ` +
-            `imply approximately ${Math.round(plausibility.hasCookingMediumOil ? plausibility.baseFoodPerServing : estPerServing)} kcal/serving (ratio ${ratio.toFixed(2)} — ${dir}). ` +
-            (dir === 'under-reported'
-              ? `High-calorie ingredients (oil, butter, flour, sugar, cream) produce far more calories than reported. ` +
-                `Either reduce quantities to match ~${repPerServing} kcal/serving, or correct the reported calories to reflect the actual ingredients.`
-              : `Reported calories exceed what the ingredient quantities could plausibly contain. ` +
-                `Ensure ingredient amounts match the stated calorie level.`) +
-            ` Preserve the requested dish, cuisine and ${requestedServings} serving(s). ` +
-            `Reconcile ingredient quantities, preparation instructions and all per-serving nutrition estimates together. ` +
-            `Recalculate calories, protein, total carbohydrates, starchy carbohydrates, fibrous carbohydrates and fat from the final ingredients. ` +
-            `Do not proportionally scale unrelated macros or invent carbohydrate allocations. ` +
-            `Distinguish cooking-medium oil from oil actually consumed. ` +
-            `Preserve all active allergy, dietary, cultural, physician and clinical restrictions. ` +
-            earlySpecHint;
-          console.warn(`[NUTRITION PLAUSIBILITY] ${dir} — ratio=${ratio.toFixed(2)} — attempt ${attemptCount} — regenerating`);
-          continue;
-        }
-        if (!plausible) {
+        // USDA evidence for every ingredient replaces the estimate below, so the
+        // heuristic comparison is moot. Otherwise a mismatch is final: it never
+        // buys another AI request.
+        const fullyCalculable = reconcileRecipeNutrition(
+          { ...mealData, carbs: totalCarbs ?? undefined }, requestedServings,
+          { context: { description } }).status === "ingredient_based";
+        if (!plausible && !fullyCalculable && previewPermitted()) {
+          implausibleNutrition = true;
+        } else if (!plausible && !fullyCalculable) {
           console.error(
-            `[NUTRITION PLAUSIBILITY] Mismatch unresolvable after ${attemptCount} attempts — failing closed`
+            `[NUTRITION PLAUSIBILITY] Mismatch without complete ingredient evidence — failing closed, no AI retry`
           );
           throw Object.assign(
-            new Error("Nutrition evidence remained implausible after bounded regeneration."),
+            new Error("Nutrition evidence is implausible and cannot be calculated."),
             { status: 422, code: "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" },
           );
         }
+      }
+
+      // Runs after the existing plausibility stage and before clinical validation.
+      const reconciliationInput = { ...mealData, carbs: totalCarbs ?? undefined };
+      const nutritionCheck = await applyNutritionReconciliation(reconciliationInput, requestedServings, {
+        context: { description },
+      });
+      const previewThisRecipe = implausibleNutrition || (!nutritionCheck.ok && previewPermitted());
+      if (!nutritionCheck.ok && !previewThisRecipe) {
+        console.warn(`[NUTRITION RECONCILIATION] chef: ${nutritionCheck.reasons!.join("; ")}; no USDA evidence for: ${nutritionCheck.unresolved?.join(", ") || "none"}`);
+        // Say which evidence is missing; never fill it in or certify it.
+        const missing = nutritionCheck.reasons!.find(reason => reason.startsWith("missing "));
+        return {
+          success: false,
+          source: "error",
+          error: [
+            unverifiedNutritionMessage(nutritionCheck.unresolved, preferredLanguage),
+            ...(missing ? validateRequestedMealMacros(reconciliationInput, requestedMacros) : []),
+          ].join(" "),
+          foodProfileViolations: missing
+            ? missing.slice("missing ".length).split(", ").map(field => `verified_${field}_missing`)
+            : ["verified_nutrition_inconsistent"],
+        };
+      }
+      tempMeal.nutritionVerification = previewThisRecipe
+        ? "unavailable" : (reconciliationInput as any).nutritionVerification;
+      const chefEvidence = previewThisRecipe ? {} : nutritionEvidenceFields(reconciliationInput);
+      Object.assign(tempMeal, chefEvidence);
+      if (!previewThisRecipe && nutritionCheck.ok && nutritionCheck.recalculated) {
+        const { calories, protein, carbs, fat, starchyCarbs: starch, fibrousCarbs: fibrous } = reconciliationInput;
+        const values = { calories, protein, carbs, fat, starchyCarbs: starch, fibrousCarbs: fibrous };
+        tempMeal = { ...tempMeal, ...values };
+        Object.assign(mealData, values);
+        starchyCarbs = starch;
+        fibrousCarbs = fibrous;
+        totalCarbs = carbs;
       }
 
       if (multiHubCoupling.couplings.length > 0) {
@@ -5216,7 +5358,8 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       if (!chefScan.passed) {
         console.log(`🚫 [CREATE-WITH-CHEF] Post-gen protocol violation (attempt ${attemptCount}): ${chefScan.message}`);
         if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
-          lastFixHint = `PROTOCOL VIOLATION: ${chefScan.message}. Regenerate a fully compliant recipe.`;
+          lastFixHint = `PROTOCOL VIOLATION: ${chefScan.message}. Regenerate a fully compliant recipe. ` +
+            chefScan.violations.slice(0, 3).map(protocolRepairInstruction).join(" ");
           continue;
         }
         return {
@@ -5490,7 +5633,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
 
       // IMPORTANT: use tempMeal.ingredients (not mealData.ingredients) so that any
       // dietary substitutions applied during validation are persisted to the response.
-      finalMealData = { ...mealData, ingredients: tempMeal.ingredients, starchyCarbs, fibrousCarbs, totalCarbs, substitutionNotes, qualityStatus: (tempMeal as any).qualityStatus ?? undefined };
+      finalMealData = { ...mealData, description: tempMeal.description, nutritionVerification: tempMeal.nutritionVerification, ...chefEvidence, ingredients: tempMeal.ingredients, starchyCarbs, fibrousCarbs, totalCarbs, substitutionNotes, qualityStatus: (tempMeal as any).qualityStatus ?? undefined };
       break;
     }
     
@@ -5537,16 +5680,18 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       description: finalMealData.description,
       ingredients: normalizeIngredients(finalMealData.ingredients || [], true),
       instructions: parseGeneratedRecipeSteps(finalMealData.instructions),
-      calories: chefFoodContext ? Number(finalMealData.calories) : (finalMealData.calories || 400),
+      calories: chefFoodContext ? Number(finalMealData.calories)
+        : requireGeneratedMacro(finalMealData.calories, finalMealData.nutritionVerification === "unavailable"),
       protein: chefFoodContext
         ? finalMealData.protein == null || String(finalMealData.protein).trim() === ""
           ? NaN
           : Number(finalMealData.protein)
-        : requestedMacros.length ? (finalMealData.protein ?? 25) : (finalMealData.protein || 25),
+        : requireGeneratedMacro(finalMealData.protein, finalMealData.nutritionVerification === "unavailable"),
       carbs: finalMealData.totalCarbs,
       starchyCarbs: finalMealData.starchyCarbs,
       fibrousCarbs: finalMealData.fibrousCarbs,
-      fat: chefFoodContext ? Number(finalMealData.fat) : requestedMacros.length ? (finalMealData.fat ?? 15) : (finalMealData.fat || 15),
+      fat: chefFoodContext ? Number(finalMealData.fat)
+        : requireGeneratedMacro(finalMealData.fat, finalMealData.nutritionVerification === "unavailable"),
       cookingTime: finalMealData.cookingTime || '25 minutes',
       difficulty: finalMealData.difficulty || 'Easy',
       imageUrl: imageUrl ?? '',
@@ -5554,6 +5699,9 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       medicalBadges: [],
       source: 'ai',
       dietaryComplianceVerified,
+      nutritionVerification: finalMealData.nutritionVerification,
+      ...nutritionEvidenceFields(finalMealData),
+      ...(finalMealData.nutritionVerification === "unavailable" ? { recipePreview: true } : {}),
     };
     
     if (dietaryComplianceVerified) {
@@ -5591,82 +5739,8 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       return mealVerificationFailure(error, preferredLanguage);
     }
     
-    // Fallback to deterministic template
-    // Never manufacture nutrition to satisfy clinical targets.
-    if (glp1Targets) {
-      return unavailableTemplateResponse(preferredLanguage);
-    }
-
-    let fallback: ReturnType<typeof getDeterministicFallback>;
-    try {
-      fallback = getDeterministicFallback(validMealType, [description]);
-    } catch (fallbackError) {
-      if (fallbackError instanceof TemplateNutritionError) {
-        return unavailableTemplateResponse(preferredLanguage);
-      }
-      throw fallbackError;
-    }
-    const CHEF_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
-    const chefFallbackPrimaryDiet = dietType ? String(dietType).toLowerCase() : '';
-    const fallbackMeal: UnifiedMeal = {
-      id: fallback.id,
-      name: fallback.name,
-      description: fallback.description,
-      ingredients: fallback.ingredients,
-      instructions: fallback.instructions,
-      calories: fallback.calories,
-      protein: fallback.protein,
-      carbs: fallback.carbs,
-      starchyCarbs: 0,
-      fibrousCarbs: 0,
-      fat: fallback.fat,
-      cookingTime: '20 minutes',
-      difficulty: 'Easy',
-      imageUrl: fallback.imageUrl,
-      medicalBadges: [],
-      source: 'fallback',
-      // Hard guarantee: unverified fallbacks are never vegan/veg/pesc compliant
-      dietaryComplianceVerified: CHEF_DIET_VALIDATION_REQUIRED.includes(chefFallbackPrimaryDiet) ? false : undefined,
-    };
-
-    // ── Post-scan the deterministic fallback (full envelope + PIN override) ──
-    // The resilience path must never bypass safety enforcement.
-    const _chefFallbackEnvelope = protocolEnvelope ?? (userId
-      ? diabetesSubjectScope === "personal"
-        ? await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt, { personalSubject: true })
-        : await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt)
-      : buildGuestEnvelope());
-    const _chefFallbackScan = scanGeneratedOutput(fallbackMeal, _chefFallbackEnvelope, {
-      generatorName: 'create_with_chef_fallback',
-      overriddenAllergens: overriddenAllergens?.length ? overriddenAllergens : undefined,
-    });
-    if (!_chefFallbackScan.passed) {
-      console.error(`🚫 [CREATE-WITH-CHEF] Deterministic fallback "${fallbackMeal.name}" failed the protocol scan — returning safe failure.`);
-      return {
-        success: false,
-        source: 'error',
-        error: 'We could not generate a meal that meets your dietary safety requirements right now. Please try again.',
-      };
-    }
-
-    const requestedFallbackViolations = validateRequestedMealMacros(fallbackMeal, requestedMacros);
-    if (requestedFallbackViolations.length) {
-      return {
-        success: false,
-        source: 'error',
-        error: `The fallback could not meet your requested meal macros. ${requestedFallbackViolations.join(" ")}`,
-      };
-    }
-
-    const fallbackResult: MealGenerationResponse = {
-      success: true,
-      meal: fallbackMeal,
-      meals: [fallbackMeal],
-      source: 'fallback'
-    };
-    return resolvedDiabetesAttempt && userId
-      ? validateAndStampDiabetesResult(fallbackResult, userId, validMealType, resolvedDiabetesAttempt)
-      : fallbackResult;
+    console.error("Requested dish generation failed; no stock meal substituted.");
+    return requestedDishUnavailableResponse(preferredLanguage);
   }
 }
 /**
@@ -5821,7 +5895,8 @@ REQUIREMENTS:
 
 CARBOHYDRATE BREAKDOWN (CRITICAL):
 - starchyCarbs: Carbs from rice, pasta, bread, potatoes, grains, beans, corn, oats, crackers
-- fibrousCarbs: Carbs from vegetables, leafy greens, fruits, berries
+- fibrousCarbs: Carbs from vegetables, leafy greens, fruits, berries, INCLUDING their natural sugars. This is NOT the dietary fiber amount.
+- carbs: TOTAL carbohydrate, including natural and added sugars. calories must agree with 4*protein + 4*carbs + 9*fat
 ${snackProtocolBlock ? `${snackProtocolBlock}\n` : ''}${snackHubCoupling?.promptFragment?.userPromptAddition || ''}
 INGREDIENT MEASUREMENT RULES (NON-NEGOTIABLE):
 Every ingredient MUST use a precise, measurable quantity:
@@ -5836,6 +5911,7 @@ Every ingredient MUST use a precise, measurable quantity:
 - Oils/dressings: tbsp or tsp — e.g. "1 tbsp almond butter"
 - Liquids: cup or fl oz — e.g. "8 fl oz almond milk"
 FORBIDDEN: "each", "piece", "serving", "handful", "unit", "units", "medium", "large", "small" as units
+"unit" is the bare measure only ("cup", "oz", "tbsp"). Put words like sliced, diced or chopped in "name" — write "sliced banana" with unit "cup", never unit "cup slices".
 
 FORMAT: Return as JSON object:
 {
@@ -5849,6 +5925,7 @@ FORMAT: Return as JSON object:
   "instructions": ["Prepare the ingredients.", "Assemble and serve the snack."],
   "calories": number (realistic for the food and supplied person-specific context),
   "protein": number (grams),
+  "carbs": number (grams of TOTAL carbohydrate per serving, including sugars),
   "starchyCarbs": number (grams from starches: crackers, oats, bread, granola),
   "fibrousCarbs": number (grams from vegetables, fruits, berries),
   "fat": number (grams),
@@ -5857,7 +5934,7 @@ FORMAT: Return as JSON object:
 }
 
 REQUESTED FOOD IDENTITY: ${JSON.stringify(requestedFoodIdentity)}
-${protectedIdentity ? `PROTECTED RECOGNIZABLE IDENTITY: ${protectedIdentity}. Failure to preserve it must be repaired or returned as an explicit failure, never replaced with an unrelated snack.` : ""}
+${protectedIdentity ? `PROTECTED RECOGNIZABLE IDENTITY: ${protectedIdentity}. Failure to preserve it must be repaired or returned as an explicit failure, never replaced with an unrelated snack. Use the requested title as "name"; do not rename it (for example to "Delight" or "Bliss").` : ""}
 ${generationContext ? `AUTHORITATIVE REQUEST AND HUMAN FOOD CONTEXT:\n${generationContext}` : ""}
 
 Create the personalized snack for: "${cravingDescription}"`;
@@ -5944,6 +6021,8 @@ Create the personalized snack for: "${cravingDescription}"`;
         ? checkIngredientSanity([{ ingredients: snackData.ingredients }], 1)
         : false;
       if (!snackMeasurementsValid || !snackSanityValid) {
+        console.warn(`[SNACK QUANTITY] attempt ${snackAttemptCount}: ${snackMeasurementsValid ? "implausible quantity" : "unsupported measurement"}`,
+          JSON.stringify((snackData?.ingredients ?? []).filter((row: any) => !snackMeasurementsValid && !validateGeneratedIngredientMeasurements([row])).map((row: any) => row?.unit ?? null)));
         if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
           snackLastFixHint = !snackMeasurementsValid
             ? buildIngredientMeasurementRepairHint(
@@ -5969,22 +6048,34 @@ Create the personalized snack for: "${cravingDescription}"`;
         );
       }
 
+      const snackNutritionCheck = await applyNutritionReconciliation(snackData, 1);
+      if (!snackNutritionCheck.ok) {
+        console.warn(`[NUTRITION RECONCILIATION] snack: ${snackNutritionCheck.reasons!.join("; ")}; no USDA evidence for: ${snackNutritionCheck.unresolved?.join(", ") || "none"}`);
+        // Never buy another AI request to argue about numbers.
+        throw Object.assign(
+          new Error("Nutrition evidence is inconsistent and cannot be calculated."),
+          { status: 422, code: "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" },
+        );
+      }
+
       const snackStarchyCarbs = typeof snackData.starchyCarbs === 'number' ? snackData.starchyCarbs : 0;
       const snackFibrousCarbs = typeof snackData.fibrousCarbs === 'number' ? snackData.fibrousCarbs : 0;
       const snackTotalCarbs = resolveAICarbsStrict(snackData);
       
       let tempSnack: UnifiedMeal = {
+        nutritionVerification: snackData.nutritionVerification,
+        ...nutritionEvidenceFields(snackData),
         id: `snack-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         name: snackData.name,
         description: snackData.description,
         ingredients: normalizeIngredients(snackData.ingredients || [], true),
         instructions: parseGeneratedRecipeSteps(snackData.instructions),
-        calories: snackData.calories || 150,
-        protein: snackData.protein || 8,
+        calories: requireGeneratedMacro(snackData.calories),
+        protein: requireGeneratedMacro(snackData.protein),
         carbs: snackTotalCarbs,
         starchyCarbs: snackStarchyCarbs,
         fibrousCarbs: snackFibrousCarbs,
-        fat: snackData.fat || 6,
+        fat: requireGeneratedMacro(snackData.fat),
         cookingTime: snackData.cookingTime || '5 minutes',
         difficulty: 'Easy',
         imageUrl: '',
@@ -6145,10 +6236,11 @@ Create the personalized snack for: "${cravingDescription}"`;
         };
       }
 
-      if (protectedIdentity) {
+      if (protectedIdentity && !keepsSelectedFrozenDessert(menuSelectedTitle(generationContext), tempSnack)) {
         const identityCheck = validateDishIdentity(protectedIdentity, tempSnack);
         if (!identityCheck.passed) {
           const identityFailure = identityCheck.failures.join("; ");
+          console.warn(`[SNACK IDENTITY] attempt ${snackAttemptCount}: ${identityFailure}`);
           if (snackAttemptCount < SNACK_MAX_REGENERATION_ATTEMPTS) {
             snackLastFixHint = `FOOD IDENTITY VIOLATION: preserve recognizable ${protectedIdentity} identity. ${identityFailure}`;
             continue;
@@ -6284,16 +6376,16 @@ Create the personalized snack for: "${cravingDescription}"`;
 
     const unifiedSnack: UnifiedMeal = {
       id: `snack-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      name: finalSnackData.name,
+      name: selectedRecipeName(menuSelectedTitle(generationContext), finalSnackData),
       description: finalSnackData.description,
       ingredients: snackIngredients,
       instructions: parseGeneratedRecipeSteps(finalSnackData.instructions),
-      calories: finalSnackData.calories || 150,
-      protein: finalSnackData.protein || 8,
+      calories: requireGeneratedMacro(finalSnackData.calories),
+      protein: requireGeneratedMacro(finalSnackData.protein),
       carbs: finalSnackData.snackTotalCarbs,
       starchyCarbs: finalSnackData.snackStarchyCarbs,
       fibrousCarbs: finalSnackData.snackFibrousCarbs,
-      fat: finalSnackData.fat || 6,
+      fat: requireGeneratedMacro(finalSnackData.fat),
       cookingTime: finalSnackData.cookingTime || '5 minutes',
       difficulty: 'Easy',
       imageUrl,
@@ -6323,6 +6415,10 @@ Create the personalized snack for: "${cravingDescription}"`;
     if (isPregnancyRecommendationPause(error)) {
       return { success: false, source: "error", error: PREGNANCY_PAUSE_MESSAGE };
     }
+    if (["INGREDIENT_MEASUREMENT_RETRY_EXHAUSTED", "INGREDIENT_SANITY_RETRY_EXHAUSTED",
+      "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED"].includes((error as any)?.code)) {
+      return mealVerificationFailure(error, preferredLanguage);
+    }
 
     if (error instanceof SnackCompatibilityError ||
       error instanceof GLP1ComplianceRetryExhaustedError) {
@@ -6336,73 +6432,8 @@ Create the personalized snack for: "${cravingDescription}"`;
       };
     }
     
-    // Fallback to deterministic template for snacks
-    // Never manufacture nutrition to satisfy clinical targets.
-    if (glp1Targets) {
-      return unavailableTemplateResponse(preferredLanguage);
-    }
-
-    let fallback: ReturnType<typeof getDeterministicFallback>;
-    try {
-      fallback = getDeterministicFallback('snack', [cravingDescription]);
-    } catch (fallbackError) {
-      if (fallbackError instanceof TemplateNutritionError) {
-        return unavailableTemplateResponse(preferredLanguage);
-      }
-      throw fallbackError;
-    }
-    const SNACK_DIET_VALIDATION_REQUIRED = ['vegan', 'vegetarian', 'pescatarian'];
-    const snackFallbackPrimaryDiet = dietType ? String(dietType).toLowerCase() : '';
-    const fallbackSnack: UnifiedMeal = {
-      id: fallback.id,
-      name: fallback.name,
-      description: fallback.description,
-      ingredients: fallback.ingredients,
-      instructions: fallback.instructions,
-      calories: fallback.calories,
-      protein: fallback.protein,
-      carbs: fallback.carbs,
-      starchyCarbs: 0,
-      fibrousCarbs: 0,
-      fat: fallback.fat,
-      cookingTime: '5 minutes',
-      difficulty: 'Easy',
-      imageUrl: fallback.imageUrl,
-      medicalBadges: [],
-      source: 'fallback',
-      // Hard guarantee: unverified fallbacks are never vegan/veg/pesc compliant
-      dietaryComplianceVerified: snackFallbackPrimaryDiet && SNACK_DIET_VALIDATION_REQUIRED.includes(snackFallbackPrimaryDiet) ? false : undefined,
-    };
-
-    // ── Post-scan the deterministic fallback (full envelope + PIN override) ──
-    // The resilience path must never bypass safety enforcement.
-    const _snackFallbackEnvelope = protocolEnvelope ?? (userId
-      ? diabetesSubjectScope === "personal"
-        ? await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt, { personalSubject: true })
-        : await loadGenerationProtocolEnvelope(userId, resolvedDiabetesAttempt)
-      : buildGuestEnvelope());
-    const _snackFallbackScan = scanGeneratedOutput(fallbackSnack, _snackFallbackEnvelope, {
-      generatorName: 'snack_creator_fallback',
-      overriddenAllergens: overriddenAllergens?.length ? overriddenAllergens : undefined,
-    });
-    if (!_snackFallbackScan.passed) {
-      console.error(`🚫 [SNACK] Deterministic fallback "${fallbackSnack.name}" failed the protocol scan — returning safe failure.`);
-      return {
-        success: false,
-        source: 'error',
-        error: 'We could not generate a snack that meets your dietary safety requirements right now. Please try again.',
-      };
-    }
-
-    const fallbackResult: MealGenerationResponse = {
-      success: true,
-      meal: fallbackSnack,
-      meals: [fallbackSnack],
-      source: 'fallback'
-    };
-    return resolvedDiabetesAttempt && userId
-      ? validateAndStampDiabetesResult(fallbackResult, userId, "snack", resolvedDiabetesAttempt)
-      : fallbackResult;
+    console.error("Requested dish generation failed; no stock meal substituted.");
+    return requestedDishUnavailableResponse(preferredLanguage);
   }
 }
 
@@ -6410,6 +6441,37 @@ Create the personalized snack for: "${cravingDescription}"`;
  * Main unified generation function - routes to appropriate generator
  */
 export async function generateMealUnified(
+  request: MealGenerationRequest
+): Promise<MealGenerationResponse> {
+  const quotaFailuresBefore = aiQuotaFailureCount();
+  const result = await generateMealForRequest(request);
+  // A template or a food-rule message must not stand in for a provider outage.
+  return aiQuotaFailureCount() > quotaFailuresBefore && (!result.success || result.source !== "ai")
+    ? mealVerificationFailure({ code: "AI_SERVICE_UNAVAILABLE" }, request.preferredLanguage)
+    : declareSingleServing(result, request);
+}
+
+/**
+ * A one-serving snack or Chef recipe says so, so its card does not ask for a
+ * serving-basis review. Larger yields and other recipe types keep their own
+ * declaration; nothing is assumed for them.
+ */
+export function declareSingleServing<T extends MealGenerationResponse>(
+  result: T,
+  request: Pick<MealGenerationRequest, "type" | "servings">,
+): T {
+  if (!result.success || (request.type !== "snack-creator" && request.type !== "create-with-chef") ||
+      Number(request.servings ?? 1) !== 1) return result;
+  for (const meal of [result.meal, ...(result.meals ?? [])] as any[]) {
+    if (meal && meal.servings == null && meal.recipeServings == null && meal.nutritionBasis == null) {
+      meal.servings = 1;
+      meal.nutritionBasis = "per-serving";
+    }
+  }
+  return result;
+}
+
+async function generateMealForRequest(
   request: MealGenerationRequest
 ): Promise<MealGenerationResponse> {
   if (request.diabetesSubjectScope === "household") {
@@ -6518,6 +6580,7 @@ export async function generateMealUnified(
         request.diabetesSubjectScope,
         request.macroTargets,
         request.chefFoodContext,
+        request.allowRecipePreview === true,
       );
       break;
 

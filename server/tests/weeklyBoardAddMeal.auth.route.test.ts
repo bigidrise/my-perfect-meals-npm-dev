@@ -101,6 +101,7 @@ const builderMatrix = [
 beforeEach(() => {
   auth.user = null;
   boards.clear();
+  (resolveEffectiveClinicalProtocolStatus as jest.Mock).mockResolvedValue([]);
 });
 
 describe("weekly board add-meal authorization", () => {
@@ -805,3 +806,26 @@ describe.each(["development", "production"])(
     });
   }
 );
+
+describe("Menu meals land on the Builder's clinical board", () => {
+  it("saves and reads a cardiac user's Anti-Inflammatory Menu meal on the Heart Failure board", async () => {
+    auth.user = { id: "cardiac-user" };
+    (resolveEffectiveClinicalProtocolStatus as jest.Mock).mockResolvedValue(["cardiac"]);
+    const app = await buildApp();
+    const added = await request(app).post("/api/weekly-board/add-meal")
+      .send({ ...payload, mpmBuilderKey: "anti_inflammatory" });
+    expect(added.status).toBe(200);
+    expect(added.body.boardNamespace).toBe("heartFailure");
+    expect([...boards.keys()].filter((key) => key.startsWith("cardiac-user:")))
+      .toEqual([expect.stringMatching(/:heartFailure$/)]);
+  });
+  it("refuses to guess a board when clinical support cannot be verified", async () => {
+    auth.user = { id: "unverified-user" };
+    (resolveEffectiveClinicalProtocolStatus as jest.Mock).mockResolvedValue(null);
+    const app = await buildApp();
+    const added = await request(app).post("/api/weekly-board/add-meal")
+      .send({ ...payload, mpmBuilderKey: "anti_inflammatory" });
+    expect(added.status).toBe(503);
+    expect([...boards.keys()].some((key) => key.startsWith("unverified-user:"))).toBe(false);
+  });
+});

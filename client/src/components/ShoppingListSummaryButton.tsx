@@ -1,3 +1,5 @@
+import { readShoppingQuantity } from "@shared/shoppingRecipeIngredient";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useState } from "react";
 import { ShoppingCart, Lock } from "lucide-react";
 import { useLocation } from "wouter";
@@ -23,6 +25,7 @@ type Props = {
 export default function ShoppingListSummaryButton({ ingredients, mealName, className }: Props) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { t } = useConsumerCopy();
   const [open, setOpen] = useState(false);
   const addItems = useShoppingListStore((state) => state.addItems);
   const { isFree, showLockModal, lockMessage, guardAction, closeLockModal } = useFreeLock();
@@ -36,9 +39,14 @@ export default function ShoppingListSummaryButton({ ingredients, mealName, class
   function onAddToList() {
     if (ingredients.length === 0) return;
     
-    const items = ingredients.map(i => ({
+    const amounts = ingredients.map(i => readShoppingQuantity(i.qty));
+    if (amounts.some(amount => !amount)) {
+      toast({ title: t("Recipe quantity needs review"), description: t("Review ingredient names and quantities before adding to Shopping."), variant: "destructive" });
+      return;
+    }
+    const items = ingredients.map((i, n) => ({
       name: i.name,
-      quantity: typeof i.qty === 'number' ? i.qty : (i.qty ? parseFloat(String(i.qty)) : 1),
+      quantity: amounts[n]!,
       unit: i.unit || '',
       notes: mealName
     }));

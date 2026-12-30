@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, MapPin, Send, Plane, Palmtree, Ship, Star, ChevronRight, ChevronDown, X, Search, Loader2 } from "lucide-react";
+import { ArrowLeft, MapPin, Send, Plane, Palmtree, Ship, Star, ChevronRight, ChevronDown, Search, Loader2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUpgradeModal } from "@/contexts/UpgradeModalContext";
@@ -17,6 +17,7 @@ import GetawayAvailabilityNotice from "@/components/away-from-home/GetawayAvaila
 import type { GetawayAvailability } from "@shared/getawayAvailability";
 import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface CatalogZone {
   id: string;
@@ -718,16 +719,13 @@ export default function MyPerfectGetaway() {
                     {t("Which {{area}} are you in?", { area: areaLabels[zoneTypeLabel] })}
                   </p>
                 </div>
-                <button
+                <ModalCloseButton
                   aria-label={t("Close area picker")}
                   onClick={() => {
                     setShowZonePicker(false);
                     setPendingVenue(null);
                   }}
-                  className="p-1.5 rounded-lg bg-white/8 text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                />
               </div>
 
               <div className="px-4 py-4">

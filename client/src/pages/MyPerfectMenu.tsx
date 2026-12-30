@@ -128,11 +128,14 @@ function completedMealPayload(meal: any) {
     imageUrl: meal.imageUrl,
     mediaAssetId: meal.mediaAssetId,
     ingredients: meal.ingredients,
+    ...(meal.servings != null ? { servings: meal.servings } : {}),
+    ...(meal.recipeServings != null ? { recipeServings: meal.recipeServings } : {}),
+    ...(meal.nutritionBasis ? { nutritionBasis: meal.nutritionBasis } : {}),
     instructions: meal.instructions,
-    calories: meal.calories || meal.nutrition?.calories,
-    protein: meal.protein || meal.nutrition?.protein,
-    carbs: meal.carbs || meal.nutrition?.carbs,
-    fat: meal.fat || meal.nutrition?.fat,
+    calories: meal.calories ?? meal.nutrition?.calories,
+    protein: meal.protein ?? meal.nutrition?.protein,
+    carbs: meal.carbs ?? meal.nutrition?.carbs,
+    fat: meal.fat ?? meal.nutrition?.fat,
     starchyCarbs: meal.starchyCarbs ?? meal.nutrition?.starchyCarbs,
     fibrousCarbs: meal.fibrousCarbs ?? meal.nutrition?.fibrousCarbs,
     cookingTime: meal.cookingTime,
@@ -191,6 +194,16 @@ export default function MyPerfectMenu() {
       builderType: "performanceCompetition",
     };
   }, [search]);
+  // Day and slot from a Builder's Menu button. Kept apart from destinationDate so
+  // it never changes which saved ideas are restored.
+  const builderSlot = useMemo(() => {
+    const params = new URLSearchParams(search);
+    const dateISO = params.get("menuDate");
+    const slot = params.get("menuSlot");
+    if (!dateISO || !/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) return null;
+    if (!["breakfast", "lunch", "dinner", "meal4", "meal5", "meal6", "snacks"].includes(slot ?? "")) return null;
+    return { dateISO, slot: slot as MealPlanDestination["slot"] };
+  }, [search]);
   const [ideaType, setIdeaType] = useState<IdeaType | null>(() => returnedIdeaType);
   const [conceptSets, setConceptSets] = useState<ConceptSets>({});
   const [partialChoicesEnabled, setPartialChoicesEnabled] = useState(false);
@@ -238,8 +251,8 @@ export default function MyPerfectMenu() {
   const subjectRef = useRef(subjectUserId ?? user?.id ?? null);
   const subjectEpochRef = useRef(0);
   const glp1PreflightEpochRef = useRef(-1);
-  const { generateMeal, cancel: cancelMeal } = useCreateWithChefRequest(user?.id, undefined, subjectUserId);
-  const { generateSnack, cancel: cancelSnack } = useSnackCreatorRequest(user?.id, subjectUserId);
+  const { generateMeal, cancel: cancelMeal, failureMessage: mealFailure } = useCreateWithChefRequest(user?.id, undefined, subjectUserId);
+  const { generateSnack, cancel: cancelSnack, failureMessage: snackFailure } = useSnackCreatorRequest(user?.id, subjectUserId);
   const logGlucose = useLogGlucose();
   const concepts = ideaType
     ? (conceptSets[ideaType] ?? []).filter((concept) =>
@@ -876,7 +889,8 @@ export default function MyPerfectMenu() {
             resolvedBuilder.key === "performance_competition" ? conceptToGenerate.id : undefined,
             resolvedBuilder.key === "performance_competition",
           );
-      if (!meal) throw new Error(t("We couldn't finish this meal. Please choose it again."));
+      if (!meal) throw new Error((completionMealType === "snack" && !performance ? snackFailure?.() : mealFailure?.())
+        || t("We couldn't finish this meal. Please choose it again."));
       if (subjectRef.current !== requestedSubject) throw new Error(t("The active food profile changed. Please choose the meal again."));
       const finalMeal = await finalizeMeal(meal, completionMealType);
       if (subjectRef.current !== requestedSubject) throw new Error(t("The active food profile changed. Please choose the meal again."));
@@ -1084,7 +1098,11 @@ export default function MyPerfectMenu() {
                  )}
               </div>
                {!loadingIdeas && restorationStatus === "succeeded" && (
-                 <div className="flex gap-2">
+                 <div className="flex flex-wrap gap-2">
+                    {/* Leaves this list without removing it; only Clear removes saved ideas. */}
+                    <button type="button" onClick={handleBack} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white">
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Back to Menu")}
+                    </button>
                     {builderContext?.key === "performance_competition" && (
                       <button
                         type="button"
@@ -1329,6 +1347,7 @@ export default function MyPerfectMenu() {
           busy={savingMeal}
           builderKey={builderContext?.key}
           householdProfileId={subjectUserId}
+          initialDestination={builderSlot}
           busyContent={
             <MealGenerationProgress
               active={savingMeal}
@@ -1346,6 +1365,13 @@ export default function MyPerfectMenu() {
           <DialogHeader>
             <DialogTitle>{t("What kind of snack would you like?")}</DialogTitle>
           </DialogHeader>
+          {conceptSets.snack?.[0]?.snackType && (
+            <p className="mt-4 rounded-xl border border-orange-400/40 bg-orange-950/40 px-3 py-2 text-xs leading-relaxed text-white">
+              {conceptSets.snack[0].snackType === "dessert"
+                ? t("Your dessert snack ideas are still saved. Choose Dessert Snack to see them. If you choose Food Snack, we'll ask before replacing them.")
+                : t("Your food snack ideas are still saved. Choose Food Snack to see them. If you choose Dessert Snack, we'll ask before replacing them.")}
+            </p>
+          )}
           <div className="grid gap-3 py-2">
             <button type="button" onClick={() => chooseSnackType("food")} className="min-h-20 rounded-2xl border border-white/20 bg-white/5 p-4 text-left hover:border-violet-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300">
               <span className="block font-bold">{t("🍽️ Food Snack")}</span>

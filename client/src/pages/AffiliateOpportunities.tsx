@@ -1,10 +1,11 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, Share2, Briefcase, ChevronRight, X, UserCheck, Stethoscope, Info } from "lucide-react";
+import { ArrowLeft, Share2, Briefcase, ChevronRight, UserCheck, Stethoscope, Info } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/queryClient";
 import { BC_HEADER } from "@/components/BusinessCenterShell";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const paths = [
   {
@@ -212,12 +213,9 @@ export default function AffiliateOpportunities() {
                   </div>
                   <h2 className="text-base font-bold text-white">Professional Account Required</h2>
                 </div>
-                <button
+                <ModalCloseButton
                   onClick={() => setShowModal(false)}
-                  className="p-1.5 rounded-xl bg-black/40 text-white/60 active:scale-[0.95] transition-transform"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                />
               </div>
 
               <div className="px-5 py-4 space-y-4">

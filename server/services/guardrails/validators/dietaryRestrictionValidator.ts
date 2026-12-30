@@ -24,6 +24,8 @@ import {
 } from '@shared/bilingualFoodRecognition';
 import {
   maskNonAnimalDietaryCompounds,
+  maskPlantAnalogues,
+  PLANT_ANALOGUE_MARKER,
   hasExplicitPlantProduct,
 } from '@shared/semanticDietaryIngredients';
 
@@ -185,8 +187,10 @@ export function validateDietaryRestriction(
     const raw = ingredient.name || '';
     if (!raw.trim()) continue;
 
-    // Step 1: preserve plant sources while normalizing qualified compounds
-    const masked = maskNonAnimalDietaryCompounds(raw);
+    // Step 1: preserve plant sources while normalizing qualified compounds.
+    // Plant alternatives are not excused for carnivore, where plants are the conflict.
+    const compound = maskNonAnimalDietaryCompounds(raw);
+    const masked = diet === 'carnivore' ? compound : maskPlantAnalogues(compound, diet);
 
     // Step 2: check for opaque/unverifiable ingredient names
     if (isOpaque(raw)) {
@@ -195,7 +199,8 @@ export function validateDietaryRestriction(
 
     // Explicit plant-product declarations conflict with carnivore identity.
     // Dairy-absence claims alone do not establish plant origin.
-    if (diet === 'carnivore' && hasExplicitPlantProduct(raw)) {
+    if (diet === 'carnivore' && (hasExplicitPlantProduct(raw) ||
+        maskPlantAnalogues(raw, 'vegetarian').includes(PLANT_ANALOGUE_MARKER))) {
       dietaryViolations.push({
         ingredient: raw,
         reason: `"${raw}" contains an explicitly plant-based product incompatible with the carnivore diet`,

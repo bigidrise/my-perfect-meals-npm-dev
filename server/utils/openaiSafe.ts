@@ -1,5 +1,6 @@
 // server/utils/openaiSafe.ts
 import OpenAI from "openai";
+import { isAiQuotaError } from "../lib/openaiQuotaGuard";
 import { AI_MODELS, getAIChatParameters, type AITextWorkload } from "../lib/aiModelPolicy";
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 25000);
@@ -50,6 +51,7 @@ export async function chatJson(opts: {
     } catch (e: any) {
       clearTimeout(t);
       lastErr = e;
+      if (isAiQuotaError(e)) break; // no credits: another attempt cannot succeed
       // backoff: 500ms, 1500ms, ...
       if (attempt < retries) await sleep(500 * (attempt + 1) + Math.random() * 200);
     }

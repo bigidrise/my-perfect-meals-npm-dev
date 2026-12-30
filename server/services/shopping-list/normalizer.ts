@@ -4,8 +4,8 @@ export function canonicalName(name: string): string {
   // Remove common descriptors
   const descriptors = [
     'organic', 'boneless', 'skinless', 'plain', 'shaved', 
-    'grilled', 'cooked', 'fresh', 'chopped', 'diced', 'halved', 'sliced',
-    'optional', 'small', 'medium', 'large', 'lean', 'baked'
+    'fresh', 'chopped', 'diced', 'halved', 'sliced',
+    'optional', 'small', 'medium', 'large', 'lean'
   ];
 
   for (const desc of descriptors) {

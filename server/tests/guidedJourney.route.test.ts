@@ -4,6 +4,8 @@ import { createEmptyWeekStructure } from "../../shared/schema/weeklyBoard";
 // Keep route verification isolated from database imports, pools and auth workers.
 jest.mock("../services/guidedJourney/repository", () => ({ guidedJourneyRepository: {} }));
 jest.mock("../middleware/requireAuth", () => ({ requireAuth: jest.fn() }));
+import { readFileSync } from "node:fs";
+import { DEVELOPMENT_PROJECT_ID, PUBLISHED_DEVELOPMENT_HOST } from "../bootstrap/developmentEnvironmentGate";
 import { createGuidedJourneyRouter, guidedJourneyDevelopmentEnabled } from "../routes/guidedJourney";
 
 function fixture(enabled = true, signedIn = true) {
@@ -37,6 +39,18 @@ test.each([
   [{ NODE_ENV: "development", REPLIT_DEPLOYMENT: "false" }, false],
 ])("Development gate is fail-closed for %j", (env, expected) => {
   expect(guidedJourneyDevelopmentEnabled(env)).toBe(expected);
+});
+test.each([
+  [{ REPL_ID: DEVELOPMENT_PROJECT_ID, NODE_ENV: "production", REPLIT_DEPLOYMENT: "1" }, true],
+  [{ REPLIT_DOMAINS: PUBLISHED_DEVELOPMENT_HOST, NODE_ENV: "production", REPLIT_DEPLOYMENT: "1" }, true],
+  [{ REPL_ID: "some-other-project", REPLIT_DOMAINS: "app.myperfectmeals.com", NODE_ENV: "production", REPLIT_DEPLOYMENT: "1" }, false],
+])("published Development is on and Production stays off: %j", (env, expected) => {
+  expect(guidedJourneyDevelopmentEnabled(env)).toBe(expected);
+});
+test("the app shows the journey only in preview or on the published Development host", () => {
+  const source = readFileSync("client/src/lib/guidedJourney/rollout.ts", "utf8");
+  expect(source).toContain(`PUBLISHED_DEVELOPMENT_HOST = "${PUBLISHED_DEVELOPMENT_HOST}"`);
+  expect(source).toContain("development || hostname === PUBLISHED_DEVELOPMENT_HOST");
 });
 test("disabled runtime returns 404 before authentication and reads", async () => {
   const f = fixture(false);
@@ -145,6 +159,6 @@ test("a client cache hint cannot establish saved-plan completion", async () => {
   const response = await request(f.app).get("/api/guided-journey/progress")
     .set("x-guided-journey-plan-saved", "true")
     .set("x-guided-journey-board-source", "cache").expect(200);
-  expect(response.body.steps[2].evidence.state).toBe("incomplete");
+  expect(response.body.mealPlan.state).toBe("incomplete");
   expect(response.body.savedPlan).toBeNull();
 });

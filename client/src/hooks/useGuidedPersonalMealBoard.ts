@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHousehold } from "@/contexts/HouseholdContext";
-import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
+import { GUIDED_SETUP_ENABLED } from "@/lib/guidedJourney/rollout";
 import { useGuidedJourneyDashboard } from "./useGuidedJourneyDashboard";
 import { journeyDashboardContextKey } from "@/lib/guidedJourney/dashboardScope";
 import { boardPlacementSignature, confirmPersonalBoard, personalGeneralBoardAllowed, type BoardSaveObservation } from "@/lib/guidedJourney/mealBoard";
@@ -13,7 +13,7 @@ export function useGuidedPersonalMealBoard(weekStartISO: string, board: unknown,
   const [path, navigate] = useLocation();
   function workspace() { try { return localStorage.getItem("mpm_active_space"); } catch { return "unknown"; } }
   function professionalSession() { try { return localStorage.getItem("pro-session") === "true"; } catch { return true; } }
-  const context = { development: IS_DEVELOPMENT, path, workspace: workspace(),
+  const context = { development: GUIDED_SETUP_ENABLED, path, workspace: workspace(),
     householdProfileId: householdProfileId || activeProfileId, weekStartISO, proClientId };
   const eligible = !loading && !professionalSession() && personalGeneralBoardAllowed(user, context);
   const key = journeyDashboardContextKey(user, context) + String(user?.performanceModeEnabled);

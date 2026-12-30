@@ -15,6 +15,13 @@ export function ShoppingQuantity({ item }: { item: ConsolidatedItem }) {
   const buy = usesUsRetailEstimates(user?.countryCode ?? "US", system)
     ? getRetailQuantity(item)
     : null;
+  if (item.quantityReview !== undefined) {
+    const words = [item.quantityReview, item.unit].filter(Boolean).join(" ");
+    return <div className="shopping-quantity text-amber-300 text-xs shrink-0 max-w-[11rem] text-right break-words">
+      <div>{t("quantityReview")}</div>
+      {words && <div className="text-white/70">“{words}”</div>}
+    </div>;
+  }
   return <div className="shopping-quantity text-white/70 text-xs shrink-0 max-w-[11rem] text-right">
     <div>{t("quantityNeeded", { quantity: needed || t("quantityReview") })}</div>
     {buy && <div title={t("quantityEstimateHint")}>

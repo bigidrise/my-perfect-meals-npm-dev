@@ -16,3 +16,8 @@ Homemade protein-shake identity is not processed-product evidence. A recipe's na
 **Why:** The user explicitly requires ordinary homemade shakes and smoothies to remain available; the same yogurt, milk, banana, oats, and peanut-butter recipe was blocked solely when called a protein shake.
 
 **How to apply:** Keep recipe identity separate from product evidence. Change only the targeted classification boundary, not prompts, meal destinations, or clinical authority.
+For generated recipes (own ingredient list and method), packaged-product evidence comes from what must be bought, not from the dish name or description; menus, labels and free text still use all text. A requested cured food (pepperoni, salami) is made as a "<food>-style" component.
+
+**Why:** Name-only matching rejected every from-scratch version of a requested dish.
+
+**How to apply:** Keep the dietary, allergy and clinical scans unchanged: they read names and directions, so generation wording must be source- or plant-qualified ("turkey pepperoni-style", "plant-based cheese"), and any added user-facing note must not name the food.

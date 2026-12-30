@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import i18n from "@/i18n";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { useGuidedJourneyDashboard } from "../useGuidedJourneyDashboard";
 import { apiRequest } from "@/lib/apiRequest";
@@ -64,9 +65,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 test.each([
-  [{}, "Let's Get to Know You", "Start Setup", "Stage 1 of 3"],
-  [{ onboarded: true }, "Let's Set Your Nutrition Targets", "Open Calculator", "Stage 2 of 3"],
-  [{ configured: true }, "Let's Create Your First Meal", "Create My First Meal", "Stage 3 of 3"],
+  [{}, "Let's Get to Know You", "Start Setup", "Stage 1 of 2"],
+  [{ onboarded: true }, "Let's Set Your Nutrition Targets", "Open Calculator", "Stage 2 of 2"],
 ])("manual explanation uses authoritative stage and exact copy: %j", async (setup, title, primary, indicator) => {
   request.mockResolvedValue(await snapshot(setup));
   const options = input();
@@ -140,7 +140,7 @@ test("paid completed replay preserves all evidence and disabled automatic choice
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(result.current.canExplain).toBe(true));
   await act(async () => { await result.current.restart(); });
-  for (const title of ["Let's Get to Know You", "Let's Set Your Nutrition Targets", "Let's Create Your First Meal"]) {
+  for (const title of ["Let's Get to Know You", "Let's Set Your Nutrition Targets"]) {
     expect(result.current.explanation?.title).toBe(title);
     expect(result.current.explanation?.canPerform).toBe(false);
     expect(result.current.explanation?.activityNotice).toContain("already complete");
@@ -153,8 +153,8 @@ test("paid completed replay preserves all evidence and disabled automatic choice
   expect(result.current.model.stages.every(stage => stage.state === "complete")).toBe(true);
 });
 
-test.each(["/onboarding", "/macro-counter", "/general-nutrition-builder/build"])("primary action uses fresh evidence before %s", async route => {
-  const setup = route.includes("general") ? { configured: true } : route.includes("macro") ? { onboarded: true } : {};
+test.each(["/onboarding", "/macro-counter"])("primary action uses fresh evidence before %s", async route => {
+  const setup = route.includes("macro") ? { onboarded: true } : {};
   request.mockResolvedValue(await snapshot(setup));
   const options = input();
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
@@ -180,7 +180,7 @@ test("new completion after opening cannot advance into a later workflow from an 
   expect(result.current.model.stages[0].state).toBe("complete");
 });
 
-test.each([{ builder: "diabetic" }, { configured: true, partial: true }])("unknown/unsupported evidence cannot explain or navigate: %j", async setup => {
+test.each([{ configured: true, partial: true }])("unknown evidence cannot explain or navigate: %j", async setup => {
   request.mockResolvedValue(await snapshot(setup));
   const options = input();
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
@@ -228,7 +228,7 @@ test("account switch cancels a pending explanation and stale callbacks including
 });
 
 test("close during primary preflight cancels navigation and preserves saved progress", async () => {
-  request.mockResolvedValue(await snapshot({ configured: true }));
+  request.mockResolvedValue(await snapshot({ onboarded: true }));
   const options = input();
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(result.current.canExplain).toBe(true));
@@ -242,7 +242,7 @@ test("close during primary preflight cancels navigation and preserves saved prog
   expect(options.navigate).not.toHaveBeenCalled();
   expect(result.current.explanation).toBeNull();
   expect(result.current.model.paused).toBe(true);
-  expect(result.current.model.stages[2].state).toBe("incomplete");
+  expect(result.current.model.stages[1].state).toBe("incomplete");
 });
 
 test.each(["dialog", "alertdialog", "welcome-gate", "custom-overlay", "recording", "native-lease"])("defers to %s and never auto-launches after its removal", async kind => {
@@ -303,12 +303,12 @@ test("hidden dialogs and low-z page frames do not block; the modal does not bloc
   hidden.remove(); page.remove();
 });
 
-test.each(["role", "access", "identity", "missing"])("fresh %s denial prevents an explanation", async change => {
+test.each(["role", "identity", "missing"])("fresh %s denial prevents an explanation", async change => {
   request.mockResolvedValue(await snapshot({ configured: true }));
   const options = input();
   options.refreshAccount.mockResolvedValue(change === "missing" ? null as any
     : { ...owner, ...(change === "role" ? { professionalRole: "physician" as const }
-      : change === "identity" ? { id: "explanation-b" } : { accessTier: "FREE" as const }) });
+      : { id: "explanation-b" }) });
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(result.current.canExplain).toBe(true));
   await act(async () => { await result.current.openExplanation(); });
@@ -342,7 +342,7 @@ test("reusable dialog supports no secondary action without removing Close", asyn
   expect(screen.queryByRole("button", { name: "Close & Pause" })).toBeNull();
 });
 
-test.each(["get_to_know_you", "nutrition_targets", "saved_meal_plan"] as const)(
+test.each(["get_to_know_you", "nutrition_targets"] as const)(
   "%s explanation matches the platform's dark modals with light text",
   async stageId => {
     const model = explanationModel(await snapshot(), stageId, false, false)!;
@@ -366,3 +366,13 @@ test.each(["get_to_know_you", "nutrition_targets", "saved_meal_plan"] as const)(
     }
   },
 );
+
+test("the pop-up renders in Spanish without the page passing a translator", async () => {
+  await act(async () => { await i18n.changeLanguage("es"); });
+  const model = explanationModel(await snapshot(), "get_to_know_you", false, false)!;
+  render(<GuidedJourneyExplanation open model={model} busy={false} onPrimary={jest.fn()} onClose={jest.fn()} />);
+  expect(screen.getByRole("dialog", { name: "Conozcámonos" })).toBeTruthy();
+  expect(screen.getByText("Etapa 1 de 2")).toBeTruthy();
+  expect(screen.queryByText(model.description, { selector: "p" })).toBeNull();
+  await act(async () => { await i18n.changeLanguage("en"); });
+});

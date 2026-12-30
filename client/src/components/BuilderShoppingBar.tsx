@@ -3,6 +3,7 @@ import { useConsumerCopy as useTranslation } from "@/i18n/useConsumerCopy";
 import { useMealShopping } from "@/hooks/useMealShopping";
 import { canonicalShoppingRecipe } from "@/lib/mealShoppingApi";
 import { selectionForRecipe } from "@shared/mealShoppingSelection";
+import { classifyShoppingAmount } from "@shared/shoppingAmount";
 import { useLocation } from "wouter";
 import { ShoppingCart, CalendarDays, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -176,7 +177,7 @@ export default function BuilderShoppingBar({
         return [...lists.breakfast, ...lists.lunch, ...lists.dinner, ...lists.snacks];
       });
       const selections = meals.map(meal => selectionForRecipe(
-        canonicalShoppingRecipe(meal), sourceSlug || "meal-builder",
+        canonicalShoppingRecipe(meal), sourceSlug || "meal-builder", { allowReview: true },
       ));
       const invalid = selections.find(value => !value.selection);
       if (!selections.length || invalid) {
@@ -200,22 +201,29 @@ export default function BuilderShoppingBar({
       });
       return;
     }
-    const items = ingredients.map((i) => ({
+    // Unresolved amounts travel with the list for review. An invalid value or a
+    // missing name adds nothing, so a list is never silently partial.
+    const amounts = ingredients.map((i) => classifyShoppingAmount(i.qty ?? (i as { original?: unknown }).original));
+    if (ingredients.some((i, n) => !i.name?.trim() || !amounts[n])) {
+      setShoppingError(t("Review ingredient names and quantities before adding to Shopping."));
+      return;
+    }
+    setShoppingError("");
+    const items = ingredients.map((i, n) => ({
       name: i.name,
       ...(shoppingMetadataEnabled && "ingredientMetadata" in i ? { ingredientMetadata: i.ingredientMetadata } : {}),
-      quantity:
-        typeof i.qty === "number"
-          ? i.qty
-          : i.qty
-            ? parseFloat(String(i.qty))
-            : 1,
+      quantity: amounts[n]!.quantity,
+      ...(amounts[n]!.reviewText !== undefined ? { quantityReview: amounts[n]!.reviewText } : {}),
       unit: i.unit || "",
       notes: label,
     }));
     useShoppingListStore.getState().addItems(items);
     toast({
       title: t("Added to Shopping List"),
-      description: t("{{count}} items added to your Smart Grocery List", { count: ingredients.length }),
+      description: [t("{{count}} items added to your Smart Grocery List", { count: ingredients.length }),
+        amounts.some(a => a!.reviewText !== undefined)
+          ? t("{{count}} need an amount. Review them on your list.", { count: amounts.filter(a => a!.reviewText !== undefined).length })
+          : ""].filter(Boolean).join(" "),
     });
     const url = sourceSlug
       ? `/shopping-list-v2?from=${sourceSlug}`

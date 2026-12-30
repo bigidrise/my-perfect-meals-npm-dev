@@ -87,7 +87,7 @@ export default function StudioMetricsSnapshot({ clientId }: StudioMetricsSnapsho
       const { start, end } = todayRange();
       const [macroResult, bodyCompResult, targetsResult] = await Promise.allSettled([
         read(`/api/users/${clientId}/macros?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`),
-        read(`/api/users/${clientId}/body-composition/latest`),
+        read(`/api/pro/clients/${clientId}/body-composition`),
         read(`/api/users/${clientId}/macro-targets`),
       ]);
 

@@ -4,16 +4,18 @@ import { PillButton } from "@/components/ui/pill-button";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import type { ShoppingQuantityAnswer, ShoppingQuantityIssue } from "@/lib/groceryCoachShoppingQuantities";
 
-export default function GroceryCoachShoppingQuantityReview({ issues, onCancel, onConfirm }: {
+export default function GroceryCoachShoppingQuantityReview({ issues, onCancel, onConfirm, allowBlank = false }: {
   issues: ShoppingQuantityIssue[];
+  allowBlank?: boolean;
   onCancel: () => void;
   onConfirm: (answers: ShoppingQuantityAnswer[]) => void;
 }) {
   const { t } = useConsumerCopy();
   const [answers, setAnswers] = useState(issues.map(issue => ({ quantity: "", unit: issue.unit })));
-  const valid = answers.every(answer => answer.quantity.trim() && Number.isFinite(Number(answer.quantity))
+  const valid = answers.every(answer => (allowBlank && !answer.quantity.trim()) ||
+    (answer.quantity.trim() && Number.isFinite(Number(answer.quantity))
     && Number(answer.quantity) > 0 && Number(answer.quantity) <= 1e8
-    && answer.unit.trim() && answer.unit.trim().length <= 40);
+    && answer.unit.trim() && answer.unit.trim().length <= 40));
   function update(index: number, field: keyof ShoppingQuantityAnswer, value: string) {
     setAnswers(current => current.map((answer, i) => i === index ? { ...answer, [field]: value } : answer));
   }
@@ -22,7 +24,9 @@ export default function GroceryCoachShoppingQuantityReview({ issues, onCancel, o
       <DialogHeader>
         <DialogTitle>{t("Review ingredient amounts for Shopping")}</DialogTitle>
         <DialogDescription className="text-gray-200">
-          {t("This saved recipe has an unclear ingredient amount. Confirm only the amounts below for the full recipe. Nothing is added until you confirm.")}
+          {t(allowBlank
+            ? "Enter the amounts you know. Anything left blank is added to your list for you to review. Nothing is added until you confirm."
+            : "This saved recipe has an unclear ingredient amount. Confirm only the amounts below for the full recipe. Nothing is added until you confirm.")}
         </DialogDescription>
       </DialogHeader>
       <form className="min-w-0 space-y-4" onSubmit={event => { event.preventDefault(); if (valid) onConfirm(answers); }}>
@@ -34,12 +38,12 @@ export default function GroceryCoachShoppingQuantityReview({ issues, onCancel, o
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="min-w-0 text-sm text-gray-200">{t("Amount")}
               <input className="mt-1 min-h-[44px] w-full min-w-0 rounded-lg border border-white/30 bg-black p-2 text-white"
-                aria-label={t("Amount for {{ingredient}}", { ingredient: issue.name })} inputMode="decimal" required
+                aria-label={t("Amount for {{ingredient}}", { ingredient: issue.name })} inputMode="decimal" required={!allowBlank}
                 value={answers[index].quantity} onChange={event => update(index, "quantity", event.target.value)} />
             </label>
             <label className="min-w-0 text-sm text-gray-200">{t("Unit")}
               <input className="mt-1 min-h-[44px] w-full min-w-0 rounded-lg border border-white/30 bg-black p-2 text-white"
-                aria-label={t("Unit for {{ingredient}}", { ingredient: issue.name })} maxLength={40} required
+                aria-label={t("Unit for {{ingredient}}", { ingredient: issue.name })} maxLength={40} required={!allowBlank}
                 value={answers[index].unit} onChange={event => update(index, "unit", event.target.value)} />
             </label>
           </div>

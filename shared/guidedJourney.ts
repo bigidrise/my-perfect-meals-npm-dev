@@ -1,7 +1,8 @@
 /** Read-only task evidence. Presentation preferences never belong in this model. */
 export type JourneyType = "personal" | "professional" | "organization";
 export type CompletionState = "complete" | "incomplete" | "unknown" | "not_applicable";
-export type JourneyStepId = "get_to_know_you" | "nutrition_targets" | "saved_meal_plan";
+/** Required setup only. Meal plans are optional and never decide completion. */
+export type JourneyStepId = "get_to_know_you" | "nutrition_targets";
 export interface JourneyEvidence {
   state: CompletionState;
   reason: string;
@@ -21,7 +22,7 @@ export interface JourneyScope {
   workspace: "personal";
 }
 export interface JourneySnapshot {
-  version: 1;
+  version: 2;
   journeyType: JourneyType;
   scope: JourneyScope;
   status: "in_progress" | "complete" | "blocked" | "not_applicable";
@@ -29,9 +30,9 @@ export interface JourneySnapshot {
   nextStep: JourneyStepId | null;
   nextAction: JourneyAction | null;
   builderKey: string | null;
+  /** Optional meal-plan evidence for the Builder walkthrough. Not part of setup. */
+  mealPlan: JourneyEvidence;
   savedPlan: { weekStartISO: string; namespace: string } | null;
-  /** Completion covers existing records, not whether explanations were viewed. */
-  completionGoal: "personal_setup" | "saved_meal_plan" | "unresolved";
 }
 
 /**

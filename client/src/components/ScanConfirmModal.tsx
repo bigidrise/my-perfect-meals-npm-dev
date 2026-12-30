@@ -2,7 +2,8 @@ import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { X, ShoppingCart, Calendar } from "lucide-react";
+import { ShoppingCart, Calendar } from "lucide-react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 type Product = {
   code: string;
@@ -104,14 +105,9 @@ export default function ScanConfirmModal({
             )}
             <p className="text-xs text-gray-500">{product.servingDesc || "per serving"}</p>
           </div>
-          <Button 
-            variant="ghost" 
-            size="sm" 
+          <ModalCloseButton
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          />
         </div>
 
         {/* Nutrition Grid */}

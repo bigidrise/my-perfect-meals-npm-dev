@@ -61,6 +61,8 @@ interface MealPlanDestinationPickerProps {
   onRetryAuthority?: () => Promise<void>;
   /** Opt-in Menu guidance only; other callers retain their existing behavior. */
   menuIdeaType?: string;
+  /** Day and slot of the Builder's Menu button: shown first, never chosen for the user. */
+  initialDestination?: { dateISO: string; slot: MealPlanSlot } | null;
   onSelect: (destination: MealPlanDestination) => void | Promise<void>;
 }
 
@@ -80,6 +82,7 @@ export function MealPlanDestinationPicker({
   authorityLoading = false,
   onRetryAuthority,
   menuIdeaType,
+  initialDestination,
   onSelect,
 }: MealPlanDestinationPickerProps) {
   const { t, i18n } = useConsumerCopy();
@@ -91,6 +94,7 @@ export function MealPlanDestinationPicker({
   const mobileDates = getRolling7Days(todayISO);
   const [selectedDate, setSelectedDate] = useState(todayISO);
   const [selectedSlot, setSelectedSlot] = useState<MealPlanSlot | null>(null);
+  const [originSlot, setOriginSlot] = useState<{ dateISO: string; slot: MealPlanSlot } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [slotGuidance, setSlotGuidance] = useState<ReturnType<typeof getMyPerfectMenuSlotGuidance>>();
   const slotGuidanceRef = useRef<HTMLDivElement>(null);
@@ -194,7 +198,9 @@ export function MealPlanDestinationPicker({
   useEffect(() => {
     if (!open) return;
     cache.current = {};
-    setSelectedDate(todayISO);
+    const preset = initialDestination && dates.includes(initialDestination.dateISO) ? initialDestination : null;
+    setOriginSlot(preset);
+    setSelectedDate(preset?.dateISO ?? todayISO);
     setSelectedSlot(null);
     setConfirming(false);
     setSlotGuidance(undefined);
@@ -367,7 +373,9 @@ export function MealPlanDestinationPicker({
                 {SLOT_OPTIONS.map((option) => {
                   const existing = previewVerified ? boardDays?.[selectedDate]?.[option.value]?.[0] : undefined;
                   const occupied = option.value !== "snacks" && Boolean(existing);
-                  const suggested = isMyPerfectMenuSuggestedSlot(menuIdeaType, option.value);
+                  const suggested = originSlot
+                    ? originSlot.slot === option.value && originSlot.dateISO === selectedDate
+                    : isMyPerfectMenuSuggestedSlot(menuIdeaType, option.value);
                   return (
                     <button
                       type="button"
@@ -384,7 +392,7 @@ export function MealPlanDestinationPicker({
                       <div className="min-w-0 flex-1 text-left">
                          <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-white">
                            <span>{menuCopy.slots[option.value] ?? option.label}</span>
-                           {suggested && option.value !== "snacks" && (
+                           {suggested && (originSlot || option.value !== "snacks") && (
                              <span className="text-xs font-semibold text-violet-200">{t("Suggested slot")}</span>
                            )}
                          </p>

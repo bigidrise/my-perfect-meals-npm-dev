@@ -127,7 +127,7 @@ jest.mock("../services/protocolEnvelope", () => ({
     alphaGalContext: null,
   }),
   enforceBeforeGenerate: jest.fn().mockReturnValue({ layers: { procedural: null } }),
-  scanGeneratedOutput:   jest.fn().mockReturnValue([]),
+  scanGeneratedOutput:   jest.fn().mockReturnValue({ passed: true, violations: [], instructionViolations: [], message: "" }),
   filterMealsByProtocol: jest.fn().mockImplementation((meals: any[]) => meals),
   buildGuestEnvelope:    jest.fn().mockReturnValue({ dietaryIdentity: [], allergies: [] }),
 }));
@@ -136,6 +136,7 @@ jest.mock("../services/protocolEnvelope", () => ({
 import { describe, it, expect, beforeEach } from "@jest/globals";
 import {
   generateCravingMealOptions,
+  generateCravingMealUnified,
   filterExcludedMealNames,
   normalizeForExclusion,
 } from "../services/unifiedMealPipeline";
@@ -667,3 +668,52 @@ describe("Craving category generation, selection and refill — mocked Chef, act
     expect(reviews).toHaveLength(0);
   });
 });
+
+describe("nutrition figures never buy another AI request", () => {
+  it("keeps the verified recipe and makes one call when the others only fail nutrition", async () => {
+    const options = makeOpts(["Garlic Chicken Plate", "Smoky Chicken Plate", "Lemon Chicken Plate"]);
+    for (const option of options.slice(1)) {
+      option.ingredients = [{ name: "dragon salt blend", notes: "", quantity: "1", unit: "tsp" }];
+      option.calories = 40;
+    }
+    mockCreate.mockReset();
+    mockCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify(options) } }] });
+
+    const result = await generateCravingMealOptions("garlic chicken", "dinner", undefined, []);
+
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect((result ?? []).length).toBe(1);
+    expect((result as any).nutritionRejectedCount).toBe(2);
+  });
+});
+
+describe("single craving whose nutrition cannot be verified", () => {
+  it("fails for the requested dish instead of serving a stock catalog meal", async () => {
+    const [option] = makeOpts(["Garlic Chicken Plate"]);
+    option.calories = 40;
+    option.ingredients = [{ name: "dragon salt blend", notes: "", quantity: "1", unit: "tsp" }];
+    mockCreate.mockReset();
+    mockCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify(option) } }] });
+
+    const result = await generateCravingMealUnified("garlic chicken", "dinner");
+
+    expect(result.success).toBe(false);
+    expect(result.meal).toBeUndefined();
+    expect(result.error).toContain("dragon salt blend");
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("single craving when the provider fails", () => {
+  it("returns no stock meal in place of the requested dish", async () => {
+    mockCreate.mockReset();
+    mockCreate.mockRejectedValue(new Error("Offline provider failure"));
+
+    const result = await generateCravingMealUnified("garlic chicken", "dinner");
+
+    expect(result.success).toBe(false);
+    expect(result.meal).toBeUndefined();
+    expect(result.error).toContain("No substitute was used");
+  });
+});
+

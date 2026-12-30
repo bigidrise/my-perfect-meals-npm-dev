@@ -7,6 +7,41 @@ type MacroWrite = {
   fibrousCarbs_g?: unknown;
 };
 
+/**
+ * Validate personal macro targets before persistence.
+ * Legacy callers may omit both carbohydrate split fields.
+ * Explicit zero values are valid and must not be treated as missing.
+ */
+export function isValidPersonalMacroWrite(input: MacroWrite): boolean {
+  const {
+    calories, protein_g, carbs_g, fat_g,
+    starchyCarbs_g, fibrousCarbs_g,
+  } = input;
+
+  const validInteger = (value: unknown): value is number =>
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= 2147483647;
+
+  if (!validInteger(calories) || calories <= 0 ||
+      !validInteger(protein_g) ||
+      !validInteger(carbs_g) ||
+      !validInteger(fat_g)) {
+    return false;
+  }
+
+  const starchMissing = starchyCarbs_g == null;
+  const fibrousMissing = fibrousCarbs_g == null;
+
+  if (starchMissing && fibrousMissing) return true;
+  if (starchMissing || fibrousMissing) return false;
+
+  return validInteger(starchyCarbs_g) &&
+    validInteger(fibrousCarbs_g) &&
+    starchyCarbs_g + fibrousCarbs_g === carbs_g;
+}
+
 /** Reject incomplete or internally inconsistent professional target writes. */
 export function isCompleteStudioMacroWrite(input: MacroWrite): boolean {
   const {

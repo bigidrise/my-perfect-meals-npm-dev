@@ -1,3 +1,4 @@
+import { prepareShoppingRecipeIngredient, readShoppingQuantity } from "@shared/shoppingRecipeIngredient";
 import { parseQuantity } from "./quantityParser";
 import { apiRequest } from "./apiRequest";
 import type { ShoppingIngredientMetadata } from "@shared/shoppingIngredientMetadata";
@@ -34,9 +35,26 @@ export async function sendToShoppingList(
 ) {
   const { scope, sourceBuilder } = options || {};
   
-  const formattedItems = items.map(item => ({
+  // Validate every quantity before making any shopping request.
+  const validatedItems = items.map(item => {
+    const source = sourceBuilder || item.source || "manual";
+    const quantity =
+      item.quantity == null && source === "manual"
+        ? 1
+        : item.quantity == null
+          ? Number.NaN
+          : parseQuantity(item.quantity);
+
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      throw new Error("Review ingredient names and quantities before adding to Shopping.");
+    }
+
+    return { ...item, quantity };
+  });
+
+  const formattedItems = validatedItems.map(item => ({
     name: item.name,
-    quantity: typeof item.quantity === 'string' ? parseFloat(item.quantity) || 1 : (item.quantity || 1),
+    quantity: item.quantity,
     unit: item.unit || null,
     category: item.category || null,
     source: sourceBuilder || item.source || "manual",
@@ -123,49 +141,37 @@ export async function clearShoppingList(scope?: ShoppingScope) {
   return data;
 }
 
-// Helper: Extract quantity and unit from ingredient objects
-function extractQuantityAndUnit(ing: any): { quantity: number; unit: string } {
-  if (typeof ing === "string") {
-    return { quantity: 1, unit: "" };
+// Resolve recipe quantities without inventing missing amounts.
+function extractQuantityAndUnit(ing: any): {
+  name: string;
+  quantity: number;
+  unit: string;
+} {
+  const prepared = prepareShoppingRecipeIngredient(ing);
+
+  const original = typeof ing === "string"
+    ? prepared.ingredientMetadata.contributions[0]?.quantity
+    : ing?.quantity ?? ing?.qty ?? ing?.amount ?? ing?.amountOz;
+
+  const quantity = readShoppingQuantity(original);
+
+  if (
+    typeof prepared.name !== "string" ||
+    !prepared.name.trim() ||
+    quantity == null ||
+    !Number.isFinite(quantity) ||
+    quantity <= 0
+  ) {
+    throw new Error(
+      "Review ingredient names and quantities before adding to Shopping."
+    );
   }
 
-  let quantityStr = ing.quantity || ing.qty || ing.amount || "1";
-  let unit = ing.unit || "";
-
-  if (typeof quantityStr === "string" && quantityStr.includes(" ")) {
-    const parts = quantityStr.trim().split(/\s+/);
-    
-    let qtyParts: string[] = [];
-    let unitParts: string[] = [];
-    let foundUnit = false;
-    
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
-      
-      if (!foundUnit && /^[\d½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞\/\.]+$/.test(part)) {
-        qtyParts.push(part);
-      } else {
-        foundUnit = true;
-        unitParts.push(part);
-      }
-    }
-    
-    if (qtyParts.length > 0) {
-      const qtyString = qtyParts.join(" ");
-      const parsed = parseQuantity(qtyString);
-      if (!isNaN(parsed) && parsed > 0) {
-        return { 
-          quantity: parsed, 
-          unit: unitParts.join(" ") || unit 
-        };
-      }
-    }
-  }
-
-  const quantity = parseQuantity(quantityStr);
-  return { 
-    quantity: isNaN(quantity) ? 1 : quantity, 
-    unit 
+  return {
+    name: prepared.name.trim(),
+    quantity,
+    unit: prepared.unit ||
+      (ing?.amountOz != null ? "oz" : ""),
   };
 }
 
@@ -185,9 +191,9 @@ export async function sendMealsToShopping(
 
   const allIngredients: ShoppingItemInput[] = meals.flatMap((meal) =>
     (meal.ingredients || []).map((ing: any) => {
-      const { quantity, unit } = extractQuantityAndUnit(ing);
+      const { name, quantity, unit } = extractQuantityAndUnit(ing);
       return {
-        name: typeof ing === "string" ? ing : ing.name || ing.item || ing.ingredient,
+        name,
         quantity: quantity * multiplier,
         unit,
         category: typeof ing === "string" ? "" : ing.category || "",

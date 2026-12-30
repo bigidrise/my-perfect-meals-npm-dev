@@ -406,10 +406,14 @@ export default function AcademyHome({ businessEntry = false }: { businessEntry?:
         style={{ paddingTop: businessEntry ? "1rem" : "calc(env(safe-area-inset-top, 0px) + 5rem)" }}
       >
         {businessEntry && (
-          <AcademyBackButton
+          <button
+            type="button"
             onClick={() => setLocation("/business-center/partners")}
-            label={t("academyLearningHome.partnerPrograms")}
-          />
+            className="flex items-center gap-1.5 bg-transparent py-2 text-sm font-medium text-orange-400 active:scale-[0.98]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {t("academyLearningHome.partnerPrograms")}
+          </button>
         )}
 
         {/* Hero */}

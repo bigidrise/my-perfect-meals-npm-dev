@@ -16,6 +16,7 @@
  *  10. SESSION_SECRET → startup hard-exit verified in prod.ts source
  */
 
+import "./database-safety/requireIsolatedDatabase.cjs"; // must stay the first import
 import { Pool } from "pg";
 import { getDatabaseTlsConfig } from "../server/lib/databaseTls";
 import * as fs from "fs";

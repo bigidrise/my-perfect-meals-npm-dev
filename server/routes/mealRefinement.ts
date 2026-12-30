@@ -20,6 +20,7 @@
  *     violations (passed:false, empty violations array) are also caught.
  */
 
+import { applyRefinedMealNutrition } from "../services/recipeNutritionReconciliation";
 import { Router } from "express";
 import OpenAI from "openai";
 import { getLanguageInstruction } from "../utils/languageInstruction";
@@ -466,8 +467,21 @@ Refine this meal per the request. Return only the JSON object.`;
     if (!refined.name && refined.title) refined.name = refined.title;
     if (!refined.title && refined.name) refined.title = refined.name;
 
+    // Settle nutrition first so the clinical gates judge the corrected numbers.
+    const recipeTotal = meal.nutritionBasis === "recipe-total";
+    const settleAndValidate = (candidate: any, name: string) => {
+      const nutrition = applyRefinedMealNutrition(candidate, recipeTotal);
+      const outcome = validateRefined(candidate, envelope, glp1Targets, diabeticCarbCeiling, name);
+      return nutrition.ok ? { ...outcome, nutritionBlock: false } : {
+        ...outcome,
+        passed: false,
+        nutritionBlock: true,
+        correctionInstruction: `${outcome.correctionInstruction}\n\n${nutrition.hint}`,
+      };
+    };
+
     // ── 6. First combined validation pass ───────────────────────────────────
-    let validation = validateRefined(refined, envelope, glp1Targets, diabeticCarbCeiling, genName);
+    let validation = settleAndValidate(refined, genName);
 
     // ── 7. Retry if needed (one attempt) ────────────────────────────────────
     if (!validation.passed) {
@@ -500,13 +514,7 @@ Refine this meal per the request. Return only the JSON object.`;
       // ── 8. Final combined validation pass (retry result) ──────────────────
       // Every retry goes through the SAME combined check — no retry escapes.
       if (retryRefined) {
-        validation = validateRefined(
-          retryRefined,
-          envelope,
-          glp1Targets,
-          diabeticCarbCeiling,
-          `${genName}_retry`,
-        );
+        validation = settleAndValidate(retryRefined, `${genName}_retry`);
         if (validation.passed) {
           console.log("✅ [MealRefinement] Retry passed combined validation.");
           refined = retryRefined;
@@ -525,6 +533,12 @@ Refine this meal per the request. Return only the JSON object.`;
           message: validation.glp1Block
             ? `Could not refine this meal within your GLP-1 fat limit. Try asking for a lower-fat option.`
             : `Could not refine this meal within your diabetic carb limit. Try asking for a lower-carb option.`,
+          retryable: true,
+        });
+      }
+      if (validation.nutritionBlock && !validation.scanBlock) {
+        return res.status(422).json({
+          error: "We couldn't verify the nutrition for that change. Please try again.",
           retryable: true,
         });
       }
@@ -552,6 +566,9 @@ Refine this meal per the request. Return only the JSON object.`;
       entryType: meal.entryType,
       // Apply refined content
       ...refined,
+      // The numbers keep the basis of the meal they were refined from.
+      ...(meal.nutritionBasis ? { nutritionBasis: meal.nutritionBasis } : {}),
+      servings: refined.servings ?? meal.servings,
       // Normalize name/title so MealCard always shows the updated name
       name: refinedName,
       title: refinedName,

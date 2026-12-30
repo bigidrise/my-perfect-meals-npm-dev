@@ -5,8 +5,9 @@ import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { UserPlus, X, Sparkles, Save, History, ShoppingCart } from "lucide-react";
+import { UserPlus, Sparkles, Save, History, ShoppingCart } from "lucide-react";
 import { isGuestMode, endGuestSession } from "@/lib/guestMode";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface GuestAccountPromptProps {
   isOpen: boolean;
@@ -83,12 +84,10 @@ export function GuestAccountPrompt({
             <Card className="bg-zinc-900/95 border border-white/10 shadow-2xl">
               <CardContent className="p-6 space-y-5">
                 {/* Close button */}
-                <button
+                <ModalCloseButton
                   onClick={handleContinueGuest}
-                  className="absolute top-4 right-4 text-white/40 hover:text-white/80 transition-colors"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+                  className="absolute top-4 right-4"
+                />
 
                 {/* Icon */}
                 <div className="w-14 h-14 mx-auto bg-gradient-to-br from-lime-500/20 to-emerald-500/20 rounded-2xl flex items-center justify-center">

@@ -1,3 +1,4 @@
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { WorkflowModal } from "@/components/ui/universal-modal";
@@ -12,6 +13,7 @@ const AISLE_ORDER = ["Produce", "Meat", "Plant Proteins", "Dairy & Eggs", "Pantr
 type PreviewItem = {
   name: string;
   quantity: string;
+  quantityReview?: boolean;
   unit?: string;
   category?: string;
 };
@@ -40,6 +42,11 @@ type ShoppingListPreviewModalProps = {
 
 export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: ShoppingListPreviewModalProps) {
   const { toast } = useToast();
+  const { t } = useConsumerCopy();
+  // The server rejects the whole meal when an amount is unresolved; say why.
+  const failureText = (error: unknown, fallback: string) =>
+    String((error as Error)?.message ?? "").match(/Review ingredient names|Revisa los nombres/)
+      ? t("Review ingredient names and quantities before adding to Shopping.") : fallback;
   const [, setLocation] = useLocation();
   const [previewData, setPreviewData] = useState<PreviewResponse | null>(null);
 
@@ -65,6 +72,7 @@ export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: Shop
             quantity: item.quantity,
             unit: item.unit,
             category: item.category,
+            quantityReview: item.quantityReview,
           });
           totalItems++;
         });
@@ -82,10 +90,10 @@ export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: Shop
     onSuccess: (data) => {
       setPreviewData(data);
     },
-    onError: () => {
+    onError: (error) => {
       toast({
         title: "Preview Failed",
-        description: "Could not preview shopping list items. Please try again.",
+        description: failureText(error, "Could not preview shopping list items. Please try again."),
         variant: "destructive",
       });
       onClose();
@@ -107,10 +115,10 @@ export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: Shop
       onClose();
       setPreviewData(null);
     },
-    onError: () => {
+    onError: (error) => {
       toast({
         title: "Error",
-        description: "Failed to add items to shopping list. Please try again.",
+        description: failureText(error, "Failed to add items to shopping list. Please try again."),
         variant: "destructive",
       });
     },
@@ -247,7 +255,7 @@ export default function ShoppingListPreviewModal({ isOpen, onClose, meal }: Shop
                           key={idx}
                           className="text-sm text-white/80 bg-white/5 px-3 py-1.5 rounded border border-white/10"
                         >
-                          {item.name} — {item.quantity} {item.unit || ''}
+                          {item.name} — {item.quantity} {item.unit || ''}{item.quantityReview ? ` (${t("Review quantity")})` : ""}
                         </div>
                       ))}
                     </div>

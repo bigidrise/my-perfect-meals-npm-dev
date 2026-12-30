@@ -1,3 +1,4 @@
+import { shoppingRequestRow, storedShoppingAmount } from "@shared/shoppingAmount";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { apiRequest } from "@/lib/apiRequest";
@@ -23,6 +24,10 @@ const cacheKey = (id: string) => `shopping-list-storage:development:${encodeURIC
 const units: Record<string, [string, number]> = {
   g: ["weight", 1], gram: ["weight", 1], grams: ["weight", 1], kg: ["weight", 1000],
   oz: ["weight", 28.3495], lb: ["weight", 453.592], lbs: ["weight", 453.592],
+  ounce: ["weight", 28.3495], ounces: ["weight", 28.3495], pound: ["weight", 453.592], pounds: ["weight", 453.592],
+  kilogram: ["weight", 1000], kilograms: ["weight", 1000],
+  milliliter: ["volume", 1], milliliters: ["volume", 1], liter: ["volume", 1000], liters: ["volume", 1000],
+  teaspoon: ["volume", 4.929], teaspoons: ["volume", 4.929], tablespoon: ["volume", 14.787], tablespoons: ["volume", 14.787],
   ml: ["volume", 1], l: ["volume", 1000], tsp: ["volume", 4.929],
   tbsp: ["volume", 14.787], cup: ["volume", 236.588], cups: ["volume", 236.588],
 };
@@ -41,7 +46,8 @@ function fromServer(row: any): ShoppingListItem {
   return {
     id: row.id, serverId: row.id, name,
     normalizedName: classified.normalizedName,
-    quantity: Number(row.quantity), unit: row.unit || "",
+    quantity: storedShoppingAmount(row.quantity) ?? 0, unit: row.unit || "",
+    ...(storedShoppingAmount(row.quantity) === null ? { quantityReview: String(row.quantity ?? "") } : {}),
     category: row.category || classified.category,
     isChecked: Boolean(row.checked), isPantryStaple: classified.isPantryStaple,
     productKey: row.productKey || undefined, ingredientMetadata,
@@ -51,7 +57,8 @@ function fromServer(row: any): ShoppingListItem {
 }
 function writeShape(item: ShoppingListItem) {
   return {
-    name: item.name, quantity: String(item.quantity), unit: item.unit,
+    // An unresolved row never sends 0: edits leave its saved words alone.
+    name: item.name, ...(item.quantityReview === undefined ? { quantity: String(item.quantity) } : {}), unit: item.unit,
     category: item.category, checked: item.isChecked,
     ...(item.ingredientMetadata ? { ingredientMetadata: item.ingredientMetadata } : {}),
   };
@@ -103,7 +110,7 @@ export function createDevelopmentShoppingListStore(request: typeof apiRequest = 
         } else {
           const response = await request("/api/shopping-list", {
             method: "POST",
-            body: JSON.stringify({ items: [item], scopeType: "adhoc", scopeKey: "cross-device" }),
+            body: JSON.stringify({ items: [shoppingRequestRow(item)], scopeType: "adhoc", scopeKey: "cross-device" }),
           });
           const serverId = response.items?.[0]?.id;
           if (!serverId) throw new Error("Shopping save did not return an item identity");
@@ -130,9 +137,10 @@ export function createDevelopmentShoppingListStore(request: typeof apiRequest = 
     }
     function add(input: UniversalIngredient & { category?: ShoppingListItem["category"] }) {
       account();
-      if (!Number.isFinite(input.quantity) || input.quantity < 0) throw new Error("Invalid shopping quantity");
+      const unresolved = input.quantityReview !== undefined;
+      if (!unresolved && (!Number.isFinite(input.quantity) || input.quantity <= 0)) throw new Error("Invalid shopping quantity");
       const metadata = makeIngredientMetadata({
-        ...input, recipeName: input.recipeName || input.sourceMeals?.[0], source: input.notes,
+        ...input, quantity: unresolved ? input.quantityReview : input.quantity, recipeName: input.recipeName || input.sourceMeals?.[0], source: input.notes,
       });
       const name = metadata.ingredient.originalName;
       const classified = classifyIngredient(name);
@@ -144,7 +152,9 @@ export function createDevelopmentShoppingListStore(request: typeof apiRequest = 
         ingredientMetadata: metadata,
         productKey: metadata.selectedProduct?.productKey || input.productKey,
       };
-      const group = developmentShoppingGroups([...get().items, next],
+      const countable = unresolved ? [next]
+        : [...get().items.filter(i => i.quantityReview === undefined), next];
+      const group = developmentShoppingGroups(countable,
         (a, b) => Boolean(compatibleUnit(a.unit, b.unit))).find(g => g.includes(next))!;
       const priorMatch = group.find(i => i !== next && i.ingredientMetadata?.selectedProduct) ||
         group.find(i => i !== next);
@@ -287,8 +297,9 @@ export function createDevelopmentShoppingListStore(request: typeof apiRequest = 
           };
         }
         const name = metadata?.ingredient.originalName || updates.name || item.name;
+        const resolved = item.quantityReview !== undefined && Number(updates.quantity) > 0;
         const next = {
-          ...item, ...updates, id: item.id, serverId: item.serverId, name,
+          ...item, ...updates, ...(resolved ? { quantityReview: undefined } : {}), id: item.id, serverId: item.serverId, name,
           normalizedName: classifyIngredient(name).normalizedName,
           ingredientMetadata: metadata,
           productKey: metadata ? metadata.selectedProduct?.productKey || undefined : item.productKey,

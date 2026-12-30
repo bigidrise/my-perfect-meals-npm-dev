@@ -445,6 +445,20 @@ export interface CoachingTool {
 // ─── Specialization Interface ─────────────────────────────────────────────────
 
 /**
+ * A restricted turn on the modern conversational engine for a specialized coach:
+ * no navigation, creator handoffs, platform knowledge or member macro targets.
+ */
+export interface ScopedConversationProfile {
+  /** Complete system instructions for this coach. */
+  instructions: string;
+  /** Mandatory check of every model reply before it is shown or saved. */
+  screenReply(
+    reply: string,
+    context: Record<string, unknown>,
+  ): { allowed: true } | { allowed: false; replacement: string };
+}
+
+/**
  * Every specialization must implement this contract.
  * The engine calls these methods — specializations never call the engine.
  *
@@ -455,6 +469,8 @@ export interface CoachSpecializationAdapter {
   id: CoachSpecialization;
   /** Human-readable name for logging */
   name: string;
+  /** Required for every specialization except corner; without it the coach is unavailable. */
+  scopedConversation?: ScopedConversationProfile;
   /** Validate and load the subject — throws 401/403 if authorization fails */
   loadSubject(req: unknown): Promise<CoachSubject>;
   /** Which Observers are available for this specialization */

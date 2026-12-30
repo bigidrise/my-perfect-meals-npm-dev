@@ -28,7 +28,8 @@ if (native) {
   // Fixed loopback cluster and verified data_directory; no inherited DB URL.
   admin = await verifyIsolatedDatabase("postgres");
   databaseName = `mpm_shopping_concurrency_${randomBytes(6).toString("hex")}`;
-  await admin.query(`CREATE DATABASE ${databaseName}`);
+  // template0 avoids the collation-version mismatch left in template1 by OS upgrades.
+  await admin.query(`CREATE DATABASE ${databaseName} TEMPLATE template0`);
   const control = await verifyIsolatedDatabase(databaseName);
   nativePool = new pg.Pool({ host: "127.0.0.1", port: 55432, user: "runner", database: databaseName,
     application_name: "shopping-isolated-concurrency", max: 8, connectionTimeoutMillis: 3000 });
@@ -151,8 +152,41 @@ try {
   fault = false;
   check("failed persistence rolls back rows and receipts", JSON.stringify(await rows()) === before &&
     (await db.query("SELECT * FROM shopping_transfer_receipts WHERE selection_id='failed'")).rows.length === 0);
-  await assert.rejects(send([selection("unknown", undefined, { ingredients: [{ name: "salt", quantity: "to taste" }] })]), /Review ingredient/);
-  check("unknown amounts never become a fabricated one", JSON.stringify(await rows()) === before);
+  for (const q of [0, -1, "1/0", "Infinity"]) {
+    await assert.rejects(send([selection(`invalid-${q}`, 1, { ingredients: [{ name: "salt", quantity: q }] })]), /Review ingredient/);
+  }
+  check("invalid physical amounts write nothing", JSON.stringify(await rows()) === before);
+  await clear(pool, "synthetic-a");
+  const mine = async () => (await rows()).filter(r => r.user_id === "synthetic-a").map(r => [r.name, r.quantity, r.unit]);
+  const seasoned = selection("seasoned", 2, { ingredients: [
+    { name: "chicken breast", quantity: 2, unit: "lb" }, { name: "black pepper", quantity: "to taste" },
+    { name: "lemons", quantity: "2 to 3" }, { name: "salt" },
+  ] });
+  check("unresolved amounts commit beside measured ones", (await send([seasoned])).committed);
+  assert.deepEqual(await mine(), [["black pepper", "to taste", ""], ["chicken breast", "2", "lb"], ["lemons", "2 to 3", ""], ["salt", "", ""]]);
+  check("repeating an unresolved transfer adds nothing",
+    (await send([seasoned])).results[0].status === "already_added" && (await mine()).length === 4);
+  await send([selection("other", 1, { ingredients: [{ name: "black pepper", quantity: 1, unit: "tsp" }, { name: "salt", quantity: 1, unit: "tsp" }] })]);
+  check("measured amounts never merge into a line awaiting review", (await mine()).length === 6 &&
+    (await mine()).some(r => r[0] === "black pepper" && r[1] === "to taste") && (await mine()).some(r => r[0] === "salt" && r[1] === ""));
+  const reworded = { ...seasoned, expectedVersion: 1, ingredients: seasoned.ingredients.map(i => i.name === "lemons" ? { ...i, quantity: "3 to 4" } : i) };
+  check("changed wording needs an explicit update", !(await send([reworded])).committed);
+  await db.query("UPDATE shopping_list_items SET quantity='3', unit='tbsp' WHERE user_id='synthetic-a' AND name='black pepper' AND quantity='to taste'");
+  await send([reworded], "replace");
+  const after = await mine();
+  check("update replaces unresolved lines and keeps the amount the shopper entered", after.length === 6 &&
+    after.some(r => r[0] === "lemons" && r[1] === "3 to 4") && !after.some(r => r[1] === "2 to 3") &&
+    after.filter(r => r[0] === "black pepper").map(r => r[1]).sort().join() === "1,3" &&
+    after.some(r => r[0] === "chicken breast" && r[1] === "2"));
+  await db.query("DELETE FROM shopping_list_items WHERE user_id='synthetic-a' AND name='lemons'");
+  await assert.rejects(send([reworded]), /deleted/);
+  check("a deleted review line is not reported as already on the list", true);
+  await clear(pool, "synthetic-a");
+  const onlyReview = selection("only-review", 1, { ingredients: [{ name: "parsley", quantity: "to taste" }] });
+  await send([onlyReview]);
+  await send([{ ...onlyReview, expectedVersion: 1, ingredients: [{ name: "parsley", quantity: 1, unit: "cup" }] }], "replace");
+  assert.deepEqual(await mine(), [["parsley", "1", "cup"]]);
+  check("a recipe with only unresolved amounts can later be updated", true);
   await clear(pool, "synthetic-a");
   await send([a]);
   check("new shopping cycle permits intentional re-shopping", (await rows()).some(r => r.user_id === "synthetic-a" && r.quantity === "2"));

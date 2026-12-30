@@ -17,14 +17,7 @@ import { groceryProductLabel } from "@/lib/savedGroceryRecommendation";
 import type { SavedRecommendationMetadata } from "@/lib/savedGroceryRecommendation";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  X,
-  Bookmark,
-  Trash2,
-  Loader2,
-  AlertTriangle,
-  Search,
-} from "lucide-react";
+import { Bookmark, Trash2, Loader2, AlertTriangle, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useShoppingListStore } from "@/stores/shoppingListStore";
 import { get, post, apiJSON } from "@/lib/api";
@@ -35,6 +28,7 @@ import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 import { SavedProductAnalysisAction } from "./SavedProductAnalysisAction";
 import { ProductLabelQuantity } from "@/components/ProductLabelQuantity";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface SavedGroceryItemMeta extends SavedRecommendationMetadata {
   [key: string]: any;
@@ -390,13 +384,10 @@ export default function SavedGroceriesSheet({ open, onOpenChange, onVerifyProduc
                   </div>
                 </div>
               </div>
-              <button
+              <ModalCloseButton
                 aria-label={t("Close saved groceries")}
                 onClick={() => onOpenChange(false)}
-                style={{ background: "rgba(255,255,255,0.08)", border: "none", borderRadius: 8, padding: 8, cursor: "pointer" }}
-              >
-                <X style={{ width: 18, height: 18, color: "rgba(255,255,255,0.7)" }} />
-              </button>
+              />
             </div>
 
             {/* Body */}

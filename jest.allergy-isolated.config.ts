@@ -7,10 +7,11 @@ const config: Config = {
     "<rootDir>/server/tests",
     "<rootDir>/server/services/__tests__",
   ],
-  setupFiles: [
-    "<rootDir>/server/tests/allergyIsolation.setup.ts",
-    ...(baseConfig.setupFiles ?? []),
-  ],
+  // This suite owns its disposable cluster and verifies it by data directory, so
+  // it keeps its own DATABASE_URL instead of the base sanitizing steps.
+  globalSetup: undefined,
+  setupFiles: ["<rootDir>/server/tests/allergyIsolation.setup.ts"],
+  setupFilesAfterEnv: [],
   testMatch: [
     "<rootDir>/server/tests/allergyOverrideCorrelationId.test.ts",
     "<rootDir>/server/services/__tests__/safetyOverrideAudit.test.ts",

@@ -1,4 +1,7 @@
+// Development startup lock. Keep this import first.
+import "./bootstrap/enforceEnvironmentSafety";
 import "openai/shims/node";
+import "./lib/openaiQuotaGuard";
 import dotenv from "dotenv";
 dotenv.config(); // Load .env file FIRST before anything else
 
@@ -533,7 +536,7 @@ app.use("/api/biometrics/labs", clinicalLabsRouter);
 // Manual Macros System - Quick add custom macro entries
 app.use("/api", manualMacrosRouter);
 
-// Inspection only. Never mounted by the Production entrypoint.
+// Inspection only. prod.ts mounts it for published Development, never for Production.
 if (guidedJourneyDevelopmentEnabled()) {
   app.use("/api/guided-journey", createGuidedJourneyRouter());
 }

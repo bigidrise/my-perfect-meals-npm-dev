@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { Star, X } from "lucide-react";
+import { Star } from "lucide-react";
 import {
   Drawer,
   DrawerContent,
@@ -11,6 +11,7 @@ import { PillButton } from "@/components/ui/pill-button";
 import { useStarchGuardPrecheck } from "@/hooks/useStarchGuardPrecheck";
 import { StarchGuardIntercept } from "@/components/StarchGuardIntercept";
 import { MealImageSlot } from "@/components/ui/MealImageSlot";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 /** Small thumbnail with the shared bounded recovery and neutral terminal state. */
 function FavThumbnail({ imageUrl, mealName }: { imageUrl: string; mealName: string }) {
@@ -218,12 +219,9 @@ export function FavoritesPickerModal({
               <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
               {targetLabel ? `Favorites → ${targetLabel}` : "Pick a Favorite"}
             </DrawerTitle>
-            <button
+            <ModalCloseButton
               onClick={() => { clearAlert(); setPendingFavorite(null); onClose(); }}
-              className="text-white/50 hover:text-white p-1 rounded transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            />
           </div>
         </DrawerHeader>
 

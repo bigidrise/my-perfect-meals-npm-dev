@@ -1,7 +1,10 @@
+// Development startup lock. Keep this import first.
+import "./bootstrap/enforceEnvironmentSafety";
 // Covers direct TypeScript execution. The bundled production command also
 // preloads this shim via Node's --import flag because esbuild hoists external
 // OpenAI imports ahead of source-level imports.
 import "openai/shims/node";
+import "./lib/openaiQuotaGuard";
 
 // CRITICAL: Start server FIRST, import everything else AFTER
 // This ensures health checks pass even if other imports crash
@@ -834,6 +837,8 @@ async function initializeApp() {
            await runProcareTrainingMigration(database as any);
            const { runPerformanceModeEnabledMigration } = await import("./db/migrations/runPerformanceModeEnabledMigration");
            await runPerformanceModeEnabledMigration(database as any);
+           const { runBodyFatEstimateMethodMigration } = await import("./db/migrations/runBodyFatEstimateMethodMigration");
+           await runBodyFatEstimateMethodMigration(database as any);
            const { runEmailIdentityReviewMigration } = await import("./db/migrations/runEmailIdentityReviewMigration");
            await runEmailIdentityReviewMigration(database as any);
           const { runStudioVoiceStorageMigration } = await import("./db/migrations/runStudioVoiceStorageMigration");
@@ -1147,6 +1152,12 @@ async function initializeApp() {
     app.use("/api/restaurants", requireAuth, requireProAccess, resolveCuisineMiddleware, restaurantRoutes);
     app.use("/api", manualMacrosRouter);
     app.use("/api", macroCalculatorRouter);
+    // Getting Started: this entrypoint also serves published Development.
+    // The gate keeps it unmounted in Production.
+    const { createGuidedJourneyRouter, guidedJourneyDevelopmentEnabled } = await import("./routes/guidedJourney");
+    if (guidedJourneyDevelopmentEnabled()) {
+      app.use("/api/guided-journey", createGuidedJourneyRouter());
+    }
     app.use("/api/biometrics/labs", requireAuth, requireClinicalLabsAccess, clinicalLabsRouter);
 
     // Biometrics — ingest, history, weight/waist/body-measurement endpoints

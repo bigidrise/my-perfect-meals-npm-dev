@@ -25,6 +25,8 @@ export type DietType =
 export type BeachBodyPhase = 'lean' | 'carb-control' | 'maintenance' | 'sculpt';
 
 interface Snack {
+  servings?: number;
+  nutritionBasis?: "recipe-total" | "per-serving";
   id: string;
   name: string;
   title?: string;
@@ -60,6 +62,7 @@ interface UseSnackCreatorRequestResult {
   generating: boolean;
   progress: number;
   error: string | null;
+  failureMessage: () => string | null;
   generateSnack: (description: string, dietType?: DietType, dietPhase?: BeachBodyPhase, overrideToken?: string, forceStarch?: boolean, strictMode?: boolean, explicitOverride?: ExplicitOverride, userDietOverride?: boolean, dateISO?: string, generationContext?: string) => Promise<Snack | null>;
   cancel: () => void;
 }
@@ -69,6 +72,8 @@ export function useSnackCreatorRequest(userId?: string, householdProfileId?: str
   const [generating, setGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // The server's localized reason for the latest failure, readable right after the call.
+  const failureRef = useRef<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const tickerRef = useRef<number | null>(null);
 
@@ -143,6 +148,7 @@ export function useSnackCreatorRequest(userId?: string, householdProfileId?: str
 
       const data = await response.json();
       
+      failureRef.current = !data.success && data.failureReason ? data.error ?? null : null;
       if (!response.ok || !data.success) {
         if (handleDefinitiveAuthFailure(response, data)) {
           throw new Error(SESSION_EXPIRED_MESSAGE);
@@ -164,6 +170,8 @@ export function useSnackCreatorRequest(userId?: string, householdProfileId?: str
       const generatedSnack = data.meals[0];
 
       const snack: Snack = {
+        ...(generatedSnack.servings != null ? { servings: generatedSnack.servings } : {}),
+        ...(generatedSnack.nutritionBasis ? { nutritionBasis: generatedSnack.nutritionBasis } : {}),
         id: generatedSnack.id || `snack-${Date.now()}`,
         name: generatedSnack.name,
         title: generatedSnack.name,
@@ -210,6 +218,7 @@ export function useSnackCreatorRequest(userId?: string, householdProfileId?: str
     generating,
     progress,
     error,
+    failureMessage: () => failureRef.current,
     generateSnack,
     cancel,
   };

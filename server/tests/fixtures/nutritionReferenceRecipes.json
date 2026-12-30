@@ -1,0 +1,1244 @@
+{
+ "yields": [
+  1,
+  2,
+  4,
+  6,
+  8,
+  12
+ ],
+ "recipes": [
+  {
+   "id": "chicken_rice_green_beans",
+   "title": "Chicken, rice and green beans",
+   "complete": true,
+   "unresolved": [],
+   "ingredients": [
+    {
+     "name": "chicken breast",
+     "us": [
+      6,
+      "oz"
+     ],
+     "metric": [
+      170.097139,
+      "g"
+     ],
+     "gramsPerServing": 170.09713875,
+     "record": "chicken_breast",
+     "note": "raw, boneless",
+     "perServingNutrition": {
+      "calories": 204.1165665,
+      "protein": 38.27185621875,
+      "carbs": 0.0,
+      "fat": 4.45654503525
+     }
+    },
+    {
+     "name": "dry white rice",
+     "us": [
+      0.25,
+      "cup"
+     ],
+     "metric": [
+      46.25,
+      "g"
+     ],
+     "gramsPerServing": 46.25,
+     "record": "rice_white_dry",
+     "note": "dry weight",
+     "perServingNutrition": {
+      "calories": 168.8125,
+      "protein": 3.297625,
+      "carbs": 36.976875,
+      "fat": 0.30525
+     }
+    },
+    {
+     "name": "green beans",
+     "us": [
+      1,
+      "cup"
+     ],
+     "metric": [
+      100,
+      "g"
+     ],
+     "gramsPerServing": 100.0,
+     "record": "green_beans",
+     "note": "raw",
+     "perServingNutrition": {
+      "calories": 31.0,
+      "protein": 1.83,
+      "carbs": 6.97,
+      "fat": 0.22
+     }
+    },
+    {
+     "name": "olive oil",
+     "us": [
+      0.3333333333333333,
+      "tbsp"
+     ],
+     "metric": [
+      4.928922,
+      "ml"
+     ],
+     "gramsPerServing": 4.5,
+     "record": "olive_oil",
+     "perServingNutrition": {
+      "calories": 39.78,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 4.5
+     }
+    }
+   ],
+   "perServing": {
+    "calories": 443.70906649999995,
+    "protein": 43.39948121875,
+    "carbs": 43.946875,
+    "fat": 9.481795035249998
+   },
+   "wholeRecipe": {
+    "1": {
+     "calories": 443.70906649999995,
+     "protein": 43.39948121875,
+     "carbs": 43.946875,
+     "fat": 9.481795035249998
+    },
+    "2": {
+     "calories": 887.4181329999999,
+     "protein": 86.7989624375,
+     "carbs": 87.89375,
+     "fat": 18.963590070499997
+    },
+    "4": {
+     "calories": 1774.8362659999998,
+     "protein": 173.597924875,
+     "carbs": 175.7875,
+     "fat": 37.927180140999994
+    },
+    "6": {
+     "calories": 2662.2543989999995,
+     "protein": 260.3968873125,
+     "carbs": 263.68125,
+     "fat": 56.89077021149999
+    },
+    "8": {
+     "calories": 3549.6725319999996,
+     "protein": 347.19584975,
+     "carbs": 351.575,
+     "fat": 75.85436028199999
+    },
+    "12": {
+     "calories": 5324.508797999999,
+     "protein": 520.793774625,
+     "carbs": 527.3625,
+     "fat": 113.78154042299998
+    }
+   }
+  },
+  {
+   "id": "beef_potato",
+   "title": "Beef and potato skillet",
+   "complete": true,
+   "unresolved": [],
+   "ingredients": [
+    {
+     "name": "85% lean ground beef",
+     "us": [
+      5,
+      "oz"
+     ],
+     "metric": [
+      141.747616,
+      "g"
+     ],
+     "gramsPerServing": 141.747615625,
+     "record": "ground_beef_85",
+     "note": "raw; all drippings kept",
+     "perServingNutrition": {
+      "calories": 304.75737359375,
+      "protein": 26.350881744687502,
+      "carbs": 0.0,
+      "fat": 21.26214234375
+     }
+    },
+    {
+     "name": "potato",
+     "us": [
+      1,
+      "medium"
+     ],
+     "metric": [
+      213,
+      "g"
+     ],
+     "gramsPerServing": 213.0,
+     "record": "potato",
+     "note": "raw",
+     "perServingNutrition": {
+      "calories": 164.01,
+      "protein": 4.366499999999999,
+      "carbs": 37.2537,
+      "fat": 0.19169999999999998
+     }
+    },
+    {
+     "name": "onion",
+     "us": [
+      0.25,
+      "cup"
+     ],
+     "metric": [
+      40.0,
+      "g"
+     ],
+     "gramsPerServing": 40.0,
+     "record": "onion",
+     "note": "raw, chopped",
+     "perServingNutrition": {
+      "calories": 16.0,
+      "protein": 0.44,
+      "carbs": 3.736,
+      "fat": 0.04
+     }
+    },
+    {
+     "name": "butter",
+     "us": [
+      1,
+      "tsp"
+     ],
+     "metric": [
+      4.928922,
+      "ml"
+     ],
+     "gramsPerServing": 4.733333333333333,
+     "record": "butter",
+     "perServingNutrition": {
+      "calories": 33.938,
+      "protein": 0.040233333333333336,
+      "carbs": 0.0028399999999999996,
+      "fat": 3.8392066666666667
+     }
+    }
+   ],
+   "perServing": {
+    "calories": 518.70537359375,
+    "protein": 31.197615078020835,
+    "carbs": 40.99254,
+    "fat": 25.333049010416666
+   },
+   "wholeRecipe": {
+    "1": {
+     "calories": 518.70537359375,
+     "protein": 31.197615078020835,
+     "carbs": 40.99254,
+     "fat": 25.333049010416666
+    },
+    "2": {
+     "calories": 1037.4107471875,
+     "protein": 62.39523015604167,
+     "carbs": 81.98508,
+     "fat": 50.66609802083333
+    },
+    "4": {
+     "calories": 2074.821494375,
+     "protein": 124.79046031208334,
+     "carbs": 163.97016,
+     "fat": 101.33219604166666
+    },
+    "6": {
+     "calories": 3112.2322415625,
+     "protein": 187.18569046812502,
+     "carbs": 245.95524,
+     "fat": 151.9982940625
+    },
+    "8": {
+     "calories": 4149.64298875,
+     "protein": 249.58092062416668,
+     "carbs": 327.94032,
+     "fat": 202.66439208333333
+    },
+    "12": {
+     "calories": 6224.464483125,
+     "protein": 374.37138093625003,
+     "carbs": 491.91048,
+     "fat": 303.996588125
+    }
+   }
+  },
+  {
+   "id": "spinach_eggs",
+   "title": "Eggs with spinach",
+   "complete": true,
+   "unresolved": [],
+   "ingredients": [
+    {
+     "name": "eggs",
+     "us": [
+      2,
+      "large"
+     ],
+     "metric": [
+      100,
+      "g"
+     ],
+     "gramsPerServing": 100.0,
+     "record": "egg",
+     "note": "raw, shelled",
+     "perServingNutrition": {
+      "calories": 143.0,
+      "protein": 12.56,
+      "carbs": 0.72,
+      "fat": 9.51
+     }
+    },
+    {
+     "name": "spinach",
+     "us": [
+      1,
+      "cup"
+     ],
+     "metric": [
+      30,
+      "g"
+     ],
+     "gramsPerServing": 30.0,
+     "record": "spinach",
+     "note": "raw",
+     "perServingNutrition": {
+      "calories": 6.9,
+      "protein": 0.858,
+      "carbs": 1.089,
+      "fat": 0.117
+     }
+    },
+    {
+     "name": "butter",
+     "us": [
+      1,
+      "tbsp"
+     ],
+     "metric": [
+      14.786765,
+      "ml"
+     ],
+     "gramsPerServing": 14.2,
+     "record": "butter",
+     "perServingNutrition": {
+      "calories": 101.814,
+      "protein": 0.12069999999999999,
+      "carbs": 0.00852,
+      "fat": 11.517619999999999
+     }
+    }
+   ],
+   "perServing": {
+    "calories": 251.714,
+    "protein": 13.5387,
+    "carbs": 1.81752,
+    "fat": 21.14462
+   },
+   "wholeRecipe": {
+    "1": {
+     "calories": 251.714,
+     "protein": 13.5387,
+     "carbs": 1.81752,
+     "fat": 21.14462
+    },
+    "2": {
+     "calories": 503.428,
+     "protein": 27.0774,
+     "carbs": 3.63504,
+     "fat": 42.28924
+    },
+    "4": {
+     "calories": 1006.856,
+     "protein": 54.1548,
+     "carbs": 7.27008,
+     "fat": 84.57848
+    },
+    "6": {
+     "calories": 1510.284,
+     "protein": 81.2322,
+     "carbs": 10.90512,
+     "fat": 126.86771999999999
+    },
+    "8": {
+     "calories": 2013.712,
+     "protein": 108.3096,
+     "carbs": 14.54016,
+     "fat": 169.15696
+    },
+    "12": {
+     "calories": 3020.568,
+     "protein": 162.4644,
+     "carbs": 21.81024,
+     "fat": 253.73543999999998
+    }
+   }
+  },
+  {
+   "id": "chicken_tomato_cream_bowl",
+   "title": "Mixed bowl with oil and sauces",
+   "complete": true,
+   "unresolved": [],
+   "ingredients": [
+    {
+     "name": "chicken breast",
+     "us": [
+      5,
+      "oz"
+     ],
+     "metric": [
+      141.747616,
+      "g"
+     ],
+     "gramsPerServing": 141.747615625,
+     "record": "chicken_breast",
+     "note": "raw, boneless",
+     "perServingNutrition": {
+      "calories": 170.09713875,
+      "protein": 31.893213515625003,
+      "carbs": 0.0,
+      "fat": 3.7137875293750007
+     }
+    },
+    {
+     "name": "tomato sauce",
+     "us": [
+      0.5,
+      "cup"
+     ],
+     "metric": [
+      122.5,
+      "g"
+     ],
+     "gramsPerServing": 122.5,
+     "record": "tomato_sauce",
+     "note": "canned",
+     "perServingNutrition": {
+      "calories": 29.4,
+      "protein": 1.47,
+      "carbs": 6.504749999999999,
+      "fat": 0.3675
+     }
+    },
+    {
+     "name": "heavy cream",
+     "us": [
+      1,
+      "tbsp"
+     ],
+     "metric": [
+      15,
+      "g"
+     ],
+     "gramsPerServing": 15.0,
+     "record": "heavy_cream",
+     "perServingNutrition": {
+      "calories": 51.0,
+      "protein": 0.42599999999999993,
+      "carbs": 0.42599999999999993,
+      "fat": 5.411999999999999
+     }
+    },
+    {
+     "name": "soy sauce",
+     "us": [
+      1,
+      "tsp"
+     ],
+     "metric": [
+      4.928922,
+      "ml"
+     ],
+     "gramsPerServing": 5.3,
+     "record": "soy_sauce",
+     "perServingNutrition": {
+      "calories": 2.8089999999999997,
+      "protein": 0.43142,
+      "carbs": 0.26128999999999997,
+      "fat": 0.030209999999999994
+     }
+    },
+    {
+     "name": "olive oil",
+     "us": [
+      1,
+      "tbsp"
+     ],
+     "metric": [
+      14.786765,
+      "ml"
+     ],
+     "gramsPerServing": 13.5,
+     "record": "olive_oil",
+     "perServingNutrition": {
+      "calories": 119.34,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 13.5
+     }
+    },
+    {
+     "name": "cooked white rice",
+     "us": [
+      1,
+      "cup"
+     ],
+     "metric": [
+      158,
+      "g"
+     ],
+     "gramsPerServing": 158.0,
+     "record": "rice_white_cooked",
+     "note": "cooked weight",
+     "perServingNutrition": {
+      "calories": 205.4,
+      "protein": 4.2501999999999995,
+      "carbs": 44.50860000000001,
+      "fat": 0.4424
+     }
+    }
+   ],
+   "perServing": {
+    "calories": 578.04613875,
+    "protein": 38.47083351562501,
+    "carbs": 51.70064000000001,
+    "fat": 23.465897529375
+   },
+   "wholeRecipe": {
+    "1": {
+     "calories": 578.04613875,
+     "protein": 38.47083351562501,
+     "carbs": 51.70064000000001,
+     "fat": 23.465897529375
+    },
+    "2": {
+     "calories": 1156.0922775,
+     "protein": 76.94166703125002,
+     "carbs": 103.40128000000001,
+     "fat": 46.93179505875
+    },
+    "4": {
+     "calories": 2312.184555,
+     "protein": 153.88333406250004,
+     "carbs": 206.80256000000003,
+     "fat": 93.8635901175
+    },
+    "6": {
+     "calories": 3468.2768324999997,
+     "protein": 230.82500109375007,
+     "carbs": 310.20384,
+     "fat": 140.79538517625
+    },
+    "8": {
+     "calories": 4624.36911,
+     "protein": 307.7666681250001,
+     "carbs": 413.60512000000006,
+     "fat": 187.727180235
+    },
+    "12": {
+     "calories": 6936.5536649999995,
+     "protein": 461.65000218750015,
+     "carbs": 620.40768,
+     "fat": 281.5907703525
+    }
+   }
+  },
+  {
+   "id": "dal_tadka",
+   "title": "Dal tadka",
+   "complete": true,
+   "unresolved": [],
+   "ingredients": [
+    {
+     "name": "dry lentils",
+     "us": [
+      0.25,
+      "cup"
+     ],
+     "metric": [
+      48,
+      "g"
+     ],
+     "gramsPerServing": 48.0,
+     "record": "lentils_dry",
+     "note": "dry weight",
+     "perServingNutrition": {
+      "calories": 168.96,
+      "protein": 11.8224,
+      "carbs": 30.408,
+      "fat": 0.5088
+     }
+    },
+    {
+     "name": "onion",
+     "us": [
+      0.25,
+      "cup"
+     ],
+     "metric": [
+      40.0,
+      "g"
+     ],
+     "gramsPerServing": 40.0,
+     "record": "onion",
+     "note": "raw, chopped",
+     "perServingNutrition": {
+      "calories": 16.0,
+      "protein": 0.44,
+      "carbs": 3.736,
+      "fat": 0.04
+     }
+    },
+    {
+     "name": "ghee",
+     "us": [
+      5,
+      "g"
+     ],
+     "metric": [
+      5,
+      "g"
+     ],
+     "gramsPerServing": 5.0,
+     "record": "ghee",
+     "note": "USDA record has no household portion; weighed",
+     "perServingNutrition": {
+      "calories": 45.0,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 5.0
+     }
+    },
+    {
+     "name": "turmeric",
+     "us": [
+      0.25,
+      "tsp"
+     ],
+     "metric": [
+      0.75,
+      "g"
+     ],
+     "gramsPerServing": 0.75,
+     "record": "turmeric",
+     "note": "ground",
+     "perServingNutrition": {
+      "calories": 2.34,
+      "protein": 0.0726,
+      "carbs": 0.50355,
+      "fat": 0.024375
+     }
+    },
+    {
+     "name": "water",
+     "us": [
+      1,
+      "cup"
+     ],
+     "metric": [
+      236.588236,
+      "ml"
+     ],
+     "gramsPerServing": 237.0,
+     "record": "water",
+     "perServingNutrition": {
+      "calories": 0.0,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 0.0
+     }
+    },
+    {
+     "name": "salt",
+     "us": [
+      "to taste",
+      ""
+     ],
+     "metric": [
+      "to taste",
+      ""
+     ],
+     "gramsPerServing": 0.0,
+     "record": "salt",
+     "perServingNutrition": {
+      "calories": 0.0,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 0.0
+     }
+    }
+   ],
+   "perServing": {
+    "calories": 232.3,
+    "protein": 12.334999999999999,
+    "carbs": 34.647549999999995,
+    "fat": 5.573175
+   },
+   "wholeRecipe": {
+    "1": {
+     "calories": 232.3,
+     "protein": 12.334999999999999,
+     "carbs": 34.647549999999995,
+     "fat": 5.573175
+    },
+    "2": {
+     "calories": 464.6,
+     "protein": 24.669999999999998,
+     "carbs": 69.29509999999999,
+     "fat": 11.14635
+    },
+    "4": {
+     "calories": 929.2,
+     "protein": 49.339999999999996,
+     "carbs": 138.59019999999998,
+     "fat": 22.2927
+    },
+    "6": {
+     "calories": 1393.8000000000002,
+     "protein": 74.00999999999999,
+     "carbs": 207.88529999999997,
+     "fat": 33.43905
+    },
+    "8": {
+     "calories": 1858.4,
+     "protein": 98.67999999999999,
+     "carbs": 277.18039999999996,
+     "fat": 44.5854
+    },
+    "12": {
+     "calories": 2787.6000000000004,
+     "protein": 148.01999999999998,
+     "carbs": 415.77059999999994,
+     "fat": 66.8781
+    }
+   }
+  },
+  {
+   "id": "chicken_tikka_masala",
+   "title": "Chicken tikka masala (marinade eaten)",
+   "complete": false,
+   "unresolved": [
+    "garam masala"
+   ],
+   "ingredients": [
+    {
+     "name": "chicken breast",
+     "us": [
+      6,
+      "oz"
+     ],
+     "metric": [
+      170.097139,
+      "g"
+     ],
+     "gramsPerServing": 170.09713875,
+     "record": "chicken_breast",
+     "note": "raw, boneless",
+     "perServingNutrition": {
+      "calories": 204.1165665,
+      "protein": 38.27185621875,
+      "carbs": 0.0,
+      "fat": 4.45654503525
+     }
+    },
+    {
+     "name": "whole milk yogurt",
+     "us": [
+      0.25,
+      "cup"
+     ],
+     "metric": [
+      61.25,
+      "g"
+     ],
+     "gramsPerServing": 61.25,
+     "record": "whole_yogurt",
+     "perServingNutrition": {
+      "calories": 37.3625,
+      "protein": 2.125375,
+      "carbs": 2.85425,
+      "fat": 1.990625
+     }
+    },
+    {
+     "name": "tomato sauce",
+     "us": [
+      0.5,
+      "cup"
+     ],
+     "metric": [
+      122.5,
+      "g"
+     ],
+     "gramsPerServing": 122.5,
+     "record": "tomato_sauce",
+     "note": "canned",
+     "perServingNutrition": {
+      "calories": 29.4,
+      "protein": 1.47,
+      "carbs": 6.504749999999999,
+      "fat": 0.3675
+     }
+    },
+    {
+     "name": "heavy cream",
+     "us": [
+      1,
+      "tbsp"
+     ],
+     "metric": [
+      15,
+      "g"
+     ],
+     "gramsPerServing": 15.0,
+     "record": "heavy_cream",
+     "perServingNutrition": {
+      "calories": 51.0,
+      "protein": 0.42599999999999993,
+      "carbs": 0.42599999999999993,
+      "fat": 5.411999999999999
+     }
+    },
+    {
+     "name": "ghee",
+     "us": [
+      5,
+      "g"
+     ],
+     "metric": [
+      5,
+      "g"
+     ],
+     "gramsPerServing": 5.0,
+     "record": "ghee",
+     "note": "USDA record has no household portion; weighed",
+     "perServingNutrition": {
+      "calories": 45.0,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 5.0
+     }
+    },
+    {
+     "name": "ginger",
+     "us": [
+      1,
+      "tsp"
+     ],
+     "metric": [
+      2,
+      "g"
+     ],
+     "gramsPerServing": 2.0,
+     "record": "ginger",
+     "note": "raw",
+     "perServingNutrition": {
+      "calories": 1.6,
+      "protein": 0.0364,
+      "carbs": 0.3554,
+      "fat": 0.015
+     }
+    },
+    {
+     "name": "turmeric",
+     "us": [
+      0.25,
+      "tsp"
+     ],
+     "metric": [
+      0.75,
+      "g"
+     ],
+     "gramsPerServing": 0.75,
+     "record": "turmeric",
+     "note": "ground",
+     "perServingNutrition": {
+      "calories": 2.34,
+      "protein": 0.0726,
+      "carbs": 0.50355,
+      "fat": 0.024375
+     }
+    },
+    {
+     "name": "garam masala",
+     "us": [
+      1,
+      "tsp"
+     ],
+     "metric": [
+      2,
+      "g"
+     ],
+     "gramsPerServing": 2.0,
+     "record": null,
+     "note": "no exact USDA record found",
+     "perServingNutrition": null
+    }
+   ],
+   "knownPerServingSubtotal": {
+    "calories": 370.81906649999996,
+    "protein": 42.40223121875,
+    "carbs": 10.643949999999998,
+    "fat": 17.26604503525
+   },
+   "wholeRecipe": {
+    "1": {
+     "calories": 370.81906649999996,
+     "protein": 42.40223121875,
+     "carbs": 10.643949999999998,
+     "fat": 17.26604503525
+    },
+    "2": {
+     "calories": 741.6381329999999,
+     "protein": 84.8044624375,
+     "carbs": 21.287899999999997,
+     "fat": 34.5320900705
+    },
+    "4": {
+     "calories": 1483.2762659999999,
+     "protein": 169.608924875,
+     "carbs": 42.575799999999994,
+     "fat": 69.064180141
+    },
+    "6": {
+     "calories": 2224.914399,
+     "protein": 254.41338731250002,
+     "carbs": 63.863699999999994,
+     "fat": 103.59627021149998
+    },
+    "8": {
+     "calories": 2966.5525319999997,
+     "protein": 339.21784975,
+     "carbs": 85.15159999999999,
+     "fat": 138.128360282
+    },
+    "12": {
+     "calories": 4449.828798,
+     "protein": 508.82677462500004,
+     "carbs": 127.72739999999999,
+     "fat": 207.19254042299997
+    }
+   }
+  },
+  {
+   "id": "palak_paneer",
+   "title": "Palak paneer",
+   "complete": false,
+   "unresolved": [
+    "paneer"
+   ],
+   "ingredients": [
+    {
+     "name": "paneer",
+     "us": [
+      3.5,
+      "oz"
+     ],
+     "metric": [
+      100,
+      "g"
+     ],
+     "gramsPerServing": 100.0,
+     "record": null,
+     "note": "USDA survey record lists 22 g carbs per 100 g; held for dietitian review",
+     "perServingNutrition": null
+    },
+    {
+     "name": "spinach",
+     "us": [
+      2,
+      "cup"
+     ],
+     "metric": [
+      60,
+      "g"
+     ],
+     "gramsPerServing": 60.0,
+     "record": "spinach",
+     "note": "raw",
+     "perServingNutrition": {
+      "calories": 13.8,
+      "protein": 1.716,
+      "carbs": 2.178,
+      "fat": 0.234
+     }
+    },
+    {
+     "name": "onion",
+     "us": [
+      0.25,
+      "cup"
+     ],
+     "metric": [
+      40.0,
+      "g"
+     ],
+     "gramsPerServing": 40.0,
+     "record": "onion",
+     "note": "raw, chopped",
+     "perServingNutrition": {
+      "calories": 16.0,
+      "protein": 0.44,
+      "carbs": 3.736,
+      "fat": 0.04
+     }
+    },
+    {
+     "name": "ghee",
+     "us": [
+      5,
+      "g"
+     ],
+     "metric": [
+      5,
+      "g"
+     ],
+     "gramsPerServing": 5.0,
+     "record": "ghee",
+     "note": "USDA record has no household portion; weighed",
+     "perServingNutrition": {
+      "calories": 45.0,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 5.0
+     }
+    },
+    {
+     "name": "heavy cream",
+     "us": [
+      1,
+      "tbsp"
+     ],
+     "metric": [
+      15,
+      "g"
+     ],
+     "gramsPerServing": 15.0,
+     "record": "heavy_cream",
+     "perServingNutrition": {
+      "calories": 51.0,
+      "protein": 0.42599999999999993,
+      "carbs": 0.42599999999999993,
+      "fat": 5.411999999999999
+     }
+    }
+   ],
+   "knownPerServingSubtotal": {
+    "calories": 125.8,
+    "protein": 2.582,
+    "carbs": 6.34,
+    "fat": 10.686
+   },
+   "wholeRecipe": {
+    "1": {
+     "calories": 125.8,
+     "protein": 2.582,
+     "carbs": 6.34,
+     "fat": 10.686
+    },
+    "2": {
+     "calories": 251.6,
+     "protein": 5.164,
+     "carbs": 12.68,
+     "fat": 21.372
+    },
+    "4": {
+     "calories": 503.2,
+     "protein": 10.328,
+     "carbs": 25.36,
+     "fat": 42.744
+    },
+    "6": {
+     "calories": 754.8,
+     "protein": 15.491999999999999,
+     "carbs": 38.04,
+     "fat": 64.116
+    },
+    "8": {
+     "calories": 1006.4,
+     "protein": 20.656,
+     "carbs": 50.72,
+     "fat": 85.488
+    },
+    "12": {
+     "calories": 1509.6,
+     "protein": 30.983999999999998,
+     "carbs": 76.08,
+     "fat": 128.232
+    }
+   }
+  },
+  {
+   "id": "chicken_biryani",
+   "title": "Chicken biryani",
+   "complete": false,
+   "unresolved": [
+    "dry basmati rice",
+    "garam masala"
+   ],
+   "ingredients": [
+    {
+     "name": "chicken breast",
+     "us": [
+      5,
+      "oz"
+     ],
+     "metric": [
+      141.747616,
+      "g"
+     ],
+     "gramsPerServing": 141.747615625,
+     "record": "chicken_breast",
+     "note": "raw, boneless",
+     "perServingNutrition": {
+      "calories": 170.09713875,
+      "protein": 31.893213515625003,
+      "carbs": 0.0,
+      "fat": 3.7137875293750007
+     }
+    },
+    {
+     "name": "dry basmati rice",
+     "us": [
+      0.25,
+      "cup"
+     ],
+     "metric": [
+      46,
+      "g"
+     ],
+     "gramsPerServing": 46.0,
+     "record": null,
+     "note": "no exact USDA record found; white rice not substituted",
+     "perServingNutrition": null
+    },
+    {
+     "name": "onion",
+     "us": [
+      0.25,
+      "cup"
+     ],
+     "metric": [
+      40.0,
+      "g"
+     ],
+     "gramsPerServing": 40.0,
+     "record": "onion",
+     "note": "raw, chopped",
+     "perServingNutrition": {
+      "calories": 16.0,
+      "protein": 0.44,
+      "carbs": 3.736,
+      "fat": 0.04
+     }
+    },
+    {
+     "name": "ghee",
+     "us": [
+      7,
+      "g"
+     ],
+     "metric": [
+      7,
+      "g"
+     ],
+     "gramsPerServing": 7.0,
+     "record": "ghee",
+     "note": "USDA record has no household portion; weighed",
+     "perServingNutrition": {
+      "calories": 63.0,
+      "protein": 0.0,
+      "carbs": 0.0,
+      "fat": 7.0
+     }
+    },
+    {
+     "name": "turmeric",
+     "us": [
+      0.25,
+      "tsp"
+     ],
+     "metric": [
+      0.75,
+      "g"
+     ],
+     "gramsPerServing": 0.75,
+     "record": "turmeric",
+     "note": "ground",
+     "perServingNutrition": {
+      "calories": 2.34,
+      "protein": 0.0726,
+      "carbs": 0.50355,
+      "fat": 0.024375
+     }
+    },
+    {
+     "name": "garam masala",
+     "us": [
+      1,
+      "tsp"
+     ],
+     "metric": [
+      2,
+      "g"
+     ],
+     "gramsPerServing": 2.0,
+     "record": null,
+     "note": "no exact USDA record found",
+     "perServingNutrition": null
+    }
+   ],
+   "knownPerServingSubtotal": {
+    "calories": 251.43713875,
+    "protein": 32.405813515625006,
+    "carbs": 4.23955,
+    "fat": 10.778162529374999
+   },
+   "wholeRecipe": {
+    "1": {
+     "calories": 251.43713875,
+     "protein": 32.405813515625006,
+     "carbs": 4.23955,
+     "fat": 10.778162529374999
+    },
+    "2": {
+     "calories": 502.8742775,
+     "protein": 64.81162703125001,
+     "carbs": 8.4791,
+     "fat": 21.556325058749998
+    },
+    "4": {
+     "calories": 1005.748555,
+     "protein": 129.62325406250002,
+     "carbs": 16.9582,
+     "fat": 43.112650117499996
+    },
+    "6": {
+     "calories": 1508.6228325,
+     "protein": 194.43488109375005,
+     "carbs": 25.4373,
+     "fat": 64.66897517625
+    },
+    "8": {
+     "calories": 2011.49711,
+     "protein": 259.24650812500005,
+     "carbs": 33.9164,
+     "fat": 86.22530023499999
+    },
+    "12": {
+     "calories": 3017.245665,
+     "protein": 388.8697621875001,
+     "carbs": 50.8746,
+     "fat": 129.3379503525
+    }
+   }
+  }
+ ]
+}

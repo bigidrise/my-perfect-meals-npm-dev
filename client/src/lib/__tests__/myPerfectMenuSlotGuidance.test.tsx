@@ -259,3 +259,16 @@ describe("Meal slot highlighting and unknown-category fallback", () => {
     expect(document.querySelector(".sm\\:flex")).toBeInTheDocument();
   });
 });
+
+describe("Builder Menu button destination", () => {
+  it.each(["breakfast", "lunch"] as const)("opens Add to Plan marking %s, and waits for the user's choice", async slot => {
+    const onSelect = jest.fn();
+    render(<MealPlanDestinationPicker open onOpenChange={jest.fn()} title="Frittata" menuIdeaType="breakfast"
+      initialDestination={{ dateISO: "2026-10-09", slot }} onSelect={onSelect} />);
+    const meal = slot === "breakfast" ? /Meal 1/ : /Meal 2/;
+    await waitFor(() => expect(screen.getByRole("button", { name: meal })).toBeEnabled());
+    expect(screen.getByRole("button", { name: meal })).toHaveTextContent("Suggested slot");
+    expect(screen.queryByText("Replace existing meal?")).not.toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});

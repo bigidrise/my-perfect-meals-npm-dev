@@ -7,13 +7,10 @@ import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel
 
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Sparkles, BookOpen, Globe, Wand2, Users, ShieldCheck,
-  TrendingUp, BarChart2, Award, ArrowRight,
-  ChevronLeft, ChevronRight, X, Volume2, VolumeX, Pause, Play,
-} from "lucide-react";
+import { Sparkles, BookOpen, Globe, Wand2, Users, ShieldCheck, TrendingUp, BarChart2, Award, ArrowRight, ChevronLeft, ChevronRight, Volume2, VolumeX, Pause, Play } from "lucide-react";
 import { ttsService } from "@/lib/tts";
 import { LEGACY_CHEF_NARRATION_ENABLED } from "@shared/legacyNarration";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const DISMISS_KEY   = "mpm.dismiss.chefCoPilotWalkthrough";
 const NARRATION_KEY = "mpm.copilot.narration.enabled";
@@ -380,10 +377,9 @@ export default function ChefCoPilotWalkthrough({ isOpen, onClose, onApply, onBoo
               </div>
               <div className="flex items-center gap-2">
                 <NarrationControls />
-                <button type="button" onClick={handleClose}
-                  className="p-1.5 rounded-full bg-white/8 text-white/40 active:scale-95 transition-transform">
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                <ModalCloseButton
+                  onClick={handleClose}
+                />
               </div>
             </div>
 

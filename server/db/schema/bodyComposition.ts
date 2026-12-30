@@ -7,7 +7,8 @@ export const scanMethodEnum = pgEnum("scan_method", [
   "BodPod",
   "Calipers",
   "Smart Scale",
-  "Other"
+  "Other",
+  "Calculator Estimate"
 ]);
 
 export const bodyFatSourceEnum = pgEnum("body_fat_source", [
@@ -35,7 +36,7 @@ export const bodyFatEntries = pgTable("body_fat_entries", {
 export const insertBodyFatSchema = createInsertSchema(bodyFatEntries, {
   currentBodyFatPct: z.string().or(z.number()),
   goalBodyFatPct: z.string().or(z.number()).optional().nullable(),
-  scanMethod: z.enum(["DEXA", "BodPod", "Calipers", "Smart Scale", "Other"]),
+  scanMethod: z.enum(["DEXA", "BodPod", "Calipers", "Smart Scale", "Other", "Calculator Estimate"]),
   source: z.enum(["client", "trainer", "physician"]).optional(),
   createdById: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),

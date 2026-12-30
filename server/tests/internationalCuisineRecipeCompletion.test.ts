@@ -588,12 +588,12 @@ describe("International Cuisine Recipe Completion Regression", () => {
     },
   );
 
-  test("Soul Food Smothered Turkey Wings: Gate 3 plausibility retry also sends early ingredient specification hints on Attempt 1 so Attempt 2 succeeds cleanly", async () => {
+  test("Soul Food Smothered Turkey Wings: an implausible estimate without USDA evidence fails closed with one AI request", async () => {
     mockedLoadEnvelope.mockResolvedValue(
       makeEnvelope({ cuisinePreference: "Soul Food" }),
     );
 
-    // Attempt 1: under-reported calories (ratio ~0.30) AND unspecified "turkey wings"
+    // The only attempt: under-reported calories (ratio ~0.30) AND unspecified "turkey wings"
     mockOpenAICreate.mockResolvedValueOnce(
       aiJson({
         name: "Smothered Turkey Wings",
@@ -610,23 +610,6 @@ describe("International Cuisine Recipe Completion Regression", () => {
       }),
     );
 
-    // Attempt 2: both calorie ratio AND specification fixed in one retry
-    mockOpenAICreate.mockResolvedValueOnce(
-      aiJson({
-        name: "Smothered Turkey Wings",
-        description: "Tender bone-in skin-on turkey wings in savory gravy.",
-        ingredients: [
-          { name: "raw bone-in skin-on turkey wings", quantity: "8", unit: "oz" },
-          { name: "olive oil", quantity: "1", unit: "tbsp" },
-          { name: "all-purpose wheat flour", quantity: "2", unit: "tbsp" },
-          { name: "onion", quantity: "1", unit: "medium" },
-        ],
-        instructions: ["Brown raw bone-in skin-on turkey wings in olive oil and braise with onion and flour gravy."],
-        calories: 580, protein: 46, starchyCarbs: 18, fibrousCarbs: 4, fat: 32,
-        cookingTime: "60 minutes", difficulty: "Medium",
-      }),
-    );
-
     const result = await generateFromDescriptionUnified(
       "Smothered Turkey Wings. Tender turkey wings in rich savory gravy.",
       "dinner",
@@ -634,32 +617,9 @@ describe("International Cuisine Recipe Completion Regression", () => {
       undefined, undefined, undefined, false, true,
     );
 
-    expect(result.success).toBe(true);
-    expect(mockOpenAICreate).toHaveBeenCalledTimes(2);
-    const retryMessages = mockOpenAICreate.mock.calls[1][0].messages as Array<{ content: string }>;
-    const retryPrompt = retryMessages.map(m => m.content).join("\n");
-    expect(retryPrompt).toContain("NUTRITION MISMATCH");
-    expect(retryPrompt).toContain("ALSO FIX INGREDIENT SPECIFICATIONS");
-    expect(retryPrompt).toContain("turkey wings");
-    expect(retryPrompt).toContain("Reconcile ingredient quantities, preparation instructions");
-    expect(retryPrompt).toContain("Do not proportionally scale unrelated macros");
-    expect(retryPrompt).toContain("Preserve all active allergy");
-    expect(result.meal!.name).toBe("Smothered Turkey Wings");
-    expect(result.meal!.calories).toBe(580);
-    expect(result.meal!.protein).toBe(46);
-    expect(result.meal!.fat).toBe(32);
-    expect(result.meal!.ingredients).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: "raw bone-in skin-on turkey wings",
-          quantity: "8",
-          unit: "oz",
-        }),
-      ]),
-    );
-    expect(JSON.stringify(result.meal!.instructions)).toContain(
-      "Brown raw bone-in skin-on turkey wings",
-    );
+    expect(result.success).toBe(false);
+    expect(result.meal).toBeUndefined();
+    expect(mockOpenAICreate).toHaveBeenCalledTimes(1);
   });
 
   test("Bounded 1-pass targeted ingredient specification repair recovers a valid meal on Attempt 2/2 and re-runs full validation", async () => {
@@ -667,23 +627,23 @@ describe("International Cuisine Recipe Completion Regression", () => {
       makeEnvelope({ cuisinePreference: "Soul Food" }),
     );
 
-    // Attempt 1: calorie plausibility fail
+    // Attempt 1: nutrition is plausible, Gate 8 contains a blocking contradictory skin specification
     mockOpenAICreate.mockResolvedValueOnce(
       aiJson({
         name: "Smothered Turkey Wings",
         description: "Savory turkey wings in gravy.",
         ingredients: [
-          { name: "turkey wings", quantity: "24", unit: "oz" },
-          { name: "olive oil", quantity: "0.5", unit: "cup" },
+          { name: "raw bone-in skinless skin-on turkey wings", quantity: "8", unit: "oz" },
+          { name: "olive oil", quantity: "1", unit: "tbsp" },
           { name: "onion", quantity: "1", unit: "medium" },
         ],
-        instructions: ["Brown turkey wings in olive oil and braise with onion."],
-        calories: 500, protein: 45, starchyCarbs: 10, fibrousCarbs: 3, fat: 30,
+        instructions: ["Brown raw bone-in skin-on turkey wings in olive oil and braise with onion."],
+        calories: 540, protein: 44, starchyCarbs: 10, fibrousCarbs: 3, fat: 32,
         cookingTime: "60 minutes", difficulty: "Medium",
       }),
     );
 
-    // Attempt 2: calorie plausibility passes, Gate 8 contains a blocking contradictory skin specification
+    // Attempt 2: same result, Gate 8 contains a blocking contradictory skin specification
     mockOpenAICreate.mockResolvedValueOnce(
       aiJson({
         name: "Smothered Turkey Wings",

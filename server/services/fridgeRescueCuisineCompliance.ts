@@ -1,3 +1,4 @@
+import { applyNutritionReconciliation, recipeTotalServingFields } from "./recipeNutritionReconciliation";
 import OpenAI from "openai";
 
 export interface CuisineMealCandidate {
@@ -153,7 +154,7 @@ strict ${cuisine} culinary identity validation.
 ${ingredientRule}
 Rewrite each failed candidate as a culturally plausible ${cuisine} dish or adaptation.
 Preserve all applicable dietary and medical characteristics visible in the candidate.
-Return complete recipes with realistic nutrition estimates. Do not merely rename a generic dish.
+Return complete recipes with realistic nutrition estimates, as totals for the whole recipe. Do not merely rename a generic dish.
 
 Failed candidates:
 ${JSON.stringify(failedMeals)}
@@ -204,10 +205,14 @@ export async function enforceFridgeRescueCuisineCompliance<T extends CuisineMeal
   repairAssessments.forEach((assessment, repairIndex) => {
     if (assessment.index === repairIndex && assessment.compliant) {
       const originalIndex = failedIndexes[repairIndex];
-      acceptedRepairs.set(originalIndex, {
-        ...input.meals[originalIndex],
-        ...repaired[repairIndex],
-      });
+      const original = input.meals[originalIndex] as any;
+      const merged = { ...original, ...repaired[repairIndex] };
+      // A repaired recipe needs its own numbers and per-serving values.
+      if (original.servings) {
+        if (!applyNutritionReconciliation(merged, 1).ok) return;
+        Object.assign(merged, recipeTotalServingFields(merged, original.servings));
+      }
+      acceptedRepairs.set(originalIndex, merged);
     }
   });
 

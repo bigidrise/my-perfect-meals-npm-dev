@@ -9,6 +9,7 @@ import {
   isPersonalJourneyDashboard, journeyDashboardContextKey, journeyDestinationAllowed,
   type JourneyDashboardAccount,
 } from "@/lib/guidedJourney/dashboardScope";
+import { boardExplanationAllowed } from "@/lib/guidedJourney/explanation";
 import { GettingStartedCardView } from "@/components/dashboard/GettingStartedCardView";
 import { createGuidedJourneyService, type JourneyAccount } from "../../../../server/services/guidedJourney/service";
 import { createEmptyWeekStructure } from "../../../../shared/schema/weeklyBoard";
@@ -71,7 +72,7 @@ test("fresh paid account renders authoritative current and remaining stages with
   request.mockResolvedValue(await snapshot());
   const options = input();
   render(<Harness options={options} />);
-  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(3));
+  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
   expect(within(screen.getAllByRole("listitem")[0]).getByText("Current")).toBeTruthy();
   expect(within(screen.getAllByRole("listitem")[1]).getByText("Remaining")).toBeTruthy();
   expect(screen.getByTestId("guided-journey-continue").hasAttribute("disabled")).toBe(false);
@@ -82,14 +83,31 @@ test("fresh paid account renders authoritative current and remaining stages with
     method: "GET", cache: "no-store", signal: expect.any(AbortSignal),
   }));
 });
-test("completed paid account has three completed stages and never repeats onboarding", async () => {
-  request.mockResolvedValue(await snapshot({ configured: true, saved: true }));
+test("completed setup needs no meal plan and offers optional next actions", async () => {
+  request.mockResolvedValue(await snapshot({ configured: true }));
   const options = input();
   render(<Harness options={options} />);
-  await waitFor(() => expect(screen.getAllByText("Completed")).toHaveLength(3));
-  expect(screen.getByText("Your setup is complete.")).toBeTruthy();
-  expect(screen.getByTestId("guided-journey-continue").hasAttribute("disabled")).toBe(true);
+  await waitFor(() => expect(screen.getAllByText("Completed")).toHaveLength(2));
+  expect(screen.getByText("Your setup is complete!")).toBeTruthy();
+  expect(screen.queryByTestId("guided-journey-continue")).toBeNull();
+  expect(screen.queryByText("Create Your Meal Plan")).toBeNull();
   expect(options.navigate).not.toHaveBeenCalled();
+});
+test("optional actions open only when tapped", async () => {
+  request.mockResolvedValue(await snapshot({ configured: true }));
+  const onOpen = jest.fn();
+  function Optional() {
+    const journey = useGuidedJourneyDashboard(input());
+    return <GettingStartedCardView model={journey.model} onContinue={jest.fn()} onRetry={jest.fn()}
+      onPauseResume={jest.fn()} onToggleAutomatic={jest.fn()} onRestart={jest.fn()} onOpen={onOpen} showAskChef />;
+  }
+  render(<Optional />);
+  await screen.findByTestId("guided-journey-optional");
+  expect(onOpen).not.toHaveBeenCalled();
+  for (const name of ["Create Meals or Meal Plans", "Open Ask Chef", "Explore App Library"]) {
+    fireEvent.click(screen.getByRole("button", { name }));
+  }
+  expect(onOpen.mock.calls.flat()).toEqual(["/builders", "/coach-corner/home", "/learn"]);
 });
 test.each([false, true])("Free access renders exactly two stages, configured=%s", async configured => {
   request.mockResolvedValue(await snapshot({ free: true, configured }));
@@ -97,7 +115,7 @@ test.each([false, true])("Free access renders exactly two stages, configured=%s"
   await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
   expect(screen.queryByText("Create Your Meal Plan")).toBeNull();
   expect(screen.queryByText(/upgrade/i)).toBeNull();
-  expect(screen.getByTestId("guided-journey-continue").hasAttribute("disabled")).toBe(configured);
+  expect(screen.queryByTestId("guided-journey-continue") === null).toBe(configured);
 });
 test("manual Continue rechecks account and endpoint, then uses only existing onboarding", async () => {
   request.mockResolvedValue(await snapshot());
@@ -110,8 +128,8 @@ test("manual Continue rechecks account and endpoint, then uses only existing onb
   expect(request).toHaveBeenCalledTimes(2);
 });
 test.each([
+  [{}, "/onboarding"],
   [{ onboarded: true }, "/macro-counter"],
-  [{ configured: true }, "/general-nutrition-builder/build"],
 ] as const)("manual continuation uses the authoritative existing destination %s", async (setup, destination) => {
   request.mockResolvedValue(await snapshot(setup));
   const options = input();
@@ -124,7 +142,7 @@ test("Pause, Resume and Disable are local; Restart requests explanations without
   request.mockResolvedValue(await snapshot({ configured: true, saved: true }));
   const options = input();
   render(<Harness options={options} />);
-  await waitFor(() => expect(screen.getAllByText("Completed")).toHaveLength(3));
+  await waitFor(() => expect(screen.getAllByText("Completed")).toHaveLength(2));
   fireEvent.click(screen.getByText("Guidance controls"));
   fireEvent.click(screen.getByRole("button", { name: "Pause Guidance" }));
   expect(screen.getByText(/Guidance is paused/)).toBeTruthy();
@@ -136,7 +154,7 @@ test("Pause, Resume and Disable are local; Restart requests explanations without
   expect(screen.getByText(/Automatic guidance is off/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Restart Guidance" })); });
   expect(screen.getByText(/Replay requested/)).toBeTruthy();
-  expect(screen.getAllByText("Completed")).toHaveLength(3);
+  expect(screen.getAllByText("Completed")).toHaveLength(2);
   expect(createGuidancePreferenceStore({ accountId: account.id }).read().preferences)
     .toMatchObject({ automaticExplanationsEnabled: false, replayRequested: true });
   expect(options.navigate).not.toHaveBeenCalled();
@@ -145,7 +163,7 @@ test("Pause, Resume and Disable are local; Restart requests explanations without
 });
 test("paused and disabled settings survive unmount/reload and manual Continue preserves off", async () => {
   createGuidancePreferenceStore({ accountId: account.id }).apply("disable_automatic");
-  request.mockResolvedValue(await snapshot({ configured: true }));
+  request.mockResolvedValue(await snapshot({ onboarded: true }));
   const options = input();
   const first = render(<Harness options={options} />);
   await waitFor(() => expect(screen.getByTestId("guided-journey-continue").hasAttribute("disabled")).toBe(false));
@@ -154,7 +172,7 @@ test("paused and disabled settings survive unmount/reload and manual Continue pr
   render(<Harness options={options} />);
   await waitFor(() => expect(screen.getByTestId("guided-journey-continue").hasAttribute("disabled")).toBe(false));
   fireEvent.click(screen.getByTestId("guided-journey-continue"));
-  await waitFor(() => expect(options.navigate).toHaveBeenCalledWith("/general-nutrition-builder/build"));
+  await waitFor(() => expect(options.navigate).toHaveBeenCalledWith("/macro-counter"));
   expect(createGuidancePreferenceStore({ accountId: account.id }).read().preferences)
     .toMatchObject({ mode: "paused", automaticExplanationsEnabled: false });
 });
@@ -166,13 +184,13 @@ test("failed reads display no invented stages, block navigation, and Retry recov
   expect(screen.queryByRole("list")).toBeNull();
   expect(screen.getByTestId("guided-journey-continue").hasAttribute("disabled")).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(3));
+  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
   expect(options.navigate).not.toHaveBeenCalled();
 });
 test.each([
-  { configured: true, partialTargets: true }, { configured: true, builder: null },
-  { configured: true, builder: "diabetic" }, { builder: "unregistered_builder" },
-])("unknown progress or unsupported assignments never navigate: %j", async setup => {
+  { configured: true, partialTargets: true }, { configured: true }, { configured: true, builder: null },
+  { configured: true, builder: "diabetic" }, { configured: true, builder: "unregistered_builder" },
+])("finished or ambiguous setup never navigates: %j", async setup => {
   request.mockResolvedValue(await snapshot(setup));
   const options = input();
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
@@ -182,22 +200,21 @@ test.each([
   expect(options.navigate).not.toHaveBeenCalled();
   expect(options.refreshAccount).not.toHaveBeenCalled();
 });
-test("plan completion changing after render cannot send the user back into a Builder", async () => {
-  request.mockResolvedValueOnce(await snapshot({ configured: true }))
-    .mockResolvedValueOnce(await snapshot({ configured: true, saved: true }));
+test("setup completing after render does not send the user anywhere", async () => {
+  request.mockResolvedValueOnce(await snapshot({ onboarded: true }))
+    .mockResolvedValueOnce(await snapshot({ configured: true }));
   const options = input();
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(result.current.model.canContinue).toBe(true));
   await act(async () => { await result.current.continueSetup(); });
-  expect(result.current.model.statusText).toBe("Your setup is complete.");
+  expect(result.current.model.statusText).toBe("Your setup is complete!");
   expect(options.navigate).not.toHaveBeenCalled();
 });
-test.each(["expired", "assigned_elsewhere", "professional"])("fresh account check prevents %s navigation", async change => {
-  request.mockResolvedValue(await snapshot({ configured: true }));
+test.each(["sandbox", "professional"])("fresh account check prevents %s navigation", async change => {
+  request.mockResolvedValue(await snapshot({ onboarded: true }));
   const options = input();
-  const changed: Partial<JourneyDashboardAccount> = change === "expired" ? { accessTier: "FREE" }
-    : change === "professional" ? { professionalRole: "physician" as const }
-      : { activeBoard: "diabetic" as const };
+  const changed: Partial<JourneyDashboardAccount> = change === "professional"
+    ? { professionalRole: "physician" as const } : { isSandbox: true };
   options.refreshAccount.mockResolvedValue({ ...account, ...changed });
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(result.current.model.canContinue).toBe(true));
@@ -205,7 +222,7 @@ test.each(["expired", "assigned_elsewhere", "professional"])("fresh account chec
   expect(options.navigate).not.toHaveBeenCalled();
 });
 test("failed pre-navigation read is an error, not a reset or navigation", async () => {
-  request.mockResolvedValueOnce(await snapshot({ configured: true })).mockRejectedValueOnce(new Error("failed"));
+  request.mockResolvedValueOnce(await snapshot({ onboarded: true })).mockRejectedValueOnce(new Error("failed"));
   const options = input();
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(result.current.model.canContinue).toBe(true));
@@ -218,13 +235,13 @@ test("account switching hides pending old progress and does not inherit disabled
   const pending = deferred<JourneySnapshot>();
   createGuidancePreferenceStore({ accountId: account.id }).apply("disable_automatic");
   const b = { ...account, id: "account-b" };
-  request.mockReturnValueOnce(pending.promise).mockResolvedValue(await snapshot({ id: b.id, configured: true }));
+  request.mockReturnValueOnce(pending.promise).mockResolvedValue(await snapshot({ id: b.id, onboarded: true }));
   const { result, rerender } = renderHook(({ options }) => useGuidedJourneyDashboard(options),
     { initialProps: { options: input() } });
   rerender({ options: input(b) });
   await waitFor(() => expect(result.current.model.canContinue).toBe(true));
   await act(async () => { pending.resolve(await snapshot({ configured: true, saved: true })); });
-  expect(result.current.model.stages[2].state).toBe("incomplete");
+  expect(result.current.model.stages[1].state).toBe("incomplete");
   expect(result.current.model.automaticDisabled).toBe(false);
   expect(localStorage.getItem(guidancePreferenceKey({ accountId: b.id }))).toBeNull();
 });
@@ -248,7 +265,7 @@ test("stale preference callbacks from A cannot modify B or a later A session", a
   expect(localStorage.getItem(guidancePreferenceKey({ accountId: account.id }))).toBeNull();
 });
 test("an in-flight Continue from account A cannot navigate after switching to B", async () => {
-  request.mockResolvedValue(await snapshot({ configured: true }));
+  request.mockResolvedValue(await snapshot({ onboarded: true }));
   const options = input();
   const pending = deferred<JourneyDashboardAccount>();
   options.refreshAccount.mockReturnValue(pending.promise);
@@ -258,14 +275,14 @@ test("an in-flight Continue from account A cannot navigate after switching to B"
   let continuing!: ReturnType<typeof result.current.continueSetup>;
   act(() => { continuing = result.current.continueSetup(); });
   const b = { ...account, id: "account-b" };
-  request.mockResolvedValue(await snapshot({ id: b.id, configured: true }));
+  request.mockResolvedValue(await snapshot({ id: b.id, onboarded: true }));
   rerender({ options: input(b) });
   await act(async () => { pending.resolve(account); await continuing; });
   expect(options.navigate).not.toHaveBeenCalled();
   expect(localStorage.length).toBe(0);
 });
 test("live workspace changes block continuation even before a rerender", async () => {
-  request.mockResolvedValue(await snapshot({ configured: true }));
+  request.mockResolvedValue(await snapshot({ onboarded: true }));
   const options = input();
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(result.current.model.canContinue).toBe(true));
@@ -275,7 +292,7 @@ test("live workspace changes block continuation even before a rerender", async (
   expect(options.navigate).not.toHaveBeenCalled();
 });
 test("rapid clicks cannot send duplicate navigation or parallel continuation", async () => {
-  request.mockResolvedValue(await snapshot({ configured: true }));
+  request.mockResolvedValue(await snapshot({ onboarded: true }));
   const options = input();
   const pending = deferred<JourneyDashboardAccount>();
   options.refreshAccount.mockReturnValue(pending.promise);
@@ -330,42 +347,43 @@ test("foreign, inconsistent, private-extra and nonpersonal endpoint payloads are
   for (const modified of [
     { ...original, scope: { ...original.scope, actorId: "account-b" } },
     { ...original, scope: { ...original.scope, subjectId: "household-private" } },
-    { ...original, status: "complete" }, { ...original, journeyType: "professional" },
-    { ...original, targets: { calories: 1800 } }, { ...original, steps: original.steps.slice(0, 2) },
+    { ...original, status: "in_progress" }, { ...original, journeyType: "professional" },
+    { ...original, targets: { calories: 1800 } }, { ...original, steps: original.steps.slice(0, 1) },
+    { ...original, mealPlan: { state: "complete", reason: "forged" } },
   ]) expect(() => parsePersonalJourneyProgress(modified, account.id)).toThrow();
 });
 test("a forged external/internal destination is not a manual navigation target", async () => {
-  const original = await snapshot({ configured: true });
+  const original = await snapshot({ onboarded: true });
   for (const route of ["https://example.com", "/pro/clients/private", "/select-builder", "/onboarding"]) {
     expect(journeyDestinationAllowed({ ...original,
       nextAction: { kind: "open_existing_activity", route } }, account)).toBe(false);
   }
 });
-test("a conflicting professional Builder assignment is not overwritten or navigated", async () => {
+test("a conflicting professional Builder assignment keeps the walkthrough closed, not setup", async () => {
   const original = await snapshot({ configured: true });
   const owner = { ...account, studioMembership: {
     studioId: "studio", studioName: null, studioType: null, membershipId: "membership",
     ownerUserId: null, assignedBuilder: "diabetic",
   } };
-  expect(journeyDestinationAllowed(original, owner)).toBe(false);
+  expect(original.status).toBe("complete");
+  expect(boardExplanationAllowed(original, account)).toBe(true);
+  expect(boardExplanationAllowed(original, owner)).toBe(false);
   expect(owner.studioMembership.assignedBuilder).toBe("diabetic");
 });
-test("unknown later evidence explains the disabled Continue even before onboarding completes", async () => {
+test("an unsupported Builder never holds up setup", async () => {
   request.mockResolvedValue(await snapshot({ builder: "unregistered_builder" }));
   const { result } = renderHook(() => useGuidedJourneyDashboard(input()));
   await waitFor(() => expect(result.current.model.loading).toBe(false));
-  expect(result.current.model.statusText).toContain("assigned Meal Builder isn't available yet");
-  expect(result.current.model.canContinue).toBe(false);
-  expect(result.current.model.canRetry).toBe(true);
+  expect(result.current.model.canContinue).toBe(true);
+  expect(result.current.model.canRetry).toBe(false);
 });
 
-test("supported clinical builder assignment routes to its authorized builder when account matches", async () => {
+test("a clinical Builder account is complete without any meal plan", async () => {
   const diabeticOwner: JourneyDashboardAccount = { ...account, activeBoard: "diabetic" };
   request.mockResolvedValue(await snapshot({ configured: true, builder: "diabetic" }));
   const options = input(diabeticOwner);
   const { result } = renderHook(() => useGuidedJourneyDashboard(options));
   await waitFor(() => expect(result.current.model.loading).toBe(false));
-  expect(result.current.model.canContinue).toBe(true);
-  await act(async () => { await result.current.continueSetup(); });
-  expect(options.navigate).toHaveBeenCalledWith("/diabetic-menu-builder");
+  expect(result.current.model.complete).toBe(true);
+  expect(result.current.model.canContinue).toBe(false);
 });

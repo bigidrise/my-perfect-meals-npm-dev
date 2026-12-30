@@ -8,10 +8,8 @@ import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
 import { computePartnerLifecycle, LifecycleResult } from "@shared/partnerLifecycle";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import {
-  ArrowLeft, Search, User, Check, X, ChevronRight, Plus, Shield,
-  Award, DollarSign, Calendar, Activity, Clock, Loader2, CheckCircle
-} from "lucide-react";
+import { ArrowLeft, Search, User, Check, ChevronRight, Plus, Shield, Award, DollarSign, Calendar, Activity, Clock, Loader2, CheckCircle } from "lucide-react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -514,9 +512,9 @@ export default function PartnerManagement() {
                 <p className="text-sm font-semibold text-white truncate">{userDisplayName(selectedUser)}</p>
                 <p className="text-xs text-white/50 truncate">{selectedUser.email}</p>
               </div>
-              <button onClick={() => { setSelectedUser(null); setPartnerRecord(null); setLifecycle(null); setShowCreateForm(false); }} className="text-white/40 active:text-white/70">
-                <X className="h-4 w-4" />
-              </button>
+              <ModalCloseButton
+                onClick={() => { setSelectedUser(null); setPartnerRecord(null); setLifecycle(null); setShowCreateForm(false); }}
+              />
             </div>
           )}
 

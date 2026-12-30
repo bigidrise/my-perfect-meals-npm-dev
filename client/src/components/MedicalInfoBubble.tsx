@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { HeartPulse, X, Shield, Plus } from 'lucide-react';
+import { HeartPulse, Shield, Plus } from "lucide-react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const CRITICAL_BADGE_LABEL_MATCHES = [
   "cardiac",
@@ -81,13 +82,10 @@ export default function MedicalInfoBubble({ badges, description }: MedicalInfoBu
               <HeartPulse className="w-4 h-4" />
               Health & Medical Tags
             </h4>
-            <button
+            <ModalCloseButton
               onClick={() => setIsOpen(false)}
-              className="text-white/60 hover:text-white/90 transition-colors"
               aria-label="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            />
           </div>
 
           {/* Description */}

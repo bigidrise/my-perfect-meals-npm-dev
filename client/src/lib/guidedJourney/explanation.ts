@@ -13,15 +13,10 @@ const copy: Record<JourneyStepId, { title: string; description: string; primaryL
     description: "Now we'll calculate your daily calories, protein, carbohydrates, and fats using your information. Review your results and save them when you're ready.",
     primaryLabel: "Open Calculator",
   },
-  saved_meal_plan: {
-    title: "Let's Create Your First Meal",
-    description: "Your nutrition information is ready. Now we'll show you how to create a meal and add it to your Meal Builder so you can start building your meal plan.",
-    primaryLabel: "Create My First Meal",
-  },
 };
 
 export interface GuidedJourneyExplanationModel {
-  stageId: JourneyStepId;
+  stageId: JourneyStepId | "saved_meal_plan";
   title: string;
   description: string;
   indicator: string;
@@ -35,14 +30,21 @@ export interface GuidedJourneyExplanationModel {
 export function explanationJourneyAllowed(
   snapshot: JourneySnapshot, account: JourneyDashboardAccount | null,
 ): boolean {
-  if (!account || account.role !== "client" || account.professionalRole || account.isSandbox
-    || snapshot.scope.workspace !== "personal" || snapshot.scope.actorId !== account.id
-    || snapshot.scope.subjectId !== account.id
-    || !["in_progress", "complete"].includes(snapshot.status)
-    || snapshot.steps.some(step => step.evidence.state === "unknown")) return false;
-  const mealStage = snapshot.steps.find(step => step.id === "saved_meal_plan");
-  return mealStage?.evidence.state === "not_applicable"
-    || (!!mealBuilderGuidance(snapshot.builderKey) && journeyMealBuilderAllowed(account, snapshot.builderKey ?? undefined));
+  return !!account && account.role === "client" && !account.professionalRole && !account.isSandbox
+    && snapshot.scope.workspace === "personal" && snapshot.scope.actorId === account.id
+    && snapshot.scope.subjectId === account.id
+    && ["in_progress", "complete"].includes(snapshot.status)
+    && !snapshot.steps.some(step => step.evidence.state === "unknown");
+}
+
+/** The optional Meal Builder walkthrough keeps its own evidence and access checks. */
+export function boardExplanationAllowed(
+  snapshot: JourneySnapshot, account: JourneyDashboardAccount | null,
+): boolean {
+  return explanationJourneyAllowed(snapshot, account)
+    && ["complete", "incomplete"].includes(snapshot.mealPlan.state)
+    && !!mealBuilderGuidance(snapshot.builderKey)
+    && journeyMealBuilderAllowed(account!, snapshot.builderKey ?? undefined);
 }
 
 export function explanationStages(snapshot: JourneySnapshot) {
@@ -60,7 +62,7 @@ export function explanationModel(
   return {
     stageId, ...copy[stageId],
     indicator: `Stage ${index + 1} of ${stages.length}${replay ? " · Explanation replay" : ""}`,
-    builderName: stageId === "saved_meal_plan" ? mealBuilderGuidance(snapshot.builderKey)?.name ?? null : null,
+    builderName: null,
     canPerform: !busy && !completed && snapshot.nextStep === stageId,
     activityNotice: completed
       ? "This activity is already complete. Reviewing its explanation does not reset your saved work."

@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
 } from "lucide-react";
+import { useOrganizationRequired } from "./useOrganizationRequired";
 
 type ActiveWorkspace = {
   organizationName?: string;
@@ -44,6 +45,7 @@ export default function BusinessMobileLayout({
 }) {
   const [location] = useLocation();
   const { t } = useTranslation();
+  const organization = useOrganizationRequired();
   const [workspace, setWorkspace] = useState<ActiveWorkspace | null>(null);
 
   useEffect(() => {
@@ -86,6 +88,7 @@ export default function BusinessMobileLayout({
         <div className="flex h-14 items-center gap-3 px-4">
           <Link
             href="/business-organizations"
+            onClick={organization.guard("/business-organizations")}
             className="rounded-lg p-2 text-orange-400 transition-colors active:bg-white/10"
             aria-label={t("businessNavigation.switchOrganization")}
           >
@@ -137,6 +140,7 @@ export default function BusinessMobileLayout({
               <Link
                 key={path}
                 href={path}
+                onClick={organization.guard(path)}
                 onTouchStart={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 onFocus={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium transition-colors ${
@@ -151,6 +155,7 @@ export default function BusinessMobileLayout({
           })}
         </div>
       </nav>
+      {organization.modal}
     </div>
   );
 }

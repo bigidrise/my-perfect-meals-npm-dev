@@ -5,10 +5,12 @@ import { bodyFatEntries } from "../db/schema/bodyComposition";
 import { clientLinks } from "../db/schema/procare";
 import { careTeamMember } from "../db/schema/careTeam";
 import { studioMemberships, studios } from "../db/schema/studio";
-import { eq, and, desc, gte, lt } from "drizzle-orm";
-import { createBodyFatSchema, updateBodyFatSchema } from "../../shared/bodyCompositionSchema";
+import { eq, and, desc, gte, lt, lte, sql } from "drizzle-orm";
+import { createBodyFatSchema, updateBodyFatSchema, CALCULATOR_ESTIMATE_METHOD } from "../../shared/bodyCompositionSchema";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
 import { assertSameOrg, handleOrgIsolationError } from "../lib/orgIsolation";
+
+import { estimateBodyFatHybrid, type BodyFatEstimationInput } from "../../shared/bodyFatEstimation";
 
 const router = Router();
 
@@ -96,57 +98,69 @@ async function authorizeBodyCompositionProfessional(
   return null;
 }
 
+/**
+ * One authoritative body composition resolver.
+ * Recorded measurements take precedence over calculator estimates.
+ * Within each category, the newest valid measurement wins.
+ * Goal-only placeholders are not measurements.
+ */
+async function resolveEffectiveBodyComposition(userId: string) {
+  const [entry] = await db.select()
+    .from(bodyFatEntries)
+    .where(and(
+      eq(bodyFatEntries.userId, userId),
+      gte(bodyFatEntries.currentBodyFatPct, "1"),
+      lte(bodyFatEntries.currentBodyFatPct, "70"),
+    ))
+    .orderBy(
+      sql`CASE WHEN ${bodyFatEntries.scanMethod}::text = ${CALCULATOR_ESTIMATE_METHOD} THEN 1 ELSE 0 END`,
+      desc(bodyFatEntries.recordedAt),
+      desc(bodyFatEntries.id),
+    )
+    .limit(1);
+
+  return entry || null;
+}
+
+/**
+ * Goal ownership is separate from measurement precedence.
+ * The most recently updated member record owns the current goal.
+ */
+async function getLatestMemberComposition(userId: string) {
+  const [entry] = await db.select()
+    .from(bodyFatEntries)
+    .where(and(
+      eq(bodyFatEntries.userId, userId),
+      eq(bodyFatEntries.source, "client"),
+    ))
+    .orderBy(desc(bodyFatEntries.updatedAt), desc(bodyFatEntries.id))
+    .limit(1);
+
+  return entry || null;
+}
+
+async function resolveBodyCompositionSnapshot(userId: string) {
+  const [measurement, memberRecord] = await Promise.all([
+    resolveEffectiveBodyComposition(userId),
+    getLatestMemberComposition(userId),
+  ]);
+
+  const goalBodyFatPct = memberRecord?.goalBodyFatPct ?? null;
+
+  return {
+    entry: measurement ? { ...measurement, goalBodyFatPct } : null,
+    source: measurement?.source ?? null,
+    goalBodyFatPct,
+  };
+}
+
 // GET /api/users/:userId/body-composition/latest
-// Returns the latest effective body fat entry with precedence: trainer/physician > client
 router.get("/users/:userId/body-composition/latest", requireAuth, async (req, res) => {
   try {
     const userId = requireSelfBodyCompositionUser(req as AuthenticatedRequest, res);
     if (!userId) return;
 
-    // First try to get the most recent trainer/physician entry
-    const [trainerEntry] = await db.select()
-      .from(bodyFatEntries)
-      .where(and(
-        eq(bodyFatEntries.userId, userId),
-        eq(bodyFatEntries.source, "trainer")
-      ))
-      .orderBy(desc(bodyFatEntries.recordedAt))
-      .limit(1);
-
-    if (trainerEntry) {
-      return res.json({ entry: trainerEntry, source: "trainer" });
-    }
-
-    // Check for physician entry
-    const [physicianEntry] = await db.select()
-      .from(bodyFatEntries)
-      .where(and(
-        eq(bodyFatEntries.userId, userId),
-        eq(bodyFatEntries.source, "physician")
-      ))
-      .orderBy(desc(bodyFatEntries.recordedAt))
-      .limit(1);
-
-    if (physicianEntry) {
-      return res.json({ entry: physicianEntry, source: "physician" });
-    }
-
-    // Fall back to client entry
-    const [clientEntry] = await db.select()
-      .from(bodyFatEntries)
-      .where(and(
-        eq(bodyFatEntries.userId, userId),
-        eq(bodyFatEntries.source, "client")
-      ))
-      .orderBy(desc(bodyFatEntries.recordedAt))
-      .limit(1);
-
-    if (clientEntry) {
-      return res.json({ entry: clientEntry, source: "client" });
-    }
-
-    // No entries found
-    res.json({ entry: null, source: null });
+    res.json(await resolveBodyCompositionSnapshot(userId));
   } catch (error) {
     console.error("Error fetching body composition:", error);
     res.status(500).json({ error: "Failed to fetch body composition" });
@@ -175,75 +189,31 @@ router.get("/users/:userId/body-composition/history", requireAuth, async (req, r
 });
 
 // POST /api/users/:userId/body-composition
-// Create a new body fat entry — upserts same-day client estimates to prevent
-// duplicate rows from accumulating each time the Macro Calculator saves.
+// Record a member-entered measurement without overwriting history.
 router.post("/users/:userId/body-composition", requireAuth, async (req, res) => {
   try {
     const userId = requireSelfBodyCompositionUser(req as AuthenticatedRequest, res);
     if (!userId) return;
     const data = createBodyFatSchema.parse(req.body);
 
-    const source = data.source || "client";
-    let entry;
+    const memberRecord = data.goalBodyFatPct === undefined
+      ? await getLatestMemberComposition(userId)
+      : null;
 
-    if (source === "client") {
-      // Dedup: one client-estimated row per calendar day. If a row already
-      // exists for today, update it instead of inserting a new one.
-      const now = new Date();
-      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const endOfDay   = new Date(startOfDay.getTime() + 24 * 60 * 60 * 1000);
+    const goalBodyFatPct = data.goalBodyFatPct === undefined
+      ? memberRecord?.goalBodyFatPct ?? null
+      : data.goalBodyFatPct?.toString() ?? null;
 
-      const [existing] = await db
-        .select({ id: bodyFatEntries.id })
-        .from(bodyFatEntries)
-        .where(
-          and(
-            eq(bodyFatEntries.userId, userId),
-            eq(bodyFatEntries.source, "client"),
-            gte(bodyFatEntries.recordedAt, startOfDay),
-            lt(bodyFatEntries.recordedAt, endOfDay),
-          ),
-        )
-        .limit(1);
-
-      if (existing) {
-        [entry] = await db
-          .update(bodyFatEntries)
-          .set({
-            currentBodyFatPct: data.currentBodyFatPct.toString(),
-            goalBodyFatPct: data.goalBodyFatPct?.toString() ?? null,
-            recordedAt: new Date(data.recordedAt),
-          })
-          .where(and(
-            eq(bodyFatEntries.id, existing.id),
-            eq(bodyFatEntries.userId, userId),
-          ))
-          .returning();
-      } else {
-        [entry] = await db.insert(bodyFatEntries).values({
-          userId,
-          currentBodyFatPct: data.currentBodyFatPct.toString(),
-          goalBodyFatPct: data.goalBodyFatPct?.toString() ?? null,
-          scanMethod: data.scanMethod,
-          source,
-          createdById: data.createdById || null,
-          notes: data.notes || null,
-          recordedAt: new Date(data.recordedAt),
-        }).returning();
-      }
-    } else {
-      // Trainer / physician entries always insert — never dedup clinical data.
-      [entry] = await db.insert(bodyFatEntries).values({
-        userId,
-        currentBodyFatPct: data.currentBodyFatPct.toString(),
-        goalBodyFatPct: data.goalBodyFatPct?.toString() ?? null,
-        scanMethod: data.scanMethod,
-        source,
-        createdById: data.createdById || null,
-        notes: data.notes || null,
-        recordedAt: new Date(data.recordedAt),
-      }).returning();
-    }
+    const [entry] = await db.insert(bodyFatEntries).values({
+      userId,
+      currentBodyFatPct: data.currentBodyFatPct.toString(),
+      goalBodyFatPct,
+      scanMethod: data.scanMethod,
+      source: "client",
+      createdById: userId,
+      notes: data.notes || null,
+      recordedAt: new Date(data.recordedAt),
+    }).returning();
 
     res.json(entry);
   } catch (error) {
@@ -253,6 +223,92 @@ router.post("/users/:userId/body-composition", requireAuth, async (req, res) => 
     } else {
       res.status(400).json({ error: "Failed to create entry" });
     }
+  }
+});
+
+// Save a server-calculated estimate without overwriting recorded measurements.
+router.post("/users/:userId/body-composition/estimate", requireAuth, async (req, res) => {
+  try {
+    const userId = requireSelfBodyCompositionUser(req as AuthenticatedRequest, res);
+    if (!userId) return;
+
+    const input = z.object({
+      weightKg: z.number().finite().positive(),
+      heightCm: z.number().finite().positive(),
+      waistCm: z.number().finite().positive(),
+      age: z.number().finite().positive(),
+      sex: z.enum(["male", "female"]),
+    }).parse(req.body);
+
+    const current = await resolveEffectiveBodyComposition(userId);
+
+    if (current && current.scanMethod !== CALCULATOR_ESTIMATE_METHOD) {
+      return res.json({
+        status: "skipped_measurement",
+        entry: current,
+      });
+    }
+
+    const estimate = estimateBodyFatHybrid(input as BodyFatEstimationInput); // zod requires every field
+
+    if (estimate === null || !Number.isFinite(estimate)) {
+      return res.status(400).json({ error: "Unable to calculate body fat estimate" });
+    }
+
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+
+    const [existing] = await db.select()
+      .from(bodyFatEntries)
+      .where(and(
+        eq(bodyFatEntries.userId, userId),
+        eq(bodyFatEntries.source, "client"),
+        eq(bodyFatEntries.scanMethod, CALCULATOR_ESTIMATE_METHOD),
+        gte(bodyFatEntries.recordedAt, startOfDay),
+        lt(bodyFatEntries.recordedAt, endOfDay),
+      ))
+      .orderBy(desc(bodyFatEntries.recordedAt))
+      .limit(1);
+
+    if (existing) {
+      const [entry] = await db.update(bodyFatEntries)
+        .set({
+          currentBodyFatPct: estimate.toString(),
+          recordedAt: now,
+          updatedAt: now,
+        })
+        .where(and(
+          eq(bodyFatEntries.id, existing.id),
+          eq(bodyFatEntries.userId, userId),
+          eq(bodyFatEntries.source, "client"),
+          eq(bodyFatEntries.scanMethod, CALCULATOR_ESTIMATE_METHOD),
+        ))
+        .returning();
+
+      return res.json({ status: "saved", entry });
+    }
+
+    const latestClient = await getLatestMemberComposition(userId);
+
+    const [entry] = await db.insert(bodyFatEntries).values({
+      userId,
+      currentBodyFatPct: estimate.toString(),
+      goalBodyFatPct: latestClient?.goalBodyFatPct ?? null,
+      scanMethod: CALCULATOR_ESTIMATE_METHOD,
+      source: "client",
+      createdById: userId,
+      recordedAt: now,
+    }).returning();
+
+    return res.json({ status: "saved", entry });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ error: "Invalid estimate inputs" });
+    }
+
+    console.error("Error saving calculator body fat estimate:", error);
+    return res.status(500).json({ error: "Failed to save body fat estimate" });
   }
 });
 
@@ -336,14 +392,7 @@ router.patch("/users/:userId/body-composition/goal", requireAuth, async (req, re
     const schema = z.object({ goalBodyFatPct: z.number().min(3).max(60) });
     const { goalBodyFatPct } = schema.parse(req.body);
 
-    const [latestClient] = await db.select()
-      .from(bodyFatEntries)
-      .where(and(
-        eq(bodyFatEntries.userId, userId),
-        eq(bodyFatEntries.source, "client")
-      ))
-      .orderBy(desc(bodyFatEntries.recordedAt))
-      .limit(1);
+    const latestClient = await getLatestMemberComposition(userId);
 
     if (latestClient) {
       const [updated] = await db.update(bodyFatEntries)
@@ -385,51 +434,20 @@ router.get("/pro/clients/:clientId/body-composition", requireAuth, async (req, r
     );
     if (!professionalId) return;
 
-    const [entry] = await db.select()
-      .from(bodyFatEntries)
-      .where(eq(bodyFatEntries.userId, clientId))
-      .orderBy(desc(bodyFatEntries.recordedAt))
-      .limit(1);
-
-    res.json({ entry: entry || null });
+    res.json(await resolveBodyCompositionSnapshot(clientId));
   } catch (error) {
     console.error("Error fetching client body composition:", error);
     res.status(500).json({ error: "Failed to fetch client data" });
   }
 });
 
-// POST /api/pro/clients/:clientId/body-composition
-// Trainer/physician sets client's body fat (creates override entry)
-router.post("/pro/clients/:clientId/body-composition", requireAuth, async (req, res) => {
-  try {
-    const { clientId } = req.params;
-    const professionalId = await authorizeBodyCompositionProfessional(
-      req as AuthenticatedRequest,
-      res,
-      clientId,
-    );
-    if (!professionalId) return;
-    const data = createBodyFatSchema.parse(req.body);
-
-    // Source must be trainer or physician for ProCare entries
-    const source = data.source === "physician" ? "physician" : "trainer";
-
-    const [entry] = await db.insert(bodyFatEntries).values({
-      userId: clientId,
-      currentBodyFatPct: data.currentBodyFatPct.toString(),
-      goalBodyFatPct: data.goalBodyFatPct?.toString() ?? null,
-      scanMethod: data.scanMethod,
-      source,
-      createdById: professionalId,
-      notes: data.notes || null,
-      recordedAt: new Date(data.recordedAt),
-    }).returning();
-
-    res.json(entry);
-  } catch (error) {
-    console.error("Error creating client body composition:", error);
-    res.status(400).json({ error: "Failed to create entry" });
-  }
+// Professional body composition access is read-only.
+// Members manage their own measurements and goals.
+router.post("/pro/clients/:clientId/body-composition", requireAuth, (_req, res) => {
+  return res.status(403).json({
+    error: "Body composition is read-only for professionals.",
+    code: "BODY_COMPOSITION_READ_ONLY",
+  });
 });
 
 export default router;

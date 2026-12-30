@@ -92,7 +92,7 @@ describe(live ? "LIVE model generation / synthetic subject (not E2E)" : "Dessert
       name, category, servingSize: yieldChoice.label, servings: yieldChoice.count,
       ingredients: [{ name: "almond flour, finely ground for this recipe", amount: "240", unit: "g" }],
       instructions: `Prepare the entire ${yieldChoice.label}; divide into ${yieldChoice.count} portions.`,
-      nutrition: { calories: 1200, protein: 60, carbs: 120, fat: 80, starchyCarbs: 30 },
+      nutrition: { calories: 1440, protein: 60, carbs: 120, fat: 80, starchyCarbs: 30 },
       perServingNutrition: { calories: 9999, protein: 0, carbs: 0, fat: 0, starchyCarbs: 0 },
     };
     mockModelCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify(fixture) } }] });
@@ -125,9 +125,9 @@ describe(live ? "LIVE model generation / synthetic subject (not E2E)" : "Dessert
     const choice = resolveDessertYield("bars-8x8-6", "bars")!;
     const fixture = {
       name: "Almond bars", category: "bars", servingSize: choice.label, servings: 6,
-      ingredients: [{ name: "almond flour", amount: "240", unit: "g" }],
+      ingredients: [{ name: "almond flour, finely ground for this recipe", amount: "240", unit: "g" }],
       instructions: "Mix and divide into six bars.",
-      nutrition: { calories: 1200, carbs: 120, fat: 80, starchyCarbs: 30 },
+      nutrition: { calories: 1440, carbs: 120, fat: 80, starchyCarbs: 30 },
       perServingNutrition: { calories: 200, protein: 10, carbs: 20, fat: 13, starchyCarbs: 5 },
     };
     mockModelCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify(fixture) } }] });
@@ -138,6 +138,25 @@ describe(live ? "LIVE model generation / synthetic subject (not E2E)" : "Dessert
     expect(mockLookup).not.toHaveBeenCalled();
   });
 
+  (live ? it.skip : it)("replaces model totals with ingredient totals when every ingredient is known", async () => {
+    mockLookup.mockClear(); mockModelCreate.mockReset();
+    const choice = resolveDessertYield("bars-8x8-6", "bars")!;
+    mockModelCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify({
+      name: "Almond bars", category: "bars", servingSize: choice.label, servings: 6,
+      ingredients: [{ name: "almond flour", amount: "240", unit: "g" }],
+      instructions: "Mix and divide into six bars.",
+      nutrition: { calories: 600, protein: 10, carbs: 20, fat: 40, starchyCarbs: 0 },
+      perServingNutrition: { calories: 100, protein: 2, carbs: 3, fat: 7, starchyCarbs: 0 },
+    }) } }] });
+    const result = await generate({ dessertCategory: "bars", flavorFamily: "nut-based", servingSize: "bars-8x8-6" });
+    expect(result.status).toBe(200);
+    expect(result.data.servings).toBe(6);
+    expect(result.data.nutrition.calories).toBe(1390);
+    expect(result.data.perServingNutrition.calories).toBeCloseTo(1390 / 6);
+    expect(result.data.nutritionVerification).toBe("ingredient_reconciled");
+    expect(mockLookup).not.toHaveBeenCalled();
+  });
+
   (live ? it.skip : it)("uses the same source and no USDA call in the bounded repair path", async () => {
     mockLookup.mockClear(); mockModelCreate.mockReset();
     const choice = resolveDessertYield("bars-8x8-6", "bars")!;
@@ -145,7 +164,7 @@ describe(live ? "LIVE model generation / synthetic subject (not E2E)" : "Dessert
       name: "Almond bars", category: "bars", servingSize: choice.label, servings: 6,
       ingredients: [{ name: "almond flour, finely ground for this recipe", amount: "240", unit: "g" }],
       instructions: "Mix and divide into six bars.",
-      nutrition: { calories: 1200, protein: 60, carbs: 120, fat: 80, starchyCarbs: 30 },
+      nutrition: { calories: 1440, protein: 60, carbs: 120, fat: 80, starchyCarbs: 30 },
       perServingNutrition: { calories: 9999, protein: 0, carbs: 0, fat: 0, starchyCarbs: 0 },
     };
     mockModelCreate
@@ -155,12 +174,12 @@ describe(live ? "LIVE model generation / synthetic subject (not E2E)" : "Dessert
       .mockResolvedValueOnce({ choices: [{ message: { content: JSON.stringify({
         ...fixture, name: "Cinnamon Almond Bars",
         ingredients: [...fixture.ingredients, { name: "ground cinnamon", amount: "4", unit: "g" }],
-        nutrition: { ...fixture.nutrition, calories: 1260, carbs: 126 },
+        nutrition: { ...fixture.nutrition, calories: 1464, carbs: 126 },
       }) } }] });
     const result = await generate({ dessertCategory: "bars", flavorFamily: "nut-based", servingSize: "bars-8x8-6" });
     expect(result.status).toBe(200);
     expect(result.data.category).toBe("bars");
-    expect(result.data.perServingNutrition.calories).toBe(210);
+    expect(result.data.perServingNutrition.calories).toBe(244);
     expect(mockModelCreate).toHaveBeenCalledTimes(2);
     expect(mockLookup).not.toHaveBeenCalled();
   });

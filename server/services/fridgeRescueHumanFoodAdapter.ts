@@ -36,18 +36,20 @@ export function toFridgeRescueHumanFoodCandidate(
     glp1Validated: boolean;
   },
 ): HumanFoodCandidate {
-  const explicitCarbs = existingFiniteNumber(meal.carbs);
-  const starchyCarbs = existingFiniteNumber(meal.starchyCarbs);
-  const fibrousCarbs = existingFiniteNumber(meal.fibrousCarbs);
+  // Food limits apply to one serving, not the whole recipe.
+  const portion: any = (meal as any).perServingNutrition ?? meal;
+  const explicitCarbs = existingFiniteNumber(portion.carbs);
+  const starchyCarbs = existingFiniteNumber(portion.starchyCarbs);
+  const fibrousCarbs = existingFiniteNumber(portion.fibrousCarbs);
   const derivedCarbs =
     starchyCarbs !== undefined && fibrousCarbs !== undefined
       ? starchyCarbs + fibrousCarbs
       : undefined;
   const nutrition = {
-    calories: existingFiniteNumber(meal.calories),
-    protein: existingFiniteNumber(meal.protein),
+    calories: existingFiniteNumber(portion.calories),
+    protein: existingFiniteNumber(portion.protein),
     carbs: explicitCarbs ?? derivedCarbs,
-    fat: existingFiniteNumber(meal.fat),
+    fat: existingFiniteNumber(portion.fat),
     starchyCarbs,
   };
   const hasVerifiedMeasurements =
@@ -62,7 +64,7 @@ export function toFridgeRescueHumanFoodCandidate(
     fibrousCarbs !== undefined &&
     derivedCarbs !== undefined &&
     Number.isFinite(derivedCarbs) &&
-    (meal.carbs === undefined || explicitCarbs !== undefined) &&
+    (portion.carbs === undefined || explicitCarbs !== undefined) &&
     Math.abs(nutrition.carbs - derivedCarbs) <= 0.1;
 
   return {

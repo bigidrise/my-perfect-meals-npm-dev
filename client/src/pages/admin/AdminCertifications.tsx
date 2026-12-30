@@ -1,10 +1,11 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, Plus, Trash2, Edit3, Save, X, ChevronDown, ChevronUp, RefreshCw, Mail, Send, ArrowUpDown, RotateCcw } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Edit3, Save, ChevronDown, ChevronUp, RefreshCw, Mail, Send, ArrowUpDown, RotateCcw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 type Tab = "modules" | "questions" | "progress" | "updates" | "waitlist" | "relink";
 
@@ -448,9 +449,9 @@ export default function AdminCertifications() {
                                 <button onClick={() => handleSaveVideoUrl(mod)} disabled={savingModuleId === mod.id} className="px-3 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold active:scale-[0.96] disabled:opacity-40">
                                   {savingModuleId === mod.id ? "…" : <Save className="h-3.5 w-3.5" />}
                                 </button>
-                                <button onClick={() => setEditingModule(null)} className="px-3 py-2 rounded-xl bg-white/10 text-white/50 text-xs active:scale-[0.96]">
-                                  <X className="h-3.5 w-3.5" />
-                                </button>
+                                <ModalCloseButton
+                                  onClick={() => setEditingModule(null)}
+                                />
                               </div>
                             ) : (
                               <div className="flex items-center gap-2">

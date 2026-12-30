@@ -948,4 +948,21 @@ describe("beverage creator three-choice route", () => {
     expect(response.body.error).toBe("LIQUID_NUTRITION_CONFLICT");
     expect(validateLiquidNutritionOutput).toHaveBeenCalled();
   });
+
+  test("reports unverified nutrition after one call per choice, with no retries", async () => {
+    const unverifiable = (_prompt: string, servings: number, label: string) => {
+      const candidate = makeCandidate("Dragon Cordial", ["dragon cordial"], servings, label);
+      candidate.nutrition.calories = 5;
+      candidate.nutrition.carbs = 90;
+      return candidate;
+    };
+    mockChoiceResponses.push(unverifiable, unverifiable, unverifiable);
+
+    const response = await postBeverage({ choiceCount: 3 });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error).toBe("BEVERAGE_NUTRITION_INCONSISTENT");
+    expect(response.body.message).toContain("dragon cordial");
+    expect(mockCapturedPrompts).toHaveLength(3);
+  });
 });

@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useHousehold } from "@/contexts/HouseholdContext";
 import { useOrg } from "@/contexts/OrgContext";
-import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
+import { GUIDED_SETUP_ENABLED } from "@/lib/guidedJourney/rollout";
 import { MEAL_BUILDER_GUIDANCE, type GuidedMealBuilderKey } from "@shared/mealBuilderGuidance";
 import { useQuickTour } from "./useQuickTour";
 import { createGuidancePreferenceStore } from "@/lib/guidedJourney/preferences";
@@ -15,7 +15,7 @@ export function useBuilderGuidanceTour(builder: GuidedMealBuilderKey, clientId?:
   const household = householdProfileId || activeProfileId || null;
   // Keep the accepted personal General Nutrition flow exactly as it was.
   // Its existing GuidedMealBoard already owns the stage-three explanation.
-  const useIntroduction = IS_DEVELOPMENT && (builder !== "general_nutrition" || Boolean(clientId || household));
+  const useIntroduction = GUIDED_SETUP_ENABLED && (builder !== "general_nutrition" || Boolean(clientId || household));
   const scopeKey = useIntroduction
     ? JSON.stringify([builder, user?.id ?? null, org.id, clientId ?? null, household])
     : MEAL_BUILDER_GUIDANCE[builder].tourKey;

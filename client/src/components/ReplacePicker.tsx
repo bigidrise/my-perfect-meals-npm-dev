@@ -3,9 +3,10 @@ import { PickerModal } from "@/components/ui/universal-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { X, ChefHat, Refrigerator } from "lucide-react";
+import { ChefHat, Refrigerator } from "lucide-react";
 import type { MealTemplateBase } from "@/data/models";
 import { TEMPLATES_SEED } from "@/data/templates.seed";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface ReplacePickerProps {
   isOpen: boolean;
@@ -122,14 +123,9 @@ export default function ReplacePicker({
           <span className="text-2xl font-bold text-white">
             Replace with Different Meal
           </span>
-          <Button
-            variant="ghost"
-            size="sm"
+          <ModalCloseButton
             onClick={onClose}
-            className="text-white hover:bg-white/20"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          />
         </div>
       }
       description={`Choose a replacement meal (for ${servings} serving${servings !== 1 ? 's' : ''})`}

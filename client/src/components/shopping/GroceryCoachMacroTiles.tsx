@@ -61,7 +61,7 @@ export function GroceryCoachMacroTiles({ macros, servings, perServingConfirmed =
       <div data-testid="grocery-coach-macro-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
         {tiles.map(({ label, value, unit }) => (
           <div key={label} style={{ minWidth: 0, borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", padding: 12, textAlign: "center" }}>
-            <div style={{ color: "white", fontWeight: 700, fontSize: 18, lineHeight: 1 }}>{value == null ? "—" : `${Number(value.toFixed(2))}${unit}`}</div>
+            <div style={{ color: "white", fontWeight: 700, fontSize: 18, lineHeight: 1 }}>{value == null ? "—" : `${unit ? Math.round(value * 10) / 10 : Math.round(value)}${unit}`}</div>
             <div style={{ color: "white", fontSize: 14, marginTop: 6, fontWeight: 500 }}>{label}</div>
           </div>
         ))}

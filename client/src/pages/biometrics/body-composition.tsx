@@ -3,15 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Scale, Ruler, Calendar as CalIcon, Info, AlertCircle } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, Info } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { apiRequest } from "@/lib/queryClient";
 
-type Method = "DEXA" | "BodPod" | "Calipers" | "Smart Scale" | "Other";
-type Units = "imperial" | "metric";
+type Method = "DEXA" | "BodPod" | "Calipers" | "Smart Scale" | "Other" | "Calculator Estimate";
 type Source = "client" | "trainer" | "physician";
 
 interface BodyFatEntry {
@@ -31,23 +27,10 @@ interface BodyFatEntry {
 export default function BodyCompositionPro() {
   const navigationLabel = useBackNavigationLabel();
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
-  const [units, setUnits] = useState<Units>("imperial");
-  const [method, setMethod] = useState<Method>("DEXA");
-  const [date, setDate] = useState<string>("");
-  const [weight, setWeight] = useState<string>("");
-  const [height, setHeight] = useState<string>("");
-  const [bodyFatPct, setBodyFatPct] = useState<string>("");
-  const [goalBodyFatPct, setGoalBodyFatPct] = useState<string>("");
-  const [waist, setWaist] = useState<string>("");
-  const [notes, setNotes] = useState<string>("");
   const [history, setHistory] = useState<BodyFatEntry[]>([]);
   const [historyRange, setHistoryRange] = useState<"1M" | "3M" | "6M" | "12M" | "ALL">("12M");
   const [latestEntry, setLatestEntry] = useState<BodyFatEntry | null>(null);
-  const [latestSource, setLatestSource] = useState<Source | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const user = getCurrentUser();
   const userId = user?.id;
@@ -58,22 +41,13 @@ export default function BodyCompositionPro() {
       loadLatest();
       loadHistory();
     }
-    setDate(new Date().toISOString().split("T")[0]);
   }, [userId]);
 
   const loadLatest = async () => {
     if (!userId) return;
     try {
       const data = await apiRequest(`/api/users/${userId}/body-composition/latest`);
-      if (data.entry) {
-        setLatestEntry(data.entry);
-        setLatestSource(data.source);
-        setBodyFatPct(data.entry.currentBodyFatPct);
-        if (data.entry.goalBodyFatPct) {
-          setGoalBodyFatPct(data.entry.goalBodyFatPct);
-        }
-        setMethod(data.entry.scanMethod);
-      }
+      setLatestEntry(data?.entry ?? null);
     } catch (err) {
       console.error("Error loading latest body composition:", err);
     }
@@ -84,44 +58,15 @@ export default function BodyCompositionPro() {
     setIsLoading(true);
     try {
       const data = await apiRequest(`/api/users/${userId}/body-composition/history`);
-      setHistory(data.items || []);
+      setHistory((data.items || []).filter(
+        (entry: BodyFatEntry) => Number(entry.currentBodyFatPct) > 0
+      ));
     } catch (err) {
       console.error("Error loading body composition history:", err);
     } finally {
       setIsLoading(false);
     }
   };
-
-  const toNumber = (v: string) => (v ? Number(v) : NaN);
-
-  const derived = useMemo(() => {
-    const w = toNumber(weight);
-    const h = toNumber(height);
-    const bf = toNumber(bodyFatPct);
-
-    if (!isFinite(w) || !isFinite(h) || !isFinite(bf)) {
-      return null;
-    }
-
-    const kg = units === "imperial" ? w * 0.45359237 : w;
-    const cm = units === "imperial" ? h * 2.54 : h;
-    const m = cm / 100;
-
-    const bmi = kg / (m * m);
-    const fatMassKg = kg * (bf / 100);
-    const leanMassKg = kg - fatMassKg;
-
-    const ffmi = leanMassKg / (m * m);
-
-    const waistNum = toNumber(waist);
-    const whtr = isFinite(waistNum)
-      ? units === "imperial"
-        ? (waistNum * 2.54) / cm
-        : waistNum / cm
-      : null;
-
-    return { kg, cm, m, bmi, fatMassKg, leanMassKg, ffmi, whtr };
-  }, [units, weight, height, bodyFatPct, waist]);
 
   const filteredHistory = useMemo(() => {
     if (historyRange === "ALL") return history;
@@ -133,71 +78,14 @@ export default function BodyCompositionPro() {
     return history.filter((entry) => new Date(entry.recordedAt) >= cutoff);
   }, [history, historyRange]);
 
-  const save = async () => {
-    if (!userId) {
-      toast({
-        title: "Not logged in",
-        description: "Please log in to save your body composition data.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const bf = toNumber(bodyFatPct);
-    if (!isFinite(bf) || bf < 1 || bf > 70) {
-      toast({
-        title: "Invalid body fat",
-        description: "Body fat percentage must be between 1% and 70%.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsSaving(true);
-    try {
-      const payload = {
-        currentBodyFatPct: bf,
-        goalBodyFatPct: goalBodyFatPct ? toNumber(goalBodyFatPct) : null,
-        scanMethod: method,
-        source: "client" as Source,
-        notes: notes || null,
-        recordedAt: date ? new Date(date).toISOString() : new Date().toISOString(),
-      };
-
-      await apiRequest(`/api/users/${userId}/body-composition`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-
-      toast({
-        title: "Data Saved",
-        description: "Your body composition measurements have been saved successfully.",
-      });
-
-      setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-      loadLatest();
-      loadHistory();
-    } catch (err) {
-      console.error("Error saving body composition:", err);
-      toast({
-        title: "Save failed",
-        description: "Could not save your body composition data. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   const sourceLabel = (s: Source) => {
     switch (s) {
-      case "trainer": return "Trainer Override";
+      case "trainer": return "Trainer";
       case "physician": return "Physician Entry";
       default: return "Self-Reported";
     }
   };
 
-  const hasOverride = latestSource === "trainer" || latestSource === "physician";
 
   return (
     <div
@@ -221,26 +109,9 @@ export default function BodyCompositionPro() {
                            bg-gradient-to-r from-white/10 via-transparent to-white/5" />
           <h1 className="relative z-10 text-2xl md:text-2xl font-bold">Body Composition</h1>
           <p className="relative z-10 mt-2 text-white/85 text-md">
-            Record results from DEXA, BodPod, calipers, or smart scales. We'll track your progress.
+            View your body composition measurements and history.
           </p>
         </div>
-
-        {hasOverride && latestEntry && (
-          <Card className="relative isolate bg-amber-900/30 backdrop-blur-2xl border border-amber-400/30 shadow-xl rounded-2xl">
-            <CardContent className="relative z-10 p-4 flex items-start gap-3">
-              <AlertCircle className="h-5 w-5 text-amber-400 mt-0.5 flex-shrink-0" />
-              <div>
-                <div className="text-amber-200 font-semibold">
-                  {sourceLabel(latestSource!)} Active
-                </div>
-                <p className="text-white/80 text-sm mt-1">
-                  Your {latestSource === "trainer" ? "trainer" : "physician"} has set your body fat to {latestEntry.currentBodyFatPct}%.
-                  This value takes precedence and is used for meal planning adjustments.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
 
         {latestEntry && (
           <Card className="relative isolate bg-green-900/20 backdrop-blur-2xl border border-green-400/20 shadow-xl rounded-2xl">
@@ -267,202 +138,12 @@ export default function BodyCompositionPro() {
           </Card>
         )}
 
-        <Card className="relative isolate bg-white/5 backdrop-blur-2xl border border-white/10 shadow-xl rounded-2xl">
-          <span className="absolute inset-0 -z-0 pointer-events-none rounded-2xl
-                           bg-gradient-to-br from-white/10 via-transparent to-white/5" />
-          <CardHeader className="relative z-10">
-            <CardTitle className="text-white flex items-center gap-2 text-lg">
-              <Scale className="h-5 w-5" /> Enter Measurements
-            </CardTitle>
-            <CardDescription className="text-white/80 text-md">
-              Use consistent conditions (time of day, hydration, clothing) for best trending.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="relative z-10 grid md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm text-white/85">Assessment Method</label>
-              <Select value={method} onValueChange={(v: Method) => setMethod(v)}>
-                <SelectTrigger className="bg-black/30 border-white/10 text-white">
-                  <SelectValue placeholder="Pick a method" />
-                </SelectTrigger>
-                <SelectContent className="bg-black/80 text-white border border-white/10">
-                  {["DEXA", "BodPod", "Calipers", "Smart Scale", "Other"].map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm text-white/85">Date</label>
-              <div className="flex items-center gap-2">
-                <CalIcon className="h-4 w-4 text-white/80" />
-                <Input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="bg-black/30 border-white/10 text-white"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm text-white/85">Units</label>
-              <Select value={units} onValueChange={(v: Units) => setUnits(v)}>
-                <SelectTrigger className="bg-black/30 border-white/10 text-white">
-                  <SelectValue placeholder="Units" />
-                </SelectTrigger>
-                <SelectContent className="bg-black/80 text-white border border-white/10">
-                  <SelectItem value="imperial">Imperial (lb / in)</SelectItem>
-                  <SelectItem value="metric">Metric (kg / cm)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm text-white/85">
-                Body Weight ({units === "imperial" ? "lb" : "kg"})
-              </label>
-              <Input
-                inputMode="decimal"
-                value={weight}
-                onChange={(e) => setWeight(e.target.value)}
-                className="bg-black/30 border-white/10 text-white"
-                placeholder={units === "imperial" ? "e.g., 185" : "e.g., 84"}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm text-white/85">
-                Height ({units === "imperial" ? "in" : "cm"})
-              </label>
-              <div className="flex items-center gap-2">
-                <Ruler className="h-4 w-4 text-white/80" />
-                <Input
-                  inputMode="decimal"
-                  value={height}
-                  onChange={(e) => setHeight(e.target.value)}
-                  className="bg-black/30 border-white/10 text-white"
-                  placeholder={units === "imperial" ? "e.g., 71" : "e.g., 180"}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm text-white/85">Body Fat %</label>
-              <Input
-                inputMode="decimal"
-                value={bodyFatPct}
-                onChange={(e) => setBodyFatPct(e.target.value)}
-                className="bg-black/30 border-white/10 text-white"
-                placeholder="e.g., 18"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm text-white/85">Goal Body Fat % (optional)</label>
-              <Input
-                inputMode="decimal"
-                value={goalBodyFatPct}
-                onChange={(e) => setGoalBodyFatPct(e.target.value)}
-                className="bg-black/30 border-white/10 text-white"
-                placeholder="e.g., 12"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm text-white/85">
-                Waist ({units === "imperial" ? "in" : "cm"}) (optional)
-              </label>
-              <Input
-                inputMode="decimal"
-                value={waist}
-                onChange={(e) => setWaist(e.target.value)}
-                className="bg-black/30 border-white/10 text-white"
-                placeholder={units === "imperial" ? "e.g., 34" : "e.g., 86"}
-              />
-            </div>
-
-            <div className="md:col-span-2 space-y-2">
-              <label className="text-sm text-white/85">Notes (optional)</label>
-              <Input
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="bg-black/30 border-white/10 text-white"
-                placeholder="e.g., Fasted morning scan"
-              />
-            </div>
-
-            <div className="md:col-span-2 flex flex-wrap items-center gap-3 pt-2">
-              <Button
-                onClick={save}
-                disabled={isSaving || !bodyFatPct}
-                className="rounded-xl px-6 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold shadow-md transition-colors disabled:opacity-50"
-              >
-                {isSaving ? "Saving..." : "Save"}
-              </Button>
-              {savedAt && !isSaving && (
-                <span className="flex items-center gap-1.5 text-sm font-medium text-green-400">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
-                  Saved at {savedAt}
-                </span>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="relative isolate bg-black/30 backdrop-blur-md border border-white/10 shadow-xl rounded-2xl">
-          <span className="absolute inset-0 -z-0 pointer-events-none rounded-2xl
-                           bg-gradient-to-br from-white/10 via-transparent to-white/5" />
-          <CardHeader className="relative z-10">
-            <CardTitle className="text-lg text-white">Derived Metrics</CardTitle>
-            <CardDescription className="text-white/80">
-              Instant calculations based on your inputs
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="relative z-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {derived ? (
-              <>
-                <div className="p-4 rounded-xl bg-black/25 border border-white/10">
-                  <div className="text-sm text-white/80">BMI</div>
-                  <div className="text-md font-semibold text-white">{derived.bmi.toFixed(1)}</div>
-                </div>
-                <div className="p-4 rounded-xl bg-black/25 border border-white/10">
-                  <div className="text-sm text-white/80">Fat Mass</div>
-                  <div className="text-md font-semibold text-white">
-                    {units === "imperial"
-                      ? `${(derived.fatMassKg * 2.20462).toFixed(1)} lb`
-                      : `${derived.fatMassKg.toFixed(1)} kg`}
-                  </div>
-                </div>
-                <div className="p-4 rounded-xl bg-black/25 border border-white/10">
-                  <div className="text-sm text-white/80">Lean Mass</div>
-                  <div className="text-md font-semibold text-white">
-                    {units === "imperial"
-                      ? `${(derived.leanMassKg * 2.20462).toFixed(1)} lb`
-                      : `${derived.leanMassKg.toFixed(1)} kg`}
-                  </div>
-                </div>
-                <div className="p-4 rounded-xl bg-black/25 border border-white/10">
-                  <div className="text-sm text-white/80">FFMI</div>
-                  <div className="text-md font-semibold text-white">{derived.ffmi.toFixed(1)}</div>
-                </div>
-                <div className="p-4 rounded-xl bg-black/25 border border-white/10">
-                  <div className="text-sm text-white/80">Waist-to-Height</div>
-                  <div className="text-md font-semibold text-white">
-                    {derived.whtr ? derived.whtr.toFixed(2) : "—"}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="text-white/80 text-sm">
-                Enter weight, height, and body fat % to see results.
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <Button
+          onClick={() => setLocation("/macro-counter")}
+          className="w-full bg-orange-600 text-white"
+        >
+          Manage body composition in the Macro Calculator
+        </Button>
 
         {history.length > 0 && (
           <Card className="relative isolate bg-black/30 backdrop-blur-md border border-white/10 shadow-xl rounded-2xl">

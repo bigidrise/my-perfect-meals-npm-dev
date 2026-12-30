@@ -256,7 +256,7 @@ export default function TrainerClientDashboard() {
     }
     setBodyComp(null);
     setBodyCompSource(null);
-    apiRequest(`/api/users/${uid}/body-composition/latest`)
+    apiRequest(`/api/pro/clients/${uid}/body-composition`)
       .then((data) => {
         if (!isCurrentVerifiedProClientRequest(activeClientUserIdRef.current, uid)) return;
         if (data?.entry) {

@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from "express";
+import { isDevelopmentProject } from "../bootstrap/developmentEnvironmentGate";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
 import { guidedJourneyRepository } from "../services/guidedJourney/repository";
 import { createGuidedJourneyService, type JourneyRepository } from "../services/guidedJourney/service";
@@ -6,7 +7,9 @@ import { createGuidedJourneyService, type JourneyRepository } from "../services/
 export function guidedJourneyDevelopmentEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return env.NODE_ENV === "development" && !env.REPLIT_DEPLOYMENT;
+  // Preview, or this Development project's published URL. Never Production,
+  // which is a different project even though its runtime flags look the same.
+  return (env.NODE_ENV === "development" && !env.REPLIT_DEPLOYMENT) || isDevelopmentProject(env);
 }
 
 /** Self-only inspection endpoint; no journey writes or UI activation. */

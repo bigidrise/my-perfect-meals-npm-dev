@@ -137,6 +137,8 @@ router.get("/conversation", requireAuth, async (req: Request, res: Response) => 
   if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
   const specialization = (req.query.specialization as string) || "corner";
+  // These history routes serve the member's own Ask Chef only.
+  if (specialization !== "corner") return res.status(400).json({ error: "Specialization is not available" });
 
   try {
     const result = await db.execute<{
@@ -150,6 +152,7 @@ router.get("/conversation", requireAuth, async (req: Request, res: Response) => 
       FROM coach_conversations
       WHERE owner_id = ${userId}
         AND specialization = ${specialization}
+        AND subject_type = 'user' AND subject_id = ${userId}
         AND status = 'open'
       ORDER BY last_message_at DESC NULLS LAST
       LIMIT 1
@@ -181,6 +184,7 @@ router.get("/conversation/:id/messages", requireAuth, async (req: Request, res: 
     const convo = await db.execute<{ id: string }>(sql`
       SELECT id FROM coach_conversations
       WHERE id = ${id} AND owner_id = ${userId}
+        AND subject_type = 'user' AND subject_id = ${userId}
       LIMIT 1
     `);
     if (convo.rows.length === 0) {
@@ -401,6 +405,8 @@ router.get("/bootstrap", requireAuth, async (req: Request, res: Response) => {
   if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
   const specialization = (req.query.specialization as string) || "corner";
+  // These history routes serve the member's own Ask Chef only.
+  if (specialization !== "corner") return res.status(400).json({ error: "Specialization is not available" });
 
   try {
     // ── Phase 1: profile + conversation in parallel ────────────────────────
@@ -419,6 +425,7 @@ router.get("/bootstrap", requireAuth, async (req: Request, res: Response) => {
         FROM coach_conversations
         WHERE owner_id = ${userId}
           AND specialization = ${specialization}
+          AND subject_type = 'user' AND subject_id = ${userId}
           AND status = 'open'
         ORDER BY last_message_at DESC NULLS LAST
         LIMIT 1
@@ -497,7 +504,8 @@ router.get("/messages/older", requireAuth, async (req: Request, res: Response) =
   try {
     // Verify ownership
     const convCheck = await db.execute<{ owner_id: string }>(sql`
-      SELECT owner_id FROM coach_conversations WHERE id = ${conversationId} LIMIT 1
+      SELECT owner_id FROM coach_conversations
+      WHERE id = ${conversationId} AND subject_type = 'user' LIMIT 1
     `);
     const conv = convCheck.rows[0];
     if (!conv) return res.status(404).json({ error: "Conversation not found" });

@@ -6,8 +6,9 @@
  */
 
 import { useState } from "react";
-import { Copy, Mail, FileText, Check, X } from "lucide-react";
+import { Copy, Mail, FileText, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface SharePanelProps {
   open: boolean;
@@ -81,12 +82,9 @@ export default function SharePanel({ open, onClose, shareUrl, mealName, shareTex
         {/* Header */}
         <div className="flex items-center justify-between mb-1">
           <h2 className="text-white font-semibold text-base">Share Meal</h2>
-          <button
+          <ModalCloseButton
             onClick={onClose}
-            className="text-white/40 hover:text-white/70 transition-colors p-1"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          />
         </div>
         <p className="text-white/50 text-sm mb-5 truncate">{mealName}</p>
 

@@ -1,8 +1,10 @@
+import { voiceShoppingItem } from "../services/shopping-list/voiceAmount";
 import { Router } from "express";
 import { createMealShoppingSelectionsRouter } from "./mealShoppingSelections";
 import { db } from "../db";
 import { shoppingListItems, shoppingListSources } from "@shared/schema";
-import { normalizeShopping } from "../services/shopping-list/builder-v2";
+import { mealShoppingItems, convertShoppingAmount } from "../services/shopping-list/commit-items";
+import { storedShoppingAmount } from "@shared/shoppingAmount";
 import { eq, and } from "drizzle-orm";
 import { requireAuth } from "../middleware/requireAuth";
 import { shoppingProductOptionsServerEnabled } from "../services/shopping-list/productOptionsGate";
@@ -31,10 +33,15 @@ shoppingPreviewRouter.post("/preview", async (req: any, res: any) => {
 
     const items = shoppingMetadataDevelopment()
       ? aggregateDevelopmentShoppingItems(developmentMealIngredients(meals).map(i => ({ ...i, ...developmentIngredientFields(i) })))
-      : normalizeShopping(meals);
+      : mealShoppingItems(meals).map(({ sources, ...item }) => ({
+          ...item, quantity: item.quantityReview ?? item.quantity,
+          ...(item.quantityReview !== undefined ? { quantityReview: true } : {}),
+          sourceMeal: sources[0].mealName, sourceMeals: [...new Set(sources.map(s => s.mealName))],
+        }));
     
     res.json(items);
   } catch (error: any) {
+    if (metadataInputFailure(error, res)) return;
     console.error("Error previewing shopping list:", error);
     res.status(500).json({ error: "Failed to preview shopping list" });
   }
@@ -52,11 +59,12 @@ shoppingRouter.post("/commit", requireAuth, async (req: any, res: any) => {
       return res.status(400).json({ error: "meals array is required" });
     }
 
-    const items = normalizeShopping(meals);
-    
-    const mealIds = meals.map(m => m.mealId);
-    const existingSources = await db.query.shoppingListSources.findMany({
-      where: (sources, { eq, inArray, and, exists }) => 
+    // Validate every ingredient of every meal before the first read or write.
+    mealShoppingItems(meals);
+
+    const mealIds = meals.map(m => m.mealId || m.id).filter(Boolean);
+    const existingSources = !mealIds.length ? [] : await db.query.shoppingListSources.findMany({
+      where: (sources, { eq, inArray, and, exists }) =>
         and(
           inArray(sources.mealId, mealIds),
           exists(
@@ -69,69 +77,63 @@ shoppingRouter.post("/commit", requireAuth, async (req: any, res: any) => {
           )
         )
     });
-    
+
     const existingMealIds = new Set(existingSources.map(s => s.mealId));
-    const newMeals = meals.filter(m => !existingMealIds.has(m.mealId));
-    
+    const newMeals = meals.filter(m => !existingMealIds.has(m.mealId || m.id));
+
     if (newMeals.length === 0) {
       return res.json({ message: "Meals already in shopping list", itemsAdded: 0 });
     }
 
-    // @ts-ignore — buildShoppingListFromMeals sourced from a removed import; stub until v3
-    const newItems = buildShoppingListFromMeals(newMeals);
-    
-    let itemsAdded = 0;
-    
-    for (const item of newItems) {
-      const existingItem = await db.query.shoppingListItems.findFirst({
-        where: (items, { eq, and }) => and(
-          eq(items.userId, userId),
-          eq(items.name, item.name),
-          eq(items.unit, item.unit || '')
-        )
-      });
-      
-      let itemId: string;
-      
-      if (existingItem) {
-        const newQty = (parseFloat(existingItem.quantity) + item.totalQty).toString();
-        await db.update(shoppingListItems)
-          .set({ quantity: newQty })
-          .where(eq(shoppingListItems.id, existingItem.id));
-        itemId = existingItem.id;
-      } else {
-        const [newItem] = await db.insert(shoppingListItems).values({
-          userId,
-          name: item.name,
-          quantity: item.totalQty.toString(),
-          unit: item.unit || '',
-          category: item.category,
-          scopeType: 'week',
-          scopeKey: newMeals[0]?.day || 'current',
-          sourceBuilder: newMeals[0]?.generator || 'manual',
-          checked: false,
-        }).returning();
-        itemId = newItem.id;
-        itemsAdded++;
-      }
-      
-      for (const source of item.sources) {
-        await db.insert(shoppingListSources).values({
-          userId,
-          itemId,
-          mealId: source.mealId,
-          mealName: source.mealName,
-          generator: source.generator,
-          day: source.day,
-          slot: source.slot,
-          qty: source.qty,
-          unit: source.unit,
+    const itemsAdded = await db.transaction(async tx => {
+      let added = 0;
+      for (const item of mealShoppingItems(newMeals)) {
+        // Only measured amounts are added into an existing row.
+        const sameName = item.quantityReview !== undefined ? [] : await tx.query.shoppingListItems.findMany({
+          where: (items, { eq, and }) => and(
+            eq(items.userId, userId),
+            eq(items.name, item.name)
+          )
         });
+        const match = sameName.map(row => ({
+          row, held: storedShoppingAmount(row.quantity),
+          added: convertShoppingAmount(item.quantity, item.unit, (row.unit || "").trim().toLowerCase()),
+        })).find(value => value.held !== null && value.added !== null);
+
+        let itemId: string;
+        if (match) {
+          await tx.update(shoppingListItems)
+            .set({ quantity: String(match.held! + match.added!) })
+            .where(and(eq(shoppingListItems.id, match.row.id), eq(shoppingListItems.userId, userId)));
+          itemId = match.row.id;
+        } else {
+          const [newItem] = await tx.insert(shoppingListItems).values({
+            userId,
+            name: item.name,
+            quantity: item.quantityReview ?? String(item.quantity),
+            unit: item.unit,
+            category: item.category,
+            scopeType: 'week',
+            scopeKey: newMeals[0]?.day || 'current',
+            sourceBuilder: newMeals[0]?.generator || 'manual',
+            checked: false,
+          }).returning();
+          itemId = newItem.id;
+          added++;
+        }
+
+        for (const source of item.sources) {
+          if (source.mealId) await tx.insert(shoppingListSources).values({
+            userId, itemId, ...source, mealId: source.mealId,
+          });
+        }
       }
-    }
-    
+      return added;
+    });
+
     res.json({ message: "Items added to shopping list", itemsAdded });
   } catch (error: any) {
+    if (metadataInputFailure(error, res)) return;
     console.error("Error committing to shopping list:", error);
     res.status(500).json({ error: "Failed to commit to shopping list" });
   }
@@ -164,7 +166,7 @@ shoppingRouter.patch("/:id", requireAuth, async (req: any, res: any) => {
   try {
     const userId = getAuthUserId(req);
     const { id } = req.params;
-    let updates = req.body;
+    let updates: any;
 
     const existing = await db.query.shoppingListItems.findFirst({
       where: (items, { eq, and }) => and(
@@ -186,13 +188,16 @@ shoppingRouter.patch("/:id", requireAuth, async (req: any, res: any) => {
     if (!shoppingProductOptionsServerEnabled() && req.body?.ingredientMetadata) {
       return res.status(403).json({ error: "Structured shopping product selections are not enabled" });
     }
-    if (shoppingProductOptionsServerEnabled() && req.body?.ingredientMetadata) {
-      updates = developmentItemPatch(req.body, existing);
+    // Every edit passes the strict field allowlist and quantity check.
+    updates = developmentItemPatch(req.body, existing);
+    if (!Object.keys(updates).length) return res.status(400).json({ error: "No editable fields provided" });
+    if (req.body?.ingredientMetadata) {
+      // The selection was validated above.
     }
     else if (existing.ingredientMetadata?.selectedProduct?.source?.source === "Product Scan by-name guidance") {
       // Quantity/check edits cannot replace the original ingredient or its
       // historical product association. Catalog selection remains disabled.
-      if (Object.keys(updates).some(key => !["quantity", "unit", "checked", "category"].includes(key))) {
+      if (Object.keys(req.body).some(key => !["quantity", "unit", "checked", "category"].includes(key))) {
         return res.status(400).json({ error: "Grocery Coach ingredient association cannot be replaced by an item edit" });
       }
     }
@@ -222,7 +227,7 @@ shoppingRouter.patch("/:id", requireAuth, async (req: any, res: any) => {
     }
 
     const updated = await db.query.shoppingListItems.findFirst({
-      where: (items, { eq }) => eq(items.id, id),
+      where: (items, { eq, and }) => and(eq(items.id, id), eq(items.userId, userId)),
       with: { sources: true },
     });
 
@@ -254,7 +259,7 @@ shoppingRouter.delete("/:id", requireAuth, async (req: any, res: any) => {
     }
 
     await db.delete(shoppingListItems)
-      .where(eq(shoppingListItems.id, id));
+      .where(and(eq(shoppingListItems.id, id), eq(shoppingListItems.userId, userId)));
 
     res.json({ message: "Item deleted" });
   } catch (error: any) {
@@ -299,14 +304,16 @@ shoppingRouter.post("/parse-voice", requireAuth, async (req: any, res: any) => {
 
 Return a JSON object with an "items" array. Each item has:
 - "name": the product name, capitalized naturally. Include brand names if mentioned (e.g. "Great Value Honey Roasted Peanuts", "Sprite Zero Sugar", "Kleenex").
-- "quantity": a positive number (default 1 if not stated)
+- "quantity": the positive number the user stated, or null if they stated none, or the amount is a range or unclear. "a" or "an" means 1
+- "quantityText": the words the user used for the amount, copied exactly from their text (e.g. "an", "three", "six ounces", "some"); empty string if they said none
 - "unit": the unit string (e.g. "pack", "box", "bottle", "bag", "can", "lb", "oz") — empty string "" if just a count
 
 Rules:
 - "a six pack of Sprite" → name: "Sprite Zero Sugar", quantity: 6, unit: "pack" (NOT 1 six-pack)
 - "two boxes of Kleenex" → name: "Kleenex", quantity: 2, unit: "box"
 - Ignore filler words like "I want", "I need", "can you add", "also get me", "oh and"
-- If quantity/unit is ambiguous, default to quantity: 1, unit: ""
+- Never assume 1, a weight or a unit the user did not say: "chicken breast" has quantity null and unit ""
+- Keep the food, cut and preparation state in "name" (e.g. "Cooked brown rice", "Boneless skinless chicken thighs")
 - Never return an empty items array — if you cannot parse anything, return your best guess
 
 Only return valid JSON.`,
@@ -326,7 +333,8 @@ Only return valid JSON.`,
       ? raw.items
       : [];
 
-    res.json({ items });
+    res.json({ items: items.filter((item: any) => String(item?.name || "").trim())
+      .map((item: any) => voiceShoppingItem(item, String(transcript))) });
   } catch (error: any) {
     console.error("parse-voice error:", error);
     res.status(500).json({ error: "Failed to parse voice transcript" });

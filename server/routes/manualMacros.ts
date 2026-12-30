@@ -1,4 +1,4 @@
-import { isCompleteStudioMacroWrite, macroPreferenceWrite } from "../services/studioMacroWritePolicy";
+import { isCompleteStudioMacroWrite, isValidPersonalMacroWrite, macroPreferenceWrite } from "../services/studioMacroWritePolicy";
 // server/routes/manualMacros.ts
 import express from "express";
 import { db } from "../db";
@@ -446,6 +446,16 @@ router.post("/users/:userId/macro-targets", requireAuth, async (req, res) => {
       return res.status(400).json({
         error: "Professional macro saves require complete valid targets and carbohydrate allocation.",
         code: "INCOMPLETE_STUDIO_MACRO_TARGETS",
+      });
+    }
+
+    if (!isProfessionalSave && !isValidPersonalMacroWrite({
+      calories, protein_g, carbs_g, fat_g,
+      starchyCarbs_g, fibrousCarbs_g,
+    })) {
+      return res.status(400).json({
+        error: "Invalid macro targets or carbohydrate allocation.",
+        code: "INVALID_PERSONAL_MACRO_TARGETS",
       });
     }
 

@@ -17,13 +17,14 @@
  */
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { Sparkles, Clock, Shield, ChevronRight, X } from "lucide-react";
+import { Sparkles, Clock, Shield, ChevronRight } from "lucide-react";
 import {
   Dialog,
   DialogContent,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { isInTrial } from "@/lib/subscriptionCheck";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 // ── Routes where no modal should appear ───────────────────────────────────────
 const EXCLUDED_ROUTES = [
@@ -218,13 +219,10 @@ export function TrialMilestoneModal() {
               {cfg.icon}
               <span>Trial Update</span>
             </div>
-            <button
+            <ModalCloseButton
               onClick={handleClose}
-              className="p-1 rounded-lg text-white/30 hover:text-white/60 hover:bg-white/10 transition-colors"
               aria-label="Dismiss"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            />
           </div>
 
           <h2 className="text-lg font-bold text-white leading-snug mb-2">

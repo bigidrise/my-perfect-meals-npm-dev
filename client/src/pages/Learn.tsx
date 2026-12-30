@@ -502,7 +502,7 @@ const SECTION_CORE_SYSTEMS: LibraryTopic[] = [
       sections: [
         {
           heading: "Science-Based Calculations",
-          text: "Your macros are calculated using the Mifflin-St Jeor equation, the gold standard for estimating metabolic rate.",
+          text: "The Macro Calculator uses the Mifflin-St Jeor equation to estimate resting energy expenditure. My Perfect Meals uses its nutrition calculation system to determine your daily macro targets.",
         },
         {
           heading: "Factors Considered",
@@ -774,7 +774,7 @@ const SECTION_CORE_SYSTEMS: LibraryTopic[] = [
         },
         {
           heading: "Body Composition",
-          text: "Track your estimated body fat percentage using the U.S. Navy Body Fat Formula — a validated method that uses simple tape measurements like waist, neck, height, and hips. You can log these measurements directly in the app and watch your body composition trend over time. If you have more accurate readings from a DEXA scan, InBody, or another source, you can enter those too. You can also set a body fat goal and track your progress toward it.",
+          text: "Track your body composition in My Biometrics. The Macro Calculator uses a customized Deurenberg and waist-to-height hybrid to estimate body fat. This estimate is not a direct measurement. You can enter a recorded body fat measurement and set your body fat goal in the Macro Calculator.",
         },
         {
           heading: "Clinical Labs — What You Can Track",

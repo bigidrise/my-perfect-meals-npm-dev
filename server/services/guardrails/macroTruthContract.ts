@@ -124,6 +124,19 @@ export function resolveAICarbsStrict(aiMeal: {
 }
 
 /**
+ * A generated macro as the recipe states it. Zero is a real value. A missing or
+ * invalid one fails verification instead of being replaced with a placeholder.
+ * `preview` recipes have every number removed before release.
+ */
+export function requireGeneratedMacro(value: unknown, preview = false): number {
+  const macro = safeMacroValue(value);
+  if (macro !== null) return macro;
+  if (preview) return 0;
+  throw Object.assign(new Error("Generated nutrition value is missing or invalid."),
+    { status: 422, code: "NUTRITION_PLAUSIBILITY_RETRY_EXHAUSTED" });
+}
+
+/**
  * Format a nullable macro for display.
  * Returns the number string if known, or "—" if unknown.
  */

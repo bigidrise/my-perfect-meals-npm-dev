@@ -181,6 +181,7 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
+        closeStyle="pill"
         className="bg-black/95 border-t border-pink-500/30 text-white max-h-[90vh] overflow-y-auto rounded-t-3xl md:left-60"
       >
         <SheetHeader className="text-left pb-4 border-b border-white/10">
@@ -195,7 +196,8 @@ export function PregnancySupportSetupModal({ open, onOpenChange, onSaved }: Preg
         <div className="py-5 space-y-6">
           {(error || !PREGNANCY_CUSTOMER_AVAILABLE) && (
             <p role="alert" className="rounded-lg border border-red-500/40 bg-red-950/30 p-3 text-base lg:text-sm text-red-200">
-              {!PREGNANCY_CUSTOMER_AVAILABLE ? localizedPauseMessage : error}
+              {/* The sheet's title already names the product, so only the safety notes are shown. */}
+              {!PREGNANCY_CUSTOMER_AVAILABLE ? localizedPauseMessage.replace(/^My Perfect Pregnancy\s*—[^.]*\.\s*/, "") : error}
             </p>
           )}
           {/* Stage selection */}

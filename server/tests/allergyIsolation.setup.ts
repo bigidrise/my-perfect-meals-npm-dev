@@ -39,4 +39,9 @@ if (realpathSync(actualDirectory) !== realpathSync(directory)) {
   throw new Error("Database cluster ownership verification failed.");
 }
 
+// Authorized only now that the cluster's ownership has been verified.
+require("../../scripts/database-safety/socketGuard.cjs")
+  .authorize({ host: "127.0.0.1", port: Number(new URL(databaseUrl!).port) });
+process.env.NODE_ENV = "test";
+
 export {};

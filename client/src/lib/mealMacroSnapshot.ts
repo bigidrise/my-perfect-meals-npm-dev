@@ -1,5 +1,6 @@
 import { groceryCoachCarbBreakdown } from "@shared/groceryCoachCarbs";
 import { resolveRecipeYield } from "@shared/recipeServingContract";
+import { preciseNutrient } from "@shared/knownNutrition";
 
 function amount(value: unknown): number | null {
   if (value == null || value === "" || (typeof value !== "number" && typeof value !== "string")) return null;
@@ -23,10 +24,13 @@ export function mealMacroSnapshot(meal: any) {
     ?? amount(meal?.servings ?? meal?.meal?.servings ?? meal?.servingCount ?? meal?.totalSlices) ?? 1);
   const divisor = meal?.nutritionBasis === "per-serving" ? 1 : servings;
   const split = groceryCoachCarbBreakdown({ carbs, starchyCarbs: starchy, fibrousCarbs: fibrous });
+  // Calculations use the unrounded values when they still match this card.
+  const one = (key: string, value: number) => preciseNutrient(meal, key, value / divisor);
   return {
-    calories: calories / divisor, protein: protein / divisor, carbs: carbs / divisor, fat: fat / divisor,
-    starchyCarbs: split.starchyCarbs === null ? null : split.starchyCarbs / divisor,
-    fibrousCarbs: split.fibrousCarbs === null ? null : split.fibrousCarbs / divisor,
+    calories: one("calories", calories), protein: one("protein", protein),
+    carbs: one("carbs", carbs), fat: one("fat", fat),
+    starchyCarbs: split.starchyCarbs === null ? null : one("starchyCarbs", split.starchyCarbs),
+    fibrousCarbs: split.fibrousCarbs === null ? null : one("fibrousCarbs", split.fibrousCarbs),
     servings,
   };
 }

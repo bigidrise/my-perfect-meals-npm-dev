@@ -31,10 +31,12 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
   const [reviewOpenKey, setReviewOpenKey] = useState("");
   const [reviewed, setReviewed] = useState<{ key: string; recipe: any } | null>(null);
   const shoppingRecipe = reviewed?.key === reviewKey ? reviewed.recipe : canonical;
-  const { selection, reason } = selectionForRecipe(shoppingRecipe, source, { ...options, asListed: addAndView });
-  const issues = source === "grocery-coach" && addAndView && reason ===
-    "Review ingredient names and quantities; unknown/to-taste amounts cannot be transferred."
-    ? groceryCoachQuantityIssues(shoppingRecipe) : [];
+  const { selection, reason } = selectionForRecipe(shoppingRecipe, source, {
+    ...options, asListed: addAndView,
+    // Unresolved amounts are saved for review on both save paths.
+    allowReview: true,
+  });
+  const issues = source === "grocery-coach" && addAndView ? groceryCoachQuantityIssues(shoppingRecipe) : [];
   const canReview = issues.length > 0;
   const signature = stableShoppingJson(selection);
   const lastSent = useRef("");
@@ -87,11 +89,11 @@ export default function MealShoppingAction({ recipe, source, options, addAndView
           || !available && availabilityReason || (lastResultCurrent ? transfer.message : "") || "")}
       </p>}
     {canReview && reviewOpenKey === reviewKey && <GroceryCoachShoppingQuantityReview
-      key={reviewKey} issues={issues} onCancel={() => setReviewOpenKey("")}
+      key={reviewKey} issues={issues} allowBlank onCancel={() => setReviewOpenKey("")}
       onConfirm={answers => {
         try {
-          const corrected = applyGroceryCoachShoppingQuantities(shoppingRecipe, answers);
-          const result = selectionForRecipe(corrected, source, { ...options, asListed: addAndView });
+          const corrected = applyGroceryCoachShoppingQuantities(shoppingRecipe, answers, true);
+          const result = selectionForRecipe(corrected, source, { ...options, asListed: addAndView, allowReview: true });
           if (!result.selection) throw new Error(result.reason);
           setReviewed({ key: reviewKey, recipe: corrected });
           setReviewOpenKey("");

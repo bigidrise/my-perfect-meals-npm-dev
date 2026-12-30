@@ -1,5 +1,7 @@
 import { Children, Fragment, cloneElement, isValidElement, ReactNode, useState } from "react";
 import MealShoppingAction from "@/components/MealShoppingAction";
+import IncompleteNutritionNotice from "@/components/IncompleteNutritionNotice";
+import { isIncompleteNutrition } from "@shared/knownNutrition";
 import { rememberShoppingTranslation } from "@/lib/mealShoppingApi";
 import { useLocation } from "wouter";
 import { ChefHat } from "lucide-react";
@@ -182,7 +184,11 @@ export default function MealCardActions({
     };
   });
 
-  const entries = collectActions(children);
+  // Unverified nutrition is labelled and offers no way to log it as complete.
+  const nutritionSource = (meal as any).nutritionVerification ? meal as any : shoppingRecipe;
+  const incompleteNutrition = isIncompleteNutrition(nutritionSource);
+  const entries = collectActions(children)
+    .filter(entry => !(incompleteNutrition && entry.kind === "macros"));
   const translations = entries.filter(entry => entry.kind === "translate");
   const primary = entries.filter(entry => entry.kind !== "translate" && entry.node != null && entry.node !== false);
   const hasDefaultActions = Boolean(meal.name);
@@ -220,6 +226,7 @@ export default function MealCardActions({
 
   return (
     <div data-meal-card-actions={source} className={`flex flex-col gap-2 ${className || ""}`}>
+      {incompleteNutrition && <IncompleteNutritionNotice meal={nutritionSource} />}
       <div
         data-meal-card-primary
         className="grid gap-2 [&_button]:min-h-[44px]"

@@ -25,6 +25,7 @@ export type AuthoritativeChildProfile = {
   medication_affects_appetite: boolean | null;
   food_inclusion_priorities: any;
   is_archived: boolean;
+  g_tube?: boolean | null;
 };
 
 export async function loadOwnedActiveChildProfile(
@@ -37,7 +38,7 @@ export async function loadOwnedActiveChildProfile(
            feeding_concerns, feeding_ability, sensory_issues, dislikes,
            cultural_preferences, birth_history, growth_context,
            height_cm, weight_kg, school_safe_required,
-           medication_affects_appetite, food_inclusion_priorities, is_archived
+           medication_affects_appetite, food_inclusion_priorities, is_archived, g_tube
     FROM child_profiles
     WHERE id = ${childProfileId}
       AND user_id = ${actorUserId}

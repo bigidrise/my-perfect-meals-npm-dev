@@ -44,10 +44,8 @@ export function journeyDestinationAllowed(
 ): boolean {
   if (!account || snapshot.scope.actorId !== account.id || snapshot.scope.subjectId !== account.id
     || account.role !== "client" || account.professionalRole || account.isSandbox) return false;
-  const route = manualJourneyDestination(snapshot);
-  if (!route) return false;
-  if (route !== mealBuilderGuidance(snapshot.builderKey)?.route) return true;
-  return journeyMealBuilderAllowed(account, snapshot.builderKey ?? undefined);
+  // Setup destinations only; Builder access is checked where a walkthrough opens.
+  return manualJourneyDestination(snapshot) !== null;
 }
 
 export function journeyMealBuilderAllowed(account: JourneyDashboardAccount, builderKey = "general_nutrition"): boolean {

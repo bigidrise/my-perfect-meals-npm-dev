@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useLocation } from "wouter";
-import { X, Pill, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
+import { Pill, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
 import { PillButton } from "@/components/ui/pill-button";
 import ShotTrackerPanel from "@/pages/glp1/ShotTrackerPanel";
 import { useGLP1Profile } from "@/hooks/useGLP1";
 import { useAuth } from "@/contexts/AuthContext";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface GLP1CompanionModalProps {
   isOpen: boolean;
@@ -49,9 +50,9 @@ export function GLP1CompanionModal({ isOpen, onClose }: GLP1CompanionModalProps)
               {t("diabeticHub.companionFullHub")}
             </PillButton>
             <div className="flex flex-col items-center gap-1">
-              <PillButton onClick={onClose}>
-                <X className="w-3 h-3" />
-              </PillButton>
+              <ModalCloseButton
+                onClick={onClose}
+              />
               <span className="text-xs sm:text-xs text-white">{t("diabeticHub.companionClose")}</span>
             </div>
           </div>

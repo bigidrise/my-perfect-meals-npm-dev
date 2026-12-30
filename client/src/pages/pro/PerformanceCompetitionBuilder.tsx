@@ -1112,6 +1112,8 @@ function AthleteBoardContent({ mode = "athlete" }: AthleteBoardProps) {
                           {label}
                         </h2>
                         <GlobalMealActionBar
+                          menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
+                          menuNeedsSession
                           slot={
                             key as "breakfast" | "lunch" | "dinner" | "snacks" | "meal4" | "meal5" | "meal6"
                           }
@@ -1228,6 +1230,8 @@ function AthleteBoardContent({ mode = "athlete" }: AthleteBoardProps) {
                         {t("performanceCompetitionBuilder.snacksLabel")}
                       </h2>
                       <GlobalMealActionBar
+                        menuDateISO={!proClientId && !isDayLocked(activeDayISO, effectiveUserId) ? activeDayISO : undefined}
+                        menuNeedsSession
                         slot="snacks"
                         onCreateWithAI={() => {}}
                         onCreateWithChef={() => {}}

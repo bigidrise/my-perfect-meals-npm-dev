@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { MessageCircle, Send, X, Brain } from "lucide-react";
+import { MessageCircle, Send, Brain } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface EmbeddedAskAIButtonProps {
   context: "mens-health" | "womens-health";
@@ -116,14 +117,9 @@ export function EmbeddedAskAIButton({ context, className }: EmbeddedAskAIButtonP
                 Clear
               </Button>
             )}
-            <Button
+            <ModalCloseButton
               onClick={() => setIsOpen(false)}
-              variant="outline"
-              size="sm"
-              className="text-purple-600 border-purple-300 hover:bg-purple-50 dark:text-purple-400 dark:border-purple-600 dark:hover:bg-purple-900/20"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+            />
           </div>
         </div>
 

@@ -12,10 +12,11 @@
  *   onClose  — called when user dismisses without saving
  */
 
-import { AlertTriangle, Check, X } from "lucide-react";
+import { AlertTriangle, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 // ── Shared Alpha-gal profile types ──────────────────────────────────────────
 
@@ -87,9 +88,11 @@ export function AlphaGalProfileModal({ open, draft, onChange, onSave, onClose, i
                 : "This helps us block the right ingredients safely. Answers stay private.")}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t("Close")} className="text-white/40 hover:text-white flex-shrink-0 ml-3">
-            <X className="w-5 h-5" />
-          </button>
+          <ModalCloseButton
+            onClick={onClose}
+            aria-label={t("Close")}
+            className="ml-3"
+          />
         </div>
 
         {/* Q1: Diagnosis status */}

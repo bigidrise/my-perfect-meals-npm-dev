@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 export type CandidateEntry = {
   name: string;
@@ -35,9 +36,9 @@ export function ConfirmEntriesModal({
       <div className="bg-white/10 backdrop-blur-lg border border-white/20 rounded-xl p-6 w-full max-w-4xl space-y-4">
         <div className="flex items-center justify-between">
           <div className="font-semibold text-lg text-white">Confirm Entries</div>
-          <button onClick={onClose} className="text-white/70 hover:text-white text-xl">
-            ✕
-          </button>
+          <ModalCloseButton
+            onClick={onClose}
+          />
         </div>
         <div className="overflow-auto max-h-[60vh]">
           <table className="w-full text-sm text-white">

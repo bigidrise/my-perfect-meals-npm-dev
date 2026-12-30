@@ -70,7 +70,7 @@ export default function FoundingPartnerProgram() {
         <button
           type="button"
           onClick={() => setLocation(backPath)}
-          className="flex items-center gap-2 text-orange-300 hover:text-orange-200 min-h-11"
+          className="flex items-center gap-2 text-orange-400 hover:text-orange-400 min-h-11"
         >
           <ArrowLeft className="w-5 h-5" />
           {tr("back")}
@@ -83,7 +83,7 @@ export default function FoundingPartnerProgram() {
           <h1 className="text-3xl md:text-5xl font-bold">
             {tr("title")}
           </h1>
-          <p className="text-xl font-semibold text-orange-300">
+          <p className="text-xl font-semibold text-orange-400">
             {tr("subtitle")}
           </p>
           <p className="text-base text-white max-w-2xl mx-auto">
@@ -109,7 +109,7 @@ export default function FoundingPartnerProgram() {
                   {tr(partner.title)}
                 </h3>
 
-                <p className="text-2xl font-bold text-orange-300">
+                <p className="text-2xl font-bold text-orange-400">
                   {tr(partner.price)}
                 </p>
 
@@ -118,7 +118,7 @@ export default function FoundingPartnerProgram() {
                 </p>
 
                 {partner.commission && (
-                  <p className="rounded-xl bg-orange-500/10 border border-orange-500/20 p-3 font-semibold text-orange-200">
+                  <p className="rounded-xl bg-orange-500/10 border border-orange-500/20 p-3 font-semibold text-orange-400">
                     {tr(partner.commission)}
                   </p>
                 )}
@@ -148,7 +148,7 @@ export default function FoundingPartnerProgram() {
                       rel="noopener noreferrer"
                       className={`w-full flex items-center justify-center gap-2 rounded-xl px-4 py-3.5 font-semibold text-sm ${
                         partner.route
-                          ? "border border-orange-500/40 text-orange-200"
+                          ? "border border-orange-500/40 text-orange-400"
                           : "bg-orange-600 text-white"
                       }`}
                     >
@@ -200,7 +200,7 @@ export default function FoundingPartnerProgram() {
             <button
               type="button"
               onClick={() => setLocation(isPublic ? "/academy" : "/business-center/academy")}
-              className="flex items-center justify-center gap-2 w-full rounded-xl border border-orange-500/40 px-5 py-4 text-orange-200 font-semibold"
+              className="flex items-center justify-center gap-2 w-full rounded-xl border border-orange-500/40 px-5 py-4 text-orange-400 font-semibold"
             >
               <GraduationCap className="w-5 h-5 shrink-0" />
               {tr("academy")}

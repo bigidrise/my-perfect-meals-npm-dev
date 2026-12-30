@@ -169,3 +169,78 @@ reviewed by the founder on December 17, 2026:
 - Exact protected EN/ES resource values and fingerprints verified unchanged.
 - Existing translation binding verified unchanged.
 - Existing wording approval retained. No new clinical certification claimed.
+
+
+## December 30, 2026 — Academy Home source renewal
+
+- Source: `client/src/pages/academy/AcademyHome.tsx`
+- Previously reviewed baseline: `a0a8fea7b`
+- Previous SHA-256: `ce5dd8cf4f9643c21368d9193c8264cc1cadcc119a23025f706c99ba57fc7aae`
+- Reviewed SHA-256: `43668bba795ddc10a2864c03f8ac9836a4e10c760f24f36c2596d86fbd84b2e8`
+- Changes limited to replacing AcademyBackButton with a native
+  button while preserving the translated label and destination.
+- Both historical retired phrases remain absent.
+- Both retired dispositions and registry identities retained.
+- No new clinical wording approval or clinical certification claimed.
+
+
+## December 30, 2026 — Eight-file source renewal
+
+Limited renewal of existing source dispositions.
+No new clinical wording approval or independent clinical certification.
+
+### `client/src/pages/physician/DiabeticMenuBuilder.tsx`
+- Approved baseline: `322597ff4883a4ef058490dca7305be315fd43dd`
+- Previous SHA-256: `b86f9c8a740bec93a12a61e434934d069acef7c75c19d4efc876b0d0302ce4bf`
+- Reviewed SHA-256: `a345fce62bd8a612ba1c073ab95cbabc485e9b11afa16935b97e6fd283ea20b1`
+- Existing dispositions retained: 1
+- Review: Nutrition logging and locked-day action changes. Existing protected navigation wording unchanged. Missing-calorie fallback identified for separate correction.
+
+### `client/src/pages/OnboardingV3.tsx`
+- Approved baseline: `5a3c5a28ae17e63decccc13455630b62f9f200a8`
+- Previous SHA-256: `16b53a9bf67a7058b2ac9701361a7a28044f85054613076627fc76f7a25f66c1`
+- Reviewed SHA-256: `0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471`
+- Existing dispositions retained: 9
+- Review: Guided Setup rollout configuration changed. Protected disclaimer text and rich-text bindings unchanged.
+
+### `client/src/components/SafetyGuardToggle.tsx`
+- Approved baseline: `902223b2098b775e3e8e895be637d0940ff5e7cb`
+- Previous SHA-256: `b7823bbbec440b1eeb292d07fc0ca79783e2a1341a1c60bd8784b4b958c4bd76`
+- Reviewed SHA-256: `6353cffbedf528e40552080e2f8a9d884143ff672d325255ec53ac7b54abc9a1`
+- Existing dispositions retained: 2
+- Review: Shared localized modal close control adopted. Existing close handler and protected wording preserved.
+
+### `client/src/pages/Learn.tsx`
+- Approved baseline: `6e734c1a7390242909a61c1d7bf21ab485e87ee2`
+- Previous SHA-256: `2f88ea94e9713a3bc110ab7d32044c90e690de8897cb92f3cc7ca693fca72f22`
+- Reviewed SHA-256: `d09efebe7d3c6fd5492e1e0a827a00c1805cf834f0327159ceb1e47343eff0ae`
+- Existing dispositions retained: 3
+- Review: Macro Calculator and body-composition educational descriptions revised. Existing retired clinical dispositions retained. No new wording or Spanish localization approval granted.
+
+### `client/src/components/GlucoseGuardExplainerModal.tsx`
+- Approved baseline: `f0ba78f9c2dee8674b2a161878a6f66b6206f3bb`
+- Previous SHA-256: `23dcb2590dc4c4d0814e374e074f44458672605d80ef580b4689db22f2c6b935`
+- Reviewed SHA-256: `c695c4c1e5b14f5d9b0ef742cfcdae60e34480ad3a33a3d67abb57c172279a53`
+- Existing dispositions retained: 2
+- Review: Shared modal close control adopted. Existing close handler and narration references preserved.
+
+### `client/src/components/diabetic/GLP1CompanionModal.tsx`
+- Approved baseline: `94872bdd358f2540e4eb44937d3e53d4dee6b205`
+- Previous SHA-256: `7c285c3f13f0428211119ee3b5983e26cf3ee133e91e40784ca3db670fd80427`
+- Reviewed SHA-256: `ac64f9403883e52ab126916481cdd24fc97436a24404e8e8f64e25482f1e3b84`
+- Existing dispositions retained: 2
+- Review: Shared modal close control adopted. Existing protected wording and close handler preserved.
+
+### `client/src/components/diabetic/GlycemicSettingsModal.tsx`
+- Approved baseline: `94872bdd358f2540e4eb44937d3e53d4dee6b205`
+- Previous SHA-256: `e6cc2d7f2d030af6eca4423f1d7169f29f1bbe7c94dec3dca0bc886308027dff`
+- Reviewed SHA-256: `00d6cb90e85f47161a9dab3c48c70663ecbd01a45de42a70d93ec7b85314305a`
+- Existing dispositions retained: 3
+- Review: Shared modal close control adopted. Existing accessibility label, close handler and protected wording preserved.
+
+### `client/src/pages/pro/TrainerClientDashboard.tsx`
+- Approved baseline: `483fbc2872b6ca1e4e72163dcf639c2392b7bfac`
+- Previous SHA-256: `44cee241266bda0ac65afbc5e550d1ce85542039c22e0ba5e57cb56c1ad1fdc9`
+- Reviewed SHA-256: `aaa2a174f92a2cc65a489f19278b235a1b9162d905b8319ebdd341000bb5c391`
+- Existing dispositions retained: 1
+- Review: Professional body-composition request moved to authenticated professional-authorized read-only endpoint. Existing retired clinical disposition retained.

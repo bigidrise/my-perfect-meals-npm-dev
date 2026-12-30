@@ -1,3 +1,4 @@
+import "./database-safety/requireIsolatedDatabase.cjs"; // must stay the first import
 import { db } from "../server/db";
 import { sql } from "drizzle-orm";
 

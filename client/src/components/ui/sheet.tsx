@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ModalCloseButton } from "@/components/ui/modal-close-button"
 import { useTranslation } from "react-i18next"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -53,12 +54,15 @@ const sheetVariants = cva(
 
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  /** "pill" shows the red Close pill instead of the trash-can control. */
+  closeStyle?: "trash" | "pill"
+}
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => {
+>(({ side = "right", className, children, closeStyle = "trash", ...props }, ref) => {
   const { t } = useTranslation()
   return (
   <SheetPortal>
@@ -69,10 +73,16 @@ const SheetContent = React.forwardRef<
       {...props}
     >
       {children}
-      <SheetPrimitive.Close className={cn(TRASH_CONTROL_CLASSES, "absolute right-4 top-[max(1rem,env(safe-area-inset-top))] h-8 w-8 rounded-xl active:scale-[0.98] disabled:pointer-events-none")}>
-        <Trash2 className="relative z-[1] h-4 w-4" />
-        <span className="sr-only">{t("common.close")}</span>
-      </SheetPrimitive.Close>
+      {closeStyle === "pill" ? (
+        <SheetPrimitive.Close asChild>
+          <ModalCloseButton className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))]" />
+        </SheetPrimitive.Close>
+      ) : (
+        <SheetPrimitive.Close className={cn(TRASH_CONTROL_CLASSES, "absolute right-4 top-[max(1rem,env(safe-area-inset-top))] h-8 w-8 rounded-xl active:scale-[0.98] disabled:pointer-events-none")}>
+          <Trash2 className="relative z-[1] h-4 w-4" />
+          <span className="sr-only">{t("common.close")}</span>
+        </SheetPrimitive.Close>
+      )}
     </SheetPrimitive.Content>
   </SheetPortal>
   )

@@ -1,3 +1,5 @@
+import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { MeasurementQuantity } from "@/components/MeasurementQuantity";
 import { IngredientDisplay } from "@/components/IngredientDisplay";
@@ -189,11 +191,11 @@ export default function GeneratedMealCard({
 
   const oneServing = creatorMealNutrition(generatedMeal, s);
   const perServingCalories = Math.round(oneServing.calories);
-  const perServingProtein = Math.round(oneServing.protein);
-  const perServingCarbs = Math.round(oneServing.carbs);
-  const perServingFat = Math.round(oneServing.fat);
-  const perServingStarchyCarbs = Math.round(oneServing.starchyCarbs ?? 0);
-  const perServingFibrousCarbs = Math.round(oneServing.fibrousCarbs ?? 0);
+  const perServingProtein = Math.round((oneServing.protein) * 10) / 10;
+  const perServingCarbs = Math.round((oneServing.carbs) * 10) / 10;
+  const perServingFat = Math.round((oneServing.fat) * 10) / 10;
+  const perServingStarchyCarbs = Math.round((oneServing.starchyCarbs ?? 0) * 10) / 10;
+  const perServingFibrousCarbs = Math.round((oneServing.fibrousCarbs ?? 0) * 10) / 10;
 
   const handleAddToMacros = () => {
     setQuickView({
@@ -313,22 +315,22 @@ export default function GeneratedMealCard({
       <div className="grid grid-cols-4 gap-4 text-center">
         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
           <div className="text-lg font-bold text-white">
-            {perServingCalories}
+            {caloriesText(generatedMeal, perServingCalories)}
           </div>
           <div className="text-xs text-white">Calories</div>
         </div>
         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
           <div className="text-lg font-bold text-white">
-            {perServingProtein}g
+            {gramsText(generatedMeal, perServingProtein)}
           </div>
           <div className="text-xs text-white">Protein</div>
         </div>
         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
           <div className="text-lg font-bold text-white">
-            {perServingCarbs}g
+            {gramsText(generatedMeal, perServingCarbs)}
           </div>
           <div className="text-xs text-white">Carbs</div>
-          {(perServingStarchyCarbs > 0 || perServingFibrousCarbs > 0) && (
+          {!isIncompleteNutrition(generatedMeal) && (perServingStarchyCarbs > 0 || perServingFibrousCarbs > 0) && (
             <CarbSplitSubtext
               starchy={perServingStarchyCarbs}
               fibrous={perServingFibrousCarbs}
@@ -338,7 +340,7 @@ export default function GeneratedMealCard({
         </div>
         <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
           <div className="text-lg font-bold text-white">
-            {perServingFat}g
+            {gramsText(generatedMeal, perServingFat)}
           </div>
           <div className="text-xs text-white">Fat</div>
         </div>

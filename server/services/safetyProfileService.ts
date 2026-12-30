@@ -8,7 +8,7 @@ import { users } from "../../shared/schema";
 import { eq } from "drizzle-orm";
 import { canonicalAllergenKey, hasPreparedDishComponent, extractActiveInstructionText, ALLERGEN_EXPANSION, RESTRICTION_EXPANSION, ADAPTABLE_DISH_NAME_TERMS, classifyAllergyConflict, hasAffirmativeFoodTerm, AllergyConflict, foodMeaningDietaryText, getBilingualAllergenTerms } from "./allergyGuardrails";
 import { SafetyMode, claimOverrideToken, commitOverrideToken, rollbackOverrideToken, logSafetyOverride } from "./safetyPinService";
-import { maskFoodIntentDietaryCompounds } from "@shared/semanticDietaryIngredients";
+import { maskPlantNamedRequest, maskFoodIntentDietaryCompounds } from "@shared/semanticDietaryIngredients";
 
 export interface SafetyOptions {
   safetyMode?: SafetyMode;
@@ -416,10 +416,14 @@ function findMatchedTerms(
   return Array.from(new Set(matches));
 }
 
-function findDietMatchedTerms(text: string, profile: SafetyProfile): string[] {
+function findDietMatchedTerms(text: string, profile: SafetyProfile, isRequest: boolean): string[] {
+  const plantRules = ["vegan", "vegetarian", "pescatarian", "halal", "kosher", "kosher-halal"];
   return Array.from(new Set(profile.dietaryRestrictions.flatMap(restriction =>
     findMatchedTerms(
-      foodMeaningDietaryText(text, restriction),
+      foodMeaningDietaryText(
+        isRequest && plantRules.includes(normalize(restriction)) ? maskPlantNamedRequest(text) : text,
+        restriction,
+      ),
       buildDietTermBank({ ...profile, dietaryRestrictions: [restriction] }),
     ),
   )));
@@ -711,7 +715,7 @@ export async function enforceSafetyProfile(
       .filter(diet => !ignoredDietaryRestrictions.has(diet));
     const dietMatches = findDietMatchedTerms(evidenceText, {
       ...profile, dietaryRestrictions: activeDietaryRestrictions,
-    });
+    }, typeof input === "string" || input.kind !== "generated_recipe");
 
     if (dietMatches.length > 0) {
       const primaryDiet = activeDietaryRestrictions[0];
@@ -803,7 +807,7 @@ export function enforceSafetyProfileSync(
 
   // === PATH 3: DIET CHECK — soft adaptation, AI handles generation ===
   if (profile.dietaryRestrictions.length > 0) {
-    const dietMatches = findDietMatchedTerms(evidenceText, profile);
+    const dietMatches = findDietMatchedTerms(evidenceText, profile, typeof input === "string" || input.kind !== "generated_recipe");
 
     if (dietMatches.length > 0) {
       const primaryDiet = profile.dietaryRestrictions[0];

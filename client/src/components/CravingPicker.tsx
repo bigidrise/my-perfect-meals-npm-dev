@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { apiUrl } from '@/lib/resolveApiBase';
 import { Button } from "@/components/ui/button";
-import { X, RefreshCcw } from "lucide-react";
+import { RefreshCcw } from "lucide-react";
 import { MealCard } from "@/components/MealCard";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -14,6 +14,7 @@ import {
   toMealCardMeal,
   type PickerMealCardData,
 } from "@/lib/pickerMealCardAdapter";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 export type PickerMeal = PickerMealCardData;
 
@@ -125,13 +126,10 @@ export default function CravingPicker({
             >
               ?
             </button>
-            <button 
-              onClick={onClose} 
+            <ModalCloseButton
+              onClick={onClose}
               aria-label="Close"
-              className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-            >
-              <X className="w-5 h-5"/>
-            </button>
+            />
           </div>
         </div>
 

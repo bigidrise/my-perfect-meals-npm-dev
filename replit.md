@@ -209,3 +209,148 @@ git reset --hard <commit-hash>
 - **Last Stable Deploy**: `LAST_STABLE.md`
 - **Dismissible UI Pattern**: _Populate as you build_
 - **Golden Path Checklist**: _Populate as you build_
+## Permanent Development Policy — Cost Control, Testing Discipline and Scope Management
+
+**Founder directive for all current and future assignments.** Exceptions need the founder's explicit authorization. Where another section of this file or `docs/agent-rules.md` calls for broader testing than the limits below, ask before running it.
+
+### 1. Development scope
+
+- Perform only the work explicitly assigned by the founder.
+- Do not independently expand assignments.
+- Do not initiate unrelated audits, refactoring, optimization, cleanup or architecture investigations.
+- If an unrelated defect is discovered, report it for future consideration.
+- If a critical security, clinical safety or data integrity issue is discovered, immediately notify the founder and request direction.
+- Do not turn a small correction into a platform-wide development project.
+
+### 2. Testing discipline
+
+Testing must be proportional to the actual modification.
+
+- Run targeted tests covering the changed functionality and directly affected dependencies.
+- Use the smallest meaningful regression test group.
+- Do not automatically run hundreds or thousands of tests for a targeted correction.
+- Do not run the entire test suite without explicit founder authorization.
+- Request approval before running more than 100 test cases or 10 test suites in a single assignment.
+- If additional testing is necessary, explain why and provide the estimated scope before proceeding.
+- Do not repeatedly run identical tests when the relevant code has not changed.
+- Do not repeatedly investigate previously documented baseline failures unless the current assignment affects them.
+- Do not spend time correcting unrelated historical test warnings.
+
+These limits do not authorize skipping necessary security, clinical safety or nutrition integrity verification. If sufficient verification exceeds the authorized scope, stop and request approval.
+
+### 3. OpenAI and external API expenses
+
+Zero unauthorized paid testing.
+
+- Do not perform paid live AI generation tests without explicit founder approval.
+- Do not generate meal images to test nutritional calculations, ingredient quantities, macro accuracy, response parsing or meal card functionality.
+- Use mocked responses, captured responses, deterministic fixtures and existing test data.
+- Do not repeatedly regenerate meals to investigate the same defect.
+- Do not use paid AI services when deterministic calculations or existing test infrastructure can verify the behavior.
+- Do not introduce additional paid APIs, subscriptions or external services without approval.
+
+Before requesting authorization for live testing, report:
+
+- Why live testing is necessary.
+- Why deterministic testing is insufficient.
+- Number of expected API requests.
+- Model or service being used.
+- Estimated cost.
+- Whether image generation is involved.
+
+Wait for explicit approval.
+
+### 4. Retry limitations
+
+- Do not repeatedly retry unsuccessful AI requests without investigating the failure.
+- Stop immediately when insufficient credits, billing restrictions or quota exhaustion are reported.
+- Do not automatically switch to another paid model or service.
+- Do not consume additional credits attempting to reproduce an already confirmed defect without approval.
+- Preserve existing authorized customer-facing retry policies unless specifically assigned to modify them.
+
+### 5. Time management
+
+- Inspect only the files and dependencies necessary to complete the assignment.
+- Reuse previous investigation findings instead of rediscovering established architecture.
+- Avoid repetitive searches, redundant validation and unnecessary application restarts.
+- If the assignment becomes more complex than initially expected, stop and explain the blocker.
+- Do not continue indefinitely attempting alternative solutions without founder direction.
+- If a task is expected to exceed approximately 10 minutes, provide an estimated scope and request authorization before undertaking the extended work.
+
+### 6. Verification levels
+
+**Level 1 — Small correction**
+
+Targeted source inspection, directly relevant tests and diff validation.
+
+**Level 2 — Interconnected correction**
+
+Focused regression tests covering the changed functionality and affected dependencies, within the authorized testing limits.
+
+**Level 3 — Release verification**
+
+Broader regression testing, integration testing, TypeScript validation, security verification and applicable manual testing.
+
+Level 3 requires explicit founder authorization. It is not the default for every development assignment.
+
+### 7. Mandatory stop conditions
+
+Stop and report when:
+
+- The assigned correction is complete.
+- The authorized tests have passed.
+- Additional paid testing becomes necessary.
+- Additional testing exceeds the authorized scope.
+- A new architectural decision is required.
+- An unrelated defect is discovered that requires separate work.
+- A dependency prevents completion.
+- API credits are exhausted.
+- The assignment requires significant expansion.
+
+Do not automatically begin another phase.
+
+### 8. Completion reports
+
+Keep reports concise and actionable.
+
+Include:
+
+- What was wrong.
+- What was corrected.
+- Files changed.
+- Tests performed and results.
+- Paid API requests made.
+- Estimated API expenses, if applicable.
+- Remaining blockers.
+- Decisions requiring founder approval.
+
+Do not repeat lengthy historical reports unless requested.
+
+### 9. Existing platform protections
+
+This policy does not weaken or override:
+
+- SafetyGuard.
+- Allergy protection.
+- Clinical and physician restrictions.
+- Nutritional accuracy requirements.
+- Account isolation.
+- Authentication and authorization.
+- Customer data protection.
+- English and Spanish localization.
+- International measurement requirements.
+- Existing Development and Production isolation.
+
+Do not modify existing customer accounts or data.
+
+Do not commit, push, merge, deploy or publish without founder authorization. Report any automatic platform checkpoints.
+
+### 10. Permanent enforcement
+
+Apply this policy to every future MPM development assignment unless the founder explicitly authorizes an exception.
+
+When uncertain whether additional work is necessary, ask rather than spend.
+
+The objective is efficient, accurate, secure and financially responsible development.
+
+**Complete the assignment. Verify the correction. Report the results. Stop.**

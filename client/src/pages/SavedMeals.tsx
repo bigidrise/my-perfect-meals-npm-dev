@@ -1,3 +1,4 @@
+import { canLogNutrition } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, useCallback } from "react";
@@ -102,6 +103,10 @@ export default function SavedMeals() {
 
   const handleAddToMacros = (row: any) => {
     const d = row.mealData || row;
+    if (!canLogNutrition(d)) {
+      toast({ title: t("savedMeals.nutritionIncompleteNoLog"), variant: "destructive" });
+      return;
+    }
     const { protein, carbs, fat, starchyCarbs, fibrousCarbs, calories } = mealMacroSnapshot(d);
 
     setQuickView({

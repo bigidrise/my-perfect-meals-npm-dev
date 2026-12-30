@@ -6,7 +6,7 @@ import {
 import { fetchPersonalJourneyProgress } from "@/lib/guidedJourney/progress";
 import { gettingStartedCardModel, manualJourneyDestination } from "@/lib/guidedJourney/dashboardModel";
 import { journeyDestinationAllowed, type JourneyDashboardAccount } from "@/lib/guidedJourney/dashboardScope";
-import { explanationJourneyAllowed, explanationModel, explanationStages } from "@/lib/guidedJourney/explanation";
+import { boardExplanationAllowed, explanationJourneyAllowed, explanationModel, explanationStages } from "@/lib/guidedJourney/explanation";
 import { confirmWorkflowSave, observeWorkflowSaves, workflowHandoff } from "@/lib/guidedJourney/workflow";
 import type { ConfirmedBoardPlan } from "@/lib/guidedJourney/mealBoard";
 import {
@@ -53,7 +53,7 @@ interface Session {
 interface Explanation {
   generation: object;
   snapshot: JourneySnapshot;
-  stageId: JourneyStepId;
+  stageId: JourneyStepId | "saved_meal_plan";
   replay: boolean;
   completionPlan?: ConfirmedBoardPlan;
   builderIntro?: boolean;
@@ -98,7 +98,7 @@ export function useGuidedJourneyDashboard(input: Input) {
       setState({ generation: session.generation, key: session.key, snapshot, preferences: session.store.read(),
         loading: false, busy: session.busy, error: false, confirmedPlan });
       const shownPlan = explanationRef.current?.completionPlan;
-      if (!explanationJourneyAllowed(snapshot, inputRef.current.account)
+      if (!(inputRef.current.mealBoard ? boardExplanationAllowed : explanationJourneyAllowed)(snapshot, inputRef.current.account)
         || (shownPlan && (!confirmedPlan || shownPlan.weekStartISO !== confirmedPlan.weekStartISO
           || (inputRef.current.mealBoard?.localSignature && inputRef.current.mealBoard.localSignature !== confirmedPlan.signature)))) {
         if (explanationRef.current?.generation === session.generation) pauseGuidanceForSession(session.accountId);
@@ -276,14 +276,14 @@ export function useGuidedJourneyDashboard(input: Input) {
       if (!account || account.id !== session.accountId) throw new Error("Account could not be verified.");
       const snapshot = await load(session);
       if (!snapshot || !current(session) || request !== session.presentationRequest
-        || guidanceInteractionBlocked() || !explanationJourneyAllowed(snapshot, account)) return;
+        || guidanceInteractionBlocked() || !boardExplanationAllowed(snapshot, account)) return;
       // load's state commits asynchronously; re-confirm under this exact live scope.
       const proof = await inputRef.current.mealBoard.confirm(snapshot, session.abort!.signal);
       if (!current(session) || request !== session.presentationRequest || guidanceInteractionBlocked()
         || inputRef.current.mealBoard.pending || inputRef.current.mealBoard.failed) return;
       const local = inputRef.current.mealBoard.localSignature;
       const completionPlan = proof && (!local || local === proof.signature) ? proof : undefined;
-      if (!completionPlan && snapshot.steps[2].evidence.state !== "incomplete") return;
+      if (!completionPlan && snapshot.mealPlan.state !== "incomplete") return;
       setExplanation({ generation, snapshot, stageId: "saved_meal_plan", replay: false,
         completionPlan, builderIntro: !completionPlan });
     } catch {
@@ -308,7 +308,7 @@ export function useGuidedJourneyDashboard(input: Input) {
       const snapshot = current(session) ? await load(session) : null;
       if (!account || account.id !== session.accountId || !snapshot || !current(session)
         || request !== session.presentationRequest || guidanceInteractionBlocked()
-        || !explanationJourneyAllowed(snapshot, account)) return;
+        || !boardExplanationAllowed(snapshot, account)) return;
       if (view.completionPlan) {
         const proof = await inputRef.current.mealBoard!.confirm(snapshot, session.abort!.signal);
         const local = inputRef.current.mealBoard!.localSignature;
@@ -319,7 +319,7 @@ export function useGuidedJourneyDashboard(input: Input) {
         setExplanation(null);
         inputRef.current.navigate(dashboard ? "/dashboard"
           : `/general-nutrition-builder/build?week=${encodeURIComponent(proof.weekStartISO)}&view=week`);
-      } else if (view.builderIntro && snapshot.steps[2].evidence.state === "incomplete") {
+      } else if (view.builderIntro && snapshot.mealPlan.state === "incomplete") {
         setExplanation(null); // Already in the Builder; do not restart or redirect it.
         document.querySelector<HTMLElement>('[data-guided-board-content]')?.scrollIntoView({ block: "start" });
       }
@@ -369,7 +369,7 @@ export function useGuidedJourneyDashboard(input: Input) {
     ? workflowHandoff(active?.snapshot ?? null, input.account) : null;
   return {
     confirmedPlan: input.mealBoard && !input.mealBoard.pending && !input.mealBoard.failed && !active?.loading && !active?.error
-      && active?.snapshot && explanationJourneyAllowed(active.snapshot, input.account)
+      && active?.snapshot && boardExplanationAllowed(active.snapshot, input.account)
       && (!input.mealBoard.localSignature || input.mealBoard.localSignature === active?.confirmedPlan?.signature)
       ? active?.confirmedPlan ?? null : null,
     openBoardExplanation,
@@ -383,7 +383,8 @@ export function useGuidedJourneyDashboard(input: Input) {
       return openExplanation(false, true);
     },
     visible: input.eligible && active?.snapshot?.status !== "not_applicable"
-      && (!input.mealBoard || active?.snapshot?.completionGoal !== "personal_setup"),
+      && (!input.mealBoard || active?.snapshot?.mealPlan.state !== "not_applicable"),
+    mealUnknown: active?.snapshot?.mealPlan.state === "unknown",
     model: gettingStartedCardModel(active?.snapshot ?? null, active?.preferences ?? null, {
       loading: !active || active.loading, busy: active?.busy ?? false,
       error: active?.error ?? false, destinationAllowed,
@@ -392,19 +393,19 @@ export function useGuidedJourneyDashboard(input: Input) {
     explanation: validExplanation?.completionPlan ? {
       stageId: "saved_meal_plan" as const, title: "Your Meal Plan Is Saved",
       description: "You've added your first meal to your plan. You can come back to your Meal Builder anytime to add, replace, or change meals.",
-      indicator: "Stage 3 of 3", builderName: "General Nutrition Meal Builder",
+      indicator: "Optional", builderName: "General Nutrition Meal Builder",
       primaryLabel: "Open My Plan", secondaryLabel: "Go to Dashboard", activityNotice: null,
       canPerform: !active?.busy && !input.workflowBusy,
     } : validExplanation?.builderIntro ? {
       stageId: "saved_meal_plan" as const, title: "Let's Create Your First Meal",
       description: "Use Create With Chef or select a meal from Favorites. Add it to a day and meal slot on your board. A generated recipe or Favorite isn't a saved plan. Meals added here autosave; guidance confirms the server result without requiring another Save Plan click.",
-      indicator: "Stage 3 of 3", builderName: "General Nutrition Meal Builder",
+      indicator: "Optional", builderName: "General Nutrition Meal Builder",
       primaryLabel: "Continue in Builder", secondaryLabel: "Close & Pause", activityNotice: null,
       canPerform: !active?.busy && !input.workflowBusy,
     } : validExplanation
-      ? explanationModel(validExplanation.snapshot, validExplanation.stageId, validExplanation.replay, active?.busy ?? false) : null,
+      ? explanationModel(validExplanation.snapshot, validExplanation.stageId as JourneyStepId, validExplanation.replay, active?.busy ?? false) : null,
     canExplain: !!active?.snapshot && !!active.preferences && !active.loading && !active.busy
-      && explanationJourneyAllowed(active.snapshot, input.account),
+      && (input.mealBoard ? boardExplanationAllowed : explanationJourneyAllowed)(active.snapshot, input.account),
     presentationNotice: presentationNotice?.generation === generation ? presentationNotice.message : null,
     openExplanation() { return openExplanation(); },
     dismissExplanation,
@@ -421,7 +422,7 @@ export function useGuidedJourneyDashboard(input: Input) {
       if (!view || view.generation !== generation || !session || !current(session)
         || guidanceInteractionBlocked()) return;
       if (view.completionPlan || view.builderIntro) return boardExplanationAction();
-      return continueSetup(view.stageId);
+      return continueSetup(view.stageId as JourneyStepId);
     },
     continueSetup,
     retry() { const session = sessionRef.current; if (session && !session.busy) {

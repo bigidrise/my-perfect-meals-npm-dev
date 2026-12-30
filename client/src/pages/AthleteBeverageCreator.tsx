@@ -1,3 +1,5 @@
+import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
@@ -949,20 +951,20 @@ export default function AthleteBeverageCreator() {
                             const value = perServing[key];
                             return (
                               <div key={key} className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                                <div className="text-lg font-bold text-white">{value}{key !== "calories" && "g"}</div>
+                                <div className="text-lg font-bold text-white">{key === "calories" ? caloriesText(generatedBeverage, value) : gramsText(generatedBeverage, value)}</div>
                                 <div className="text-xs text-white capitalize">{key}</div>
                               </div>
                             );
                           })}
                           <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                            <div className="text-lg font-bold text-white">{totalCarbs}g</div>
+                            <div className="text-lg font-bold text-white">{gramsText(generatedBeverage, totalCarbs)}</div>
                             <div className="text-xs text-white">Carbs</div>
-                            {(totalCarbs > 0 || starchyCarbs > 0 || fibrousCarbs > 0) && (
+                            {!isIncompleteNutrition(generatedBeverage) && (totalCarbs > 0 || starchyCarbs > 0 || fibrousCarbs > 0) && (
                               <CarbSplitSubtext starchy={starchyCarbs} fibrous={fibrousCarbs} />
                             )}
                           </div>
                           <div className="bg-black/40 backdrop-blur-md border border-white/20 p-3 rounded-md">
-                            <div className="text-lg font-bold text-white">{perServing.fat}g</div>
+                            <div className="text-lg font-bold text-white">{gramsText(generatedBeverage, perServing.fat)}</div>
                             <div className="text-xs text-white">Fat</div>
                           </div>
                         </div>

@@ -1,10 +1,11 @@
 
 import React, { useState } from 'react';
-import { Camera, X } from 'lucide-react';
+import { Camera } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useConsumerCopy } from '@/i18n/useConsumerCopy';
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 export default function BarcodeScanButton({ onScan }: { onScan: (upc: string) => void }) {
   const { t } = useConsumerCopy();
@@ -83,15 +84,10 @@ export default function BarcodeScanButton({ onScan }: { onScan: (upc: string) =>
               <Camera className="h-6 w-6" />
               {t("Scan Barcode")}
             </CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
+            <ModalCloseButton
               onClick={stopScanning}
               aria-label={t("Close")}
-              className="text-white hover:bg-white/10"
-            >
-              <X className="h-5 w-5" />
-            </Button>
+            />
           </div>
         </CardHeader>
 

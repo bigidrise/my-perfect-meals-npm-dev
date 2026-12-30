@@ -27,8 +27,11 @@ interface WaistRiskSectionProps {
   waistCm: number;
   heightCm: number;
   baseTargets: MacroTargets;
-  onApplyAdjustments: (deltas: MacroDeltas) => void;
-  onClearAdjustments: () => void;
+  onApplyAdjustments?: (deltas: MacroDeltas) => void;
+  onClearAdjustments?: () => void;
+  serverManaged?: boolean;
+  serverComparison?: MacroDeltas;
+  comparisonPending?: boolean;
 }
 
 const RISK_COLORS: Record<WaistRiskLevel, { bg: string; border: string; text: string; badge: string }> = {
@@ -58,6 +61,9 @@ export default function WaistRiskSection({
   baseTargets,
   onApplyAdjustments,
   onClearAdjustments,
+  serverManaged = false,
+  serverComparison,
+  comparisonPending = false,
 }: WaistRiskSectionProps) {
   const { t } = useConsumerCopy();
   const [isOpen, setIsOpen] = useState(false);
@@ -76,10 +82,14 @@ export default function WaistRiskSection({
     baseTargets.carbs ||
     0;
 
-  const deltas = useMemo(
+  const legacyDeltas = useMemo(
     () => getWaistRiskDeltas(risk.level, baseTargets.protein, totalCarbs, baseTargets.fat),
     [risk.level, baseTargets.protein, totalCarbs, baseTargets.fat],
   );
+
+  const deltas = serverManaged
+    ? serverComparison ?? { protein: 0, carbs: 0, fat: 0 }
+    : legacyDeltas;
 
   const hasDeltas = deltas.protein !== 0 || deltas.carbs !== 0 || deltas.fat !== 0;
   const colors = RISK_COLORS[risk.level];
@@ -92,12 +102,12 @@ export default function WaistRiskSection({
     `${val > 0 ? "+" : ""}${val}g`;
 
   const handlePreviewChanges = () => {
-    if (!hasDeltas) return;
+    if (serverManaged || !hasDeltas) return;
     setShowConfirmDialog(true);
   };
 
   const handleConfirmApply = () => {
-    onApplyAdjustments(deltas);
+    onApplyAdjustments?.(deltas);
     setAdjustmentApplied(true);
     setShowConfirmDialog(false);
   };
@@ -107,7 +117,7 @@ export default function WaistRiskSection({
   };
 
   const handleClear = () => {
-    onClearAdjustments();
+    onClearAdjustments?.();
     setAdjustmentApplied(false);
   };
 
@@ -171,7 +181,19 @@ export default function WaistRiskSection({
                   <p className="text-xs text-white/70">{t(risk.description)}</p>
                 </div>
 
-                {hasDeltas && (
+                {serverManaged && !comparisonPending && !serverComparison && (
+              <p className="text-sm text-amber-300" role="status">
+                {t("Adjustment details are unavailable. Please try again.")}
+              </p>
+            )}
+
+            {serverManaged && comparisonPending && (
+                  <p className="text-sm text-white/70">
+                    {t("Calculating your targets…")}
+                  </p>
+                )}
+
+                {hasDeltas && (!serverManaged || !comparisonPending) && (
                   <div className="p-4 bg-black/40 rounded-lg border border-white/10">
                     <div className="text-xs font-medium text-white/80 mb-2">{t("Suggested macro adjustments:")}</div>
                     <div className="flex gap-4 text-sm mb-3">
@@ -183,7 +205,11 @@ export default function WaistRiskSection({
                       </span>
                     </div>
 
-                    {!adjustmentApplied ? (
+                    {serverManaged ? (
+                      <p className="text-sm text-white/80">
+                        {t("Adjustment applied to your macros")}
+                      </p>
+                    ) : !adjustmentApplied ? (
                       <Button
                         onClick={handlePreviewChanges}
                         className="w-full bg-lime-600 border border-2 border-lime-400 text-white"
@@ -205,7 +231,8 @@ export default function WaistRiskSection({
                   </div>
                 )}
 
-                {!hasDeltas && hasMeasurements && (
+                {!hasDeltas && hasMeasurements &&
+                  (!serverManaged || (!comparisonPending && serverComparison)) && (
                   <div className="flex items-center gap-2 text-sm text-green-400 p-3">
                     <Check className="h-4 w-4" />
                     <span>{t("No macro adjustments needed")}</span>

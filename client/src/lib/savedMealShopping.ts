@@ -1,6 +1,7 @@
 import { apiRequest } from "@/lib/apiRequest";
 import { shoppingAccount } from "@/lib/mealShoppingApi";
 import { assertShoppingMetadataEndpoint } from "@/lib/shoppingMetadataTransport";
+import { shoppingRequestRow } from "@shared/shoppingAmount";
 import { prepareShoppingSelection, stableShoppingJson, type ShoppingSelection } from "@shared/mealShoppingSelection";
 
 const inFlight = new Map<string, Promise<{ alreadyAdded: boolean }>>();
@@ -22,7 +23,7 @@ export async function sendSavedMealToShopping(
 }
 
 async function persistSavedMeal(selection: ShoppingSelection, metadataEnabled: boolean, account: string, key: string) {
-  const ingredients = prepareShoppingSelection(selection);
+  const ingredients = prepareShoppingSelection(selection, { allowReview: true });
   const signature = stableShoppingJson(selection);
   const readiness = await apiRequest("/api/shopping-list-v2/");
   if (!Array.isArray(readiness?.items)) {
@@ -62,7 +63,8 @@ async function persistSavedMeal(selection: ShoppingSelection, metadataEnabled: b
       scopeType: "adhoc", scopeKey: "inbox",
       sourceBuilder: selection.source,
       items: ingredients.map(item => ({
-        name: item.name, quantity: item.quantity, unit: item.unit,
+        ...shoppingRequestRow({ quantity: item.quantity, quantityReview: item.quantityReview }),
+        name: item.name, unit: item.unit,
         sourceBuilder: selection.source,
         ...(includeMetadata ? { ingredientMetadata: item.ingredientMetadata } : {}),
       })),

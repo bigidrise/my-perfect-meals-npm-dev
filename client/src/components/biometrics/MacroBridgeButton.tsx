@@ -1,3 +1,4 @@
+import { canLogNutrition } from "@shared/knownNutrition";
 import { useEffect, useState } from "react";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 import { useAuth } from "@/contexts/AuthContext";
@@ -69,6 +70,10 @@ export default function MacroBridgeButton({
 
   async function click() {
     if (status !== "idle") return;
+    if (!canLogNutrition(meal)) {
+      toast({ title: t("Review incomplete nutrition before logging."), variant: "destructive" });
+      return;
+    }
     setStatus("loading");
     try {
       const { post } = await import("@/lib/api");

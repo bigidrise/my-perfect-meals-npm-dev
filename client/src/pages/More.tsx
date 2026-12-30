@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { GlassCard, GlassCardContent } from "@/components/glass/GlassCard";
-import { Crown, Lock, Stethoscope, Dumbbell, LogOut, KeyRound, ClipboardEdit, CheckCircle2, Heart, Briefcase, UserPlus, X, Link2Off, ShieldCheck, Users, TrendingUp, Lightbulb, Building2, GraduationCap, Gift, ChevronRight } from "lucide-react";
+import { Crown, Lock, Stethoscope, Dumbbell, LogOut, KeyRound, ClipboardEdit, CheckCircle2, Heart, Briefcase, UserPlus, Link2Off, ShieldCheck, Users, TrendingUp, Lightbulb, Building2, GraduationCap, Gift, ChevronRight } from "lucide-react";
 import { MfaSetupSection } from "@/components/MfaSetupSection";
 import { useAuth } from "@/contexts/AuthContext";
 import { hasActivePaidSubscription, isProOrAbove } from "@/lib/subscriptionCheck";
@@ -33,6 +33,7 @@ import {
   resolveBusinessCardState,
   type BusinessCardState,
 } from "@/lib/businessCardState";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface ProCareFeature {
   title: string;
@@ -784,9 +785,10 @@ export default function MorePage() {
                 <h2 className="text-lg font-bold text-white">{t("chooseRole")}</h2>
                 <p className="text-xs text-white/50 mt-0.5">{t("chooseRoleSub")}</p>
               </div>
-              <button type="button" aria-label={rootT("common.close")} onClick={() => setShowProviderModal(false)} className="p-2 rounded-full bg-white/10 active:scale-[0.95]">
-                <X className="h-4 w-4 text-white/70" />
-              </button>
+              <ModalCloseButton
+                aria-label={rootT("common.close")}
+                onClick={() => setShowProviderModal(false)}
+              />
             </div>
             <button
               onClick={() => {

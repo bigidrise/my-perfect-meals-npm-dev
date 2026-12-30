@@ -907,7 +907,9 @@ function RecipeCard({
   ageStage,
   allergies,
   parentPrefs,
+  childIds,
 }: {
+  childIds: string[];
   recipe: ChildRecipeResponse;
   hasEpiPen: boolean;
   educationLayer: ParentEducationLayerData | null;
@@ -1274,6 +1276,7 @@ function RecipeCard({
           ageStage={ageStage}
           allergies={allergies}
           parentPrefs={parentPrefs}
+          childIds={childIds}
         />
       )}
 
@@ -2066,16 +2069,22 @@ export default function MyPerfectBeginningCreateMealPage() {
     setMealOptions([]);
 
     try {
-      const data = await post<{ options: { id: string; name: string; description: string }[] }>(
+      const data = await post<{ options: { id: string; name: string; description: string }[]; blocked?: boolean; blockReason?: string; educationMessage?: string }>(
         '/api/my-perfect-beginning/meal-options',
         {
           ageStage: selectedStage,
           foodRequest: foodRequest.trim(),
           childName: activeChild?.name ?? undefined,
           childProfileId: activeChild?.id ?? undefined,
+          childProfileIds: isMultiMode ? multiChildIds : undefined,
           allergies: allergies.length > 0 ? allergies : undefined,
         }
       );
+      if (data.blocked) {
+        if (data.blockReason === "early_infant") setShowEarlyInfantScreen(true);
+        else setHardStopState({ blockReason: data.blockReason ?? "", educationMessage: data.educationMessage ?? "" });
+        return;
+      }
       if (Array.isArray(data.options) && data.options.length > 0) {
         setMealOptions(data.options);
         setTimeout(() => window.scrollTo({ top: 200, behavior: "smooth" }), 150);
@@ -2257,6 +2266,7 @@ export default function MyPerfectBeginningCreateMealPage() {
               imageLoading={imageLoading}
               savedMealId={savedMealId}
               imageChildId={activeChild?.id}
+              childIds={isMultiMode ? multiChildIds : activeChild?.id ? [activeChild.id] : []}
               onImageRecovered={result => {
                 setRecipeImageUrl(result.imageUrl);
                 setRecipe(current => current ? { ...current, _imageGeneration: result.imageGeneration } : current);
@@ -3140,7 +3150,9 @@ function CompleteThePlateSection({
   ageStage,
   allergies,
   parentPrefs,
+  childIds,
 }: {
+  childIds: string[];
   completePlate: CompletePlate;
   ageStage: DevelopmentalStage | "";
   allergies: AllergyEntry[];
@@ -3170,6 +3182,9 @@ function CompleteThePlateSection({
         allergies,
         foodRequest: side.name,
       };
+      // The server applies these children's saved restrictions to the side too.
+      if (childIds.length > 1) body.childProfileIds = childIds;
+      else if (childIds.length === 1) body.childProfileId = childIds[0];
       if (parentPrefs && Object.keys(parentPrefs).length > 0) {
         body.parentPrefs = parentPrefs;
       }

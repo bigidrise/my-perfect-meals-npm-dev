@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ComponentProps } from "react";
-import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
+import { GUIDED_SETUP_ENABLED } from "@/lib/guidedJourney/rollout";
 import { MEAL_BUILDER_GUIDANCE, type GuidedMealBuilderKey } from "@shared/mealBuilderGuidance";
 import { guidanceInteractionBlocked, observeGuidanceInteractions } from "@/lib/guidedJourney/presentation";
 import { QuickTourModal } from "./QuickTourModal";
@@ -16,9 +16,9 @@ export function BuilderGuidanceTour({ builderKey, professionalClient = false, us
   const { t } = useConsumerCopy();
   const [detailed, setDetailed] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
-  const [blocked, setBlocked] = useState(() => IS_DEVELOPMENT && guidanceInteractionBlocked());
+  const [blocked, setBlocked] = useState(() => GUIDED_SETUP_ENABLED && guidanceInteractionBlocked());
   useLayoutEffect(() => {
-    if (!IS_DEVELOPMENT || !useIntroduction || !tour.isOpen || detailed) return;
+    if (!GUIDED_SETUP_ENABLED || !useIntroduction || !tour.isOpen || detailed) return;
     const update = () => setBlocked(guidanceInteractionBlocked());
     update();
     return observeGuidanceInteractions(update);
@@ -26,7 +26,7 @@ export function BuilderGuidanceTour({ builderKey, professionalClient = false, us
   useEffect(() => {
     if (!tour.isOpen) { setDetailed(false); setDontShowAgain(false); }
   }, [tour.isOpen]);
-  if (!IS_DEVELOPMENT || !useIntroduction || detailed) return <QuickTourModal {...tour} />;
+  if (!GUIDED_SETUP_ENABLED || !useIntroduction || detailed) return <QuickTourModal {...tour} />;
   const definition = MEAL_BUILDER_GUIDANCE[builderKey];
   const close = () => tour.onClose(dontShowAgain);
   return <GuidedJourneyExplanation
@@ -35,11 +35,11 @@ export function BuilderGuidanceTour({ builderKey, professionalClient = false, us
     model={{
       stageId: "saved_meal_plan",
       title: professionalClient ? t("Let's Build Your Client's Meals") : t("Let's Create Your First Meal"),
-      indicator: professionalClient ? t("Professional Client Builder Guide") : t("Stage 3 of 3"),
+      indicator: professionalClient ? t("Professional Client Builder Guide") : t("Optional"),
       description: professionalClient
-        ? `You are working in ${definition.name} for the selected client. Use the existing meal controls to create or select a meal, then add it to the client's day and meal slot. The client's saved targets and applicable protocols remain in charge—not your personal setup.`
-        : `Use the existing meal controls in ${definition.name} to create or select a meal, then add it to a day and meal slot. You can duplicate meals or days using the board's existing controls. When ready, use the existing grocery tools to shop for your plan.`,
-      builderName: definition.name,
+        ? t("You are working in {{builder}} for the selected client. Use the existing meal controls to create or select a meal, then add it to the client's day and meal slot. The client's saved targets and applicable protocols remain in charge—not your personal setup.", { builder: t(definition.name) })
+        : t("Use the existing meal controls in {{builder}} to create or select a meal, then add it to a day and meal slot. You can duplicate meals or days using the board's existing controls. When ready, use the existing grocery tools to shop for your plan.", { builder: t(definition.name) }),
+      builderName: t(definition.name),
       primaryLabel: t("Continue in Builder"), secondaryLabel: t("Close & Pause"),
       canPerform: true, activityNotice: null,
     }}

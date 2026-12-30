@@ -202,7 +202,7 @@ function extractMealText(meal: GeneratedMealSnapshot): string {
     if (Array.isArray(meal.instructions)) parts.push(...meal.instructions);
     else parts.push(meal.instructions);
   }
-  return parts.join(" ");
+  return parts.join(" | ");
 }
 
 function extractIngredientNames(meal: GeneratedMealSnapshot): string[] {
@@ -362,7 +362,9 @@ export async function runEnforcement(request: EnforcementRequest): Promise<Enfor
     // hidden-term scanner built in allergyGuardrails.
     if (dietType && request.phase === "post_generation" && request.generatedMeal) {
       const mealText = extractMealText(request.generatedMeal);
-      const hiddenViolations = scanForHiddenDietaryViolations(mealText, [dietType]);
+      const hiddenViolations = scanForHiddenDietaryViolations(mealText, [dietType], [], {
+        listedIngredients: extractIngredientNames(request.generatedMeal),
+      });
 
       for (const violation of hiddenViolations) {
         const block: EnforcementBlock = {

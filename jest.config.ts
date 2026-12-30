@@ -24,7 +24,11 @@ const config: Config = {
     "^@/(.*)$": "<rootDir>/client/src/$1",
     "^@shared/(.*)$": "<rootDir>/shared/$1",
   },
+  // Database safety: no application database, and no connection at all unless a
+  // listed integration file has a verified isolated test database.
+  globalSetup: "<rootDir>/server/tests/databaseSafety/globalSetup.cjs",
   setupFiles: ["<rootDir>/server/tests/testEnv.setup.ts"],
+  setupFilesAfterEnv: ["<rootDir>/server/tests/databaseSafety/integrationOptIn.cjs"],
   testPathIgnorePatterns: [
     "<rootDir>/node_modules/",
     "<rootDir>/server/tests/allergyOverrideCorrelationId.test.ts",

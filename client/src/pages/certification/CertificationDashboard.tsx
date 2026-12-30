@@ -1,13 +1,14 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
-import { CheckCircle2, Circle, Clock, Lock, Award, X, PlayCircle, Building2 } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Lock, Award, PlayCircle, Building2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AFFILIATE_MODULES, COACHING_MODULES, MARKETING_COACHING_MODULES } from "@/data/affiliateCertification";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
 import { BC_HEADER } from "@/components/BusinessCenterShell";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 interface ModuleProgress {
   moduleId: string;
@@ -383,12 +384,10 @@ export default function CertificationDashboard() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 40 }}
             >
-              <button
-                className="absolute top-4 right-4 p-1.5 rounded-xl bg-black/40 text-white/50 active:scale-95 transition-transform"
+              <ModalCloseButton
                 onClick={() => setShowNameModal(false)}
-              >
-                <X className="h-4 w-4" />
-              </button>
+                className="absolute top-4 right-4"
+              />
 
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-white">Before Your Certificate Is Issued</h2>

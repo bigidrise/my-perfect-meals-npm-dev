@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { CatalogProductEvidence } from '@shared/catalogProductMatch';
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, ChevronDown, ChevronUp, ScanLine, ShoppingBag, Bookmark, ShoppingCart, Check } from 'lucide-react';
+import { ChevronDown, ChevronUp, ScanLine, ShoppingBag, Bookmark, ShoppingCart, Check } from "lucide-react";
 import type { IngredientScanResult, ScoreVerdict, OutcomeVerdict, BetterAlternative } from '@/lib/photoIngredientCapture';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useQuery } from '@tanstack/react-query';
@@ -253,6 +253,7 @@ function OutcomeCardsGrid({ cards }: { cards: IngredientScanResult['outcomeCards
 }
 
 import { ProductDietaryGuidance } from "@/components/shopping/ProductDietaryGuidance";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 export function BetterAlternativesSection({
   alternatives,
@@ -869,9 +870,9 @@ export function IngredientIntelligenceSheet({ open, embedded = false, result, on
                     </p>
                   ) : null}
                 </div>
-                <button onClick={onClose} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/60">
-                  <X className="w-4 h-4" />
-                </button>
+                <ModalCloseButton
+                  onClick={onClose}
+                />
               </div>
 
               {!result && emptyResultContent}

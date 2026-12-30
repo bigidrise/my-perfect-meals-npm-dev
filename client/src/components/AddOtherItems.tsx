@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useShoppingListStore } from "@/stores/shoppingListStore";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
+import { readShoppingQuantity } from "@shared/shoppingRecipeIngredient";
 
 const QUICK_SUGGESTIONS = [
   "Paper Towels",
@@ -65,7 +66,13 @@ export default function AddOtherItems({ prefillName, onPrefillConsumed }: Props)
     const displayName = brand.trim()
       ? `${brand.trim()} ${name.trim()}`
       : name.trim();
-    addItem({ name: displayName, quantity: parseFloat(qty) || 1, unit: unit.trim() || "unit", category: "Other" });
+    // A blank box is an intentional count of one; anything else must be readable.
+    const amount = qty.trim() ? readShoppingQuantity(qty) : 1;
+    if (!amount) {
+      toast({ title: t("Enter a quantity greater than zero."), variant: "destructive" });
+      return;
+    }
+    addItem({ name: displayName, quantity: amount, unit: unit.trim() || "unit", category: "Other" });
     toast({ title: t("Added to your list"), description: displayName });
     resetForm();
     setShowSuggestions(false);

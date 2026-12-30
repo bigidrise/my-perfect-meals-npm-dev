@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { getCurrentUser } from "@/lib/auth";
-import { apiUrl } from "@/lib/resolveApiBase";
+import { apiRequest } from "@/lib/queryClient";
 
 interface BodyFatEntry {
   id: number;
@@ -49,16 +49,12 @@ export function useBodyFatStarchAdjustment(
     if (!userId) return;
     setIsLoading(true);
     try {
-      const res = await fetch(
-        apiUrl(`/api/users/${userId}/body-composition/latest`)
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.entry) {
-          setLatestEntry(data.entry);
-          setLatestSource(data.source);
-        }
-      }
+      const data = await apiRequest(`/api/users/${userId}/body-composition/latest`);
+
+      if (getCurrentUser()?.id !== userId) return;
+
+      setLatestEntry(data?.entry ?? null);
+      setLatestSource(data?.source ?? null);
     } catch (err) {
       console.error("Error loading body composition:", err);
     } finally {

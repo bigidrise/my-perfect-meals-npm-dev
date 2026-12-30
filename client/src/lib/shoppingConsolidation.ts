@@ -120,7 +120,7 @@ export function buildConsolidatedItems(
   for (const item of filtered) {
     // Production keeps selected recipe rows distinct; do not let a display
     // consolidation hide another ingredient's product or contribution.
-    const identity = item.ingredientMetadata
+    const identity = item.ingredientMetadata || item.quantityReview !== undefined
       ? `selected:${item.id}`
       : (item.normalizedName || item.name).toLowerCase().trim();
     const key = `${identity}|${quantityDimension(item.unit)}`;
@@ -134,7 +134,9 @@ export function buildConsolidatedItems(
   const displayGroups = shoppingMetadataEnabled
     ? developmentShoppingGroups(filtered, (a, b) => {
       // Preserve legacy dimensional grouping for unrelated exact identities.
-      return quantityDimension(a.unit) === quantityDimension(b.unit);
+      return (a as ShoppingListItem).quantityReview === undefined &&
+        (b as ShoppingListItem).quantityReview === undefined &&
+        quantityDimension(a.unit) === quantityDimension(b.unit);
     })
     : [...groups.values()];
   for (const group of displayGroups) {
@@ -204,7 +206,7 @@ export function buildConsolidatedItems(
       quantity: canonicalQty,
       unit: canonicalUnit,
       isChecked: group.every((i) => i.isChecked),
-      requiredAmounts: [...group.reduce((amounts, item) => {
+      requiredAmounts: canonical.quantityReview !== undefined ? [] : [...group.reduce((amounts, item) => {
         const unit = item.unit || "";
         amounts.set(unit, (amounts.get(unit) || 0) + item.quantity);
         return amounts;

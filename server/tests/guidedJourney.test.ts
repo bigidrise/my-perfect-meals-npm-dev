@@ -96,9 +96,9 @@ describe("personal foundation", () => {
       nextStep: "nutrition_targets", nextAction: { route: "/macro-counter" },
     });
   });
-  test("configured account without a plan gets its existing General destination", async () => {
+  test("saved targets complete setup with no meal plan at all", async () => {
     expect(await fixture(configured()).service.inspect(actor)).toMatchObject({
-      nextStep: "saved_meal_plan", nextAction: { route: "/general-nutrition-builder/build" },
+      status: "complete", nextStep: null, nextAction: null, savedPlan: null, mealPlan: { state: "incomplete" },
     });
   });
   test("existing older saved plan completes independently of current-week emptiness", async () => {
@@ -113,7 +113,7 @@ describe("personal foundation", () => {
     expect((await f.service.inspect(actor)).nextStep).toBe("nutrition_targets");
     // No draft or local target is accepted by the repository contract.
     Object.assign(f.account, configured());
-    expect((await f.service.inspect(actor)).nextStep).toBe("saved_meal_plan");
+    expect((await f.service.inspect(actor)).status).toBe("complete");
   });
   test("subsequent inspection recognizes successful saving and return midway", async () => {
     const f = fixture();
@@ -121,27 +121,29 @@ describe("personal foundation", () => {
     f.account.onboardingCompletedAt = new Date();
     expect((await f.service.inspect(actor)).nextStep).toBe("nutrition_targets");
     Object.assign(f.account, configured());
-    expect((await f.service.inspect(actor)).nextStep).toBe("saved_meal_plan");
-    f.readSavedBoards.mockResolvedValue({ records: [board()], hasMore: false });
     expect((await f.service.inspect(actor)).status).toBe("complete");
+    f.readSavedBoards.mockResolvedValue({ records: [board()], hasMore: false });
+    expect((await f.service.inspect(actor)).mealPlan.state).toBe("complete");
+    f.readSavedBoards.mockResolvedValue({ records: [], hasMore: false }); // Deleted plan.
+    expect(await f.service.inspect(actor)).toMatchObject({ status: "complete", savedPlan: null });
   });
   test("Free or expired access requires only setup, without board reads or upgrade", async () => {
     const f = fixture(configured());
     expect(await f.service.inspect({ ...actor, mealPlanningAccess: "denied" })).toMatchObject({
-      status: "complete", completionGoal: "personal_setup", nextAction: null,
+      status: "complete", mealPlan: { state: "not_applicable" }, nextAction: null,
     });
     expect(f.readSavedBoards).not.toHaveBeenCalled();
   });
   test("upgrade and downgrade recompute without cached permission", async () => {
     const f = fixture(configured());
     expect((await f.service.inspect({ ...actor, mealPlanningAccess: "denied" })).status).toBe("complete");
-    expect((await f.service.inspect(actor)).nextStep).toBe("saved_meal_plan");
+    expect((await f.service.inspect(actor)).mealPlan.state).toBe("incomplete");
     expect((await f.service.inspect({ ...actor, mealPlanningAccess: "denied" })).status).toBe("complete");
   });
-  test("unverified access blocks the plan step", async () => {
+  test("unverified meal access never blocks setup", async () => {
     const f = fixture(configured());
     expect(await f.service.inspect({ ...actor, mealPlanningAccess: "unknown" })).toMatchObject({
-      status: "blocked", nextAction: null,
+      status: "complete", nextAction: null, mealPlan: { state: "unknown" },
     });
     expect(f.readSavedBoards).not.toHaveBeenCalled();
   });
@@ -149,7 +151,7 @@ describe("personal foundation", () => {
     "active assignment %s never falls back to selected General", async activeBoard => {
       const f = fixture({ ...configured(), activeBoard, selectedMealBuilder: "general_nutrition" });
       expect(await f.service.inspect(actor)).toMatchObject({
-        status: "blocked", builderKey: activeBoard, nextAction: null, savedPlan: null,
+        status: "complete", builderKey: activeBoard, nextAction: null, savedPlan: null, mealPlan: { state: "unknown" },
       });
       expect(f.readSavedBoards).not.toHaveBeenCalled();
     },
@@ -158,11 +160,10 @@ describe("personal foundation", () => {
     const f = fixture({ ...configured(), activeBoard: null, selectedMealBuilder: "general_nutrition" }, [board()]);
     expect((await f.service.inspect(actor)).status).toBe("complete");
   });
-  test("unassigned account suggests existing selection without choosing a Builder", async () => {
+  test("an account with no Builder is still set up, and none is chosen for it", async () => {
     const f = fixture({ ...configured(), activeBoard: null });
     expect(await f.service.inspect(actor)).toMatchObject({
-      status: "blocked", builderKey: null,
-      nextAction: { kind: "select_builder", route: "/select-builder" },
+      status: "complete", builderKey: null, nextAction: null, mealPlan: { state: "unknown" },
     });
     expect(f.account.activeBoard).toBeNull();
     expect(f.readSavedBoards).not.toHaveBeenCalled();
@@ -188,16 +189,16 @@ describe("personal foundation", () => {
     const f = fixture(configured());
     f.readSavedBoards.mockRejectedValue(new Error("database unavailable"));
     const result = await f.service.inspect(actor);
-    expect(result).toMatchObject({ status: "blocked", nextAction: null, savedPlan: null });
-    expect(result.steps[2].evidence).toEqual({ state: "unknown", reason: "saved_plan_read_failed" });
+    expect(result).toMatchObject({ status: "complete", nextAction: null, savedPlan: null });
+    expect(result.mealPlan).toEqual({ state: "unknown", reason: "saved_plan_read_failed" });
     f.readAccount.mockRejectedValue(new Error("account unavailable"));
     expect((await f.service.inspect(actor)).steps.every(step => step.evidence.state === "unknown")).toBe(true);
   });
   test("bounded history or corrupt records never prove there is no plan", async () => {
-    expect((await fixture(configured(), [board(false)], true).service.inspect(actor)).status).toBe("blocked");
+    expect((await fixture(configured(), [board(false)], true).service.inspect(actor)).mealPlan.state).toBe("unknown");
     const f = fixture(configured());
     f.readSavedBoards.mockResolvedValue({ records: [{ weekStartISO: "2026-10-12", boardJSON: {} } as any], hasMore: false });
-    expect((await f.service.inspect(actor)).status).toBe("blocked");
+    expect(await f.service.inspect(actor)).toMatchObject({ status: "complete", mealPlan: { state: "unknown" } });
   });
   test("concurrent inspections are scoped to their actor and do not share progress", async () => {
     const f = fixture(configured());
@@ -208,7 +209,7 @@ describe("personal foundation", () => {
       f.service.inspect(actor), f.service.inspect({ ...actor, id: "actor-two" }),
     ]);
     expect(one.status).toBe("complete");
-    expect(two.nextStep).toBe("saved_meal_plan");
+    expect(two.mealPlan.state).toBe("incomplete");
     expect(two.scope.actorId).toBe("actor-two");
   });
   test("unknown prerequisite blocks later completed work", () => {

@@ -67,7 +67,7 @@ export async function confirmPersonalBoard(
   snapshot: JourneySnapshot, week: string, localSignature: string, signal?: AbortSignal,
   readBoard?: typeof import("@/lib/boardApi").getGuidedPersonalWeekBoard,
 ): Promise<ConfirmedBoardPlan | null> {
-  if (snapshot.builderKey !== "general_nutrition" || snapshot.steps[2].evidence.state !== "complete") return null;
+  if (snapshot.builderKey !== "general_nutrition" || snapshot.mealPlan.state !== "complete") return null;
   async function read(target: string) {
     const fetchBoard = readBoard ?? (await import("@/lib/boardApi")).getGuidedPersonalWeekBoard;
     const data = await fetchBoard(target, signal);

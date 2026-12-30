@@ -7,6 +7,8 @@ import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth";
 import { getAuthUserId } from "../utils/getAuthUserId";
 import { groceryCoachProductMetadata } from "@shared/shoppingIngredientMetadata";
+import { storedShoppingAmount } from "@shared/shoppingAmount";
+import { storedShoppingQuantity, shoppingQuantityFailure } from "../services/shopping-list/quantity";
 import { shoppingMetadataDevelopment, developmentShoppingPost, developmentItemPatch, metadataInputFailure, aggregateDevelopmentShoppingItems } from "../services/shopping-list/metadataPersistence";
 
 const router = Router();
@@ -26,7 +28,7 @@ router.post("/shopping-list", requireAuth, async (req, res) => {
     const toInsert = items.map((item: any) => ({
       userId,
       name: item.name || "",
-      quantity: String(item.quantity || 1),
+      quantity: storedShoppingQuantity(item),
       unit: item.unit || null,
       category: item.category || null,
       scopeType,
@@ -47,6 +49,7 @@ router.post("/shopping-list", requireAuth, async (req, res) => {
       message: `${toInsert.length} items added to shopping list` 
     });
   } catch (error) {
+      if (shoppingQuantityFailure(error, req, res)) return;
     if (metadataInputFailure(error, res)) return;
     console.error("Shopping list POST error:", error);
     return res.status(500).json({ ok: false, message: "Failed to add items" });
@@ -75,11 +78,11 @@ router.get("/shopping-list", requireAuth, async (req, res) => {
     const aggregateMap = new Map<string, any>();
     
     for (const item of items) {
-      const key = item.ingredientMetadata ? `selected:${item.id}` : `${item.name?.toLowerCase()}|${item.unit || ''}|${item.category || ''}`;
+      const key = item.ingredientMetadata || storedShoppingAmount(item.quantity) === null ? `selected:${item.id}` : `${item.name?.toLowerCase()}|${item.unit || ''}|${item.category || ''}`;
       
       if (aggregateMap.has(key)) {
         const existing = aggregateMap.get(key);
-        existing.quantity = String(Number(existing.quantity) + Number(item.quantity));
+        existing.quantity = String(storedShoppingAmount(existing.quantity)! + storedShoppingAmount(item.quantity)!);
         existing.ids.push(item.id);
       } else {
         aggregateMap.set(key, {
