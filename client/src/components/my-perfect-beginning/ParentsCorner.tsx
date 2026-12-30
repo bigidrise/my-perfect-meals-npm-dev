@@ -33,7 +33,11 @@ import {
   X,
   RotateCcw,
 } from "lucide-react";
-import { get, post, patch, del } from "@/lib/api";
+import { get, post, patch, del, ApiError } from "@/lib/api";
+import {
+  PARENTS_CORNER_PAUSE_CODE,
+  parentsCornerPauseMessage,
+} from "@shared/parentsCornerAvailability";
 import { VoiceInputButton } from "@/components/voice/VoiceInputButton";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -170,7 +174,7 @@ function stageBadgeLabelKey(stage?: string): string {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function ParentsCorner({ childContext = {}, onBack }: ParentsCornerProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [, setLocation] = useLocation();
 
   const childProfileId = childContext.id ?? null;
@@ -286,12 +290,15 @@ export default function ParentsCorner({ childContext = {}, onBack }: ParentsCorn
       const finalMessages = [...updatedMessages, assistantMsg];
       setMessages(finalMessages);
       persistConversation(finalMessages);
-    } catch {
+    } catch (err) {
+      const paused = err instanceof ApiError && err.body.includes(PARENTS_CORNER_PAUSE_CODE);
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: t("parentsCorner.connectionError"),
+          content: paused
+            ? parentsCornerPauseMessage(i18n.resolvedLanguage || i18n.language)
+            : t("parentsCorner.connectionError"),
         },
       ]);
     } finally {

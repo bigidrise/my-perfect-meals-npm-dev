@@ -124,8 +124,7 @@ describe("My Perfect Beginnings subject integrity routes", () => {
     expect(mockLoadOwnedActiveChildProfile).not.toHaveBeenCalled();
   });
 
-  it("fails Parent's Corner closed when authoritative lookup fails and never calls AI", async () => {
-    mockLoadOwnedActiveChildProfile.mockRejectedValueOnce(new Error("database unavailable"));
+  it("keeps Parent's Corner paused without any profile lookup or AI call", async () => {
     const response = await request(buildApp())
       .post("/api/my-perfect-beginning/parents-corner")
       .send({
@@ -136,7 +135,8 @@ describe("My Perfect Beginnings subject integrity routes", () => {
           allergyProfile: { entries: [] },
         },
       });
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(403);
+    expect(mockLoadOwnedActiveChildProfile).not.toHaveBeenCalled();
     expect(mockAiCreate).not.toHaveBeenCalled();
     expect(mockDbExecute).not.toHaveBeenCalled();
   });

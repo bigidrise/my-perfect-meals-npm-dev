@@ -16,7 +16,12 @@ import { Router } from "express";
 import OpenAI from "openai";
 import { requireAuth } from "../middleware/requireAuth";
 import type { AuthenticatedRequest } from "../middleware/requireAuth";
-import { getLanguageInstruction } from "../utils/languageInstruction";
+import { getLanguageInstruction, resolveRequestLanguagePreference } from "../utils/languageInstruction";
+import {
+  PARENTS_CORNER_COACHING_AVAILABLE,
+  PARENTS_CORNER_PAUSE_CODE,
+  parentsCornerPauseMessage,
+} from "../../shared/parentsCornerAvailability";
 import { db } from "../db";
 import { sql } from "drizzle-orm";
 import {
@@ -35,6 +40,14 @@ import {
   type AllergenEntry,
 } from "../services/pediatric/pediatricGuardrails";
 import { loadOwnedActiveChildProfile } from "../services/pediatric/authoritativeChildAccess";
+import {
+  childHardStop,
+  childMealMessage,
+  childMealRestrictions,
+  childMealViolations,
+  loadChildMealSubjects,
+} from "../services/pediatric/childMealSafetyGate";
+import { enforceBeforeGenerate } from "../services/pediatric/pediatricGuardrails";
 import {
   answerNutritionPriorityEducationQuestion,
   containsNutritionPriorityReference,
@@ -688,6 +701,13 @@ router.patch("/parents-corner/conversation", requireAuth, async (req, res) => {
 // Loads authoritative child profile server-side; never trusts client-supplied context
 // for safety constraints. No adult nutrition fields are read.
 router.post("/parents-corner", requireAuth, async (req, res) => {
+  // Paused before any profile lookup or AI call. Conversation routes stay open.
+  if (!PARENTS_CORNER_COACHING_AVAILABLE) {
+    const message = parentsCornerPauseMessage(
+      resolveRequestLanguagePreference((req as AuthenticatedRequest).authUser?.preferredLanguage),
+    );
+    return res.status(403).json({ code: PARENTS_CORNER_PAUSE_CODE, error: message, message });
+  }
   try {
     const userId = (req as AuthenticatedRequest).authUser?.id;
     if (!userId) return res.status(401).json({ error: "Unauthorized" });
@@ -961,33 +981,42 @@ router.post('/meal-options', requireAuth, async (req, res) => {
     if (!foodRequest || typeof childProfileId !== "string") {
       return res.status(400).json({ error: 'childProfileId and foodRequest are required' });
     }
-    const child = await loadOwnedActiveChildProfile(userId, childProfileId);
-    if (!child) return res.status(404).json({ error: "Child profile not found." });
+    const subjects = await loadChildMealSubjects(userId, req.body);
+    if (subjects.ok === false) return res.status(subjects.status).json({ error: subjects.error });
+    const child = subjects.children[0];
+    const language = (req as AuthenticatedRequest).authUser?.preferredLanguage;
+    const hardStop = childHardStop(subjects.children, req.body.ageStage);
+    if (hardStop) {
+      return res.json({ blocked: true, blockReason: hardStop, educationMessage: childMealMessage(hardStop, language), options: [] });
+    }
+    // Restrictions of every selected child apply to every idea.
+    const restrictions = childMealRestrictions(subjects.children);
+    const stage = restrictions.stage ?? (child.age_stage as DevelopmentalStage);
+    const preCheck = enforceBeforeGenerate({ ageStage: stage, foodRequest: String(foodRequest) });
+    if (preCheck.blocked) {
+      return res.json({ blocked: true, blockReason: preCheck.blockReason, educationMessage: preCheck.educationMessage, options: [] });
+    }
 
     const openai = getOpenAI();
     const nickname = child.name || 'your child';
-    const allergySource = Array.isArray(child.allergy_details) && child.allergy_details.length > 0
-      ? child.allergy_details
-      : child.allergies;
-    const allergenList = Array.isArray(allergySource) && allergySource.length > 0
-      ? allergySource
-          .map((a: any) => a.customAllergenName || a.allergenId || '')
-          .filter(Boolean)
-          .join(', ')
-      : 'none reported';
+    const allergenList = restrictions.allergies
+      .map(a => a.customAllergenName || a.allergenId.replace(/_/g, " "))
+      .join(', ') || 'none reported';
     const dietaryPreferences = Array.isArray(child.dietary_preferences)
       ? child.dietary_preferences.join(", ")
       : "";
     const dislikes = Array.isArray(child.dislikes) ? child.dislikes.join(", ") : "";
     const sensory = Array.isArray(child.sensory_issues) ? child.sensory_issues.join(", ") : "";
-    const feeding = Array.isArray(child.feeding_concerns) ? child.feeding_concerns.join(", ") : "";
+    const feeding = restrictions.feedingNotes.join(", ");
+    const conditions = restrictions.conditions.join(", ");
 
     const completion = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [
         {
           role: 'system',
-          content: `You are a pediatric nutrition assistant. Generate exactly 3 child-appropriate, safe, and appealing meal variations for ${nickname} (developmental stage: ${stageLabel(child.age_stage)}). Allergens to avoid: ${allergenList}.
+          content: `You are a pediatric nutrition assistant. Generate exactly 3 child-appropriate, safe, and appealing meal variations for ${nickname} (developmental stage: ${stageLabel(stage)}). Allergens to avoid: ${allergenList}.
+Medical conditions every idea must respect: ${conditions || "none reported"}.
 Dietary preferences: ${dietaryPreferences || "none reported"}.
 Disliked foods: ${dislikes || "none reported"}.
 Sensory considerations: ${sensory || "none reported"}.
@@ -1029,6 +1058,9 @@ Names should be short and specific (e.g. "Hidden-Veggie Turkey Cheeseburger", "M
           }));
       }
     } catch { /* fallback: frontend handles empty options by generating directly */ }
+
+    // Ideas that break a mandatory restriction are never shown.
+    options = options.filter(o => childMealViolations({ name: o.name, description: o.description }, restrictions).length === 0);
 
     res.json({ options, subject: { childProfileId: child.id, name: child.name } });
   } catch (err: any) {

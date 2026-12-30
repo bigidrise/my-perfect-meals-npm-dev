@@ -6,6 +6,13 @@ import { getLanguageInstruction } from "../utils/languageInstruction";
 import { db } from "../db";
 import { sql } from "drizzle-orm";
 import { processMealImageForSave } from "../services/imageLifecycle";
+import {
+  childHardStop,
+  childMealMessage,
+  childMealRestrictions,
+  childMealViolations,
+  loadChildMealSubjects,
+} from "../services/pediatric/childMealSafetyGate";
 import { computeParentEducationLayer } from "../services/pediatric/pediatricConfidenceScorer";
 import { enforceBeforeGenerate, scanGeneratedOutput } from "../services/pediatric/pediatricGuardrails";
 import {
@@ -992,6 +999,21 @@ router.post("/create-dish", requireAuth, async (req, res) => {
       (rawChildProfileIds as unknown[]).length >= 2 &&
       (rawChildProfileIds as unknown[]).every(id => typeof id === "string" && UUID_RE.test(id as string));
 
+    // ── Mandatory restrictions for every child being fed, before anything else ──
+    const subjects = await loadChildMealSubjects(userId, req.body);
+    if (subjects.ok === false) {
+      return res.status(subjects.status).json({ error: subjects.error });
+    }
+    const language = authReq.authUser?.preferredLanguage;
+    const hardStop = childHardStop(subjects.children, req.body.ageStage);
+    if (hardStop) {
+      return res.status(200).json({
+        blocked: true,
+        blockReason: hardStop,
+        educationMessage: childMealMessage(hardStop, language),
+      });
+    }
+
     let mergedProfile: MergedChildProfile | null = null;
     let childFoodInclusionPriorities: any = null;
 
@@ -1061,7 +1083,7 @@ router.post("/create-dish", requireAuth, async (req, res) => {
     const ageStage = isMultiChildMode
       ? mergedProfile!.primaryStage
       : childProfileInput?.developmentalStage ?? validated.ageStage;
-    const allergies = isMultiChildMode
+    const profileAllergies = isMultiChildMode
       ? mergedProfile!.mergedAllergies
       : childProfileInput?.allergyDetails?.map((entry: any) => ({
           allergenId: entry.allergenId,
@@ -1069,6 +1091,9 @@ router.post("/create-dish", requireAuth, async (req, res) => {
           severity: entry.severity,
           emergencyMedication: !!entry.epiPen || !!entry.emergencyMedication,
         })) ?? validated.allergies;
+    // Saved allergies of every selected child, plus anything added in the request.
+    const restrictions = childMealRestrictions(subjects.children, [...profileAllergies, ...validated.allergies] as any);
+    const allergies = restrictions.allergies as AllergyEntry[];
     const { foodRequest, parentPrefs } = validated;
     const childName = isMultiChildMode
       ? undefined
@@ -1291,6 +1316,27 @@ router.post("/create-dish", requireAuth, async (req, res) => {
     // ── Post-generation scan ──────────────────────────────────────────────────
     const postScan = scanGeneratedOutput(recipe, ageStage, allergies);
     const finalRecipe = postScan.patchedRecipe ?? recipe;
+
+    // ── Independent check of the child's mandatory restrictions ───────────────
+    const childFindings = childMealViolations(
+      {
+        name: finalRecipe.recipeName,
+        ingredients: finalRecipe.ingredients,
+        instructions: finalRecipe.instructions,
+      },
+      { ...restrictions, stage: restrictions.stage ?? (ageStage as DevelopmentalStage) },
+    );
+    if (childFindings.length > 0) {
+      console.warn("[MyPerfectBeginning] child restriction check rejected recipe", { count: childFindings.length });
+      return res.status(409).json({
+        error: childMealMessage("failedCheck", language),
+        code: "CHILD_SAFETY_CHECK_FAILED",
+      });
+    }
+    if (Array.isArray(finalRecipe.completePlate?.sides)) {
+      finalRecipe.completePlate.sides = finalRecipe.completePlate.sides.filter((side: any) =>
+        childMealViolations({ name: side?.name, description: side?.prepNote }, restrictions).length === 0);
+    }
 
     // ── Mandatory pediatrician disclaimer ─────────────────────────────────────
     const disclaimerSuffix = isMultiChildMode && multiChildNames.length > 0
