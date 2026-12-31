@@ -26,7 +26,9 @@ function runHook({ remoteName, remote, input, run }) {
       }
     }
   }
+  console.error("[MPM pre-push] Running repository validation. Please wait.");
   run("npm", ["run", "validate", "--", "--no-start"]);
+  console.error("[MPM pre-push] Repository validation completed.");
   assertClean();
   if (run("git", ["symbolic-ref", "--quiet", "--short", "HEAD"]).trim() !== branch ||
       run("git", ["rev-parse", "HEAD"]).trim() !== head) {
