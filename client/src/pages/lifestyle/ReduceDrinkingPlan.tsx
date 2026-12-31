@@ -1,5 +1,6 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import { ArrowLeft, HeartPulse, AlertTriangle, CheckCircle } from "lucide-react";
@@ -17,6 +18,8 @@ import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 type Pace = "gentle" | "standard" | "custom";
 
 export default function ReduceDrinkingPlan() {
+  const { t } = useTranslation();
+  const localizedPageTitle = t("pairingTools.reduceTitle");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const isDesktop = useIsDesktop();
@@ -30,7 +33,10 @@ export default function ReduceDrinkingPlan() {
   const [plan, setPlan] = useState<any>(null);
 
   useEffect(() => {
-    document.title = "Reduce Drinking Plan | My Perfect Meals";
+    document.title = `${localizedPageTitle} | My Perfect Meals`;
+  }, [localizedPageTitle]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
@@ -53,22 +59,22 @@ export default function ReduceDrinkingPlan() {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Generation failed");
+        throw new Error(err.error || t("pairingTools.generationFailed"));
       }
 
       const data = await res.json();
       setPlan(data);
     } catch (err: any) {
-      toast({ title: err.message || "Something went wrong", variant: "destructive" });
+      toast({ title: err.message || t("pairingTools.somethingWentWrong"), variant: "destructive" });
     } finally {
       setIsGenerating(false);
     }
   }
 
   const pacePills: { value: Pace; label: string }[] = [
-    { value: "gentle", label: "Gentle" },
-    { value: "standard", label: "Standard" },
-    { value: "custom", label: "Custom" },
+    { value: "gentle", label: t("pairingTools.gentle") },
+    { value: "standard", label: t("pairingTools.standard") },
+    { value: "custom", label: t("pairingTools.custom") },
   ];
 
   return (
@@ -97,7 +103,7 @@ export default function ReduceDrinkingPlan() {
                 <ArrowLeft className="h-5 w-5" />
                 <span className="text-sm font-medium"><BackNavigationLabel /></span>
               </button>
-              <h1 className="text-lg font-bold text-white truncate">Reduce Drinking Plan</h1>
+              <h1 className="text-lg font-bold text-white truncate">{localizedPageTitle}</h1>
             </div>
           </div>
         )}
@@ -120,11 +126,11 @@ export default function ReduceDrinkingPlan() {
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-lg text-white">
                   <HeartPulse className="h-5 w-5 text-orange-400" />
-                  Build Your Plan
+                  {t("pairingTools.buildPlan")}
                   <div className="flex-grow" />
                   <HowThisWorksLink
                     featureKey="reduceDrinking"
-                    label="How It Works"
+                    labelKey="tutorialControl.howItWorks"
                   />
                 </CardTitle>
               </CardHeader>
@@ -132,7 +138,7 @@ export default function ReduceDrinkingPlan() {
               <CardContent className="space-y-4">
                 <div>
                   <label className="block text-md font-medium text-white mb-1">
-                    Drinks per day (on drinking days) <span className="text-orange-400">*</span>
+                    {t("pairingTools.drinksPerDay")} <span className="text-orange-400">*</span>
                   </label>
                   <input
                     type="number"
@@ -146,7 +152,7 @@ export default function ReduceDrinkingPlan() {
 
                 <div>
                   <label className="block text-md font-medium text-white mb-1">
-                    Drinking days per week <span className="text-orange-400">*</span>
+                    {t("pairingTools.drinkingDays")} <span className="text-orange-400">*</span>
                   </label>
                   <input
                     type="number"
@@ -159,7 +165,7 @@ export default function ReduceDrinkingPlan() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-white/80 mb-2">Reduction Pace</label>
+                  <label className="block text-sm font-medium text-white/80 mb-2">{t("pairingTools.reductionPace")}</label>
                   <div className="flex flex-wrap gap-2">
                     {pacePills.map((pill) => (
                       <button
@@ -180,7 +186,7 @@ export default function ReduceDrinkingPlan() {
                 {pace === "custom" && (
                   <div>
                     <label className="block text-md font-medium text-white mb-1">
-                      Weekly reduction % <span className="text-orange-400">*</span>
+                      {t("pairingTools.weeklyReduction")} <span className="text-orange-400">*</span>
                     </label>
                     <input
                       type="number"
@@ -194,19 +200,19 @@ export default function ReduceDrinkingPlan() {
                 )}
 
                 <div className="text-sm text-white/60 bg-black/20 rounded-lg p-3 border border-white/10">
-                  Current weekly total: <span className="text-white font-medium">{baselineIntake * daysPerWeek} drinks/week</span>
+                  {t("pairingTools.weeklyTotal")} <span className="text-white font-medium">{t("pairingTools.drinksPerWeek", { total: baselineIntake * daysPerWeek })}</span>
                 </div>
 
                 {isGenerating ? (
                   <div className="max-w-md mx-auto mb-4 flex justify-center">
-                    <CometBar label="Creating Your Plan…" />
+                    <CometBar label={t("pairingTools.creatingPlan")} />
                   </div>
                 ) : (
                   <GlassButton
                     onClick={handleGenerate}
                     className="w-full bg-orange-600 flex items-center justify-center"
                   >
-                    Generate Plan
+                    {t("pairingTools.generatePlan")}
                   </GlassButton>
                 )}
               </CardContent>
@@ -226,17 +232,23 @@ export default function ReduceDrinkingPlan() {
                               : "bg-red-600/20 text-red-400 border border-red-500/20"
                         }`}
                       >
-                        {plan.summary.riskTier} risk
+                        {plan.summary.riskTier === "low"
+                          ? t("pairingTools.lowRisk")
+                          : plan.summary.riskTier === "moderate"
+                          ? t("pairingTools.moderateRisk")
+                          : plan.summary.riskTier === "high"
+                          ? t("pairingTools.highRisk")
+                          : t("pairingTools.otherRisk", { tier: plan.summary.riskTier })}
                       </span>
                       <span className="text-sm text-white/60">
-                        {plan.summary.projectedWeeks} week plan
+                        {t("pairingTools.weeksPlan", { weeks: plan.summary.projectedWeeks })}
                       </span>
                     </div>
                     <p className="text-sm text-white/80">{plan.summary.overviewMessage}</p>
                   </CardContent>
                 </Card>
 
-                <h3 className="text-lg font-semibold text-white">Weekly Targets</h3>
+                <h3 className="text-lg font-semibold text-white">{t("pairingTools.weeklyTargets")}</h3>
                 {plan.weeklyTargets.map((target: any) => (
                   <Card
                     key={target.week}
@@ -244,9 +256,9 @@ export default function ReduceDrinkingPlan() {
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-semibold text-orange-400">Week {target.week}</span>
+                        <span className="text-sm font-semibold text-orange-400">{t("pairingTools.week", { week: target.week })}</span>
                         <span className="text-sm text-white/70">
-                          Max {target.maxDrinksPerDay}/day ({target.maxDrinksPerWeek}/week)
+                          {t("pairingTools.maximumDrinks", { daily: target.maxDrinksPerDay, weekly: target.maxDrinksPerWeek })}
                         </span>
                       </div>
                       <p className="text-xs text-white/60">{target.notes}</p>
@@ -258,7 +270,7 @@ export default function ReduceDrinkingPlan() {
                   <>
                     <h3 className="text-lg font-semibold text-white flex items-center gap-2">
                       <CheckCircle className="h-5 w-5 text-green-400" />
-                      Harm Reduction Tips
+                      {t("pairingTools.harmReduction")}
                     </h3>
                     <Card className="bg-black/30 backdrop-blur-lg border border-white/20 w-full max-w-xl mx-auto">
                       <CardContent className="p-4 space-y-2">
@@ -277,7 +289,7 @@ export default function ReduceDrinkingPlan() {
                   <>
                     <h3 className="text-lg font-semibold text-white flex items-center gap-2">
                       <AlertTriangle className="h-5 w-5 text-yellow-400" />
-                      Medical Flags
+                      {t("pairingTools.medicalFlags")}
                     </h3>
                     <Card className="bg-yellow-600/10 backdrop-blur-lg border border-yellow-500/20 w-full max-w-xl mx-auto">
                       <CardContent className="p-4 space-y-2">

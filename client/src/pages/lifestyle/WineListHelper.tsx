@@ -1,5 +1,6 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import { ArrowLeft, BookOpen, Award } from "lucide-react";
@@ -43,6 +44,8 @@ function clearPersistedResults() {
 }
 
 export default function WineListHelper() {
+  const { t } = useTranslation();
+  const localizedPageTitle = t("pairingTools.wineTitle");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const isDesktop = useIsDesktop();
@@ -80,7 +83,10 @@ export default function WineListHelper() {
   };
 
   useEffect(() => {
-    document.title = "Wine List Translator | My Perfect Meals";
+    document.title = `${localizedPageTitle} | My Perfect Meals`;
+  }, [localizedPageTitle]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
@@ -104,7 +110,7 @@ export default function WineListHelper() {
 
   async function handleGenerate(overrideSafety = false, overrideToken?: string) {
     if (!wineListText.trim()) {
-      toast({ title: "Please paste a wine list", variant: "destructive" });
+      toast({ title: t("pairingTools.pleasePasteWine"), variant: "destructive" });
       return;
     }
 
@@ -131,11 +137,11 @@ export default function WineListHelper() {
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         if (err.safety) {
-          toast({ title: err.safety.message || "Safety check failed", variant: "destructive" });
+          toast({ title: err.safety.message || t("pairingTools.safetyFailed"), variant: "destructive" });
           setIsGenerating(false);
           return;
         }
-        throw new Error(err.error || "Generation failed");
+        throw new Error(err.error || t("pairingTools.generationFailed"));
       }
 
       const data = await res.json();
@@ -143,7 +149,7 @@ export default function WineListHelper() {
       setResults(data);
       persistResults(data, wineListText.trim(), mealContext.trim());
     } catch (err: any) {
-      toast({ title: err.message || "Something went wrong", variant: "destructive" });
+      toast({ title: err.message || t("pairingTools.somethingWentWrong"), variant: "destructive" });
     } finally {
       setIsGenerating(false);
     }
@@ -183,7 +189,7 @@ export default function WineListHelper() {
                 <ArrowLeft className="h-5 w-5" />
                 <span className="text-sm font-medium"><BackNavigationLabel /></span>
               </button>
-              <h1 className="text-lg font-bold text-white truncate">Wine List Translator</h1>
+              <h1 className="text-lg font-bold text-white truncate">{localizedPageTitle}</h1>
             </div>
           </div>
         )}
@@ -206,11 +212,11 @@ export default function WineListHelper() {
               <CardHeader className="pb-3">
                 <CardTitle className="flex flex-wrap items-center gap-2 text-lg text-white">
                   <BookOpen className="h-5 w-5 text-orange-400" />
-                  Translate a Wine List
+                  {t("pairingTools.translateWineList")}
                   <div className="flex-grow" />
                   <HowThisWorksLink
                     featureKey="wineListTranslator"
-                    label="How It Works"
+                    labelKey="tutorialControl.howItWorks"
                   />
                 </CardTitle>
                 <CultureBadge className="mt-1" />
@@ -219,12 +225,12 @@ export default function WineListHelper() {
               <CardContent className="space-y-4">
                 <div>
                   <label className="block text-md font-medium text-white mb-1">
-                    Paste your wine list <span className="text-orange-400">*</span>
+                    {t("pairingTools.pasteWineList")} <span className="text-orange-400">*</span>
                   </label>
                   <textarea
                     value={wineListText}
                     onChange={(e) => setWineListText(e.target.value)}
-                    placeholder={"e.g.,\nBarolo\nBrunello di Montalcino\nChianti Classico\nAmarone della Valpolicella"}
+                    placeholder={t("pairingTools.wineListExample")}
                     className="w-full bg-black text-white border border-white/30 px-3 py-2 rounded-lg text-sm placeholder:text-white/50 min-h-[120px] resize-y"
                     maxLength={8000}
                   />
@@ -234,19 +240,19 @@ export default function WineListHelper() {
                     mode="append"
                     separator="\n"
                     maxLength={8000}
-                    label="Add wine list entries by voice"
+                    label={t("pairingTools.voiceWine")}
                     className="mt-2"
                   />
                 </div>
 
                 <div>
                   <label className="block text-md font-medium text-white mb-1">
-                    What are you eating? <span className="text-white/40">(optional)</span>
+                    {t("pairingTools.whatEating")} <span className="text-white/40">{t("pairingTools.optional")}</span>
                   </label>
                   <input
                     value={mealContext}
                     onChange={(e) => setMealContext(e.target.value)}
-                    placeholder="e.g., steak, pasta, seafood..."
+                    placeholder={t("pairingTools.mealExample")}
                     className="w-full bg-black text-white border border-white/30 px-3 py-2 rounded-lg text-sm placeholder:text-white/50"
                     maxLength={200}
                   />
@@ -256,7 +262,7 @@ export default function WineListHelper() {
                     mode="append"
                     separator=" "
                     maxLength={200}
-                    label="Add meal context by voice"
+                    label={t("pairingTools.voiceMeal")}
                     className="mt-2"
                   />
                 </div>
@@ -269,7 +275,7 @@ export default function WineListHelper() {
                 />
 
                 <div className="py-2 px-3 bg-black/30 rounded-lg border border-white/10 space-y-2">
-                  <span className="text-xs text-white/60 block mb-2">Safety</span>
+                  <span className="text-xs text-white/60 block mb-2">{t("pairingTools.safety")}</span>
                   <SafetyGuardToggle
                     safetyEnabled={safetyEnabled}
                     onSafetyChange={handleSafetyOverride}
@@ -279,14 +285,14 @@ export default function WineListHelper() {
 
                 {isGenerating || safetyChecking ? (
                   <div className="max-w-md mx-auto mb-4 flex justify-center">
-                    <CometBar label={safetyChecking ? "Checking safety…" : "Scanning the wine list…"} />
+                    <CometBar label={safetyChecking ? t("pairingTools.checkingSafety") : t("pairingTools.scanningWine")} />
                   </div>
                 ) : (
                   <GlassButton
                     onClick={() => handleGenerate()}
                     className="w-full bg-orange-600 flex items-center justify-center"
                   >
-                    Translate Wine List
+                    {t("pairingTools.translateButton")}
                   </GlassButton>
                 )}
               </CardContent>
@@ -300,7 +306,7 @@ export default function WineListHelper() {
                       <Award className="h-6 w-6 text-orange-400 flex-shrink-0 mt-0.5" />
                       <div>
                         <h3 className="text-base font-semibold text-white mb-1">
-                          Best Choice: {results.bestChoice.name}
+                          {t("pairingTools.bestChoice", { name: results.bestChoice.name })}
                         </h3>
                         <p className="text-sm text-white/80">{results.bestChoice.explanation}</p>
                       </div>
@@ -310,7 +316,7 @@ export default function WineListHelper() {
 
                 {results.pairings && results.pairings.length > 0 && (
                   <>
-                    <h2 className="text-xl font-bold text-white">Wine List Explained</h2>
+                    <h2 className="text-xl font-bold text-white">{t("pairingTools.wineExplained")}</h2>
                     {results.pairings.map((pairing: any, idx: number) => (
                       <PairingResultCard
                         key={`wine-${pairing.name}-${idx}`}
@@ -327,7 +333,7 @@ export default function WineListHelper() {
                     onClick={handleStartOver}
                     className="bg-white/10 border border-white/20"
                   >
-                    Start Over
+                    {t("pairingTools.startOver")}
                   </GlassButton>
                 </div>
               </div>

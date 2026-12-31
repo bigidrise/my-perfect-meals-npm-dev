@@ -1,6 +1,7 @@
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, ChevronDown, ChevronRight, Plus, Utensils,
@@ -45,36 +46,6 @@ interface DbChild {
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
-const STAGE_LABELS: Record<DevelopmentalStage, string> = {
-  early_infant: "Early Infant",
-  beginning_foods: "Beginning Foods",
-  young_toddler: "Young Toddler",
-  toddler: "Toddler",
-  preschool: "Preschool",
-  early_school_age: "Early School Age",
-  growing_child: "Growing Child",
-};
-
-const STAGE_TIPS: Record<DevelopmentalStage, string> = {
-  early_infant:
-    "Breast milk or formula is all your baby needs right now. Every feeding is a moment of connection — you're doing great.",
-  beginning_foods:
-    "Single-ingredient purées one at a time makes it easy to spot sensitivities. Texture variety now builds adventurous eaters later.",
-  young_toddler:
-    "Children this age often need 10–15 exposures to a new food before accepting it. Tonight's rejection isn't permanent.",
-  toddler:
-    "Packing one familiar food and one new food together is a simple way to build variety without overwhelming children.",
-  preschool:
-    "Children often need 10–15 exposures to a new food before accepting it. Tonight's rejection isn't permanent.",
-  early_school_age:
-    "Many children eat more on active days and less on quiet ones — that's normal. A week-level view is more useful than a single meal.",
-  growing_child:
-    "Protein needs increase meaningfully during growth spurts. If your child is suddenly always hungry, their body is working hard.",
-};
-
-const GENERAL_TIP =
-  "General Children's Mode uses baseline healthy pediatric guidance. Confirm allergies and medical needs for every child being served.";
-
 const LS_ACTIVE_CHILD_KEY = "mpb.activeChildId.v1";
 const GENERAL_SENTINEL = "GENERAL";
 
@@ -90,49 +61,73 @@ interface SectionCard {
   glowColor: string;
 }
 
-const SECTION_CARDS: SectionCard[] = [
-  {
-    id: "profile",
-    emoji: "👶",
-    icon: User,
-    title: "Child Nutrition Profile",
-    subtitle: "Build and update your child's full profile",
-    route: "/lifestyle/my-perfect-beginning/profile",
-    accentColor: "text-sky-400",
-    borderColor: "border-sky-500/30 hover:border-sky-400/50",
-    glowColor: "rgba(56,189,248,0.5)",
-  },
-  {
-    id: "create-meal",
-    emoji: "🍽",
-    icon: Utensils,
-    title: "Create a Meal",
-    subtitle: "Make something delicious for this stage",
-    route: "/lifestyle/my-perfect-beginning/create-meal",
-    accentColor: "text-emerald-400",
-    borderColor: "border-emerald-500/30 hover:border-emerald-400/50",
-    glowColor: "rgba(52,211,153,0.5)",
-  },
-  {
-    id: "parents-corner",
-    emoji: "🧑‍🍼",
-    icon: MessageCircle,
-    title: "Parent's Corner",
-    subtitle: "Your trusted nutrition guide for every stage",
-    route: "/lifestyle/my-perfect-beginning/parents-corner",
-    accentColor: "text-amber-400",
-    borderColor: "border-amber-500/30 hover:border-amber-400/50",
-    glowColor: "rgba(251,191,36,0.5)",
-  },
-];
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function MyPerfectBeginningPage() {
   const [, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
   const { t: translatePageTitle } = usePageTitleCopy();
-  usePageTitle(translatePageTitle("My Perfect Beginning"));
+  const localizedPageTitle = translatePageTitle("My Perfect Beginning");
+  usePageTitle(localizedPageTitle);
+  const { t } = useTranslation();
+
+  const STAGE_LABELS: Record<DevelopmentalStage, string> = {
+    early_infant: t("parentsCorner.stage.earlyInfant"),
+    beginning_foods: t("parentsCorner.stage.beginningFoods"),
+    young_toddler: t("parentsCorner.stage.youngToddler"),
+    toddler: t("parentsCorner.stage.toddler"),
+    preschool: t("parentsCorner.stage.preschool"),
+    early_school_age: t("parentsCorner.stage.earlySchoolAge"),
+    growing_child: t("parentsCorner.stage.growingChild"),
+  };
+
+  const STAGE_TIPS: Record<DevelopmentalStage, string> = {
+    early_infant: t("childNutrition.tips.earlyInfant"),
+    beginning_foods: t("childNutrition.tips.beginningFoods"),
+    young_toddler: t("childNutrition.tips.youngToddler"),
+    toddler: t("childNutrition.tips.toddler"),
+    preschool: t("childNutrition.tips.preschool"),
+    early_school_age: t("childNutrition.tips.earlySchoolAge"),
+    growing_child: t("childNutrition.tips.growingChild"),
+  };
+
+  const GENERAL_TIP = t("childNutrition.generalTip");
+
+  const SECTION_CARDS: SectionCard[] = [
+    {
+      id: "profile",
+      emoji: "👶",
+      icon: User,
+      title: t("childNutrition.profileTitle"),
+      subtitle: t("childNutrition.profileSubtitle"),
+      route: "/lifestyle/my-perfect-beginning/profile",
+      accentColor: "text-sky-400",
+      borderColor: "border-sky-500/30 hover:border-sky-400/50",
+      glowColor: "rgba(56,189,248,0.5)",
+    },
+    {
+      id: "create-meal",
+      emoji: "🍽",
+      icon: Utensils,
+      title: t("childNutrition.createMeal"),
+      subtitle: t("childNutrition.createMealSubtitle"),
+      route: "/lifestyle/my-perfect-beginning/create-meal",
+      accentColor: "text-emerald-400",
+      borderColor: "border-emerald-500/30 hover:border-emerald-400/50",
+      glowColor: "rgba(52,211,153,0.5)",
+    },
+    {
+      id: "parents-corner",
+      emoji: "🧑‍🍼",
+      icon: MessageCircle,
+      title: t("parentsCorner.title"),
+      subtitle: t("childNutrition.parentsCornerSubtitle"),
+      route: "/lifestyle/my-perfect-beginning/parents-corner",
+      accentColor: "text-amber-400",
+      borderColor: "border-amber-500/30 hover:border-amber-400/50",
+      glowColor: "rgba(251,191,36,0.5)",
+    },
+  ];
 
   const [children, setChildren] = useState<DbChild[]>([]);
   const [activeId, setActiveId] = useState<string>(() => {
@@ -182,7 +177,10 @@ export default function MyPerfectBeginningPage() {
   useEffect(() => { loadChildren(); }, [loadChildren]);
 
   useEffect(() => {
-    document.title = "My Perfect Beginning | My Perfect Meals";
+    document.title = `${localizedPageTitle} | My Perfect Meals`;
+  }, [localizedPageTitle]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
@@ -250,9 +248,9 @@ export default function MyPerfectBeginningPage() {
       (activeChild.dietary_preferences?.length ?? 0) > 0 ||
       (activeChild.medical_conditions?.length ?? 0) > 0 ||
       activeChild.cultural_preferences;
-    if (hasCore && hasDetail) return "Complete";
-    if (hasCore) return "In progress";
-    return "Not started";
+    if (hasCore && hasDetail) return "complete";
+    if (hasCore) return "inProgress";
+    return "notStarted";
   })();
 
   const tip = isGeneral
@@ -280,7 +278,7 @@ export default function MyPerfectBeginningPage() {
           <div className="px-4 pb-3 pt-2 flex items-center gap-3">
             <div className="flex items-center gap-2">
               <Baby className="h-5 w-5 text-emerald-400" />
-              <h1 className="text-base font-bold text-white">My Perfect Beginning</h1>
+              <h1 className="text-base font-bold text-white">{localizedPageTitle}</h1>
             </div>
           </div>
         </div>
@@ -301,8 +299,8 @@ export default function MyPerfectBeginningPage() {
         )}
         {/* Hub Intro — matches Pairings Hub pattern */}
         <div className="text-center mb-6">
-          <h2 className="text-2xl font-bold text-white mb-2">Child Nutrition</h2>
-          <p className="text-sm text-white/70">Age-appropriate meal planning and recipes for infants, toddlers, and growing children.</p>
+          <h2 className="text-2xl font-bold text-white mb-2">{t("childNutrition.title")}</h2>
+          <p className="text-sm text-white/70">{t("childNutrition.subtitle")}</p>
         </div>
         <div className="flex justify-end">
           <HowThisWorksLink featureKey="beginning" labelKey="tutorialControl.howItWorks" />
@@ -323,14 +321,14 @@ export default function MyPerfectBeginningPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[10px] text-emerald-400/80 font-semibold tracking-wide uppercase mb-0.5">
-                  Preparing meals for
+                  {t("childNutrition.preparingFor")}
                 </p>
                 {isLoading ? (
-                  <p className="text-white text-sm">Loading profiles…</p>
+                  <p className="text-white text-sm">{t("childNutrition.loadingProfiles")}</p>
                 ) : isGeneral ? (
                   <p className="text-white font-semibold text-sm">
-                    General Children's Meal
-                    <span className="text-white font-normal text-xs ml-1">· No specific child</span>
+                    {t("childNutrition.generalMeal")}
+                    <span className="text-white font-normal text-xs ml-1">· {t("childNutrition.noSpecificChild")}</span>
                   </p>
                 ) : activeChild ? (
                   <p className="text-white font-semibold text-sm truncate">
@@ -340,14 +338,14 @@ export default function MyPerfectBeginningPage() {
                     </span>
                   </p>
                 ) : (
-                  <p className="text-white text-sm">No child profile yet</p>
+                  <p className="text-white text-sm">{t("childNutrition.noProfile")}</p>
                 )}
               </div>
               <button
                 onClick={() => { setSwitcherOpen(o => !o); setDeleteConfirm(null); }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/25 border border-emerald-500/30 text-emerald-200 text-xs font-semibold transition-all active:scale-95"
               >
-                {children.length > 0 || isGeneral ? "Switch" : "Add"}
+                {children.length > 0 || isGeneral ? t("childNutrition.switch") : t("childNutrition.add")}
                 <ChevronDown className={`h-3.5 w-3.5 transition-transform ${switcherOpen ? "rotate-180" : ""}`} />
               </button>
             </div>
@@ -369,19 +367,19 @@ export default function MyPerfectBeginningPage() {
                       <div key={child.id}>
                         {deleteConfirm === child.id ? (
                           <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-900/20 border border-red-500/30">
-                            <p className="flex-1 text-xs text-red-300">Remove {child.name}?</p>
+                            <p className="flex-1 text-xs text-red-300">{t("childNutrition.removeConfirm", { name: child.name })}</p>
                             <button
                               onClick={() => handleDeleteChild(child.id)}
                               disabled={deleting}
                               className="px-2.5 py-1 rounded-lg bg-red-500/30 border border-red-400/40 text-red-200 text-xs font-semibold"
                             >
-                              {deleting ? "…" : "Remove"}
+                              {deleting ? "…" : t("childNutrition.remove")}
                             </button>
                             <button
                               onClick={() => setDeleteConfirm(null)}
                               className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-white text-xs"
                             >
-                              Keep
+                              {t("childNutrition.keep")}
                             </button>
                           </div>
                         ) : (
@@ -407,14 +405,14 @@ export default function MyPerfectBeginningPage() {
                             <button
                               onClick={() => handleEditChild(child)}
                               className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-white hover:text-sky-300 hover:bg-sky-500/10 transition-all"
-                              title={`Edit ${child.name}'s profile`}
+                              title={t("childNutrition.editProfile", { name: child.name })}
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
                             <button
                               onClick={() => setDeleteConfirm(child.id)}
                               className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-white hover:text-red-300 hover:bg-red-500/10 transition-all"
-                              title={`Remove ${child.name}`}
+                              title={t("childNutrition.removeChild", { name: child.name })}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -436,8 +434,8 @@ export default function MyPerfectBeginningPage() {
                         <Users className="h-3.5 w-3.5 text-sky-400" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-white text-sm font-semibold">General Children's Meal</p>
-                        <p className="text-white text-xs">Birthday party, classroom, sleepover…</p>
+                        <p className="text-white text-sm font-semibold">{t("childNutrition.generalMeal")}</p>
+                        <p className="text-white text-xs">{t("childNutrition.generalExamples")}</p>
                       </div>
                       {isGeneral && <div className="w-2 h-2 rounded-full bg-sky-400 flex-shrink-0" />}
                     </button>
@@ -455,7 +453,7 @@ export default function MyPerfectBeginningPage() {
                       <div className="w-8 h-8 rounded-full bg-white/5 border border-white/15 flex items-center justify-center flex-shrink-0">
                         <Plus className="h-3.5 w-3.5 text-white" />
                       </div>
-                      <p className="text-white text-sm">Add Child Nutrition Profile</p>
+                      <p className="text-white text-sm">{t("childNutrition.addProfile")}</p>
                     </button>
                   </div>
                 </motion.div>
@@ -468,8 +466,7 @@ export default function MyPerfectBeginningPage() {
         {isGeneral && (
           <div className="mb-5 rounded-xl bg-sky-900/20 border border-sky-500/25 px-4 py-3">
             <p className="text-xs text-sky-200/80 leading-relaxed">
-              <span className="font-semibold text-sky-300">General Children's Mode</span> — Meals use baseline healthy
-              child nutrition and preparation guidance. Confirm allergies and medical needs for every child being served.
+              <span className="font-semibold text-sky-300">{t("childNutrition.generalMode")}</span> — {t("childNutrition.generalNotice")}
             </p>
           </div>
         )}
@@ -479,14 +476,14 @@ export default function MyPerfectBeginningPage() {
           <div className="mb-5 rounded-2xl bg-emerald-900/20 border border-emerald-500/20 px-5 py-6 text-center">
             <div className="text-3xl mb-3">👶</div>
             <p className="text-sm text-white leading-relaxed mb-4">
-              Add your first child's profile to get personalized meal ideas and nutrition guidance.
+              {t("childNutrition.firstProfilePrompt")}
             </p>
             <button
               onClick={() => setLocation("/lifestyle/my-perfect-beginning/profile")}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600/40 border border-emerald-500/40 text-emerald-200 text-sm font-semibold"
             >
               <Plus className="h-4 w-4" />
-              Create Child Profile
+              {t("childNutrition.createProfile")}
             </button>
           </div>
         )}
@@ -498,9 +495,9 @@ export default function MyPerfectBeginningPage() {
             const isProfile = card.id === "profile";
             const statusLabel = isProfile ? profileStatus : null;
             const statusColor =
-              profileStatus === "Complete"
+              profileStatus === "complete"
                 ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
-                : profileStatus === "In progress"
+                : profileStatus === "inProgress"
                 ? "bg-amber-500/15 border-amber-400/30 text-amber-300"
                 : "bg-white/8 border-white/12 text-white";
             return (
@@ -521,7 +518,11 @@ export default function MyPerfectBeginningPage() {
                     <p className="text-xs text-white leading-relaxed truncate">{card.subtitle}</p>
                     {statusLabel && (
                       <span className={`inline-block mt-1 px-2 py-0.5 rounded-full border text-[10px] font-medium ${statusColor}`}>
-                        {statusLabel}
+                        {statusLabel === "complete"
+                          ? t("childNutrition.complete")
+                          : statusLabel === "inProgress"
+                          ? t("childNutrition.inProgress")
+                          : t("childNutrition.notStarted")}
                       </span>
                     )}
                   </div>
@@ -541,14 +542,14 @@ export default function MyPerfectBeginningPage() {
               </div>
               <div>
                 <p className="text-[10px] text-emerald-400/80 font-semibold tracking-wide uppercase mb-1">
-                  Today's Tip
+                  {t("childNutrition.todaysTip")}
                   {!isGeneral && activeChild && (
                     <span className="text-emerald-400/50 normal-case font-normal">
                       {" · "}{STAGE_LABELS[activeChild.age_stage]}
                     </span>
                   )}
                   {isGeneral && (
-                    <span className="text-sky-400/50 normal-case font-normal"> · General Mode</span>
+                    <span className="text-sky-400/50 normal-case font-normal"> · {t("childNutrition.generalModeShort")}</span>
                   )}
                 </p>
                 <p className="text-sm text-white leading-relaxed">{tip}</p>

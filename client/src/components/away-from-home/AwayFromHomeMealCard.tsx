@@ -191,10 +191,21 @@ export default function AwayFromHomeMealCard({
   const { meal, recommendation, protocol, nutritionStatus, buffetItems } = rec;
 
   // Use translated text when available, otherwise fall through to original
-  const displayName = translated?.mealName || meal.name;
+  const displayName =
+    rec.source === "buffet" &&
+    !translated?.mealName &&
+    (meal.name === "Recommended Plate" || meal.name === "Plato recomendado")
+      ? t("Recommended Plate")
+      : translated?.mealName || meal.name;
   const displayDescription = translated?.mealDescription || meal.description;
   const displayReason = translated?.reason || recommendation.reason;
-  const displayAskFor = translated?.askFor || recommendation.howToOrder?.askFor;
+  const originalAskFor = recommendation.howToOrder?.askFor;
+  const displayAskFor =
+    rec.source === "buffet" &&
+    !translated?.askFor &&
+    (originalAskFor === "Build Your Plate" || originalAskFor === "Arma tu plato")
+      ? t("Build Your Plate")
+      : translated?.askFor || originalAskFor;
   const displayModify = translated?.modifications || recommendation.howToOrder?.modify;
   const displaySwap = translated?.swaps || recommendation.howToOrder?.swap;
   const displayWaiterScript = translated?.waiterScript || recommendation.medicalWaiterScript;
@@ -473,7 +484,13 @@ export default function AwayFromHomeMealCard({
           <div className="px-4 mt-3">
             <div className="flex flex-col gap-1">
               {recommendation.cautionNotes.map((note, i) => (
-                <p key={i} className="text-[11px] text-amber-400/80">⚠ {note}</p>
+                <p key={i} className="text-[11px] text-amber-400/80">
+                  ⚠ {rec.source === "buffet" &&
+                    (note === "Processing classification is uncertain because buffet ingredients and preparation were not verified." ||
+                     note === "La clasificación del procesamiento es incierta porque no se verificaron los ingredientes ni la preparación del bufé.")
+                      ? t("Processing classification is uncertain because buffet ingredients and preparation were not verified.")
+                      : note}
+                </p>
               ))}
             </div>
           </div>
