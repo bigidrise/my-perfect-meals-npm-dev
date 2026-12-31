@@ -1,3 +1,4 @@
+import { projectChefMealBoardNutrition } from "@/lib/chefMealBoardHandoff";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -655,17 +656,11 @@ function AthleteBoardContent({ mode = "athlete" }: AthleteBoardProps) {
         description: generatedMeal.description,
         ingredients: generatedMeal.ingredients || [],
         instructions: generatedMeal.instructions || "",
-        servings: 1,
         imageUrl: generatedMeal.imageUrl,
         cookingTime: generatedMeal.cookingTime,
         difficulty: generatedMeal.difficulty,
         medicalBadges: generatedMeal.medicalBadges || [],
-        nutrition: {
-          calories: generatedMeal.calories || 0,
-          protein: generatedMeal.protein || 0,
-          carbs: generatedMeal.carbs || 0,
-          fat: generatedMeal.fat || 0,
-        },
+        ...projectChefMealBoardNutrition(generatedMeal),
       };
 
       const newMeals = [transformedMeal];
@@ -681,19 +676,7 @@ function AthleteBoardContent({ mode = "athlete" }: AthleteBoardProps) {
         const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
 
         setBoard(updatedBoard);
-        if (!transformedMeal.imageUrl) {
-          fetchImageForMeal(transformedMeal, slot, (mealId, imageUrl) => {
-            setBoard(prev => {
-              if (!prev) return prev;
-              const currentImg = getMealImageUrl(prev, mealId);
-              if (currentImg === imageUrl) return prev;
-              if (currentImg) return prev;
-              const updated = updateMealImageInBoard(prev, mealId, imageUrl);
-              saveBoard(updated).catch(() => {});
-              return updated;
-            });
-          });
-        }
+
         toast({
           title: t("AI Meal Added!"),
           description: t("{{name}} added to {{slot}}", { name: generatedMeal.name, slot: lists.find((l) => l[0] === slot)?.[1] }),
@@ -701,6 +684,21 @@ function AthleteBoardContent({ mode = "athlete" }: AthleteBoardProps) {
 
         try {
           await saveBoard(updatedBoard);
+
+          // Persist the meal before applying its asynchronous image.
+          if (!transformedMeal.imageUrl) {
+            fetchImageForMeal(transformedMeal, slot, (mealId, imageUrl) => {
+              setBoard(prev => {
+                if (!prev) return prev;
+                const currentImg = getMealImageUrl(prev, mealId);
+                if (currentImg === imageUrl) return prev;
+                if (currentImg) return prev;
+                const updated = updateMealImageInBoard(prev, mealId, imageUrl);
+                saveBoard(updated).catch(() => {});
+                return updated;
+              });
+            });
+          }
         } catch (error) {
           console.error("Failed to save AI meal to server:", error);
         }

@@ -1142,6 +1142,7 @@ export default function AthleteBeverageCreator() {
                         Prepare w/ Chef
                       </GlassButton></MealCardAction>
                       <MealCardAction kind="share"><ShareRecipeButton
+                        source={generatedBeverage}
                         recipe={{
                           name: generatedBeverage.name,
                           description: generatedBeverage.description,

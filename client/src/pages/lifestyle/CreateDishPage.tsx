@@ -2338,6 +2338,7 @@ export default function CreateDishPage() {
                             {t("Guided Cooking")}
                           </GlassButton></MealCardAction>
                           <MealCardAction kind="share"><ShareRecipeButton
+                            source={meal}
                             recipe={{
                               name: meal.name,
                               description: meal.description,

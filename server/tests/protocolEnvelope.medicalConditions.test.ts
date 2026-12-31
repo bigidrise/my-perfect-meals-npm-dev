@@ -492,3 +492,60 @@ describe("protocol envelope medicalConditions projection", () => {
     expect(scanGeneratedOutput({ name: "Salmon rice", ingredients: ["salmon", "rice"] }, envelope!).passed).toBe(true);
   });
 });
+
+describe("cardiac shrimp regression", () => {
+  it("blocks restricted ingredients through the universal scanner", async () => {
+    const guest = await loadGenerationProtocolEnvelope(null);
+    const envelope = {
+      ...guest,
+      dietaryIdentity: [],
+      medicalHardLimits: ["cardiac"],
+    };
+
+    const meal = {
+      name: "Spicy Coconut Curry Shrimp",
+      ingredients: [
+        { name: "shrimp" },
+        { name: "salt" },
+        { name: "coconut oil" },
+      ],
+    };
+
+    const result = scanGeneratedOutput(meal, envelope, {
+      generatorName: "create_with_chef",
+    });
+
+    expect(result.passed).toBe(false);
+    expect(result.violations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          term: "salt",
+          category: "medical:cardiac",
+        }),
+        expect.objectContaining({
+          term: "coconut oil",
+          category: "medical:cardiac",
+        }),
+      ])
+    );
+  });
+
+  it("does not impose cardiac ingredient rules without cardiac activation", async () => {
+    const guest = await loadGenerationProtocolEnvelope(null);
+
+    const result = scanGeneratedOutput(
+      {
+        name: "Shrimp",
+        ingredients: [
+          { name: "shrimp" },
+          { name: "salt" },
+        ],
+      },
+      guest,
+    );
+
+    expect(result.violations.some(
+      v => v.category === "medical:cardiac"
+    )).toBe(false);
+  });
+});

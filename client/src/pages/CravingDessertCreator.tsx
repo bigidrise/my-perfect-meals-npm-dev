@@ -1424,6 +1424,7 @@ export default function DessertCreator() {
                         Enter Studio
                       </GlassButton></MealCardAction>
                       <MealCardAction kind="share"><ShareRecipeButton
+                        source={generatedDessert}
                         recipe={{
                           name: generatedDessert.name,
                           description: generatedDessert.description,

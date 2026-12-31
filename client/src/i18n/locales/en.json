@@ -7965,5 +7965,28 @@
     "personalized": "Want personalized marketing for your own business? Connect directly with Bright Minds Studio.",
     "explore": "Explore Personalized Marketing",
     "comingSoon": "Coming soon"
+  },
+  "mealShare": {
+    "button": "Share",
+    "sharing": "Sharing…",
+    "title": "Share Recipe",
+    "email": "Email",
+    "textMessage": "Text message",
+    "copyRecipe": "Copy recipe",
+    "recipeCopied": "Recipe copied!",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied!",
+    "cancel": "Cancel",
+    "servings": "Makes {{total}} serving(s)",
+    "nutrition": "Nutrition per serving",
+    "calories": "Calories",
+    "protein": "Protein",
+    "carbs": "Carbs",
+    "starchyCarbs": "Starchy carbs",
+    "fibrousCarbs": "Fibrous carbs",
+    "fat": "Fat",
+    "ingredients": "Ingredients",
+    "instructions": "Cooking instructions",
+    "link": "Open shared meal"
   }
 }

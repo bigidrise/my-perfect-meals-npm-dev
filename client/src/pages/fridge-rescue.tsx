@@ -1645,6 +1645,7 @@ const FridgeRescuePage = () => {
                             {t("Guided Cooking")}
                           </Button></MealCardAction>
                           <MealCardAction kind="share"><ShareRecipeButton
+                            source={{ servings, ...meal }}
                             recipe={{
                               name: meal.name,
                               description: meal.description,

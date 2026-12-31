@@ -362,7 +362,7 @@ export function MealCard({
       {/* Coaching confirmation line — specific line from builder, or universal fallback */}
       <div className="px-4 pt-3 pb-0">
         <p className="text-xs text-white/55 leading-relaxed border-l-2 border-white/20 pl-2.5">
-          {coachingLine || getClinicalCoachingLine(builderType)}
+          {coachingLine || getClinicalCoachingLine(builderType, i18n.resolvedLanguage || i18n.language)}
         </p>
         {groceryNutritionHandoff && <GroceryCoachCarbStatus review={hasSplit ? meal.carbohydrateReview : undefined} ingredients={meal.ingredients} />}
       </div>

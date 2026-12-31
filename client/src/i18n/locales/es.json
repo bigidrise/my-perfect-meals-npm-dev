@@ -8242,5 +8242,28 @@
     "personalized": "¿Quieres marketing personalizado para tu negocio? Conecta directamente con Bright Minds Studio.",
     "explore": "Explorar marketing personalizado",
     "comingSoon": "Próximamente"
+  },
+  "mealShare": {
+    "button": "Compartir",
+    "sharing": "Compartiendo…",
+    "title": "Compartir receta",
+    "email": "Correo electrónico",
+    "textMessage": "Mensaje de texto",
+    "copyRecipe": "Copiar receta",
+    "recipeCopied": "¡Receta copiada!",
+    "copyLink": "Copiar enlace",
+    "linkCopied": "¡Enlace copiado!",
+    "cancel": "Cancelar",
+    "servings": "Rinde {{total}} porción(es)",
+    "nutrition": "Nutrición por porción",
+    "calories": "Calorías",
+    "protein": "Proteína",
+    "carbs": "Carbohidratos",
+    "starchyCarbs": "Carbohidratos almidonados",
+    "fibrousCarbs": "Carbohidratos fibrosos",
+    "fat": "Grasa",
+    "ingredients": "Ingredientes",
+    "instructions": "Instrucciones de preparación",
+    "link": "Abrir plato compartido"
   }
 }

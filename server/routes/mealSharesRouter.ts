@@ -1,3 +1,4 @@
+import { mealShareRecipeDetailsSchema } from "../../shared/mealShareRecipeDetails";
 /**
  * Meal Sharing Routes
  *
@@ -7,6 +8,7 @@
  */
 
 import { Router } from "express";
+import { resolveMealShareOrigin } from "../services/mealShareOrigin";
 import { randomBytes } from "crypto";
 import { db } from "../db";
 import { mealShares } from "../db/schema/mealShares";
@@ -25,14 +27,21 @@ function makeShareToken(): string {
 }
 
 // ─── POST /api/meals/share ────────────────────────────────────────────────────
+// Meals arrive in many shapes. A value we can't store is dropped, never a
+// reason to refuse the link.
+const amount = z.preprocess(
+  value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 10000 ? value : undefined,
+  z.number().optional(),
+);
 const ShareBodySchema = z.object({
-  mealName:        z.string().min(1).max(200),
-  mealDescription: z.string().max(500).optional(),
-  mealImage:       z.string().url().optional().or(z.literal("")),
-  calories:        z.number().int().nonnegative().optional(),
-  protein:         z.number().nonnegative().optional(),
-  carbs:           z.number().nonnegative().optional(),
-  fat:             z.number().nonnegative().optional(),
+  mealName:        z.string().min(1).transform(value => value.slice(0, 200)),
+  mealDescription: z.string().transform(value => value.slice(0, 500)).optional(),
+  mealImage:       z.string().max(2000).nullish().catch(undefined),
+  calories:        amount,
+  protein:         amount,
+  carbs:           amount,
+  fat:             amount,
+  recipeDetails: mealShareRecipeDetailsSchema.optional().catch(undefined),
 });
 
 router.post("/share", requireAuth, async (req, res) => {
@@ -46,12 +55,22 @@ router.post("/share", requireAuth, async (req, res) => {
     }
 
     const data = parsed.data;
+    const origin = resolveMealShareOrigin();
+
+    // Sharing the recipe text remains available without a public URL.
+    if (!origin) {
+      return res.json({
+        shareUrl: null,
+        shareToken: null,
+      });
+    }
 
     // ── Media lifecycle gate ───────────────────────────────────────────────
     // The Zod schema already rejects base64 (z.string().url() blocks data: URIs).
     // This gate additionally blocks expired DALL-E CDN URLs.
     const TEMP_PATTERNS = ["oaidalleapiprodscus", "blob.core.windows.net", "openai.com"];
-    let safeMealImage = data.mealImage || null;
+    // Stored app images are site-relative; inline data images are not stored.
+    let safeMealImage = data.mealImage && /^(https:\/\/|\/(?!\/))/.test(data.mealImage) ? data.mealImage : null;
     if (safeMealImage && TEMP_PATTERNS.some(p => safeMealImage!.includes(p))) {
       try {
         const imgResult = await processMealImageForSave(safeMealImage, data.mealName);
@@ -72,10 +91,11 @@ router.post("/share", requireAuth, async (req, res) => {
       mealName:        data.mealName,
       mealDescription: data.mealDescription ?? null,
       mealImage:       safeMealImage,
-      calories:        data.calories ?? null,
+      calories:        data.calories != null ? Math.round(data.calories) : null,
       protein:         data.protein != null ? String(data.protein) : null,
       carbs:           data.carbs   != null ? String(data.carbs)   : null,
       fat:             data.fat     != null ? String(data.fat)     : null,
+      recipeDetails:   data.recipeDetails ?? null,
     });
 
     // Ordinary meal sharing remains available without commercial certification.
@@ -126,7 +146,6 @@ router.post("/share", requireAuth, async (req, res) => {
     }
 
     // Build the public share URL — affiliate token travels as ?via= (Rewardful's standard param)
-    const origin = process.env.NEXT_PUBLIC_APP_URL || "https://app.myperfectmeals.com";
     const baseUrl = `${origin}/m/${shareToken}`;
     const shareUrl = referralToken
       ? `${baseUrl}?via=${encodeURIComponent(referralToken)}`
@@ -153,8 +172,11 @@ router.get("/:token", async (req, res) => {
 
     if (!row) return res.status(404).json({ error: "Meal not found" });
 
+    const details = mealShareRecipeDetailsSchema.safeParse(row.recipeDetails);
+
     // Return ONLY the meal data — no userId, no internal identifiers
     return res.json({
+      recipeDetails:   details.success ? details.data : null,
       mealName:        row.mealName,
       mealDescription: row.mealDescription ?? null,
       mealImage:       row.mealImage ?? null,

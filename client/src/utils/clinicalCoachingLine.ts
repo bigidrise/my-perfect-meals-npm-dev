@@ -3,45 +3,46 @@
  * Pass the builderType (clinical mode) or source string — order of checks matters.
  * Most-specific protocols first, anti-inflammatory last (it's the default mode).
  */
-export function getClinicalCoachingLine(builderTypeOrSource?: string | null): string {
+export function getClinicalCoachingLine(builderTypeOrSource?: string | null, language = "en"): string {
+  const es = language.toLowerCase().startsWith("es");
   const s = (builderTypeOrSource || "").toLowerCase();
 
   if (s.includes("oncolog") || s.includes("cancer")) {
-    return "Built for your Cancer Support protocol — nutrient-dense, anti-inflammatory, no processed meats.";
+    return es ? "Protocolo activo: Apoyo oncológico" : "Active protocol: Cancer Support";
   }
   if (s.includes("liver-disease") || s.includes("liver disease") || s.includes("liverdisease")) {
-    return "Built for your Liver Disease protocol — low-fat, easy on the liver, no alcohol.";
+    return es ? "Protocolo activo: Enfermedad hepática" : "Active protocol: Liver Disease";
   }
   if (s.includes("liver-support") || s.includes("liver support") || s.includes("liversupport") || s.includes("liver")) {
-    return "Built for your Liver Support protocol — liver-nourishing, anti-inflammatory ingredients.";
+    return es ? "Protocolo activo: Apoyo hepático" : "Active protocol: Liver Support";
   }
   if (s.includes("kidney") || s.includes("renal")) {
-    return "Built for your Kidney Disease protocol — phosphorus and potassium aware.";
+    return es ? "Protocolo activo: Enfermedad renal" : "Active protocol: Kidney Disease";
   }
   if (s.includes("cardiac") || s.includes("heart-failure") || s.includes("heart failure") || s.includes("heart health")) {
-    return "Built for your Cardiac Health protocol — heart-healthy, low sodium.";
+    return es ? "Protocolo activo: Salud cardíaca" : "Active protocol: Cardiac Health";
   }
   if (s.includes("glp1") || s.includes("glp-1")) {
-    return "Built for your metabolic medication phase — small portion, protein-first, easy to digest.";
+    return es ? "Protocolo activo: Nutrición GLP-1" : "Active protocol: GLP-1 Nutrition";
   }
   if (s.includes("diabet")) {
-    return "Built to keep you within your glucose target range.";
+    return es ? "Protocolo activo: Nutrición para la diabetes" : "Active protocol: Diabetes Nutrition";
   }
   if (s.includes("hormone-optim") || s.includes("hormone optim") || s.includes("hormoneoptim")) {
-    return "Built for your Hormone Optimization protocol — nutrient-dense, hormone-supportive, clean fats.";
+    return es ? "Protocolo activo: Optimización hormonal" : "Active protocol: Hormone Optimization";
   }
   if (s.includes("thyroid") && (s.includes("hashimoto") || s.includes("autoimmune"))) {
-    return "Built for your Hashimoto's protocol — anti-inflammatory, selenium-rich, gluten-minimal.";
+    return es ? "Protocolo activo: Hashimoto" : "Active protocol: Hashimoto's";
   }
   if (s.includes("hyperthyroid")) {
-    return "Built for your Hyperthyroid protocol — iodine-aware, calorie-supportive, selenium-rich.";
+    return es ? "Protocolo activo: Hipertiroidismo" : "Active protocol: Hyperthyroidism";
   }
   if (s.includes("thyroid")) {
-    return "Built for your Thyroid Support protocol — selenium-rich, medication-timing friendly.";
+    return es ? "Protocolo activo: Apoyo tiroideo" : "Active protocol: Thyroid Support";
   }
   if (s.includes("anti") || s.includes("inflam")) {
-    return "Built around anti-inflammatory principles — whole foods, clean carbs, low-inflammatory fats.";
+    return es ? "Protocolo activo: Nutrición antiinflamatoria" : "Active protocol: Anti-Inflammatory Nutrition";
   }
 
-  return "Built for your current plan and targets.";
+  return es ? "Tu plan de nutrición actual" : "Your current nutrition plan";
 }

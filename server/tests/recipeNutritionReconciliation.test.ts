@@ -1,3 +1,5 @@
+import { normalizeAndCheckMealIngredients } from "../services/mealCompletionPipeline";
+import { projectChefMealBoardNutrition } from "../../client/src/lib/chefMealBoardHandoff";
 import { normalizeMealPlanNutrition } from "../../shared/mealPlanNutritionTransfer";
 import { boardNutrition, hasNutrient, canLogNutrition, knownSubtotals, maskUnknownNutrition } from "../../shared/knownNutrition";
 import { deriveCarbs } from "../utils/carbClassifier";
@@ -306,3 +308,55 @@ describe("unknown nutrition in totals and displays", () => {
   });
 });
 
+
+
+describe("oversized shrimp recipe regression", () => {
+  const recipe = {
+    calories: 840,
+    protein: 62,
+    carbs: 12,
+    fat: 64,
+    ingredients: [
+      { name: "shrimp", quantity: "2", unit: "lb" },
+      { name: "coconut milk", quantity: "2", unit: "cups" },
+      { name: "red curry paste", quantity: "4", unit: "tbsp" },
+      { name: "coconut oil", quantity: "2", unit: "tbsp" },
+      { name: "basil", quantity: "2", unit: "cups" },
+      { name: "lime juice", quantity: "2", unit: "tbsp" },
+      { name: "salt", quantity: "2", unit: "tsp" },
+    ],
+  };
+
+  it("rejects the excessive single-serving ingredient portion", () => {
+    const check = normalizeAndCheckMealIngredients(
+      recipe.ingredients,
+      1,
+      "Spicy Coconut Curry Shrimp",
+    );
+
+    expect(check.sanityValid).toBe(false);
+  });
+
+  it("rejects contradictory ingredient-based nutrition", () => {
+    expect(reconcileRecipeNutrition(recipe, 1).status)
+      .toBe("inconsistent");
+  });
+
+  it("preserves recipe yield and unknown carbohydrate values", () => {
+    const meal = projectChefMealBoardNutrition({
+      servings: 4,
+      nutritionBasis: "per-serving",
+      nutrition: {
+        calories: 420,
+        carbs: 20,
+        starchyCarbs: null,
+        fibrousCarbs: 0,
+      },
+    });
+
+    expect(meal.servings).toBe(4);
+    expect(meal.nutritionBasis).toBe("per-serving");
+    expect(meal.nutrition.starchyCarbs).toBeNull();
+    expect(meal.nutrition.fibrousCarbs).toBe(0);
+  });
+});

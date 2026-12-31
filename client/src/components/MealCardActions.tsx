@@ -199,8 +199,10 @@ export default function MealCardActions({
     primary.push({ kind: "share", node: <ShareRecipeButton
       recipe={{
         name: currentName, description: currentDescription, nutrition: meal.nutrition,
-        ingredients: normalizedIngredients, instructions: meal.instructions,
+        ingredients: meal.ingredients as any, instructions: meal.instructions,
+        image: meal.imageUrl ?? undefined,
       }}
+      source={{ ...meal, ...shoppingRecipe }}
       className="flex-1 min-w-0"
     /> });
   }

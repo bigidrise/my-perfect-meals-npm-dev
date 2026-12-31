@@ -1,3 +1,4 @@
+import { projectChefMealBoardNutrition } from "@/lib/chefMealBoardHandoff";
 import { aggregateNutrient, isIncompleteNutrition, hasNutrient } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { ClinicalSupportLabel } from "@/components/ClinicalSupportLabel";
@@ -163,11 +164,11 @@ function GLP1MealBuilderContent() {
     () => new URLSearchParams(search).get("householdProfileId") || undefined,
     [search],
   );
-  
+
   // ProCare route detection for Client Dashboard button
   const [, proParams] = useRoute("/pro/clients/:id/glp1-builder");
   const proClientId = proParams?.id;
-  
+
   const { toast } = useToast();
   const isDesktop = useIsDesktop();
   const queryClient = useQueryClient();
@@ -372,7 +373,7 @@ function GLP1MealBuilderContent() {
   const [lockedDayDialogOpen, setLockedDayDialogOpen] = useState(false);
   const [additionalMacrosOpen, setAdditionalMacrosOpen] = useState(false);
   const [pendingLockedDayISO, setPendingLockedDayISO] = useState<string>('');
-  
+
   // Guard function: checks if current day is locked before allowing edits
   const checkLockedDay = useCallback((forDayISO?: string): boolean => {
     const dayToCheck = forDayISO || activeDayISO;
@@ -383,7 +384,7 @@ function GLP1MealBuilderContent() {
     }
     return false; // Day is not locked, allow edit
   }, [activeDayISO, planningMode, effectiveUserId]);
-  
+
   // Handle "Go to Today" from locked day dialog
   const handleGoToToday = useCallback(() => {
     const today = todayISOInTZ(nutritionTimezone);
@@ -395,7 +396,7 @@ function GLP1MealBuilderContent() {
   // Handler for snack selection
   const handleSnackSelect = useCallback(async (snack: any) => {
     if (!board) return;
-    
+
     // Guard: Check if day is locked before allowing edits
     if (checkLockedDay()) return;
 
@@ -454,7 +455,7 @@ function GLP1MealBuilderContent() {
   // Handler for premade meal selection
   const handlePremadeSelect = useCallback(async (meal: any) => {
     if (!board) return;
-    
+
     // Guard: Check if day is locked before allowing edits
     if (checkLockedDay()) return;
 
@@ -665,7 +666,7 @@ function GLP1MealBuilderContent() {
   const handleDuplicateDay = useCallback(
     async (targetDates: string[]) => {
       if (!board || !activeDayISO) return;
-      
+
       // Guard: Check if any TARGET date is locked before allowing edits
       const lockedTarget = targetDates.find(d => isDayLocked(d, effectiveUserId));
       if (lockedTarget) {
@@ -725,17 +726,11 @@ function GLP1MealBuilderContent() {
         description: generatedMeal.description,
         ingredients: generatedMeal.ingredients || [],
         instructions: generatedMeal.instructions || "",
-        servings: 1,
         imageUrl: generatedMeal.imageUrl,
         cookingTime: generatedMeal.cookingTime,
         difficulty: generatedMeal.difficulty,
         medicalBadges: generatedMeal.medicalBadges || [],
-        nutrition: {
-          calories: generatedMeal.calories || 0,
-          protein: generatedMeal.protein || 0,
-          carbs: generatedMeal.carbs || 0,
-          fat: generatedMeal.fat || 0,
-        },
+        ...projectChefMealBoardNutrition(generatedMeal),
       };
 
       const newMeals = [transformedMeal];
@@ -751,6 +746,12 @@ function GLP1MealBuilderContent() {
         const updatedDayLists = { ...dayLists, [slot]: updatedSlotMeals };
         const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
         setBoard(updatedBoard);
+
+
+        // Persist to database (was missing - caused meals to not persist!)
+        await saveBoard(updatedBoard);
+
+        // Persist the meal before applying its asynchronous image.
         if (!transformedMeal.imageUrl) {
           fetchImageForMeal(transformedMeal, slot, (mealId, imageUrl) => {
             setBoard(prev => {
@@ -762,11 +763,8 @@ function GLP1MealBuilderContent() {
             });
           });
         }
-        
-        // Persist to database (was missing - caused meals to not persist!)
-        await saveBoard(updatedBoard);
         clearAIMealsCache();
-        
+
         window.dispatchEvent(new Event("macros:updated"));
       }
 
@@ -917,7 +915,7 @@ function GLP1MealBuilderContent() {
   ) {
     // Guard: Check if day is locked before allowing edits
     if (checkLockedDay()) return;
-    
+
     setBoard((prev: any) => {
       const next = structuredClone(prev);
       if (m === null) next.lists[list].splice(idx, 1);
@@ -950,7 +948,7 @@ function GLP1MealBuilderContent() {
     meal: Meal,
   ) {
     if (!board) return;
-    
+
     // Guard: Check if day is locked before allowing edits
     if (checkLockedDay()) return;
 
@@ -1475,7 +1473,7 @@ function GLP1MealBuilderContent() {
             const consumed = dayTotals;
             const slots = summarizeBuilderSlots(getDayLists(board, activeDayISO));
             const dayAlreadyLocked = isDayLocked(activeDayISO, effectiveUserId);
-            
+
             if (proClientId) return null;
             return (
               <div className="col-span-full mb-6">
@@ -1498,7 +1496,7 @@ function GLP1MealBuilderContent() {
                       consumed,
                       slots,
                     }, effectiveUserId);
-                    
+
                     if (result.alreadyLocked) {
                       toast({
                         title: t("metabolicBuilder.alreadyLocked"),

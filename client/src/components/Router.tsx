@@ -1109,6 +1109,7 @@ export default function Router() {
     "/trainer-welcome", "/physician-welcome",
     "/procare-info", "/family-info", "/personal-guidance-info",
     "/privacy", "/privacy-policy", "/terms", "/delete-account",
+    "/m", // shared meal links
     "/partners",
     "/profile", "/settings",
     "/home",
@@ -1560,7 +1561,7 @@ export default function Router() {
         <Route path="/business-center/founding-business" component={GatedFoundingAffiliatePage} />
         <Route path="/business-center/founding-partner" component={GatedFoundingPartnerProgram} />
         <Route path="/business-center/academy" component={GatedAcademyLandingPage} />
-        <Route path="/academy" component={AcademyHome} />
+        <Route path="/academy">{() => <AcademyHome />}</Route>
         <Route path="/academy/platform-mastery/complete" component={PlatformMasteryComplete} />
         <Route path="/academy/platform-mastery/lesson/:lessonId" component={LessonReader} />
         <Route path="/academy/platform-mastery" component={PlatformMasteryDashboard} />

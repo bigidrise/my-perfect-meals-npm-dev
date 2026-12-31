@@ -1,3 +1,5 @@
+import { validateCardiacSnackIngredients } from "./snackCompatibilityRepair";
+import { heartFailureBlockedIngredients } from "./guardrails/prompt/heartFailurePromptBuilder";
 import { ADAPTABLE_DISH_NAME_TERMS, hasPreparedDishComponent } from "./allergyGuardrails";
 import {
   buildIngredientSpecificationPromptBlock,
@@ -2648,6 +2650,28 @@ export function scanGeneratedOutput(
           reason: `"${term}" conflicts with the active ${normalizedDiet} dietary identity`,
         });
       }
+    }
+  }
+
+  // Apply existing Cardiac Health ingredient restrictions whenever
+  // the active protocol envelope contains cardiac hard limits.
+  const cardiacActive = envelope.medicalHardLimits.some(value =>
+    ["cardiac", "heart-failure", "heart failure", "heart-disease",
+     "heart disease", "hypertension"].includes(value.trim().toLowerCase())
+  );
+
+  if (cardiacActive) {
+    const cardiac = validateCardiacSnackIngredients(
+      listedIngredients.map(name => ({ name })),
+      heartFailureBlockedIngredients,
+    );
+
+    for (const issue of cardiac.issues ?? []) {
+      rawIngredientViolations.push({
+        term: issue.ingredient ?? "restricted cardiac ingredient",
+        category: "medical:cardiac",
+        reason: issue.message,
+      });
     }
   }
 

@@ -520,6 +520,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           "/join/clinic",
           "/join/studio",
           "/lifestyle/ai-pairing-advisor",
+          "/m", // shared meal links
           ...DEVELOPMENT_AUTH_PUBLIC_PATHS,
         ];
         const isPublicPath =

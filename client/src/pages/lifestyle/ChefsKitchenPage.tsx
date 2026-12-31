@@ -1118,6 +1118,7 @@ export default function ChefsKitchenPage() {
                         Guided Cooking
                       </button></MealCardAction>
                       <MealCardAction kind="share"><ShareRecipeButton
+                        source={generatedMeal}
                         recipe={{
                           name: generatedMeal.name,
                           description: generatedMeal.description,

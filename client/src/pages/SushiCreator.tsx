@@ -1705,6 +1705,7 @@ export default function SushiCreator() {
                             Guided Cooking
                           </GlassButton></MealCardAction>
                           <MealCardAction kind="share"><ShareRecipeButton
+                            source={meal}
                             recipe={{
                               name: meal.name,
                               description: meal.description,

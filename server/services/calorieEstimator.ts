@@ -470,6 +470,67 @@ function eggCountEquivalent(ingredient: SanityIngredient): number | null {
  *  Returns false when any single ingredient quantity is unrealistic for the
  *  given dish class (baked, confection, or standard) and serving count.
  *  Intended to catch catastrophic AI output — not to enforce culinary precision. */
+
+const PROTEIN_PORTION_FAMILIES = [
+  /\b(shrimps?|prawns?|camarones?|gambas?)\b/i,
+  /\b(chicken|pollo|turkey|pavo)\b/i,
+  /\b(beef|steak|res|bistec|sirloin|ribeye)\b/i,
+  /\b(pork|cerdo|lamb|cordero)\b/i,
+  /\b(salmon|salmón|tilapia|cod|bacalao|tuna|atún|halibut|trout|trucha|fish fillet)\b/i,
+];
+
+function physicalMassOz(quantity: number, unit: string): number | null {
+  switch (ingredientMeasurementUnit(unit)) {
+    case "oz": return quantity;
+    case "lb": return quantity * 16;
+    case "g": return quantity / 28.349523125;
+    case "kg": return quantity * 1000 / 28.349523125;
+    default: return null;
+  }
+}
+
+/**
+ * Catch gross generated portions, not ordinary portion variation.
+ * This is not a clinical ceiling or a recommended serving size.
+ */
+export function isUnrequestedProteinPortionOutlier(
+  name: string,
+  quantity: number,
+  unit: string,
+  servings: number,
+  description: string,
+): boolean {
+  if (/\b(broth|stock|bouillon|sauce|paste|powder|bones?|bone-in|shell-on|caldo|salsa|huesos?|con hueso|con cáscara)\b/i.test(name)) {
+    return false;
+  }
+
+  const family = PROTEIN_PORTION_FAMILIES.find(pattern => pattern.test(name));
+  if (!family) return false;
+
+  const ounces = physicalMassOz(quantity, unit);
+
+  if (ounces === null || ounces / servings <= 16) return false;
+
+  // Honor a matching explicitly requested physical quantity.
+  // Existing clinical and safety validation still applies.
+  const explicitWeights = description.matchAll(
+    /(\d+(?:\.\d+)?)\s*(ounces?|oz|pounds?|lbs?|kilograms?|kg|grams?|g|onzas?|libras?|kilogramos?|gramos?)\b\s*(?:of\s+|de\s+)?([^,.;\n]{1,60})/gi
+  );
+
+  for (const match of explicitWeights) {
+    if (!family.test(match[3])) continue;
+
+    const requested = physicalMassOz(Number(match[1]), match[2]);
+
+    if (requested !== null &&
+        Math.abs(requested - ounces) < 0.05) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export function checkIngredientSanity(
   options: SanityOption[],
   servings: number = 1,
@@ -508,6 +569,9 @@ export function checkIngredientSanity(
       // before applying existing culinary sanity thresholds.
       const qty = resolveIngredientQuantity(ing);
       if (qty === null) return false;
+      if (isUnrequestedProteinPortionOutlier(
+        ing.name || "", qty, unit, s, description || ""
+      )) return false;
       if (/\beggs?\b/.test(name) && !/\b(noodles?|eggplant)\b/.test(name)) {
         const eggCount = eggCountEquivalent(ing);
         if (eggCount === null || eggCount > Math.max(6, 4 * s)) return false;
