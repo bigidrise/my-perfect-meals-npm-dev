@@ -55,3 +55,20 @@ it("the dashboard plan card and enrollment email point at real pages", () => {
   expect(routes).toContain("/weekly-meal-board");
   expect(routes).toContain("/business-center/affiliate/:pathId/certification");
 });
+
+it("never alerts a client about a private professional note", () => {
+  const routesSource = read("server/routes/proTabletRoutes.ts");
+  const noteRoute = routesSource.slice(routesSource.indexOf('router.post("/:clientId/note"'), routesSource.indexOf('router.', routesSource.indexOf('router.post("/:clientId/note"') + 10));
+  expect(noteRoute).toContain('visibility: "professional_only"');
+  expect(noteRoute).not.toMatch(/notify|push/i);
+  // Intentionally shared messages still alert the client.
+  expect(routesSource.match(/notifyClientOfMessage\(clientId\)/g)).toHaveLength(3);
+});
+
+it("companion help buttons open Ask Chef instead of the old assistant", () => {
+  for (const page of ["CompanionNutritionHub", "companion/DogIngredientScanner", "companion/CatIngredientScanner", "companion/CompanionMealGenerator", "TipsStrategiesPage"]) {
+    const source = read(`client/src/pages/${page}.tsx`);
+    expect(source).not.toMatch(/useCopilot|openCopilot/);
+    expect(source).toMatch(/askChefTopicUrl\(|"\/coach-corner\/home"/);
+  }
+});

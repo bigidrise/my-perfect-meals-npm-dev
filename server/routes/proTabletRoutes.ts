@@ -17,7 +17,7 @@ import { AuthenticatedRequest } from "../middleware/requireAuth";
 import { developmentClientConversationEnabled } from "../middleware/developmentClientConversation";
 import { developmentProUnreadQuery } from "../services/developmentProUnreadQuery";
 import { moderatePrivateStudioContent, BLOCKED_MESSAGE } from "../services/tabletModerationService";
-import { notifyClientOfMessage, notifyClientOfNote } from "../services/tabletNotificationService";
+import { notifyClientOfMessage } from "../services/tabletNotificationService";
 import { logClientActivity } from "../services/activityLog";
 import { sql } from "drizzle-orm";
 import { getOrSet, invalidateClientTabletCache, invalidatePrefix } from "../services/queryCache";
@@ -991,8 +991,6 @@ router.post("/:clientId/note", requireWorkspaceAccess, async (req: Request, res:
     entry.id,
     { sender: "pro" }
   );
-
-  notifyClientOfNote(clientId);
 
   logAudit({ actor: authUser.id, target: clientId, orgId: authUser.organizationId ?? null, action: "WRITE", resourceType: "client_note", table: "client_notes", resourceId: entry.id, route: req.path, ip: getClientIp(req as any) });
   res.status(201).json({ entry });

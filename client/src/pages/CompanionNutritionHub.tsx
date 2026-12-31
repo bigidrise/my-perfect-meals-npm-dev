@@ -15,7 +15,7 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
 import { useFreeLock } from "@/hooks/useFreeLock";
 import { UpgradeLockModal } from "@/components/upgrade/UpgradeLockModal";
-import { useCopilot } from "@/components/copilot/CopilotContext";
+import { askChefTopicUrl } from "@/lib/askChefTopics";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import InspirationCaptureModal from "@/components/InspirationCaptureModal";
 import { IngredientIntelligenceSheet } from "@/components/biometrics/IngredientIntelligenceSheet";
@@ -87,7 +87,6 @@ export default function CompanionNutritionHub() {
   const { user } = useAuth();
   const scanOwner = useRef(user?.id);
   scanOwner.current = user?.id;
-  const { open, setLastResponse } = useCopilot();
   const { isFree, showLockModal, lockMessage, guardAction, closeLockModal } = useFreeLock();
   const isDesktop = useIsDesktop();
   const [companionScanModal, setCompanionScanModal] = useState<{ open: boolean; profileId?: string; profileName?: string }>({ open: false });
@@ -144,20 +143,6 @@ export default function CompanionNutritionHub() {
     }
     fetchAll();
   }, []);
-
-  function handleCopilotOpen() {
-    open();
-    setTimeout(() => {
-      setLastResponse({
-        title: t("My Perfect Pets"),
-        description:
-          t("Companion Nutrition Intelligence uses the same adaptive protocol engine that powers your human meal plans — rebuilt for canine wellness. Create a dog profile, set wellness goals, and generate personalized recipes that pass through our Toxic Ingredient Firewall before you see them."),
-        spokenText:
-          "Companion Nutrition Intelligence uses the same adaptive protocol engine as your human meal plans — rebuilt for canine wellness. Create a dog profile and generate personalized, safety-screened recipes.",
-        autoClose: false,
-      });
-    }, 300);
-  }
 
   async function handleArchiveProfile(id: string, name: string) {
     setStatusLoading(id);
@@ -237,7 +222,7 @@ export default function CompanionNutritionHub() {
               <span className="text-base">🐕</span>
               <h1 className="text-base font-bold text-white">{t("My Perfect Dog")}</h1>
             </div>
-            <PillButton onClick={handleCopilotOpen}>{t("Guide me")}</PillButton>
+            <PillButton onClick={() => setLocation(askChefTopicUrl("pets"))}>{t("Guide me")}</PillButton>
           </div>
         </div>
       </MobileHeaderGuard>

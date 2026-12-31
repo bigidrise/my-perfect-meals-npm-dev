@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { ArrowLeft, ChevronDown, ChevronUp, Lightbulb, BookOpen, Bot, Library, Wrench, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useCopilot } from "@/components/copilot/CopilotContext";
+import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 
 const PLATFORM_TIPS = [
   {
@@ -270,7 +270,7 @@ function TipCard({ title, content }: { title: string; content: string }) {
 
 export default function TipsStrategiesPage() {
   const [, setLocation] = useLocation();
-  const { open: openCopilot } = useCopilot();
+  const { t } = useConsumerCopy();
 
   useEffect(() => {
     document.title = "Tips & Strategies | My Perfect Meals";
@@ -339,18 +339,18 @@ export default function TipsStrategiesPage() {
             This guide is one of several learning resources built into My Perfect Meals. Here's where else to find help:
           </p>
 
-          {/* Chef Copilot */}
+          {/* Ask Chef */}
           <button
-            onClick={() => openCopilot()}
+            onClick={() => setLocation("/coach-corner/home")}
             className="w-full text-left p-4 rounded-2xl bg-black/30 border border-white/10 flex items-center gap-3 active:scale-[0.98] transition-transform"
           >
             <div className="p-2 rounded-xl bg-orange-500/20 flex-shrink-0">
               <Bot className="h-5 w-5 text-orange-400" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-white">Chef Copilot</p>
+              <p className="text-sm font-semibold text-white">{t("Ask Chef")}</p>
               <p className="text-xs text-white/50 mt-0.5 leading-relaxed">
-                Your coach in your pocket — available on every page. Tap to get a guided explanation of wherever you are in the app, ask questions, or turn on Auto mode for step-by-step coaching as you go.
+                {t("Ask a question about food, nutrition, or how to use My Perfect Meals.")}
               </p>
             </div>
             <ChevronRight className="h-4 w-4 text-orange-400 flex-shrink-0" />
