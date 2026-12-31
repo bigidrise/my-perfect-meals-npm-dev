@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { Award, CheckCircle2, Download } from "lucide-react";
 import { motion } from "framer-motion";
-import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
+import { BC_GRADIENT } from "@/components/BusinessCenterShell";
 import { apiRequest } from "@/lib/queryClient";
 import type { AcademyProgression } from "@shared/academyProgression";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
@@ -107,10 +107,8 @@ export default function PlatformMasteryComplete() {
   if (loading || !phase1Complete) {
     return (
       <div className={`min-h-screen bg-gradient-to-br ${BC_GRADIENT}`}>
-        <div className={`academy-navigation-header fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`} style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
-          <div className="px-4 py-3 max-w-2xl mx-auto">
-            <AcademyBackButton onClick={() => setLocation("/academy/platform-mastery")} />
-          </div>
+        <div className="px-4 max-w-2xl mx-auto" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}>
+          <AcademyBackButton plain onClick={() => setLocation("/academy/platform-mastery")} />
         </div>
         <div className="flex items-center justify-center min-h-screen">
           <div className="w-8 h-8 border-2 border-orange-400/40 border-t-orange-400 rounded-full animate-spin" />
@@ -125,21 +123,11 @@ export default function PlatformMasteryComplete() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
-      {/* Header */}
-      <div
-        className={`academy-navigation-header fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
-        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-      >
-        <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-          <AcademyBackButton onClick={() => setLocation("/academy/platform-mastery")} />
-           <h1 className="text-base font-bold text-white">{translateHeading("Platform Mastery Complete")}</h1>
-        </div>
-      </div>
-
       <div
         className="px-4 max-w-2xl mx-auto space-y-6"
-        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 5.5rem)" }}
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
       >
+        <AcademyBackButton plain onClick={() => setLocation("/academy/platform-mastery")} />
         {/* Trophy */}
         <motion.div
           className="flex flex-col items-center gap-4 py-6"
