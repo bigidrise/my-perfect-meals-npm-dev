@@ -60,8 +60,9 @@ and whether Twilio and push keys are configured there, was not checked.
 The server changes from this and the previous round apply to that commit as a
 patch without conflicts. They have not been built or tested on it.
 
-Development and Production share one database, so the open routes on the
-published Development app can affect real accounts until it is republished.
+Correction: an earlier version said both apps share a database. Since 24
+December 2026 the Development project is locked to its own database. Production
+records were not inspected.
 
 ## Before release
 

@@ -3,11 +3,11 @@ name: Shared Neon and workspace release boundary
 description: Development and Production are separate workspaces sharing external Neon; publishing Development does not release Production.
 ---
 
-Development and Production currently share one external Neon database. As of late December 2026 the founder is establishing an isolated Development database and has paused all live database-writing tests, migrations, seeding and record-modifying end-to-end tests. Only source work and mocked regression testing are allowed until the founder says isolation is in place.
+Since 24 December 2026 the Development project is locked to its own isolated Neon endpoint; it no longer reads Production's database. Older text below and in docs that says the database is shared predates this.
 
-**Why:** Anything written from Development lands in Production data.
+**Why:** Empty counts from the Development database were once reported as if they described Production customers, and they did not.
 
-**How to apply:** Run tests only with DATABASE_URL pointed at an unreachable address. Do not change database secrets, storage buckets or Production infrastructure without approval. Verify which database is configured before lifting the pause.
+**How to apply:** Never infer anything about Production records from queries run here; ask for counts from the Production workspace. Keep tests off the application database, and do not change database secrets or Production infrastructure without approval.
 
 A normal application restart is not necessarily migration-free. Account-maintenance suppression covers only part of boot mutations, not the entire startup sequence.
 
