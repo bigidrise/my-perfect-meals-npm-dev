@@ -7928,6 +7928,7 @@
     "knownSubtotal": "Solo los ingredientes identificados, por porción: {{calories}} kcal, {{protein}} g de proteína, {{carbs}} g de carbohidratos, {{fat}} g de grasa."
   },
   "termsPage": {
+    "back": "Atrás",
     "title": "Términos del Servicio",
     "lastUpdated": "Última actualización: enero de 2025",
     "intro": "Estos Términos del Servicio («Términos») rigen tu uso de My Perfect Meals. Al usar la aplicación, aceptas estos Términos.",

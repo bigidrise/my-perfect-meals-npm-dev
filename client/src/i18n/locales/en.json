@@ -7651,6 +7651,7 @@
     "knownSubtotal": "Matched ingredients alone, per serving: {{calories}} kcal, {{protein}} g protein, {{carbs}} g carbs, {{fat}} g fat."
   },
   "termsPage": {
+    "back": "Back",
     "title": "Terms of Service",
     "lastUpdated": "Last Updated: January 2025",
     "intro": "These Terms of Service (\"Terms\") govern your use of My Perfect Meals. By using the app, you agree to these Terms.",

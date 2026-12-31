@@ -8,10 +8,7 @@ const router = Router();
 
 const escape = (value: string) => value.replace(/&/g, "&amp;");
 
-// Signed-in visitors belong on the in-app page, which keeps their navigation.
-const SIGNED_IN_REDIRECT = `<script>try{if(localStorage.getItem("mpm_auth_token"))location.replace("/terms?app=1")}catch(e){}</script>`;
-
-function legalShell(title: string, body: string, terms?: { lang: string; heading: string }): string {
+function legalShell(title: string, body: string, terms?: { lang: string; heading: string; back: string }): string {
   const route = title === "Privacy Policy" ? "/privacy-policy" : "/terms";
   const description =
     title === "Privacy Policy"
@@ -22,7 +19,6 @@ function legalShell(title: string, body: string, terms?: { lang: string; heading
 <html lang="${terms?.lang ?? "en"}">
 <head>
   <meta charset="UTF-8" />
-  ${terms ? SIGNED_IN_REDIRECT : ""}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${title} — My Perfect Meals</title>
   <meta name="description" content="${description}" />
@@ -127,6 +123,7 @@ function legalShell(title: string, body: string, terms?: { lang: string; heading
 </head>
 <body>
   <header>
+    ${terms ? `<a href="/">&larr; ${terms.back}</a>` : ""}
     <a class="logo" href="/">My Perfect Meals</a>
     <span class="sep">/</span>
     <span class="page-title">${terms?.heading ?? title}</span>
@@ -314,13 +311,15 @@ router.get("/privacy-policy", (_req: Request, res: Response) => {
 });
 
 router.get("/terms", (req: Request, res: Response, next: NextFunction) => {
-  if (req.query.app === "1") return next(); // in-app page
+  // Browsers get the in-app page (public, with header and sidebar). The
+  // script-free copy stays available at /terms?plain=1.
+  if (req.query.plain !== "1") return next();
   const lang = req.acceptsLanguages("en", "es") === "es" ? "es" : "en";
   const t = (lang === "es" ? spanish : english).termsPage;
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.setHeader("Cache-Control", "no-cache");
   res.vary("Accept-Language");
-  res.status(200).send(legalShell("Terms of Service", termsBody(t), { lang, heading: t.title }));
+  res.status(200).send(legalShell("Terms of Service", termsBody(t), { lang, heading: t.title, back: t.back }));
 });
 
 router.get("/terms-of-service", (_req: Request, res: Response) => {

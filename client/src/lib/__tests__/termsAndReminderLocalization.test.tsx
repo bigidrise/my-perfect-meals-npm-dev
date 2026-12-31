@@ -19,7 +19,7 @@ test.each([["en", en], ["es", es]] as const)("%s Terms page shows the whole docu
   await i18n.changeLanguage(lang);
   const { container } = render(<TermsOfService />);
   for (const [key, value] of Object.entries(catalog.termsPage)) {
-    if (!key.endsWith("Web")) expect(container).toHaveTextContent(value);
+    if (!key.endsWith("Web") && key !== "back") expect(container).toHaveTextContent(value);
   }
   expect(container.innerHTML).not.toMatch(/lime-|green-/);
 });

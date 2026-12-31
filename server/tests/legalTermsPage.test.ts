@@ -17,18 +17,19 @@ const get = (path: string, language = "en") => new Promise<string>(resolve => {
   });
 });
 
-test("public Terms stay readable signed out, in the browser's language, in orange", async () => {
-  const english = await get("/terms");
+test("the plain Terms copy stays readable, in the browser's language, in orange", async () => {
+  const english = await get("/terms?plain=1");
   expect(english).toContain("Always consult a licensed medical professional");
   expect(english).toContain("Basic, Premium, Ultimate");
   expect(english).not.toContain("#84cc16");
-  const spanish = await get("/terms", "es-MX,es;q=0.9");
+  expect(english).toContain('<a href="/">&larr; Back</a>');
+  const spanish = await get("/terms?plain=1", "es-MX,es;q=0.9");
   expect(spanish).toContain('<html lang="es">');
   expect(spanish).toContain("No es asesoramiento médico");
   expect(spanish).not.toContain("undefined");
 });
 
-test("signed-in visitors are handed to the in-app page", async () => {
-  expect(await get("/terms")).toContain('location.replace("/terms?app=1")');
+test("/terms always goes to the in-app page, signed in or not", async () => {
+  expect(await get("/terms")).toBe("in-app");
   expect(await get("/terms?app=1")).toBe("in-app");
 });
