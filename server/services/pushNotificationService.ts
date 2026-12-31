@@ -2,6 +2,7 @@ import webpush from 'web-push';
 import { db } from '../db';
 import { users } from '../../shared/schema';
 import { eq } from 'drizzle-orm';
+import { claimPushSubscription } from './pushSubscriptions';
 
 const VAPID_PUBLIC_KEY = 'BOX8GMIv1Y8E14t5Vc9elEjswXS-N-xvRVjqUsV2dGQwyXH0yyXvVUD94nyocUyG-V8f2Gdj4tfVzYaxKNHybqg';
 const vapidConfigured = !!process.env.VAPID_PRIVATE_KEY;
@@ -33,12 +34,7 @@ export class PushNotificationService {
 
   static async subscribeToPush(userId: string, subscription: any) {
     try {
-      const [user] = await db.select({ pushTokens: users.pushTokens }).from(users).where(eq(users.id, userId)).limit(1);
-      const existing: any[] = (user?.pushTokens as any[]) || [];
-      const isDuplicate = existing.some((s: any) => s.endpoint === subscription.endpoint);
-      if (!isDuplicate) {
-        await db.update(users).set({ pushTokens: [...existing, subscription] }).where(eq(users.id, userId));
-      }
+      await claimPushSubscription(userId, subscription);
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e.message };

@@ -71,9 +71,9 @@ describe("phone and SMS-consent actor isolation", () => {
         where: () => ({
           limit: () => Promise.resolve([{
             id: ACTOR_ID,
-            phoneE164: "+15555550100",
+            phone: "+15555550100",
             phoneVerified: true,
-            smsConsent: true,
+            smsOptIn: true,
           }]),
         }),
       }),

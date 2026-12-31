@@ -30,7 +30,9 @@ export async function sendDailyJournalReminder(user: typeof users.$inferSelect) 
 
   try {
     if (channel === "sms") {
-      if (!user.phone) throw new Error("No phone on file for SMS reminder");
+      if (!user.phone || !user.phoneVerified || !user.smsOptIn) {
+        throw new Error("SMS reminder requires a verified number and SMS consent");
+      }
       await client.messages.create({
         from: process.env.TWILIO_FROM_NUMBER!,
         to: user.phone,

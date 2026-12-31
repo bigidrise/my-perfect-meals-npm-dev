@@ -23,12 +23,3 @@ export function notifyProfessionalOfMessage(
   );
 }
 
-export function notifyClientOfNote(clientUserId: string): void {
-  pushToUser(clientUserId, {
-    title: "Your coach updated your program notes",
-    body: "New notes have been added to your coaching file.",
-    url: "/client-tablet",
-  }).catch((err) =>
-    console.error("Tablet note notification to client failed:", err)
-  );
-}
