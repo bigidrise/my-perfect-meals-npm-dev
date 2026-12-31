@@ -4,6 +4,8 @@ import { requireAuth, AuthenticatedRequest } from '../middleware/requireAuth';
 
 import { claimPushSubscription, confirmPushDevice, isPushSubscription, releasePushEndpoint, removePushDevice } from '../services/pushSubscriptions';
 
+import { developmentTestOnly } from '../middleware/developmentTestOnly';
+
 const router = Router();
 
 router.get('/vapid-key', (req, res) => {
@@ -80,7 +82,7 @@ router.post('/verify', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/test', requireAuth, async (req, res) => {
+router.post('/test', ...developmentTestOnly, async (req, res) => {
   try {
     const authUser = (req as AuthenticatedRequest).authUser;
     const { title, body } = req.body;

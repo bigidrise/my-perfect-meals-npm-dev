@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { apiUrl } from '@/lib/resolveApiBase';
+import { getAuthHeaders } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Clock, BellOff } from "lucide-react";
 
@@ -19,7 +20,7 @@ export default function NextReminderBanner({ userId }: { userId: string }) {
 
   const fetchNextReminder = async () => {
     try {
-      const response = await fetch(apiUrl(`/api/notify/next?userId=${userId}`));
+      const response = await fetch(apiUrl("/api/notify/next"), { credentials: "include", headers: getAuthHeaders() });
       if (response.ok) {
         const data = await response.json();
         setNext(data);
@@ -34,8 +35,8 @@ export default function NextReminderBanner({ userId }: { userId: string }) {
     try {
       const response = await fetch(apiUrl("/api/notify/disable-today"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        credentials: "include",
       });
 
       if (response.ok) {

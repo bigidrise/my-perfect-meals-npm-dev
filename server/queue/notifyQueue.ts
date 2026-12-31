@@ -102,7 +102,7 @@ async function sendPushNotification(userId: string, slot: string) {
 
 async function sendSMSNotification(userId: string, slot: string) {
   const [user] = await db.select().from(users).where(eq(users.id, userId));
-  if (!user || !user.phone || !user.smsOptIn) {
+  if (!user || !user.phone || !user.phoneVerified || !user.smsOptIn) {
     throw new Error("User not found or SMS not enabled");
   }
 

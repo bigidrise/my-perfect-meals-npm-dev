@@ -1,16 +1,15 @@
 import { Router } from "express";
+import { developmentTestOnly } from "../middleware/developmentTestOnly";
+import type { AuthenticatedRequest } from "../middleware/requireAuth";
 import { enqueueNotifyJob } from "../queue/notifyQueue";
 import { addNotifyJob } from "../db/repo.notify";
 
 const router = Router();
 
 /** Schedules a reminder 2 minutes from now on both channels (if enabled). */
-router.post("/notify/quick-test", async (req, res) => {
+router.post("/notify/quick-test", ...developmentTestOnly, async (req, res) => {
   try {
-    const { userId } = req.body;
-    if (!userId) {
-      return res.status(400).json({ error: "userId required" });
-    }
+    const userId = (req as unknown as AuthenticatedRequest).authUser.id;
 
     const fireAt = new Date(Date.now() + 2 * 60 * 1000).toISOString();
     

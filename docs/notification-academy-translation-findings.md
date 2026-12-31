@@ -53,13 +53,9 @@ Signed-out visits to the message inbox, `/weekly`, `/weekly-meal-board`,
 It set the same state as "messages could not load", which hides the list. It now
 has its own message in both dashboard panels and the professional client folder.
 
-## Open: unauthenticated notification and SMS routes
+## Unauthenticated notification and SMS routes
 
-Not changed. `server/routes/notify.ts`: SMS verify accepts any code and marks a
-supplied account verified and opted in; SMS start changes that account's phone
-number, but only where Twilio is configured (not in Development; the published
-project was not checked); inbound SMS has no sender signature check. The test-push, quick-test, acknowledgement and
-related `/api/notify/*` routes also take an account ID without sign-in.
+Corrected afterwards. See `docs/notification-security-findings.md`.
 
 ## Also noticed: Ask Chef and pet safety
 

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
 import { db } from "../db";
 import { notificationJobs } from "../../shared/schema";
 import { and, eq, gt, sql } from "drizzle-orm";
@@ -6,12 +7,9 @@ import { and, eq, gt, sql } from "drizzle-orm";
 const router = Router();
 
 // Get next scheduled reminder for a user
-router.get("/notify/next", async (req, res) => {
+router.get("/notify/next", requireAuth, async (req, res) => {
   try {
-    const userId = String(req.query.userId || "");
-    if (!userId) {
-      return res.status(400).json({ error: "userId is required" });
-    }
+    const userId = (req as AuthenticatedRequest).authUser.id;
 
     const now = new Date();
     const [row] = await db.select().from(notificationJobs)
@@ -38,12 +36,9 @@ router.get("/notify/next", async (req, res) => {
 });
 
 // Disable all reminders for today
-router.post("/notify/disable-today", async (req, res) => {
+router.post("/notify/disable-today", requireAuth, async (req, res) => {
   try {
-    const { userId } = req.body;
-    if (!userId) {
-      return res.status(400).json({ error: "userId is required" });
-    }
+    const userId = (req as AuthenticatedRequest).authUser.id;
 
     const start = new Date();
     start.setHours(0, 0, 0, 0);

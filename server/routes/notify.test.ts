@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { developmentTestOnly } from "../middleware/developmentTestOnly";
+import type { AuthenticatedRequest } from "../middleware/requireAuth";
 import { db } from "../db";
 import { users } from "../../shared/schema";
 import { eq } from "drizzle-orm";
@@ -7,13 +9,9 @@ import { sendPushToSubscription } from "../services/push";
 const router = Router();
 
 // Test endpoint to send a push notification immediately
-router.post("/notify/push-test", async (req, res) => {
+router.post("/notify/push-test", ...developmentTestOnly, async (req, res) => {
   try {
-    const { userId } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: "userId is required" });
-    }
+    const userId = (req as unknown as AuthenticatedRequest).authUser.id;
 
     // Get user's push subscriptions
     const [user] = await db.select().from(users).where(eq(users.id, userId));
@@ -59,13 +57,9 @@ router.post("/notify/push-test", async (req, res) => {
 });
 
 // Schedule a test push for 2 minutes from now
-router.post("/notify/push-test-delayed", async (req, res) => {
+router.post("/notify/push-test-delayed", ...developmentTestOnly, async (req, res) => {
   try {
-    const { userId } = req.body;
-
-    if (!userId) {
-      return res.status(400).json({ error: "userId is required" });
-    }
+    const userId = (req as unknown as AuthenticatedRequest).authUser.id;
 
     // Schedule a push for 2 minutes from now
     const delayMs = 2 * 60 * 1000; // 2 minutes

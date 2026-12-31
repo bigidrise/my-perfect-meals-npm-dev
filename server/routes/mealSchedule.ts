@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
 import { db } from "../db";
 import { mealSchedule, notificationJobs, users } from "../../shared/schema";
 import { next7Dates, toUTC } from "../services/scheduleUtil";
@@ -8,9 +9,10 @@ import { eq } from "drizzle-orm";
 const router = Router();
 
 // Save schedule & (re)build jobs
-router.post("/meal-schedule", async (req, res) => {
+router.post("/meal-schedule", requireAuth, async (req, res) => {
   try {
-    const { userId, startDateISO, tz, wakeISO, sleepISO, counts, times, notify, channels } = req.body;
+    const userId = (req as AuthenticatedRequest).authUser.id;
+    const { startDateISO, tz, wakeISO, sleepISO, counts, times, notify, channels } = req.body;
     // times can be provided directly (preferred) or auto-spaced from wake/sleep before this call
 
     // Upsert 7 days of meal_schedule

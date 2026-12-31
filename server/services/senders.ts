@@ -31,7 +31,7 @@ const tw = process.env.TWILIO_SID && process.env.TWILIO_TOKEN
 export async function sendSMS(userId: string, slot: string) {
   if (!tw || !process.env.TWILIO_FROM) return;
   const [u] = await db.select().from(users).where(eq(users.id, userId));
-  if (!u?.smsOptIn || !u?.phone) return;
+  if (!u?.smsOptIn || !u?.phoneVerified || !u?.phone) return;
   await tw.messages.create({
     from: process.env.TWILIO_FROM,
     to: u.phone,
