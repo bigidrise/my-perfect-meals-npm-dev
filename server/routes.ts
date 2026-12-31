@@ -1,3 +1,4 @@
+import { createVoiceTranscription } from "./routes/voiceTranscription";
 import { developmentTestOnly } from "./middleware/developmentTestOnly";
 import { phoneState } from "./services/phoneVerification";
 import { isSupportedCountry, SUPPORTED_COUNTRIES } from "@shared/regionalConfig";
@@ -106,7 +107,6 @@ import mealPlanArchiveRouter from "./routes/mealPlanArchive.routes";
 import { VoiceCommandParser } from "./voiceCommandParser";
 import { VoiceCommandExecutor } from "./voiceCommandExecutor";
 import { saveGlycemicSettings, getGlycemicSettings } from './services/glycemicSettingsService';
-import multer from 'multer';
 import OpenAI from 'openai';
 import pushNotificationsRouter from './routes/pushNotifications';
 import remindersRouter from './routes/reminders';
@@ -9702,37 +9702,7 @@ function getMealIngredientsDatabase() {
   });
 
   // Voice transcription endpoint using OpenAI Whisper
-  const upload = multer({ storage: multer.memoryStorage() });
-
-  app.post('/api/voice/transcribe', upload.single('audio'), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ error: 'No audio file provided' });
-      }
-
-      if (!process.env.OPENAI_API_KEY) {
-        return res.status(503).json({ error: 'OpenAI API key not configured' });
-      }
-
-      console.log('🎤 Transcribing audio file...');
-
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-      // Convert buffer to file-like object for OpenAI
-      const audioFile = new File([req.file.buffer as unknown as BlobPart], 'audio.wav', { type: 'audio/wav' });
-
-      const transcription = await openai.audio.transcriptions.create({
-        file: audioFile,
-        model: 'whisper-1',
-      });
-
-      console.log('✅ Transcription result:', transcription.text);
-      res.json({ transcript: transcription.text });
-    } catch (error) {
-      console.error('❌ Transcription error:', error);
-      res.status(500).json({ error: 'Failed to transcribe audio' });
-    }
-  });
+  app.post('/api/voice/transcribe', ...createVoiceTranscription());
 
   // ──────────────────────────────────────────────────────────────────────────────
   // Test SMS endpoint for verification
