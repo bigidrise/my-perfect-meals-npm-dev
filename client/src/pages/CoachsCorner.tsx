@@ -10,7 +10,6 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
-import { ASK_CHEF_TOPICS, readAskChefTopic } from "@/lib/askChefTopics";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Settings, Send, RotateCcw, Check, MoreHorizontal, Loader2, ArrowLeft, Trash2 } from "lucide-react";
@@ -372,14 +371,6 @@ export default function CoachsCorner() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [topic, setTopic] = useState(() => readAskChefTopic(window.location.search));
-  useEffect(() => {
-    if (!topic) return;
-    setInputText(current => current || t(ASK_CHEF_TOPICS[topic].question));
-    window.history.replaceState(window.history.state, "", window.location.pathname);
-    // Once per visit; later language changes must not overwrite the member's draft.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const reliableConversation = isChefConversationEnabled() && isChefConversationReliabilityEnabled();
   const activeTurnRef = useRef<string | null>(null);
   const latestConversationRef = useRef<string | null>(null);
@@ -1008,17 +999,6 @@ export default function CoachsCorner() {
           className="shrink-0 bg-black/50 backdrop-blur-md px-4 pt-3"
           style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom, 16px))" }}
         >
-          {topic && (
-            <div data-testid="ask-chef-topic" className="mb-2 max-h-32 overflow-y-auto rounded-xl border border-orange-500/30 bg-zinc-900 px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-orange-400">{t(ASK_CHEF_TOPICS[topic].title)}</p>
-                <button type="button" onClick={() => setTopic(null)} className="min-h-8 shrink-0 text-xs text-white underline">
-                  {t("Close")}
-                </button>
-              </div>
-              <p className="text-xs leading-relaxed text-white/80">{t(ASK_CHEF_TOPICS[topic].about)}</p>
-            </div>
-          )}
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2.5 sm:flex">
             <Textarea
               ref={textareaRef}

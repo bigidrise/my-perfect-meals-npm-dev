@@ -1,83 +1,102 @@
-# Proposal: one authority for nutrition logging
+# Implementation plan: one authority for nutrition logging
 
-Status: **for review. Nothing described here is implemented.** The server's
-carbohydrate classification rule is unchanged.
+Status: **approved direction, not implemented.** No database migration and no
+change to the server's carbohydrate classification rule have been made.
+
+## Decisions (31 December 2026)
+
+1. Calculated nutrition estimates are not verified measurements.
+2. An unknown carbohydrate classification never becomes a fabricated zero or verified starch.
+3. A blank manual entry means unknown. A typed zero is a real zero.
+4. Each food and meal entry is kept individually; daily summaries are aggregated from them.
+5. Historical records are preserved.
+6. Clinical safety enforcement is separate from recorded nutrition values.
 
 ## What happens today
 
-`server/services/macroLogService.ts` (`writeMacroLog`) classifies carbs:
+`server/services/macroLogService.ts` (`writeMacroLog`) uses a supplied starchy
+value, else total − fibrous, else treats all carbs as starchy
+(`conservative_fallback`).
 
-1. A supplied starchy value is used as given, including 0.
-2. Otherwise, if fibrous carbs are known (or derived from fiber), starch = total − fibrous.
-3. Otherwise all carbs are starchy (`conservative_fallback`).
+Where today's behaviour conflicts with the decisions (found by reading the code):
 
-Problems found by reading the code:
-
-| Problem | Effect |
+| Behaviour | Conflicts with |
 |---|---|
-| Builder "log day" (General, Metabolic, Diabetic, Anti-Inflammatory, Weekly) sends `0 / 0` for an unknown split | Rule 3 is skipped. Carbs count as neither starchy nor fibrous. |
-| Saved board item, locked day, quick add, `macro-logs` and legacy biometrics routes default missing values to 0 | Unknown is stored as zero. The last four write paths' callers were not all traced. |
-| Some routes insert into `macro_logs` directly | The shared rule does not apply to them. |
-| Restaurant/travel confirm screen prefills 0 | Unknown is logged as zero unless edited. |
-| Same-day entries from one source are added into one row | The row keeps the first entry's `classification_source`, and an unknown cannot be told apart from 0 afterwards. |
-| All nutrient columns are `NOT NULL` | The database cannot record "unknown". |
+| Builder "log day" (General, Metabolic, Diabetic, Anti-Inflammatory, Weekly) sends `0 / 0` for an unknown split | 2 |
+| The fallback stores unknown carbs in the starch column | 2, 6 |
+| Board item, locked day, quick add, `macro-logs` and legacy biometrics paths default missing values to 0. Not all callers were traced. | 2, 3 |
+| Manual entry and the restaurant/travel confirm screen turn blank or missing into 0 | 3 |
+| Same-day entries from one source are added into one row | 4 |
+| Nutrient columns are `NOT NULL` | 2, 3 |
+| Some routes insert into `macro_logs` directly | one authority |
 
-## Proposed model
+## Data model
 
-Every nutrient is a number or `null`. `0` means a recorded zero; `null` means unknown.
+Every nutrient is a number or `null` (`null` = unknown).
 
-Recorded facts (what we actually know):
+**New table of individual entries** (one row per food or meal logged, never merged):
 
 | Field | Meaning |
 |---|---|
-| `total_carbs` | As today |
-| `starch_recorded` | Starch with a stated basis |
-| `fibrous_recorded` | Fibrous carbs with a stated basis |
-| `carbs_unclassified` | Total minus the two above |
-| `split_basis` | `user_entered`, `product_label`, `recipe_source`, `ingredient_estimate`, `unknown` |
+| `calories`, `protein`, `fat`, `total_carbs`, `fiber`, `alcohol` | nullable |
+| `starch`, `fibrous` | nullable, only when a basis exists |
+| `basis` (per value group) | `label`, `user_entered`, `recipe_estimate`, `ingredient_estimate`, `calculated`, `unknown` |
+| `source`, `meal_type`, `logged_at`, `board_item_reference`, client request id | identity, duplicate protection |
 
-"Verified starch" must not include a fallback. Whether recipe and ingredient
-estimates count as verified is a decision below; the basis is stored either way,
-so an estimate is never presented as a measurement.
+Only `label` and `user_entered` count as verified. Everything calculated or
+estimated is stored and shown as an estimate.
 
-Fiber stays separate from fibrous carbs.
+Carbs not covered by `starch` + `fibrous` are **unclassified**, derived as
+total − starch − fibrous. Fiber stays separate from fibrous carbs.
 
-## Clinical enforcement stays separate
+**Daily summaries** are computed from entries. Each total carries a count of
+entries where that value is unknown, so a day can be shown as incomplete.
 
-The existing `starchy_carbs` column keeps its meaning as the **enforcement
-value**: what counts against starch limits.
+## Clinical enforcement
 
-    enforced_starch = starch_recorded + carbs_unclassified
+A separate, computed value used only for limits and safeguards:
 
-For a fully unknown split this equals today's conservative result, so budgets,
-clinical limits and every current reader keep working. Recorded classification
-is used for display and reporting only. No clinical threshold changes.
+    enforced_starch = known starch + unclassified carbs
 
-## One write path
+It is never written back as recorded or verified starch. It equals today's
+conservative result for a fully unknown split, so limits do not loosen.
 
-- All routes call one server function. No route inserts into `macro_logs` itself.
-- One shared client function builds the request. It never turns a missing value into 0.
-- Meal-sourced logs with unknown protein, carbs or fat are rejected on the server, matching today's button rule.
-- Calories may be calculated from three known macros and are marked as calculated.
-- Because rows are merged per day, each row also counts entries with an unknown split, so a day total can say it is incomplete. (Alternative: one row per entry. Larger change.)
+When **total carbs** are unknown, no arithmetic is safe: the day is marked
+incomplete and clinical surfaces must say so instead of showing remaining
+allowance as if complete. The wording and blocking behaviour need clinical review
+before release.
 
-## Data and release
+## Historical records
 
-- Additive, nullable columns only.
-- Existing rows stay as they are, basis `unknown`. No backfill or inference.
-- Development and Production share one database, so the schema change needs its own release approval.
-- New labels (for example "Unclassified carbs") ship in English and Spanish.
+- `macro_logs` is kept unchanged and read for dates before the cutover.
+- No backfill, inference or reclassification.
+- Legacy values are shown with basis `unknown`; legacy starch keeps counting against limits as today.
+- Summaries read either legacy rows or entries for a given write, never both, to avoid double counting.
 
-## Suggested order
+## Phases (each needs its own approval)
 
-1. Stop the builders sending `0 / 0` (send `null`). No schema change. **This raises logged starch for meals without a split**, so it needs your approval.
-2. Route every write through the one server function, without changing results.
-3. Add the columns and record basis.
-4. Show recorded and unclassified carbs.
+| Phase | Work | Schema | Changes numbers |
+|---|---|---|---|
+| 1 | One server write function and one client request builder; all routes use it; no behaviour change. Characterisation tests per path. | no | no |
+| 2 | Stop `0 / 0` and blank-to-0: send `null`. | no | **yes**: more carbs count as starch where the split is unknown |
+| 3 | Add the entries table (additive). Write entries and legacy rows together; compare totals. | **yes** | no |
+| 4 | Read summaries and enforcement from entries; show estimates, unclassified and incomplete days in English and Spanish. | no | display |
+| 5 | Retire the merged-row write after sign-off. | no | no |
 
-## Decisions for review
+Phase 2 alone cannot satisfy decision 2, because the current server rule files
+unknown carbs as starch. That rule changes only in phase 3–4, when recorded and
+enforced values have separate homes.
 
-1. Do recipe or ingredient estimates count as verified starch?
-2. Should step 1 ship ahead of the rest?
-3. In manual entry, is a blank field 0 (today) or unknown?
-4. Merge per day with an incomplete count, or one row per entry?
+Development and Production share one database, so phase 3 needs release
+approval even for Development.
+
+## Verification per phase
+
+- Isolated disposable database only; never the shared database.
+- Cases: unknown, typed zero, estimate, label, mixed day, duplicate submission, legacy day, timezone day boundary.
+- Enforcement totals before and after must not decrease for the same inputs.
+
+## Still open
+
+- Is a restaurant confirm screen value that the member did not edit an estimate (proposed) or user-entered?
+- How should clinical surfaces behave on an incomplete day?

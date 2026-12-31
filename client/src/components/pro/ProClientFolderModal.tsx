@@ -211,6 +211,8 @@ export default function ProClientFolderModal({
   const [activeTab, setActiveTab] = useState<"messages" | "notes">("messages");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Separate from load errors, which hide the messages and notes.
+  const [translateError, setTranslateError] = useState<string | null>(null);
   const [msgInput, setMsgInput] = useState("");
   const [noteInput, setNoteInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -280,6 +282,7 @@ export default function ProClientFolderModal({
     translationGeneration.current++;
     translationCache.clear();
     setTranslatingId(null);
+    setTranslateError(null);
     setMessages(prev => prev.map(entry => ({
       ...entry, translatedBody: undefined,
     })));
@@ -624,6 +627,7 @@ export default function ProClientFolderModal({
       return;
     }
     setTranslatingId(entry.id);
+    setTranslateError(null);
     try {
       const res = await fetch(apiUrl("/api/translate"), {
         method: "POST",
@@ -647,7 +651,7 @@ export default function ProClientFolderModal({
         prev.map((n) => (n.id === entry.id && n.body === entry.body ? { ...n, translatedBody: translated } : n))
       );
     } catch {
-      if (isCurrentTranslation()) setError(t("studioMessages.translationFailed"));
+      if (isCurrentTranslation()) setTranslateError(t("studioMessages.translationFailed"));
     } finally {
       if (isCurrentTranslation()) setTranslatingId(null);
     }
@@ -1321,6 +1325,10 @@ export default function ProClientFolderModal({
                 <div className="flex items-center justify-center py-4">
                   <Loader2 className="w-4 h-4 animate-spin text-white/40" />
                 </div>
+              )}
+
+              {translateError && (
+                <p role="alert" className="text-sm text-red-400 mb-2">{translateError}</p>
               )}
 
               {error && (

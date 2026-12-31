@@ -1,3 +1,4 @@
+import { forgetPushDevice, recordPushOwner } from "@/lib/devicePushOwner";
 import { useState, useEffect } from 'react';
 import { apiUrl } from '@/lib/resolveApiBase';
 import { getAuthHeaders } from '@/lib/auth';
@@ -102,6 +103,7 @@ export function usePushNotifications(userId?: string): UsePushNotificationsResul
         throw new Error(error.error || 'Failed to subscribe');
       }
 
+      recordPushOwner(userId);
       setIsSubscribed(true);
     } catch (error) {
       console.error('Error subscribing to push notifications:', error);
@@ -126,12 +128,14 @@ export function usePushNotifications(userId?: string): UsePushNotificationsResul
         await subscription.unsubscribe();
       }
 
+      forgetPushDevice();
+
       // Notify server of unsubscription
       const response = await fetch(apiUrl('/api/push/unsubscribe'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         credentials: 'include',
-        body: JSON.stringify({})
+        body: JSON.stringify({ endpoint: subscription?.endpoint })
       });
 
       if (!response.ok) {

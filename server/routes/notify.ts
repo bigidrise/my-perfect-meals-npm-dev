@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
+import { claimPushSubscription, isPushSubscription } from "../services/pushSubscriptions";
 import { db } from "../db";
 import { users } from "../../shared/schema";
 import { eq } from "drizzle-orm";
@@ -10,17 +12,18 @@ const tw = process.env.TWILIO_SID && process.env.TWILIO_TOKEN
   : null;
 
 /** Web Push token register */
-router.post("/notify/register-push", async (req, res) => {
+router.post("/notify/register-push", requireAuth, async (req, res) => {
   try {
-    const { userId, subscription } = req.body; // subscription is the Web Push endpoint+keys
-    const [u] = await db.select().from(users).where(eq(users.id, userId));
-    const tokens = Array.isArray(u?.pushTokens) ? u!.pushTokens : [];
-    tokens.push(subscription);
-    await db.update(users).set({ pushTokens: tokens }).where(eq(users.id, userId));
-    res.json({ ok: true });
-  } catch (error) {
-    console.error("Error registering push token:", error);
-    res.status(500).json({ error: "Failed to register push token" });
+    const { subscription } = req.body;
+    if (!isPushSubscription(subscription)) {
+      return res.status(400).json({ error: "A valid subscription is required" });
+    }
+    // The account comes from the session. A userId in the body is ignored.
+    await claimPushSubscription((req as AuthenticatedRequest).authUser.id, subscription);
+    res.json({ ok: true, success: true });
+  } catch (error: any) {
+    console.error("Error registering push subscription:", error.message);
+    res.status(500).json({ error: "Failed to register push subscription" });
   }
 });
 

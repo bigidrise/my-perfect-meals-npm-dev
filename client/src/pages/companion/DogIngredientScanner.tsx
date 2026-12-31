@@ -9,7 +9,7 @@ import { Search, ArrowLeft, ShieldCheck, ShieldX, AlertTriangle, RefreshCw, Chev
 import { PillButton } from "@/components/ui/pill-button";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
-import { askChefTopicUrl } from "@/lib/askChefTopics";
+import { useCopilot } from "@/components/copilot/CopilotContext";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 
 interface ScanResult {
@@ -42,6 +42,7 @@ const QUICK_CHECKS = [
 export default function DogIngredientScanner() {
   const [location, setLocation] = useLocation();
   const isDesktop = useIsDesktop();
+  const { open, setLastResponse } = useCopilot();
   const [ingredient, setIngredient] = useState("");
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -76,6 +77,20 @@ export default function DogIngredientScanner() {
   }, []);
 
   const selectedProfile = profiles.find((p) => p.id === selectedProfileId) || null;
+
+  function handleCopilotOpen() {
+    open();
+    setTimeout(() => {
+      setLastResponse({
+        title: "Dog Ingredient Safety Scanner",
+        description:
+          "Type any food or ingredient to instantly check if it's safe for your dog. When a dog profile is selected, results are personalized — factoring in their allergies, sensitivities, breed, age, and wellness goals.",
+        spokenText:
+          "Select your dog at the top, then type any ingredient to get a personalized safety check based on their specific profile.",
+        autoClose: false,
+      });
+    }, 300);
+  }
 
   async function handleScan(ingredientToScan?: string) {
     const target = (ingredientToScan || ingredient).trim();
@@ -155,7 +170,7 @@ export default function DogIngredientScanner() {
               <ArrowLeft className="w-5 h-5 text-white/70" /><span className="sr-only"><BackNavigationLabel /></span>
             </button>
             <h1 className="text-sm font-bold text-white">Ingredient Scanner</h1>
-            <PillButton onClick={() => setLocation(askChefTopicUrl("dog-scanner"))}>How it works</PillButton>
+            <PillButton onClick={handleCopilotOpen}>How it works</PillButton>
           </div>
         </div>
       </MobileHeaderGuard>

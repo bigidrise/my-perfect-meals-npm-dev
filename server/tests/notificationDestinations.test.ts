@@ -65,10 +65,8 @@ it("never alerts a client about a private professional note", () => {
   expect(routesSource.match(/notifyClientOfMessage\(clientId\)/g)).toHaveLength(3);
 });
 
-it("companion help buttons open Ask Chef instead of the old assistant", () => {
-  for (const page of ["CompanionNutritionHub", "companion/DogIngredientScanner", "companion/CatIngredientScanner", "companion/CompanionMealGenerator", "TipsStrategiesPage"]) {
-    const source = read(`client/src/pages/${page}.tsx`);
-    expect(source).not.toMatch(/useCopilot|openCopilot/);
-    expect(source).toMatch(/askChefTopicUrl\(|"\/coach-corner\/home"/);
+it("pet help buttons stay off Ask Chef until its pet safeguards exist", () => {
+  for (const page of ["CompanionNutritionHub", "companion/DogIngredientScanner", "companion/CatIngredientScanner", "companion/CompanionMealGenerator"]) {
+    expect(read(`client/src/pages/${page}.tsx`)).not.toMatch(/coach-corner|askChef/);
   }
 });

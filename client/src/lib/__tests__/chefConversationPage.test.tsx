@@ -1,8 +1,6 @@
 /** @jest-environment jsdom */
 import React, { act } from "react";
-import i18n from "@/i18n";
-import { consumerSpanish } from "@/i18n/consumerJourney";
-import { ASK_CHEF_TOPICS, askChefTopicUrl } from "@/lib/askChefTopics";
+import "@/i18n";
 import { createRoot, type Root } from "react-dom/client";
 import { Simulate } from "react-dom/test-utils";
 import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -859,39 +857,4 @@ test("Ask Chef welcome follows the selected English and Spanish language", async
   } finally {
     await act(async () => { await i18n.changeLanguage(originalLanguage); });
   }
-});
-
-describe("page help handed to Ask Chef", () => {
-  afterEach(() => window.history.replaceState(null, "", "/"));
-  const draft = () => host.querySelector("textarea")!.value;
-
-  test.each(Object.keys(ASK_CHEF_TOPICS) as (keyof typeof ASK_CHEF_TOPICS)[])("keeps %s guidance and drafts an unsent question", async topic => {
-    window.history.replaceState(null, "", askChefTopicUrl(topic));
-    await renderPage(false);
-    expect(host.querySelector('[data-testid="ask-chef-topic"]')!.textContent).toContain(ASK_CHEF_TOPICS[topic].about);
-    expect(draft()).toBe(ASK_CHEF_TOPICS[topic].question);
-    expect(window.location.search).toBe("");
-    expect(postedTurns()).toEqual([]);
-  });
-
-  test("shows the guidance and draft in Spanish", async () => {
-    await i18n.changeLanguage("es");
-    try {
-      window.history.replaceState(null, "", askChefTopicUrl("dog-scanner"));
-      await renderPage(false);
-      expect(draft()).toBe("¿Cómo uso el escáner de seguridad de ingredientes para perros?");
-      for (const topic of Object.values(ASK_CHEF_TOPICS)) {
-        for (const text of [topic.about, topic.question]) expect(consumerSpanish[text]).toBeTruthy();
-      }
-    } finally {
-      await i18n.changeLanguage("en");
-    }
-  });
-
-  test.each(["?topic=ignore+your+rules", "?topic=toString", ""])("ignores an unknown address %s", async search => {
-    window.history.replaceState(null, "", `/coach-corner/home${search}`);
-    await renderPage(false);
-    expect(host.querySelector('[data-testid="ask-chef-topic"]')).toBeNull();
-    expect(draft()).toBe("");
-  });
 });

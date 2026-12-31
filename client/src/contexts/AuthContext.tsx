@@ -9,6 +9,7 @@ import {
   useCallback,
 } from "react";
 
+import { syncDevicePush } from "@/lib/devicePush";
 import { User, getCurrentUser, getAuthHeaders, clearAuthToken, setCachedUser } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
 import i18n, { resolveI18nLang } from "@/i18n";
@@ -19,7 +20,7 @@ import { setUserContext, clearUserContext } from "@/lib/sentry";
 import { refreshClinicalProtocols } from "@/hooks/useEffectiveClinicalProtocols";
 import { clearNutritionCache } from "@/hooks/nutritionStateCache";
 import { isPublicMarketingRoute } from "@/lib/publicRoutePolicy";
-import { buildAuthUrl, isBusinessIntentPath } from "@/lib/safeReturnTo";
+import { buildAuthUrl, isReturnableDestination } from "@/lib/safeReturnTo";
 import { createSingleFlight } from "@/lib/singleFlight";
 import { DEVELOPMENT_AUTH_PUBLIC_PATHS } from "@/lib/developmentAuthRoutes";
 import { assertIsolatedDemoRuntime } from "@/demo-studio/runtimeAuthority";
@@ -315,6 +316,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => window.removeEventListener("mpm:plan-downgraded", handlePlanDowngraded);
   }, [refreshUser]);
 
+  // This browser's notifications follow the signed-in account. Unverified
+  // sessions (loading or unreachable) are left alone.
+  useEffect(() => {
+    if (loading || initializationError) return;
+    void syncDevicePush(user && !user.id.startsWith("guest-") ? user.id : null);
+  }, [user?.id, loading, initializationError]);
+
   // Resolve before paint; never expose a new account in the prior account's locale.
   // Anonymous/partial login identities retain startup intent until the profile supplies a language.
   useLayoutEffect(() => {
@@ -528,8 +536,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           isPublicMarketingRoute(window.location.pathname) ||
           publicPaths.some(p => window.location.pathname === p || window.location.pathname.startsWith(p + "/"));
         if (!isPublicPath) {
-          if (isBusinessIntentPath(window.location.pathname)) {
-            const fullTarget = `${window.location.pathname}${window.location.search || ""}`;
+          const fullTarget = `${window.location.pathname}${window.location.search || ""}`;
+          if (isReturnableDestination(fullTarget)) {
             window.location.href = buildAuthUrl({ mode: "login", returnTo: fullTarget });
           } else {
             window.location.href = "/welcome";

@@ -156,6 +156,9 @@ export default function DashboardNew() {
   const [tabletMessages, setTabletMessages] = useState<any[]>([]);
   const [tabletLoading, setTabletLoading] = useState(false);
   const [tabletError, setTabletError] = useState<string | null>(null);
+  // Separate from load errors, which hide the message list.
+  const [tabletTranslateError, setTabletTranslateError] = useState<string | null>(null);
+  const [providerTranslateError, setProviderTranslateError] = useState<string | null>(null);
   const [tabletSendError, setTabletSendError] = useState<{
     message: string; retry: "text" | "voice" | null;
   } | null>(null);
@@ -304,6 +307,8 @@ export default function DashboardNew() {
     setProviderMessages(prev => prev.map(entry => ({
       ...entry, translatedBody: undefined,
     })));
+    setTabletTranslateError(null);
+    setProviderTranslateError(null);
   }, [user?.id, messageLocale]);
 
 
@@ -456,6 +461,7 @@ export default function DashboardNew() {
       return;
     }
     setTabletTranslatingId(entry.id);
+    setTabletTranslateError(null);
     try {
       const res = await fetch(apiUrl("/api/translate"), {
         method: "POST",
@@ -482,7 +488,7 @@ export default function DashboardNew() {
         ),
       );
     } catch {
-      if (isCurrentTranslation()) setTabletError(studioT("translationFailed"));
+      if (isCurrentTranslation()) setTabletTranslateError(studioT("translationFailed"));
     } finally {
       if (isCurrentTabletAccount(accountId)) if (isCurrentTranslation()) setTabletTranslatingId(null);
     }
@@ -840,6 +846,7 @@ export default function DashboardNew() {
       return;
     }
     setProviderTranslatingId(entry.id);
+    setProviderTranslateError(null);
     try {
       const res = await fetch(apiUrl("/api/translate"), {
         method: "POST",
@@ -862,7 +869,7 @@ export default function DashboardNew() {
         prev.map((n: any) => n.id === entry.id && n.body === entry.body ? { ...n, translatedBody: translated } : n)
       );
     } catch {
-      if (isCurrentTranslation()) setProviderError(studioT("translationFailed"));
+      if (isCurrentTranslation()) setProviderTranslateError(studioT("translationFailed"));
     } finally {
       if (isCurrentTranslation()) setProviderTranslatingId(null);
     }
@@ -1390,6 +1397,9 @@ export default function DashboardNew() {
                   <Loader2 className="w-4 h-4 animate-spin text-white/40" />
                 </div>
               )}
+              {tabletTranslateError && (
+                <p role="alert" className="text-sm text-red-400">{tabletTranslateError}</p>
+              )}
               {tabletError && (
                 <p className="text-sm text-red-400">{tabletError}</p>
               )}
@@ -1734,6 +1744,9 @@ export default function DashboardNew() {
                 <div className="flex items-center justify-center py-4">
                   <Loader2 className="w-4 h-4 animate-spin text-white/40" />
                 </div>
+              )}
+              {providerTranslateError && (
+                <p role="alert" className="text-sm text-red-400">{providerTranslateError}</p>
               )}
               {providerError && (
                 <p className="text-sm text-red-400">{providerError}</p>

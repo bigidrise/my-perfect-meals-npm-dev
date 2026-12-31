@@ -15,6 +15,7 @@ import { isBusinessPilotOrganizationEntry } from "@/lib/businessPilotEntrance";
 import {
   buildAuthUrl,
   isBusinessIntentPath,
+  isReturnableDestination,
   savePostOnboardingReturnTo,
 } from "@/lib/safeReturnTo";
 
@@ -177,8 +178,8 @@ export default function AppRouter({ children }: AppRouterProps) {
     const guestCanAccess = guestModeActive && isGuestAllowedRoute(location);
     
     if (!isAuthenticated && !isPublicRoute && !guestCanAccess) {
-      if (isBusinessIntentPath(location)) {
-        const fullTarget = `${location}${window.location.search || ""}`;
+      const fullTarget = `${location}${window.location.search || ""}`;
+      if (isReturnableDestination(fullTarget)) {
         setLocation(buildAuthUrl({ mode: "login", returnTo: fullTarget }));
       } else if (guestModeActive && isGuestAllowedRoute(window.location.pathname)) {
         setLocation("/guest-builder");

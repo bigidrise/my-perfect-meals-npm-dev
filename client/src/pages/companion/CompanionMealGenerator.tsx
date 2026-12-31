@@ -13,7 +13,7 @@ import {
 import { PillButton } from "@/components/ui/pill-button";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
-import { askChefTopicUrl } from "@/lib/askChefTopics";
+import { useCopilot } from "@/components/copilot/CopilotContext";
 import MobileHeaderGuard from "@/components/layout/MobileHeaderGuard";
 import MealGenerationProgress from "@/components/MealGenerationProgress";
 import { DOG_MEAL_IMAGES, getDogMealImage } from "@/pages/CompanionNutritionHub";
@@ -69,6 +69,7 @@ export default function CompanionMealGenerator() {
   const hubRoute = isCat ? "/companion/cats" : "/companion/dogs";
   const setupRoute = isCat ? "/companion/cat-setup" : "/companion/setup";
 
+  const { open, setLastResponse } = useCopilot();
   const [profiles, setProfiles] = useState<DogProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState(preselectedProfileId);
   const [petImages, setPetImages] = useState<string[]>([]);
@@ -108,6 +109,20 @@ export default function CompanionMealGenerator() {
 
   const selectedProfile = profiles.find((p) => p.id === selectedProfileId);
   const heroImage = petImages[0] || FALLBACK_HERO;
+
+  function handleCopilotOpen() {
+    open();
+    setTimeout(() => {
+      setLastResponse({
+        title: "Companion Meal Generator",
+        description:
+          `Select your ${species}'s profile, choose a meal type, and tap Generate. The system assembles your ${species}'s wellness protocol and sends it through the same AI generation engine that powers your own meals — but adapted for ${isCat ? "feline" : "canine"} nutrition. Every recipe is screened through the Toxic Ingredient Firewall before you see it.`,
+        spokenText:
+          `Select your ${species}'s profile, choose a meal type, and tap Generate. The system assembles your ${species}'s wellness protocol and screens every recipe through the Toxic Ingredient Firewall for safety.`,
+        autoClose: false,
+      });
+    }, 300);
+  }
 
   async function handleGenerate() {
     if (!selectedProfileId) return;
@@ -174,7 +189,7 @@ export default function CompanionMealGenerator() {
               <ArrowLeft className="w-5 h-5 text-white/70" /><span className="sr-only"><BackNavigationLabel /></span>
             </button>
             <h1 className="text-sm font-bold text-white">Meal Generator</h1>
-            <PillButton onClick={() => setLocation(askChefTopicUrl(isCat ? "cat-meals" : "dog-meals"))}>How it works</PillButton>
+            <PillButton onClick={handleCopilotOpen}>How it works</PillButton>
           </div>
         </div>
       </MobileHeaderGuard>
