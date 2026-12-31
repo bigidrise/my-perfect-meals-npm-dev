@@ -158,6 +158,7 @@ export default function SharedMealPage() {
               <p className="text-sm font-medium">
                 {t("mealShare.servings", {
                   total: meal.recipeDetails.servings,
+                  count: meal.recipeDetails.servings,
                 })}
               </p>
             )}

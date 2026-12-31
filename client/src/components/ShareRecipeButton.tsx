@@ -11,7 +11,7 @@
  * appends ?via=TOKEN so attribution survives the signup → checkout journey.
  */
 
-import { buildShareText, shareNutrition, projectSharedRecipeDetails } from "@/lib/shareRecipeText";
+import { buildShareText } from "@/lib/shareRecipeText";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Share2, Lock } from "lucide-react";
@@ -19,8 +19,6 @@ import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { useTranslation } from "react-i18next";
-import { apiUrl } from "@/lib/resolveApiBase";
-import { getAuthHeaders } from "@/lib/auth";
 import SharePanel from "@/components/SharePanel";
 
 interface ShareRecipeButtonProps {
@@ -52,7 +50,6 @@ export default function ShareRecipeButton({
   onLockedClick,
 }: ShareRecipeButtonProps) {
   const [panelOpen, setPanelOpen] = useState(false);
-  const [shareUrl, setShareUrl]   = useState<string | null>(null);
   const [sharing, setSharing]     = useState(false);
 
   const measurementSystem = useMeasurementSystem();
@@ -74,61 +71,16 @@ export default function ShareRecipeButton({
     ingredients: t("mealShare.ingredients"),
     instructions: t("mealShare.instructions"),
     link: t("mealShare.link"),
-    servings: (total: number) => t("mealShare.servings", { total }),
+    servings: (total: number) => t("mealShare.servings", { total, count: total }),
   };
-  const shareText = (url?: string | null) => buildShareText({
-    recipe, source, url, labels, measurementSystem, language: i18n.resolvedLanguage || i18n.language,
+  const shareText = () => buildShareText({
+    recipe,
+    source,
+    labels,
+    measurementSystem,
+    language: i18n.resolvedLanguage || i18n.language,
+    plainRecipe: true,
   });
-
-  // ─── Create a public share link ───────────────────────────────────────────
-  async function getOrCreateShareUrl(): Promise<string | null> {
-    if (shareUrl) return shareUrl;
-
-    try {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        ...((await getAuthHeaders()) as Record<string, string>),
-      };
-
-      const { values } = shareNutrition(recipe, source);
-      const body: Record<string, unknown> = {
-        mealName:        title,
-        mealDescription: description || undefined,
-        mealImage:       recipe.image || source?.imageUrl || undefined,
-        calories:        values.calories,
-        protein:         values.protein,
-        carbs:           values.carbs,
-        fat:             values.fat,
-        recipeDetails: projectSharedRecipeDetails(
-          recipe,
-          source,
-          measurementSystem,
-          i18n.resolvedLanguage || i18n.language,
-        ),
-      };
-
-      const res = await fetch(apiUrl("/api/meals/share"), {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const url = typeof data.shareUrl === "string" &&
-          data.shareUrl.startsWith("https://")
-          ? data.shareUrl
-          : null;
-        setShareUrl(url);
-        return url;
-      }
-    } catch (err) {
-      console.error("[ShareRecipeButton] Failed to create share URL:", err);
-    }
-
-    // No link is better than one that doesn't open the meal; the text still has the recipe.
-    return null;
-  }
 
   // ─── Main handler ─────────────────────────────────────────────────────────
   const handleShare = async (e: React.MouseEvent) => {
@@ -143,8 +95,7 @@ export default function ShareRecipeButton({
     setSharing(true);
 
     try {
-      const url      = await getOrCreateShareUrl();
-      const text     = shareText(url);
+      const text = shareText();
 
       if (Capacitor.isNativePlatform()) {
         // ① Native iOS/Android share sheet. The text already ends with the link;
@@ -187,9 +138,9 @@ export default function ShareRecipeButton({
         <SharePanel
           open={panelOpen}
           onClose={() => setPanelOpen(false)}
-          shareUrl={shareUrl}
+          shareUrl={null}
           mealName={title}
-          shareText={shareText(shareUrl)}
+          shareText={shareText()}
         />
       )}
     </>

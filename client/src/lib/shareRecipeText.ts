@@ -33,7 +33,7 @@ export function shareNutrition(recipe: any, source?: any) {
 
 export function buildShareText(input: {
   recipe: any; source?: any; url?: string | null; labels: ShareLabels;
-  measurementSystem: any; language?: string;
+  measurementSystem: any; language?: string; plainRecipe?: boolean;
 }) {
   const { recipe, source, url, labels, measurementSystem, language } = input;
   const { values, servings } = shareNutrition(recipe, source);
@@ -47,11 +47,11 @@ export function buildShareText(input: {
     `🍽️ ${recipe.name || "My Perfect Meal"}`,
     recipe.description || "",
     servings ? labels.servings(servings) : "",
-    nutrition.length ? [labels.nutrition, ...nutrition].join("\n") : "",
+    !input.plainRecipe && nutrition.length ? [labels.nutrition, ...nutrition].join("\n") : "",
     ingredients.length ? [labels.ingredients, ...ingredients].join("\n") : "",
     steps.length ? [labels.instructions, ...steps].join("\n") : "",
-    url ? `${labels.link} ${url}` : "",
-    "My Perfect Meals",
+    !input.plainRecipe && url ? `${labels.link} ${url}` : "",
+    input.plainRecipe ? "" : "My Perfect Meals",
   ].filter(Boolean).join("\n\n");
 }
 
