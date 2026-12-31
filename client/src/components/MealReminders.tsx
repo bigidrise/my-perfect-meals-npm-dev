@@ -48,7 +48,11 @@ function TimeRow({
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(slot.label);
+  // Numbered default names follow the display language; the stored name and
+  // any customer-created name are left as they are.
+  const numbered = /^(?:Meal|Comida) (\d+)$/.exec(slot.label);
+  const displayLabel = numbered ? t("mealReminders.mealN", { n: Number(numbered[1]) }) : slot.label;
+  const [draft, setDraft] = useState(displayLabel);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -57,7 +61,7 @@ function TimeRow({
 
   function commitLabel() {
     const trimmed = draft.trim() || t("mealReminders.mealN", { n: index + 1 });
-    onLabelChange(trimmed);
+    if (trimmed !== displayLabel) onLabelChange(trimmed);
     setDraft(trimmed);
     setEditing(false);
   }
@@ -93,7 +97,7 @@ function TimeRow({
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") commitLabel();
-                if (e.key === "Escape") { setDraft(slot.label); setEditing(false); }
+                if (e.key === "Escape") { setDraft(displayLabel); setEditing(false); }
               }}
               maxLength={30}
               className="bg-white/10 border border-orange-400/60 rounded px-2 py-0.5 text-white text-xs w-full focus:outline-none"
@@ -101,16 +105,16 @@ function TimeRow({
             <button onClick={commitLabel} className="text-emerald-400">
               <Check className="w-3.5 h-3.5" />
             </button>
-            <button onClick={() => { setDraft(slot.label); setEditing(false); }} className="text-white/70">
+            <button onClick={() => { setDraft(displayLabel); setEditing(false); }} className="text-white/70">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         ) : (
           <button
-            onClick={() => { setDraft(slot.label); setEditing(true); }}
+            onClick={() => { setDraft(displayLabel); setEditing(true); }}
             className="flex items-center gap-1 group text-left"
           >
-            <span className="text-white text-xs truncate">{slot.label}</span>
+            <span className="text-white text-xs truncate">{displayLabel}</span>
             <Pencil className="w-2.5 h-2.5 text-white/50 flex-shrink-0" />
           </button>
         )}

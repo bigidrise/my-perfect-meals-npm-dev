@@ -1,8 +1,17 @@
-import { Router, Request, Response } from "express";
+import { Router, Request, Response, NextFunction } from "express";
+// The same catalogs as the in-app Terms page. Spanish awaits legal review:
+// docs/localization/terms-of-service-es-legal-review.md
+import english from "../../client/src/i18n/locales/en.json";
+import spanish from "../../client/src/i18n/locales/es.json";
 
 const router = Router();
 
-function legalShell(title: string, body: string): string {
+const escape = (value: string) => value.replace(/&/g, "&amp;");
+
+// Signed-in visitors belong on the in-app page, which keeps their navigation.
+const SIGNED_IN_REDIRECT = `<script>try{if(localStorage.getItem("mpm_auth_token"))location.replace("/terms?app=1")}catch(e){}</script>`;
+
+function legalShell(title: string, body: string, terms?: { lang: string; heading: string }): string {
   const route = title === "Privacy Policy" ? "/privacy-policy" : "/terms";
   const description =
     title === "Privacy Policy"
@@ -10,9 +19,10 @@ function legalShell(title: string, body: string): string {
       : "Read the My Perfect Meals Terms of Service, including acceptable use, subscriptions, medical disclaimers, and account responsibilities.";
   const canonical = `https://app.myperfectmeals.com${route}`;
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${terms?.lang ?? "en"}">
 <head>
   <meta charset="UTF-8" />
+  ${terms ? SIGNED_IN_REDIRECT : ""}
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${title} — My Perfect Meals</title>
   <meta name="description" content="${description}" />
@@ -57,7 +67,7 @@ function legalShell(title: string, body: string): string {
     header .logo {
       font-size: 1.1rem;
       font-weight: 700;
-      color: #84cc16;
+      color: ${terms ? "#f97316" : "#84cc16"};
       text-decoration: none;
       letter-spacing: -0.02em;
     }
@@ -103,7 +113,7 @@ function legalShell(title: string, body: string): string {
       margin-bottom: 10px;
     }
     li { margin-bottom: 4px; }
-    a { color: #84cc16; text-decoration: underline; }
+    a { color: ${terms ? "#f97316" : "#84cc16"}; text-decoration: underline; }
     strong { color: #ddd; }
     hr { border: none; border-top: 1px solid #2a2a2a; margin: 36px 0; }
     .contact-block {
@@ -119,7 +129,7 @@ function legalShell(title: string, body: string): string {
   <header>
     <a class="logo" href="/">My Perfect Meals</a>
     <span class="sep">/</span>
-    <span class="page-title">${title}</span>
+    <span class="page-title">${terms?.heading ?? title}</span>
   </header>
   <main>
     ${body}
@@ -206,94 +216,96 @@ const PRIVACY_BODY = `
 </div>
 `;
 
-const TERMS_BODY = `
-<h1>Terms of Service</h1>
-<p class="meta">My Perfect Meals &mdash; Last Updated: January 2025</p>
+function termsBody(t: typeof english.termsPage): string {
+  return `
+<h1>${t.title}</h1>
+<p class="meta">My Perfect Meals &mdash; ${t.lastUpdated}</p>
 
-<p>These Terms of Service ("Terms") govern your use of My Perfect Meals. By using the app, you agree to these Terms.</p>
+<p>${t.intro}</p>
 
-<h2>1. Use of the App</h2>
-<p>You may use the app for personal nutrition guidance. You agree not to:</p>
+<h2>${t.useTitle}</h2>
+<p>${t.useIntro}</p>
 <ul>
-  <li>Repurpose our content</li>
-  <li>Misuse AI systems</li>
-  <li>Attempt to reverse engineer the platform</li>
-  <li>Share accounts</li>
-  <li>Circumvent paywalls</li>
+  <li>${t.useRepurpose}</li>
+  <li>${t.useMisuseAi}</li>
+  <li>${t.useReverse}</li>
+  <li>${t.useShare}</li>
+  <li>${t.usePaywallWeb}</li>
 </ul>
 
-<h2>2. Not Medical Advice</h2>
-<p>My Perfect Meals provides nutrition guidance, not medical care. The app does not:</p>
+<h2>${t.medicalTitle}</h2>
+<p>${t.medicalGuidance} ${t.medicalNot}</p>
 <ul>
-  <li>Diagnose any condition</li>
-  <li>Prescribe medication</li>
-  <li>Replace a physician or registered dietitian</li>
+  <li>${t.medicalDiagnose}</li>
+  <li>${t.medicalPrescribe}</li>
+  <li>${t.medicalReplace}</li>
 </ul>
-<p><strong>Always consult a licensed medical professional about your health.</strong></p>
+<p><strong>${t.medicalConsult}</strong></p>
 
-<h2>3. Accounts and Security</h2>
+<h2>${t.accountTitle}</h2>
 <ul>
-  <li>You must provide accurate information.</li>
-  <li>You are responsible for your login credentials.</li>
-  <li>We may suspend accounts for violations of these Terms.</li>
-</ul>
-
-<h2>4. Subscriptions &amp; Billing</h2>
-
-<h3>4.1 Subscription Tiers</h3>
-<p>My Perfect Meals may offer Basic, Premium, Ultimate, ProCare (for professionals), and affiliate discount options.</p>
-
-<h3>4.2 Payments</h3>
-<ul>
-  <li>All in-app payments must use Apple In-App Purchases.</li>
-  <li>Website purchases are processed via Stripe.</li>
-  <li>We do not store payment information.</li>
+  <li>${t.accountAccurate}</li>
+  <li>${t.accountCredentials}</li>
+  <li>${t.accountSuspend}</li>
 </ul>
 
-<h3>4.3 Trials</h3>
-<p>Trials may convert automatically unless canceled before expiration.</p>
+<h2>${escape(t.billingTitle)}</h2>
 
-<h3>4.4 Refunds</h3>
-<p>Refunds for Apple purchases must be requested through Apple Support.</p>
+<h3>${t.tiersTitle}</h3>
+<p>${t.tiersWeb}</p>
 
-<h2>5. Coaches, Trainers, and Physicians</h2>
-<p>If you connect your account to a coach or medical professional:</p>
+<h3>${t.paymentsTitle}</h3>
 <ul>
-  <li>You authorize us to share relevant nutrition data with them</li>
-  <li>They may assign goals, macros, or meal plans</li>
-  <li>You can disconnect at any time</li>
+  <li>${t.paymentsApple}</li>
+  <li>${t.paymentsStripe}</li>
+  <li>${t.paymentsStoreWeb}</li>
 </ul>
-<p>Professionals are independent contractors, not employees of My Perfect Meals.</p>
 
-<h2>6. Affiliate Program</h2>
-<p>My Perfect Meals may offer an affiliate program. Affiliates receive compensation for users who subscribe using their code. Fraudulent referrals or self-referrals are prohibited. Affiliate benefits do not override subscription pricing rules. We may change commission structures with notice.</p>
+<h3>${t.trialsTitle}</h3>
+<p>${t.trials}</p>
 
-<h2>7. AI Systems</h2>
-<p>AI-generated content may be imperfect, approximate, based on your inputs, and subject to nutritional limitations. You agree not to rely solely on AI recommendations for health decisions.</p>
+<h3>${t.refundsTitle}</h3>
+<p>${t.refunds}</p>
 
-<h2>8. Termination</h2>
-<p>We may suspend or terminate accounts that violate these Terms, abuse the system, attempt to exploit subscriptions, or harm the platform. You may close your account at any time.</p>
-
-<h2>9. Limitation of Liability</h2>
-<p>To the maximum extent permitted by law:</p>
+<h2>${t.coachTitle}</h2>
+<p>${t.coachIntro}</p>
 <ul>
-  <li>My Perfect Meals is not liable for medical outcomes</li>
-  <li>Not liable for reliance on dietary suggestions</li>
-  <li>Not liable for indirect, incidental, or consequential damages</li>
+  <li>${t.coachShare}</li>
+  <li>${t.coachAssign}</li>
+  <li>${t.coachDisconnect}</li>
 </ul>
-<p>Use the app at your own discretion.</p>
+<p>${t.coachContractors}</p>
 
-<h2>10. Governing Law</h2>
-<p>These Terms are governed by the laws of the United States and the state where the company is registered.</p>
+<h2>${t.affiliateTitle}</h2>
+<p>${t.affiliate}</p>
+
+<h2>${t.aiTitle}</h2>
+<p>${t.ai}</p>
+
+<h2>${t.terminationTitle}</h2>
+<p>${t.termination}</p>
+
+<h2>${t.liabilityTitle}</h2>
+<p>${t.liabilityIntro}</p>
+<ul>
+  <li>${t.liabilityMedical}</li>
+  <li>${t.liabilityReliance}</li>
+  <li>${t.liabilityDamages}</li>
+</ul>
+<p>${t.liabilityDiscretion}</p>
+
+<h2>${t.lawTitle}</h2>
+<p>${t.law}</p>
 
 <hr />
 
 <div class="contact-block">
-  <h2 style="margin-top:0">11. Contact Us</h2>
+  <h2 style="margin-top:0">${t.contactTitle}</h2>
   <p>My Perfect Meals</p>
-  <p>Support Email: <a href="mailto:support@myperfectmeals.ai">support@myperfectmeals.ai</a></p>
+  <p>${t.supportEmail} <a href="mailto:support@myperfectmeals.ai">support@myperfectmeals.ai</a></p>
 </div>
 `;
+}
 
 router.get("/privacy-policy", (_req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -301,10 +313,14 @@ router.get("/privacy-policy", (_req: Request, res: Response) => {
   res.status(200).send(legalShell("Privacy Policy", PRIVACY_BODY));
 });
 
-router.get("/terms", (_req: Request, res: Response) => {
+router.get("/terms", (req: Request, res: Response, next: NextFunction) => {
+  if (req.query.app === "1") return next(); // in-app page
+  const lang = req.acceptsLanguages("en", "es") === "es" ? "es" : "en";
+  const t = (lang === "es" ? spanish : english).termsPage;
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=3600");
-  res.status(200).send(legalShell("Terms of Service", TERMS_BODY));
+  res.vary("Accept-Language");
+  res.status(200).send(legalShell("Terms of Service", termsBody(t), { lang, heading: t.title }));
 });
 
 router.get("/terms-of-service", (_req: Request, res: Response) => {
