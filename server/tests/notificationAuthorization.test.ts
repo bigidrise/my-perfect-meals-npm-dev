@@ -270,3 +270,18 @@ it("guards the endpoints declared in the main route files", () => {
     expect(index).toContain(`app.post("${path}", express.urlencoded({ extended: false }), verifyTwilioSignature,`);
   }
 });
+
+it("voice meal logging writes only to the signed-in account", () => {
+  const source = readFileSync("server/routes.ts", "utf8");
+  const start = source.indexOf("app.post('/api/voice/log-meal', requireAuth,");
+  expect(start).toBeGreaterThan(-1);
+  const handler = source.slice(start, source.indexOf(".returning()", start));
+  expect(handler).toContain("const userId = (req as AuthenticatedRequest).authUser.id;");
+  expect(handler).not.toMatch(/userId\s*=\s*'1'|userId[^;]*req\.body|req\.body[^;]*userId\s*[=}]/);
+});
+
+it("never alerts a client about a private professional note", () => {
+  const routes = readFileSync("server/routes/proTabletRoutes.ts", "utf8");
+  expect(routes).not.toContain("notifyClientOfNote");
+  expect(routes.match(/notifyClientOfMessage\(clientId\)/g)).toHaveLength(3);
+});
