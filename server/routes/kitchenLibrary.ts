@@ -1,3 +1,6 @@
+import { sql as kitchenSql } from "drizzle-orm";
+import { chefRecipeSourceSchema } from "@shared/chefRecipeSource";
+import { z } from "zod";
 // server/routes/kitchenLibrary.ts
 // Public read-only endpoints for the Signature Library (Phase 1).
 // Auth required; no admin role needed.
@@ -22,7 +25,11 @@ router.get("/:slug/items", async (req, res) => {
     const [creator] = await db
       .select({ id: creators.id })
       .from(creators)
-      .where(and(eq(creators.slug, slug), eq(creators.isVisible, true)))
+      .where(and(
+        eq(creators.slug, slug),
+        eq(creators.isVisible, true),
+        eq(creators.isActive, true)
+      ))
       .limit(1);
 
     if (!creator) return res.status(404).json({ error: "Kitchen not found" });
@@ -39,6 +46,10 @@ router.get("/:slug/items", async (req, res) => {
         techniques: chefSignatureItems.techniques,
         ingredients: chefSignatureItems.ingredients,
         isFeatured: chefSignatureItems.isFeatured,
+        hasReviewedRecipe: kitchenSql<boolean>`coalesce(
+          ${chefSignatureItems.recipeJson}->>'kind' = 'chef-recipe-source',
+          false
+        )`,
         sortOrder: chefSignatureItems.sortOrder,
         publishedAt: chefSignatureItems.publishedAt,
       })
@@ -58,6 +69,58 @@ router.get("/:slug/items", async (req, res) => {
   }
 });
 
+
+// Return only a published, reviewed culinary snapshot.
+router.get("/:slug/items/:itemId", async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.itemId);
+
+  if (!id.success) {
+    return res.status(404).json({ error: "Recipe not found" });
+  }
+
+  try {
+    const [row] = await db
+      .select({
+        id: chefSignatureItems.id,
+        chefName: creators.displayName,
+        recipe: chefSignatureItems.recipeJson,
+      })
+      .from(chefSignatureItems)
+      .innerJoin(
+        creators,
+        eq(chefSignatureItems.creatorId, creators.id)
+      )
+      .where(and(
+        eq(chefSignatureItems.id, id.data),
+        eq(creators.slug, req.params.slug),
+        eq(creators.isActive, true),
+        eq(creators.isVisible, true),
+        eq(chefSignatureItems.isPublished, true)
+      ))
+      .limit(1);
+
+    const source = chefRecipeSourceSchema.safeParse(row?.recipe);
+
+    if (!row || !source.success) {
+      return res.status(404).json({
+        error: "Published recipe details unavailable"
+      });
+    }
+
+    return res.json({
+      id: row.id,
+      chefName: row.chefName,
+      source: source.data,
+    });
+  } catch (error) {
+    console.error("[KitchenLibrary] recipe detail failed", error);
+
+    return res.status(500).json({
+      error: "Unable to load recipe"
+    });
+  }
+});
+
 // GET /api/kitchens/:slug/collections
 // Returns published collections with their published items.
 router.get("/:slug/collections", async (req, res) => {
@@ -66,7 +129,11 @@ router.get("/:slug/collections", async (req, res) => {
     const [creator] = await db
       .select({ id: creators.id })
       .from(creators)
-      .where(and(eq(creators.slug, slug), eq(creators.isVisible, true)))
+      .where(and(
+        eq(creators.slug, slug),
+        eq(creators.isVisible, true),
+        eq(creators.isActive, true)
+      ))
       .limit(1);
 
     if (!creator) return res.status(404).json({ error: "Kitchen not found" });
@@ -109,6 +176,7 @@ router.get("/:slug/collections", async (req, res) => {
             chefSignatureItems,
             and(
               eq(chefSignatureCollectionItems.itemId, chefSignatureItems.id),
+              eq(chefSignatureItems.creatorId, creator.id),
               eq(chefSignatureItems.isPublished, true)
             )
           )

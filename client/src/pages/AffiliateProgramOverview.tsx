@@ -357,7 +357,40 @@ export default function AffiliateProgramOverview() {
           </div>
         </header>
 
-        <PartnerEarningsCalculator program="standard" />
+
+<>
+  <section
+    data-testid="chef-studio-entry"
+    className="rounded-2xl bg-black/50 border border-orange-500/40 p-5 space-y-3 mb-4"
+  >
+    <h2 className="text-lg font-bold text-white">
+      {t("chefStudioReferral.title")}
+    </h2>
+
+    <p className="text-sm text-gray-200 leading-relaxed">
+      {t("chefStudioReferral.description")}
+    </p>
+
+    <p className="text-sm font-semibold text-orange-400">
+      {t("chefStudioReferral.commission")}
+    </p>
+
+    <p className="text-xs text-gray-200 leading-relaxed">
+      {t("chefStudioReferral.approval")}
+    </p>
+
+    <button
+      type="button"
+      onClick={() => setLocation("/business-center/creator-studio")}
+      className="w-full rounded-xl bg-orange-600 px-4 py-3 text-white font-semibold text-sm flex items-center justify-center gap-2 whitespace-normal"
+    >
+      {t("chefStudioReferral.cta")}
+      <ChevronRight className="h-4 w-4 shrink-0" />
+    </button>
+  </section>
+  <PartnerEarningsCalculator program="standard" />
+</>
+
 
         <section className="rounded-2xl bg-black/45 border border-white/15 p-5 space-y-4">
           <h2 className="text-lg font-bold text-white">

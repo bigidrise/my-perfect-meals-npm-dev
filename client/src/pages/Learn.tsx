@@ -2546,7 +2546,7 @@ const SECTION_SPECIALIZED: LibraryTopic[] = [
         {
           heading: "Where to Apply",
           list: [
-            "Lifestyle → Creator Studio → Chef Studio or Brand Beverage Studio",
+            "Business Suite → Partner Programs → Creator & Brand Studio → Chef Studio or Brand Beverage Studio",
           ],
         },
       ],

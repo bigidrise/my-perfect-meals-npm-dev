@@ -18,7 +18,7 @@ export const BUSINESS_NAV = [
     path: "/business-center/partners",
     label: "routeTitles.partnerPrograms",
     icon: Handshake,
-    alsoMatches: ["/business-center"],
+    alsoMatches: ["/business-center", "/business-center/creator-studio", "/business-center/creator-studio/start", "/business-center/creator-studio/setup", "/business-center/creator-studio/workspace"],
   },
   {
     path: "/business-organizations",

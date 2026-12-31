@@ -1,3 +1,4 @@
+import ChefStudioEntry from "@/components/dashboard/ChefStudioEntry";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { useLocation } from "wouter";
 import { useOrgFlag } from "@/contexts/OrgContext";
@@ -1237,6 +1238,8 @@ export default function DashboardNew() {
             </div>
           </div>
         </div>
+
+        <ChefStudioEntry />
 
          <GettingStartedCard />
          <NutritionPersonalizationSummaryCard />

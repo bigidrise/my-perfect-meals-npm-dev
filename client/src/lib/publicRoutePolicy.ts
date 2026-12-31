@@ -1,3 +1,5 @@
+import { isChefKitchenJoinPath } from "./safeReturnTo";
+
 const EXACT_PUBLIC_MARKETING_ROUTES = new Set([
   "/lifestyle",
   "/learn",
@@ -11,4 +13,9 @@ const EXACT_PUBLIC_MARKETING_ROUTES = new Set([
 export function isExactPublicMarketingRoute(pathname: string): boolean {
   const pathOnly = pathname.split(/[?#]/, 1)[0];
   return EXACT_PUBLIC_MARKETING_ROUTES.has(pathOnly);
+}
+
+export function isPublicMarketingRoute(path: string): boolean {
+  return isExactPublicMarketingRoute(path) ||
+    isChefKitchenJoinPath(path);
 }

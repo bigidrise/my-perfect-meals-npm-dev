@@ -1,3 +1,18 @@
+import { or } from "drizzle-orm";
+import { creators } from "../db/schema/creators";
+import { creatorMeals } from "../db/schema/creatorMeals";
+import { creatorSystemConfigs } from "../db/schema/creatorSystemConfigs";
+import { creatorOnboardingSubmissions } from "../db/schema/creatorOnboardingSubmissions";
+import {
+  chefSignatureItems,
+  chefSignatureCollections,
+  chefSignatureCollectionItems,
+} from "../db/schema/chefSignatureLibrary";
+import { chefSignatureImports } from "../db/schema/chefSignatureImports";
+import {
+  mapQuestionnaireToSystemConfig,
+  type OnboardingAnswers,
+} from "./creatorSystems/mapQuestionnaireToSystemConfig";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { and, eq, inArray } from "drizzle-orm";
@@ -35,6 +50,7 @@ import {
 export type DevJourneyType =
   | "new_customer"
   | "affiliate_creator"
+  | "chef_studio"
   | "business_organization"
   | "trainer_studio"
   | "physician_clinic";
@@ -146,6 +162,15 @@ function addSimulatedStage(journey: DevTestJourney | null, stage: string): void 
 }
 
 function resolveLandingRoute(journeyType: DevJourneyType, startingPoint: DevStartingPoint): string {
+  if (journeyType === "chef_studio") {
+    if (startingPoint === "start_from_registration") {
+      return "/auth?mode=signup&returnTo=%2Fbusiness-center%2Fcreator-studio";
+    }
+    if (startingPoint === "start_at_academy") {
+      return "/business-center/creator-studio/start?program=launch";
+    }
+    return "/dashboard";
+  }
   if (startingPoint === "start_from_registration") return "/auth";
   if (startingPoint === "start_at_academy") return "/academy";
   switch (journeyType) {
@@ -366,6 +391,13 @@ export async function startDevTestJourney(params: {
     }
   }
 
+  if (params.journeyType === "chef_studio") {
+    firstName = "Test";
+    lastName = "Chef";
+    planLookupKey = "mpm_ultimate";
+    billingState = "active";
+  }
+
   const primaryUser = await createDisposableUser({
     journeyId,
     roleTag: "primary",
@@ -391,6 +423,99 @@ export async function startDevTestJourney(params: {
     roleKind: "primary",
     professionalRole: primaryUser.professionalRole ?? null,
   });
+
+
+  if (
+    params.journeyType === "chef_studio" &&
+    params.startingPoint === "start_activated"
+  ) {
+    assertDevHarnessEnabled();
+    assertDisposableEmail(primaryUser.email, "chef provisioning");
+
+    journeys.set(journeyId, journey);
+
+    const answers: OnboardingAnswers = {
+      name: `Dev Test Chef ${journeyId}`,
+      slug: `dev-chef-${journeyId}`,
+      type: "chef",
+      supports: ["Meals", "Desserts", "Beverages"],
+      techniques: ["Grilling", "Roasting"],
+      flavors: ["Herbs", "Garlic", "Citrus"],
+      ingredients: ["Vegetables", "Herbs"],
+      namingPattern: "technique-first",
+      includeSauce: true,
+      highHeat: false,
+      sauceBuild: true,
+      layering: true,
+      tone: "chef",
+      forbiddenWords: [],
+    };
+
+    await db.transaction(async tx => {
+      const [chef] = await tx.insert(creators)
+        .values({
+          userId: primaryUser.id,
+          slug: answers.slug,
+          displayName: answers.name,
+          creatorCategory: "chef_kitchen",
+          type: "chef",
+          source: "self_serve",
+          tier: "self_serve",
+          status: "active",
+          studioLevel: "basic",
+          isActive: true,
+          isVisible: true,
+          activatedAt: new Date(),
+        })
+        .returning();
+
+      await tx.insert(creatorSystemConfigs).values({
+        creatorId: chef.id,
+        configJson: mapQuestionnaireToSystemConfig(answers),
+        version: 1,
+      });
+
+      await tx.insert(creatorOnboardingSubmissions).values({
+        creatorId: chef.id,
+        answersJson: {
+          ...answers,
+          requestedProgram: "launch",
+          simulatedDevJourney: journeyId,
+        },
+        source: "in_app",
+      });
+    });
+
+    journey.simulatedStages.push(
+      "chef_application",
+      "chef_approval",
+      "chef_studio_provisioned"
+    );
+
+    const customer = await createDisposableUser({
+      journeyId,
+      roleTag: "client",
+      firstName: "Test",
+      lastName: "Kitchen Customer",
+      language: params.language,
+      onboardingComplete: true,
+      planLookupKey: "mpm_premium",
+      billingState: "active",
+    });
+
+    journey.personas.push({
+      userId: customer.id,
+      email: customer.email,
+      username: customer.username,
+      label: "Chef Kitchen Customer",
+      roleKind: "client",
+      professionalRole: null,
+    });
+
+    journey.simulatedStages.push(
+      "chef_customer_account_created"
+    );
+  }
 
   // Provision simulated Studio / Clinic / Business workspace when starting activated
   if (params.startingPoint === "start_activated") {
@@ -928,6 +1053,105 @@ export async function resetDevTestJourney(journeyId: string): Promise<{
     if (isDisposableDevTestEmail(row.email) && row.email.toLowerCase().startsWith(prefixPattern)) {
       verifiedDisposableIds.push(row.id);
     }
+  }
+
+
+  // Creator cleanup is restricted to previously verified
+  // disposable account IDs from this journey.
+  if (verifiedDisposableIds.length > 0) {
+    await db.transaction(async tx => {
+      const ownedChefs = await tx
+        .select({ id: creators.id, slug: creators.slug })
+        .from(creators)
+        .where(inArray(creators.userId, verifiedDisposableIds))
+        .for("update");
+
+      if (!ownedChefs.length) return;
+
+      const ids = ownedChefs.map(row => row.id);
+      const slugs = ownedChefs.map(row => row.slug);
+      const disposable = new Set(verifiedDisposableIds);
+
+      const linked = await tx.select({ id: users.id })
+        .from(users)
+        .where(inArray(users.activeSystem, slugs));
+
+      if (linked.some(row => !disposable.has(row.id))) {
+        throw new Error(
+          "Refused creator cleanup: unrelated account association"
+        );
+      }
+
+      const collections = await tx
+        .select({ id: chefSignatureCollections.id })
+        .from(chefSignatureCollections)
+        .where(inArray(chefSignatureCollections.creatorId, ids));
+
+      const items = await tx
+        .select({ id: chefSignatureItems.id })
+        .from(chefSignatureItems)
+        .where(inArray(chefSignatureItems.creatorId, ids));
+
+      const collectionIds = collections.map(row => row.id);
+      const itemIds = items.map(row => row.id);
+
+      if (collectionIds.length || itemIds.length) {
+        const links = await tx
+          .select()
+          .from(chefSignatureCollectionItems)
+          .where(or(
+            inArray(
+              chefSignatureCollectionItems.collectionId,
+              collectionIds
+            ),
+            inArray(
+              chefSignatureCollectionItems.itemId,
+              itemIds
+            )
+          ));
+
+        const ownedCollections = new Set(collectionIds);
+        const ownedItems = new Set(itemIds);
+
+        if (links.some(link =>
+          !ownedCollections.has(link.collectionId) ||
+          !ownedItems.has(link.itemId)
+        )) {
+          throw new Error(
+            "Refused creator cleanup: unrelated catalog association"
+          );
+        }
+
+        if (collectionIds.length) {
+          await tx.delete(chefSignatureCollectionItems)
+            .where(inArray(
+              chefSignatureCollectionItems.collectionId,
+              collectionIds
+            ));
+        }
+      }
+
+      await tx.delete(chefSignatureImports)
+        .where(inArray(chefSignatureImports.creatorId, ids));
+
+      await tx.delete(chefSignatureItems)
+        .where(inArray(chefSignatureItems.creatorId, ids));
+
+      await tx.delete(chefSignatureCollections)
+        .where(inArray(chefSignatureCollections.creatorId, ids));
+
+      await tx.delete(creatorMeals)
+        .where(inArray(creatorMeals.creatorId, ids));
+
+      await tx.delete(creatorSystemConfigs)
+        .where(inArray(creatorSystemConfigs.creatorId, ids));
+
+      await tx.delete(creatorOnboardingSubmissions)
+        .where(inArray(creatorOnboardingSubmissions.creatorId, ids));
+
+      await tx.delete(creators)
+        .where(inArray(creators.id, ids));
+    });
   }
 
   // Clean up dependent disposable studios & businesses owned by these test accounts first

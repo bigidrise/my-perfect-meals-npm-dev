@@ -823,6 +823,10 @@ async function initializeApp() {
           await runBusinessPilotAuthorizationMigration(database as any);
           const { runOrganizationWorkspaceMigration } = await import("./db/migrations/runOrganizationWorkspaceMigration");
           await runOrganizationWorkspaceMigration(database as any);
+          const { runChefStudioLevelMigration } = await import(
+            "./db/migrations/runChefStudioLevelMigration"
+          );
+          await runChefStudioLevelMigration(database as any);
           const { runBusinessCommercialAccessMigration } = await import("./db/migrations/runBusinessCommercialAccessMigration");
           await runBusinessCommercialAccessMigration(database as any);
            const { runOrganizationPartnerRevenueMigration } = await import("./db/migrations/runOrganizationPartnerRevenueMigration");

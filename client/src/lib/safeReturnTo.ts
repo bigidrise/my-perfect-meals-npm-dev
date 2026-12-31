@@ -92,9 +92,22 @@ export function isBusinessIntentPath(path: string): boolean {
   );
 }
 
+// Only the dedicated chef invitation route may use this handoff.
+export function isChefKitchenJoinPath(path: string): boolean {
+  const safe = sanitizeReturnTo(path);
+  if (!safe) return false;
+
+  const pathname = safe.split(/[?#]/, 1)[0];
+
+  return /^\/join\/kitchen\/[a-z0-9_-]{2,80}$/.test(pathname);
+}
+
 export function savePostOnboardingReturnTo(path: string | null | undefined): void {
   const safe = sanitizeReturnTo(path);
-  if (!safe || !isBusinessIntentPath(safe)) return;
+  if (!safe || (
+      !isBusinessIntentPath(safe) &&
+      !isChefKitchenJoinPath(safe)
+  )) return;
   try {
     sessionStorage.setItem(POST_ONBOARDING_RETURN_KEY, safe);
   } catch {

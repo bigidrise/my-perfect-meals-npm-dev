@@ -1507,6 +1507,126 @@ export default function PricingPage() {
           </p>
         </div>
 
+
+        <section
+          data-testid="chef-launch-pricing"
+          className="mb-12 space-y-5"
+        >
+          <div className="text-center">
+            <h2 className="text-2xl font-bold text-white">
+              {isEs ? "Estudio de chefs — Carrera hacia los 100" : "Chef Studio — Race to 100"}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <Card className="bg-black/40 border-orange-500/40 text-white flex flex-col">
+              <CardHeader className="space-y-3">
+                <h3 className="text-xl font-semibold">
+                  {isEs ? "Membresía del chef" : "Chef Studio Membership"}
+                </h3>
+
+                <p className="text-3xl font-bold">
+                  $44.99
+                  <span className="text-sm font-normal">
+                    {isEs ? " / mes" : " / month"}
+                  </span>
+                </p>
+
+                <p className="text-sm text-white/90">
+                  {isEs
+                    ? "Para creadores culinarios aprobados. Sin costo de desarrollo personalizado para participar."
+                    : "For approved culinary creators. No custom-build fee to participate."}
+                </p>
+              </CardHeader>
+
+              <CardContent className="flex-1 space-y-2">
+                {(isEs ? [
+                  "Estudio de chef personalizado",
+                  "Colección de recetas",
+                  "Membresía personal de My Perfect Meals",
+                  "Recursos de marketing y herramientas de referidos",
+                  "50% de comisión sobre pagos elegibles durante 48 meses",
+                  "Mínimo de 5.000 seguidores y aprobación"
+                ] : [
+                  "Your personalized Chef Studio",
+                  "Manage your published recipe collection",
+                  "Personal My Perfect Meals membership",
+                  "Marketing and referral resources",
+                  "50% commission on qualifying payments for 48 months",
+                  "Minimum 5,000 followers and approval"
+                ]).map(label => (
+                  <div key={label} className="flex gap-2 items-start">
+                    <Check className="h-4 w-4 text-orange-400 shrink-0 mt-1" />
+                    <span className="text-sm">{label}</span>
+                  </div>
+                ))}
+              </CardContent>
+
+              <div className="p-5">
+                <Button
+                  onClick={() => setLocation(
+                    user && !user.id.startsWith("guest-")
+                      ? "/business-center/creator-studio"
+                      : "/creator-studio"
+                  )}
+                  className="w-full h-auto min-h-11 py-3 whitespace-normal bg-orange-600 font-semibold"
+                >
+                  {isEs ? "Explorar y solicitar acceso" : "Explore Chef Studio & Apply"}
+                </Button>
+              </div>
+            </Card>
+
+            <Card className="bg-black/40 border-white/20 text-white flex flex-col">
+              <CardHeader className="space-y-3">
+                <h3 className="text-xl font-semibold">
+                  {isEs ? "Seguidores del chef — Pro" : "Chef's Followers — Pro"}
+                </h3>
+
+                <p className="text-3xl font-bold">
+                  $29.99
+                  <span className="text-sm font-normal">
+                    {isEs ? " / mes" : " / month"}
+                  </span>
+                </p>
+              </CardHeader>
+
+              <CardContent className="flex-1 space-y-2">
+                {(isEs ? [
+                  "Explora la colección publicada de tu chef",
+                  "Personaliza las recetas con tu perfil nutricional",
+                  "Guarda tus comidas favoritas",
+                  "Todas las funciones existentes de Pro"
+                ] : [
+                  "Explore your chef's published recipe library",
+                  "Personalize recipes to your nutrition profile",
+                  "Save your favorite meals",
+                  "All existing Pro features"
+                ]).map(label => (
+                  <div key={label} className="flex gap-2 items-start">
+                    <Check className="h-4 w-4 text-green-400 shrink-0 mt-1" />
+                    <span className="text-sm">{label}</span>
+                  </div>
+                ))}
+              </CardContent>
+
+              <div className="p-5">
+                <Button
+                  onClick={() => document
+                    .getElementById("pricing-plan-mpm_premium")
+                    ?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "center"
+                    })
+                  }
+                  className="w-full h-auto min-h-11 py-3 whitespace-normal"
+                >
+                  {isEs ? "Ver membresía Pro" : "View Pro Membership"}
+                </Button>
+              </div>
+            </Card>
+          </div>
+        </section>
+
         {/* Creator Studio */}
         <div className="mb-12">
           <div className="text-center mb-6">
@@ -1545,7 +1665,7 @@ export default function PricingPage() {
               <div className="p-5">
                 <Button
                   className="w-full bg-orange-600 hover:bg-orange-500 text-white font-semibold"
-                  onClick={() => window.location.href = "/creator-studio"}
+                  onClick={() => setLocation(user && !user.id.startsWith("guest-") ? "/business-center/creator-studio" : "/creator-studio")}
                 >
                   {pricingText("Start Your Build")}
                 </Button>

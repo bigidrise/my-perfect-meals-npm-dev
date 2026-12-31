@@ -424,7 +424,7 @@ import BeachBodyMealBoard from "@/pages/BeachBodyMealBoard";
 import MacroCounter from "@/pages/MacroCalculator";
 // DELETED: AdultBeverageHubPage, HealthyKidsMeals, KidsMealsHub, ToddlersMealsHub
 import LifestyleLandingPage from "@/pages/LifestyleLandingPage"; // Renamed from EmotionAIHub
-import { isExactPublicMarketingRoute } from "@/lib/publicRoutePolicy";
+import { isPublicMarketingRoute } from "@/lib/publicRoutePolicy";
 import GLP1MealsTracking from "@/pages/GLP1MealsTracking";
 import { canEnterStudio } from "@shared/studioAccess";
 
@@ -887,6 +887,10 @@ const GatedCertificationQuiz = () => <BusinessSuiteGate><CertificationQuiz /></B
 const GatedCertificationLesson = () => <BusinessSuiteGate><CertificationLesson /></BusinessSuiteGate>;
 const GatedCertificationDashboard = () => <BusinessSuiteGate><CertificationDashboard /></BusinessSuiteGate>;
 const GatedPartnerProgramsHub = () => <BusinessSuiteGate><PartnerProgramsHub /></BusinessSuiteGate>;
+const GatedCreatorStudioLanding = () => <BusinessSuiteGate><CreatorStudioLanding /></BusinessSuiteGate>;
+const GatedCreatorStudioStart = () => <BusinessSuiteGate><CreatorStartPage /></BusinessSuiteGate>;
+const GatedCreatorStudioSetup = () => <BusinessSuiteGate><CreatorSetupPage /></BusinessSuiteGate>;
+const GatedCreatorStudioWorkspace = () => <BusinessSuiteGate><CreatorStudioPage /></BusinessSuiteGate>;
 const GatedPartnerManagement = () => <BusinessSuiteGate><PartnerManagement /></BusinessSuiteGate>;
 const GatedHowPartnershipsWork = () => <BusinessSuiteGate><HowPartnershipsWork /></BusinessSuiteGate>;
 const GatedFoundingPartnerProgram = () => <BusinessSuiteGate><FoundingPartnerProgram /></BusinessSuiteGate>;
@@ -1117,7 +1121,7 @@ export default function Router() {
   ];
 
   const isUngatedRoute =
-    isExactPublicMarketingRoute(location) ||
+    isPublicMarketingRoute(location) ||
     ungatedRoutes.some(r => location === r || location.startsWith(r + "/"));
   const isMacroRoute = location === "/macro-counter" || location.startsWith("/macro-counter");
 
@@ -1546,6 +1550,10 @@ export default function Router() {
         <Route path="/business-center/affiliate/:pathId/certification/:moduleId" component={GatedCertificationLesson} />
         <Route path="/business-center/affiliate/:pathId/certification" component={GatedCertificationDashboard} />
         <Route path="/business-center/partners" component={GatedPartnerProgramsHub} />
+        <Route path="/business-center/creator-studio/start" component={GatedCreatorStudioStart} />
+        <Route path="/business-center/creator-studio/setup" component={GatedCreatorStudioSetup} />
+        <Route path="/business-center/creator-studio/workspace" component={GatedCreatorStudioWorkspace} />
+        <Route path="/business-center/creator-studio" component={GatedCreatorStudioLanding} />
         <Route path="/business-center/partners/manage" component={GatedPartnerManagement} />
         <Route path="/business-center/how-partnerships-work" component={GatedHowPartnershipsWork} />
         <Route path="/business-center/founding-affiliate" component={GatedFoundingAffiliatePage} />
@@ -1564,6 +1572,8 @@ export default function Router() {
         {/* Promotion Engine */}
         <Route path="/business-center/promotions" component={PromotionsHub} />
         <Route path="/join/promo/:token" component={PromoRedemption} />
+        <Route path="/join/kitchen/:slug"
+          component={lazy(() => import("@/pages/kitchen/ChefKitchenInvitation"))} />
         <Route path="/join/studio" component={lazy(() => import("@/pages/JoinStudio"))} />
         <Route path="/admin/campaigns" component={GuardedAdminCampaignManager} />
         <Route path="/admin/bug-reports" component={GuardedBugReportsDashboard} />

@@ -1749,6 +1749,10 @@ async function start() {
     const { db: dbWorkspace } = await import("./db");
     const { runOrganizationWorkspaceMigration } = await import("./db/migrations/runOrganizationWorkspaceMigration");
     await runOrganizationWorkspaceMigration(dbWorkspace);
+    const { runChefStudioLevelMigration } = await import(
+      "./db/migrations/runChefStudioLevelMigration"
+    );
+    await runChefStudioLevelMigration(dbWorkspace);
   });
   if (startupMaintenanceEnabled()) {
     const { pool } = await import("./db");

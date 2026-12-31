@@ -165,6 +165,17 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    title: "Chef Studio",
+    routes: [
+      { path: "/business-center/partners", label: "1. Partner Programs" },
+      { path: "/business-center/affiliate", label: "2. Affiliate & Creator Program" },
+      { path: "/business-center/creator-studio", label: "3. Creator & Brand Studio" },
+      { path: "/business-center/creator-studio/start", label: "4. Chef Studio Application" },
+      { path: "/business-center/creator-studio/setup", label: "5. Chef Studio Setup Form" },
+      { path: "/business-center/creator-studio/workspace", label: "6. Chef Studio Workspace" },
+    ],
+  },
+  {
     title: "Academy — Platform Mastery (Studio Gate)",
     routes: [
       { path: "/academy", label: "Academy Home" },

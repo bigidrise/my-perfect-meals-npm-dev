@@ -122,7 +122,11 @@ export default function IndustryPartnerships() {
   const backLabel = "Partner Programs";
 
   const resolvePathRoute = (route: string) => {
-    if (!isPublic) return route;
+    if (!isPublic) {
+      return route === "/creator-studio"
+        ? "/business-center/creator-studio"
+        : route;
+    }
     if (route === "/business-center/founding-partner") return "/partners/founding";
     if (route === "/business-center/white-label") return "/partners/white-label";
     if (route === "/creator-studio") {

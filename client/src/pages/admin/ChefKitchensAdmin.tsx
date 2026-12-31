@@ -18,6 +18,16 @@ import {
 } from "lucide-react";
 
 type Kitchen = {
+  studioLevel?: "basic" | "signature";
+  launchApplication?: {
+    submittedAt: string;
+    audience: {
+      platform: string;
+      profileUrl: string;
+      audienceSize: number;
+      activeOriginalContent: boolean;
+    } | null;
+  } | null;
   id: string;
   slug: string;
   displayName: string;
@@ -304,6 +314,70 @@ export default function ChefKitchensAdmin() {
                         {CATEGORY_LABELS[k.creatorCategory] ?? k.creatorCategory}
                       </span>
                     </div>
+                    {k.launchApplication && (
+                      <div className="my-3 rounded-lg border border-orange-500/30 bg-orange-950/20 p-3 space-y-2">
+                        <p className="text-sm font-semibold text-orange-300">
+                          Race to 100 Application
+                        </p>
+
+                        <p className="text-sm font-semibold text-white">
+                          Studio Level: {k.studioLevel === "signature"
+                            ? "Signature"
+                            : "Basic"}
+                        </p>
+
+                        {k.studioLevel !== "signature" && (
+                          <button
+                            type="button"
+                            disabled={!!actionLoading}
+                            onClick={() => {
+                              if (window.confirm(
+                                "Grant the Signature Studio upgrade? This unlocks additional studio capacity without processing payment."
+                              )) {
+                                apiAction(
+                                  "PATCH",
+                                  `/${k.slug}`,
+                                  { studioLevel: "signature" },
+                                  "Signature Studio granted"
+                                );
+                              }
+                            }}
+                            className="rounded-lg border border-amber-500/40 text-amber-300 px-3 py-2 text-sm font-semibold whitespace-normal disabled:opacity-50"
+                          >
+                            Grant Signature Upgrade
+                          </button>
+                        )}
+
+
+                        {k.launchApplication.audience ? (
+                          <>
+                            <p className="text-sm text-white">
+                              {k.launchApplication.audience.audienceSize.toLocaleString()}
+                              {" followers / subscribers — "}
+                              {k.launchApplication.audience.platform}
+                            </p>
+
+                            <a
+                              href={k.launchApplication.audience.profileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block text-sm text-orange-300 underline break-all"
+                            >
+                              Review creator profile
+                            </a>
+
+                            <p className="text-sm text-white/90">
+                              Self-reported audience and 90-day content activity.
+                              Verify before approval.
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-sm text-orange-200">
+                            Qualification information requires review.
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {k.bio && (
                       <p className="text-xs text-white/50 mt-0.5 truncate">{k.bio}</p>
                     )}

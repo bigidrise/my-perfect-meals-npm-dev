@@ -213,6 +213,7 @@ devTestHarnessRouter.post("/journeys/start", async (req, res) => {
   const validTypes: DevJourneyType[] = [
     "new_customer",
     "affiliate_creator",
+    "chef_studio",
     "business_organization",
     "trainer_studio",
     "physician_clinic",

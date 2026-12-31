@@ -48,6 +48,9 @@ interface Props {
   initialExpanded?: boolean;
   /** A package child is a recipe snapshot, not an independently saved row. */
   embeddedMeal?: boolean;
+  onAddToKitchen?: (row: any) => void;
+  kitchenBusy?: boolean;
+
 }
 
 export default function SavedMealRow({
@@ -59,6 +62,8 @@ export default function SavedMealRow({
   isInitiallyExpanded = false,
   initialExpanded = false,
   embeddedMeal = false,
+  onAddToKitchen,
+  kitchenBusy = false,
 }: Props) {
   const { t, i18n } = useTranslation();
   const { t: foodCopy } = useConsumerCopy();
@@ -180,6 +185,20 @@ export default function SavedMealRow({
           </div>}
         </div>
       </div>
+
+
+      {!embeddedMeal && onAddToKitchen && (
+        <div className="px-3 pb-3">
+          <button
+            type="button"
+            disabled={kitchenBusy}
+            onClick={() => onAddToKitchen(row)}
+            className="w-full rounded-lg border border-orange-500/40 bg-orange-500/10 px-3 py-2.5 text-sm font-semibold text-orange-300 disabled:opacity-50"
+          >
+            {t("chefWorkspace.addToKitchen")}
+          </button>
+        </div>
+      )}
 
       {/* Keep the compact collapsed preview below the header; expanded image stays in the body. */}
       {!isExpanded && (!recipePackage || recipePackage.meals.length > 0) && (

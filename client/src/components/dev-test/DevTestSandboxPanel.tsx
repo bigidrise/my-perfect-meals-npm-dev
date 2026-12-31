@@ -62,6 +62,7 @@ interface DevTestSandboxPanelProps {
 const JOURNEY_OPTIONS: Array<{ value: DevJourneyType; label: string }> = [
   { value: "new_customer", label: "New Customer" },
   { value: "affiliate_creator", label: "Affiliate / Creator" },
+  { value: "chef_studio", label: "Chef Studio" },
   { value: "business_organization", label: "Business Organization" },
   { value: "trainer_studio", label: "Trainer's Studio" },
   { value: "physician_clinic", label: "Physician's Clinic" },
@@ -566,7 +567,12 @@ export default function DevTestSandboxPanel({
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-gray-200">3. Starting Point</div>
             <div className="flex flex-wrap gap-2">
-              {STARTING_POINT_OPTIONS.map((opt) => (
+              {STARTING_POINT_OPTIONS.map(opt =>
+                journeyType === "chef_studio" &&
+                opt.value === "start_at_academy"
+                  ? { ...opt, label: "Start at Chef Application" }
+                  : opt
+              ).map((opt) => (
                 <button
                   key={opt.value}
                   onClick={() => setStartingPoint(opt.value)}
@@ -588,7 +594,12 @@ export default function DevTestSandboxPanel({
               <div className="font-semibold text-white">
                 {JOURNEY_OPTIONS.find((j) => j.value === journeyType)?.label} ·{" "}
                 {language === "es" ? "Español" : "English"} ·{" "}
-                {STARTING_POINT_OPTIONS.find((s) => s.value === startingPoint)?.label}
+                {journeyType === "chef_studio" &&
+                  startingPoint === "start_at_academy"
+                    ? "Start at Chef Application"
+                    : STARTING_POINT_OPTIONS.find(
+                        (s) => s.value === startingPoint
+                      )?.label}
               </div>
               <div className="text-[11px] text-gray-300 mt-0.5">
                 No real Stripe charges, no external Rewardful accounts, and all emails captured in Test Inbox.

@@ -1,3 +1,5 @@
+import { ChefPublishedRecipeButton } from "@/components/kitchen/ChefRecipeReview";
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, type ReactNode } from "react";
 import { useLocation, useRoute } from "wouter";
@@ -40,6 +42,7 @@ type KitchenProfile = {
 };
 
 type SignatureItem = {
+  hasReviewedRecipe?: boolean;
   id: string;
   kind: "dish" | "sauce" | "beverage" | "snack" | "recipe";
   title: string;
@@ -141,7 +144,11 @@ function kindLabel(kind: string) {
   }
 }
 
-function SignatureItemCard({ item, primary }: { item: SignatureItem; primary: string }) {
+function SignatureItemCard({ item, primary, slug }: {
+  item: SignatureItem;
+  primary: string;
+  slug: string;
+}) {
   return (
     <div
       className="rounded-2xl overflow-hidden border"
@@ -198,6 +205,12 @@ function SignatureItemCard({ item, primary }: { item: SignatureItem; primary: st
             ))}
           </div>
         )}
+        {item.hasReviewedRecipe && (
+          <ChefPublishedRecipeButton
+            slug={slug}
+            itemId={item.id}
+          />
+        )}
       </div>
     </div>
   );
@@ -238,11 +251,14 @@ function CollectionCard({ collection, primary }: { collection: SignatureCollecti
 }
 
 export default function SignatureKitchenPage() {
+  const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [, params] = useRoute<{ slug: string }>("/kitchen/:slug");
   const slug = params?.slug ?? "";
   const [kitchen, setKitchen] = useState<KitchenProfile | null>(null);
   const [items, setItems] = useState<SignatureItem[]>([]);
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [alphabetical, setAlphabetical] = useState(false);
   const [collections, setCollections] = useState<SignatureCollection[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -307,9 +323,15 @@ export default function SignatureKitchenPage() {
     kitchen.flavorProfiles.length > 0 ||
     kitchen.techniques.length > 0;
 
-  const featuredItems = items.filter((i) => i.isFeatured);
-  const allItems = items;
-  const hasItems = allItems.length > 0;
+  const allItems = items.filter(item =>
+    item.title.toLowerCase().includes(catalogSearch.trim().toLowerCase())
+  ).sort((a, b) =>
+    alphabetical
+      ? a.title.localeCompare(b.title)
+      : Number(b.isFeatured) - Number(a.isFeatured)
+  );
+
+  const hasItems = items.length > 0;
   const hasCollections = collections.length > 0;
   const hasLibrary = hasItems || hasCollections;
 
@@ -512,8 +534,32 @@ export default function SignatureKitchenPage() {
 
           {hasItems ? (
             <div className="grid grid-cols-2 gap-3">
-              {(featuredItems.length > 0 ? featuredItems : allItems).slice(0, 6).map((item) => (
-                <SignatureItemCard key={item.id} item={item} primary={primary} />
+              <div className="col-span-2 flex gap-2">
+                <input
+                  aria-label={t("chefCatalog.search")}
+                  placeholder={t("chefCatalog.search")}
+                  value={catalogSearch}
+                  onChange={e => setCatalogSearch(e.target.value)}
+                  className="min-w-0 flex-1 rounded-lg bg-black border border-white/20 p-3 text-sm text-white"
+                />
+                <button
+                  type="button"
+                  aria-pressed={alphabetical}
+                  onClick={() => setAlphabetical(value => !value)}
+                  className="rounded-lg border border-white/20 px-3 text-sm text-white"
+                >
+                  {alphabetical ? t("chefCatalog.featured") : "A–Z"}
+                </button>
+              </div>
+
+              {!allItems.length && (
+                <p className="col-span-2 text-sm text-white/90">
+                  {t("chefCatalog.noMatches")}
+                </p>
+              )}
+
+              {allItems.map((item) => (
+                <SignatureItemCard key={item.id} item={item} primary={primary} slug={slug} />
               ))}
             </div>
           ) : (
@@ -564,52 +610,28 @@ export default function SignatureKitchenPage() {
 
         <div className="border-t border-white/8" />
 
-        {/* ── HOW SIGNATURE KITCHENS WORK ── */}
-        <div
-          className="rounded-2xl p-5 space-y-4"
-          style={{
-            background: `linear-gradient(135deg, ${primary}0d 0%, #00000099 100%)`,
-            border: `1px solid ${primary}20`,
-          }}
+
+        <details
+          data-walkthrough-target="signature-kitchen-guide"
+          className="rounded-2xl p-4 bg-black/50 border border-orange-500/25"
         >
-          <div className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4" style={{ color: primary }} />
-            <h2 className="text-sm font-semibold text-white">How Signature Kitchens Work</h2>
-          </div>
-          <div className="space-y-3">
-            <div className="flex gap-3">
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-                style={{ backgroundColor: `${primary}20`, border: `1px solid ${primary}35` }}
-              >
-                <BookOpen className="h-3.5 w-3.5" style={{ color: primary }} />
-              </div>
-              <div>
-                <p className="text-white/80 text-sm font-medium">Chef Library</p>
-                <p className="text-white/45 text-xs leading-relaxed mt-0.5">
-                  Real dishes, recipes, flavors, and cooking philosophy form the foundation of this kitchen's identity.
+          <summary className="cursor-pointer text-white font-semibold">
+            {t("signatureKitchenGuide.heading")}
+          </summary>
+
+          <div className="mt-4 space-y-3">
+            {["browse", "create", "fusion", "diet", "servings"].map(key => (
+              <div key={key}>
+                <h3 className="text-sm font-semibold text-orange-300">
+                  {t(`signatureKitchenGuide.${key}.title`)}
+                </h3>
+                <p className="mt-1 text-sm text-gray-200 leading-relaxed">
+                  {t(`signatureKitchenGuide.${key}.text`)}
                 </p>
               </div>
-            </div>
-            <div className="flex gap-3">
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-                style={{ backgroundColor: `${accent}20`, border: `1px solid ${accent}35` }}
-              >
-                <Wand2 className="h-3.5 w-3.5" style={{ color: accent }} />
-              </div>
-              <div>
-                <p className="text-white/80 text-sm font-medium">Adaptive Culinary Intelligence</p>
-                <p className="text-white/45 text-xs leading-relaxed mt-0.5">
-                  My Perfect Meals extends this kitchen's style through AI generation that adapts meals to your goals, lifestyle, and wellness needs — while preserving the chef's flavor identity.
-                </p>
-              </div>
-            </div>
+            ))}
           </div>
-          <p className="text-[11px] text-white/30 leading-relaxed border-t border-white/8 pt-3">
-            Your kitchen remains uniquely yours. The platform adapts the experience around each user while preserving the spirit of the chef's culinary approach.
-          </p>
-        </div>
+        </details>
 
         {/* ── CREATE WITH CHEF CTA ── */}
         {(kitchen.isAdmin || kitchen.isActive) ? (

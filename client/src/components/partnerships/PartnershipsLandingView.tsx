@@ -2,6 +2,7 @@ import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import {
   Star,
+  ChefHat,
   Briefcase,
   Handshake,
   Stethoscope,
@@ -36,6 +37,7 @@ export function PartnershipsLandingView({
     affiliate: isAuth
       ? "/business-center/affiliate"
       : buildAuthUrl({ mode: "signup", returnTo: "/business-center/affiliate" }),
+    creatorStudio: isAuth ? "/business-center/creator-studio" : "/creator-studio",
     business: "/business/start",
     founding: isAuth ? "/business-center/founding-partner" : "/partners/founding",
     healthcare: isAuth ? "/business-center/healthcare" : "/partners/healthcare",
@@ -136,6 +138,35 @@ export function PartnershipsLandingView({
           </button>
         </article>
 
+        {/* Creator & Brand Studio */}
+        <article
+          data-walkthrough-target="business-creator-studio"
+          className="rounded-2xl bg-black/65 border border-orange-500/35 p-5 space-y-3"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-orange-500/20 text-orange-400 shrink-0">
+              <ChefHat className="h-5 w-5" />
+            </div>
+            <h2 className="text-lg font-bold text-white leading-snug">
+              {t("partnershipsLanding.creatorStudio.title")}
+            </h2>
+          </div>
+          <p className="text-orange-300 text-xs font-semibold">
+            {t("partnershipsLanding.creatorStudio.badge")}
+          </p>
+          <p className="text-gray-200 text-sm leading-relaxed">
+            {t("partnershipsLanding.creatorStudio.description")}
+          </p>
+          <button
+            type="button"
+            onClick={() => setLocation(routes.creatorStudio)}
+            className="w-full py-3 px-4 rounded-xl bg-orange-600 text-white font-semibold text-sm flex items-center justify-center gap-2 whitespace-normal"
+          >
+            <span>{t("partnershipsLanding.creatorStudio.cta")}</span>
+            <ChevronRight className="h-4 w-4 shrink-0" />
+          </button>
+        </article>
+
         {/* 2. Business & Professional */}
         <article data-walkthrough-target="business-professional" className="rounded-2xl bg-black/65 border border-orange-500/35 p-5 space-y-3">
           <div className="flex items-start justify-between gap-3">
@@ -198,6 +229,8 @@ export function PartnershipsLandingView({
             <ChevronRight className="h-4 w-4" />
           </button>
         </article>
+
+
       </section>
 
       {/* Additional Opportunities */}

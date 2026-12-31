@@ -36,6 +36,10 @@ export const creators = pgTable("creators", {
   creatorCategory: creatorCategoryEnum("creator_category").notNull().default("standard_creator"),
   status: creatorStatusEnum("status").notNull().default("not_started"),
   tier: creatorTierEnum("tier").notNull().default("self_serve"),
+  studioLevel: varchar("studio_level", { length: 16 })
+    .$type<"basic" | "signature">()
+    .notNull()
+    .default("basic"),
   isActive: boolean("is_active").notNull().default(false),
   isVisible: boolean("is_visible").notNull().default(false),
   isFeatured: boolean("is_featured").notNull().default(false),

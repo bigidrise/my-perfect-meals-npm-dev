@@ -5634,7 +5634,38 @@
     "sourceMercury": "Source: FDA/EPA",
     "sourceListeria": "Source: CDC, FDA"
   },
+  "creatorStudioPage": {
+    "heading": "Creator Studio",
+    "intro": "We build a custom system inside My Perfect Meals — your style, your identity, your audience.",
+    "chefTitle": "Chef Studio",
+    "chefSubtitle": "Full custom build",
+    "chefDescription": "Turn your cooking identity into a system your audience can actually use. Your techniques, flavor philosophy, and style shape every meal generated under your name.",
+    "studioName": "Your studio name appears above the platform sections",
+    "techniques": "Your cooking techniques & flavors power the AI",
+    "catalog": "Your signature meal catalog for your audience",
+    "productCode": "Product code gives your community access to your system",
+    "fullBuild": "full build",
+    "deposit": "$1,250 deposit to start · $1,250 on delivery",
+    "apply": "Apply for Chef Studio",
+    "beverageTitle": "Brand Beverage Studio",
+    "beverageSubtitle": "Product integration layer",
+    "beverageDescription": "Put your branded products inside the beverage and supplement experience. Your product names replace the generics — your audience sees your brand at every recommendation.",
+    "beverageRecipes": "Your product names in beverage recipes and the builder",
+    "supplements": "Branded supplement recommendations throughout",
+    "labels": "Your labels replace generic ingredient names",
+    "fastSetup": "Faster setup — no deep kitchen build required",
+    "customPricing": "Custom pricing",
+    "quote": "Contact us for a quote",
+    "contact": "Get in Touch",
+    "review": "Every Creator Studio is reviewed and built by our team. Applications are not automatically activated — we contact you within 2–3 business days to confirm and collect your deposit."
+  },
   "partnershipsLanding": {
+    "creatorStudio": {
+      "title": "Creator & Brand Studio",
+      "badge": "Custom development — we build it for you",
+      "description": "Build a customized culinary or branded beverage experience inside My Perfect Meals. Applications are reviewed by our team.",
+      "cta": "Explore Creator Studio"
+    },
     "eyebrow": "My Perfect Meals",
     "heading": "Your Passion. Your Business.",
     "subtitle": "Share what you love. Help others. Build your business with My Perfect Meals.",
@@ -7133,6 +7164,10 @@
         "title": "Founding Business Partners",
         "description": "Explore strategic partnership opportunities available through application and consultation."
       },
+      "business-creator-studio": {
+        "title": "Creator & Brand Studio",
+        "description": "Explore custom culinary systems and branded beverage integrations built by the My Perfect Meals team."
+      },
       "business-additional": {
         "title": "Additional partnership opportunities",
         "description": "Explore healthcare, clinical and industry partnerships, white-label solutions and information about how partnerships work."
@@ -7144,6 +7179,20 @@
       "business-consultation": {
         "title": "Request a consultation",
         "description": "If you are unsure which partnership fits your business, use this option to request a consultation with our team."
+      }
+    },
+    "creatorStudio": {
+      "creator-studio-chef": {
+        "title": "Chef Studio",
+        "description": "Review the custom culinary development service, pricing and application process before applying."
+      },
+      "creator-studio-beverage": {
+        "title": "Brand Beverage Studio",
+        "description": "Explore custom beverage and supplement brand integration. Use the contact option to request more information."
+      },
+      "creator-studio-review": {
+        "title": "Application review",
+        "description": "Our team reviews applications before activation. Submitting an application does not automatically activate your studio."
       }
     },
     "organizationDashboard": {
@@ -7709,5 +7758,212 @@
     "law": "These Terms are governed by the laws of the United States and the state where the company is registered.",
     "contactTitle": "11. Contact Us",
     "supportEmail": "Support Email:"
+  },
+  "chefStudioReferral": {
+    "title": "Are You a Chef or Culinary Creator?",
+    "description": "Build your own branded Signature Kitchen, organize and share your recipes, and grow your culinary business with My Perfect Meals.",
+    "commission": "Approved established chefs and influencers: 50% recurring commission for 48 months on qualifying customer subscriptions.",
+    "approval": "This separate partner program requires founder approval. Standard affiliate terms remain unchanged.",
+    "cta": "Explore Chef Studio"
+  },
+  "chefWorkspace": {
+    "createDish": "Create a Dish",
+    "createDishDescription": "Create meals using your kitchen's culinary identity.",
+    "startCreating": "Start Creating",
+    "favorites": "Saved Meals & Favorites",
+    "favoritesDescription": "Open your existing personal recipe collection.",
+    "openFavorites": "Open Favorites",
+    "addToKitchen": "Add to My Kitchen",
+    "draftAdded": "Added to your kitchen",
+    "draftDescription": "Saved as a private draft, not published.",
+    "draftFailed": "Unable to add recipe to your kitchen.",
+    "catalogTitle": "My Kitchen Collection",
+    "catalogEmpty": "No kitchen recipes yet",
+    "catalogHint": "Open Favorites and use Add to My Kitchen to create a private recipe draft.",
+    "catalogEntry": "Catalog item",
+    "privateDraft": "Private draft",
+    "backToStudio": "Back to My Chef Studio",
+    "recipeMaker": "Recipe Maker / Cook from Scratch",
+    "recipeMakerDescription": "Import a recipe using a photograph, voice or text, or create your own recipe from scratch.",
+    "openRecipeMaker": "Open Recipe Maker"
+  },
+  "chefStudioAccess": {
+    "heading": "Chef Studio",
+    "workspace": "My Chef Studio",
+    "kitchen": "Signature Kitchen",
+    "ownerLabel": "My Chef Studio",
+    "customerLabel": "Your Signature Kitchen",
+    "ownerHint": "Manage recipes and your studio",
+    "customerHint": "Discover and personalize recipes"
+  },
+  "chefBranding": {
+    "heading": "Personalize My Kitchen",
+    "name": "Kitchen Name",
+    "bio": "About Your Kitchen",
+    "save": "Save Branding",
+    "saved": "Branding saved.",
+    "failed": "Unable to save branding."
+  },
+  "chefLaunchOffer": {
+    "heading": "Chef Studio Launch Program",
+    "description": "Approved established chefs and influencers receive complimentary Studio setup with a $44.99 monthly membership.",
+    "rate": "Commission on qualifying payments",
+    "term": "Months per referred customer",
+    "approval": "Founder approval is required. The standard custom-build offer remains available separately.",
+    "membership": "Monthly membership",
+    "afterMembership": "Monthly commission after membership",
+    "fiveExample": "Five qualifying Essential subscriptions generate approximately $49.98 per month at the 50% rate, before other expenses and taxes. Earnings depend on qualifying payments and are not guaranteed."
+  },
+  "chefLaunchApplication": {
+    "apply": "Apply for Chef Studio Launch Program",
+    "launchSubtitle": "Founder-approved Chef Studio launch program",
+    "customSubtitle": "Premium Build Service — We build it for you",
+    "launchPrice": "$44.99/month",
+    "waivedSetup": "Studio setup fee waived for approved launch participants.",
+    "customPrice": "$2,500 full build",
+    "customDeposit": "$1,250 deposit to start · $1,250 on delivery",
+    "reviewFirst": "Our team confirms eligibility and payment terms before activation.",
+    "received": "We've received your application. Our team will review your requested program and confirm the applicable terms.",
+    "confirmLaunchTerms": "We confirm your eligibility and monthly membership",
+    "depositStep": "You pay the $1,250 deposit",
+    "activationStep": "Your approved Chef Studio is activated",
+    "balanceStep": "You pay the remaining $1,250"
+  },
+  "signatureKitchenGuide": {
+    "heading": "How to Use My Kitchen",
+    "browse": {
+      "title": "Explore my library",
+      "text": "Browse my signature dishes and collections as they become available."
+    },
+    "create": {
+      "title": "Create a dish with me",
+      "text": "Use Create a Dish to generate a meal inspired by my culinary style."
+    },
+    "fusion": {
+      "title": "Explore fusion",
+      "text": "Request another cuisine or a fusion of cuisines when creating your dish."
+    },
+    "diet": {
+      "title": "Personalize your recipe",
+      "text": "Request a compatible dietary style, such as vegetarian or vegan. Your applicable nutrition and safety rules remain in effect."
+    },
+    "servings": {
+      "title": "Make it yours",
+      "text": "Review the available serving options, ingredients and instructions before saving your meal."
+    }
+  },
+  "chefLaunchEligibility": {
+    "heading": "Race to 100 — Creator Eligibility",
+    "requirements": "Launch applicants must have at least 5,000 followers or subscribers on one established social media platform and consistently publish original culinary content.",
+    "platform": "Primary social media platform",
+    "profile": "Public creator profile URL",
+    "audience": "Followers or subscribers",
+    "contentConfirmation": "I have consistently published original culinary content during the past 90 days.",
+    "review": "Audience authenticity, activity and eligibility are reviewed before approval.",
+    "invalid": "Enter a qualifying audience of at least 5,000, a valid profile URL and confirm your recent content activity."
+  },
+  "chefInvitation": {
+    "heading": "Signature Kitchen",
+    "welcome": "Welcome to {{name}}",
+    "description": "Enjoy your favorite chef's culinary creations with the personalization of My Perfect Meals.",
+    "recipes": "Explore your chef's published recipes.",
+    "personalize": "Adapt meals around your personal nutrition profile and preferences.",
+    "favorites": "Save your favorite meals.",
+    "dashboard": "Return to your chef's kitchen from your dashboard.",
+    "plan": "Explore My Perfect Meals Pro — $29.99/month. Personal nutrition setup is required before joining.",
+    "createAccount": "Create Your Account",
+    "signIn": "Already a Member? Sign In",
+    "completeProfile": "Complete My Nutrition Profile",
+    "viewPlans": "View Membership Plans",
+    "join": "Join This Kitchen",
+    "unavailable": "This kitchen is currently unavailable.",
+    "existingAssociation": "Your account is already associated with another creator system. Contact support before switching.",
+    "joinFailed": "Unable to join this kitchen. Please try again."
+  },
+  "chefCatalog": {
+    "review": "Review and Publish",
+    "publish": "Publish to My Kitchen",
+    "confirm": "I have the right to publish this content and confirm it contains no private information.",
+    "view": "View Recipe",
+    "ingredients": "Ingredients",
+    "instructions": "Cooking Instructions",
+    "servings_one": "{{count}} serving",
+    "servings_other": "{{count}} servings",
+    "original": "Original chef recipe — not yet personalized to your nutrition profile.",
+    "search": "Search recipes",
+    "featured": "Featured first",
+    "noMatches": "No matching recipes.",
+    "reload": "Review Again",
+    "failed": "Unable to load or publish this recipe.",
+    "errors": {
+      "CHEF_CATALOG_CAPACITY_REACHED": "Your published collection has reached its current capacity.",
+      "SOURCE_FAVORITE_NOT_FOUND": "The original saved meal is unavailable.",
+      "RECIPE_REVIEW_REQUIRED": "Review this recipe's ingredients, instructions and serving yield.",
+      "KITCHEN_NOT_VISIBLE": "Your kitchen must be approved for customer visibility.",
+      "RECIPE_CHANGED_REVIEW_AGAIN": "The recipe changed. Review it again."
+    },
+    "personalize": "Personalize This Recipe",
+    "profileRequired": "Complete your personal nutrition onboarding before personalizing recipes."
+  },
+  "chefStudioTraining": {
+    "heading": "How to Use Your Chef Studio",
+    "intro": "Learn at your own pace. Chef Studio training is optional and does not require Academy certification.",
+    "setup": {
+      "title": "Personalize your studio",
+      "description": "Set your studio name and introduction so your audience recognizes your signature kitchen."
+    },
+    "import": {
+      "title": "Bring your recipes",
+      "description": "Use Recipe Maker to enter recipes, upload recipe photographs, paste written instructions or transcripts, or dictate your cooking instructions."
+    },
+    "publish": {
+      "title": "Build your recipe collection",
+      "description": "Save recipes to Favorites, add them to your kitchen as private drafts, review their ingredients and instructions, then publish them."
+    },
+    "personalize": {
+      "title": "Show your audience what is possible",
+      "description": "Demonstrate how members can personalize your recipes using cuisine preferences, dietary needs and serving sizes. My Perfect Meals applies its existing nutrition and safety safeguards."
+    },
+    "referrals": {
+      "title": "Grow your audience",
+      "description": "Use your approved studio invitation and referral tools once activated. Never share private account information or make unsupported health or earnings claims."
+    },
+    "marketing": {
+      "title": "Market your kitchen",
+      "description": "Show your audience how your signature recipes work inside My Perfect Meals. Follow the platform's marketing guidelines."
+    }
+  },
+  "chefKitchenSharing": {
+    "heading": "Share Your Signature Kitchen",
+    "description": "Share your kitchen code or personalized invitation with your audience.",
+    "productCode": "Kitchen Product Code",
+    "invitationLink": "Kitchen Invitation Link",
+    "attribution": "Rewardful referral links and promotional codes are managed separately. This kitchen link does not establish commission attribution.",
+    "haveCode": "Have a Chef Kitchen Code?",
+    "invalidCode": "Enter a valid chef kitchen code.",
+    "continue": "Continue to Kitchen"
+  },
+  "chefRewardful": {
+    "heading": "My Business & Earnings",
+    "description": "Your Chef Studio referral account, commissions and promotional tools will be connected through the dedicated Chef Rewardful program.",
+    "status": "Account setup status",
+    "loading": "Checking your account...",
+    "approvalRequired": "Chef Studio approval is required.",
+    "membershipRequired": "An eligible active Clinical membership is required.",
+    "campaignPending": "The Chef Rewardful campaign is awaiting configuration.",
+    "verificationPending": "Your account is ready for further commercial verification. Referral tools are not activated yet.",
+    "unavailable": "Account status is temporarily unavailable.",
+    "membership": "View Clinical Membership",
+    "trainingOptional": "Chef Studio training is optional. Academy certification is not required."
+  },
+  "studioMarketing": {
+    "heading": "Marketing Center",
+    "monthly": "Monthly Marketing Materials",
+    "monthlyDescription": "Download My Perfect Meals marketing content prepared for our creator community.",
+    "awaitingMaterials": "New materials will appear here when available.",
+    "partner": "Marketing partner of My Perfect Meals.",
+    "personalized": "Want personalized marketing for your own business? Connect directly with Bright Minds Studio.",
+    "explore": "Explore Personalized Marketing",
+    "comingSoon": "Coming soon"
   }
 }

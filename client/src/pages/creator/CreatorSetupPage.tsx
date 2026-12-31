@@ -1,3 +1,9 @@
+import {
+  chefLaunchAudienceSchema,
+  CHEF_LAUNCH_MIN_AUDIENCE,
+  CHEF_LAUNCH_PLATFORMS,
+} from "@shared/chefLaunchEligibility";
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
@@ -162,9 +168,25 @@ function YesNoPill({ value, onChange }: { value: boolean; onChange: (v: boolean)
 }
 
 export default function CreatorSetupPage() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+  const { t } = useTranslation();
+  const launchApplication =
+    new URLSearchParams(window.location.search).get("program") === "launch";
+
+  const businessEntry = location.startsWith("/business-center/creator-studio");
   const { user } = useAuth();
   const [step, setStep] = useState(0);
+  const [launchAudience, setLaunchAudience] = useState({
+    platform: "instagram",
+    profileUrl: "",
+    audienceSize: "",
+    activeOriginalContent: false,
+  });
+
+  const audienceResult = chefLaunchAudienceSchema.safeParse({
+    ...launchAudience,
+    audienceSize: Number(launchAudience.audienceSize),
+  });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -206,16 +228,20 @@ export default function CreatorSetupPage() {
           </div>
           <h1 className="text-2xl font-bold text-white mb-3">Application Received</h1>
           <p className="text-white/60 text-sm leading-relaxed mb-8">
-            We've received your Chef Studio application. Our team will review it and reach out within 2–3 business days to confirm and collect your deposit.
+            {t("chefLaunchApplication.received")}
           </p>
           <div className="bg-white/5 rounded-xl border border-white/10 p-4 mb-8 text-left space-y-2">
             <p className="text-xs text-white/50 uppercase tracking-wider font-medium mb-3">What happens next</p>
             {[
               "We review your application",
               "We contact you to confirm your build",
-              "You pay the $1,250 deposit",
+              t(launchApplication
+                ? "chefLaunchApplication.confirmLaunchTerms"
+                : "chefLaunchApplication.depositStep"),
               "We build and deliver your system",
-              "You pay the remaining $1,250",
+              t(launchApplication
+                ? "chefLaunchApplication.activationStep"
+                : "chefLaunchApplication.balanceStep"),
             ].map((step, i) => (
               <div key={i} className="flex items-center gap-3">
                 <span className="w-5 h-5 rounded-full bg-orange-500/20 border border-orange-500/30 text-orange-300 text-[10px] font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
@@ -224,10 +250,10 @@ export default function CreatorSetupPage() {
             ))}
           </div>
           <button
-            onClick={() => setLocation("/lifestyle")}
+            onClick={() => setLocation(businessEntry ? "/business-center/partners" : "/lifestyle")}
             className="w-full py-3 text-sm text-white/50 hover:text-white/80 transition-colors"
           >
-            <BackNavigationLabel label="Back to Lifestyle Hub" />
+            <BackNavigationLabel label={businessEntry ? "Business Suite" : "Back to Lifestyle Hub"} />
           </button>
         </div>
       </motion.div>
@@ -235,7 +261,7 @@ export default function CreatorSetupPage() {
   }
 
   if (user?.isCreator) {
-    setLocation("/creator/studio");
+    setLocation(businessEntry ? "/business-center/creator-studio/workspace" : "/creator/studio");
     return null;
   }
 
@@ -255,7 +281,8 @@ export default function CreatorSetupPage() {
   }
 
   function canAdvance(): boolean {
-    if (step === 0) return form.name.trim().length >= 2;
+    if (step === 0) return form.name.trim().length >= 2 &&
+      (!launchApplication || audienceResult.success);
     if (step === 1) return form.supports.length > 0;
     if (step === 2) return form.techniques.length > 0;
     if (step === 3) return form.flavors.length > 0;
@@ -263,6 +290,10 @@ export default function CreatorSetupPage() {
   }
 
   async function submit() {
+    if (launchApplication && !audienceResult.success) {
+      setError(t("chefLaunchEligibility.invalid"));
+      return;
+    }
     if (form.name.trim().length < 2) {
       setError("A studio name is required before creating your studio.");
       return;
@@ -280,6 +311,10 @@ export default function CreatorSetupPage() {
     try {
       const slug = form.slug || slugify(form.name);
       const body = {
+        requestedProgram: launchApplication ? "launch" : "custom-build",
+        ...(launchApplication && audienceResult.success
+          ? { launchAudience: audienceResult.data }
+          : {}),
         name: form.name.trim(),
         slug,
         type: form.type,
@@ -321,6 +356,82 @@ export default function CreatorSetupPage() {
       subtitle: "This is how your audience will know you.",
       content: (
         <div className="space-y-4">
+          {launchApplication && (
+            <section className="rounded-xl bg-orange-950/20 border border-orange-500/30 p-4 space-y-3">
+              <h2 className="font-semibold text-white">
+                {t("chefLaunchEligibility.heading")}
+              </h2>
+
+              <p className="text-sm text-white/90">
+                {t("chefLaunchEligibility.requirements")}
+              </p>
+
+              <label className="block text-sm text-white">
+                {t("chefLaunchEligibility.platform")}
+                <select
+                  value={launchAudience.platform}
+                  onChange={e => setLaunchAudience(v => ({
+                    ...v, platform: e.target.value
+                  }))}
+                  className="mt-1 w-full rounded-lg bg-black border border-white/20 p-3"
+                >
+                  {CHEF_LAUNCH_PLATFORMS.map(platform => (
+                    <option key={platform} value={platform}>
+                      {platform === "youtube" ? "YouTube" :
+                       platform === "tiktok" ? "TikTok" :
+                       platform === "facebook" ? "Facebook" : "Instagram"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-sm text-white">
+                {t("chefLaunchEligibility.profile")}
+                <input
+                  type="url"
+                  value={launchAudience.profileUrl}
+                  onChange={e => setLaunchAudience(v => ({
+                    ...v, profileUrl: e.target.value
+                  }))}
+                  placeholder="https://"
+                  maxLength={500}
+                  className="mt-1 w-full rounded-lg bg-black border border-white/20 p-3"
+                />
+              </label>
+
+              <label className="block text-sm text-white">
+                {t("chefLaunchEligibility.audience")}
+                <input
+                  type="number"
+                  min={CHEF_LAUNCH_MIN_AUDIENCE}
+                  max={1000000000}
+                  step={1}
+                  value={launchAudience.audienceSize}
+                  onChange={e => setLaunchAudience(v => ({
+                    ...v, audienceSize: e.target.value
+                  }))}
+                  className="mt-1 w-full rounded-lg bg-black border border-white/20 p-3"
+                />
+              </label>
+
+              <label className="flex items-start gap-3 text-sm text-white">
+                <input
+                  type="checkbox"
+                  checked={launchAudience.activeOriginalContent}
+                  onChange={e => setLaunchAudience(v => ({
+                    ...v, activeOriginalContent: e.target.checked
+                  }))}
+                  className="mt-1 shrink-0"
+                />
+                {t("chefLaunchEligibility.contentConfirmation")}
+              </label>
+
+              <p className="text-sm text-orange-200">
+                {t("chefLaunchEligibility.review")}
+              </p>
+            </section>
+          )}
+
           <div>
             <label className="text-xs text-white/60 font-medium uppercase tracking-wider block mb-2">Studio Name</label>
             <input
@@ -463,7 +574,10 @@ export default function CreatorSetupPage() {
 
         <div className="flex items-center gap-3 mb-8">
           <button
-            onClick={() => step > 0 ? setStep(s => s - 1) : setLocation("/creator/start")}
+            onClick={() => step > 0 ? setStep(s => s - 1) : setLocation(
+              (businessEntry ? "/business-center/creator-studio/start" : "/creator/start")
+              + (launchApplication ? "?program=launch" : "")
+            )}
             className="p-2 rounded-lg bg-white/5 text-white/60 hover:text-white transition-colors"
           >
             <ArrowLeft className="h-4 w-4" /><span className="sr-only"><BackNavigationLabel /></span>

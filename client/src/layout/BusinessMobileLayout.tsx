@@ -18,7 +18,7 @@ type ActiveWorkspace = {
 };
 
 const MOBILE_BUSINESS_NAV = [
-  { path: "/business-center/partners", label: "businessNavigation.partners", icon: Handshake, alsoMatches: ["/business-center"] },
+  { path: "/business-center/partners", label: "businessNavigation.partners", icon: Handshake, alsoMatches: ["/business-center", "/business-center/creator-studio", "/business-center/creator-studio/start", "/business-center/creator-studio/setup", "/business-center/creator-studio/workspace"] },
   { path: "/business-organizations", label: "businessNavigation.organizations", icon: Building2 },
   { path: "/business-dashboard", label: "businessNavigation.dashboard", icon: CircleGauge },
   { path: "/org-success-center", label: "businessNavigation.success", icon: Handshake },
@@ -32,6 +32,7 @@ function titleForRoute(path: string): string {
   }
   if (path === "/org-success-center") return "businessNavigation.successCenter";
   if (path.startsWith("/business-center/academy")) return "routeTitles.academy";
+  if (path === "/business-center/creator-studio" || path.startsWith("/business-center/creator-studio/")) return "routeTitles.creatorBrandStudio";
   if (path === "/business-center" || path.startsWith("/business-center/partners")) return "routeTitles.partnerPrograms";
   if (path.startsWith("/business-center/promotions")) return "routeTitles.promotions";
   if (path.startsWith("/business-center/affiliate")) return "businessNavigation.partnerRevenue";

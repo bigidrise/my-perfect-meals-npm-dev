@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useLocation } from "wouter";
 import { useEffect } from "react";
@@ -6,7 +7,12 @@ import { ChefHat, Sparkles, BookOpen, Users, ArrowRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function CreatorStartPage() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+  const { t } = useTranslation();
+  const launchApplication =
+    new URLSearchParams(window.location.search).get("program") === "launch";
+
+  const businessEntry = location.startsWith("/business-center/creator-studio");
   const { user } = useAuth();
 
   useEffect(() => {
@@ -15,7 +21,7 @@ export default function CreatorStartPage() {
   }, []);
 
   if (user?.isCreator) {
-    setLocation("/creator/studio");
+    setLocation(businessEntry ? "/business-center/creator-studio/workspace" : "/creator/studio");
     return null;
   }
 
@@ -38,7 +44,7 @@ export default function CreatorStartPage() {
           Chef Studio Application
         </h1>
         <p className="text-orange-300 text-sm text-center mb-8 font-medium">
-          Premium Build Service — We build it for you
+          {t(launchApplication ? "chefLaunchApplication.launchSubtitle" : "chefLaunchApplication.customSubtitle")}
         </p>
 
         <div className="space-y-4 mb-10">
@@ -86,13 +92,16 @@ export default function CreatorStartPage() {
         </div>
 
         <div className="bg-white/5 rounded-xl border border-white/10 p-4 mb-6 text-center">
-          <p className="text-white/80 text-sm font-semibold">$2,500 full build</p>
-          <p className="text-white/50 text-xs mt-1">$1,250 deposit to start · $1,250 on delivery</p>
-          <p className="text-white/40 text-[10px] mt-2">Payment is collected after we review your application</p>
+          <p className="text-white/80 text-sm font-semibold">{t(launchApplication ? "chefLaunchApplication.launchPrice" : "chefLaunchApplication.customPrice")}</p>
+          <p className="text-white/50 text-xs mt-1">{t(launchApplication ? "chefLaunchApplication.waivedSetup" : "chefLaunchApplication.customDeposit")}</p>
+          <p className="text-white/40 text-[10px] mt-2">{t("chefLaunchApplication.reviewFirst")}</p>
         </div>
 
         <button
-          onClick={() => setLocation("/creator/setup")}
+          onClick={() => setLocation(
+            (businessEntry ? "/business-center/creator-studio/setup" : "/creator/setup")
+            + (launchApplication ? "?program=launch" : "")
+          )}
           className="w-full flex items-center justify-center gap-2 py-4 px-6 rounded-xl bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white font-semibold text-base transition-colors"
         >
           Start Your Application
@@ -100,7 +109,7 @@ export default function CreatorStartPage() {
         </button>
 
         <button
-          onClick={() => setLocation("/creator-studio")}
+          onClick={() => setLocation(businessEntry ? "/business-center/creator-studio" : "/creator-studio")}
           className="w-full mt-3 py-3 text-sm text-white/50 hover:text-white/80 transition-colors"
         >
           <BackNavigationLabel />

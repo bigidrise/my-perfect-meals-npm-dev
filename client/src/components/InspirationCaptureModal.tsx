@@ -62,6 +62,7 @@ interface RecipeMakerAdvisoryState {
 }
 
 interface InspirationCaptureModalProps {
+  initialRecipeText?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   destination?: "recipe" | "smart-scan";
@@ -217,17 +218,20 @@ export default function InspirationCaptureModal({
   profileId,
   profileName,
   onScanResult,
+  initialRecipeText,
 }: InspirationCaptureModalProps) {
   const { t, i18n } = useTranslation();
   const { t: foodCopy } = useConsumerCopy();
   const isSmartScan = destination === "smart-scan";
+  const hasRecipePrefill =
+    destination === "recipe" && Boolean(initialRecipeText);
   const isCompanionScan = isSmartScan && profileType === "companion" && !!profileName;
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
   // Restore last recipe scan when modal opens (recipe destination only)
   useEffect(() => {
-    if (!open || destination !== "recipe") return;
+    if (!open || destination !== "recipe" || hasRecipePrefill) return;
     try {
       const saved = localStorage.getItem("mpm.recipe.lastScan");
       if (saved) {
@@ -263,10 +267,14 @@ export default function InspirationCaptureModal({
   const [phase, setPhase] = useState<ModalPhase>("capture");
 
   // ── Capture state ──
-  const [mode, setMode] = useState<InputMode>("upload");
+  const [mode, setMode] = useState<InputMode>(
+    hasRecipePrefill ? "text" : "upload"
+  );
   const [capturedBase64, setCapturedBase64] = useState<string | null>(null);
   const [capturedText, setCapturedText] = useState("");
-  const [textInput, setTextInput] = useState("");
+  const [textInput, setTextInput] = useState(
+    hasRecipePrefill ? initialRecipeText || "" : ""
+  );
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const [isListening, setIsListening] = useState(false);
 
