@@ -91,10 +91,10 @@ export default function MacroBridgeButton({
       markMealLogged(userId, fingerprint);
       setStatus("logged");
       window.dispatchEvent(new CustomEvent("macros:updated"));
-      toast({ title: "Logged to Macros!", description: `${label} added to today's totals.` });
+      toast({ title: t("Logged to Macros!"), description: t("{{label}} added to today's totals.", { label }) });
     } catch {
       setStatus("idle");
-      toast({ title: "Logging failed", description: "Could not log macros. Please try again.", variant: "destructive" });
+      toast({ title: t("Logging failed"), description: t("Could not log macros. Please try again."), variant: "destructive" });
     }
   }
 
@@ -109,7 +109,7 @@ export default function MacroBridgeButton({
     >
       {status === "loading" && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
       {status === "logged" && <Check className="w-3.5 h-3.5 text-emerald-400" />}
-      {status === "logged" ? "Logged ✓" : status === "loading" ? "Logging…" : label}
+      {status === "logged" ? t("Logged ✓") : status === "loading" ? t("Logging…") : label}
     </button>
   );
 }

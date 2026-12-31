@@ -650,8 +650,11 @@ export function MealCard({
                   meal={{
                     protein: protein || 0,
                     carbs: carbs || 0,
-                    starchyCarbs: groceryNutritionHandoff ? storedStarchy ?? undefined : starchyCarbs || 0,
-                    fibrousCarbs: groceryNutritionHandoff ? storedFibrous ?? undefined : fibrousCarbs || 0,
+                    // A split nobody recorded or could estimate stays unknown, not 0 g.
+                    starchyCarbs: groceryNutritionHandoff ? storedStarchy ?? undefined
+                      : hasSplit || starchyCarbs > 0 || fibrousCarbs > 0 ? starchyCarbs : undefined,
+                    fibrousCarbs: groceryNutritionHandoff ? storedFibrous ?? undefined
+                      : hasSplit || starchyCarbs > 0 || fibrousCarbs > 0 ? fibrousCarbs : undefined,
                     fat: fat || 0,
                     calories: kcal || 0,
                     dateISO: date,

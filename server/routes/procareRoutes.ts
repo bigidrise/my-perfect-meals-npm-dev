@@ -538,7 +538,7 @@ router.post("/checkout/session", requireAuth, async (req, res) => {
       clientLinkId: link.id,
       checkoutReservationId: reservedLink.reservationId,
       successUrl: successUrl || `${appUrl}/billing/success`,
-      cancelUrl: cancelUrl || `${appUrl}/billing/cancel`,
+      cancelUrl: cancelUrl || `${appUrl}/pricing`,
       priceId,
     });
 

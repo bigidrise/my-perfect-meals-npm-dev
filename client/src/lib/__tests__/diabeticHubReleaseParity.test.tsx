@@ -42,7 +42,7 @@ test("Production restores the inactive-member prompt and its existing profile de
   render(<Fixture development={false} active={false} />);
   expect(screen.getByText("diabeticHub.glp1NudgeTitle")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "diabeticHub.enableMetabolicMed" }));
-  expect(navigate).toHaveBeenCalledWith("/profile/edit");
+  expect(navigate).toHaveBeenCalledWith("/profile");
   expect(screen.queryByText("Update daily GLP-1 symptoms")).toBeNull();
 });
 

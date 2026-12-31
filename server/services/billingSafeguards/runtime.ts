@@ -139,7 +139,7 @@ export async function createBillingCheckout(input: {
 /** Serialize only controlled codes, never provider errors or customer/profile payloads. */
 export function billingSafetyResponse(error: unknown, res: any): boolean {
   if (!(error instanceof BillingSafetyError)) return false;
-  res.status(error.status).json({ code: error.code, error: error.message, billingPath: "/settings",
+  res.status(error.status).json({ code: error.code, error: error.message, billingPath: "/pricing",
     canChangePlan: billingSafeguardsEnabled() && error.code === "SUBSCRIPTION_ALREADY_ACTIVE" });
   return true;
 }

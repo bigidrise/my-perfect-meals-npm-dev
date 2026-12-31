@@ -174,6 +174,8 @@ describe("Normalized transfer footer continuity", () => {
         meal,
         groceryNutritionHandoff: false,
         builderSnapshot: { uncertainFields: [] },
+        displayNutrition: nutrition,
+        hasSplit: true,
         ...nutrition,
         kcal: nutrition.calories,
       });

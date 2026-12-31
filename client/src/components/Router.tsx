@@ -1418,13 +1418,13 @@ export default function Router() {
         {/* 🔄 REDIRECTS: Old meal logging URLs to new unified system */}
         <Route path="/meal-log/history">
           {() => {
-            window.location.href = "/food/history";
+            window.location.href = "/my-biometrics";
             return null;
           }}
         </Route>
         <Route path="/meal-log">
           {() => {
-            window.location.href = "/food";
+            window.location.href = "/my-biometrics";
             return null;
           }}
         </Route>

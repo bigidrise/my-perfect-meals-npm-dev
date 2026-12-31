@@ -53,7 +53,7 @@ import { syncPurchaseRequiredFlag } from "@/lib/purchaseRequired";
 export default function PricingPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { supportEmail, supportUrl } = useOrgBranding();
   const showMarketplace = useOrgFlag("partnerMarketplace");
 
@@ -651,7 +651,19 @@ export default function PricingPage() {
                   ? "No se creó una suscripción duplicada. Tus cambios de membresía ya están verificados."
                   : "No new subscription was created. Your membership change has been verified.",
               });
-              setLocation("/settings");
+              // Stay here: this page is where the plan is managed. Reload it so
+              // the new plan shows.
+              const [refreshed] = await Promise.all([
+                fetchAuthoritativeBillingSummary(),
+                refreshUser(),
+              ]);
+              if (
+                refreshed &&
+                activeUserIdRef.current === requestUserId &&
+                billingRequestSeqRef.current === requestSeq
+              ) {
+                setBillingSummary(refreshed);
+              }
             }
           } catch (changeError: any) {
             if (activeUserIdRef.current === requestUserId) {
@@ -667,10 +679,10 @@ export default function PricingPage() {
         toast({
           title: isEs ? "Suscripción ya activa" : "Subscription already active",
           description: isEs
-            ? "Tu suscripción está confirmada. Abriendo configuración de facturación."
-            : "Your payment is confirmed. Opening billing settings.",
+            ? "Tu suscripción está confirmada. Tu plan y las opciones de facturación están en la página de Precios."
+            : "Your payment is confirmed. Your plan and billing options are on the Pricing page.",
         });
-        setLocation((error as any)?.billingPath || "/settings");
+        setLocation((error as any)?.billingPath || "/pricing");
         return;
       }
       toast({

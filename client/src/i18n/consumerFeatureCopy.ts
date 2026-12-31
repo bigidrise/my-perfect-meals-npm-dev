@@ -1798,4 +1798,9 @@ export const consumerFeatureSpanish: Record<string, string> = {
   "New Search": "Nueva búsqueda",
   "Option {{letter}}": "Opción {{letter}}",
   "Buffet": "Bufé",
+  "Logged ✓": "Registrado ✓",
+  "Logged to Macros!": "¡Registrado en macros!",
+  "{{label}} added to today's totals.": "{{label}} se agregó a los totales de hoy.",
+  "Logging failed": "No se pudo registrar",
+  "Could not log macros. Please try again.": "No se pudieron registrar los macros. Inténtalo de nuevo.",
 };
