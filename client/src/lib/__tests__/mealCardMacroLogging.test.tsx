@@ -56,11 +56,38 @@ it("logs an unrecorded carb split as unknown, not zero", async () => {
   expect(await logged()).toMatchObject({ carbs: 20, starchyCarbs: null, fibrousCarbs: null });
 });
 
-it.each(["calories+protein", "carbs", "fat"])("offers no logging when %s is unknown", missing => {
-  const nutrition: Record<string, unknown> = times(2);
-  missing.split("+").forEach(key => delete nutrition[key]);
-  card({ servings: 2, nutrition });
-  expect(screen.queryByRole("button", { name: "Log Macros" })).not.toBeInTheDocument();
+const full: Record<string, number> = { ...one };
+
+describe.each([["absent", undefined], ["null", null]] as const)("one %s value", (_label, blank) => {
+  it.each(["protein", "carbs", "fat"])("offers no logging when %s is unknown", key => {
+    card({ servings: 1, nutrition: { ...full, [key]: blank } });
+    expect(screen.queryByRole("button", { name: "Log Macros" })).not.toBeInTheDocument();
+  });
+  // Existing rule: calories are arithmetic once all three macros are recorded.
+  it("works calories out from the recorded macros", async () => {
+    card({ servings: 1, nutrition: { ...full, calories: blank } });
+    expect(await logged()).toMatchObject({ kcal: 35 * 4 + 20 * 4 + 8 * 9, protein: 35, carbs: 20, fat: 8 });
+  });
+});
+
+it.each([
+  ["protein", { protein: 0 }, { protein: 0 }],
+  ["fat", { fat: 0 }, { fat: 0 }],
+  ["carbs with a recorded split", { carbs: 0, starchyCarbs: 0, fibrousCarbs: 0 }, { carbs: 0, starchyCarbs: 0, fibrousCarbs: 0 }],
+  ["starchy carbs", { starchyCarbs: 0, fibrousCarbs: 20 }, { starchyCarbs: 0, fibrousCarbs: 20 }],
+])("logs a recorded zero: %s", async (_name, change, result) => {
+  card({ servings: 1, nutrition: { ...full, ...change } });
+  expect(await logged()).toMatchObject(result);
+});
+
+it("logs a zero split for a zero-carb meal without a recorded split", async () => {
+  card({ servings: 1, nutrition: { calories: 212, protein: 35, carbs: 0, fat: 8 } });
+  expect(await logged()).toMatchObject({ carbs: 0, starchyCarbs: 0, fibrousCarbs: 0 });
+});
+
+it("logs a recorded all-zero item as zero", async () => {
+  card({ servings: 1, nutrition: { calories: 0, protein: 0, carbs: 0, fat: 0 } });
+  expect(await logged()).toMatchObject({ kcal: 0, protein: 0, carbs: 0, fat: 0 });
 });
 
 it("works in Spanish", async () => {
