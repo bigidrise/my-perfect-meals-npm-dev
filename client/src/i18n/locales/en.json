@@ -5005,6 +5005,13 @@
       "growingChild": "Protein needs increase meaningfully during growth spurts. If your child is suddenly always hungry, their body is working hard."
     }
   },
+  "cultureBadge": {
+    "usingCulture": "Using your culture: {{cuisine}}",
+    "noPreference": "No preference",
+    "light": "Light",
+    "balanced": "Balanced",
+    "authentic": "Authentic"
+  },
   "pairingTools": {
     "pairingsTitle": "Drink Pairings",
     "wineTitle": "Wine List Translator",

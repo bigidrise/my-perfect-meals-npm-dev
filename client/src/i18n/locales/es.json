@@ -5253,6 +5253,13 @@
       "growingChild": "Las necesidades de proteínas aumentan considerablemente durante los períodos de crecimiento acelerado. Si tu hijo tiene hambre constantemente de repente, su cuerpo está trabajando intensamente."
     }
   },
+  "cultureBadge": {
+    "usingCulture": "Usando tu cultura: {{cuisine}}",
+    "noPreference": "Sin preferencia",
+    "light": "Suave",
+    "balanced": "Equilibrado",
+    "authentic": "Auténtico"
+  },
   "pairingTools": {
     "pairingsTitle": "Maridajes de bebidas",
     "wineTitle": "Ayudante de carta de vinos",
