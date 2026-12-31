@@ -29,16 +29,9 @@ import { HowThisWorksLink } from "@/components/ui/HowThisWorksLink";
 
 const BUFFET_CACHE_KEY = "mpm.buffet.cache.v2";
 
-const PLATE_LABELS = ["Option A", "Option B", "Option C"];
+const PLATE_LETTERS = ["A", "B", "C"];
 
-const CATEGORY_LABELS: { key: string; label: string; placeholder: string }[] = [
-  { key: "proteins",   label: "Proteins",           placeholder: "grilled chicken, brisket, shrimp..." },
-  { key: "vegetables", label: "Vegetables",          placeholder: "green beans, roasted broccoli, salad bar..." },
-  { key: "starches",   label: "Starches / Grains",   placeholder: "mashed potatoes, rice, rolls..." },
-  { key: "sauces",     label: "Sauces & Condiments", placeholder: "gravy, ranch, butter, salsa..." },
-  { key: "desserts",   label: "Desserts",            placeholder: "cake, fruit, cookies..." },
-  { key: "beverages",  label: "Beverages",           placeholder: "water, sweet tea, lemonade..." },
-];
+const CATEGORY_KEYS = ["proteins", "vegetables", "starches", "sauces", "desserts", "beverages"];
 
 export default function MyPerfectBuffetPage() {
   const [, setLocation] = useLocation();
@@ -46,6 +39,15 @@ export default function MyPerfectBuffetPage() {
   const { user } = useAuth();
   const { t: translatePageTitle } = usePageTitleCopy();
   usePageTitle(translatePageTitle("My Perfect Buffet", { defaultValue: "My Perfect Buffet" }));
+
+  const categoryFields = [
+    { key: "proteins", label: translatePageTitle("Proteins"), placeholder: translatePageTitle("grilled chicken, brisket, shrimp...") },
+    { key: "vegetables", label: translatePageTitle("Vegetables"), placeholder: translatePageTitle("green beans, roasted broccoli, salad bar...") },
+    { key: "starches", label: translatePageTitle("Starches / Grains"), placeholder: translatePageTitle("mashed potatoes, rice, rolls...") },
+    { key: "sauces", label: translatePageTitle("Sauces & Condiments"), placeholder: translatePageTitle("gravy, ranch, butter, salsa...") },
+    { key: "desserts", label: translatePageTitle("Desserts"), placeholder: translatePageTitle("cake, fruit, cookies...") },
+    { key: "beverages", label: translatePageTitle("Beverages"), placeholder: translatePageTitle("water, sweet tea, lemonade...") },
+  ];
 
   const [foodsDescription, setFoodsDescription] = useState("");
   const [categories, setCategories] = useState<Record<string, string>>({});
@@ -76,7 +78,7 @@ export default function MyPerfectBuffetPage() {
       foodsDescription.trim() ||
       Object.values(categories).some((v) => v.trim());
     if (!hasInput) {
-      setError("Describe what's available at the buffet.");
+      setError(translatePageTitle("Describe what's available at the buffet."));
       return;
     }
 
@@ -87,7 +89,7 @@ export default function MyPerfectBuffetPage() {
     try {
       const body: Record<string, unknown> = { foodsDescription };
       const catPayload: Record<string, string> = {};
-      for (const { key } of CATEGORY_LABELS) {
+      for (const key of CATEGORY_KEYS) {
         if (categories[key]?.trim()) catPayload[key] = categories[key].trim();
       }
       if (Object.keys(catPayload).length > 0) body.categories = catPayload;
@@ -102,7 +104,7 @@ export default function MyPerfectBuffetPage() {
       setRecommendations(recs);
       try { localStorage.setItem(BUFFET_CACHE_KEY, JSON.stringify(recs)); } catch {}
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(translatePageTitle("Something went wrong. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -140,8 +142,8 @@ export default function MyPerfectBuffetPage() {
             ← <BackNavigationLabel />
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-base font-bold text-white">My Perfect Buffet</h1>
-            <p className="text-xs text-white/60">AI plate-building from what's available</p>
+            <h1 className="text-base font-bold text-white">{translatePageTitle("My Perfect Buffet")}</h1>
+            <p className="text-xs text-white/60">{translatePageTitle("AI plate-building from what's available")}</p>
           </div>
           <div className="h-9 w-9 rounded-xl bg-orange-500/20 border border-orange-500/30 flex items-center justify-center">
             <ChefHat className="h-5 w-5 text-orange-400" />
@@ -177,8 +179,7 @@ export default function MyPerfectBuffetPage() {
               {/* ── Intro card ─────────────────────────────────────────── */}
               <div className="p-4 rounded-2xl bg-black/40 border border-white/10">
                 <p className="text-sm text-white leading-relaxed">
-                  Tell me what foods are available and I'll build three complete plate options for your goals.
-                  You pick the one you actually ate and log it.
+                  {translatePageTitle("Tell me what foods are available and I'll build three complete plate options for your goals. You pick the one you actually ate and log it.")}
                 </p>
               </div>
 
@@ -186,12 +187,12 @@ export default function MyPerfectBuffetPage() {
               <div className="rounded-2xl bg-black/50 border border-white/10 overflow-hidden">
                 <div className="px-4 pt-4 pb-2">
                   <p className="text-xs text-white font-semibold uppercase tracking-wider mb-2">
-                    What's at the buffet?
+                    {translatePageTitle("What's at the buffet?")}
                   </p>
                   <textarea
                     value={foodsDescription}
                     onChange={(e) => setFoodsDescription(e.target.value)}
-                    placeholder="They have grilled chicken, brisket, mashed potatoes, mac and cheese, green beans, salad bar, rolls, fruit, and cake..."
+                    placeholder={translatePageTitle("They have grilled chicken, brisket, mashed potatoes, mac and cheese, green beans, salad bar, rolls, fruit, and cake...")}
                     className="w-full bg-transparent text-sm text-white placeholder-white/40 resize-none outline-none leading-relaxed min-h-[96px]"
                     rows={4}
                   />
@@ -204,14 +205,14 @@ export default function MyPerfectBuffetPage() {
                     onChange={setFoodsDescription}
                     separator=", "
                     disabled={loading}
-                    label="Describe buffet foods by voice"
+                    label={translatePageTitle("Describe buffet foods by voice")}
                   />
                   {foodsDescription && (
                     <button
                       onClick={() => setFoodsDescription("")}
                       className="text-xs text-white/60 active:text-white"
                     >
-                      Clear
+                      {translatePageTitle("Clear")}
                     </button>
                   )}
                 </div>
@@ -223,9 +224,9 @@ export default function MyPerfectBuffetPage() {
                 className="flex items-center gap-2 text-xs text-white/80 px-1 font-medium"
               >
                 {showCategories ? (
-                  <><ChevronUp className="h-3.5 w-3.5" /> Hide categories</>
+                  <><ChevronUp className="h-3.5 w-3.5" /> {translatePageTitle("Hide categories")}</>
                 ) : (
-                  <><ChevronDown className="h-3.5 w-3.5" /> Add by category (optional)</>
+                  <><ChevronDown className="h-3.5 w-3.5" /> {translatePageTitle("Add by category (optional)")}</>
                 )}
               </button>
 
@@ -238,7 +239,7 @@ export default function MyPerfectBuffetPage() {
                     className="overflow-hidden"
                   >
                     <div className="space-y-2">
-                      {CATEGORY_LABELS.map(({ key, label, placeholder }) => (
+                      {categoryFields.map(({ key, label, placeholder }) => (
                         <div key={key} className="rounded-xl bg-black/40 border border-white/15 px-4 py-3">
                           <p className="text-[11px] text-white font-semibold uppercase tracking-wider mb-1.5">
                             {label}
@@ -271,14 +272,14 @@ export default function MyPerfectBuffetPage() {
                 className="w-full py-4 rounded-2xl bg-orange-600 text-white font-bold text-sm disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] transition-transform flex items-center justify-center gap-2"
               >
                 {loading ? (
-                  <><Loader2 className="h-4 w-4 animate-spin" /> Building your plates...</>
+                  <><Loader2 className="h-4 w-4 animate-spin" /> {translatePageTitle("Building your plates...")}</>
                 ) : (
-                  <><ChefHat className="h-4 w-4" /> Build My Plates</>
+                  <><ChefHat className="h-4 w-4" /> {translatePageTitle("Build My Plates")}</>
                 )}
               </button>
 
               <p className="text-center text-[10px] text-white/50 px-4 leading-relaxed">
-                Nutrition values are estimated. Review before logging.
+                {translatePageTitle("Nutrition values are estimated. Review before logging.")}
               </p>
             </motion.div>
           ) : (
@@ -291,16 +292,16 @@ export default function MyPerfectBuffetPage() {
               {/* ── Results header ─────────────────────────────────────── */}
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-sm text-white font-semibold">Choose Your Plate</p>
+                  <p className="text-sm text-white font-semibold">{translatePageTitle("Choose Your Plate")}</p>
                   <p className="text-xs text-white/60 mt-0.5">
-                    Three options built from what's available. Log the one you ate.
+                    {translatePageTitle("Three options built from what's available. Log the one you ate.")}
                   </p>
                 </div>
                 <button
                   onClick={reset}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform shrink-0 ml-3"
                 >
-                  <RotateCcw className="h-3 w-3" /> New Search
+                  <RotateCcw className="h-3 w-3" /> {translatePageTitle("New Search")}
                 </button>
               </div>
 
@@ -309,7 +310,7 @@ export default function MyPerfectBuffetPage() {
                 <div key={rec.id} className="space-y-2">
                   <div className="flex items-center gap-2 px-1">
                     <span className="text-[11px] font-bold text-orange-400 uppercase tracking-widest">
-                      {PLATE_LABELS[i] ?? `Option ${i + 1}`}
+                      {translatePageTitle("Option {{letter}}", { letter: PLATE_LETTERS[i] ?? i + 1 })}
                     </span>
                     <div className="flex-1 h-px bg-white/10" />
                   </div>

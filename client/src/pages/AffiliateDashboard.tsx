@@ -947,7 +947,7 @@ function AffiliateDashboardActive() {
                       {!isPersonal ? (
                         <div className="mt-4 space-y-3" data-testid="org-rewardful-setup-form">
                           <p className="text-xs font-bold uppercase tracking-wide text-orange-300">
-                            Create New Rewardful Account
+                            {t("partnerOnboarding.createRewardfulAccountHeading")}
                           </p>
                           <div className="space-y-3">
                             <div>

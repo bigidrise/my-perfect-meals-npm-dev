@@ -94,6 +94,7 @@ router.post("/recommend", async (req, res) => {
 
     const recommendations = await generateBuffetRecommendations({
       foodsDescription: foodsDescription ?? "",
+      preferredLanguage: (req as any).authUser?.preferredLanguage,
       categories,
       nutritionContext,
       requestedFood: requestedFood ?? undefined,

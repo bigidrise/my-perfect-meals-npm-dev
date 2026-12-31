@@ -1345,6 +1345,17 @@ button, a, [role="button"], .interactive {
   padding-top: 0 !important;
 }
 
+/* Sub-page headers sit in normal flow here, so the content after them must not
+   keep its fixed-header clearance, and a long title drops to its own line. */
+.business-mobile-shell main .fixed.top-0.z-40 + div,
+.business-mobile-shell main .fixed.top-0.z-50 + div {
+  padding-top: 1rem !important;
+}
+.business-mobile-shell main .fixed.top-0.z-50 > div { flex-wrap: wrap; }
+.business-mobile-shell main .fixed.top-0.z-50 > div > .flex-1 { flex-basis: 11rem; }
+/* Pages that repeat the back link and title in their content. */
+.business-mobile-shell main .business-duplicate-header { display: none !important; }
+
 .desktop-content {
   --safe-area-inset-top: 0px;
   --safe-area-inset-bottom: 0px;

@@ -18,6 +18,7 @@ import OpenAI from "openai";
 import type { AwayFromHomeRecommendation } from "@shared/awayFromHome";
 import type { ActiveNutritionContext } from "./nutritionContext/getActiveNutritionContext";
 import { buildCravingInstructions } from "./restaurantMealGeneratorAI";
+import { getRestaurantLanguageInstruction, resolveRequestLanguagePreference } from "../utils/languageInstruction";
 import { randomUUID } from "crypto";
 import { appendWholeFoodStandardPrompt, evaluateWholeFoodCandidate } from "./wholeFoodStandard";
 import { enforceBeforeGenerate, scanGeneratedOutput, type UserProtocolEnvelope } from "./protocolEnvelope";
@@ -47,6 +48,8 @@ export interface BuffetRecommendationRequest {
   };
   /** Unified nutrition context assembled by caller */
   nutritionContext: ActiveNutritionContext;
+  /** Saved language choice; "auto" follows the request's interface language. */
+  preferredLanguage?: string;
   /** Raw user row (for name, allergies, dietType) */
   user?: Record<string, unknown>;
   /** Specific food the user has requested (e.g. "salmon", "steak") — AI must feature it prominently */
@@ -209,6 +212,13 @@ Return ONLY valid JSON with this exact shape (no markdown, no explanation):
   const hasDiabetes = nutritionContext?.envelope?.hasDiabetes ?? false;
   const cravingInstructions = buildCravingInstructions(requestedFood, hasDiabetes);
 
+  const localized = resolveRequestLanguagePreference(req.preferredLanguage) !== "en";
+  // Safety screening also needs English food names when the plates are not in English.
+  const languageBlock = localized
+    ? getRestaurantLanguageInstruction(req.preferredLanguage) +
+      `\nAlso add "englishFoodNames": [string] to every plate: the ENGLISH names of the plate and of every food, sauce and ingredient in it. This field is used for allergy and dietary screening and must stay in English.`
+    : "";
+
   const userPrompt = `USER NUTRITION PROFILE:
 ${nutritionContext.combinedBlock || "(standard healthy adult — no active protocols)"}
 ${humanFoodContext ? buildHumanFoodPromptBlock(humanFoodContext) : ""}
@@ -220,7 +230,7 @@ ${remainingMacrosBlock ?? ""}
 BUFFET FOODS AVAILABLE:
 ${foodsBlock}
 
-Build THREE distinct protein-centered plates from the available foods. Respect all protocols strictly.`;
+Build THREE distinct protein-centered plates from the available foods. Respect all protocols strictly.${languageBlock}`;
 
   const completion = await getOpenAI().chat.completions.create({
     model: "gpt-4o",
@@ -249,7 +259,17 @@ Build THREE distinct protein-centered plates from the available foods. Respect a
   const purposes = nutritionContext?.envelope?.hasDiabetes ? ["clinical"] as const : [];
   const recommendations = plates
     .map((plate) => ({ plate: plate as Record<string, unknown>, recommendation: mapPlate(plate as Record<string, unknown>) }))
-    .filter(({ recommendation }) => {
+    .filter(({ plate, recommendation }) => {
+      const englishNames = Array.isArray(plate.englishFoodNames) ? plate.englishFoodNames.map(String) : [];
+      if (localized) {
+        const englishScan = scanGeneratedOutput(
+          { name: englishNames[0], ingredients: englishNames }, protocolEnvelope, { generatorName: "buffet" });
+        // No English names means the plate cannot be fully screened.
+        if (!englishNames.length || !englishScan.passed) {
+          console.warn("🚫 [Buffet/Protocol] Dropped a localized plate that did not pass English screening");
+          return false;
+        }
+      }
       const protocolScan = scanGeneratedOutput({
         name: recommendation.meal.name,
         description: recommendation.meal.description,
@@ -271,7 +291,9 @@ Build THREE distinct protein-centered plates from the available foods. Respect a
       if (decision.classification === "uncertain") {
         recommendation.recommendation.cautionNotes = [
           ...(recommendation.recommendation.cautionNotes ?? []),
-          "Processing classification is uncertain because buffet ingredients and preparation were not verified.",
+          resolveRequestLanguagePreference(req.preferredLanguage) === "es"
+            ? "La clasificación del procesamiento es incierta porque no se verificaron los ingredientes ni la preparación del bufé."
+            : "Processing classification is uncertain because buffet ingredients and preparation were not verified.",
         ];
       }
       return true;

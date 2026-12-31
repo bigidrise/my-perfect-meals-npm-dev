@@ -302,7 +302,7 @@ export default function AwayFromHomeMealCard({
               <div className="flex items-center gap-1.5 flex-wrap">
                 <MapPin className="w-3 h-3 text-orange-400 shrink-0" />
                 <span className="text-sm font-semibold text-white truncate">
-                  {rec.restaurantName}
+                  {rec.restaurantName === "Buffet" ? t("Buffet") : rec.restaurantName}
                 </span>
                 {rec.restaurantCuisine && (
                   <span className="text-[10px] text-white/75">· {getCuisinePreferenceDisplay(rec.restaurantCuisine)}</span>

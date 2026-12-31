@@ -95,7 +95,7 @@ export default function BusinessMobileLayout({
             <Building2 className="h-5 w-5" />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-bold">{t(titleForRoute(location))}</h1>
+            <h1 className="line-clamp-2 text-sm font-bold leading-tight">{t(titleForRoute(location))}</h1>
             <p className="truncate text-[11px] text-white/50">{contextLabel}</p>
           </div>
           <Link
@@ -143,7 +143,7 @@ export default function BusinessMobileLayout({
                 onClick={organization.guard(path)}
                 onTouchStart={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 onFocus={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
-                className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium transition-colors ${
+                className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10px] tracking-tight font-medium transition-colors ${
                   active ? "text-orange-400" : "text-white/50"
                 }`}
                 aria-current={active ? "page" : undefined}
