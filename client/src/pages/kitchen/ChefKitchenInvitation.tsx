@@ -50,7 +50,7 @@ export default function ChefKitchenInvitation() {
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setError("chefInvitation.unavailable");
+          setError(t("chefInvitation.unavailable"));
         }
       })
       .finally(() => {
@@ -103,8 +103,8 @@ export default function ChefKitchenInvitation() {
 
         setError(
           data.code === "EXISTING_SYSTEM_ASSOCIATION"
-            ? "chefInvitation.existingAssociation"
-            : "chefInvitation.joinFailed"
+            ? t("chefInvitation.existingAssociation")
+            : t("chefInvitation.joinFailed")
         );
         return;
       }
@@ -112,7 +112,7 @@ export default function ChefKitchenInvitation() {
       await refreshUser();
       setLocation(`/kitchen/${encodeURIComponent(kitchen.slug)}`);
     } catch {
-      setError("chefInvitation.joinFailed");
+      setError(t("chefInvitation.joinFailed"));
     } finally {
       setJoining(false);
     }
@@ -148,7 +148,7 @@ export default function ChefKitchenInvitation() {
 
         {error && (
           <p role="alert" className="text-sm text-orange-200">
-            {t(error)}
+            {error}
           </p>
         )}
 

@@ -362,9 +362,7 @@ export default function CreatorStudioPage() {
                     )}
 
                     <p className="text-xs text-orange-300 mt-1">
-                      {t(meal.isPublished
-                        ? "chefWorkspace.catalogEntry"
-                        : "chefWorkspace.privateDraft")}
+                      {meal.isPublished ? t("chefWorkspace.catalogEntry") : t("chefWorkspace.privateDraft")}
                     </p>
                     {meal.description && (
                       <p className="text-xs text-white/50 mt-0.5 line-clamp-2">{meal.description}</p>

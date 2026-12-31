@@ -59,15 +59,6 @@ interface DevTestSandboxPanelProps {
   onStatusChange?: (status: DevTestStatusResponse | null) => void;
 }
 
-const JOURNEY_OPTIONS: Array<{ value: DevJourneyType; label: string }> = [
-  { value: "new_customer", label: "New Customer" },
-  { value: "affiliate_creator", label: "Affiliate / Creator" },
-  { value: "chef_studio", label: "Chef Studio" },
-  { value: "business_organization", label: "Business Organization" },
-  { value: "trainer_studio", label: "Trainer's Studio" },
-  { value: "physician_clinic", label: "Physician's Clinic" },
-];
-
 const STARTING_POINT_OPTIONS: Array<{
   value: DevStartingPoint;
   label: string;
@@ -93,6 +84,14 @@ export default function DevTestSandboxPanel({
   onStatusChange,
 }: DevTestSandboxPanelProps) {
   const { t } = useTranslation();
+  const JOURNEY_OPTIONS: Array<{ value: DevJourneyType; label: string }> = [
+    { value: "new_customer", label: "New Customer" },
+    { value: "affiliate_creator", label: "Affiliate / Creator" },
+    { value: "chef_studio", label: t("devToolsCopy.chefStudio") },
+    { value: "business_organization", label: "Business Organization" },
+    { value: "trainer_studio", label: "Trainer's Studio" },
+    { value: "physician_clinic", label: "Physician's Clinic" },
+  ];
   const [tab, setTab] = useState<"runner" | "controls" | "inbox">(initialTab);
   const [status, setStatus] = useState<DevTestStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -570,7 +569,7 @@ export default function DevTestSandboxPanel({
               {STARTING_POINT_OPTIONS.map(opt =>
                 journeyType === "chef_studio" &&
                 opt.value === "start_at_academy"
-                  ? { ...opt, label: "Start at Chef Application" }
+                  ? { ...opt, label: t("devToolsCopy.startChef") }
                   : opt
               ).map((opt) => (
                 <button
@@ -596,7 +595,7 @@ export default function DevTestSandboxPanel({
                 {language === "es" ? "Español" : "English"} ·{" "}
                 {journeyType === "chef_studio" &&
                   startingPoint === "start_at_academy"
-                    ? "Start at Chef Application"
+                    ? t("devToolsCopy.startChef")
                     : STARTING_POINT_OPTIONS.find(
                         (s) => s.value === startingPoint
                       )?.label}
@@ -723,7 +722,7 @@ export default function DevTestSandboxPanel({
                     value={regionalTimezone}
                     disabled={Boolean(busy)}
                     onChange={(e) => setRegionalTimezone(e.target.value)}
-                    placeholder="Asia/Kolkata"
+                    placeholder={t("devToolsCopy.timezoneExample")}
                     className="w-full rounded-lg bg-black border border-white/20 px-3 py-2 text-sm text-white"
                   />
                 </label>

@@ -443,6 +443,71 @@
       "expiresOn": "2027-12-23",
       "scope": "product-interface-wording",
       "evidence": "docs/localization/healthcare-partnership-wording-20261223.md"
+    },
+    {
+      "owner": "client/src/i18n",
+      "kind": "resource",
+      "text": "chefRewardful:membership",
+      "occurrences": 1,
+      "enSha256": "4127607a544125067730fdfd762f075f4bc581c486cb36624c8d1240a4473564",
+      "esSha256": "2c630e1cba9d8ee8c1a73184caac1e23f22a2a90e943481121c10a1a4fc66d17",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-31",
+      "expiresOn": "2027-12-31",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/chef-membership-wording-approval-20261231.md"
+    },
+    {
+      "owner": "client/src/i18n",
+      "kind": "resource",
+      "text": "translation:chefRewardful.membership",
+      "occurrences": 1,
+      "enSha256": "4127607a544125067730fdfd762f075f4bc581c486cb36624c8d1240a4473564",
+      "esSha256": "2c630e1cba9d8ee8c1a73184caac1e23f22a2a90e943481121c10a1a4fc66d17",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-31",
+      "expiresOn": "2027-12-31",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/chef-membership-wording-approval-20261231.md"
+    },
+    {
+      "owner": "client/src/i18n",
+      "kind": "resource",
+      "text": "chefRewardful:membershipRequired",
+      "occurrences": 1,
+      "enSha256": "a2d47e21828222658e4a6fdbcfb89fcf0a996f9531beb5b3f284d1637c981292",
+      "esSha256": "d0603d87ffb8843d4d13a0dcdeba0b001fe6b6f51b8879024a4213804faea30d",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-31",
+      "expiresOn": "2027-12-31",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/chef-membership-wording-approval-20261231.md"
+    },
+    {
+      "owner": "client/src/i18n",
+      "kind": "resource",
+      "text": "translation:chefRewardful.membershipRequired",
+      "occurrences": 1,
+      "enSha256": "a2d47e21828222658e4a6fdbcfb89fcf0a996f9531beb5b3f284d1637c981292",
+      "esSha256": "d0603d87ffb8843d4d13a0dcdeba0b001fe6b6f51b8879024a4213804faea30d",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-31",
+      "expiresOn": "2027-12-31",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/chef-membership-wording-approval-20261231.md"
+    },
+    {
+      "owner": "client/src/components/kitchen/ChefRewardfulSetup.tsx",
+      "kind": "connection",
+      "text": "translation:chefRewardful.membership",
+      "occurrences": 1,
+      "enSha256": "4127607a544125067730fdfd762f075f4bc581c486cb36624c8d1240a4473564",
+      "esSha256": "2c630e1cba9d8ee8c1a73184caac1e23f22a2a90e943481121c10a1a4fc66d17",
+      "approvedBy": "Founder",
+      "approvedOn": "2026-12-31",
+      "expiresOn": "2027-12-31",
+      "scope": "product-interface-wording",
+      "evidence": "docs/localization/chef-membership-wording-approval-20261231.md"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
@@ -99,6 +100,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 export default function ChefKitchensAdmin() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { t } = useTranslation();
   const [kitchens, setKitchens] = useState<Kitchen[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -317,13 +319,12 @@ export default function ChefKitchensAdmin() {
                     {k.launchApplication && (
                       <div className="my-3 rounded-lg border border-orange-500/30 bg-orange-950/20 p-3 space-y-2">
                         <p className="text-sm font-semibold text-orange-300">
-                          Race to 100 Application
+                          {t("chefAdmin.application")}
                         </p>
 
                         <p className="text-sm font-semibold text-white">
-                          Studio Level: {k.studioLevel === "signature"
-                            ? "Signature"
-                            : "Basic"}
+                          {t("chefAdmin.studioLevel")}{" "}
+                          {k.studioLevel === "signature" ? t("chefAdmin.signature") : t("chefAdmin.basic")}
                         </p>
 
                         {k.studioLevel !== "signature" && (
@@ -332,7 +333,7 @@ export default function ChefKitchensAdmin() {
                             disabled={!!actionLoading}
                             onClick={() => {
                               if (window.confirm(
-                                "Grant the Signature Studio upgrade? This unlocks additional studio capacity without processing payment."
+                                t("chefAdmin.confirmUpgrade")
                               )) {
                                 apiAction(
                                   "PATCH",
@@ -344,7 +345,7 @@ export default function ChefKitchensAdmin() {
                             }}
                             className="rounded-lg border border-amber-500/40 text-amber-300 px-3 py-2 text-sm font-semibold whitespace-normal disabled:opacity-50"
                           >
-                            Grant Signature Upgrade
+                            {t("chefAdmin.grantUpgrade")}
                           </button>
                         )}
 
@@ -353,7 +354,7 @@ export default function ChefKitchensAdmin() {
                           <>
                             <p className="text-sm text-white">
                               {k.launchApplication.audience.audienceSize.toLocaleString()}
-                              {" followers / subscribers — "}
+                              {" "}{t("chefAdmin.followers")}{" "}
                               {k.launchApplication.audience.platform}
                             </p>
 
@@ -363,17 +364,16 @@ export default function ChefKitchensAdmin() {
                               rel="noopener noreferrer"
                               className="block text-sm text-orange-300 underline break-all"
                             >
-                              Review creator profile
+                              {t("chefAdmin.reviewProfile")}
                             </a>
 
                             <p className="text-sm text-white/90">
-                              Self-reported audience and 90-day content activity.
-                              Verify before approval.
+                              {t("chefAdmin.selfReported")}
                             </p>
                           </>
                         ) : (
                           <p className="text-sm text-orange-200">
-                            Qualification information requires review.
+                            {t("chefAdmin.qualificationReview")}
                           </p>
                         )}
                       </div>

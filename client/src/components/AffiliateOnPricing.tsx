@@ -19,7 +19,7 @@ const BENEFITS = [
 export default function AffiliateOnPricing() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isEs = (i18n.resolvedLanguage || i18n.language || "").toLowerCase().startsWith("es");
   const pricingText = (value: string) => localizePricingText(value, isEs);
 
@@ -48,7 +48,7 @@ export default function AffiliateOnPricing() {
           <div className="flex items-start gap-2.5 rounded-xl bg-orange-600/10 border border-orange-500/20 px-4 py-3">
             <Lock className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
             <p className="text-sm text-white/80 leading-relaxed">
-              {isEs ? "La suite empresarial de My Perfect Meals, incluido el programa estándar de afiliados, está disponible con la" : "The My Perfect Meals Business Suite — including the standard Affiliate Program — is available with the"}{" "}
+              {t("affiliateOnPricing.suiteAvailable")}{" "}
               <span className="font-semibold text-orange-300">{pricingText("Pro subscription and above.")}</span>
             </p>
           </div>

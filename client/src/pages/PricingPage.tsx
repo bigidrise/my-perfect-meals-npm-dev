@@ -73,7 +73,7 @@ export default function PricingPage() {
   const activeUserIdRef = useRef<string | null>(user?.id ?? null);
   activeUserIdRef.current = user?.id ?? null;
 
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isEs = (i18n.resolvedLanguage || i18n.language || "").toLowerCase().startsWith("es");
   const pricingText = (value: string | undefined) => localizePricingText(value, isEs);
   const billingActionInFlight = cancelingPersonal || submittingPlanSku !== null;
@@ -320,8 +320,8 @@ export default function PricingPage() {
             >
               <div className="flex justify-between items-start mb-3">
                 <div>
-                  <h3 className="text-white font-bold text-lg">{isEs ? "Gratis" : "Free"}</h3>
-                  <p className="text-white/80 text-sm">{isEs ? "$0/mes" : "$0/mo"}</p>
+                  <h3 className="text-white font-bold text-lg">{t("pricingPlans.free")}</h3>
+                  <p className="text-white/80 text-sm">{t("pricingPlans.freePerMonth")}</p>
                 </div>
                 {(!planKey || planKey === "mpm_free") && (
                   <Badge className="bg-lime-500/80 text-white text-xs">
@@ -875,7 +875,7 @@ export default function PricingPage() {
             )}
             <CardHeader className="pb-4">
               <div className="space-y-2">
-                <h3 className="text-xl font-bold">{isEs ? "Gratis" : "Free"}</h3>
+                <h3 className="text-xl font-bold">{t("pricingPlans.free")}</h3>
                 <p className="text-sm text-white/80">
                   {isEs ? "Explora la aplicación a tu propio ritmo" : "Explore the app at your own pace"}
                 </p>
@@ -971,7 +971,7 @@ export default function PricingPage() {
                       <h3 className="text-xl font-bold">{pricingText(plan.label)}</h3>
                       <p className="text-sm text-white/80">{pricingText(plan.blurb)}</p>
                       <p className="text-lg font-semibold">
-                        ${plan.price.toFixed(2)} / {isEs ? "mes" : "month"}
+                        ${plan.price.toFixed(2)} / {t("pricingPlans.month")}
                       </p>
                     </div>
                   </CardHeader>
@@ -1034,7 +1034,7 @@ export default function PricingPage() {
                     <h3 className="text-xl font-bold">{pricingText(plan.label)}</h3>
                     <p className="text-sm text-white/80">{pricingText(plan.blurb)}</p>
                     <p className="text-lg font-semibold">
-                      ${plan.price.toFixed(2)} / {isEs ? "mes" : "month"}
+                      ${plan.price.toFixed(2)} / {t("pricingPlans.month")}
                     </p>
                     {plan.supportingText && (
                       <p className="text-xs text-white/80">
@@ -1230,7 +1230,7 @@ export default function PricingPage() {
                         <h3 className={`text-lg font-bold ${isMostPopular ? "pt-4" : ""}`}>{pricingText(plan.label)}</h3>
                         {plan.clients && (
                           <p className="text-blue-300 text-sm font-medium">
-                            {isEs ? "Hasta" : "Up to"} {plan.clients} {procareRole === "trainer" ? (isEs ? "clientes" : "clients") : (isEs ? "pacientes" : "patients")}
+                            {t("pricingPlans.upTo")} {plan.clients} {procareRole === "trainer" ? (t("pricingPlans.clients")) : (t("pricingPlans.patients"))}
                           </p>
                         )}
                         <p className="text-2xl font-bold text-white mt-2">
@@ -1526,7 +1526,7 @@ export default function PricingPage() {
         >
           <div className="text-center">
             <h2 className="text-2xl font-bold text-white">
-              {isEs ? "Estudio de chefs — Carrera hacia los 100" : "Chef Studio — Race to 100"}
+              {t("pricingChef.raceHeading")}
             </h2>
           </div>
 
@@ -1534,39 +1534,30 @@ export default function PricingPage() {
             <Card className="bg-black/40 border-orange-500/40 text-white flex flex-col">
               <CardHeader className="space-y-3">
                 <h3 className="text-xl font-semibold">
-                  {isEs ? "Membresía del chef" : "Chef Studio Membership"}
+                  {t("pricingChef.membershipTitle")}
                 </h3>
 
                 <p className="text-3xl font-bold">
                   $44.99
                   <span className="text-sm font-normal">
-                    {isEs ? " / mes" : " / month"}
+                    {t("pricingChef.perMonth")}
                   </span>
                 </p>
 
                 <p className="text-sm text-white/90">
-                  {isEs
-                    ? "Para creadores culinarios aprobados. Sin costo de desarrollo personalizado para participar."
-                    : "For approved culinary creators. No custom-build fee to participate."}
+                  {t("pricingChef.approvedCreators")}
                 </p>
               </CardHeader>
 
               <CardContent className="flex-1 space-y-2">
-                {(isEs ? [
-                  "Estudio de chef personalizado",
-                  "Colección de recetas",
-                  "Membresía personal de My Perfect Meals",
-                  "Recursos de marketing y herramientas de referidos",
-                  "50% de comisión sobre pagos elegibles durante 48 meses",
-                  "Mínimo de 5.000 seguidores y aprobación"
-                ] : [
-                  "Your personalized Chef Studio",
-                  "Manage your published recipe collection",
-                  "Personal My Perfect Meals membership",
-                  "Marketing and referral resources",
-                  "50% commission on qualifying payments for 48 months",
-                  "Minimum 5,000 followers and approval"
-                ]).map(label => (
+                {[
+                  t("pricingChef.memberBenefit1"),
+                  t("pricingChef.memberBenefit2"),
+                  t("pricingChef.memberBenefit3"),
+                  t("pricingChef.memberBenefit4"),
+                  t("pricingChef.memberBenefit5"),
+                  t("pricingChef.memberBenefit6")
+                ].map(label => (
                   <div key={label} className="flex gap-2 items-start">
                     <Check className="h-4 w-4 text-orange-400 shrink-0 mt-1" />
                     <span className="text-sm">{label}</span>
@@ -1583,7 +1574,7 @@ export default function PricingPage() {
                   )}
                   className="w-full h-auto min-h-11 py-3 whitespace-normal bg-orange-600 font-semibold"
                 >
-                  {isEs ? "Explorar y solicitar acceso" : "Explore Chef Studio & Apply"}
+                  {t("pricingChef.apply")}
                 </Button>
               </div>
             </Card>
@@ -1591,29 +1582,24 @@ export default function PricingPage() {
             <Card className="bg-black/40 border-white/20 text-white flex flex-col">
               <CardHeader className="space-y-3">
                 <h3 className="text-xl font-semibold">
-                  {isEs ? "Seguidores del chef — Pro" : "Chef's Followers — Pro"}
+                  {t("pricingChef.followersTitle")}
                 </h3>
 
                 <p className="text-3xl font-bold">
                   $29.99
                   <span className="text-sm font-normal">
-                    {isEs ? " / mes" : " / month"}
+                    {t("pricingChef.perMonth")}
                   </span>
                 </p>
               </CardHeader>
 
               <CardContent className="flex-1 space-y-2">
-                {(isEs ? [
-                  "Explora la colección publicada de tu chef",
-                  "Personaliza las recetas con tu perfil nutricional",
-                  "Guarda tus comidas favoritas",
-                  "Todas las funciones existentes de Pro"
-                ] : [
-                  "Explore your chef's published recipe library",
-                  "Personalize recipes to your nutrition profile",
-                  "Save your favorite meals",
-                  "All existing Pro features"
-                ]).map(label => (
+                {[
+                  t("pricingChef.followerBenefit1"),
+                  t("pricingChef.followerBenefit2"),
+                  t("pricingChef.followerBenefit3"),
+                  t("pricingChef.followerBenefit4")
+                ].map(label => (
                   <div key={label} className="flex gap-2 items-start">
                     <Check className="h-4 w-4 text-green-400 shrink-0 mt-1" />
                     <span className="text-sm">{label}</span>
@@ -1632,7 +1618,7 @@ export default function PricingPage() {
                   }
                   className="w-full h-auto min-h-11 py-3 whitespace-normal"
                 >
-                  {isEs ? "Ver membresía Pro" : "View Pro Membership"}
+                  {t("pricingChef.viewPro")}
                 </Button>
               </div>
             </Card>

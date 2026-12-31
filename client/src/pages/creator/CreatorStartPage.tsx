@@ -44,7 +44,7 @@ export default function CreatorStartPage() {
           Chef Studio Application
         </h1>
         <p className="text-orange-300 text-sm text-center mb-8 font-medium">
-          {t(launchApplication ? "chefLaunchApplication.launchSubtitle" : "chefLaunchApplication.customSubtitle")}
+          {launchApplication ? t("chefLaunchApplication.launchSubtitle") : t("chefLaunchApplication.customSubtitle")}
         </p>
 
         <div className="space-y-4 mb-10">
@@ -92,8 +92,8 @@ export default function CreatorStartPage() {
         </div>
 
         <div className="bg-white/5 rounded-xl border border-white/10 p-4 mb-6 text-center">
-          <p className="text-white/80 text-sm font-semibold">{t(launchApplication ? "chefLaunchApplication.launchPrice" : "chefLaunchApplication.customPrice")}</p>
-          <p className="text-white/50 text-xs mt-1">{t(launchApplication ? "chefLaunchApplication.waivedSetup" : "chefLaunchApplication.customDeposit")}</p>
+          <p className="text-white/80 text-sm font-semibold">{launchApplication ? t("chefLaunchApplication.launchPrice") : t("chefLaunchApplication.customPrice")}</p>
+          <p className="text-white/50 text-xs mt-1">{launchApplication ? t("chefLaunchApplication.waivedSetup") : t("chefLaunchApplication.customDeposit")}</p>
           <p className="text-white/40 text-[10px] mt-2">{t("chefLaunchApplication.reviewFirst")}</p>
         </div>
 

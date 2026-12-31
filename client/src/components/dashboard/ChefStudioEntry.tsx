@@ -76,9 +76,7 @@ export default function ChefStudioEntry() {
           {enabled && dashboardStudioName ? (
             <>
               <p className="text-xs font-semibold text-orange-300">
-                {t(ownerView
-                  ? "chefStudioAccess.ownerLabel"
-                  : "chefStudioAccess.customerLabel")}
+                {ownerView ? t("chefStudioAccess.ownerLabel") : t("chefStudioAccess.customerLabel")}
               </p>
 
               <p className="text-lg font-bold break-words">
@@ -86,9 +84,7 @@ export default function ChefStudioEntry() {
               </p>
 
               <p className="mt-1 text-sm text-white">
-                {t(ownerView
-                  ? "chefStudioAccess.ownerHint"
-                  : "chefStudioAccess.customerHint")}
+                {ownerView ? t("chefStudioAccess.ownerHint") : t("chefStudioAccess.customerHint")}
               </p>
             </>
           ) : (

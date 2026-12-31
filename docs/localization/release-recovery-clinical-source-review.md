@@ -244,3 +244,43 @@ No new clinical wording approval or independent clinical certification.
 - Reviewed SHA-256: `aaa2a174f92a2cc65a489f19278b235a1b9162d905b8319ebdd341000bb5c391`
 - Existing dispositions retained: 1
 - Review: Professional body-composition request moved to authenticated professional-authorized read-only endpoint. Existing retired clinical disposition retained.
+
+## December 31, 2026 renewal (founder approved, PR #528)
+
+Source review only, with English and Spanish wording unchanged from Production. This is not clinical certification.
+
+### `client/src/pages/academy/AcademyHome.tsx`
+- Previous SHA-256: `43668bba795ddc10a2864c03f8ac9836a4e10c760f24f36c2596d86fbd84b2e8`
+- Reviewed SHA-256: `4a6584b925373e614465a70f08c986693134452749a6c92419f8a8c3f218e5e8`
+- Dispositions renewed: academyhome.diabetes_nutrition, academyhome.glp1_support
+- Change reviewed: header layout and back button only.
+
+### `client/src/pages/physician/DiabeticMenuBuilder.tsx`
+- Previous SHA-256: `a345fce62bd8a612ba1c073ab95cbabc485e9b11afa16935b97e6fd283ea20b1`
+- Reviewed SHA-256: `8c2f446c29fa8291f9eefa7dbe975ed6cb8bf8262de447df538791bddc3fa778`
+- Dispositions renewed: diabeticmenubuilder.diabetes_hub
+- Change reviewed: generated-meal nutrition handoff and image save order only.
+
+### `client/src/components/partnerships/PartnershipsLandingView.tsx`
+- Previous SHA-256: `8a9c2fac5ecbb86b5d55fca4a9e84b36ff6aad3e25ca9d4230bce3375371a657`
+- Reviewed SHA-256: `3629eb6e33013a56f9cb8e2eb66423a01da5844a4c3aace2ac0b90fd54b23967`
+- Dispositions renewed: partnerprogramshub.healthcare_clinical_partnerships, publicpartnershub.healthcare_clinical_partnerships
+- Change reviewed: added a Creator & Brand Studio card.
+
+### `client/src/pages/lifestyle/ChefsKitchenPage.tsx`
+- Previous SHA-256: `47c07a3c58e35f3593bd8b2b1ae3aeadc7af1169c774d59337b4c4dcdd959010`
+- Reviewed SHA-256: `0b0427d0aa4c70631d068669612f3e7978e9a69914e9940b3f5096c439a9f872`
+- Dispositions renewed: chefskitchenpage.medical_safety
+- Change reviewed: passed the generated meal to the card as its source.
+
+### `client/src/pages/Learn.tsx`
+- Previous SHA-256: `d09efebe7d3c6fd5492e1e0a827a00c1805cf834f0327159ceb1e47343eff0ae`
+- Reviewed SHA-256: `256fbf29488a7f4b0277eea0a43242ede3b7ef667b4bc63e349a8445642e2457`
+- Dispositions renewed: learn.realtime_diabetic_meal_adjustment, learn.glucoseguard_is_for_diabetics, learn.starch_guard_is_about
+- Change reviewed: updated one Creator Studio navigation path.
+
+### `client/src/pages/physician/DiabeticHub.tsx`
+- Previous SHA-256: `539a942a563fe6d82c8a68cbb53924cc4661d7474809b512f42bfe80f4e0df5a`
+- Reviewed SHA-256: `95a56e66d4532c784e527ece9793a91a34bc8ac358e117791eddc9994fef4bfa`
+- Dispositions renewed: diabetichub.lowgi_meals_built_for
+- Change reviewed: changed one profile link destination.

@@ -235,13 +235,9 @@ export default function CreatorSetupPage() {
             {[
               "We review your application",
               "We contact you to confirm your build",
-              t(launchApplication
-                ? "chefLaunchApplication.confirmLaunchTerms"
-                : "chefLaunchApplication.depositStep"),
+              launchApplication ? t("chefLaunchApplication.confirmLaunchTerms") : t("chefLaunchApplication.depositStep"),
               "We build and deliver your system",
-              t(launchApplication
-                ? "chefLaunchApplication.activationStep"
-                : "chefLaunchApplication.balanceStep"),
+              launchApplication ? t("chefLaunchApplication.activationStep") : t("chefLaunchApplication.balanceStep"),
             ].map((step, i) => (
               <div key={i} className="flex items-center gap-3">
                 <span className="w-5 h-5 rounded-full bg-orange-500/20 border border-orange-500/30 text-orange-300 text-[10px] font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
@@ -377,9 +373,10 @@ export default function CreatorSetupPage() {
                 >
                   {CHEF_LAUNCH_PLATFORMS.map(platform => (
                     <option key={platform} value={platform}>
-                      {platform === "youtube" ? "YouTube" :
-                       platform === "tiktok" ? "TikTok" :
-                       platform === "facebook" ? "Facebook" : "Instagram"}
+                      {platform === "youtube" ? t("chefLaunchEligibility.youtube") :
+                       platform === "tiktok" ? t("chefLaunchEligibility.tiktok") :
+                       platform === "facebook" ? t("chefLaunchEligibility.facebook") :
+                       t("chefLaunchEligibility.instagram")}
                     </option>
                   ))}
                 </select>
@@ -393,7 +390,7 @@ export default function CreatorSetupPage() {
                   onChange={e => setLaunchAudience(v => ({
                     ...v, profileUrl: e.target.value
                   }))}
-                  placeholder="https://"
+                  placeholder={t("chefLaunchEligibility.profilePlaceholder")}
                   maxLength={500}
                   className="mt-1 w-full rounded-lg bg-black border border-white/20 p-3"
                 />

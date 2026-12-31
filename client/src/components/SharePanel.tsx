@@ -129,12 +129,12 @@ export default function SharePanel({ open, onClose, shareUrl, mealName, shareTex
               />
               <ShareAction
                 icon={<Mail className="w-4 h-4" />}
-                label="Gmail (web)"
+                label={t("mealShare.gmailWeb")}
                 onClick={() => webEmailShare("gmail")}
               />
               <ShareAction
                 icon={<Mail className="w-4 h-4" />}
-                label="Outlook.com (web)"
+                label={t("mealShare.outlookWeb")}
                 onClick={() => webEmailShare("outlook")}
               />
               {emailLaunchAttempted && (

@@ -53,7 +53,7 @@ export default function StudioMarketingCenter() {
 
       <div className="rounded-xl border border-orange-500/25 bg-white/5 p-4 space-y-3">
         <h3 className="text-lg font-semibold text-orange-300">
-          Bright Minds Studio
+          {t("studioMarketing.partnerName")}
         </h3>
 
         <p className="text-sm font-semibold text-white">

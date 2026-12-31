@@ -273,8 +273,7 @@ export function ProfileSheet({ children }: ProfileSheetProps) {
     }
   };
 
-  // "/terms" stays in-app so navigation is kept.
-  const LEGAL_ROUTES = ["/privacy-policy", "/terms-of-service"];
+  const LEGAL_ROUTES = ["/privacy-policy", "/terms", "/terms-of-service"];
 
   const handleMenuItemClick = (item: (typeof menuItems)[0]) => {
     if (item.action === "restorePurchases") {

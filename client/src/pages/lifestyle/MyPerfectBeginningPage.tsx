@@ -46,6 +46,27 @@ interface DbChild {
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
+// Reviewed child-feeding wording: stays in English until a Spanish clinical review.
+const STAGE_TIPS: Record<DevelopmentalStage, string> = {
+  early_infant:
+    "Breast milk or formula is all your baby needs right now. Every feeding is a moment of connection — you're doing great.",
+  beginning_foods:
+    "Single-ingredient purées one at a time makes it easy to spot sensitivities. Texture variety now builds adventurous eaters later.",
+  young_toddler:
+    "Children this age often need 10–15 exposures to a new food before accepting it. Tonight's rejection isn't permanent.",
+  toddler:
+    "Packing one familiar food and one new food together is a simple way to build variety without overwhelming children.",
+  preschool:
+    "Children often need 10–15 exposures to a new food before accepting it. Tonight's rejection isn't permanent.",
+  early_school_age:
+    "Many children eat more on active days and less on quiet ones — that's normal. A week-level view is more useful than a single meal.",
+  growing_child:
+    "Protein needs increase meaningfully during growth spurts. If your child is suddenly always hungry, their body is working hard.",
+};
+
+const GENERAL_TIP =
+  "General Children's Mode uses baseline healthy pediatric guidance. Confirm allergies and medical needs for every child being served.";
+
 const LS_ACTIVE_CHILD_KEY = "mpb.activeChildId.v1";
 const GENERAL_SENTINEL = "GENERAL";
 
@@ -80,18 +101,6 @@ export default function MyPerfectBeginningPage() {
     early_school_age: t("parentsCorner.stage.earlySchoolAge"),
     growing_child: t("parentsCorner.stage.growingChild"),
   };
-
-  const STAGE_TIPS: Record<DevelopmentalStage, string> = {
-    early_infant: t("childNutrition.tips.earlyInfant"),
-    beginning_foods: t("childNutrition.tips.beginningFoods"),
-    young_toddler: t("childNutrition.tips.youngToddler"),
-    toddler: t("childNutrition.tips.toddler"),
-    preschool: t("childNutrition.tips.preschool"),
-    early_school_age: t("childNutrition.tips.earlySchoolAge"),
-    growing_child: t("childNutrition.tips.growingChild"),
-  };
-
-  const GENERAL_TIP = t("childNutrition.generalTip");
 
   const SECTION_CARDS: SectionCard[] = [
     {
@@ -466,7 +475,8 @@ export default function MyPerfectBeginningPage() {
         {isGeneral && (
           <div className="mb-5 rounded-xl bg-sky-900/20 border border-sky-500/25 px-4 py-3">
             <p className="text-xs text-sky-200/80 leading-relaxed">
-              <span className="font-semibold text-sky-300">{t("childNutrition.generalMode")}</span> — {t("childNutrition.generalNotice")}
+              <span className="font-semibold text-sky-300">{t("childNutrition.generalMode")}</span> — Meals use baseline healthy
+              child nutrition and preparation guidance. Confirm allergies and medical needs for every child being served.
             </p>
           </div>
         )}

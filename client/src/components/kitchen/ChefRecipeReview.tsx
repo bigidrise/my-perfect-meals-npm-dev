@@ -11,6 +11,9 @@ import {
   Dialog, DialogContent, DialogTitle
 } from "@/components/ui/dialog";
 
+// Not a chefCatalog.errors key, so it displays the translated general failure.
+const UNKNOWN_ERROR_CODE = "FAILED";
+
 function RecipeBody({
   source,
   onPersonalize,
@@ -171,7 +174,7 @@ export function ChefRecipeReview({
       }
 
     } catch {
-      setError("FAILED");
+      setError(UNKNOWN_ERROR_CODE);
     } finally {
       setBusy(false);
     }

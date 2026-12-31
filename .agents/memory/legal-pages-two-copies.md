@@ -2,7 +2,7 @@
 name: Legal pages have two copies
 description: Server serves standalone legal HTML on full page loads, separate from the in-app React legal pages.
 ---
-`/terms` and `/privacy-policy` each exist twice: standalone server HTML (public, app-store/SEO) and an in-app page. `/terms` now always opens the in-app page (server copy only at `?plain=1`). For privacy, a full reload still lands on the server copy, with no app navigation.
+`/terms` and `/privacy-policy` each exist twice: standalone server HTML (public, app-store/SEO) and an in-app page. A full reload of either lands on the server copy, with no app navigation. Opening `/terms` in-app was built but deferred with the Spanish Terms translation.
 
 **Why no client redirect:** the user rejected a browser-storage redirect from the server page after still landing on the dead-end copy; they require header and sidebar.
 
