@@ -48,6 +48,7 @@ jest.mock("@/components/copilot/CopilotContext", () => ({ useCopilot: () => ({ o
 jest.mock("@/components/WorkspaceChooser", () => ({ WorkspaceChooser: () => <div>UNEXPECTED WORKSPACE CHOOSER</div> }));
 jest.mock("@/components/ProfileSheet", () => ({ ProfileSheet: ({ children }: any) => <>{children}</> }));
 jest.mock("@/components/MedicalSourcesInfo", () => ({ MedicalSourcesInfo: () => null }));
+jest.mock("@/hooks/useReleaseNotice", () => ({ useReleaseNotice: () => ({ pending: false }) }));
 jest.mock("@/components/icons/HubControlIcon", () => jest.requireActual("@/components/icons/HubControlIcon"));
 jest.mock("@/components/BugReportButton", () => ({ BugReportButton: () => null }));
 jest.mock("@/components/dashboard/ComplianceCard", () => ({ ComplianceCard: () => null }));
@@ -104,6 +105,19 @@ async function openConversation() {
 }
 
 describe("real Dashboard client panel with isolated synthetic dependencies", () => {
+  it("opens the signed-in client's messages from a notification link", async () => {
+    window.history.replaceState(null, "", "/dashboard?open=messages");
+    render(<DashboardNew />);
+    expect(await screen.findByText(incoming.body)).toBeInTheDocument();
+    expect(mockFetch.mock.calls.map(([path]) => path)).toContain("/api/client/tablet");
+    expect(window.location.search).toBe("");
+  });
+
+  it("leaves messages closed on an ordinary dashboard visit", () => {
+    window.history.replaceState(null, "", "/dashboard");
+    render(<DashboardNew />);
+    expect(screen.queryByPlaceholderText("replyCoach")).not.toBeInTheDocument();
+  });
 
   it.each(["en", "es"])(
     "localizes video states and preserves original transcripts in %s",

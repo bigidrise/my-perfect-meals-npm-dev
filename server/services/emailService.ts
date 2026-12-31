@@ -939,7 +939,7 @@ export async function sendMarketingCoachingEnrollmentEmail({
     return false;
   }
 
-  const enrollUrl = `${appUrl}/business-center/certifications/marketing_coaching`;
+  const enrollUrl = `${appUrl}/business-center/affiliate/marketing/certification`;
 
   try {
     const { data, error } = await resend.emails.send({

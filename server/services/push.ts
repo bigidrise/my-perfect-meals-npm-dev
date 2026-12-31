@@ -24,8 +24,10 @@ export async function sendPushToSubscription(sub: any, payload: any) {
     );
     return;
   }
+  // The service worker reads a top-level url; some senders nest it under data.
+  const message = payload?.data?.url && !payload.url ? { ...payload, url: payload.data.url } : payload;
   try {
-    await webpush.sendNotification(sub, JSON.stringify(payload));
+    await webpush.sendNotification(sub, JSON.stringify(message));
     console.log("✅ Push notification sent successfully");
   } catch (error: any) {
     console.error("❌ Push notification failed:", error.message);

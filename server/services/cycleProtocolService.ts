@@ -132,7 +132,7 @@ export async function upsertNutritionStrategy(
   pushToUser(clientUserId, {
     title: "Nutrition Strategy Updated",
     body: systemMsg,
-    url: "/care-team/trainer",
+    url: "/dashboard?open=messages",
   }).catch(() => {});
 
   return { ok: true };

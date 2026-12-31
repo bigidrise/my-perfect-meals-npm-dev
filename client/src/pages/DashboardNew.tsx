@@ -892,7 +892,11 @@ export default function DashboardNew() {
   }, [canUseClientInbox, tabletOpen, fetchClientTablet]);
 
   useEffect(() => {
-    if (canUseClientInbox && sessionStorage.getItem("mpm.openClientChat") === "1") {
+    if (!canUseClientInbox) return;
+    // Message notifications arrive as /dashboard?open=messages.
+    const fromNotification = new URLSearchParams(window.location.search).get("open") === "messages";
+    if (fromNotification) window.history.replaceState(window.history.state, "", window.location.pathname);
+    if (fromNotification || sessionStorage.getItem("mpm.openClientChat") === "1") {
       sessionStorage.removeItem("mpm.openClientChat");
       setTabletOpen(true);
     }

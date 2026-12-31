@@ -71,7 +71,7 @@ self.addEventListener('push', (event) => {
     icon: data.icon || '/icons/ChefMPMLogo-v2.png',
     badge: data.badge || '/icons/ChefMPMLogo-v2.png',
     tag: data.tag || 'mpm-notification',
-    data: { url: data.url || '/hub' },
+    data: { url: data.url || '/dashboard' },
     actions: data.actions || [],
     requireInteraction: false,
   };
@@ -82,7 +82,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/hub';
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard';
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
