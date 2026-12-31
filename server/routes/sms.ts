@@ -2,20 +2,27 @@ import { Router } from "express";
 import { db } from "../db";
 import { userSmsSettings, smsLog, mealReminder } from "../db/schema/sms";
 import { eq } from "drizzle-orm";
+import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth";
+import { isVerifiedNumber } from "../services/phoneVerification";
 
 const r = Router();
 
 // Upsert phone & consent
-r.post("/settings", async (req, res) => {
-  const userId = String(req.body?.userId || "1");
+r.post("/settings", requireAuth, async (req, res) => {
+  const userId = (req as AuthenticatedRequest).authUser.id;
   const phoneE164 = String(req.body?.phoneE164 || "").trim();
-  const consent = !!req.body?.consent;
+  const consent = req.body?.consent === true;
   const timezone = String(req.body?.timezone || "America/Chicago");
   const quietStart = String(req.body?.quietStart || "21:00");
   const quietEnd = String(req.body?.quietEnd || "07:00");
 
   if (!/^\+\d{10,15}$/.test(phoneE164)) {
     return res.status(400).json({ error: "Invalid phone format. Use +1XXXXXXXXXX" });
+  }
+
+  // Turning texts off always works; turning them on needs a verified number.
+  if (consent && !(await isVerifiedNumber(userId, phoneE164))) {
+    return res.status(400).json({ error: "Verify your phone number first", code: "PHONE_NOT_VERIFIED" });
   }
 
   const existing = (await db.select().from(userSmsSettings).where(eq(userSmsSettings.userId, userId))).at(0);
@@ -34,8 +41,8 @@ r.post("/settings", async (req, res) => {
 });
 
 // Get current SMS settings
-r.get("/settings", async (req, res) => {
-  const userId = String(req.query?.userId || "1");
+r.get("/settings", requireAuth, async (req, res) => {
+  const userId = (req as AuthenticatedRequest).authUser.id;
   
   const settings = (await db.select().from(userSmsSettings).where(eq(userSmsSettings.userId, userId))).at(0);
   
@@ -59,8 +66,8 @@ r.get("/settings", async (req, res) => {
 });
 
 // Get SMS logs and reminders for user
-r.get("/history", async (req, res) => {
-  const userId = String(req.query?.userId || "1");
+r.get("/history", requireAuth, async (req, res) => {
+  const userId = (req as AuthenticatedRequest).authUser.id;
   
   const logs = await db.select().from(smsLog)
     .where(eq(smsLog.userId, userId))

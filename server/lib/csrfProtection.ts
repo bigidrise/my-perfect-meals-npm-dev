@@ -3,6 +3,14 @@ import type { Express, NextFunction, Request, Response } from "express";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const CSRF_HEADER = "x-csrf-token";
+/** Twilio callbacks: each route must use verifyTwilioSignature. */
+const SIGNED_PROVIDER_PATHS = new Set([
+  "/api/twilio/inbound-sms",
+  "/api/notify/sms/inbound",
+  "/twilio/inbound",
+  "/twilio/status",
+]);
+
 const PREAUTHENTICATION_PATHS = new Set([
   "/api/auth/signup",
   "/api/auth/login",
@@ -84,6 +92,10 @@ export function csrfProtection(
     return;
   }
 
+  if (SIGNED_PROVIDER_PATHS.has(req.path)) {
+    next();
+    return;
+  }
   const hasBearer = Boolean(req.get("x-auth-token"));
   // Authentication resolves a browser session before considering a bearer
   // header. A stray or forged header cannot turn a cookie-authenticated write

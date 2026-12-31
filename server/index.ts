@@ -68,6 +68,8 @@ import macroCalculatorRoutes from "./routes/macroCalculatorRoutes";
 
 import mealPlanRoutesV1 from "./routes/mealPlans.routes";
 import mealScheduleRouter from "./routes/mealSchedule";
+import { verifyTwilioSignature } from "./middleware/verifyTwilioSignature";
+import { applyInboundKeyword } from "./services/phoneVerification";
 import notifyRouter from "./routes/notify";
 import notifyAckRouter from "./routes/notifyAck";
 import timePresetsRouter from "./routes/timePresets";
@@ -1615,30 +1617,21 @@ setTimeout(async () => {
 } // Automatic startup maintenance; disabled only by Development safe restart.
 
 // Twilio webhooks for STOP/HELP/delivery status
-app.post("/twilio/status", express.urlencoded({ extended: false }), async (req, res) => {
+app.post("/twilio/status", express.urlencoded({ extended: false }), verifyTwilioSignature, async (req, res) => {
   // Message status updates: req.body.MessageSid, MessageStatus
   console.log("Twilio status webhook received");
   res.sendStatus(200);
 });
 
-app.post("/twilio/inbound", express.urlencoded({ extended: false }), async (req, res) => {
-  const from = req.body.From; 
-  const body = String(req.body.Body || "").trim().toUpperCase();
+app.post("/twilio/inbound", express.urlencoded({ extended: false }), verifyTwilioSignature, async (req, res) => {
   console.log(`Inbound SMS received`);
-
-  // Handle STOP/START/HELP
-  if (body === "STOP" || body === "UNSTOP" || body === "START") {
-    const { userSmsSettings } = await import("./db/schema/sms");
-    const { eq } = await import("drizzle-orm");
-    const { db } = await import("./db");
-
-    const consent = body !== "STOP";
-    await db.update(userSmsSettings)
-      .set({ consent })
-      .where(eq(userSmsSettings.phoneE164, from));
-    console.log(`SMS consent updated: ${consent}`);
+  try {
+    await applyInboundKeyword(String(req.body.From || "").trim(), String(req.body.Body || ""));
+    res.sendStatus(200);
+  } catch (error: any) {
+    console.error("Inbound SMS failed:", error?.message);
+    res.sendStatus(500);
   }
-  res.sendStatus(200);
 });
 
 // Shopping History Routes removed - all shopping functionality removed

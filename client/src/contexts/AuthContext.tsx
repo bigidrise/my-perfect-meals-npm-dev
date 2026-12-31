@@ -9,6 +9,7 @@ import {
   useCallback,
 } from "react";
 
+import { syncDevicePush } from "@/lib/devicePush";
 import { User, getCurrentUser, getAuthHeaders, clearAuthToken, setCachedUser } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
 import i18n, { resolveI18nLang } from "@/i18n";
@@ -314,6 +315,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     window.addEventListener("mpm:plan-downgraded", handlePlanDowngraded);
     return () => window.removeEventListener("mpm:plan-downgraded", handlePlanDowngraded);
   }, [refreshUser]);
+
+  // This browser's notifications follow the signed-in account. Unverified
+  // sessions (loading or unreachable) are left alone.
+  useEffect(() => {
+    if (loading || initializationError) return;
+    void syncDevicePush(user && !user.id.startsWith("guest-") ? user.id : null);
+  }, [user?.id, loading, initializationError]);
 
   // Resolve before paint; never expose a new account in the prior account's locale.
   // Anonymous/partial login identities retain startup intent until the profile supplies a language.

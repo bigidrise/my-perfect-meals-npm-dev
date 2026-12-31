@@ -1,3 +1,6 @@
+import { createVoiceTranscription } from "./routes/voiceTranscription";
+import { developmentTestOnly } from "./middleware/developmentTestOnly";
+import { phoneState } from "./services/phoneVerification";
 import { isSupportedCountry, SUPPORTED_COUNTRIES } from "@shared/regionalConfig";
 import { asRecipePreview } from "./services/recipeNutritionReconciliation";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE, retainPregnancySupport } from "@shared/pregnancyAvailability";
@@ -104,7 +107,6 @@ import mealPlanArchiveRouter from "./routes/mealPlanArchive.routes";
 import { VoiceCommandParser } from "./voiceCommandParser";
 import { VoiceCommandExecutor } from "./voiceCommandExecutor";
 import { saveGlycemicSettings, getGlycemicSettings } from './services/glycemicSettingsService';
-import multer from 'multer';
 import OpenAI from 'openai';
 import pushNotificationsRouter from './routes/pushNotifications';
 import remindersRouter from './routes/reminders';
@@ -9092,7 +9094,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Reminder not found" });
       }
 
-      const updatedReminder = await storage.updateMealReminder(reminderId, req.body);
+      // Ownership and identity fields cannot be reassigned by an edit.
+      const { userId: _owner, id: _id, ...changes } = req.body ?? {};
+      const updatedReminder = await storage.updateMealReminder(reminderId, changes);
 
       if (updatedReminder) {
         // Cancel old reminder and schedule new one
@@ -9129,7 +9133,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Meal notifications endpoint
-  app.put("/api/meals/:mealId/notifications", async (req, res) => {
+  app.put("/api/meals/:mealId/notifications", requireAuth, async (req, res) => {
     try {
       const { mealId } = req.params;
       const { enabled, leadTimeMinutes } = req.body || {};
@@ -9142,7 +9146,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         update.notificationLeadTimeMin = leadTimeMinutes;
       }
 
-      await db.update(meals).set(update).where(eq(meals.id, mealId));
+      const owned = and(eq(meals.id, mealId), eq(meals.userId, (req as AuthenticatedRequest).authUser.id));
+      const [meal] = await db.select({ id: meals.id }).from(meals).where(owned).limit(1);
+      if (!meal) return res.status(404).json({ error: "Meal not found" });
+
+      await db.update(meals).set(update).where(owned);
       return res.json({ ok: true });
     } catch (error: any) {
       console.error("Failed to update meal notifications:", error);
@@ -9694,47 +9702,20 @@ function getMealIngredientsDatabase() {
   });
 
   // Voice transcription endpoint using OpenAI Whisper
-  const upload = multer({ storage: multer.memoryStorage() });
-
-  app.post('/api/voice/transcribe', upload.single('audio'), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ error: 'No audio file provided' });
-      }
-
-      if (!process.env.OPENAI_API_KEY) {
-        return res.status(503).json({ error: 'OpenAI API key not configured' });
-      }
-
-      console.log('🎤 Transcribing audio file...');
-
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-      // Convert buffer to file-like object for OpenAI
-      const audioFile = new File([req.file.buffer as unknown as BlobPart], 'audio.wav', { type: 'audio/wav' });
-
-      const transcription = await openai.audio.transcriptions.create({
-        file: audioFile,
-        model: 'whisper-1',
-      });
-
-      console.log('✅ Transcription result:', transcription.text);
-      res.json({ transcript: transcription.text });
-    } catch (error) {
-      console.error('❌ Transcription error:', error);
-      res.status(500).json({ error: 'Failed to transcribe audio' });
-    }
-  });
+  app.post('/api/voice/transcribe', ...createVoiceTranscription());
 
   // ──────────────────────────────────────────────────────────────────────────────
   // Test SMS endpoint for verification
   // ──────────────────────────────────────────────────────────────────────────────
-  app.post("/api/test-sms", async (req, res) => {
+  app.post("/api/test-sms", ...developmentTestOnly, async (req, res) => {
     try {
-      const { phoneNumber, message } = req.body;
+      const { message } = req.body;
+      // A test text can only go to the administrator's own verified number.
+      const phone = await phoneState((req as AuthenticatedRequest).authUser.id);
+      const phoneNumber = phone.phoneVerified ? phone.phoneE164 : null;
 
       if (!phoneNumber || !message) {
-        return res.status(400).json({ error: "Phone number and message required" });
+        return res.status(400).json({ error: "A verified phone number on your account and a message are required" });
       }
 
       // Import SMS service
@@ -9783,9 +9764,11 @@ function getMealIngredientsDatabase() {
   });
 
   // Voice meal logging endpoint - directly logs meals with time parsing
-  app.post('/api/voice/log-meal', async (req, res) => {
+  app.post('/api/voice/log-meal', requireAuth, async (req, res) => {
     try {
-      const { transcript, userId = '1' } = req.body;
+      // The meal is logged to the signed-in account. A supplied userId is ignored.
+      const userId = (req as AuthenticatedRequest).authUser.id;
+      const { transcript } = req.body;
       if (!transcript) {
         return res.status(400).json({ error: 'Transcript required' });
       }

@@ -1,3 +1,5 @@
+import { recordPushOwner } from "@/lib/devicePushOwner";
+import { getAuthHeaders } from "@/lib/auth";
 import { Capacitor } from "@capacitor/core";
 import { createIOSMealReminderScheduler, type ReminderSlot } from "./iosMealReminderScheduler";
 export type { ReminderSlot } from "./iosMealReminderScheduler";
@@ -191,11 +193,12 @@ export async function enrollWebPush(): Promise<{ success: boolean; reason?: stri
     const res = await fetch('/api/push/subscribe', {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify({ subscription }),
     });
 
     if (!res.ok) return { success: false, reason: 'server_error' };
+    recordPushOwner(localStorage.getItem('userId'));
     return { success: true };
   } catch (e: any) {
     console.error('[webpush] enrollment error:', e);

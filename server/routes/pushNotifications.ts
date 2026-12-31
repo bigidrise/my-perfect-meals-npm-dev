@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { PushNotificationService } from '../services/pushNotificationService';
 import { requireAuth, AuthenticatedRequest } from '../middleware/requireAuth';
-import { db } from '../db';
-import { users } from '../../shared/schema';
-import { eq } from 'drizzle-orm';
+
+import { claimPushSubscription, confirmPushDevice, isPushSubscription, releasePushEndpoint, removePushDevice } from '../services/pushSubscriptions';
+
+import { developmentTestOnly } from '../middleware/developmentTestOnly';
 
 const router = Router();
 
@@ -22,72 +23,66 @@ router.post('/subscribe', requireAuth, async (req, res) => {
       });
     }
 
-    const result = await PushNotificationService.subscribeToPush(authUser.id, subscription);
-
-    if (result.success) {
-      try {
-        const [user] = await db
-          .select({ pushTokens: users.pushTokens })
-          .from(users)
-          .where(eq(users.id, authUser.id))
-          .limit(1);
-
-        const existing: any[] = (user?.pushTokens as any[]) || [];
-        const isDuplicate = existing.some(
-          (sub: any) => sub.endpoint === subscription.endpoint
-        );
-
-        if (!isDuplicate) {
-          const updated = [...existing, subscription];
-          await db
-            .update(users)
-            .set({ pushTokens: updated })
-            .where(eq(users.id, authUser.id));
-          console.log(`📨 Push subscription persisted to DB for user ${authUser.id} (${updated.length} total)`);
-        }
-      } catch (dbErr) {
-        console.error('Failed to persist push subscription to DB:', dbErr);
-      }
+    if (!isPushSubscription(subscription)) {
+      return res.status(400).json({ error: 'A valid subscription is required' });
     }
 
-    if (result.success) {
-      res.json({ success: true, message: 'Subscribed to push notifications' });
-    } else {
-      res.status(500).json({ error: result.error });
-    }
+    await claimPushSubscription(authUser.id, subscription);
+    res.json({ success: true, message: 'Subscribed to push notifications' });
   } catch (error: any) {
-    console.error('Push subscription error:', error);
-    res.status(500).json({ error: error.message });
+    console.error('Push subscription error:', error.message);
+    res.status(500).json({ error: 'Failed to subscribe' });
   }
 });
 
 router.post('/unsubscribe', requireAuth, async (req, res) => {
   try {
     const authUser = (req as AuthenticatedRequest).authUser;
-
-    const result = await PushNotificationService.unsubscribe(authUser.id);
-
-    try {
-      await db
-        .update(users)
-        .set({ pushTokens: [] })
-        .where(eq(users.id, authUser.id));
-    } catch (dbErr) {
-      console.error('Failed to clear push tokens from DB:', dbErr);
-    }
-
-    if (result.success) {
-      res.json({ success: true, message: 'Unsubscribed from push notifications' });
+    const endpoint = req.body?.endpoint;
+    if (typeof endpoint === 'string' && endpoint) {
+      await removePushDevice(authUser.id, endpoint);
     } else {
-      res.status(500).json({ error: result.error });
+      const result = await PushNotificationService.unsubscribe(authUser.id);
+      if (!result.success) throw new Error(result.error);
     }
+    res.json({ success: true, message: 'Unsubscribed from push notifications' });
   } catch (error: any) {
-    console.error('Push unsubscribe error:', error);
-    res.status(500).json({ error: error.message });
+    console.error('Push unsubscribe error:', error.message);
+    res.status(500).json({ error: 'Failed to unsubscribe' });
   }
 });
 
-router.post('/test', requireAuth, async (req, res) => {
+/**
+ * No sign-in: this runs at logout and after a session has expired. The push
+ * address is a secret known only to that browser and this server, and the only
+ * possible effect is that the device stops receiving notifications.
+ */
+router.post('/release', async (req, res) => {
+  try {
+    const endpoint = req.body?.endpoint;
+    if (!isPushSubscription({ endpoint })) return res.status(400).json({ error: 'endpoint is required' });
+    await releasePushEndpoint(endpoint);
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error('Push release error:', error.message);
+    res.status(500).json({ error: 'Failed to release device' });
+  }
+});
+
+/** Lets a browser check that its existing subscription belongs to this account. */
+router.post('/verify', requireAuth, async (req, res) => {
+  try {
+    const authUser = (req as AuthenticatedRequest).authUser;
+    const endpoint = req.body?.endpoint;
+    if (!isPushSubscription({ endpoint })) return res.status(400).json({ error: 'endpoint is required' });
+    res.json({ owned: await confirmPushDevice(authUser.id, endpoint) });
+  } catch (error: any) {
+    console.error('Push verify error:', error.message);
+    res.status(500).json({ error: 'Failed to verify device' });
+  }
+});
+
+router.post('/test', ...developmentTestOnly, async (req, res) => {
   try {
     const authUser = (req as AuthenticatedRequest).authUser;
     const { title, body } = req.body;
