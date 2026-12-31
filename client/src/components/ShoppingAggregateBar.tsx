@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useShoppingListStore } from "@/stores/shoppingListStore";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { DESKTOP_CONTENT_BAR } from "@/lib/desktopContentBar";
 import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 import { shoppingMetadataEnabled } from "@/lib/shoppingMetadataGate";
@@ -245,7 +246,7 @@ export default function ShoppingAggregateBar({
   if (!ingredients || ingredients.length === 0) return null;
 
   const barStyle: CSSProperties = isDesktop
-    ? { left: 240, right: 0, bottom: 0 }
+    ? DESKTOP_CONTENT_BAR
     : { left: 0, right: 0, bottom: aboveBottomNav
         ? "calc(var(--bottom-nav-height, 64px) + var(--safe-bottom, 0px))" : 0 };
 

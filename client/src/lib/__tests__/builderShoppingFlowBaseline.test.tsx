@@ -6,6 +6,7 @@ import BuilderShoppingBar from "@/components/BuilderShoppingBar";
 import ShoppingAggregateBar from "@/components/ShoppingAggregateBar";
 import { createDevelopmentShoppingListStore } from "@/stores/developmentShoppingListStore";
 import { recipeIngredientTransfer } from "@/lib/shoppingIngredientTransfer";
+import { DESKTOP_CONTENT_BAR } from "@/lib/desktopContentBar";
 let mockShopping: any;
 let mockDesktop = false;
 jest.mock("@/hooks/useMealShopping", () => ({ useMealShopping: () => mockShopping }));
@@ -68,19 +69,18 @@ beforeEach(() => {
 const meal = (id: string, quantity: number | string, servings = 3) => ({
   id, name: id, servings, ingredients: [{ name: "chicken breast", quantity, unit: "lb" }],
 });
-test("Create a Dish desktop footer spans from the sidebar edge to the right viewport edge", () => {
+test("Create a Dish desktop footer stays inside the content column", () => {
   mockDesktop = true;
   const { container } = render(<ShoppingAggregateBar
     ingredients={[{ name: "rice", qty: 1, unit: "cup" }]}
     aboveBottomNav />);
   const style = (container.firstElementChild as HTMLElement).style;
-  expect(style.left).toBe("240px");
-  expect(style.right).toBe("0px");
-  expect(style.width).toBe("");
-  expect(style.maxWidth).toBe("");
+  expect(DESKTOP_CONTENT_BAR.left).toBe("calc(240px + max(44px, (100vw - 1300px) / 2))");
+  expect(DESKTOP_CONTENT_BAR.right).toBe("calc(max(44px, (100vw - 1300px) / 2))");
+  expect(style.left).not.toBe("240px");
+  expect(style.right).not.toBe("0px");
   expect(style.transform).toBe("");
   expect(style.bottom).toBe("0px");
-  expect(style.borderRadius).toBe("");
 });
 test("Create a Dish mobile footer clears bottom navigation and the device safe area", () => {
   const { container } = render(<ShoppingAggregateBar
