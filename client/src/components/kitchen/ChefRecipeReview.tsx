@@ -311,7 +311,8 @@ export function ChefPublishedRecipeButton({
   const [chefName, setChefName] = useState("");
 
   function personalize(
-    recipe: ChefRecipeSource["recipes"][number]
+    recipe: ChefRecipeSource["recipes"][number],
+    authorName = chefName
   ) {
     if (!hasActivePaidSubscription(user)) {
       setOpen(false);
@@ -335,12 +336,12 @@ export function ChefPublishedRecipeButton({
     );
 
     const instructions = Array.isArray(recipe.instructions)
-      ? recipe.instructions.join("\\n")
+      ? recipe.instructions.join("\n")
       : recipe.instructions;
 
     const text = [
       `Original recipe: ${recipe.name}`,
-      `Signature Kitchen: ${chefName}`,
+      `Signature Kitchen: ${authorName}`,
       `The whole recipe makes ${recipe.servings} servings. Amounts below are already divided.`,
       "",
       "Ingredients for ONE serving (do not divide these again):",
@@ -348,7 +349,10 @@ export function ChefPublishedRecipeButton({
       "",
       "Cooking instructions:",
       instructions,
-    ].join("\\n");
+      ...(recipe.equipment?.length
+        ? ["", "Equipment:", ...recipe.equipment]
+        : []),
+    ].join("\n");
 
     setOpen(false);
     setPreparedServings(recipe.servings);
@@ -359,6 +363,7 @@ export function ChefPublishedRecipeButton({
     setOpen(true);
     setBusy(true);
     setError(false);
+    setProfileRequired(false);
     setSource(null);
 
     try {
@@ -376,6 +381,12 @@ export function ChefPublishedRecipeButton({
       setSource(data.source);
       setChefName(data.chefName);
 
+      // Ordinary catalog entries contain one reviewed recipe.
+      // Open Recipe Maker directly without another confirmation.
+      if (data.source?.recipes?.length === 1) {
+        personalize(data.source.recipes[0], data.chefName);
+      }
+
     } catch {
       setError(true);
     } finally {
@@ -391,7 +402,7 @@ export function ChefPublishedRecipeButton({
         onClick={load}
         className="mt-2 w-full rounded-lg bg-orange-600 px-2 py-3 text-sm font-semibold text-white"
       >
-        {t("chefCatalog.view")}
+        {t("signatureKitchenCustomer.cookThis")}
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>

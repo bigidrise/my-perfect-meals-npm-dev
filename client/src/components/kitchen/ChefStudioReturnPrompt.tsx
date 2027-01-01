@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import { ReturnPromptCard } from "@/components/ReturnPromptCard";
 import { useAuth } from "@/contexts/AuthContext";
-import { endChefStudioTrip, onChefStudioCompletion, readChefStudioTrip } from "@/lib/chefStudioTrip";
+import { endChefStudioTrip, onChefStudioCompletion, readChefStudioTrip, isCustomerKitchenRoute } from "@/lib/chefStudioTrip";
 import { getPlanAddReturnNotice, subscribePlanAddReturnNotice } from "@/lib/planAddReturnNotice";
 
 // Reaching a Studio page means the chef is back; the dashboard or sign-in means
@@ -20,7 +20,8 @@ export function ChefStudioReturnPrompt() {
   const planNotice = useSyncExternalStore(subscribePlanAddReturnNotice, getPlanAddReturnNotice, () => null);
 
   useEffect(() => {
-    const ends = ENDS_TRIP.test(location);
+    const ends = ENDS_TRIP.test(location) ||
+      isCustomerKitchenRoute(location);
     if (ends) endChefStudioTrip();
     setOpen(!ends);
   }, [location]);
@@ -28,7 +29,13 @@ export function ChefStudioReturnPrompt() {
   useEffect(() => onChefStudioCompletion(() => setOpen(true)), []);
 
   const trip = loading ? null : readChefStudioTrip(user?.id);
-  if (!trip || !open || planNotice || ENDS_TRIP.test(location)) return null;
+  if (
+    !trip || !open || planNotice ||
+    ENDS_TRIP.test(location) ||
+    isCustomerKitchenRoute(location)
+  ) return null;
+
+  const customerTrip = isCustomerKitchenRoute(trip.route);
 
   const goBack = () => {
     endChefStudioTrip();
@@ -39,8 +46,12 @@ export function ChefStudioReturnPrompt() {
   return (
     <ReturnPromptCard
       testId="chef-studio-return-prompt"
-      label={t("chefStudioReturn.title")}
-      returnLabel={t("chefStudioReturn.return")}
+      label={t(customerTrip
+        ? "signatureKitchenCustomer.returnTitle"
+        : "chefStudioReturn.title")}
+      returnLabel={t(customerTrip
+        ? "signatureKitchenCustomer.returnButton"
+        : "chefStudioReturn.return")}
       stayLabel={t("chefStudioReturn.stay")}
       onReturn={goBack}
       onStay={() => setOpen(false)}

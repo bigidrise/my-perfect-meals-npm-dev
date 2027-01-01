@@ -8320,5 +8320,21 @@
     "reviewProfile": "Revisar perfil del creador",
     "selfReported": "Audiencia y actividad de contenido de 90 días declaradas por el solicitante. Verifícalas antes de aprobar.",
     "qualificationReview": "La información de elegibilidad requiere revisión."
+  },
+  "signatureKitchenCustomer": {
+    "catalog": "Colección de recetas del chef",
+    "description": "Elige una receta de tu chef y personalízala según tus necesidades nutricionales.",
+    "openCatalog": "Abrir colección de recetas",
+    "closeCatalog": "Cerrar colección de recetas",
+    "allRecipes": "Todas las recetas",
+    "empty": "Las recetas publicadas por tu chef aparecerán aquí.",
+    "cookThis": "Cocinar esta receta",
+    "step1": "Abre la colección de recetas de tu chef.",
+    "step2": "Elige una receta y pulsa Cocinar esta receta.",
+    "step3": "Revisa las porciones y crea tu comida personalizada.",
+    "step4": "Abre Favoritos para acceder a tus comidas guardadas, compras y cocina guiada.",
+    "preview": "Vista previa de administrador: esta cocina aún no está disponible.",
+    "returnTitle": "¿Volver a la cocina de autor?",
+    "returnButton": "Volver a la cocina de autor"
   }
 }

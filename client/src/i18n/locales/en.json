@@ -8043,5 +8043,21 @@
     "reviewProfile": "Review creator profile",
     "selfReported": "Self-reported audience and 90-day content activity. Verify before approval.",
     "qualificationReview": "Qualification information requires review."
+  },
+  "signatureKitchenCustomer": {
+    "catalog": "Chef's Recipe Collection",
+    "description": "Choose a recipe from your chef and personalize it to your nutrition needs.",
+    "openCatalog": "Open Recipe Collection",
+    "closeCatalog": "Close Recipe Collection",
+    "allRecipes": "All Recipes",
+    "empty": "Your chef's published recipes will appear here.",
+    "cookThis": "Cook This",
+    "step1": "Open your chef's recipe collection.",
+    "step2": "Choose a recipe and press Cook This.",
+    "step3": "Review your servings and create your personalized meal.",
+    "step4": "Open Favorites to access your saved meals, shopping and guided cooking.",
+    "preview": "Admin preview — this kitchen is not yet live.",
+    "returnTitle": "Return to your Signature Kitchen?",
+    "returnButton": "Return to Signature Kitchen"
   }
 }

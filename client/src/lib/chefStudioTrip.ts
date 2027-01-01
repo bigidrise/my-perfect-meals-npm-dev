@@ -8,8 +8,22 @@ const completionListeners = new Set<() => void>();
 
 export type ChefStudioTrip = { ownerId: string; route: string };
 
+export function isCustomerKitchenRoute(route: string): boolean {
+  return /^\/kitchen\/[a-z0-9_-]+$/.test(route);
+}
+
+function isKitchenTripRoute(route: string): boolean {
+  return isCustomerKitchenRoute(route) || [
+    "/creator/studio",
+    "/creator-studio",
+    "/creator-studio/workspace",
+    "/business-center/creator-studio",
+    "/business-center/creator-studio/workspace",
+  ].includes(route);
+}
+
 export function startChefStudioTrip(ownerId: string | undefined, route: string) {
-  if (!ownerId || !route.includes("creator")) return;
+  if (!ownerId || !isKitchenTripRoute(route)) return;
   try {
     sessionStorage.setItem(KEY, JSON.stringify({ ownerId, route }));
   } catch {}
@@ -19,7 +33,7 @@ export function readChefStudioTrip(ownerId: string | undefined): ChefStudioTrip 
   try {
     const trip = JSON.parse(sessionStorage.getItem(KEY) || "null");
     return trip && ownerId && trip.ownerId === ownerId &&
-      typeof trip.route === "string" && trip.route.startsWith("/") && !trip.route.startsWith("//")
+      typeof trip.route === "string" && isKitchenTripRoute(trip.route)
       ? trip : null;
   } catch {
     return null;
