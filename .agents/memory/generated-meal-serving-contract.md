@@ -26,3 +26,8 @@ Serving-aware Builder display corrections are read-only. A planned meal is not e
 **Why:** The founder requested consistent card, top-summary, and footer nutrition while explicitly preserving saved records, macro targets, clinical rules, and generation behavior. The displayed board can contain additional numbered meal slots beyond breakfast, lunch, and dinner.
 
 **How to apply:** Keep planned portions separate from the server's logged-intake authority. Preserve source-backed carbohydrate categories, label the existing ingredient estimator as estimated, and visibly report ambiguous serving evidence rather than repairing saved data or inventing precision.
+## Supplied recipes sent to a generator
+
+Send one serving's amounts when handing an existing recipe to a generator, with its own yield as the requested servings.
+
+**Why:** Generators produce one serving and the response multiplies it, so whole-batch amounts risk being scaled twice. A chef's authored original never goes through a generator or a nutrition profile.

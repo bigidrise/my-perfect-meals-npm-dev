@@ -3,6 +3,9 @@ import { getChefStudioCapacity } from "@shared/chefStudioCapacity";
 import { createHash as chefRecipeHash } from "node:crypto";
 import { chefSignatureItems } from "@shared/schema";
 import { buildChefRecipeSource } from "@shared/chefRecipeSource";
+import { chefAuthoredRecipeSchema } from "@shared/chefAuthoredRecipe";
+import { buildChefAuthoredMeal } from "../services/chefAuthoredRecipe";
+import { requireEssentialAccess } from "../middleware/requireEssentialAccess";
 import { or } from "drizzle-orm";
 import { chefLaunchAudienceSchema } from "@shared/chefLaunchEligibility";
 import { creatorOnboardingSubmissions } from "../db/schema/creatorOnboardingSubmissions";
@@ -494,6 +497,47 @@ export function registerCreatorRoutes(app: Express) {
     } catch (err: any) {
       console.error("[Creator] /me error:", err);
       return res.status(500).json({ error: "Failed to fetch creator profile" });
+    }
+  });
+
+
+  // Save a chef's own recipe to Favorites exactly as written.
+  app.post("/api/creator/recipes", requireAuth, requireEssentialAccess, async (req: any, res) => {
+    const userId = (req as AuthenticatedRequest).authUser.id;
+    const parsed = chefAuthoredRecipeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ code: "INVALID_RECIPE" });
+    }
+
+    try {
+      const [creator] = await db.select().from(creators)
+        .where(eq(creators.userId, userId))
+        .limit(1);
+      if (!creator?.isActive || !(creator.creatorCategory === "chef_kitchen" ||
+          creator.type === "chef" || creator.type === "baker")) {
+        return res.status(403).json({ code: "ACTIVE_CHEF_REQUIRED" });
+      }
+
+      const { meal, perServing, unmatched } = buildChefAuthoredMeal(parsed.data);
+      // The same recipe saved twice stays one favorite.
+      const signatureHash = chefRecipeHash("sha256")
+        .update(JSON.stringify(parsed.data))
+        .digest("hex");
+      const [existing] = await db.select({ id: savedMeals.id }).from(savedMeals)
+        .where(and(eq(savedMeals.userId, userId), eq(savedMeals.signatureHash, signatureHash)))
+        .limit(1);
+      const [row] = existing ? [existing] : await db.insert(savedMeals).values({
+        userId,
+        title: parsed.data.title,
+        sourceType: "recipe-maker",
+        signatureHash,
+        mealData: meal,
+      }).returning({ id: savedMeals.id });
+
+      return res.status(existing ? 200 : 201).json({ savedMealId: row.id, perServing, unmatched });
+    } catch (err) {
+      console.error("[ChefRecipe] Save failed", err);
+      return res.status(500).json({ code: "RECIPE_SAVE_FAILED" });
     }
   });
 

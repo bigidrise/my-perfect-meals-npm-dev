@@ -1,4 +1,27 @@
 {
+  "chefRecipeEditor": {
+    "ingredient": "Ingrediente",
+    "title": "Cocinar desde cero",
+    "asWritten": "Tu receta se guarda exactamente como la escribes. Sin sustituciones ni ajustes nutricionales personales.",
+    "name": "Nombre de la receta",
+    "servings": "Porciones totales que rinde la receta",
+    "ingredients": "Ingredientes (cantidades para la receta completa)",
+    "quantity": "Cantidad",
+    "unit": "Unidad",
+    "notes": "Preparación (opcional)",
+    "remove": "Quitar",
+    "add": "Agregar ingrediente",
+    "instructions": "Instrucciones",
+    "instructionsHint": "Un paso por línea",
+    "save": "Guardar receta",
+    "saving": "Guardando…",
+    "incomplete": "Agrega un nombre, un número entero de porciones, al menos un ingrediente con nombre y las instrucciones.",
+    "failed": "La receta no se guardó. Inténtalo de nuevo.",
+    "saved": "Guardada en tus Favoritos, exactamente como la escribiste.",
+    "estimate": "Nutrición estimada por porción",
+    "noNutrition": "No se calculó la nutrición porque no se pudieron identificar o medir estos ingredientes:",
+    "another": "Escribir otra receta"
+  },
   "whiteLabelIntro": {
     "title": "Alianza de marca blanca",
     "details": "Consultar los detalles del programa"
@@ -5128,6 +5151,7 @@
     "deleteMyAccount": "Eliminar mi cuenta"
   },
   "inspiration": {
+    "servingsRecipe": "{{count}} porciones",
     "servingsJustMe": "Solo yo",
     "noAdditionalOptionsTitle": "Ninguna opción adicional se adapta a tu plan en este momento",
     "noAdditionalOptionsDesc": "Creamos versiones adicionales de esta receta, pero ninguna cumplió los requisitos nutricionales de hoy. Tus opciones actuales siguen disponibles.",
@@ -7993,6 +8017,8 @@
     "stay": "Quedarse aquí"
   },
   "chefWorkspace": {
+    "importRecipe": "Importar una foto o idea de receta",
+    "importRecipeNote": "Las importaciones se adaptan a tu perfil nutricional. Usa Cocinar desde cero para conservar una receta tal como está escrita.",
     "cookFromScratch": "Cocinar desde cero",
     "recipeMakerLabel": "Creador de recetas",
     "startCookFromScratch": "Empezar a cocinar desde cero",
@@ -8117,6 +8143,7 @@
     "joinFailed": "No se pudo acceder a esta cocina. Inténtalo de nuevo."
   },
   "chefCatalog": {
+    "wholeRecipeAmounts": "Las cantidades son para la receta completa ({{count}} porciones).",
     "nutritionPerServing": "Nutrición por porción",
     "calories": "Calorías",
     "protein": "Proteína",

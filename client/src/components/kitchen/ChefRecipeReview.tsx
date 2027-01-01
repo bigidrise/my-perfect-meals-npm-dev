@@ -1,3 +1,4 @@
+import { perServingIngredientLine } from "@shared/chefAuthoredRecipe";
 import InspirationCaptureModal from "@/components/InspirationCaptureModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { hasActivePaidSubscription } from "@/lib/subscriptionCheck";
@@ -62,6 +63,9 @@ function RecipeBody({
           <h5 className="font-semibold text-orange-300">
             {t("chefCatalog.ingredients")}
           </h5>
+          <p className="text-xs text-gray-200">
+            {t("chefCatalog.wholeRecipeAmounts", { count: recipe.servings })}
+          </p>
 
           <ul className="space-y-1 text-sm">
             {recipe.ingredients.map((ingredient, i) => (
@@ -284,6 +288,8 @@ export function ChefPublishedRecipeButton({
   const [preparedRecipe, setPreparedRecipe] =
     useState<string | null>(null);
 
+  const [preparedServings, setPreparedServings] = useState<number>();
+
   const [profileRequired, setProfileRequired] = useState(false);
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<ChefRecipeSource | null>(null);
@@ -310,15 +316,9 @@ export function ChefPublishedRecipeButton({
       return;
     }
 
+    // Recipe generation works per serving, so send one serving's amounts.
     const ingredients = recipe.ingredients.map(ingredient =>
-      typeof ingredient === "string"
-        ? ingredient
-        : [
-            ingredient.amount,
-            ingredient.unit,
-            ingredient.item,
-            ingredient.notes,
-          ].filter(v => v !== undefined && v !== "").join(" ")
+      perServingIngredientLine(ingredient, recipe.servings)
     );
 
     const instructions = Array.isArray(recipe.instructions)
@@ -328,9 +328,9 @@ export function ChefPublishedRecipeButton({
     const text = [
       `Original recipe: ${recipe.name}`,
       `Signature Kitchen: ${chefName}`,
-      `Original recipe yield: ${recipe.servings} servings`,
+      `The whole recipe makes ${recipe.servings} servings. Amounts below are already divided.`,
       "",
-      "Ingredients:",
+      "Ingredients for ONE serving (do not divide these again):",
       ...ingredients,
       "",
       "Cooking instructions:",
@@ -338,6 +338,7 @@ export function ChefPublishedRecipeButton({
     ].join("\\n");
 
     setOpen(false);
+    setPreparedServings(recipe.servings);
     setPreparedRecipe(text);
   }
 
@@ -416,6 +417,7 @@ export function ChefPublishedRecipeButton({
         <InspirationCaptureModal
           open={true}
           initialRecipeText={preparedRecipe}
+          initialServings={preparedServings}
           onOpenChange={value => {
             if (!value) setPreparedRecipe(null);
           }}

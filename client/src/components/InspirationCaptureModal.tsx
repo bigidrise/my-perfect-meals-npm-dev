@@ -63,8 +63,8 @@ interface RecipeMakerAdvisoryState {
 
 interface InspirationCaptureModalProps {
   initialRecipeText?: string;
-  /** Open on Cook from Scratch instead of the photo tab. */
-  startFromScratch?: boolean;
+  /** The supplied recipe's own yield, used instead of the usual default. */
+  initialServings?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   destination?: "recipe" | "smart-scan";
@@ -221,7 +221,7 @@ export default function InspirationCaptureModal({
   profileName,
   onScanResult,
   initialRecipeText,
-  startFromScratch = false,
+  initialServings,
 }: InspirationCaptureModalProps) {
   const { t, i18n } = useTranslation();
   const { t: foodCopy } = useConsumerCopy();
@@ -288,7 +288,15 @@ export default function InspirationCaptureModal({
   );
 
   // ── Options state ──
-  const [servings, setServings] = useState(2);
+  const recipeServingsStart = initialServings
+    ? Math.min(10, Math.max(1, Math.round(initialServings)))
+    : undefined;
+  const [servings, setServings] = useState(recipeServingsStart ?? 2);
+  const servingsOptions = recipeServingsStart &&
+      !SERVINGS_OPTIONS.some(opt => opt.value === recipeServingsStart)
+    ? [...SERVINGS_OPTIONS, { value: recipeServingsStart, labelKey: "inspiration.servingsRecipe" }]
+        .sort((a, b) => a.value - b.value)
+    : SERVINGS_OPTIONS;
   const [healthMode, setHealthMode] = useState<
     "authentic" | "balanced" | "healthier"
   >("balanced");
@@ -358,10 +366,6 @@ export default function InspirationCaptureModal({
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const speechRef = useRef<any>(null);
 
-  useEffect(() => {
-    if (open && startFromScratch) setMode("text");
-  }, [open, startFromScratch]);
-
   const reset = useCallback(() => {
     setPhase("capture");
     setMode("upload");
@@ -370,7 +374,7 @@ export default function InspirationCaptureModal({
     setTextInput("");
     setVoiceTranscript("");
     setIsListening(false);
-    setServings(2);
+    setServings(recipeServingsStart ?? 2);
     setHealthMode("balanced");
     setProteinPriority("standard");
     setPrepStyle("any");
@@ -1361,13 +1365,13 @@ export default function InspirationCaptureModal({
                   {t("inspiration.servingsHeading")}
                 </p>
                 <div className="flex gap-2 flex-wrap">
-                  {SERVINGS_OPTIONS.map((opt) => (
+                  {servingsOptions.map((opt) => (
                     <PillButton
                       key={opt.value}
                       active={servings === opt.value}
                       onClick={() => setServings(opt.value)}
                     >
-                      {t(opt.labelKey)}
+                      {t(opt.labelKey, { count: opt.value })}
                     </PillButton>
                   ))}
                 </div>

@@ -1,4 +1,27 @@
 {
+  "chefRecipeEditor": {
+    "ingredient": "Ingredient",
+    "title": "Cook from Scratch",
+    "asWritten": "Your recipe is saved exactly as you write it. No substitutions and no personal nutrition settings.",
+    "name": "Recipe name",
+    "servings": "Total servings this recipe makes",
+    "ingredients": "Ingredients (amounts for the whole recipe)",
+    "quantity": "Quantity",
+    "unit": "Unit",
+    "notes": "Preparation (optional)",
+    "remove": "Remove",
+    "add": "Add ingredient",
+    "instructions": "Instructions",
+    "instructionsHint": "One step per line",
+    "save": "Save recipe",
+    "saving": "Saving…",
+    "incomplete": "Add a name, a whole number of servings, at least one named ingredient and the instructions.",
+    "failed": "The recipe was not saved. Please try again.",
+    "saved": "Saved to your Favorites, exactly as written.",
+    "estimate": "Estimated nutrition per serving",
+    "noNutrition": "Nutrition was not calculated, because these ingredients could not be matched or measured:",
+    "another": "Write another recipe"
+  },
   "whiteLabelIntro": {
     "title": "White Label Partnership",
     "details": "Review program details"
@@ -4880,6 +4903,7 @@
     "deleteMyAccount": "Delete My Account"
   },
   "inspiration": {
+    "servingsRecipe": "{{count}} servings",
     "servingsJustMe": "Just Me",
     "servings2": "2 People",
     "servings3": "3 People",
@@ -7716,6 +7740,8 @@
     "stay": "Stay Here"
   },
   "chefWorkspace": {
+    "importRecipe": "Import a photo or recipe idea",
+    "importRecipeNote": "Imports are adapted to your nutrition profile. Use Cook from Scratch to keep a recipe exactly as written.",
     "cookFromScratch": "Cook from Scratch",
     "recipeMakerLabel": "Recipe Maker",
     "startCookFromScratch": "Start Cooking from Scratch",
@@ -7840,6 +7866,7 @@
     "joinFailed": "Unable to join this kitchen. Please try again."
   },
   "chefCatalog": {
+    "wholeRecipeAmounts": "Amounts are for the whole recipe ({{count}} servings).",
     "nutritionPerServing": "Nutrition per serving",
     "calories": "Calories",
     "protein": "Protein",

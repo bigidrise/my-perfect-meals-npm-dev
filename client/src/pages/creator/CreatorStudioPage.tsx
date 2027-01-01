@@ -3,6 +3,7 @@ import ChefRewardfulSetup from "@/components/kitchen/ChefRewardfulSetup";
 import { makeChefKitchenCode, chefKitchenInvitationPath } from "@shared/chefKitchenCode";
 import { ChefRecipeReview } from "@/components/kitchen/ChefRecipeReview";
 import InspirationCaptureModal from "@/components/InspirationCaptureModal";
+import { ChefRecipeEditor } from "@/components/kitchen/ChefRecipeEditor";
 import { hasActivePaidSubscription } from "@/lib/subscriptionCheck";
 import { useUpgradeModal } from "@/contexts/UpgradeModalContext";
 import { ChefStudioMarquee } from "@/components/kitchen/ChefStudioMarquee";
@@ -60,6 +61,7 @@ export default function CreatorStudioPage() {
   const { user } = useAuth();
   const { requestUpgrade } = useUpgradeModal();
   const [recipeMakerOpen, setRecipeMakerOpen] = useState(false);
+  const [recipeEditorOpen, setRecipeEditorOpen] = useState(false);
 
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -158,13 +160,32 @@ export default function CreatorStudioPage() {
                 });
                 return;
               }
-              leaveStudio();
-              setRecipeMakerOpen(true);
+              setRecipeEditorOpen(true);
             }}
             className="w-full rounded-lg bg-slate-600 px-3 py-3 text-white font-semibold text-sm"
           >
             {t("chefWorkspace.startCookFromScratch")}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!hasActivePaidSubscription(user)) {
+                requestUpgrade({
+                  requiredTier: "essential",
+                  featureName: "Recipe Maker",
+                });
+                return;
+              }
+              leaveStudio();
+              setRecipeMakerOpen(true);
+            }}
+            className="w-full rounded-lg bg-white/10 px-3 py-3 text-white font-semibold text-sm"
+          >
+            {t("chefWorkspace.importRecipe")}
+          </button>
+          <p className="text-xs text-gray-200">
+            {t("chefWorkspace.importRecipeNote")}
+          </p>
         </section>
         </div>
 
@@ -217,9 +238,16 @@ export default function CreatorStudioPage() {
         </div>
         )}
 
+        <ChefRecipeEditor
+          open={recipeEditorOpen}
+          onOpenChange={setRecipeEditorOpen}
+          onOpenFavorites={() => { setRecipeEditorOpen(false); leaveStudio(); setLocation(
+            "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
+          ); }}
+        />
+
         <InspirationCaptureModal
           open={recipeMakerOpen}
-          startFromScratch
           onOpenChange={setRecipeMakerOpen}
         />
 
