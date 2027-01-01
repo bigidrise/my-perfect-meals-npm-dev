@@ -170,3 +170,4 @@
 - [Unknown nutrition and requested dishes](unknown-nutrition-and-substitution.md) — unknown is never zero; failed requested dishes get no stock substitute.
 - [Legal pages have two copies](legal-pages-two-copies.md) — full reloads show standalone HTML; app and public English differ; Spanish Terms deferred pending legal review.
 - [Provider webhooks and origin check](provider-webhooks-and-origin-check.md) — callbacks need signature verification plus exact-path exemption; the marker header is not authentication.
+- [Dev harness and safe restart](dev-harness-and-safe-restart.md) — safe restart skips migrations; billing guard blocks simulated paid test accounts.
