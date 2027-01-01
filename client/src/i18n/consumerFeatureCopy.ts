@@ -797,6 +797,7 @@ export const consumerFeatureSpanish: Record<string, string> = {
   "Previously saved choices are withheld because their food context is no longer current. Create new choices to continue.": "Las opciones guardadas anteriormente no se muestran porque su contexto alimentario ya no está vigente. Crea opciones nuevas para continuar.",
   "Previous choices could not be verified for this request.": "No se pudieron verificar las opciones anteriores para esta solicitud.",
   "No previous choices are available.": "No hay opciones anteriores disponibles.",
+  "We couldn't find an idea that fits your food requirements for this choice. Your settings were not changed.": "No encontramos una idea que cumpla sus requisitos alimentarios para esta opción. No se modificaron sus ajustes.",
   "We couldn't complete three compatible ideas this time. Your settings were not changed.": "Esta vez no pudimos completar tres ideas compatibles. No se modificaron tus ajustes.",
   "We couldn't create three compatible ideas this time. Your settings were not changed.": "Esta vez no pudimos crear tres ideas compatibles. No se modificaron tus ajustes.",
   "Use a visible cue": "Usa un recordatorio visible",
