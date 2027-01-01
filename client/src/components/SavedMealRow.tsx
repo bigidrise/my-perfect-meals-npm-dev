@@ -50,6 +50,8 @@ interface Props {
   embeddedMeal?: boolean;
   onAddToKitchen?: (row: any) => void;
   kitchenBusy?: boolean;
+  kitchenAdding?: boolean;
+  kitchenAdded?: boolean;
 
 }
 
@@ -64,6 +66,8 @@ export default function SavedMealRow({
   embeddedMeal = false,
   onAddToKitchen,
   kitchenBusy = false,
+  kitchenAdding = false,
+  kitchenAdded = false,
 }: Props) {
   const { t, i18n } = useTranslation();
   const { t: foodCopy } = useConsumerCopy();
@@ -191,11 +195,12 @@ export default function SavedMealRow({
         <div className="px-3 pb-3">
           <button
             type="button"
-            disabled={kitchenBusy}
+            disabled={kitchenBusy || kitchenAdded}
             onClick={() => onAddToKitchen(row)}
             className="w-full rounded-lg border border-orange-500/40 bg-orange-500/10 px-3 py-2.5 text-sm font-semibold text-orange-300 disabled:opacity-50"
           >
-            {t("chefWorkspace.addToKitchen")}
+            {t(kitchenAdded ? "chefWorkspace.addedToKitchen"
+              : kitchenAdding ? "chefWorkspace.addingToKitchen" : "chefWorkspace.addToKitchen")}
           </button>
         </div>
       )}

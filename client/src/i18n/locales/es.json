@@ -7993,6 +7993,8 @@
     "stay": "Quedarse aquí"
   },
   "chefWorkspace": {
+    "addedToKitchen": "Agregada a Mi Cocina",
+    "addingToKitchen": "Agregando…",
     "createDish": "Crea un plato",
     "createDishDescription": "Crea comidas con la identidad culinaria de tu cocina.",
     "startCreating": "Empezar a crear",
@@ -8112,6 +8114,11 @@
     "joinFailed": "No se pudo acceder a esta cocina. Inténtalo de nuevo."
   },
   "chefCatalog": {
+    "nutritionPerServing": "Nutrición por porción",
+    "calories": "Calorías",
+    "protein": "Proteína",
+    "carbs": "Carbohidratos",
+    "fat": "Grasa",
     "review": "Revisar y publicar",
     "publish": "Publicar en mi cocina",
     "confirm": "Tengo derecho a publicar este contenido y confirmo que no contiene información privada.",

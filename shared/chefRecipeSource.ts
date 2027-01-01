@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { readRecipePackage } from "./recipePackage";
-import { resolveRecipeYield } from "./recipeServingContract";
+import { resolveRecipeYield, resolveNutritionDivisor } from "./recipeServingContract";
+import { canLogNutrition, preciseNutrient, readNutrient } from "./knownNutrition";
 
 const text = z.string().trim().min(1).max(12000);
 
@@ -22,6 +23,13 @@ const recipeSchema = z.object({
     text,
     z.array(text).min(1).max(300),
   ]),
+  imageUrl: z.string().max(2000).optional(),
+  nutritionPerServing: z.object({
+    calories: z.number().finite().nonnegative(),
+    protein: z.number().finite().nonnegative(),
+    carbs: z.number().finite().nonnegative(),
+    fat: z.number().finite().nonnegative(),
+  }).optional(),
 });
 
 export const chefRecipeSourceSchema = z.object({
@@ -41,15 +49,59 @@ export const chefRecipeSourceSchema = z.object({
 export type ChefRecipeSource =
   z.infer<typeof chefRecipeSourceSchema>;
 
+// Creators store ingredients as {name, quantity}; the catalog uses {item, amount}.
+// A quantity that is not a plain number is kept as written, never guessed.
+function projectIngredient(value: any) {
+  if (!value || typeof value !== "object" || value.item) return value;
+  const item = String(value.name ?? "").trim();
+  if (!item) return value;
+  const quantity = String(value.amount ?? value.quantity ?? "").trim();
+  const unit = String(value.unit ?? "").trim();
+  const notes = String(value.notes ?? "").trim();
+  const amount = Number(quantity);
+  if (quantity && Number.isFinite(amount) && amount >= 0) {
+    return { item, amount, unit, ...(notes ? { notes } : {}) };
+  }
+  return [quantity, unit, item, notes].filter(Boolean).join(" ");
+}
+
+// Public picture addresses only; never data URLs or other private references.
+function projectImage(value: unknown) {
+  return typeof value === "string" && /^(https:\/\/|\/(?!\/))/.test(value) &&
+    value.length <= 2000 ? value : undefined;
+}
+
+// Omitted unless every figure is recorded; unknown is never shown as zero.
+function projectNutrition(meal: Record<string, any>, servings?: number) {
+  const divisor = meal.nutritionBasis === "per-serving"
+    ? resolveNutritionDivisor(meal)
+    : servings;
+  if (!divisor || !canLogNutrition(meal)) return undefined;
+  const protein = readNutrient(meal, "protein")!;
+  const carbs = readNutrient(meal, "carbs")!;
+  const fat = readNutrient(meal, "fat")!;
+  const calories = readNutrient(meal, "calories") ?? protein * 4 + carbs * 4 + fat * 9;
+  const one = (key: string, value: number) => preciseNutrient(meal, key, value / divisor);
+  return {
+    calories: one("calories", calories), protein: one("protein", protein),
+    carbs: one("carbs", carbs), fat: one("fat", fat),
+  };
+}
+
 function projectRecipe(
   meal: Record<string, any>,
   fallbackTitle?: string,
   fallbackYield?: number,
 ) {
+  const servings = resolveRecipeYield(meal, fallbackYield);
   return recipeSchema.parse({
     name: meal.name || meal.title || fallbackTitle,
-    servings: resolveRecipeYield(meal, fallbackYield),
-    ingredients: meal.ingredients,
+    servings,
+    imageUrl: projectImage(meal.imageUrl),
+    nutritionPerServing: projectNutrition(meal, servings),
+    ingredients: Array.isArray(meal.ingredients)
+      ? meal.ingredients.map(projectIngredient)
+      : meal.ingredients,
     instructions: meal.instructions ?? meal.cookingInstructions,
   });
 }

@@ -467,7 +467,14 @@ export function registerCreatorRoutes(app: Express) {
         .orderBy(desc(creatorMeals.createdAt))
         .limit(50);
 
+      // Favorites already in this kitchen, drafted or published.
+      const kitchenRows = await db
+        .select({ savedMealId: sql<string | null>`${creatorMeals.mealJson}->>'savedMealId'` })
+        .from(creatorMeals)
+        .where(eq(creatorMeals.creatorId, creator.id));
+
       return res.json({
+        kitchenSavedMealIds: kitchenRows.flatMap(row => row.savedMealId ? [row.savedMealId] : []),
         id: creator.id,
         userId: creator.userId,
         slug: creator.slug,
@@ -539,7 +546,6 @@ export function registerCreatorRoutes(app: Express) {
           .from(creatorMeals)
           .where(and(
             eq(creatorMeals.creatorId, creator.id),
-            eq(creatorMeals.isPublished, false),
             sql`${creatorMeals.mealJson}->>'savedMealId' = ${savedMealId}`,
           ))
           .limit(1);
@@ -819,6 +825,7 @@ export function registerCreatorRoutes(app: Express) {
                   )
                 )
               )),
+              mediaUrl: source.recipes[0]?.imageUrl ?? null,
               isPublished: true,
               publishedAt: now,
             })

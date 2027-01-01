@@ -36,6 +36,29 @@ function RecipeBody({
             {t("chefCatalog.servings", { count: recipe.servings })}
           </p>
 
+          {recipe.imageUrl && (
+            <img src={apiUrl(recipe.imageUrl)} alt={recipe.name}
+              className="w-full rounded-xl object-cover aspect-[16/10]" />
+          )}
+
+          {recipe.nutritionPerServing && (
+            <div className="space-y-2">
+              <h5 className="font-semibold text-orange-300">
+                {t("chefCatalog.nutritionPerServing")}
+              </h5>
+              <dl className="grid grid-cols-4 gap-2 text-center text-sm">
+                {(["calories", "protein", "carbs", "fat"] as const).map(key => (
+                  <div key={key} className="rounded-lg border border-white/15 p-2">
+                    <dd className="font-semibold">
+                      {Math.round(recipe.nutritionPerServing![key])}{key === "calories" ? "" : "g"}
+                    </dd>
+                    <dt className="text-xs text-gray-200">{t(`chefCatalog.${key}`)}</dt>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+
           <h5 className="font-semibold text-orange-300">
             {t("chefCatalog.ingredients")}
           </h5>

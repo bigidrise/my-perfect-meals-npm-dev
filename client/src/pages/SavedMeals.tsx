@@ -1,6 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { announceChefStudioCompletion } from "@/lib/chefStudioTrip";
-import { post } from "@/lib/api";
+import { get, post } from "@/lib/api";
 import { canLogNutrition } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
@@ -25,16 +25,30 @@ export default function SavedMeals() {
   const deleteMeal = useDeleteSavedMeal();
   const { toast } = useToast();
   const { user } = useAuth();
-  const [kitchenBusy, setKitchenBusy] = useState(false);
+  const [kitchenBusyId, setKitchenBusyId] = useState<string | null>(null);
+  const [kitchenIds, setKitchenIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setKitchenIds([]);
+    if (!user?.isCreator) return;
+    let current = true;
+    get("/api/creator/me")
+      .then(data => {
+        if (current) setKitchenIds(ids => [...ids, ...(data?.kitchenSavedMealIds ?? [])]);
+      })
+      .catch(() => {}); // The server still refuses duplicates.
+    return () => { current = false; };
+  }, [user?.id, user?.isCreator]);
 
   async function addToKitchen(row: any) {
-    if (!user?.isCreator || kitchenBusy) return;
+    if (!user?.isCreator || kitchenBusyId) return;
 
-    setKitchenBusy(true);
+    setKitchenBusyId(row.id);
     try {
       await post("/api/creator/catalog/draft-from-saved", {
         savedMealId: row.id,
       });
+      setKitchenIds(ids => [...ids, row.id]);
 
       toast({
         title: t("chefWorkspace.draftAdded"),
@@ -47,7 +61,7 @@ export default function SavedMeals() {
         variant: "destructive",
       });
     } finally {
-      setKitchenBusy(false);
+      setKitchenBusyId(null);
     }
   }
 
@@ -254,7 +268,9 @@ export default function SavedMeals() {
                           onAddToMacros={handleAddToMacros}
                           isInitiallyExpanded={deepLinkMealId === row.id}
                           onAddToKitchen={user?.isCreator ? addToKitchen : undefined}
-                          kitchenBusy={kitchenBusy}
+                          kitchenBusy={kitchenBusyId !== null}
+                          kitchenAdding={kitchenBusyId === row.id}
+                          kitchenAdded={kitchenIds.includes(row.id)}
                         />
                       ))}
                     </div>
@@ -288,7 +304,9 @@ export default function SavedMeals() {
                       onAddToMacros={handleAddToMacros}
                       isInitiallyExpanded={deepLinkMealId === row.id}
                           onAddToKitchen={user?.isCreator ? addToKitchen : undefined}
-                          kitchenBusy={kitchenBusy}
+                          kitchenBusy={kitchenBusyId !== null}
+                          kitchenAdding={kitchenBusyId === row.id}
+                          kitchenAdded={kitchenIds.includes(row.id)}
                     />
                   ))}
                 </div>

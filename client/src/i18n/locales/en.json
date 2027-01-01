@@ -7716,6 +7716,8 @@
     "stay": "Stay Here"
   },
   "chefWorkspace": {
+    "addedToKitchen": "Added to My Kitchen",
+    "addingToKitchen": "Adding…",
     "createDish": "Create a Dish",
     "createDishDescription": "Create meals using your kitchen's culinary identity.",
     "startCreating": "Start Creating",
@@ -7835,6 +7837,11 @@
     "joinFailed": "Unable to join this kitchen. Please try again."
   },
   "chefCatalog": {
+    "nutritionPerServing": "Nutrition per serving",
+    "calories": "Calories",
+    "protein": "Protein",
+    "carbs": "Carbs",
+    "fat": "Fat",
     "review": "Review and Publish",
     "publish": "Publish to My Kitchen",
     "confirm": "I have the right to publish this content and confirm it contains no private information.",
