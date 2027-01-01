@@ -47,10 +47,12 @@ test.each([
 ])("published Development is on and Production stays off: %j", (env, expected) => {
   expect(guidedJourneyDevelopmentEnabled(env)).toBe(expected);
 });
-test("the app shows the journey only in preview or on the published Development host", () => {
+test("the app shows the journey only in preview or in a Development project build", () => {
+  const config = readFileSync("client/vite.config.ts", "utf8");
+  expect(config).toContain("__DEVELOPMENT_PROJECT_BUILD__: JSON.stringify(isDevelopmentProject(process.env))");
   const source = readFileSync("client/src/lib/guidedJourney/rollout.ts", "utf8");
-  expect(source).toContain(`PUBLISHED_DEVELOPMENT_HOST = "${PUBLISHED_DEVELOPMENT_HOST}"`);
-  expect(source).toContain("development || hostname === PUBLISHED_DEVELOPMENT_HOST");
+  expect(source).toContain("return development || developmentBuild;");
+  expect(source).not.toContain(PUBLISHED_DEVELOPMENT_HOST);
 });
 test("disabled runtime returns 404 before authentication and reads", async () => {
   const f = fixture(false);
