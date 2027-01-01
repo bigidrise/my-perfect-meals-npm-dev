@@ -10,11 +10,10 @@ import { useUpgradeModal } from "@/contexts/UpgradeModalContext";
 import { ChefStudioMarquee } from "@/components/kitchen/ChefStudioMarquee";
 import ChefStudioBranding from "@/components/dashboard/ChefStudioBranding";
 import { useTranslation } from "react-i18next";
-import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
-import { ChefHat, Sparkles, BookOpen, Plus, ArrowLeft } from "lucide-react";
+import { ChefHat, Sparkles, BookOpen, Plus } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
@@ -104,9 +103,6 @@ export default function CreatorStudioPage() {
 
         <div className="relative mb-3 overflow-hidden rounded-2xl border border-orange-500/20">
           <ChefStudioMarquee displayName={displayName} />
-          <button onClick={() => setLocation("/welcome")} className="absolute left-2 top-2 p-2 rounded-lg bg-black/60 text-white">
-            <ArrowLeft className="h-4 w-4" /><span className="sr-only"><BackNavigationLabel /></span>
-          </button>
         </div>
         <div className="mb-6">
           <div className="flex items-center gap-2">
