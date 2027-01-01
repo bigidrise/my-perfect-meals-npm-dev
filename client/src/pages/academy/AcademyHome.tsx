@@ -17,7 +17,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
+import { BC_GRADIENT } from "@/components/BusinessCenterShell";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
@@ -389,22 +389,13 @@ export default function AcademyHome({ businessEntry = false }: { businessEntry?:
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
     >
-      {!businessEntry && (
-      <div
-        className={`academy-navigation-header fixed top-0 left-0 right-0 z-50 ${BC_HEADER}`}
-        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-      >
-        <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-          <AcademyBackButton onClick={() => setLocation("/more")} />
-          <h1 className="text-base font-bold text-white">{translateHeading("My Perfect Meals Academy")}</h1>
-        </div>
-      </div>
-      )}
-
       <div
         className="px-4 max-w-2xl mx-auto space-y-5"
-        style={{ paddingTop: businessEntry ? "1rem" : "calc(env(safe-area-inset-top, 0px) + 5rem)" }}
+        style={{ paddingTop: businessEntry ? "1rem" : "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
       >
+        {!businessEntry && (
+          <AcademyBackButton plain onClick={() => setLocation("/more")} />
+        )}
         {businessEntry && (
           <button
             type="button"

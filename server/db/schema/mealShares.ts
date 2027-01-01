@@ -1,4 +1,6 @@
-import { pgTable, text, integer, numeric, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, numeric, timestamp, jsonb } from "drizzle-orm/pg-core";
+
+import type { MealShareRecipeDetails } from "../../../shared/mealShareRecipeDetails";
 
 export const mealShares = pgTable("meal_shares", {
   shareToken:      text("share_token").primaryKey(),
@@ -10,6 +12,7 @@ export const mealShares = pgTable("meal_shares", {
   protein:         numeric("protein", { precision: 5, scale: 1 }),
   carbs:           numeric("carbs",   { precision: 5, scale: 1 }),
   fat:             numeric("fat",     { precision: 5, scale: 1 }),
+  recipeDetails: jsonb("recipe_details").$type<MealShareRecipeDetails>(),
   createdAt:       timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

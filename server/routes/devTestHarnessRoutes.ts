@@ -213,6 +213,7 @@ devTestHarnessRouter.post("/journeys/start", async (req, res) => {
   const validTypes: DevJourneyType[] = [
     "new_customer",
     "affiliate_creator",
+    "chef_studio",
     "business_organization",
     "trainer_studio",
     "physician_clinic",
@@ -264,8 +265,56 @@ devTestHarnessRouter.post("/journeys/start", async (req, res) => {
       landingRoute: journey.recommendedLandingRoute,
     });
   } catch (err: any) {
-    console.error("[DevTestHarness] Failed to start journey:", err);
-    return res.status(500).json({ error: err?.message || "Failed to start test journey" });
+    // Never expose SQL statements, parameters, password hashes,
+    // or raw database errors through the developer interface.
+    let underlying = err;
+
+    for (let i = 0; i < 5 && underlying?.cause; i++) {
+      underlying = underlying.cause;
+    }
+
+    const safeIdentifier = (value: unknown): string | undefined =>
+      typeof value === "string" &&
+      /^[a-zA-Z0-9_.-]{1,128}$/.test(value)
+        ? value
+        : undefined;
+
+    const sqlState =
+      typeof underlying?.code === "string" &&
+      /^[A-Z0-9]{5}$/.test(underlying.code)
+        ? underlying.code
+        : undefined;
+
+    const missingColumn =
+      typeof underlying?.message === "string"
+        ? underlying.message.match(
+            /column "([a-zA-Z0-9_.]+)"(?: of relation "[a-zA-Z0-9_.]+")? does not exist/
+          )?.[1]
+        : undefined;
+
+    const diagnostic = {
+      sqlState,
+      table: safeIdentifier(underlying?.table),
+      column: safeIdentifier(underlying?.column || missingColumn),
+      constraint: safeIdentifier(underlying?.constraint),
+    };
+
+    console.error(
+      "[DevTestHarness] Failed to start journey",
+      diagnostic
+    );
+
+    const details = Object.entries(diagnostic)
+      .filter(([, value]) => Boolean(value))
+      .map(([key, value]) => `${key}: ${value}`)
+      .join(" | ");
+
+    return res.status(500).json({
+      error: details
+        ? `Failed to start test journey — ${details}`
+        : "Failed to start test journey. Review Development diagnostics.",
+      code: "TEST_JOURNEY_START_FAILED",
+    });
   }
 });
 

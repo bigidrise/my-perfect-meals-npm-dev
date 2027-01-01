@@ -74,7 +74,7 @@ export const MPM_CAPABILITIES: MPMCapability[] = [
     id: "meal_builder",
     label: "Meal Builder",
     description: "Build a custom meal that precisely fits today's remaining macro targets.",
-    route: "/meals",
+    route: COACH_DESTINATIONS.meal_builders.route,
     applicableSituations: [
       "protein_gap",
       "calorie_gap",
@@ -182,9 +182,9 @@ export const MPM_CAPABILITIES: MPMCapability[] = [
   // ── Product Scanning ───────────────────────────────────────────────────────
   {
     id: "smart_scan",
-    label: "Product Intelligence",
-    description: "Scan or search any food or supplement product to evaluate it against the current nutrition goals and health profile.",
-    route: "/smart-scan",
+    label: COACH_DESTINATIONS.product_scan.label,
+    description: "On Shopping List, choose Product Scan and photograph a product label to check it against the current nutrition goals and health profile.",
+    route: COACH_DESTINATIONS.product_scan.route,
     applicableSituations: [
       "supplement_question",
       "product_evaluation",
@@ -208,7 +208,8 @@ export const MPM_CAPABILITIES: MPMCapability[] = [
       "general_inquiry",
     ],
     scopes: ["all"],
-    recommendable: true,
+    // No check-in page exists, so it is never offered.
+    recommendable: false,
   },
 
   // ── Macro Logging ──────────────────────────────────────────────────────────
@@ -216,7 +217,7 @@ export const MPM_CAPABILITIES: MPMCapability[] = [
     id: "macro_logger",
     label: "Macro Logger",
     description: "Log meals and macros so the coach can compare actual intake against the nutrition prescription.",
-    route: "/macros",
+    route: COACH_DESTINATIONS.my_biometrics.route,
     applicableSituations: [
       "low_data",
       "missing_meals",
@@ -327,7 +328,8 @@ export const MPM_CAPABILITIES: MPMCapability[] = [
     ],
     scopes: ["pregnancy"],
     eligibilityNote: "Available when Pregnancy Support overlay is active.",
-    recommendable: true,
+    // Pregnancy coaching is on hold, so it is never offered.
+    recommendable: false,
   },
 ];
 

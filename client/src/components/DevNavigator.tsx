@@ -240,6 +240,7 @@ interface DevClient {
 }
 
 function ProDashboardPreview({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const { t } = useTranslation();
   const [clients, setClients] = useState<DevClient[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -431,7 +432,7 @@ function ProDashboardPreview({ onNavigate }: { onNavigate: (path: string) => voi
         <div className="px-4 pb-3">
           <div className="flex items-start gap-2 text-white/30 text-[11px]">
             <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-white/20" />
-            <span>Enroll mpmsandboxtest2026@proton.me as a client to enable per-client jump links below.</span>
+            <span>{t("devToolsCopy.enrollSandbox")}</span>
           </div>
         </div>
       )}
@@ -481,6 +482,17 @@ function ProDashboardPreview({ onNavigate }: { onNavigate: (path: string) => voi
 
 export default function DevNavigator() {
   const { t } = useTranslation();
+  const navSections = NAV_SECTIONS.flatMap((section) =>
+    section.title === "Academy — Platform Mastery (Studio Gate)"
+      ? [{ title: t("devToolsCopy.chefStudio"), routes: [
+        { path: "/business-center/partners", label: t("devToolsCopy.chefStep1") },
+        { path: "/business-center/affiliate", label: t("devToolsCopy.chefStep2") },
+        { path: "/business-center/creator-studio", label: t("devToolsCopy.chefStep3") },
+        { path: "/business-center/creator-studio/start", label: t("devToolsCopy.chefStep4") },
+        { path: "/business-center/creator-studio/setup", label: t("devToolsCopy.chefStep5") },
+        { path: "/business-center/creator-studio/workspace", label: t("devToolsCopy.chefStep6") },
+      ] }, section]
+      : [section]);
   const [open, setOpen] = useState(false);
   const [devTestInitialTab, setDevTestInitialTab] = useState<"runner" | "controls" | "inbox">("runner");
   const [devTestStatus, setDevTestStatus] = useState<DevTestStatusResponse | null>(null);
@@ -592,7 +604,7 @@ export default function DevNavigator() {
           type="button"
           onClick={() => toggleBannerCollapsed(false)}
           className="relative shrink-0 whitespace-nowrap flex items-center gap-1.5 rounded-full border border-orange-500/60 bg-black/85 px-3 py-1.5 text-[11px] font-semibold text-orange-300 shadow-lg backdrop-blur"
-          title="Expand Dev Test Controls"
+          title={t("devToolsCopy.expand")}
         >
           DEV TEST ({devTestStatus?.inboxCount ?? 0})
         </button>
@@ -644,7 +656,7 @@ export default function DevNavigator() {
           <button
             type="button"
             onClick={() => toggleBannerCollapsed(true)}
-            aria-label="Minimize Dev Test bar"
+            aria-label={t("devToolsCopy.minimize")}
             title="Minimize"
             className="rounded-full bg-white/10 px-2 py-1 text-[11px] font-bold text-white/80"
           >
@@ -672,7 +684,7 @@ export default function DevNavigator() {
         <div className="flex items-center gap-2">
           <Wrench className="w-4 h-4 text-amber-500" />
           <span className="text-white font-semibold text-sm">{t("devToolsCopy.navigator")}</span>
-          <span className="text-[10px] bg-amber-600/30 text-amber-400 px-1.5 py-0.5 rounded-full">DEV ONLY</span>
+          <span className="text-[10px] bg-amber-600/30 text-amber-400 px-1.5 py-0.5 rounded-full">{t("devToolsCopy.devOnly")}</span>
         </div>
         <button
           onClick={() => setOpen(false)}
@@ -692,7 +704,7 @@ export default function DevNavigator() {
         {/* Demo Studio paused — hidden from Dev Navigator while preserving isolated runtime code */}
         {false && (
           <section className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 mb-4">
-            <h2 className="font-semibold text-amber-100">Demo Studio</h2>
+            <h2 className="font-semibold text-amber-100">{t("devToolsCopy.demoStudio")}</h2>
             <p className="text-xs text-white/60 mt-1 mb-3">
               Connected Onboarding, Macro Calculator, and Dashboard. Synthetic data only; separate from developer diagnostics.
             </p>
@@ -710,7 +722,7 @@ export default function DevNavigator() {
             className="w-full flex items-center justify-between px-4 py-3 active:scale-[0.99]"
           >
             <div className="flex items-center gap-2">
-              <span className="text-white text-sm font-medium">Pro Dashboard Preview</span>
+              <span className="text-white text-sm font-medium">{t("devToolsCopy.proPreview")}</span>
               <span className="text-[10px] bg-amber-600/30 text-amber-400 px-1.5 py-0.5 rounded-full">Live</span>
             </div>
             <div className="flex items-center gap-2">
@@ -726,7 +738,7 @@ export default function DevNavigator() {
         </div>
 
         {/* ── ALL OTHER SECTIONS ── */}
-        {NAV_SECTIONS.map((section) => {
+        {navSections.map((section) => {
           const isExpanded = expandedSections.has(section.title);
           return (
             <div key={section.title} className="rounded-xl bg-white/5 border border-white/10 overflow-hidden">

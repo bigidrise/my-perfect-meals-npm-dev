@@ -1,3 +1,6 @@
+import { inArray as chefApplicationIn } from "drizzle-orm";
+import { creatorOnboardingSubmissions } from "@shared/schema";
+import { chefLaunchAudienceSchema } from "@shared/chefLaunchEligibility";
 // server/routes/adminChefKitchens.ts
 // Admin-only CRUD for Chef Kitchen infrastructure (Phase 1 — dormant).
 // All routes require requireAuth + requireAdmin middleware applied at mount point.
@@ -22,6 +25,7 @@ router.get("/", async (_req, res) => {
         source: creators.source,
         creatorCategory: creators.creatorCategory,
         status: creators.status,
+        studioLevel: creators.studioLevel,
         isActive: creators.isActive,
         isVisible: creators.isVisible,
         isFeatured: creators.isFeatured,
@@ -38,7 +42,54 @@ router.get("/", async (_req, res) => {
       .from(creators)
       .orderBy(asc(creators.displayPriority), desc(creators.createdAt));
 
-    return res.json({ kitchens });
+    const submissions = kitchens.length
+      ? await db
+          .select({
+            creatorId: creatorOnboardingSubmissions.creatorId,
+            answers: creatorOnboardingSubmissions.answersJson,
+            submittedAt: creatorOnboardingSubmissions.submittedAt,
+          })
+          .from(creatorOnboardingSubmissions)
+          .where(chefApplicationIn(
+            creatorOnboardingSubmissions.creatorId,
+            kitchens.map(kitchen => kitchen.id)
+          ))
+          .orderBy(desc(creatorOnboardingSubmissions.submittedAt))
+      : [];
+
+    const latest = new Map<string, typeof submissions[number]>();
+
+    for (const submission of submissions) {
+      if (!latest.has(submission.creatorId)) {
+        latest.set(submission.creatorId, submission);
+      }
+    }
+
+    return res.json({
+      kitchens: kitchens.map(kitchen => {
+        const submission = latest.get(kitchen.id);
+
+        const answers = submission?.answers as {
+          requestedProgram?: string;
+          launchAudience?: unknown;
+        } | undefined;
+
+        const audience = chefLaunchAudienceSchema.safeParse(
+          answers?.launchAudience
+        );
+
+        return {
+          ...kitchen,
+          launchApplication:
+            answers?.requestedProgram === "launch"
+              ? {
+                  submittedAt: submission?.submittedAt,
+                  audience: audience.success ? audience.data : null,
+                }
+              : null,
+        };
+      }),
+    });
   } catch (err: any) {
     console.error("[AdminKitchens] list error:", err);
     return res.status(500).json({ error: "Failed to list kitchens" });
@@ -58,6 +109,7 @@ router.get("/:slug/config", async (req, res) => {
         source: creators.source,
         creatorCategory: creators.creatorCategory,
         status: creators.status,
+        studioLevel: creators.studioLevel,
         isActive: creators.isActive,
         isVisible: creators.isVisible,
         isFeatured: creators.isFeatured,
@@ -76,7 +128,45 @@ router.get("/:slug/config", async (req, res) => {
       .limit(1);
 
     if (!row) return res.status(404).json({ error: "Kitchen not found" });
-    return res.json({ kitchen: row });
+    const [submission] = await db
+      .select({
+        answers: creatorOnboardingSubmissions.answersJson,
+        submittedAt: creatorOnboardingSubmissions.submittedAt,
+      })
+      .from(creatorOnboardingSubmissions)
+      .where(eq(
+        creatorOnboardingSubmissions.creatorId,
+        row.id
+      ))
+      .orderBy(desc(
+        creatorOnboardingSubmissions.submittedAt
+      ))
+      .limit(1);
+
+    const answers = submission?.answers as {
+      requestedProgram?: string;
+      launchAudience?: unknown;
+    } | undefined;
+
+    const audience = chefLaunchAudienceSchema.safeParse(
+      answers?.launchAudience
+    );
+
+    const application = submission ? {
+      requestedProgram:
+        answers?.requestedProgram === "launch"
+          ? "launch"
+          : answers?.requestedProgram === "custom-build"
+            ? "custom-build"
+            : null,
+      launchAudience: audience.success ? audience.data : null,
+      submittedAt: submission.submittedAt,
+    } : null;
+
+    return res.json({
+      kitchen: row,
+      application,
+    });
   } catch (err: any) {
     console.error("[AdminKitchens] get config error:", err);
     return res.status(500).json({ error: "Failed to fetch kitchen config" });
@@ -184,6 +274,7 @@ const updateSchema = z.object({
   brandingImageUrl: z.string().optional().nullable(),
   displayPriority: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
+  studioLevel: z.literal("signature").optional(),
   isVisible: z.boolean().optional(),
   isFeatured: z.boolean().optional(),
   creatorCategory: z.enum(["standard_creator", "chef_kitchen", "supplement_partner", "athlete_partner"]).optional(),
@@ -219,6 +310,10 @@ router.patch("/:slug", async (req, res) => {
     if (data.brandingImageUrl !== undefined) creatorUpdate.brandingImageUrl = data.brandingImageUrl;
     if (data.displayPriority !== undefined) creatorUpdate.displayPriority = data.displayPriority;
     if (data.isVisible !== undefined) creatorUpdate.isVisible = data.isVisible;
+
+    if (data.studioLevel === "signature") {
+      creatorUpdate.studioLevel = "signature";
+    }
     if (data.isFeatured !== undefined) creatorUpdate.isFeatured = data.isFeatured;
     if (data.creatorCategory !== undefined) creatorUpdate.creatorCategory = data.creatorCategory;
     if (data.isActive !== undefined) {

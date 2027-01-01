@@ -1,4 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { useTranslation } from "react-i18next";
+import { usePreferenceDisplay } from "@/lib/preferenceDisplay";
 
 function capitalizeCuisine(cuisine: string): string {
   if (!cuisine) return "";
@@ -12,25 +14,35 @@ function capitalizeCuisine(cuisine: string): string {
   return cuisine.charAt(0).toUpperCase() + cuisine.slice(1);
 }
 
-function capitalizeIntensity(intensity: string): string {
-  const map: Record<string, string> = { light: "Light", balanced: "Balanced", authentic: "Authentic" };
-  return map[intensity.toLowerCase()] || intensity;
-}
-
 interface CultureBadgeProps {
   className?: string;
 }
 
 export default function CultureBadge({ className = "" }: CultureBadgeProps) {
   const { user } = useAuth();
+  const { t } = useTranslation();
+  const { getCuisinePreferenceDisplay } = usePreferenceDisplay();
   const cuisine = user?.cuisinePreference;
   const intensity = user?.cuisineIntensity;
 
   const hasNoPref = !cuisine || cuisine === "neutral_american";
 
-  const displayText = hasNoPref
-    ? "Using your culture: No preference"
-    : `Using your culture: ${capitalizeCuisine(cuisine!)}${intensity ? ` (${capitalizeIntensity(intensity)})` : ""}`;
+  const cuisineLabel = hasNoPref
+    ? t("cultureBadge.noPreference")
+    : getCuisinePreferenceDisplay(capitalizeCuisine(cuisine!));
+
+  const intensityLabel =
+    intensity?.toLowerCase() === "light"
+      ? t("cultureBadge.light")
+      : intensity?.toLowerCase() === "balanced"
+      ? t("cultureBadge.balanced")
+      : intensity?.toLowerCase() === "authentic"
+      ? t("cultureBadge.authentic")
+      : intensity;
+
+  const displayText = t("cultureBadge.usingCulture", {
+    cuisine: cuisineLabel,
+  }) + (!hasNoPref && intensityLabel ? ` (${intensityLabel})` : "");
 
   return (
     <p className={`text-xs text-white/35 flex items-center gap-1 ${className}`}>

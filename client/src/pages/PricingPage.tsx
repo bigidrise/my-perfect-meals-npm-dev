@@ -6,6 +6,7 @@ import { useOrgFlag } from "@/contexts/OrgContext";
 import { motion } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { localizePricingText } from "@/i18n/pricingDisplay";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
@@ -52,7 +53,7 @@ import { syncPurchaseRequiredFlag } from "@/lib/purchaseRequired";
 export default function PricingPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { supportEmail, supportUrl } = useOrgBranding();
   const showMarketplace = useOrgFlag("partnerMarketplace");
 
@@ -72,8 +73,9 @@ export default function PricingPage() {
   const activeUserIdRef = useRef<string | null>(user?.id ?? null);
   activeUserIdRef.current = user?.id ?? null;
 
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isEs = (i18n.resolvedLanguage || i18n.language || "").toLowerCase().startsWith("es");
+  const pricingText = (value: string | undefined) => localizePricingText(value, isEs);
   const billingActionInFlight = cancelingPersonal || submittingPlanSku !== null;
 
   useEffect(() => {
@@ -199,22 +201,22 @@ export default function PricingPage() {
       const result = await purchaseProduct(product.internalSku);
       if (result.success) {
         toast({
-          title: "Purchase Successful",
+          title: pricingText("Purchase Successful"),
           description:
-            "Your subscription is now active. Enjoy premium features!",
+            pricingText("Your subscription is now active. Enjoy premium features!"),
         });
         setLocation("/dashboard");
       } else if (result.error !== "Purchase cancelled") {
         toast({
-          title: "Purchase Failed",
-          description: result.error || "Please try again.",
+          title: pricingText("Purchase Failed"),
+          description: result.error || pricingText("Please try again."),
           variant: "destructive",
         });
       }
     } catch (e: any) {
       toast({
-        title: "Purchase Error",
-        description: e.message || "Please try again.",
+        title: pricingText("Purchase Error"),
+        description: e.message || pricingText("Please try again."),
         variant: "destructive",
       });
     } finally {
@@ -229,20 +231,20 @@ export default function PricingPage() {
       const successful = results.filter((r) => r.success);
       if (successful.length > 0) {
         toast({
-          title: "Purchases Restored",
-          description: "Your subscription has been restored successfully.",
+          title: pricingText("Purchases Restored"),
+          description: pricingText("Your subscription has been restored successfully."),
         });
         setLocation("/dashboard");
       } else {
         toast({
-          title: "No Purchases Found",
-          description: "No previous purchases were found to restore.",
+          title: pricingText("No Purchases Found"),
+          description: pricingText("No previous purchases were found to restore."),
         });
       }
     } catch (e: any) {
       toast({
-        title: "Restore Failed",
-        description: e.message || "Please try again.",
+        title: pricingText("Restore Failed"),
+        description: e.message || pricingText("Please try again."),
         variant: "destructive",
       });
     } finally {
@@ -280,7 +282,7 @@ export default function PricingPage() {
               <ArrowLeft className="h-4 w-4" />
               <span className="text-xs font-medium"><BackNavigationLabel /></span>
             </Button>
-            <h1 className="text-lg font-bold text-white">Subscription</h1>
+            <h1 className="text-lg font-bold text-white">{pricingText("Subscription")}</h1>
           </div>
         </div>
         </MobileHeaderGuard>
@@ -293,7 +295,7 @@ export default function PricingPage() {
           {hasIosSubscription && (
             <div className="bg-lime-500/20 border border-lime-500/30 rounded-xl p-4 mb-6 text-center">
               <p className="text-lime-400 font-medium text-sm">
-                Active Subscription
+                {pricingText("Active Subscription")}
               </p>
               <p className="text-white text-lg font-bold mt-1">
                 {planKey
@@ -306,7 +308,7 @@ export default function PricingPage() {
 
           <div className="space-y-4 mb-6">
             <h2 className="text-xl font-bold text-center mb-4">
-              Choose Your Plan
+              {pricingText("Choose Your Plan")}
             </h2>
 
             <div
@@ -318,20 +320,20 @@ export default function PricingPage() {
             >
               <div className="flex justify-between items-start mb-3">
                 <div>
-                  <h3 className="text-white font-bold text-lg">Free</h3>
-                  <p className="text-white/60 text-sm">$0/mo</p>
+                  <h3 className="text-white font-bold text-lg">{t("pricingPlans.free")}</h3>
+                  <p className="text-white/80 text-sm">{t("pricingPlans.freePerMonth")}</p>
                 </div>
                 {(!planKey || planKey === "mpm_free") && (
                   <Badge className="bg-lime-500/80 text-white text-xs">
-                    Current
+                    {pricingText("Current")}
                   </Badge>
                 )}
               </div>
-              <ul className="text-white/70 text-xs space-y-1.5 mb-4">
+              <ul className="text-white/80 text-xs space-y-1.5 mb-4">
                 {getDisplayFeaturesForTier("free").map((label, fi) => (
                   <li key={fi} className="flex items-center gap-1.5">
                     <Check className="w-3 h-3 text-lime-400" />
-                    {label}
+                    {pricingText(label)}
                   </li>
                 ))}
               </ul>
@@ -345,13 +347,13 @@ export default function PricingPage() {
                 }`}
               >
                 {!planKey || planKey === "mpm_free"
-                  ? "Current Plan"
-                  : "Start Free"}
+                  ? pricingText("Current Plan")
+                  : pricingText("Start Free")}
               </Button>
             </div>
 
             {IOS_PRODUCTS.map((product) => {
-              const displayPrice = `$${product.price.toFixed(2)}/mo`;
+              const displayPrice = `$${product.price.toFixed(2)}/${isEs ? "mes" : "mo"}`;
               const isPurchasing = purchasingProduct === product.productId;
               const isPremium = product.internalSku === "mpm_premium";
               const isCurrentPlan = product.planLookupKeys.some(
@@ -370,22 +372,22 @@ export default function PricingPage() {
                   <div className="flex justify-between items-start mb-3">
                     <div>
                       <h3 className="text-white font-bold text-lg">
-                        {product.label}
+                        {pricingText(product.label)}
                       </h3>
-                      <p className="text-white/60 text-sm">{displayPrice}</p>
+                      <p className="text-white/80 text-sm">{displayPrice}</p>
                     </div>
                     {isCurrentPlan ? (
                       <Badge className="bg-lime-500/80 text-white text-xs">
-                        Current
+                        {pricingText("Current")}
                       </Badge>
                     ) : isPremium ? (
                       <Badge className="bg-orange-500/80 text-white text-xs">
-                        Most Popular
+                        {pricingText("Most Popular")}
                       </Badge>
                     ) : null}
                   </div>
 
-                  <ul className="text-white/70 text-xs space-y-1.5 mb-4">
+                  <ul className="text-white/80 text-xs space-y-1.5 mb-4">
                     {(
                       IOS_DISPLAY_FEATURES[
                         product.internalSku === "mpm_basic"
@@ -397,7 +399,7 @@ export default function PricingPage() {
                     ).map((label, fi) => (
                       <li key={fi} className="flex items-center gap-1.5">
                         <Check className="w-3 h-3 text-lime-400" />
-                        {label}
+                        {pricingText(label)}
                       </li>
                     ))}
                   </ul>
@@ -416,14 +418,14 @@ export default function PricingPage() {
                     {isPurchasing ? (
                       <>
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Processing...
+                        {pricingText("Processing...")}
                       </>
                     ) : isCurrentPlan ? (
                       "Current Plan"
                     ) : (
                       <>
                         <Apple className="w-4 h-4 mr-2" />
-                        Subscribe with Apple
+                        {pricingText("Subscribe with Apple")}
                       </>
                     )}
                   </Button>
@@ -439,11 +441,10 @@ export default function PricingPage() {
 
             <div className="space-y-2">
               <h2 className="text-lg font-bold text-white">
-                Manage Your Subscription
+                {pricingText("Manage Your Subscription")}
               </h2>
-              <p className="text-white/70 text-sm leading-relaxed">
-                Subscriptions are managed securely through Apple. Tap below to
-                view, upgrade, or cancel your subscription.
+              <p className="text-white/80 text-sm leading-relaxed">
+                {pricingText("Subscriptions are managed securely through Apple. Tap below to view, upgrade, or cancel your subscription.")}
               </p>
             </div>
 
@@ -457,9 +458,9 @@ export default function PricingPage() {
                     e,
                   );
                   toast({
-                    title: "Unable to open subscriptions",
+                    title: pricingText("Unable to open subscriptions"),
                     description:
-                      "Please go to Settings > Apple ID > Subscriptions to manage your plan.",
+                      pricingText("Please go to Settings > Apple ID > Subscriptions to manage your plan."),
                     variant: "destructive",
                   });
                 }
@@ -467,24 +468,24 @@ export default function PricingPage() {
               className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/20"
             >
               <ExternalLink className="w-4 h-4 mr-2" />
-              Open Apple Subscriptions
+              {pricingText("Open Apple Subscriptions")}
             </Button>
 
             <Button
               onClick={handleRestorePurchases}
               disabled={restoringPurchases}
               variant="ghost"
-              className="w-full text-white/60 hover:text-white hover:bg-white/5"
+              className="w-full text-white/80 hover:text-white hover:bg-white/5"
             >
               {restoringPurchases ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Restoring...
+                  {pricingText("Restoring...")}
                 </>
               ) : (
                 <>
                   <RefreshCw className="w-4 h-4 mr-2" />
-                  Restore Purchases
+                  {pricingText("Restore Purchases")}
                 </>
               )}
             </Button>
@@ -492,67 +493,67 @@ export default function PricingPage() {
 
           <div className="mt-8 mb-6">
             <h2 className="text-lg font-bold text-center mb-4">
-              More Ways to Use My Perfect Meals
+              {pricingText("More Ways to Use My Perfect Meals")}
             </h2>
-            <p className="text-white/60 text-xs text-center mb-4">
-              Need more than a solo subscription? My Perfect Meals also offers family plans and organization tools for teams and care providers.
+            <p className="text-white/80 text-xs text-center mb-4">
+              {pricingText("Need more than a solo subscription? My Perfect Meals also offers family plans and organization tools for teams and care providers.")}
             </p>
             <div className="space-y-3">
               {showMarketplace && (
               <div className="bg-black/40 backdrop-blur-lg border border-white/15 rounded-xl p-4">
-                <h3 className="text-white font-bold text-base mb-1">ProCare Coaching</h3>
-                <p className="text-white/60 text-xs mb-3">
-                  Some people don't struggle with nutrition knowledge. They struggle with decisions in the moment. ProCare connects you with a real coach inside the My Perfect Meals system so you're not left guessing when real life happens.
+                <h3 className="text-white font-bold text-base mb-1">{pricingText("ProCare Coaching")}</h3>
+                <p className="text-white/80 text-xs mb-3">
+                  {pricingText("Some people don't struggle with nutrition knowledge. They struggle with decisions in the moment. ProCare connects you with a real coach inside the My Perfect Meals system so you're not left guessing when real life happens.")}
                 </p>
-                <ul className="text-white/50 text-xs space-y-1 mb-3">
-                  <li>• Direct messaging with your coach</li>
-                  <li>• Guidance before food decisions, not after mistakes</li>
-                  <li>• Adjust meals and macros when life changes</li>
-                  <li>• Support when stress, travel, or cravings hit</li>
+                <ul className="text-white/80 text-xs space-y-1 mb-3">
+                  <li>{pricingText("• Direct messaging with your coach")}</li>
+                  <li>{pricingText("• Guidance before food decisions, not after mistakes")}</li>
+                  <li>{pricingText("• Adjust meals and macros when life changes")}</li>
+                  <li>{pricingText("• Support when stress, travel, or cravings hit")}</li>
                 </ul>
                 <Button
                   onClick={() => setLocation("/procare-info")}
                   className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/20 text-sm"
                 >
-                  Learn More
+                  {pricingText("Learn More")}
                 </Button>
               </div>
               )}
               <div className="bg-black/40 backdrop-blur-lg border border-white/15 rounded-xl p-4">
-                <h3 className="text-white font-bold text-base mb-1">Family Plans</h3>
-                <p className="text-white/60 text-xs mb-3">
-                  Every household is different. My Perfect Meals Family Plans give each person their own personalized nutrition profile while keeping the whole household coordinated — from weekly meal planning to smart shopping lists built around everyone's needs.
+                <h3 className="text-white font-bold text-base mb-1">{pricingText("Family Plans")}</h3>
+                <p className="text-white/80 text-xs mb-3">
+                  {pricingText("Every household is different. My Perfect Meals Family Plans give each person their own personalized nutrition profile while keeping the whole household coordinated — from weekly meal planning to smart shopping lists built around everyone's needs.")}
                 </p>
-                <ul className="text-white/50 text-xs space-y-1 mb-3">
-                  <li>• Personalized profiles for up to 4 household members</li>
-                  <li>• Shared meal planning and smart shopping lists</li>
-                  <li>• Individual macro tracking and dietary preferences</li>
-                  <li>• Parental controls and family-friendly meal generation</li>
+                <ul className="text-white/80 text-xs space-y-1 mb-3">
+                  <li>{pricingText("• Personalized profiles for up to 4 household members")}</li>
+                  <li>{pricingText("• Shared meal planning and smart shopping lists")}</li>
+                  <li>{pricingText("• Individual macro tracking and dietary preferences")}</li>
+                  <li>{pricingText("• Parental controls and family-friendly meal generation")}</li>
                 </ul>
                 <Button
                   onClick={() => setLocation("/family-info")}
                   className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/20 text-sm"
                 >
-                  Learn More
+                  {pricingText("Learn More")}
                 </Button>
               </div>
               {showMarketplace && (
               <div className="bg-black/40 backdrop-blur-lg border border-amber-500/30 rounded-xl p-4 ring-1 ring-amber-500/20">
-                <h3 className="text-amber-300 font-bold text-base mb-1">MPM Personal Guidance</h3>
-                <p className="text-white/60 text-xs mb-3">
-                  Some people don't just want guidance. They want someone experienced helping them structure the entire system. MPM Personal Guidance connects you directly with the founder of My Perfect Meals for structured, in-app coaching and ongoing adjustments.
+                <h3 className="text-amber-300 font-bold text-base mb-1">{pricingText("MPM Personal Guidance")}</h3>
+                <p className="text-white/80 text-xs mb-3">
+                  {pricingText("Some people don't just want guidance. They want someone experienced helping them structure the entire system. MPM Personal Guidance connects you directly with the founder of My Perfect Meals for structured, in-app coaching and ongoing adjustments.")}
                 </p>
-                <ul className="text-white/50 text-xs space-y-1 mb-3">
-                  <li>• Direct async messaging with the founder</li>
-                  <li>• Personalized meal board setup and calibration</li>
-                  <li>• Long-term nutrition structure and accountability</li>
-                  <li>• Coaching built directly into the My Perfect Meals system</li>
+                <ul className="text-white/80 text-xs space-y-1 mb-3">
+                  <li>{pricingText("• Direct async messaging with the founder")}</li>
+                  <li>{pricingText("• Personalized meal board setup and calibration")}</li>
+                  <li>{pricingText("• Long-term nutrition structure and accountability")}</li>
+                  <li>{pricingText("• Coaching built directly into the My Perfect Meals system")}</li>
                 </ul>
                 <Button
                   onClick={() => setLocation("/personal-guidance-info")}
-                  className="w-full bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-sm"
+                  className="w-full h-auto min-h-10 whitespace-normal leading-snug bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-sm"
                 >
-                  See How Personal Guidance Works
+                  {pricingText("See How Personal Guidance Works")}
                 </Button>
               </div>
               )}
@@ -565,12 +566,12 @@ export default function PricingPage() {
                 user ? setLocation("/dashboard") : setLocation("/welcome")
               }
               variant="ghost"
-              className="text-white/60 hover:text-white"
+              className="text-white/80 hover:text-white"
             >
-              Continue to App
+              {pricingText("Continue to App")}
             </Button>
 
-            <p className="text-white/40 text-xs">
+            <p className="text-white/80 text-xs">
               Need help?{" "}
               <a
                 href={supportUrl}
@@ -579,21 +580,21 @@ export default function PricingPage() {
                 {supportEmail}
               </a>
             </p>
-            <p className="text-white/40 text-xs">
+            <p className="text-white/80 text-xs">
               <a
                 href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-white/50 underline hover:text-white/70"
+                className="text-white/80 underline hover:text-white/80"
               >
                 Terms of Use (EULA)
               </a>
               {" · "}
               <button
                 onClick={() => window.location.href = "/privacy-policy"}
-                className="text-white/50 underline hover:text-white/70"
+                className="text-white/80 underline hover:text-white/80"
               >
-                Privacy Policy
+                {pricingText("Privacy Policy")}
               </button>
             </p>
           </div>
@@ -650,7 +651,19 @@ export default function PricingPage() {
                   ? "No se creó una suscripción duplicada. Tus cambios de membresía ya están verificados."
                   : "No new subscription was created. Your membership change has been verified.",
               });
-              setLocation("/settings");
+              // Stay here: this page is where the plan is managed. Reload it so
+              // the new plan shows.
+              const [refreshed] = await Promise.all([
+                fetchAuthoritativeBillingSummary(),
+                refreshUser(),
+              ]);
+              if (
+                refreshed &&
+                activeUserIdRef.current === requestUserId &&
+                billingRequestSeqRef.current === requestSeq
+              ) {
+                setBillingSummary(refreshed);
+              }
             }
           } catch (changeError: any) {
             if (activeUserIdRef.current === requestUserId) {
@@ -666,10 +679,10 @@ export default function PricingPage() {
         toast({
           title: isEs ? "Suscripción ya activa" : "Subscription already active",
           description: isEs
-            ? "Tu suscripción está confirmada. Abriendo configuración de facturación."
-            : "Your payment is confirmed. Opening billing settings.",
+            ? "Tu suscripción está confirmada. Tu plan y las opciones de facturación están en la página de Precios."
+            : "Your payment is confirmed. Your plan and billing options are on the Pricing page.",
         });
-        setLocation((error as any)?.billingPath || "/settings");
+        setLocation((error as any)?.billingPath || "/pricing");
         return;
       }
       toast({
@@ -810,7 +823,7 @@ export default function PricingPage() {
             <span className="text-xs font-medium"><BackNavigationLabel /></span>
           </Button>
           <h1 className="text-lg font-bold text-white flex items-center gap-2">
-            Subscription
+            {pricingText("Subscription")}
           </h1>
         </div>
       </div>
@@ -823,10 +836,10 @@ export default function PricingPage() {
         <PlannedFeaturesNotice />
         <div className="rounded-2xl border border-orange-300/20 bg-black/30 px-5 py-4 text-center shadow-lg backdrop-blur-lg">
           <p className="font-semibold text-white">
-            Know what you want? Build it. Not sure what you want? Pick from My Perfect Menu.
+            {pricingText("Know what you want? Build it. Not sure what you want? Pick from My Perfect Menu.")}
           </p>
-          <p className="mt-1 text-sm text-white/65">
-            Both personalized meal-creation paths are included with Essential and above.
+          <p className="mt-1 text-sm text-white/80">
+            {pricingText("Both personalized meal-creation paths are included with Essential and above.")}
           </p>
         </div>
 
@@ -862,7 +875,7 @@ export default function PricingPage() {
             )}
             <CardHeader className="pb-4">
               <div className="space-y-2">
-                <h3 className="text-xl font-bold">{isEs ? "Gratis" : "Free"}</h3>
+                <h3 className="text-xl font-bold">{t("pricingPlans.free")}</h3>
                 <p className="text-sm text-white/80">
                   {isEs ? "Explora la aplicación a tu propio ritmo" : "Explore the app at your own pace"}
                 </p>
@@ -875,7 +888,7 @@ export default function PricingPage() {
                 {freeFeatures.map((label, idx) => (
                   <div key={idx} className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                    <span className="text-sm text-white">{label}</span>
+                    <span className="text-sm text-white">{pricingText(label)}</span>
                   </div>
                 ))}
               </div>
@@ -915,7 +928,7 @@ export default function PricingPage() {
                   )}
                 </Button>
               ) : (
-                <p className="text-xs text-white/70 text-center">
+                <p className="text-xs text-white/80 text-center">
                   {isEs
                     ? "Actualiza en cualquier momento para desbloquear generación de comidas con IA, constructores y más."
                     : "Upgrade anytime to unlock AI meal generation, builders, and more."}
@@ -949,16 +962,16 @@ export default function PricingPage() {
                 >
                   {plan.badge && (
                     <Badge className="absolute top-3 right-3 bg-orange-600/80 text-white backdrop-blur-sm border border-white/10">
-                      {plan.badge}
+                      {pricingText(plan.badge)}
                     </Badge>
                   )}
 
                   <CardHeader className="pb-4">
                     <div className="space-y-2">
-                      <h3 className="text-xl font-bold">{plan.label}</h3>
-                      <p className="text-sm text-white/80">{plan.blurb}</p>
+                      <h3 className="text-xl font-bold">{pricingText(plan.label)}</h3>
+                      <p className="text-sm text-white/80">{pricingText(plan.blurb)}</p>
                       <p className="text-lg font-semibold">
-                        ${plan.price.toFixed(2)} / month
+                        ${plan.price.toFixed(2)} / {t("pricingPlans.month")}
                       </p>
                     </div>
                   </CardHeader>
@@ -970,7 +983,7 @@ export default function PricingPage() {
                       {features.map((label, idx) => (
                         <div key={idx} className="flex items-start gap-2">
                           <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                          <span className="text-sm text-white">{label}</span>
+                          <span className="text-sm text-white">{pricingText(label)}</span>
                         </div>
                       ))}
                     </div>
@@ -990,7 +1003,7 @@ export default function PricingPage() {
                       disabled={isCurrentPersonalPlan(plan.sku) || billingActionInFlight}
                       data-testid={`button-select-${plan.sku}`}
                     >
-                      {getButtonText(plan.sku)}
+                      {pricingText(getButtonText(plan.sku))}
                     </Button>
                   </div>
                 </Card>
@@ -1001,7 +1014,7 @@ export default function PricingPage() {
 
         {/* Family Plans Section */}
         <div className="mb-12">
-          <h2 className="text-xl font-bold mb-6 text-center">Family Plans</h2>
+          <h2 className="text-xl font-bold mb-6 text-center">{pricingText("Family Plans")}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {familyPlans.map((plan) => (
               <Card
@@ -1012,20 +1025,20 @@ export default function PricingPage() {
               >
                 {plan.badge && (
                   <Badge className="absolute top-3 right-3 bg-blue-600/80 text-white backdrop-blur-sm border border-white/10">
-                    {plan.badge}
+                    {pricingText(plan.badge)}
                   </Badge>
                 )}
 
                 <CardHeader className="pb-4">
                   <div className="space-y-2">
-                    <h3 className="text-xl font-bold">{plan.label}</h3>
-                    <p className="text-sm text-white/80">{plan.blurb}</p>
+                    <h3 className="text-xl font-bold">{pricingText(plan.label)}</h3>
+                    <p className="text-sm text-white/80">{pricingText(plan.blurb)}</p>
                     <p className="text-lg font-semibold">
-                      ${plan.price.toFixed(2)} / month
+                      ${plan.price.toFixed(2)} / {t("pricingPlans.month")}
                     </p>
                     {plan.supportingText && (
-                      <p className="text-xs text-white/60">
-                        {plan.supportingText}
+                      <p className="text-xs text-white/80">
+                        {pricingText(plan.supportingText)}
                       </p>
                     )}
                   </div>
@@ -1038,7 +1051,7 @@ export default function PricingPage() {
                     {plan.features?.map((label, idx) => (
                       <div key={idx} className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                        <span className="text-sm text-white">{label}</span>
+                        <span className="text-sm text-white">{pricingText(label)}</span>
                       </div>
                     ))}
                   </div>
@@ -1054,7 +1067,7 @@ export default function PricingPage() {
                     disabled={isCurrentPersonalPlan(plan.sku) || billingActionInFlight}
                     data-testid={`button-select-${plan.sku}`}
                   >
-                    {getButtonText(plan.sku)}
+                    {pricingText(getButtonText(plan.sku))}
                   </Button>
                 </div>
               </Card>
@@ -1065,10 +1078,10 @@ export default function PricingPage() {
         {/* More Ways to Use */}
         <div className="mb-12">
           <h2 className="text-xl font-bold mb-6 text-center">
-            More Ways to Use My Perfect Meals
+            {pricingText("More Ways to Use My Perfect Meals")}
           </h2>
-          <p className="text-white/60 text-sm text-center mb-6 max-w-2xl mx-auto">
-            Need more than a solo subscription? My Perfect Meals also offers family plans and organization tools for teams and care providers.
+          <p className="text-white/80 text-sm text-center mb-6 max-w-2xl mx-auto">
+            {pricingText("Need more than a solo subscription? My Perfect Meals also offers family plans and organization tools for teams and care providers.")}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
             {showMarketplace && (
@@ -1079,21 +1092,21 @@ export default function PricingPage() {
                 className="w-full h-40 object-cover"
               />
               <CardContent className="pt-4 pb-5 space-y-2">
-                <h3 className="text-lg font-bold">ProCare Coaching</h3>
-                <p className="text-white/70 text-sm">
-                  Some people don't struggle with nutrition knowledge. They struggle with decisions in the moment. ProCare connects you with a real coach inside the My Perfect Meals system so you're not left guessing when real life happens.
+                <h3 className="text-lg font-bold">{pricingText("ProCare Coaching")}</h3>
+                <p className="text-white/80 text-sm">
+                  {pricingText("Some people don't struggle with nutrition knowledge. They struggle with decisions in the moment. ProCare connects you with a real coach inside the My Perfect Meals system so you're not left guessing when real life happens.")}
                 </p>
-                <ul className="text-white/50 text-sm space-y-1 mt-2">
-                  <li>• Direct messaging with your coach</li>
-                  <li>• Guidance before food decisions, not after mistakes</li>
-                  <li>• Adjust meals and macros when life changes</li>
-                  <li>• Support when stress, travel, or cravings hit</li>
+                <ul className="text-white/80 text-sm space-y-1 mt-2">
+                  <li>{pricingText("• Direct messaging with your coach")}</li>
+                  <li>{pricingText("• Guidance before food decisions, not after mistakes")}</li>
+                  <li>{pricingText("• Adjust meals and macros when life changes")}</li>
+                  <li>{pricingText("• Support when stress, travel, or cravings hit")}</li>
                 </ul>
                 <Button
                   onClick={() => setLocation("/procare-info")}
                   className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/20"
                 >
-                  Learn More
+                  {pricingText("Learn More")}
                 </Button>
               </CardContent>
             </Card>
@@ -1105,21 +1118,21 @@ export default function PricingPage() {
                 className="w-full h-40 object-cover"
               />
               <CardContent className="pt-4 pb-5 space-y-2">
-                <h3 className="text-lg font-bold">Family Plans</h3>
-                <p className="text-white/70 text-sm">
-                  Every household is different. My Perfect Meals Family Plans give each person their own personalized nutrition profile while keeping the whole household coordinated — from weekly meal planning to smart shopping lists built around everyone's needs.
+                <h3 className="text-lg font-bold">{pricingText("Family Plans")}</h3>
+                <p className="text-white/80 text-sm">
+                  {pricingText("Every household is different. My Perfect Meals Family Plans give each person their own personalized nutrition profile while keeping the whole household coordinated — from weekly meal planning to smart shopping lists built around everyone's needs.")}
                 </p>
-                <ul className="text-white/50 text-sm space-y-1 mt-2">
-                  <li>• Personalized profiles for up to 4 household members</li>
-                  <li>• Shared meal planning and smart shopping lists</li>
-                  <li>• Individual macro tracking and dietary preferences</li>
-                  <li>• Parental controls and family-friendly meal generation</li>
+                <ul className="text-white/80 text-sm space-y-1 mt-2">
+                  <li>{pricingText("• Personalized profiles for up to 4 household members")}</li>
+                  <li>{pricingText("• Shared meal planning and smart shopping lists")}</li>
+                  <li>{pricingText("• Individual macro tracking and dietary preferences")}</li>
+                  <li>{pricingText("• Parental controls and family-friendly meal generation")}</li>
                 </ul>
                 <Button
                   onClick={() => setLocation("/family-info")}
                   className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/20"
                 >
-                  Learn More
+                  {pricingText("Learn More")}
                 </Button>
         </CardContent>
         </Card>
@@ -1132,21 +1145,21 @@ export default function PricingPage() {
               className="w-full h-40 object-cover"
             />
             <CardContent className="pt-4 pb-5 space-y-2">
-              <h3 className="text-lg font-bold text-amber-300">MPM Personal Guidance</h3>
-              <p className="text-white/70 text-sm">
-                Some people don't just want guidance. They want someone experienced helping them structure the entire system. MPM Personal Guidance connects you directly with the founder of My Perfect Meals for structured, in-app coaching and ongoing adjustments.
+              <h3 className="text-lg font-bold text-amber-300">{pricingText("MPM Personal Guidance")}</h3>
+              <p className="text-white/80 text-sm">
+                {pricingText("Some people don't just want guidance. They want someone experienced helping them structure the entire system. MPM Personal Guidance connects you directly with the founder of My Perfect Meals for structured, in-app coaching and ongoing adjustments.")}
               </p>
-              <ul className="text-white/50 text-sm space-y-1 mt-2">
-                <li>• Direct async messaging with the founder</li>
-                <li>• Personalized meal board setup and calibration</li>
-                <li>• Long-term nutrition structure and accountability</li>
-                <li>• Coaching built directly into the My Perfect Meals system</li>
+              <ul className="text-white/80 text-sm space-y-1 mt-2">
+                <li>{pricingText("• Direct async messaging with the founder")}</li>
+                <li>{pricingText("• Personalized meal board setup and calibration")}</li>
+                <li>{pricingText("• Long-term nutrition structure and accountability")}</li>
+                <li>{pricingText("• Coaching built directly into the My Perfect Meals system")}</li>
               </ul>
               <Button
                 onClick={() => setLocation("/personal-guidance-info")}
-                className="w-full bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30"
+                className="w-full h-auto min-h-10 whitespace-normal leading-snug bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30"
               >
-                See How Personal Guidance Works
+                {pricingText("See How Personal Guidance Works")}
               </Button>
             </CardContent>
           </Card>
@@ -1160,31 +1173,31 @@ export default function PricingPage() {
             <div className="text-center mb-6">
               <div className="inline-flex items-center gap-2 bg-blue-600/20 border border-blue-500/30 rounded-full px-4 py-2 mb-4">
                 <span className="text-blue-300 text-sm font-semibold tracking-wide uppercase">
-                  ProCare Professional
+                  {pricingText("ProCare Professional")}
                 </span>
               </div>
-              <h2 className="text-2xl font-bold text-white">Coaching & Clinical Plans</h2>
-              <p className="text-white/60 text-sm mt-2 max-w-lg mx-auto">
-                Built for trainers, coaches, and physicians managing clients inside My Perfect Meals.
+              <h2 className="text-2xl font-bold text-white">{pricingText("Coaching & Clinical Plans")}</h2>
+              <p className="text-white/80 text-sm mt-2 max-w-lg mx-auto">
+                {pricingText("Built for trainers, coaches, and physicians managing clients inside My Perfect Meals.")}
               </p>
               <div className="flex justify-center gap-2 mt-4">
                 <button
                   onClick={() => setProcareRole("trainer")}
-                  className={`px-5 py-2 rounded-full text-sm font-semibold border transition-colors ${procareRole === "trainer" ? "bg-blue-600 text-white border-blue-500" : "bg-white/5 text-white/60 border-white/15"}`}
+                  className={`px-5 py-2 rounded-full text-sm font-semibold border transition-colors ${procareRole === "trainer" ? "bg-blue-600 text-white border-blue-500" : "bg-white/5 text-white/80 border-white/15"}`}
                 >
-                  Trainer / Coach
+                  {pricingText("Trainer / Coach")}
                 </button>
                 <button
                   onClick={() => setProcareRole("physician")}
-                  className={`px-5 py-2 rounded-full text-sm font-semibold border transition-colors ${procareRole === "physician" ? "bg-blue-600 text-white border-blue-500" : "bg-white/5 text-white/60 border-white/15"}`}
+                  className={`px-5 py-2 rounded-full text-sm font-semibold border transition-colors ${procareRole === "physician" ? "bg-blue-600 text-white border-blue-500" : "bg-white/5 text-white/80 border-white/15"}`}
                 >
-                  Physician / Medical
+                  {pricingText("Physician / Medical")}
                 </button>
               </div>
-              <p className="text-white/50 text-xs mt-3 max-w-lg mx-auto">
+              <p className="text-white/80 text-xs mt-3 max-w-lg mx-auto">
                 {procareRole === "trainer"
-                  ? "Select the plan that matches the number of clients you manage. You can upgrade any time."
-                  : "Select the plan that fits your practice size. Includes full patient nutrition management tools."}
+                  ? pricingText("Select the plan that matches the number of clients you manage. You can upgrade any time.")
+                  : pricingText("Select the plan that fits your practice size. Includes full patient nutrition management tools.")}
               </p>
             </div>
 
@@ -1203,28 +1216,28 @@ export default function PricingPage() {
                   >
                     {isMostPopular && (
                       <Badge className="absolute top-3 right-3 bg-blue-500/80 text-white backdrop-blur-sm border border-white/10">
-                        {plan.badge}
+                        {pricingText(plan.badge)}
                       </Badge>
                     )}
                     {isCurrentPlan && (
                       <Badge className="absolute top-3 left-3 bg-lime-500/80 text-white backdrop-blur-sm border border-white/10">
-                        Current
+                        {pricingText("Current")}
                       </Badge>
                     )}
 
                     <CardHeader className="pb-4">
                       <div className="space-y-1">
-                        <h3 className="text-lg font-bold">{plan.label}</h3>
+                        <h3 className={`text-lg font-bold ${isMostPopular ? "pt-4" : ""}`}>{pricingText(plan.label)}</h3>
                         {plan.clients && (
                           <p className="text-blue-300 text-sm font-medium">
-                            Up to {plan.clients} {procareRole === "trainer" ? "clients" : "patients"}
+                            {t("pricingPlans.upTo")} {plan.clients} {procareRole === "trainer" ? (t("pricingPlans.clients")) : (t("pricingPlans.patients"))}
                           </p>
                         )}
                         <p className="text-2xl font-bold text-white mt-2">
                           ${plan.price % 1 === 0 ? plan.price.toFixed(0) : plan.price.toFixed(2)}
-                          <span className="text-sm font-normal text-white/60"> / month</span>
+                          <span className="text-sm font-normal text-white/80"> {pricingText("/ month")}</span>
                         </p>
-                        <p className="text-xs text-white/50">{plan.blurb}</p>
+                        <p className="text-xs text-white/80">{pricingText(plan.blurb)}</p>
                       </div>
                     </CardHeader>
 
@@ -1235,7 +1248,7 @@ export default function PricingPage() {
                         {plan.features?.map((feat, fi) => (
                           <div key={fi} className="flex items-start gap-2">
                             <Check className="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0" />
-                            <span className="text-sm text-white/90">{feat}</span>
+                            <span className="text-sm text-white/90">{pricingText(feat)}</span>
                           </div>
                         ))}
                       </div>
@@ -1256,7 +1269,7 @@ export default function PricingPage() {
                         disabled={isCurrentPlan}
                         onClick={() => !isCurrentPlan && handleSelectPlan(plan.sku)}
                       >
-                        {isCurrentPlan ? "Current Plan" : "Subscribe"}
+                        {pricingText(isCurrentPlan ? "Current Plan" : "Subscribe")}
                       </Button>
                     </div>
                   </Card>
@@ -1270,12 +1283,12 @@ export default function PricingPage() {
           <div className="text-center mb-6">
             <div className="inline-flex items-center gap-2 bg-blue-600/20 border border-blue-500/30 rounded-full px-4 py-2 mb-4">
               <span className="text-blue-300 text-sm font-semibold tracking-wide uppercase">
-                Organization
+                {pricingText("Organization")}
               </span>
             </div>
-            <h2 className="text-2xl font-bold text-white">Organization / Business Suite</h2>
-            <p className="text-white/60 text-sm mt-2 max-w-xl mx-auto">
-              A flat-rate Organization plan for managing clients and inviting your professional team.
+            <h2 className="text-2xl font-bold text-white">{pricingText("Organization / Business Suite")}</h2>
+            <p className="text-white/80 text-sm mt-2 max-w-xl mx-auto">
+              {pricingText("A flat-rate Organization plan for managing clients and inviting your professional team.")}
             </p>
           </div>
 
@@ -1291,23 +1304,23 @@ export default function PricingPage() {
               <CardHeader className="pb-4">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xl font-bold">Organization</h3>
+                    <h3 className="text-xl font-bold">{pricingText("Organization")}</h3>
                     <div className="flex items-center gap-2">
                       {isCurrentOrgPlan && (
                         <Badge className="bg-lime-500/80 text-white border border-white/10">
                           {isEs ? "Plan Actual" : "Current Plan"}
                         </Badge>
                       )}
-                      <Badge className="bg-blue-600/80 text-white border border-blue-400/30">Business Suite</Badge>
+                      <Badge className="bg-blue-600/80 text-white border border-blue-400/30">{pricingText("Business Suite")}</Badge>
                     </div>
                   </div>
-                  <p className="text-blue-300 text-sm font-medium">Flat-rate organization management</p>
+                  <p className="text-blue-300 text-sm font-medium">{pricingText("Flat-rate organization management")}</p>
                   <div className="flex items-baseline gap-1 pt-1">
                     <span className="text-3xl font-bold">$44.99</span>
-                    <span className="text-white text-sm">/ month</span>
+                    <span className="text-white text-sm">{pricingText("/ month")}</span>
                   </div>
                   <p className="text-white text-xs">
-                    Includes organization management, client invitations, and professional team invitations
+                    {pricingText("Includes organization management, client invitations, and professional team invitations")}
                   </p>
                 </div>
               </CardHeader>
@@ -1317,7 +1330,7 @@ export default function PricingPage() {
               <CardContent className="pt-5">
                 <div className="mb-5 bg-blue-600/10 border border-blue-500/20 rounded-xl px-3 py-2.5">
                   <p className="text-blue-200/80 text-xs leading-relaxed">
-                    Invite clients to 7-, 14-, or 30-day complimentary access. Invited professionals receive a one-time 30-day introductory entitlement and then need another valid entitlement for ongoing professional access.
+                    {pricingText("Invite clients to 7-, 14-, or 30-day complimentary access. Invited professionals receive a one-time 30-day introductory entitlement and then need another valid entitlement for ongoing professional access.")}
                   </p>
                 </div>
 
@@ -1337,7 +1350,7 @@ export default function PricingPage() {
                   ].map((feat, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <Check className="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0" />
-                      <span className="text-sm text-white/90">{feat}</span>
+                      <span className="text-sm text-white/90">{pricingText(feat)}</span>
                     </div>
                   ))}
                 </div>
@@ -1350,10 +1363,10 @@ export default function PricingPage() {
                   className="w-full py-3 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   onClick={() => setLocation("/business/start")}
                 >
-                  Start Your Organization
+                  {pricingText("Start Your Organization")}
                 </button>
-                <p className="text-white/40 text-xs text-center mt-2">
-                  Start with organization setup and your onboarding pilot. No payment is required today.
+                <p className="text-white/80 text-xs text-center mt-2">
+                  {pricingText("Start with organization setup and your onboarding pilot. No payment is required today.")}
                 </p>
               </div>
             </Card>
@@ -1368,9 +1381,9 @@ export default function PricingPage() {
                 Signature Kitchen
               </span>
             </div>
-            <h2 className="text-2xl font-bold text-white">Bring Your Brand Into the App</h2>
-            <p className="text-white/60 text-sm mt-2 max-w-xl mx-auto">
-              Your name, your recipes, your kitchen — built into My Perfect Meals. Creators, chefs, and coaches use Signature Kitchen to reach users at the moment they're deciding what to eat.
+            <h2 className="text-2xl font-bold text-white">{pricingText("Bring Your Brand Into the App")}</h2>
+            <p className="text-white/80 text-sm mt-2 max-w-xl mx-auto">
+              {pricingText("Your name, your recipes, your kitchen — built into My Perfect Meals. Creators, chefs, and coaches use Signature Kitchen to reach users at the moment they're deciding what to eat.")}
             </p>
           </div>
 
@@ -1379,11 +1392,11 @@ export default function PricingPage() {
             <Card className="relative bg-black/30 backdrop-blur-lg border border-white/15 text-white shadow-xl flex flex-col">
               <CardHeader className="pb-4">
                 <div className="space-y-2">
-                  <h3 className="text-xl font-bold">Starter</h3>
-                  <p className="text-white/60 text-sm">Get your kitchen in the app and start building your audience.</p>
+                  <h3 className="text-xl font-bold">{pricingText("Starter")}</h3>
+                  <p className="text-white/80 text-sm">{pricingText("Get your kitchen in the app and start building your audience.")}</p>
                   <div className="flex items-baseline gap-1 pt-1">
                     <span className="text-3xl font-bold">$99</span>
-                    <span className="text-white/50 text-sm">/ month</span>
+                    <span className="text-white/80 text-sm">{pricingText("/ month")}</span>
                   </div>
                 </div>
               </CardHeader>
@@ -1397,7 +1410,7 @@ export default function PricingPage() {
                 ].map((f, i) => (
                   <div key={i} className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
-                    <span className="text-sm text-white/90">{f}</span>
+                    <span className="text-sm text-white/90">{pricingText(f)}</span>
                   </div>
                 ))}
               </CardContent>
@@ -1407,7 +1420,7 @@ export default function PricingPage() {
                   className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold"
                   onClick={() => window.open("https://forms.gle/5Nd1MBYTrWaRKRQk6", "_blank", "noopener,noreferrer")}
                 >
-                  Get Started
+                  {pricingText("Get Started")}
                 </Button>
               </div>
             </Card>
@@ -1415,15 +1428,15 @@ export default function PricingPage() {
             {/* Pro */}
             <Card className="relative bg-black/40 backdrop-blur-lg border-2 border-amber-400/50 ring-2 ring-amber-400/20 text-white shadow-xl flex flex-col">
               <Badge className="absolute top-3 right-3 bg-amber-500/80 text-white backdrop-blur-sm border border-white/10">
-                Most Popular
+                {pricingText("Most Popular")}
               </Badge>
               <CardHeader className="pb-4">
                 <div className="space-y-2">
                   <h3 className="text-xl font-bold">Pro</h3>
-                  <p className="text-white/60 text-sm">Full brand integration with priority placement and deeper analytics.</p>
+                  <p className="text-white/80 text-sm">{pricingText("Full brand integration with priority placement and deeper analytics.")}</p>
                   <div className="flex items-baseline gap-1 pt-1">
                     <span className="text-3xl font-bold text-amber-300">$199</span>
-                    <span className="text-white/50 text-sm">/ month</span>
+                    <span className="text-white/80 text-sm">{pricingText("/ month")}</span>
                   </div>
                 </div>
               </CardHeader>
@@ -1438,7 +1451,7 @@ export default function PricingPage() {
                 ].map((f, i) => (
                   <div key={i} className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
-                    <span className="text-sm text-white/90">{f}</span>
+                    <span className="text-sm text-white/90">{pricingText(f)}</span>
                   </div>
                 ))}
               </CardContent>
@@ -1448,7 +1461,7 @@ export default function PricingPage() {
                   className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-black font-semibold"
                   onClick={() => window.open("https://forms.gle/5Nd1MBYTrWaRKRQk6", "_blank", "noopener,noreferrer")}
                 >
-                  Get Started
+                  {pricingText("Get Started")}
                 </Button>
               </div>
             </Card>
@@ -1457,11 +1470,11 @@ export default function PricingPage() {
             <Card className="relative bg-black/30 backdrop-blur-lg border border-white/15 text-white shadow-xl flex flex-col">
               <CardHeader className="pb-4">
                 <div className="space-y-2">
-                  <h3 className="text-xl font-bold">Partner</h3>
-                  <p className="text-white/60 text-sm">Full co-branded kitchen with onboarding placement and dedicated support.</p>
+                  <h3 className="text-xl font-bold">{pricingText("Partner")}</h3>
+                  <p className="text-white/80 text-sm">{pricingText("Full co-branded kitchen with onboarding placement and dedicated support.")}</p>
                   <div className="flex items-baseline gap-1 pt-1">
                     <span className="text-3xl font-bold">$499</span>
-                    <span className="text-white/50 text-sm">/ month</span>
+                    <span className="text-white/80 text-sm">{pricingText("/ month")}</span>
                   </div>
                 </div>
               </CardHeader>
@@ -1477,7 +1490,7 @@ export default function PricingPage() {
                 ].map((f, i) => (
                   <div key={i} className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-amber-400 mt-0.5 flex-shrink-0" />
-                    <span className="text-sm text-white/90">{f}</span>
+                    <span className="text-sm text-white/90">{pricingText(f)}</span>
                   </div>
                 ))}
               </CardContent>
@@ -1487,42 +1500,148 @@ export default function PricingPage() {
                   className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold"
                   onClick={() => window.open("https://forms.gle/5Nd1MBYTrWaRKRQk6", "_blank", "noopener,noreferrer")}
                 >
-                  Get Started
+                  {pricingText("Get Started")}
                 </Button>
               </div>
             </Card>
           </div>
 
-          <p className="text-center text-white/50 text-sm mt-6">
-            Looking for a full brand integration or enterprise deal?{" "}
+          <p className="text-center text-white/80 text-sm mt-6">
+            {pricingText("Looking for a full brand integration or enterprise deal?")}{" "}
             <a
               href="https://forms.gle/5Nd1MBYTrWaRKRQk6"
               target="_blank"
               rel="noopener noreferrer"
               className="text-amber-400 underline hover:text-amber-300"
             >
-              Contact us.
+              {pricingText("Contact us.")}
             </a>
           </p>
         </div>
+
+
+        <section
+          data-testid="chef-launch-pricing"
+          className="mb-12 space-y-5"
+        >
+          <div className="text-center">
+            <h2 className="text-2xl font-bold text-white">
+              {t("pricingChef.raceHeading")}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <Card className="bg-black/40 border-orange-500/40 text-white flex flex-col">
+              <CardHeader className="space-y-3">
+                <h3 className="text-xl font-semibold">
+                  {t("pricingChef.membershipTitle")}
+                </h3>
+
+                <p className="text-3xl font-bold">
+                  $44.99
+                  <span className="text-sm font-normal">
+                    {t("pricingChef.perMonth")}
+                  </span>
+                </p>
+
+                <p className="text-sm text-white/90">
+                  {t("pricingChef.approvedCreators")}
+                </p>
+              </CardHeader>
+
+              <CardContent className="flex-1 space-y-2">
+                {[
+                  t("pricingChef.memberBenefit1"),
+                  t("pricingChef.memberBenefit2"),
+                  t("pricingChef.memberBenefit3"),
+                  t("pricingChef.memberBenefit4"),
+                  t("pricingChef.memberBenefit5"),
+                  t("pricingChef.memberBenefit6")
+                ].map(label => (
+                  <div key={label} className="flex gap-2 items-start">
+                    <Check className="h-4 w-4 text-orange-400 shrink-0 mt-1" />
+                    <span className="text-sm">{label}</span>
+                  </div>
+                ))}
+              </CardContent>
+
+              <div className="p-5">
+                <Button
+                  onClick={() => setLocation(
+                    user && !user.id.startsWith("guest-")
+                      ? "/business-center/creator-studio"
+                      : "/creator-studio"
+                  )}
+                  className="w-full h-auto min-h-11 py-3 whitespace-normal bg-orange-600 font-semibold"
+                >
+                  {t("pricingChef.apply")}
+                </Button>
+              </div>
+            </Card>
+
+            <Card className="bg-black/40 border-white/20 text-white flex flex-col">
+              <CardHeader className="space-y-3">
+                <h3 className="text-xl font-semibold">
+                  {t("pricingChef.followersTitle")}
+                </h3>
+
+                <p className="text-3xl font-bold">
+                  $29.99
+                  <span className="text-sm font-normal">
+                    {t("pricingChef.perMonth")}
+                  </span>
+                </p>
+              </CardHeader>
+
+              <CardContent className="flex-1 space-y-2">
+                {[
+                  t("pricingChef.followerBenefit1"),
+                  t("pricingChef.followerBenefit2"),
+                  t("pricingChef.followerBenefit3"),
+                  t("pricingChef.followerBenefit4")
+                ].map(label => (
+                  <div key={label} className="flex gap-2 items-start">
+                    <Check className="h-4 w-4 text-green-400 shrink-0 mt-1" />
+                    <span className="text-sm">{label}</span>
+                  </div>
+                ))}
+              </CardContent>
+
+              <div className="p-5">
+                <Button
+                  onClick={() => document
+                    .getElementById("pricing-plan-mpm_premium")
+                    ?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "center"
+                    })
+                  }
+                  className="w-full h-auto min-h-11 py-3 whitespace-normal"
+                >
+                  {t("pricingChef.viewPro")}
+                </Button>
+              </div>
+            </Card>
+          </div>
+        </section>
 
         {/* Creator Studio */}
         <div className="mb-12">
           <div className="text-center mb-6">
             <h2 className="text-xl font-bold text-white">Creator Studio</h2>
-            <p className="text-white/50 text-sm mt-1">We build your system — your style, your identity, inside My Perfect Meals.</p>
+            <p className="text-white/80 text-sm mt-1">{pricingText("We build your system — your style, your identity, inside My Perfect Meals.")}</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <Card className="relative bg-orange-950/20 backdrop-blur-lg border border-orange-500/30 text-white shadow-xl flex flex-col">
               <CardHeader className="pb-4">
                 <div className="space-y-2">
                   <h3 className="text-xl font-bold">Chef Studio</h3>
-                  <p className="text-white/60 text-sm">Turn your cooking identity into a system your audience can use.</p>
+                  <p className="text-white/80 text-sm">{pricingText("Turn your cooking identity into a system your audience can use.")}</p>
                   <div className="flex items-baseline gap-1 pt-1">
                     <span className="text-3xl font-bold">$2,500</span>
-                    <span className="text-white/50 text-sm">full build</span>
+                    <span className="text-white/80 text-sm">{pricingText("full build")}</span>
                   </div>
-                  <p className="text-orange-300/70 text-xs">$1,250 deposit to start · $1,250 on delivery</p>
+                  <p className="text-orange-300/70 text-xs">{pricingText("$1,250 deposit to start · $1,250 on delivery")}</p>
                 </div>
               </CardHeader>
               <Separator className="bg-white/10" />
@@ -1536,7 +1655,7 @@ export default function PricingPage() {
                 ].map((f, i) => (
                   <div key={i} className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-orange-400 mt-0.5 flex-shrink-0" />
-                    <span className="text-sm text-white/90">{f}</span>
+                    <span className="text-sm text-white/90">{pricingText(f)}</span>
                   </div>
                 ))}
               </CardContent>
@@ -1544,9 +1663,9 @@ export default function PricingPage() {
               <div className="p-5">
                 <Button
                   className="w-full bg-orange-600 hover:bg-orange-500 text-white font-semibold"
-                  onClick={() => window.location.href = "/creator-studio"}
+                  onClick={() => setLocation(user && !user.id.startsWith("guest-") ? "/business-center/creator-studio" : "/creator-studio")}
                 >
-                  Start Your Build
+                  {pricingText("Start Your Build")}
                 </Button>
               </div>
             </Card>
@@ -1555,11 +1674,11 @@ export default function PricingPage() {
               <CardHeader className="pb-4">
                 <div className="space-y-2">
                   <h3 className="text-xl font-bold">Brand Beverage Studio</h3>
-                  <p className="text-white/60 text-sm">Put your branded products into the supplement and beverage experience.</p>
+                  <p className="text-white/80 text-sm">{pricingText("Put your branded products into the supplement and beverage experience.")}</p>
                   <div className="flex items-baseline gap-1 pt-1">
-                    <span className="text-2xl font-bold">Custom</span>
+                    <span className="text-2xl font-bold">{pricingText("Custom")}</span>
                   </div>
-                  <p className="text-white/40 text-xs">Contact us for pricing</p>
+                  <p className="text-white/80 text-xs">{pricingText("Contact us for pricing")}</p>
                 </div>
               </CardHeader>
               <Separator className="bg-white/10" />
@@ -1573,7 +1692,7 @@ export default function PricingPage() {
                 ].map((f, i) => (
                   <div key={i} className="flex items-start gap-2">
                     <Check className="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0" />
-                    <span className="text-sm text-white/90">{f}</span>
+                    <span className="text-sm text-white/90">{pricingText(f)}</span>
                   </div>
                 ))}
               </CardContent>
@@ -1583,13 +1702,13 @@ export default function PricingPage() {
                   className="w-full bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold"
                   onClick={() => window.open("https://forms.gle/5Nd1MBYTrWaRKRQk6", "_blank", "noopener,noreferrer")}
                 >
-                  Get in Touch
+                  {pricingText("Get in Touch")}
                 </Button>
               </div>
             </Card>
           </div>
-          <p className="text-center text-white/40 text-xs mt-5">
-            Not self-serve. Every application is reviewed and built by our team before activation.
+          <p className="text-center text-white/80 text-xs mt-5">
+            {pricingText("Not self-serve. Every application is reviewed and built by our team before activation.")}
           </p>
         </div>
 
@@ -1603,33 +1722,29 @@ export default function PricingPage() {
           {/* Subscription Terms - Apple Required */}
           <div className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-xl p-4 text-center space-y-3">
             <p className="text-white/90 text-sm font-bold">
-              Start Free. Upgrade When You're Ready.
+              {pricingText("Start Free. Upgrade When You're Ready.")}
             </p>
-            <p className="text-white/70 text-xs leading-relaxed">
-              My Perfect Meals includes a free tier with Ask Chef, Fridge Rescue, Macro Calculator, MacroScan, Biometrics Tracking, Copilot Voice Guidance, and Daily Journal.
-              Paid plans unlock the full platform — AI meal builders, weekly planning, specialty hubs, and more.
+            <p className="text-white/80 text-xs leading-relaxed">
+              {pricingText("My Perfect Meals includes a free tier with Ask Chef, Fridge Rescue, Macro Calculator, MacroScan, Biometrics Tracking, Copilot Voice Guidance, and Daily Journal. Paid plans unlock the full platform — AI meal builders, weekly planning, specialty hubs, and more.")}
             </p>
-            <p className="text-white/60 text-xs leading-relaxed">
-              Unlock full access with a subscription: Essential – $19.99/month · Pro – $29.99/month · Clinical – $44.99/month
+            <p className="text-white/80 text-xs leading-relaxed">
+              {pricingText("Unlock full access with a subscription: Essential – $19.99/month · Pro – $29.99/month · Clinical – $44.99/month")}
             </p>
-            <p className="text-white/50 text-xs leading-relaxed">
-              Payment will be charged to your account at confirmation of purchase.
-              Subscriptions automatically renew unless canceled at least 24 hours before the end of the current billing period.
-              Your account will be charged for renewal within 24 hours prior to the end of the current period.
-              You can manage or cancel your subscription in your account settings.
+            <p className="text-white/80 text-xs leading-relaxed">
+              {pricingText("Payment will be charged to your account at confirmation of purchase. Subscriptions automatically renew unless canceled at least 24 hours before the end of the current billing period. Your account will be charged for renewal within 24 hours prior to the end of the current period. You can manage or cancel your subscription in your account settings.")}
             </p>
             <div className="flex justify-center gap-4 text-xs">
               <button
                 onClick={() => setLocation("/terms")}
                 className="text-lime-400 underline hover:text-lime-300"
               >
-                Terms of Service
+                {pricingText("Terms of Service")}
               </button>
               <button
                 onClick={() => window.location.href = "/privacy-policy"}
                 className="text-lime-400 underline hover:text-lime-300"
               >
-                Privacy Policy
+                {pricingText("Privacy Policy")}
               </button>
             </div>
           </div>
@@ -1640,16 +1755,16 @@ export default function PricingPage() {
               onClick={async () => {
                 if (!user?.email) {
                   toast({
-                    title: "Sign In Required",
-                    description: "Please sign in to restore your purchases.",
+                    title: pricingText("Sign In Required"),
+                    description: pricingText("Please sign in to restore your purchases."),
                     variant: "destructive",
                   });
                   return;
                 }
 
                 toast({
-                  title: "Checking Subscription...",
-                  description: "Looking up your account...",
+                  title: pricingText("Checking Subscription..."),
+                  description: pricingText("Looking up your account..."),
                 });
 
                 try {
@@ -1666,34 +1781,34 @@ export default function PricingPage() {
                     const data = await response.json();
                     if (data.hasActiveSubscription) {
                       toast({
-                        title: "Subscription Found!",
-                        description: `Your ${data.planName || "subscription"} is active. Refreshing...`,
+                        title: pricingText("Subscription Found!"),
+                        description: isEs ? `Tu suscripción ${data.planName || ""} está activa. Actualizando...` : `Your ${data.planName || "subscription"} is active. Refreshing...`,
                       });
                       window.location.reload();
                     } else {
                       toast({
-                        title: "No Active Subscription",
+                        title: pricingText("No Active Subscription"),
                         description:
-                          "No active subscription found for your account.",
+                          pricingText("No active subscription found for your account."),
                       });
                     }
                   } else {
                     toast({
-                      title: "Subscription Restored",
+                      title: pricingText("Subscription Restored"),
                       description:
-                        "If you have an active subscription, it has been synced to your account.",
+                        pricingText("If you have an active subscription, it has been synced to your account."),
                     });
                   }
                 } catch (error) {
                   toast({
-                    title: "Restore Complete",
-                    description: "Your subscription status has been refreshed.",
+                    title: pricingText("Restore Complete"),
+                    description: pricingText("Your subscription status has been refreshed."),
                   });
                 }
               }}
-              className="text-white/60 text-sm underline hover:text-white/80 transition-colors"
+              className="text-white/80 text-sm underline hover:text-white/80 transition-colors"
             >
-              Restore Purchases
+              {pricingText("Restore Purchases")}
             </button>
           </div>
 
@@ -1701,26 +1816,22 @@ export default function PricingPage() {
           <div className="mb-12 space-y-6">
             <div className="bg-black/30 backdrop-blur-lg border border-white/10 rounded-xl p-4 text-center space-y-3">
               <p className="text-white/90 text-sm font-bold">
-                Start Free. Upgrade When You're Ready.
+                {pricingText("Start Free. Upgrade When You're Ready.")}
               </p>
-              <p className="text-white/70 text-xs leading-relaxed">
-                My Perfect Meals includes a free tier with Ask Chef, Fridge Rescue, Macro Calculator, MacroScan, Biometrics Tracking, Copilot Voice Guidance, and Daily Journal.
-                Paid plans unlock the full platform — AI meal builders, weekly planning, specialty hubs, and more.
+              <p className="text-white/80 text-xs leading-relaxed">
+                {pricingText("My Perfect Meals includes a free tier with Ask Chef, Fridge Rescue, Macro Calculator, MacroScan, Biometrics Tracking, Copilot Voice Guidance, and Daily Journal. Paid plans unlock the full platform — AI meal builders, weekly planning, specialty hubs, and more.")}
               </p>
-              <p className="text-white/60 text-xs leading-relaxed">
-                Unlock full access with a subscription: Essential – $19.99/month · Pro – $29.99/month · Clinical – $44.99/month
+              <p className="text-white/80 text-xs leading-relaxed">
+                {pricingText("Unlock full access with a subscription: Essential – $19.99/month · Pro – $29.99/month · Clinical – $44.99/month")}
               </p>
-              <p className="text-white/50 text-xs leading-relaxed">
-                Payment will be charged to your account at confirmation of purchase.
-                Subscriptions automatically renew unless canceled at least 24 hours before the end of the current billing period.
-                Your account will be charged for renewal within 24 hours prior to the end of the current period.
-                You can manage or cancel your subscription in your account settings.
+              <p className="text-white/80 text-xs leading-relaxed">
+                {pricingText("Payment will be charged to your account at confirmation of purchase. Subscriptions automatically renew unless canceled at least 24 hours before the end of the current billing period. Your account will be charged for renewal within 24 hours prior to the end of the current period. You can manage or cancel your subscription in your account settings.")}
               </p>
             </div>
           </div>
 
           {/* Support Contact */}
-          <p className="text-white/50 text-xs text-center">
+          <p className="text-white/80 text-xs text-center">
             Need help? Contact us at{" "}
             <a
               href={supportUrl}
@@ -1729,21 +1840,21 @@ export default function PricingPage() {
               {supportEmail}
             </a>
           </p>
-          <p className="text-white/40 text-xs text-center mt-2">
+          <p className="text-white/80 text-xs text-center mt-2">
             <a
               href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-white/50 underline hover:text-white/70"
+              className="text-white/80 underline hover:text-white/80"
             >
               Terms of Use (EULA)
             </a>
             {" · "}
             <button
               onClick={() => window.location.href = "/privacy-policy"}
-              className="text-white/50 underline hover:text-white/70"
+              className="text-white/80 underline hover:text-white/80"
             >
-              Privacy Policy
+              {pricingText("Privacy Policy")}
             </button>
           </p>
         </div>

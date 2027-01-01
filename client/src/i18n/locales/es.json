@@ -41,7 +41,22 @@
     "metric": "Sistema métrico",
     "timezone": "Zona horaria (IANA)",
     "extractedLinks": "Enlaces extraídos:",
-    "navigator": "Navegador de desarrollo"
+    "navigator": "Navegador de desarrollo",
+    "chefStep1": "1. Programas de socios",
+    "chefStep2": "2. Programa de afiliados y creadores",
+    "chefStep3": "3. Estudio de creadores y marcas",
+    "chefStep4": "4. Solicitud de Chef Studio",
+    "chefStep5": "5. Formulario de configuración de Chef Studio",
+    "chefStep6": "6. Espacio de trabajo de Chef Studio",
+    "chefStudio": "Chef Studio",
+    "enrollSandbox": "Registra mpmsandboxtest2026@proton.me como cliente para habilitar abajo los accesos directos por cliente.",
+    "expand": "Expandir controles de prueba de desarrollo",
+    "minimize": "Minimizar la barra de prueba de desarrollo",
+    "devOnly": "SOLO DESARROLLO",
+    "demoStudio": "Estudio de demostración",
+    "proPreview": "Vista previa del panel Pro",
+    "startChef": "Comenzar en la solicitud de chef",
+    "timezoneExample": "Asia/Kolkata"
   },
   "studioConnectionCopy": {
     "syntheticOnly": "Desarrollo · Solo pacientes ficticios",
@@ -2394,7 +2409,7 @@
         "portalButton": "Abrir estudio"
       },
       "invite": {
-      "chooseRole": "Elegir rol",
+        "chooseRole": "Elegir rol",
         "title": "Invitar a un cliente",
         "roleLabel": "Rol profesional",
         "emailLabel": "Correo electrónico del cliente",
@@ -5211,6 +5226,104 @@
     "scanAnother": "Escanear otra",
     "viewInFavorites": "Ver en Favoritos →"
   },
+  "childNutrition": {
+    "title": "Nutrición infantil",
+    "subtitle": "Planificación de comidas y recetas adecuadas para la edad de bebés, niños pequeños y niños en crecimiento.",
+    "preparingFor": "Preparando comidas para",
+    "loadingProfiles": "Cargando perfiles…",
+    "generalMeal": "Comida infantil general",
+    "noSpecificChild": "Sin un niño específico",
+    "noProfile": "Aún no hay un perfil infantil",
+    "switch": "Cambiar",
+    "add": "Añadir",
+    "remove": "Eliminar",
+    "keep": "Conservar",
+    "removeConfirm": "¿Eliminar a {{name}}?",
+    "editProfile": "Editar el perfil de {{name}}",
+    "removeChild": "Eliminar a {{name}}",
+    "generalExamples": "Fiesta de cumpleaños, salón de clases, pijamada…",
+    "addProfile": "Añadir perfil de nutrición infantil",
+    "generalMode": "Modo infantil general",
+    "firstProfilePrompt": "Añade el perfil de tu primer hijo para recibir ideas de comidas personalizadas y orientación nutricional.",
+    "createProfile": "Crear perfil infantil",
+    "profileTitle": "Perfil de nutrición infantil",
+    "profileSubtitle": "Crea y actualiza el perfil completo de tu hijo",
+    "createMeal": "Crear una comida",
+    "createMealSubtitle": "Prepara algo delicioso para esta etapa",
+    "parentsCornerSubtitle": "Tu guía de confianza sobre nutrición para cada etapa",
+    "complete": "Completo",
+    "inProgress": "En curso",
+    "notStarted": "Sin comenzar",
+    "todaysTip": "Consejo del día",
+    "generalModeShort": "Modo general"
+  },
+  "cultureBadge": {
+    "usingCulture": "Usando tu cultura: {{cuisine}}",
+    "noPreference": "Sin preferencia",
+    "light": "Suave",
+    "balanced": "Equilibrado",
+    "authentic": "Auténtico"
+  },
+  "pairingTools": {
+    "pairingsTitle": "Maridajes de bebidas",
+    "wineTitle": "Ayudante de carta de vinos",
+    "reduceTitle": "Plan para reducir el alcohol",
+    "chooseAction": "¿Qué te gustaría hacer?",
+    "pairFood": "Maridar comida con bebidas",
+    "similarDrinks": "Buscar bebidas similares",
+    "category": "Categoría",
+    "wine": "Vino",
+    "beer": "Cerveza",
+    "both": "Ambos",
+    "whatEating": "¿Qué vas a comer?",
+    "enterDrink": "Introduce una bebida que te guste",
+    "foodExample": "Ej., bistec de ribeye, salmón, pizza, tacos...",
+    "drinkExample": "Ej., Guinness, Pinot Noir, Bourbon...",
+    "safety": "Seguridad",
+    "checkingSafety": "Comprobando la seguridad…",
+    "generatePairings": "Generar maridajes",
+    "pairingsFor": "Maridajes para {{food}}",
+    "drinksLike": "Bebidas similares a {{drink}}",
+    "startOver": "Empezar de nuevo",
+    "enterSomething": "Introduce una opción",
+    "safetyFailed": "No se pudo completar la comprobación de seguridad",
+    "generationFailed": "No se pudo generar el resultado",
+    "somethingWentWrong": "Algo salió mal",
+    "translateWineList": "Traducir una carta de vinos",
+    "pasteWineList": "Pega tu carta de vinos",
+    "wineListExample": "Ej.,\nBarolo\nBrunello di Montalcino\nChianti Classico\nAmarone della Valpolicella",
+    "voiceWine": "Añadir vinos mediante voz",
+    "optional": "(opcional)",
+    "mealExample": "Ej., bistec, pasta, mariscos...",
+    "voiceMeal": "Añadir información de la comida mediante voz",
+    "scanningWine": "Analizando la carta de vinos…",
+    "translateButton": "Traducir carta de vinos",
+    "bestChoice": "Mejor opción: {{name}}",
+    "wineExplained": "Explicación de la carta de vinos",
+    "pleasePasteWine": "Pega una carta de vinos",
+    "buildPlan": "Crea tu plan",
+    "drinksPerDay": "Bebidas por día (los días que consumes alcohol)",
+    "drinkingDays": "Días de consumo por semana",
+    "reductionPace": "Ritmo de reducción",
+    "gentle": "Gradual",
+    "standard": "Estándar",
+    "custom": "Personalizado",
+    "weeklyReduction": "Porcentaje de reducción semanal",
+    "weeklyTotal": "Total semanal actual:",
+    "drinksPerWeek": "{{total}} bebidas/semana",
+    "creatingPlan": "Creando tu plan…",
+    "generatePlan": "Generar plan",
+    "lowRisk": "riesgo bajo",
+    "moderateRisk": "riesgo moderado",
+    "highRisk": "riesgo alto",
+    "otherRisk": "riesgo {{tier}}",
+    "weeksPlan": "Plan de {{weeks}} semanas",
+    "weeklyTargets": "Objetivos semanales",
+    "week": "Semana {{week}}",
+    "maximumDrinks": "Máx. {{daily}}/día ({{weekly}}/semana)",
+    "harmReduction": "Consejos para reducir riesgos",
+    "medicalFlags": "Alertas médicas"
+  },
   "parentsCorner": {
     "title": "Rincón de padres",
     "yourChild": "tu hijo",
@@ -5802,7 +5915,38 @@
     "sourceMercury": "Fuente: FDA/EPA",
     "sourceListeria": "Fuente: CDC, FDA"
   },
+  "creatorStudioPage": {
+    "heading": "Estudio de creadores",
+    "intro": "Creamos un sistema personalizado dentro de My Perfect Meals: tu estilo, tu identidad y tu audiencia.",
+    "chefTitle": "Chef Studio",
+    "chefSubtitle": "Desarrollo completamente personalizado",
+    "chefDescription": "Convierte tu identidad culinaria en un sistema que tu audiencia pueda utilizar. Tus técnicas, filosofía de sabores y estilo definen cada comida generada bajo tu nombre.",
+    "studioName": "El nombre de tu estudio aparece sobre las secciones de la plataforma",
+    "techniques": "Tus técnicas culinarias y sabores impulsan la IA",
+    "catalog": "Tu catálogo de comidas exclusivas para tu audiencia",
+    "productCode": "Un código de producto permite que tu comunidad acceda a tu sistema",
+    "fullBuild": "desarrollo completo",
+    "deposit": "Depósito inicial de $1,250 · $1,250 al entregar",
+    "apply": "Solicitar Chef Studio",
+    "beverageTitle": "Brand Beverage Studio",
+    "beverageSubtitle": "Integración de productos",
+    "beverageDescription": "Integra tus productos de marca en la experiencia de bebidas y suplementos. Los nombres de tus productos reemplazan a los genéricos, de modo que tu audiencia ve tu marca en cada recomendación.",
+    "beverageRecipes": "Los nombres de tus productos en las recetas y el creador de bebidas",
+    "supplements": "Recomendaciones de suplementos de marca en toda la experiencia",
+    "labels": "Tus etiquetas reemplazan a los nombres genéricos de ingredientes",
+    "fastSetup": "Configuración más rápida, sin desarrollo avanzado de cocina",
+    "customPricing": "Precio personalizado",
+    "quote": "Contáctanos para solicitar una cotización",
+    "contact": "Ponte en contacto",
+    "review": "Nuestro equipo revisa y desarrolla cada Creator Studio. Las solicitudes no se activan automáticamente: te contactamos en un plazo de 2 a 3 días hábiles para confirmar y cobrar el depósito."
+  },
   "partnershipsLanding": {
+    "creatorStudio": {
+      "title": "Estudio de creadores y marcas",
+      "badge": "Desarrollo personalizado — lo creamos para ti",
+      "description": "Crea una experiencia culinaria o de bebidas de marca personalizada dentro de My Perfect Meals. Nuestro equipo revisa las solicitudes.",
+      "cta": "Explorar el estudio de creadores"
+    },
     "eyebrow": "My Perfect Meals",
     "heading": "Tu pasión. Tu negocio.",
     "subtitle": "Comparte lo que amas. Ayuda a otros. Construye tu negocio con My Perfect Meals.",
@@ -5932,6 +6076,7 @@
     "continuePhase2": "Continuar Academy Fase 2",
     "upgradeToProCta": "Actualizar a Pro o Clinical",
     "completeAcademyNotice": "Completa la Fase 1 (9 lecciones) y la Fase 2 (6 módulos) de la Academy para desbloquear la activación de Rewardful.",
+    "createRewardfulAccountHeading": "Crear una cuenta nueva de Rewardful",
     "setupRewardfulHeading": "Configurar Rewardful",
     "setupRewardfulIntro": "Crea tu cuenta de referidos para recibir tu enlace de referido, código promocional y acceso a comisiones.",
     "setupRewardfulBlockedFooter": "La activación requiere acceso de suscripción verificado y términos de asociación aprobados.",
@@ -7285,8 +7430,8 @@
         "description": "Usa Programas de socios para explorar oportunidades, Organizaciones para gestionar espacios de trabajo, Panel de la organización para gestionar tu negocio, Centro de éxito para obtener orientación y Academia para capacitarte. Las promociones están disponibles donde se muestran."
       },
       "business-personal-space": {
-        "title": "Volver a Espacio Personal",
-        "description": "Usa Espacio Personal en cualquier momento para salir de la suite empresarial y regresar a tu panel personal de planificación de comidas."
+        "title": "Volver a Más",
+        "description": "Usa Más en cualquier momento para salir de la suite empresarial y regresar a la página Más."
       },
       "business-affiliate": {
         "title": "Programa de Afiliados y Creadores",
@@ -7300,6 +7445,10 @@
         "title": "Socios empresariales fundadores",
         "description": "Explora oportunidades de colaboración estratégica disponibles mediante solicitud y consulta."
       },
+      "business-creator-studio": {
+        "title": "Estudio de creadores y marcas",
+        "description": "Explora sistemas culinarios personalizados e integraciones de bebidas de marca desarrollados por el equipo de My Perfect Meals."
+      },
       "business-additional": {
         "title": "Oportunidades adicionales de colaboración",
         "description": "Explora colaboraciones sanitarias, clínicas e industriales, soluciones de marca blanca e información sobre el funcionamiento de las colaboraciones."
@@ -7311,6 +7460,20 @@
       "business-consultation": {
         "title": "Solicita una consulta",
         "description": "Si no sabes qué colaboración se adapta a tu negocio, utiliza esta opción para solicitar una consulta con nuestro equipo."
+      }
+    },
+    "creatorStudio": {
+      "creator-studio-chef": {
+        "title": "Chef Studio",
+        "description": "Consulta el servicio de desarrollo culinario personalizado, los precios y el proceso de solicitud antes de aplicar."
+      },
+      "creator-studio-beverage": {
+        "title": "Brand Beverage Studio",
+        "description": "Explora la integración personalizada de marcas de bebidas y suplementos. Utiliza la opción de contacto para solicitar información."
+      },
+      "creator-studio-review": {
+        "title": "Revisión de solicitudes",
+        "description": "Nuestro equipo revisa las solicitudes antes de la activación. Enviar una solicitud no activa automáticamente tu estudio."
       }
     },
     "organizationDashboard": {
@@ -7816,5 +7979,293 @@
     "estimate": "La nutrición mostrada es una estimación.",
     "incomplete": "La nutrición está incompleta. No se pudieron verificar algunos ingredientes, así que esta comida todavía no se puede registrar.",
     "knownSubtotal": "Solo los ingredientes identificados, por porción: {{calories}} kcal, {{protein}} g de proteína, {{carbs}} g de carbohidratos, {{fat}} g de grasa."
+  },
+  "chefStudioReferral": {
+    "title": "¿Eres chef o creador culinario?",
+    "description": "Crea tu propia cocina de marca, organiza y comparte tus recetas y desarrolla tu negocio culinario con My Perfect Meals.",
+    "commission": "Chefs e influencers consolidados y aprobados: comisión recurrente del 50% durante 48 meses sobre suscripciones de clientes que cumplan los requisitos.",
+    "approval": "Este programa independiente requiere la aprobación del fundador. Las condiciones del programa de afiliados estándar no cambian.",
+    "cta": "Explorar Chef Studio"
+  },
+  "chefWorkspace": {
+    "createDish": "Crea un plato",
+    "createDishDescription": "Crea comidas con la identidad culinaria de tu cocina.",
+    "startCreating": "Empezar a crear",
+    "favorites": "Comidas guardadas y favoritas",
+    "favoritesDescription": "Abre tu colección personal de recetas.",
+    "openFavorites": "Abrir favoritos",
+    "addToKitchen": "Añadir a mi cocina",
+    "draftAdded": "Añadido a tu cocina",
+    "draftDescription": "Guardado como borrador privado, sin publicar.",
+    "draftFailed": "No se pudo añadir la receta a tu cocina.",
+    "catalogTitle": "Mi colección de cocina",
+    "catalogEmpty": "Aún no hay recetas en tu cocina",
+    "catalogHint": "Abre Favoritos y usa Añadir a mi cocina para crear un borrador privado.",
+    "catalogEntry": "Elemento del catálogo",
+    "privateDraft": "Borrador privado",
+    "backToStudio": "Volver a mi estudio de chef",
+    "recipeMaker": "Creador de recetas / Cocina desde cero",
+    "recipeMakerDescription": "Importa una receta mediante una foto, voz o texto, o crea tu propia receta desde cero.",
+    "openRecipeMaker": "Abrir creador de recetas"
+  },
+  "chefStudioAccess": {
+    "heading": "Estudio del chef",
+    "workspace": "Mi estudio de chef",
+    "kitchen": "Cocina de autor",
+    "ownerLabel": "Mi estudio de chef",
+    "customerLabel": "Tu cocina de autor",
+    "ownerHint": "Administra tus recetas y tu estudio",
+    "customerHint": "Descubre y personaliza recetas"
+  },
+  "chefBranding": {
+    "heading": "Personalizar mi cocina",
+    "name": "Nombre de la cocina",
+    "bio": "Acerca de tu cocina",
+    "save": "Guardar identidad de marca",
+    "saved": "Identidad de marca guardada.",
+    "failed": "No se pudo guardar la identidad de marca."
+  },
+  "chefLaunchOffer": {
+    "heading": "Programa de lanzamiento de Chef Studio",
+    "description": "Los chefs e influencers consolidados y aprobados reciben la creación de su estudio sin coste de configuración, con una membresía mensual de $44.99.",
+    "rate": "Comisión sobre pagos elegibles",
+    "term": "Meses por cliente referido",
+    "approval": "Se requiere la aprobación del fundador. La oferta estándar de desarrollo personalizado está disponible por separado.",
+    "membership": "Membresía mensual",
+    "afterMembership": "Comisión mensual después de la membresía",
+    "fiveExample": "Cinco suscripciones Essential elegibles generan aproximadamente $49.98 al mes con una comisión del 50%, antes de otros gastos e impuestos. Los ingresos dependen de los pagos elegibles y no están garantizados."
+  },
+  "chefLaunchApplication": {
+    "apply": "Solicitar acceso al programa de lanzamiento",
+    "launchSubtitle": "Programa de lanzamiento de Chef Studio aprobado por el fundador",
+    "customSubtitle": "Servicio premium de desarrollo personalizado",
+    "launchPrice": "$44.99/mes",
+    "waivedSetup": "Sin coste de configuración para participantes aprobados.",
+    "customPrice": "$2,500 por el desarrollo completo",
+    "customDeposit": "$1,250 de depósito inicial · $1,250 al entregar",
+    "reviewFirst": "Nuestro equipo confirma la elegibilidad y las condiciones de pago antes de la activación.",
+    "received": "Hemos recibido tu solicitud. Nuestro equipo revisará el programa solicitado y confirmará las condiciones correspondientes.",
+    "confirmLaunchTerms": "Confirmamos tu elegibilidad y membresía mensual",
+    "depositStep": "Pagas el depósito de $1,250",
+    "activationStep": "Se activa tu Chef Studio aprobado",
+    "balanceStep": "Pagas los $1,250 restantes"
+  },
+  "signatureKitchenGuide": {
+    "heading": "Cómo usar mi cocina",
+    "browse": {
+      "title": "Explora mi colección",
+      "text": "Consulta mis platos de autor y colecciones a medida que estén disponibles."
+    },
+    "create": {
+      "title": "Crea un plato conmigo",
+      "text": "Usa Crea un plato para generar una comida inspirada en mi estilo culinario."
+    },
+    "fusion": {
+      "title": "Explora la cocina fusión",
+      "text": "Solicita otra cocina o una fusión de cocinas al crear tu plato."
+    },
+    "diet": {
+      "title": "Personaliza tu receta",
+      "text": "Solicita un estilo alimentario compatible, como vegetariano o vegano. Tus reglas nutricionales y de seguridad siguen vigentes."
+    },
+    "servings": {
+      "title": "Adáptala a ti",
+      "text": "Revisa las opciones de porciones, los ingredientes y las instrucciones antes de guardar tu comida."
+    }
+  },
+  "chefLaunchEligibility": {
+    "heading": "Carrera hacia los 100 — Requisitos para creadores",
+    "requirements": "Los solicitantes deben tener al menos 5.000 seguidores o suscriptores en una plataforma de redes sociales establecida y publicar contenido culinario original de forma constante.",
+    "platform": "Plataforma principal de redes sociales",
+    "profile": "URL del perfil público del creador",
+    "audience": "Seguidores o suscriptores",
+    "contentConfirmation": "He publicado contenido culinario original de forma constante durante los últimos 90 días.",
+    "review": "La autenticidad de la audiencia, la actividad y la elegibilidad se revisan antes de la aprobación.",
+    "invalid": "Introduce una audiencia de al menos 5.000, una URL de perfil válida y confirma tu actividad reciente.",
+    "profilePlaceholder": "https://",
+    "youtube": "YouTube",
+    "tiktok": "TikTok",
+    "facebook": "Facebook",
+    "instagram": "Instagram"
+  },
+  "chefInvitation": {
+    "heading": "Cocina de autor",
+    "welcome": "Te damos la bienvenida a {{name}}",
+    "description": "Disfruta las creaciones de tu chef favorito con la personalización de My Perfect Meals.",
+    "recipes": "Explora las recetas publicadas por tu chef.",
+    "personalize": "Adapta las comidas a tu perfil nutricional y preferencias.",
+    "favorites": "Guarda tus comidas favoritas.",
+    "dashboard": "Regresa a la cocina de tu chef desde tu panel.",
+    "plan": "Explora My Perfect Meals Pro — $29.99 al mes. Debes configurar tu perfil nutricional antes de unirte.",
+    "createAccount": "Crea tu cuenta",
+    "signIn": "¿Ya tienes una cuenta? Inicia sesión",
+    "completeProfile": "Completar mi perfil nutricional",
+    "viewPlans": "Ver planes de suscripción",
+    "join": "Unirme a esta cocina",
+    "unavailable": "Esta cocina no está disponible actualmente.",
+    "existingAssociation": "Tu cuenta ya está asociada con otro sistema de creador. Contacta con soporte antes de cambiar.",
+    "joinFailed": "No se pudo acceder a esta cocina. Inténtalo de nuevo."
+  },
+  "chefCatalog": {
+    "review": "Revisar y publicar",
+    "publish": "Publicar en mi cocina",
+    "confirm": "Tengo derecho a publicar este contenido y confirmo que no contiene información privada.",
+    "view": "Ver receta",
+    "ingredients": "Ingredientes",
+    "instructions": "Instrucciones de preparación",
+    "servings_one": "{{count}} porción",
+    "servings_other": "{{count}} porciones",
+    "original": "Receta original del chef, aún no personalizada a tu perfil nutricional.",
+    "search": "Buscar recetas",
+    "featured": "Destacadas primero",
+    "noMatches": "No hay recetas que coincidan.",
+    "reload": "Revisar de nuevo",
+    "failed": "No se pudo cargar o publicar esta receta.",
+    "errors": {
+      "CHEF_CATALOG_CAPACITY_REACHED": "Tu colección publicada ha alcanzado su capacidad actual.",
+      "SOURCE_FAVORITE_NOT_FOUND": "La comida guardada original no está disponible.",
+      "RECIPE_REVIEW_REQUIRED": "Revisa los ingredientes, las instrucciones y las porciones.",
+      "KITCHEN_NOT_VISIBLE": "Tu cocina debe estar aprobada para ser visible.",
+      "RECIPE_CHANGED_REVIEW_AGAIN": "La receta cambió. Revísala de nuevo."
+    },
+    "personalize": "Personalizar esta receta",
+    "profileRequired": "Completa tu perfil nutricional personal antes de personalizar recetas."
+  },
+  "chefStudioTraining": {
+    "heading": "Cómo usar tu estudio de chef",
+    "intro": "Aprende a tu propio ritmo. La formación del estudio de chef es opcional y no requiere certificación de la Academia.",
+    "setup": {
+      "title": "Personaliza tu estudio",
+      "description": "Configura el nombre y la presentación de tu estudio para que tu audiencia reconozca tu cocina de autor."
+    },
+    "import": {
+      "title": "Incorpora tus recetas",
+      "description": "Usa el creador de recetas para introducir recetas, subir fotografías, pegar instrucciones o transcripciones, o dictar tus instrucciones de cocina."
+    },
+    "publish": {
+      "title": "Crea tu colección de recetas",
+      "description": "Guarda recetas en Favoritos, añádelas a tu cocina como borradores privados, revisa sus ingredientes e instrucciones y publícalas."
+    },
+    "personalize": {
+      "title": "Muestra las posibilidades a tu audiencia",
+      "description": "Demuestra cómo los miembros pueden personalizar tus recetas según sus preferencias culinarias, necesidades alimentarias y porciones. My Perfect Meals aplica sus medidas de seguridad y nutrición existentes."
+    },
+    "referrals": {
+      "title": "Amplía tu audiencia",
+      "description": "Utiliza las invitaciones y herramientas de referidos aprobadas cuando estén activadas. No compartas información privada ni hagas afirmaciones de salud o ingresos sin fundamento."
+    },
+    "marketing": {
+      "title": "Promociona tu cocina",
+      "description": "Muestra a tu audiencia cómo funcionan tus recetas de autor dentro de My Perfect Meals. Respeta las normas de marketing de la plataforma."
+    }
+  },
+  "chefKitchenSharing": {
+    "heading": "Comparte tu cocina de autor",
+    "description": "Comparte el código de tu cocina o tu invitación personalizada con tu audiencia.",
+    "productCode": "Código de cocina",
+    "invitationLink": "Enlace de invitación",
+    "attribution": "Los enlaces de referidos de Rewardful y los códigos promocionales se administran por separado. Este enlace de cocina no establece la atribución de comisiones.",
+    "haveCode": "¿Tienes un código de chef?",
+    "invalidCode": "Introduce un código de cocina válido.",
+    "continue": "Continuar a la cocina"
+  },
+  "chefRewardful": {
+    "heading": "Mi negocio e ingresos",
+    "description": "Tu cuenta de referidos, comisiones y herramientas promocionales se conectarán mediante el programa exclusivo de Rewardful para chefs.",
+    "status": "Estado de configuración",
+    "loading": "Comprobando tu cuenta...",
+    "approvalRequired": "Se requiere la aprobación del estudio de chef.",
+    "membershipRequired": "Se requiere una membresía Clinical activa y elegible.",
+    "campaignPending": "La campaña de Rewardful para chefs está pendiente de configuración.",
+    "verificationPending": "Tu cuenta está lista para una verificación comercial adicional. Las herramientas de referidos todavía no están activadas.",
+    "unavailable": "El estado de tu cuenta no está disponible temporalmente.",
+    "membership": "Ver membresía Clinical",
+    "trainingOptional": "La formación del estudio de chef es opcional. No se requiere certificación de la Academia."
+  },
+  "studioMarketing": {
+    "heading": "Centro de marketing",
+    "monthly": "Materiales de marketing mensuales",
+    "monthlyDescription": "Descarga contenido de marketing de My Perfect Meals preparado para nuestra comunidad de creadores.",
+    "awaitingMaterials": "Los nuevos materiales aparecerán aquí cuando estén disponibles.",
+    "partner": "Socio de marketing de My Perfect Meals.",
+    "personalized": "¿Quieres marketing personalizado para tu negocio? Conecta directamente con Bright Minds Studio.",
+    "explore": "Explorar marketing personalizado",
+    "comingSoon": "Próximamente",
+    "partnerName": "Bright Minds Studio"
+  },
+  "mealShare": {
+    "button": "Compartir",
+    "sharing": "Compartiendo…",
+    "title": "Compartir receta",
+    "email": "Correo electrónico",
+    "defaultEmailApp": "Abrir mi aplicación de correo",
+    "emailFallback": "Si no se abre tu aplicación de correo, usa el correo web o copia la receta en tu mensaje.",
+    "emailLaunchStatus": "Si se abrió un mensaje nuevo, tu aplicación de correo está lista. Si no se abrió, consulta las instrucciones.",
+    "emailSetupHelp": "¿No se abrió tu aplicación de correo?",
+    "emailSetupMac": "Mac: Abre Mail > Configuración > General > Lector de correo predeterminado. Elige tu aplicación de correo.",
+    "emailSetupWindows": "Windows: Abre Configuración > Aplicaciones > Aplicaciones predeterminadas. Busca MAILTO y elige tu aplicación de correo.",
+    "textMessage": "Mensaje de texto",
+    "copyRecipe": "Copiar receta",
+    "recipeCopied": "¡Receta copiada!",
+    "copyLink": "Copiar enlace",
+    "linkCopied": "¡Enlace copiado!",
+    "cancel": "Cancelar",
+    "servings": "Rinde {{total}} porción(es)",
+    "servings_one": "Rinde {{total}} porción",
+    "servings_other": "Rinde {{total}} porciones",
+    "nutrition": "Nutrición por porción",
+    "calories": "Calorías",
+    "protein": "Proteína",
+    "carbs": "Carbohidratos",
+    "starchyCarbs": "Carbohidratos almidonados",
+    "fibrousCarbs": "Carbohidratos fibrosos",
+    "fat": "Grasa",
+    "ingredients": "Ingredientes",
+    "instructions": "Instrucciones de preparación",
+    "link": "Abrir plato compartido",
+    "gmailWeb": "Gmail (web)",
+    "outlookWeb": "Outlook.com (web)"
+  },
+  "affiliateOnPricing": {
+    "suiteAvailable": "La suite empresarial de My Perfect Meals, incluido el programa estándar de afiliados, está disponible con la"
+  },
+  "pricingPlans": {
+    "free": "Gratis",
+    "freePerMonth": "$0/mes",
+    "month": "mes",
+    "upTo": "Hasta",
+    "clients": "clientes",
+    "patients": "pacientes"
+  },
+  "pricingChef": {
+    "raceHeading": "Estudio de chefs — Carrera hacia los 100",
+    "membershipTitle": "Membresía del chef",
+    "perMonth": " / mes",
+    "apply": "Explorar y solicitar acceso",
+    "followersTitle": "Seguidores del chef — Pro",
+    "viewPro": "Ver membresía Pro",
+    "approvedCreators": "Para creadores culinarios aprobados. Sin costo de desarrollo personalizado para participar.",
+    "memberBenefit1": "Estudio de chef personalizado",
+    "memberBenefit2": "Colección de recetas",
+    "memberBenefit3": "Membresía personal de My Perfect Meals",
+    "memberBenefit4": "Recursos de marketing y herramientas de referidos",
+    "memberBenefit5": "50% de comisión sobre pagos elegibles durante 48 meses",
+    "memberBenefit6": "Mínimo de 5.000 seguidores y aprobación",
+    "followerBenefit1": "Explora la colección publicada de tu chef",
+    "followerBenefit2": "Personaliza las recetas con tu perfil nutricional",
+    "followerBenefit3": "Guarda tus comidas favoritas",
+    "followerBenefit4": "Todas las funciones existentes de Pro"
+  },
+  "chefAdmin": {
+    "application": "Solicitud Carrera hacia los 100",
+    "studioLevel": "Nivel del estudio:",
+    "signature": "Signature",
+    "basic": "Básico",
+    "confirmUpgrade": "¿Otorgar la mejora Signature Studio? Esto habilita capacidad adicional del estudio sin procesar un pago.",
+    "grantUpgrade": "Otorgar mejora Signature",
+    "followers": "seguidores / suscriptores —",
+    "reviewProfile": "Revisar perfil del creador",
+    "selfReported": "Audiencia y actividad de contenido de 90 días declaradas por el solicitante. Verifícalas antes de aprobar.",
+    "qualificationReview": "La información de elegibilidad requiere revisión."
   }
 }

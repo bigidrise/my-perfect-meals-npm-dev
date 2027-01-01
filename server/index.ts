@@ -1742,6 +1742,14 @@ async function start() {
     const { db: dbWorkspace } = await import("./db");
     const { runOrganizationWorkspaceMigration } = await import("./db/migrations/runOrganizationWorkspaceMigration");
     await runOrganizationWorkspaceMigration(dbWorkspace);
+    const { runMealShareRecipeDetailsMigration } = await import(
+      "./db/migrations/runMealShareRecipeDetailsMigration"
+    );
+    await runMealShareRecipeDetailsMigration(dbWorkspace);
+    const { runChefStudioLevelMigration } = await import(
+      "./db/migrations/runChefStudioLevelMigration"
+    );
+    await runChefStudioLevelMigration(dbWorkspace);
   });
   if (startupMaintenanceEnabled()) {
     const { pool } = await import("./db");

@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 import React from "react";
+import { canLogNutrition } from "@shared/knownNutrition";
 import fs from "fs";
 import path from "path";
 import ts from "typescript";
@@ -79,6 +80,7 @@ function fixture(file: string, overrides: Record<string, unknown> = {}) {
     addToCalendarMutation: { mutate: handler("calendar"), isPending: false }, sharing: false,
     getMealNutrition: () => ({ protein_g: 11, carbs_g: 12, fat_g: 13, calories: 209, starchyCarbs: 5, fibrousCarbs: 7 }),
     creatorMealNutrition: () => ({ protein: 11, carbs: 12, fat: 13, calories: 209 }),
+    canLogNutrition,
     ...overrides,
   };
   const scope = new Proxy(values, {
@@ -174,6 +176,8 @@ describe("Normalized transfer footer continuity", () => {
         meal,
         groceryNutritionHandoff: false,
         builderSnapshot: { uncertainFields: [] },
+        displayNutrition: nutrition,
+        hasSplit: true,
         ...nutrition,
         kcal: nutrition.calories,
       });
@@ -222,4 +226,18 @@ describe("Normalized transfer footer continuity", () => {
       )).toBeInTheDocument();
     }
   );
+});
+
+describe("Fridge Rescue footer", () => {
+  it.each(["protein", "carbs", "fat"])("offers no logging when %s is unknown", missing => {
+    const nutrition: Record<string, number> = { calories: 209, protein: 11, carbs: 12, fat: 13 };
+    delete nutrition[missing];
+    render(fixture("pages/fridge-rescue.tsx", { meal: { name: "Synthetic", nutrition, ingredients: [] } }).element());
+    expect(screen.queryByRole("button", { name: "Log Macros" })).not.toBeInTheDocument();
+  });
+  it.each(["protein", "carbs", "fat", "calories"])("keeps a recorded zero %s loggable", zero => {
+    const nutrition = { calories: 209, protein: 11, carbs: 12, fat: 13, [zero]: 0 };
+    render(fixture("pages/fridge-rescue.tsx", { meal: { name: "Synthetic", nutrition, ingredients: [] } }).element());
+    expect(screen.getByRole("button", { name: "Log Macros" })).toBeInTheDocument();
+  });
 });

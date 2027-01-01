@@ -1,3 +1,12 @@
+import StudioMarketingCenter from "@/components/business/StudioMarketingCenter";
+import ChefRewardfulSetup from "@/components/kitchen/ChefRewardfulSetup";
+import { makeChefKitchenCode, chefKitchenInvitationPath } from "@shared/chefKitchenCode";
+import { ChefRecipeReview } from "@/components/kitchen/ChefRecipeReview";
+import InspirationCaptureModal from "@/components/InspirationCaptureModal";
+import { hasActivePaidSubscription } from "@/lib/subscriptionCheck";
+import { useUpgradeModal } from "@/contexts/UpgradeModalContext";
+import ChefStudioBranding from "@/components/dashboard/ChefStudioBranding";
+import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
@@ -16,15 +25,24 @@ interface CatalogMeal {
 }
 
 interface CreatorProfile {
+  creatorCategory?: string;
+  isVisible?: boolean;
+  isActive?: boolean;
   displayName: string;
+  bio?: string | null;
   type: string;
   slug: string;
   catalogMeals: CatalogMeal[];
 }
 
 export default function CreatorStudioPage() {
-  const [, setLocation] = useLocation();
+  const { t } = useTranslation();
+  const [location, setLocation] = useLocation();
+  const businessEntry = location.startsWith("/business-center/creator-studio");
   const { user } = useAuth();
+  const { requestUpgrade } = useUpgradeModal();
+  const [recipeMakerOpen, setRecipeMakerOpen] = useState(false);
+
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -45,7 +63,7 @@ export default function CreatorStudioPage() {
   }, [user]);
 
   if (!user?.isCreator) {
-    setLocation("/creator/start");
+    setLocation(businessEntry ? "/business-center/creator-studio/start" : "/creator/start");
     return null;
   }
 
@@ -61,8 +79,13 @@ export default function CreatorStudioPage() {
     >
       <div className="px-4 pt-12 max-w-lg mx-auto">
 
-        <div className="flex items-center gap-3 mb-6">
-          <button onClick={() => setLocation("/lifestyle")} className="p-2 rounded-lg bg-white/5 text-white/60 hover:text-white transition-colors">
+        <div
+          className="flex items-end gap-3 mb-6 rounded-2xl min-h-[180px] bg-cover bg-center p-5 border border-orange-500/20"
+          style={{
+            backgroundImage: "linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0.18)), url('/images/kitchen-marquee-hero.jpg')"
+          }}
+        >
+          <button onClick={() => setLocation(businessEntry ? "/business-center/partners" : "/lifestyle")} className="p-2 rounded-lg bg-white/5 text-white/60 hover:text-white transition-colors">
             <ArrowLeft className="h-4 w-4" /><span className="sr-only"><BackNavigationLabel /></span>
           </button>
           <div>
@@ -70,9 +93,208 @@ export default function CreatorStudioPage() {
               <ChefHat className="h-4 w-4 text-orange-400" />
               <span className="text-xs text-orange-300 font-medium uppercase tracking-wider">Creator Studio</span>
             </div>
-            <h1 className="text-xl font-bold text-white leading-tight">{displayName}</h1>
+            <h1 className="text-2xl font-bold text-white leading-tight break-words">{displayName}</h1>
+            {profile?.bio && (
+              <p className="mt-2 text-sm text-white/90 whitespace-pre-wrap break-words">
+                {profile.bio}
+              </p>
+            )}
           </div>
         </div>
+
+
+
+        {profile && (
+          <ChefStudioBranding
+            key={profile.slug}
+            displayName={profile.displayName}
+            bio={profile.bio}
+            onSaved={branding => {
+              setProfile(current => current
+                ? { ...current, ...branding }
+                : current
+              );
+            }}
+          />
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <div className="rounded-xl border border-orange-500/30 bg-black/60 p-4 space-y-3">
+            <ChefHat className="h-6 w-6 text-orange-400" />
+            <h2 className="font-semibold text-white">
+              {t("chefWorkspace.createDish")}
+            </h2>
+            <p className="text-sm text-gray-200">
+              {t("chefWorkspace.createDishDescription")}
+            </p>
+            <button
+              type="button"
+              disabled={!profile?.slug}
+              onClick={() => profile?.slug && setLocation(
+                `/lifestyle/create-a-dish?kitchen=${encodeURIComponent(profile.slug)}`
+              )}
+              className="w-full rounded-lg bg-orange-600 px-3 py-3 text-white font-semibold text-sm disabled:opacity-50"
+            >
+              {t("chefWorkspace.startCreating")}
+            </button>
+          </div>
+
+          <div className="rounded-xl border border-white/15 bg-black/60 p-4 space-y-3">
+            <BookOpen className="h-6 w-6 text-orange-400" />
+            <h2 className="font-semibold text-white">
+              {t("chefWorkspace.favorites")}
+            </h2>
+            <p className="text-sm text-gray-200">
+              {t("chefWorkspace.favoritesDescription")}
+            </p>
+            <button
+              type="button"
+              onClick={() => setLocation(
+                "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
+              )}
+              className="w-full rounded-lg bg-white/10 px-3 py-3 text-white font-semibold text-sm"
+            >
+              {t("chefWorkspace.openFavorites")}
+            </button>
+          </div>
+        </div>
+
+
+        <section className="rounded-xl border border-orange-500/30 bg-black/60 p-4 mb-4 space-y-3">
+          <BookOpen className="h-6 w-6 text-orange-400" />
+          <h2 className="font-semibold text-white">
+            {t("chefWorkspace.recipeMaker")}
+          </h2>
+          <p className="text-sm text-gray-200">
+            {t("chefWorkspace.recipeMakerDescription")}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!hasActivePaidSubscription(user)) {
+                requestUpgrade({
+                  requiredTier: "essential",
+                  featureName: "Recipe Maker",
+                });
+                return;
+              }
+              setRecipeMakerOpen(true);
+            }}
+            className="w-full rounded-lg bg-orange-600 px-3 py-3 text-white font-semibold text-sm"
+          >
+            {t("chefWorkspace.openRecipeMaker")}
+          </button>
+        </section>
+
+        <InspirationCaptureModal
+          open={recipeMakerOpen}
+          onOpenChange={setRecipeMakerOpen}
+        />
+
+
+
+        {profile?.isActive && profile.isVisible && (
+          profile.creatorCategory === "chef_kitchen" ||
+          profile.type === "chef" ||
+          profile.type === "baker"
+        ) && makeChefKitchenCode(profile.slug) && (
+          <section
+            data-testid="chef-kitchen-sharing"
+            className="rounded-xl border border-orange-500/30 bg-black/60 p-4 mb-4 space-y-3"
+          >
+            <h2 className="text-base font-semibold text-white">
+              {t("chefKitchenSharing.heading")}
+            </h2>
+
+            <p className="text-sm text-white">
+              {t("chefKitchenSharing.description")}
+            </p>
+
+            <label className="block text-sm font-semibold text-orange-300">
+              {t("chefKitchenSharing.productCode")}
+              <input
+                readOnly
+                value={makeChefKitchenCode(profile.slug) || ""}
+                onFocus={event => event.currentTarget.select()}
+                className="mt-2 w-full rounded-lg bg-white/10 border border-white/20 p-3 text-white font-mono"
+              />
+            </label>
+
+            <label className="block text-sm font-semibold text-orange-300">
+              {t("chefKitchenSharing.invitationLink")}
+              <input
+                readOnly
+                value={new URL(
+                  chefKitchenInvitationPath(profile.slug),
+                  window.location.origin
+                ).href}
+                onFocus={event => event.currentTarget.select()}
+                className="mt-2 w-full rounded-lg bg-white/10 border border-white/20 p-3 text-white text-sm"
+              />
+            </label>
+
+            <p className="text-sm text-white">
+              {t("chefKitchenSharing.attribution")}
+            </p>
+          </section>
+        )}
+
+        {profile && (
+          profile.type === "chef" ||
+          profile.type === "baker"
+        ) && (
+          <details
+            data-testid="chef-studio-training"
+            data-walkthrough-target="chef-studio-training"
+            className="rounded-xl border border-orange-500/30 bg-black/60 p-4 mb-4 text-white"
+          >
+            <summary className="cursor-pointer text-base font-semibold">
+              {t("chefStudioTraining.heading")}
+            </summary>
+
+            <div className="mt-4 space-y-4">
+              <p className="text-sm leading-relaxed">
+                {t("chefStudioTraining.intro")}
+              </p>
+
+              {[
+                "setup",
+                "import",
+                "publish",
+                "personalize",
+                "referrals",
+                "marketing"
+              ].map(topic => (
+                <section
+                  key={topic}
+                  className="border-t border-white/15 pt-3"
+                >
+                  <h3 className="font-semibold text-orange-300 text-sm mb-1">
+                    {t(`chefStudioTraining.${topic}.title`)}
+                  </h3>
+                  <p className="text-sm text-white leading-relaxed">
+                    {t(`chefStudioTraining.${topic}.description`)}
+                  </p>
+                </section>
+              ))}
+            </div>
+          </details>
+        )}
+
+
+        {profile?.isActive && (
+          profile.creatorCategory === "chef_kitchen" ||
+          profile.type === "chef" ||
+          profile.type === "baker"
+        ) && <ChefRewardfulSetup />}
+
+
+        {profile?.isActive && (
+          profile.creatorCategory === "chef_kitchen" ||
+          profile.type === "chef" ||
+          profile.type === "baker"
+        ) && <StudioMarketingCenter />}
 
         {/* Section 1 — Create in your style */}
         <div className="bg-gradient-to-r from-black via-orange-950/40 to-black border border-orange-500/30 rounded-xl p-5 mb-4">
@@ -96,7 +318,7 @@ export default function CreatorStudioPage() {
         <div className="bg-white/5 border border-white/10 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <BookOpen className="h-4 w-4 text-orange-400" />
-            <h2 className="text-sm font-semibold text-white">Your Saved Meals</h2>
+            <h2 className="text-sm font-semibold text-white">{t("chefWorkspace.catalogTitle")}</h2>
             {catalogMeals.length > 0 && (
               <span className="ml-auto text-xs text-white/40">{catalogMeals.length} meal{catalogMeals.length !== 1 ? "s" : ""}</span>
             )}
@@ -109,9 +331,9 @@ export default function CreatorStudioPage() {
               <div className="p-3 rounded-xl bg-white/5 w-fit mx-auto mb-3">
                 <Plus className="h-5 w-5 text-white/30" />
               </div>
-              <p className="text-sm text-white/50 font-medium mb-1">No meals saved yet</p>
+              <p className="text-sm text-white/50 font-medium mb-1">{t("chefWorkspace.catalogEmpty")}</p>
               <p className="text-xs text-white/30 leading-relaxed max-w-[220px] mx-auto">
-                Generate a meal and tap "Save to My Catalog" to start building your signature collection.
+                {t("chefWorkspace.catalogHint")}
               </p>
             </div>
           ) : (
@@ -122,7 +344,26 @@ export default function CreatorStudioPage() {
                     <ChefHat className="h-3 w-3 text-orange-400" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{meal.title}</p>
+                    <p className="text-sm font-medium text-white break-words">{meal.title}</p>
+                    {!meal.isPublished && (
+                      <ChefRecipeReview
+                        draftId={meal.id}
+                        onPublished={() => setProfile(previous =>
+                          previous ? {
+                            ...previous,
+                            catalogMeals: previous.catalogMeals.map(item =>
+                              item.id === meal.id
+                                ? { ...item, isPublished: true }
+                                : item
+                            )
+                          } : previous
+                        )}
+                      />
+                    )}
+
+                    <p className="text-xs text-orange-300 mt-1">
+                      {meal.isPublished ? t("chefWorkspace.catalogEntry") : t("chefWorkspace.privateDraft")}
+                    </p>
                     {meal.description && (
                       <p className="text-xs text-white/50 mt-0.5 line-clamp-2">{meal.description}</p>
                     )}

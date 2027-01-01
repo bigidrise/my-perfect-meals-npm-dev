@@ -117,7 +117,7 @@ async function enrichSummary(userId: string, summary: Summary): Promise<Summary>
         title: "Meal plan updated",
         detail: "Your care team changed your current meal plan.",
         changedAt: latestMealPlan.updatedAt.toISOString(),
-        href: "/weekly-meal-planner",
+        href: "/weekly-meal-board",
       });
     }
     professionalUpdates.sort((a, b) => b.changedAt.localeCompare(a.changedAt));

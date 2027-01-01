@@ -236,7 +236,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
           code: "BILLING_IDENTITY_REVIEW_REQUIRED",
           error:
             "Your professional billing identity requires review before another personal subscription can be started.",
-          billingPath: "/settings",
+          billingPath: "/pricing",
           canChangePlan: false,
         });
       }
@@ -249,7 +249,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
           code: "SUBSCRIPTION_ALREADY_ACTIVE",
           error:
             "Your verified paid Studio or Organization subscription already includes full personal platform access.",
-          billingPath: "/settings",
+          billingPath: "/pricing",
           canChangePlan: false,
           includedByProfessionalPlan: true,
         });
@@ -382,7 +382,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
       return res.status(409).json({
         code: "SUBSCRIPTION_ALREADY_ACTIVE",
         error: "This account already has an active subscription.",
-        billingPath: "/settings",
+        billingPath: "/pricing",
         canChangePlan: billingSafeguardsEnabled(),
       });
     }
@@ -447,7 +447,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
 
       success_url: `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
 
-      cancel_url: `${appUrl}/billing/cancel`,
+      cancel_url: `${appUrl}/pricing`,
 
       // Promotion Engine: pre-apply a partner discount code if provided.
       // Cannot be combined with allow_promotion_codes (Stripe rejects both).

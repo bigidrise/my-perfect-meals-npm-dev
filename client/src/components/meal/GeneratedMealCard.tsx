@@ -482,6 +482,7 @@ export default function GeneratedMealCard({
             </Button>
           )}
           <ShareRecipeButton
+            source={generatedMeal}
             recipe={{
               name: generatedMeal.name,
               description: generatedMeal.description,

@@ -964,7 +964,7 @@ export default function weekBoardRoutes(app: Express) {
       pushToCoachOfClient(userId, {
         title: "Client updated their meal plan",
         body: "A client modified their weekly meal board.",
-        url: "/care-team/trainer",
+        url: "/pro/clients",
       });
       
       return res.json({ 

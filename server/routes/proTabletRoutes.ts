@@ -992,7 +992,6 @@ router.post("/:clientId/note", requireWorkspaceAccess, async (req: Request, res:
     { sender: "pro" }
   );
 
-
   logAudit({ actor: authUser.id, target: clientId, orgId: authUser.organizationId ?? null, action: "WRITE", resourceType: "client_note", table: "client_notes", resourceId: entry.id, route: req.path, ip: getClientIp(req as any) });
   res.status(201).json({ entry });
 });

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import type { MealShareRecipeDetails } from "@shared/mealShareRecipeDetails";
 /**
  * SharedMealPage — /m/:shareToken
  *
@@ -17,6 +19,7 @@ import { apiUrl } from "@/lib/resolveApiBase";
 import { useAuth } from "@/contexts/AuthContext";
 
 interface SharedMeal {
+  recipeDetails?: MealShareRecipeDetails | null;
   mealName:        string;
   mealDescription: string | null;
   mealImage:       string | null;
@@ -30,6 +33,7 @@ export default function SharedMealPage() {
   const { shareToken } = useParams<{ shareToken: string }>();
   const [, setLocation] = useLocation();
   const { user } = useAuth();
+  const { t } = useTranslation();
 
   const [meal, setMeal]       = useState<SharedMeal | null>(null);
   const [loading, setLoading] = useState(true);
@@ -146,6 +150,65 @@ export default function SharedMealPage() {
               <MacroTile icon={<Droplets className="w-4 h-4 text-green-400" />} value={gramsText(meal, meal.fat)} label="fat" />
             )}
           </div>
+        )}
+
+        {meal.recipeDetails && (
+          <section className="space-y-5 mb-6 text-white">
+            {meal.recipeDetails.servings != null && (
+              <p className="text-sm font-medium">
+                {t("mealShare.servings", {
+                  total: meal.recipeDetails.servings,
+                  count: meal.recipeDetails.servings,
+                })}
+              </p>
+            )}
+
+            {(meal.recipeDetails.starchyCarbs != null ||
+              meal.recipeDetails.fibrousCarbs != null) && (
+              <div className="grid grid-cols-2 gap-2">
+                {meal.recipeDetails.starchyCarbs != null && (
+                  <MacroTile
+                    icon={<Wheat className="w-4 h-4 text-orange-400" />}
+                    value={gramsText(meal, meal.recipeDetails.starchyCarbs)}
+                    label={t("mealShare.starchyCarbs")}
+                  />
+                )}
+                {meal.recipeDetails.fibrousCarbs != null && (
+                  <MacroTile
+                    icon={<Wheat className="w-4 h-4 text-green-400" />}
+                    value={gramsText(meal, meal.recipeDetails.fibrousCarbs)}
+                    label={t("mealShare.fibrousCarbs")}
+                  />
+                )}
+              </div>
+            )}
+
+            {meal.recipeDetails.ingredients.length > 0 && (
+              <div className="rounded-xl border border-white/15 bg-white/5 p-4">
+                <h2 className="font-semibold text-lg mb-3">
+                  {t("mealShare.ingredients")}
+                </h2>
+                <ul className="list-disc pl-5 space-y-2 text-sm">
+                  {meal.recipeDetails.ingredients.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {meal.recipeDetails.instructions.length > 0 && (
+              <div className="rounded-xl border border-white/15 bg-white/5 p-4">
+                <h2 className="font-semibold text-lg mb-3">
+                  {t("mealShare.instructions")}
+                </h2>
+                <ol className="list-decimal pl-5 space-y-3 text-sm leading-relaxed">
+                  {meal.recipeDetails.instructions.map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </section>
         )}
 
         {/* CTA section */}

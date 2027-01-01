@@ -11,18 +11,14 @@
  * appends ?via=TOKEN so attribution survives the signup → checkout journey.
  */
 
-import { knownNutrient } from "@shared/knownNutrition";
+import { buildShareText } from "@/lib/shareRecipeText";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Share2, Lock } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
-import { normalizeInstructions } from "@/utils/normalizeInstructions";
-import { ingredientLine } from "@/lib/ingredientDisplay";
 import { useMeasurementSystem } from "@/hooks/useMeasurementSystem";
 import { useTranslation } from "react-i18next";
-import { apiUrl } from "@/lib/resolveApiBase";
-import { getAuthHeaders } from "@/lib/auth";
 import SharePanel from "@/components/SharePanel";
 
 interface ShareRecipeButtonProps {
@@ -39,6 +35,8 @@ interface ShareRecipeButtonProps {
     instructions?: string[] | string;
     image?: string;
   };
+  /** The full meal, for servings and per-serving nutrition. */
+  source?: any;
   className?: string;
   locked?: boolean;
   onLockedClick?: () => void;
@@ -46,102 +44,43 @@ interface ShareRecipeButtonProps {
 
 export default function ShareRecipeButton({
   recipe,
+  source,
   className,
   locked,
   onLockedClick,
 }: ShareRecipeButtonProps) {
   const [panelOpen, setPanelOpen] = useState(false);
-  const [shareUrl, setShareUrl]   = useState<string | null>(null);
   const [sharing, setSharing]     = useState(false);
 
   const measurementSystem = useMeasurementSystem();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   if (!recipe) return null;
 
   const title       = recipe.name || "My Perfect Meal";
   const description = recipe.description || "";
 
-  const macroSummary = recipe.nutrition
-    // Unrecorded values are left out rather than shared as zero.
-    ? ([["calories", " cal"], ["protein", "g protein"], ["carbs", "g carbs"], ["fat", "g fat"]] as const)
-        .flatMap(([key, label]) => {
-          const value = knownNutrient(recipe.nutrition?.[key]);
-          return value === null ? [] : [`${value}${label}`];
-        }).join(" | ")
-    : "";
-
-  const ingredientsList =
-    recipe.ingredients
-      ?.map((i) => {
-        return `• ${ingredientLine(i, measurementSystem, i18n.resolvedLanguage || i18n.language)}`;
-      })
-      .join("\n") || "";
-
-  const instructionSteps = normalizeInstructions(recipe.instructions);
-  const instructionsList = instructionSteps
-    .map((step, i) => `${i + 1}. ${step.trim()}`)
-    .join("\n");
-
-  // Plain text body used for Copy Recipe and native share text
-  const buildShareText = (url?: string) => {
-    const lines = [
-      `🍽️ ${title}`,
-      "",
-      description ? description : null,
-      "",
-      macroSummary ? `📊 ${macroSummary}` : null,
-      "",
-      ingredientsList ? `Ingredients:\n${ingredientsList}` : null,
-      "",
-      instructionsList ? `Instructions:\n${instructionsList}` : null,
-      "",
-      url ? `View the full recipe: ${url}` : null,
-      "",
-      "Created with My Perfect Meals · https://app.myperfectmeals.com",
-    ];
-    return lines.filter((l) => l !== null).join("\n").trim();
+  const labels = {
+    calories: t("mealShare.calories"),
+    protein: t("mealShare.protein"),
+    carbs: t("mealShare.carbs"),
+    starchyCarbs: t("mealShare.starchyCarbs"),
+    fibrousCarbs: t("mealShare.fibrousCarbs"),
+    fat: t("mealShare.fat"),
+    nutrition: t("mealShare.nutrition"),
+    ingredients: t("mealShare.ingredients"),
+    instructions: t("mealShare.instructions"),
+    link: t("mealShare.link"),
+    servings: (total: number) => t("mealShare.servings", { total, count: total }),
   };
-
-  // ─── Create a public share link ───────────────────────────────────────────
-  async function getOrCreateShareUrl(): Promise<string> {
-    if (shareUrl) return shareUrl;
-
-    try {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        ...((await getAuthHeaders()) as Record<string, string>),
-      };
-
-      const body: Record<string, unknown> = {
-        mealName:        title,
-        mealDescription: description || undefined,
-        mealImage:       recipe.image || undefined,
-        calories:        recipe.nutrition?.calories,
-        protein:         recipe.nutrition?.protein,
-        carbs:           recipe.nutrition?.carbs,
-        fat:             recipe.nutrition?.fat,
-      };
-
-      const res = await fetch(apiUrl("/api/meals/share"), {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const url = data.shareUrl as string;
-        setShareUrl(url);
-        return url;
-      }
-    } catch (err) {
-      console.error("[ShareRecipeButton] Failed to create share URL:", err);
-    }
-
-    // Fallback: use the app root if share-link creation fails
-    return "https://app.myperfectmeals.com";
-  }
+  const shareText = () => buildShareText({
+    recipe,
+    source,
+    labels,
+    measurementSystem,
+    language: i18n.resolvedLanguage || i18n.language,
+    plainRecipe: true,
+  });
 
   // ─── Main handler ─────────────────────────────────────────────────────────
   const handleShare = async (e: React.MouseEvent) => {
@@ -156,25 +95,23 @@ export default function ShareRecipeButton({
     setSharing(true);
 
     try {
-      const url      = await getOrCreateShareUrl();
-      const text     = buildShareText(url);
+      const text = shareText();
 
       if (Capacitor.isNativePlatform()) {
-        // ① Native iOS/Android share sheet
-        await Share.share({ title, text, url, dialogTitle: "Share Recipe" });
+        // ① Native iOS/Android share sheet. The text already ends with the link;
+        // passing it separately makes some apps send only the link.
+        await Share.share({ title, text, dialogTitle: t("mealShare.title") });
         return;
       }
 
-      if (typeof navigator !== "undefined" && navigator.share) {
-        // ② Web Share API — fires the native share sheet on macOS Safari,
-        //    Android Chrome, iOS Safari, etc.
+      // ② Phones and tablets: the browser's share sheet. Computers get our panel,
+      // which always offers email and text message.
+      if (window.matchMedia?.("(pointer: coarse)").matches && navigator.share) {
         try {
-          await navigator.share({ title, text, url });
+          await navigator.share({ title, text });
           return;
         } catch (err: any) {
-          // AbortError = user dismissed — that's fine, don't fall through to panel
           if (err?.name === "AbortError") return;
-          // Other errors fall through to the panel
         }
       }
 
@@ -194,16 +131,16 @@ export default function ShareRecipeButton({
         disabled={sharing}
       >
         {locked ? <Lock className="h-3 w-3 mr-1" /> : <Share2 className="h-4 w-4 mr-1" />}
-        {sharing ? "Sharing…" : "Share"}
+        {sharing ? t("mealShare.sharing") : t("mealShare.button")}
       </Button>
 
-      {panelOpen && shareUrl && (
+      {panelOpen && (
         <SharePanel
           open={panelOpen}
           onClose={() => setPanelOpen(false)}
-          shareUrl={shareUrl}
+          shareUrl={null}
           mealName={title}
-          shareText={buildShareText(shareUrl)}
+          shareText={shareText()}
         />
       )}
     </>

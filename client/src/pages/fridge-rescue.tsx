@@ -1,4 +1,4 @@
-import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { isIncompleteNutrition, canLogNutrition } from "@shared/knownNutrition";
 import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
@@ -1563,14 +1563,15 @@ const FridgeRescuePage = () => {
                       <MealCardActions source="fridge-rescue" shoppingRecipe={meal}
                         shoppingOptions={{ recipeYield: servings, shoppingServings: servings }}>
                         {/* Row 1: Add to Macros (full width) */}
-                        <MealCardAction kind="macros"><MacroBridgeButton
+                        {/* A missing macro would be logged as 0 g, so offer no logging. */}
+                        <MealCardAction kind="macros">{canLogNutrition(meal) && <MacroBridgeButton
                           data-testid="fridge-add-to-shopping"
                           meal={{
                             ...creatorMealNutrition(meal, servings),
                             servings: 1,
                           }}
                           source="fridge-rescue"
-                        /></MealCardAction>
+                        />}</MealCardAction>
 
                         {/* Row 2: Add to Plan + Translate (50/50) */}
                         <div className="grid grid-cols-2 gap-2">
@@ -1645,6 +1646,7 @@ const FridgeRescuePage = () => {
                             {t("Guided Cooking")}
                           </Button></MealCardAction>
                           <MealCardAction kind="share"><ShareRecipeButton
+                            source={{ servings, ...meal }}
                             recipe={{
                               name: meal.name,
                               description: meal.description,

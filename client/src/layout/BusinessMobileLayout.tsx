@@ -18,7 +18,7 @@ type ActiveWorkspace = {
 };
 
 const MOBILE_BUSINESS_NAV = [
-  { path: "/business-center/partners", label: "businessNavigation.partners", icon: Handshake, alsoMatches: ["/business-center"] },
+  { path: "/business-center/partners", label: "businessNavigation.partners", icon: Handshake, alsoMatches: ["/business-center", "/business-center/creator-studio", "/business-center/creator-studio/start", "/business-center/creator-studio/setup", "/business-center/creator-studio/workspace"] },
   { path: "/business-organizations", label: "businessNavigation.organizations", icon: Building2 },
   { path: "/business-dashboard", label: "businessNavigation.dashboard", icon: CircleGauge },
   { path: "/org-success-center", label: "businessNavigation.success", icon: Handshake },
@@ -32,6 +32,7 @@ function titleForRoute(path: string): string {
   }
   if (path === "/org-success-center") return "businessNavigation.successCenter";
   if (path.startsWith("/business-center/academy")) return "routeTitles.academy";
+  if (path === "/business-center/creator-studio" || path.startsWith("/business-center/creator-studio/")) return "routeTitles.creatorBrandStudio";
   if (path === "/business-center" || path.startsWith("/business-center/partners")) return "routeTitles.partnerPrograms";
   if (path.startsWith("/business-center/promotions")) return "routeTitles.promotions";
   if (path.startsWith("/business-center/affiliate")) return "businessNavigation.partnerRevenue";
@@ -95,17 +96,17 @@ export default function BusinessMobileLayout({
             <Building2 className="h-5 w-5" />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-bold">{t(titleForRoute(location))}</h1>
+            <h1 className="line-clamp-2 text-sm font-bold leading-tight">{t(titleForRoute(location))}</h1>
             <p className="truncate text-[11px] text-white/50">{contextLabel}</p>
           </div>
           <Link
-            href="/dashboard"
+            href="/more"
             data-walkthrough-target="business-personal-space"
             className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-2 text-xs font-semibold text-blue-300 shadow-[0_0_14px_rgba(59,130,246,0.18)] transition-colors active:bg-blue-500/20"
-            aria-label={t("businessNavigation.exitPersonal")}
+            aria-label={t("nav.more")}
           >
             <LogOut className="h-4 w-4" />
-            {t("desktopNav.personalSpace")}
+            {t("nav.more")}
           </Link>
         </div>
       </header>
@@ -143,7 +144,7 @@ export default function BusinessMobileLayout({
                 onClick={organization.guard(path)}
                 onTouchStart={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
                 onFocus={path === "/business-dashboard" ? preloadBusinessDashboardChunk : undefined}
-                className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium transition-colors ${
+                className={`flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10px] tracking-tight font-medium transition-colors ${
                   active ? "text-orange-400" : "text-white/50"
                 }`}
                 aria-current={active ? "page" : undefined}

@@ -28,7 +28,9 @@ describe("flat ordinary Organization backend model", () => {
   test("ordinary Organization is displayed as a flat $44.99 plan without seat purchasing", () => {
     expect(pricing).toContain("$44.99");
     expect(pricing).toContain("A flat-rate Organization plan");
-    expect(setup).toContain("$44.99/month");
+    // Setup starts the complimentary pilot, so it quotes no price and takes no payment.
+    expect(setup).toContain('t("businessSetup.noPaymentToday")');
+    expect(setup).toContain('t("businessSetup.commercialContinuation")');
     expect(dashboard).not.toContain("Manage Seats");
     expect(dashboard).not.toContain("Team Seats");
     expect(dashboard).not.toContain("44.99 * managedSeats");
@@ -55,7 +57,8 @@ describe("flat ordinary Organization backend model", () => {
   });
 
   test("flat professional access is a one-time 30-day introduction, not sponsorship", () => {
-    expect(routes).toContain("NOW() + interval '30 days'");
+    expect(routes).toContain("if (!hasPaidEntitlement && !priorGrant) {");
+    expect(routes).toMatch(/applyNonStackingTrialWindow\(tx, \{\s*userId,\s*durationDays: 30,\s*source: "business_staff_invite"/);
     expect(routes).toContain("acceptedByUserId, userId");
     expect(effectiveAccess).toContain("membership.plan === \"clinical_business_monthly\"");
     expect(effectiveAccess).toContain("sponsoredProCareAccess: false");

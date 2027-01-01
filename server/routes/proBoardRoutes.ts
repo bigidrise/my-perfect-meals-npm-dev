@@ -366,7 +366,7 @@ router.patch(
       pushToUser(clientId, {
         title: "Shared Plan Access Updated",
         body: notifyBody,
-        url: "/care-team/trainer",
+        url: "/dashboard?open=messages",
       }).catch(() => {});
 
       return res.json({

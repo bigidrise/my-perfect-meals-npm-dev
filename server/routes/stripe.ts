@@ -55,8 +55,8 @@ router.post("/create-portal-session", requireAuth, async (req: any, res) => {
       process.env.BILLING_SANDBOX_MODE === "true" &&
       process.env.REPLIT_DEPLOYMENT !== "1" &&
       process.env.REPLIT_DEPLOYMENT !== "true"
-        ? `${resolveStripeRedirectOrigin(process.env)}/settings/billing`
-        : process.env.APP_SUCCESS_URL || `${req.protocol}://${req.get("host")}/settings/billing`;
+        ? `${resolveStripeRedirectOrigin(process.env)}/pricing`
+        : process.env.APP_SUCCESS_URL || `${req.protocol}://${req.get("host")}/pricing`;
 
     const portalSession = await getStripe().billingPortal.sessions.create({
       customer: customerId,

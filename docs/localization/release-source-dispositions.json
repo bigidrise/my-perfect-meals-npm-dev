@@ -33,8 +33,8 @@
       "proposedKey": "academyhome.diabetes_nutrition",
       "text": "Diabetes Nutrition",
       "disposition": "retired",
-      "sourceSha256": "43668bba795ddc10a2864c03f8ac9836a4e10c760f24f36c2596d86fbd84b2e8",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed. December 30, 2026 source renewal: replaced AcademyBackButton with a native button while preserving the existing translated navigation label and destination. Both retired clinical phrases remain absent. No new clinical wording approval granted.",
+      "sourceSha256": "4a6584b925373e614465a70f08c986693134452749a6c92419f8a8c3f218e5e8",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed. December 30, 2026 source renewal: replaced AcademyBackButton with a native button while preserving the existing translated navigation label and destination. Both retired clinical phrases remain absent. No new clinical wording approval granted. December 31, 2026 founder-approved source renewal: header layout and back button only; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -42,8 +42,8 @@
       "proposedKey": "academyhome.glp1_support",
       "text": "GLP-1 Support",
       "disposition": "retired",
-      "sourceSha256": "43668bba795ddc10a2864c03f8ac9836a4e10c760f24f36c2596d86fbd84b2e8",
-      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed. December 30, 2026 source renewal: replaced AcademyBackButton with a native button while preserving the existing translated navigation label and destination. Both retired clinical phrases remain absent. No new clinical wording approval granted.",
+      "sourceSha256": "4a6584b925373e614465a70f08c986693134452749a6c92419f8a8c3f218e5e8",
+      "reason": "Approved retirement of an already-removed Coming Soon heading/topic; no active replacement. Founder-approved renewed source review: commit a0a8fea7b added organization affiliate account fetch plumbing only. Retired wording remains absent; no clinical wording or safety behavior changed. December 30, 2026 source renewal: replaced AcademyBackButton with a native button while preserving the existing translated navigation label and destination. Both retired clinical phrases remain absent. No new clinical wording approval granted. December 31, 2026 founder-approved source renewal: header layout and back button only; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -51,8 +51,8 @@
       "proposedKey": "diabeticmenubuilder.diabetes_hub",
       "text": "Diabetes Hub",
       "disposition": "localized-display-owner",
-      "sourceSha256": "a345fce62bd8a612ba1c073ab95cbabc485e9b11afa16935b97e6fd283ea20b1",
-      "reason": "Unchanged English navigation label now owned by its existing EN/ES dictionary and bound translation call.",
+      "sourceSha256": "8c2f446c29fa8291f9eefa7dbe975ed6cb8bf8262de447df538791bddc3fa778",
+      "reason": "Unchanged English navigation label now owned by its existing EN/ES dictionary and bound translation call. December 31, 2026 founder-approved source renewal: generated-meal nutrition handoff and image save order only; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
         "namespace": "translation",
@@ -216,12 +216,12 @@
       "text": "Healthcare & Clinical Partnerships",
       "disposition": "localized-display-owner",
       "sourceSha256": "de71bf5413e65c7b037ab276098fd5395caac6e3bb629a000725a511190e547a",
-      "reason": "Founder-authorized delegated localization ownership transfer: PartnerProgramsHub imports and renders PartnershipsLandingView, which owns the exact English/Spanish heading via translation:partnershipsLanding.additional.healthcare. Not new clinical wording approval.",
+      "reason": "Founder-authorized delegated localization ownership transfer: PartnerProgramsHub imports and renders PartnershipsLandingView, which owns the exact English/Spanish heading via translation:partnershipsLanding.additional.healthcare. Not new clinical wording approval. December 31, 2026 founder-approved source renewal: added a Creator & Brand Studio card; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "delegatedOwner": {
         "file": "client/src/components/partnerships/PartnershipsLandingView.tsx",
         "component": "PartnershipsLandingView",
-        "sourceSha256": "8a9c2fac5ecbb86b5d55fca4a9e84b36ff6aad3e25ca9d4230bce3375371a657"
+        "sourceSha256": "3629eb6e33013a56f9cb8e2eb66423a01da5844a4c3aace2ac0b90fd54b23967"
       },
       "resource": {
         "namespace": "translation",
@@ -234,12 +234,12 @@
       "text": "Healthcare & Clinical Partnerships",
       "disposition": "localized-display-owner",
       "sourceSha256": "f667b54a54165beff07adf6eae250aa28b68db77e6ef6300c30ca2a4982e05d4",
-      "reason": "Founder-authorized delegated localization ownership transfer: PublicPartnersHub imports and renders PartnershipsLandingView, which owns the exact English/Spanish heading via translation:partnershipsLanding.additional.healthcare. Not new clinical wording approval.",
+      "reason": "Founder-authorized delegated localization ownership transfer: PublicPartnersHub imports and renders PartnershipsLandingView, which owns the exact English/Spanish heading via translation:partnershipsLanding.additional.healthcare. Not new clinical wording approval. December 31, 2026 founder-approved source renewal: added a Creator & Brand Studio card; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "delegatedOwner": {
         "file": "client/src/components/partnerships/PartnershipsLandingView.tsx",
         "component": "PartnershipsLandingView",
-        "sourceSha256": "8a9c2fac5ecbb86b5d55fca4a9e84b36ff6aad3e25ca9d4230bce3375371a657"
+        "sourceSha256": "3629eb6e33013a56f9cb8e2eb66423a01da5844a4c3aace2ac0b90fd54b23967"
       },
       "resource": {
         "namespace": "translation",
@@ -359,8 +359,8 @@
       "proposedKey": "chefskitchenpage.medical_safety",
       "text": "Medical Safety",
       "disposition": "localized-display-owner",
-      "sourceSha256": "47c07a3c58e35f3593bd8b2b1ae3aeadc7af1169c774d59337b4c4dcdd959010",
-      "reason": "Founder-authorized Group A localization ownership transfer: unchanged English heading owned by translation:mealCard.medicalSafety with verified Spanish translation and bound t() call.",
+      "sourceSha256": "0b0427d0aa4c70631d068669612f3e7978e9a69914e9940b3f5096c439a9f872",
+      "reason": "Founder-authorized Group A localization ownership transfer: unchanged English heading owned by translation:mealCard.medicalSafety with verified Spanish translation and bound t() call. December 31, 2026 founder-approved source renewal: passed the generated meal to the card as its source; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md",
       "resource": {
         "namespace": "translation",
@@ -387,8 +387,8 @@
       "proposedKey": "learn.realtime_diabetic_meal_adjustment",
       "text": "Real-time diabetic meal adjustment",
       "disposition": "retired",
-      "sourceSha256": "d09efebe7d3c6fd5492e1e0a827a00c1805cf834f0327159ceb1e47343eff0ae",
-      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard wording accurately reflects existing approved glucose-context functionality.",
+      "sourceSha256": "256fbf29488a7f4b0277eea0a43242ede3b7ef667b4bc63e349a8445642e2457",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard wording accurately reflects existing approved glucose-context functionality. December 31, 2026 founder-approved source renewal: updated one Creator Studio navigation path; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -396,8 +396,8 @@
       "proposedKey": "learn.glucoseguard_is_for_diabetics",
       "text": "GlucoseGuard is for diabetics only. It reads your actual blood glucose level (mg/dL) from the Diabetic Hub and adjusts meal generation based on your current glucose state.",
       "disposition": "retired",
-      "sourceSha256": "d09efebe7d3c6fd5492e1e0a827a00c1805cf834f0327159ceb1e47343eff0ae",
-      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard documentation accurately reflects logged glucose context across supported builders/creators.",
+      "sourceSha256": "256fbf29488a7f4b0277eea0a43242ede3b7ef667b4bc63e349a8445642e2457",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production GlucoseGuard documentation accurately reflects logged glucose context across supported builders/creators. December 31, 2026 founder-approved source renewal: updated one Creator Studio navigation path; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -405,8 +405,8 @@
       "proposedKey": "learn.starch_guard_is_about",
       "text": "Starch Guard is about weight management and limiting high-glycemic carbs. GlucoseGuard is about real-time glucose monitoring for diabetics. Most users don",
       "disposition": "retired",
-      "sourceSha256": "d09efebe7d3c6fd5492e1e0a827a00c1805cf834f0327159ceb1e47343eff0ae",
-      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production Starch Guard / GlucoseGuard comparison accurately reflects existing approved functionality.",
+      "sourceSha256": "256fbf29488a7f4b0277eea0a43242ede3b7ef667b4bc63e349a8445642e2457",
+      "reason": "Founder-authorized Group B controlled retirement of superseded historical wording; current Production Starch Guard / GlucoseGuard comparison accurately reflects existing approved functionality. December 31, 2026 founder-approved source renewal: updated one Creator Studio navigation path; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {
@@ -574,12 +574,12 @@
       "proposedKey": "diabetichub.lowgi_meals_built_for",
       "text": "Low-GI meals built for your glucose guardrails",
       "disposition": "localized-display-owner",
-      "sourceSha256": "539a942a563fe6d82c8a68cbb53924cc4661d7474809b512f42bfe80f4e0df5a",
+      "sourceSha256": "95a56e66d4532c784e527ece9793a91a34bc8ac358e117791eddc9994fef4bfa",
       "resource": {
         "namespace": "translation",
         "key": "diabeticHub.lowGiBuilderSubtitle"
       },
-      "reason": "Founder-approved relocation to bilingual translation key diabeticHub.lowGiBuilderSubtitle (EN exact match, ES verified).",
+      "reason": "Founder-approved relocation to bilingual translation key diabeticHub.lowGiBuilderSubtitle (EN exact match, ES verified). December 31, 2026 founder-approved source renewal: changed one profile link destination; English and Spanish wording unchanged. Original classification kept. Not a clinical certification.",
       "evidence": "docs/localization/release-recovery-clinical-source-review.md"
     },
     {

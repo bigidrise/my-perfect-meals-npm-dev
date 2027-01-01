@@ -151,6 +151,7 @@ const businessCenterWalkthrough = makeWalkthrough("business-center", "businessCe
     "business-navigation",
     "business-personal-space",
     "business-affiliate",
+    "business-creator-studio",
     "business-professional",
     "business-founding",
     "business-additional",
@@ -268,6 +269,15 @@ const pageWalkthroughs: Record<string, PageWalkthrough> = {
   ]),
   "/business-center": businessCenterWalkthrough,
   "/business-center/partners": businessCenterWalkthrough,
+  "/business-center/creator-studio": makeWalkthrough(
+    "creator-brand-studio",
+    "creatorStudio",
+    [
+      "creator-studio-chef",
+      "creator-studio-beverage",
+      "creator-studio-review",
+    ],
+  ),
   "/business-center/founding-partner": makeWalkthrough(
     "founding-partner",
     "foundingPartner",

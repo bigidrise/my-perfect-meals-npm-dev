@@ -1840,6 +1840,7 @@ export default function UltimateExperiencesPage() {
                             {t("Guided Cooking")}
                           </GlassButton></MealCardAction>
                           <MealCardAction kind="share"><ShareRecipeButton
+                            source={course}
                             recipe={{
                               name: course.name,
                               description: course.description,

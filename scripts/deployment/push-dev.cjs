@@ -7,7 +7,21 @@ const { REPOSITORY, assertGitHub } = require("./push-policy.cjs");
 
 function commandRunner(cwd) {
   return (command, args) => {
-    const result = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 50 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    // Show release validation progress while retaining captured output
+    // for Git commands whose responses are inspected by safety checks.
+    const streamValidation =
+      command === "npm" &&
+      args[0] === "run" &&
+      args[1] === "validate";
+
+    const result = spawnSync(command, args, {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 50 * 1024 * 1024,
+      stdio: streamValidation
+        ? ["ignore", "inherit", "inherit"]
+        : ["ignore", "pipe", "pipe"],
+    });
     if (result.error) throw result.error;
     if (result.status !== 0) {
       const error = new Error(`${command} ${args[0]} failed (exit ${result.status}).\n${result.stdout || ""}${result.stderr || ""}`);

@@ -639,13 +639,10 @@ export default function LessonReader() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
-      {/* Lesson header — sticky flush at top of viewport (mobile) or DesktopLayout main (desktop) */}
-      <div
-        className="sticky top-0 z-20 bg-black/55 backdrop-blur-md border-b border-white/10"
-        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-      >
-        <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-          <AcademyBackButton onClick={() => setLocation("/academy")} label="Academy" />
+      <div className="px-4 max-w-2xl mx-auto space-y-5" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}>
+        <div className="flex items-center gap-3">
+          <AcademyBackButton plain onClick={() => setLocation("/academy")} label="Academy" />
+          <div className="flex-1" />
           {/* Previous lesson button — lets users navigate backwards between lessons */}
           {(() => {
             const curIdx = LESSONS_ORDER.indexOf(lessonId);
@@ -664,14 +661,6 @@ export default function LessonReader() {
               </button>
             );
           })()}
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-white/40 font-medium">
-              Lesson {lesson.lessonNumber}
-            </p>
-            <h1 className="text-sm font-bold text-white truncate leading-tight">
-              {lesson.title}
-            </h1>
-          </div>
           {lessonDone && (
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-900/40 border border-emerald-500/30 flex-shrink-0">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -681,9 +670,7 @@ export default function LessonReader() {
             </div>
           )}
         </div>
-      </div>
 
-      <div className="px-4 max-w-2xl mx-auto space-y-5 pt-5">
         {/* Lesson header card */}
         <motion.div
           className="bg-white/5 border border-white/10 rounded-2xl px-5 py-5 space-y-4"

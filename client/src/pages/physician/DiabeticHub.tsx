@@ -422,7 +422,7 @@ export default function DiabeticHub() {
                 <p className="text-[11px] text-white/50 leading-relaxed mb-2">
                   {t("diabeticHub.glp1NudgeDesc")}
                 </p>
-                <PillButton onClick={() => setLocation("/profile/edit")} variant="emerald">
+                <PillButton onClick={() => setLocation("/profile")} variant="emerald">
                   {t("diabeticHub.enableMetabolicMed")}
                 </PillButton>
               </div>

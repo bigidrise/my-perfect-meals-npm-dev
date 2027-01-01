@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useShoppingListStore } from "@/stores/shoppingListStore";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { DESKTOP_CONTENT_BAR } from "@/lib/desktopContentBar";
 import { getDayLists, type WeekBoard } from "@/lib/boardApi";
 import { normalizeIngredients, type ParsedIngredient } from "@/utils/ingredientParser";
 import type { ShoppingIngredientMetadata } from "@shared/shoppingIngredientMetadata";
@@ -266,7 +267,7 @@ export default function BuilderShoppingBar({
   const activeDayName = displayDay(activeDayISO);
 
   const barStyle = isDesktop
-    ? { left: 240, right: 0, bottom: 0 }
+    ? DESKTOP_CONTENT_BAR
     : {
         left: 0,
         right: 0,

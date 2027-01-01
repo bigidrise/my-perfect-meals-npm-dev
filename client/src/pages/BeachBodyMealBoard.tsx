@@ -1,3 +1,4 @@
+import { projectChefMealBoardNutrition } from "@/lib/chefMealBoardHandoff";
 import { useTranslation } from "react-i18next";
 import { knownSubtotals } from "@shared/knownNutrition";
 import { useConsumerCopy as usePageTitleCopy } from "@/i18n/useConsumerCopy";
@@ -836,24 +837,12 @@ function BeachBodyMealBoardContent() {
         title: generatedMeal.name,
         description: generatedMeal.description,
         ingredients: generatedMeal.ingredients || [],
-        instructions: generatedMeal.instructions,
-        servings: 1,
+        instructions: generatedMeal.instructions || "",
         imageUrl: generatedMeal.imageUrl,
         cookingTime: generatedMeal.cookingTime,
         difficulty: generatedMeal.difficulty,
         medicalBadges: generatedMeal.medicalBadges || [],
-        nutrition: {
-          calories: generatedMeal.calories || 0,
-          protein: generatedMeal.protein || 0,
-          carbs: generatedMeal.carbs || 0,
-          fat: generatedMeal.fat || 0,
-          starchyCarbs: generatedMeal.starchyCarbs || 0,
-          fibrousCarbs: generatedMeal.fibrousCarbs || 0,
-        },
-        starchyCarbs: generatedMeal.starchyCarbs || 0,
-        fibrousCarbs: generatedMeal.fibrousCarbs || 0,
-        dietClassification: generatedMeal.dietClassification || null,
-        appliedProtocol: generatedMeal.appliedProtocol ?? null,
+        ...projectChefMealBoardNutrition(generatedMeal),
       };
 
       const newMeals = [transformedMeal];
@@ -869,15 +858,7 @@ function BeachBodyMealBoardContent() {
         const updatedBoard = setDayLists(board, activeDayISO, updatedDayLists);
 
         setBoard(updatedBoard);
-        fetchImageForMeal(transformedMeal, slot, (mealId, imageUrl) => {
-          setBoard(prev => {
-            if (!prev) return prev;
-            const cur = getMealImageUrl(prev, mealId); if (shouldProtectExistingImage(cur, imageUrl)) return prev;
-            const updated = updateMealImageInBoard(prev, mealId, imageUrl);
-            saveBoard(updated).catch(() => {});
-            return updated;
-          });
-        });
+
         toast({
           title: "AI Meal Added!",
           description: `${generatedMeal.name} added to ${lists.find((l) => l[0] === slot)?.[1]}`,
@@ -885,6 +866,17 @@ function BeachBodyMealBoardContent() {
 
         try {
           await saveBoard(updatedBoard);
+
+          // Persist the meal before applying its image.
+          fetchImageForMeal(transformedMeal, slot, (mealId, imageUrl) => {
+            setBoard(prev => {
+              if (!prev) return prev;
+              const cur = getMealImageUrl(prev, mealId); if (shouldProtectExistingImage(cur, imageUrl)) return prev;
+              const updated = updateMealImageInBoard(prev, mealId, imageUrl);
+              saveBoard(updated).catch(() => {});
+              return updated;
+            });
+          });
         } catch (error) {
           console.error("Failed to save AI meal to server:", error);
         }

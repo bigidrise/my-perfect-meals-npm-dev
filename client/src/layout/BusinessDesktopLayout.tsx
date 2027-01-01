@@ -18,7 +18,7 @@ export const BUSINESS_NAV = [
     path: "/business-center/partners",
     label: "routeTitles.partnerPrograms",
     icon: Handshake,
-    alsoMatches: ["/business-center"],
+    alsoMatches: ["/business-center", "/business-center/creator-studio", "/business-center/creator-studio/start", "/business-center/creator-studio/setup", "/business-center/creator-studio/workspace"],
   },
   {
     path: "/business-organizations",
@@ -101,12 +101,12 @@ export default function BusinessDesktopLayout({
 
         <div className="border-t border-white/10 p-3">
           <Link
-            href="/dashboard"
+            href="/more"
             data-walkthrough-target="business-personal-space"
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-blue-300 bg-blue-500/10 border border-blue-500/30 shadow-[0_0_14px_rgba(59,130,246,0.18)] transition-colors hover:bg-blue-500/20 hover:text-blue-200"
           >
             <LayoutDashboard className="h-4 w-4 shrink-0" />
-            {t("desktopNav.personalSpace")}
+            {t("nav.more")}
           </Link>
         </div>
       </aside>

@@ -574,7 +574,10 @@ Suggest recognizable dishes appropriate to ${restaurantName} and its cuisine. Pr
         },
         {
           role: "user",
-          content: prompt
+          // Repeated here: the English menu rules above can otherwise win.
+          content: resolveRequestLanguagePreference(request.user?.preferredLanguage) === "en"
+            ? prompt
+            : prompt + getRestaurantLanguageInstruction(request.user?.preferredLanguage)
         }
       ],
       temperature: 0.7,

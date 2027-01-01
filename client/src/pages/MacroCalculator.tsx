@@ -91,6 +91,8 @@ import {
 import { shouldTreatMacroSetupAsExisting } from "@/lib/macroCalculatorCompletion";
 import { STARCH_MEAL_COUNTS, STARCH_TIMING_OPTIONS, legacyStarchMealCount, starchPreviewGrams } from "@shared/starchPreferences";
 import { useToast } from "@/hooks/use-toast";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { DESKTOP_CONTENT_BAR } from "@/lib/desktopContentBar";
 import {
   setMacroTargets,
   getMacroTargets,
@@ -708,6 +710,7 @@ export default function MacroCounter() {
 function AccountMacroCounter() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const isDesktop = useIsDesktop();
   const { t } = useTranslation("macroCalc");
   const { user, refreshUser } = useAuth();
   const nutritionTimezone = resolveNutritionTimezone(user?.timezone);
@@ -3421,7 +3424,10 @@ function AccountMacroCounter() {
               {results && (
                 <div
                   className="!mt-0 fixed left-0 md:left-60 right-0 z-40 bg-black/85 backdrop-blur-md border-b border-white/10 px-4 py-3"
-                  style={{ top: "calc(env(safe-area-inset-top, 0px) + 56px)" }}
+                  style={{
+                    top: "calc(env(safe-area-inset-top, 0px) + 56px)",
+                    ...(isDesktop && { left: DESKTOP_CONTENT_BAR.left, right: DESKTOP_CONTENT_BAR.right }),
+                  }}
                 >
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">

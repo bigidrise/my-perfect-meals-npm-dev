@@ -200,7 +200,8 @@ test("Development Free can read its own conversation through the unchanged owner
   db.execute.mockImplementationOnce(async (query: any) => {
     const compiled = new PgDialect().sqlToQuery(query);
     expect(compiled.sql).toMatch(/AND owner_id/);
-    expect(compiled.params).toEqual(["own-conversation", "fixture-free"]);
+    expect(compiled.sql).toMatch(/AND subject_type = 'user' AND subject_id/);
+    expect(compiled.params).toEqual(["own-conversation", "fixture-free", "fixture-free"]);
     return { rows: [{ id: "own-conversation" }] };
   }).mockResolvedValueOnce({ rows: [{ id: "own-message", role: "user", content: "Own fixture" }] });
   const response = await request(app({ id: "fixture-free", accessTier: "FREE", planLookupKey: "mpm_free" }))

@@ -1,3 +1,5 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { post } from "@/lib/api";
 import { canLogNutrition } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
@@ -21,6 +23,32 @@ export default function SavedMeals() {
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useSavedMealsFeed(20);
   const deleteMeal = useDeleteSavedMeal();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const [kitchenBusy, setKitchenBusy] = useState(false);
+
+  async function addToKitchen(row: any) {
+    if (!user?.isCreator || kitchenBusy) return;
+
+    setKitchenBusy(true);
+    try {
+      await post("/api/creator/catalog/draft-from-saved", {
+        savedMealId: row.id,
+      });
+
+      toast({
+        title: t("chefWorkspace.draftAdded"),
+        description: t("chefWorkspace.draftDescription"),
+      });
+    } catch {
+      toast({
+        title: t("chefWorkspace.draftFailed"),
+        variant: "destructive",
+      });
+    } finally {
+      setKitchenBusy(false);
+    }
+  }
+
 
   // Flatten pages into a single list
   const allMeals = data?.pages.flatMap(p => p.meals) ?? [];
@@ -142,7 +170,11 @@ export default function SavedMeals() {
         >
           <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
             <button
-              onClick={() => setLocation("/dashboard")}
+              onClick={() => setLocation(
+                returnPath === "/business-center/creator-studio/workspace"
+                  ? returnPath
+                  : "/dashboard"
+              )}
               className="p-2 rounded-lg bg-white/10 active:scale-[0.98]"
             >
               <ArrowLeft className="h-5 w-5 text-white" /><span className="sr-only"><BackNavigationLabel /></span>
@@ -166,6 +198,15 @@ export default function SavedMeals() {
           <HowThisWorksLink featureKey="savedMeals" labelKey="tutorialControl.howItWorks" />
           <WalkthroughPageButton />
         </div>
+        {returnPath === "/business-center/creator-studio/workspace" && user?.isCreator && (
+          <button
+            type="button"
+            onClick={() => setLocation("/business-center/creator-studio/workspace")}
+            className="w-full rounded-lg border border-orange-500/30 bg-orange-500/10 p-3 text-orange-300 font-semibold text-sm"
+          >
+            {t("chefWorkspace.backToStudio")}
+          </button>
+        )}
         {isLoading && (
           <div className="flex justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-white/50" />
@@ -210,6 +251,8 @@ export default function SavedMeals() {
                           onRemove={handleRemove}
                           onAddToMacros={handleAddToMacros}
                           isInitiallyExpanded={deepLinkMealId === row.id}
+                          onAddToKitchen={user?.isCreator ? addToKitchen : undefined}
+                          kitchenBusy={kitchenBusy}
                         />
                       ))}
                     </div>
@@ -242,6 +285,8 @@ export default function SavedMeals() {
                       onRemove={handleRemove}
                       onAddToMacros={handleAddToMacros}
                       isInitiallyExpanded={deepLinkMealId === row.id}
+                          onAddToKitchen={user?.isCreator ? addToKitchen : undefined}
+                          kitchenBusy={kitchenBusy}
                     />
                   ))}
                 </div>

@@ -1,3 +1,4 @@
+import ChefKitchenCodeEntry from "@/components/kitchen/ChefKitchenCodeEntry";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 // client/src/pages/kitchen/SignatureKitchenHubPage.tsx
 // The Signature Kitchen Network hub — chef discovery AND partner acquisition surface.
@@ -313,6 +314,7 @@ export default function SignatureKitchenHubPage() {
 
         {/* ── KITCHEN DIRECTORY ── */}
         <div id="kitchen-directory" ref={directoryRef} className="space-y-4 scroll-mt-6">
+          <ChefKitchenCodeEntry />
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Globe className="h-4 w-4 text-orange-400" />

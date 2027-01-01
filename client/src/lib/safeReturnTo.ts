@@ -26,6 +26,22 @@ const BUSINESS_INTENT_PREFIXES = [
   "/academy",
 ];
 
+/**
+ * Exact pages that notification taps open. Plain /dashboard is not listed: it is
+ * already where sign-in lands, so only the message inbox needs remembering.
+ */
+const NOTIFICATION_PATHS = ["/weekly", "/weekly-meal-board", "/my-biometrics", "/pro/clients"];
+
+/**
+ * Pages a signed-out visitor is returned to after signing in. This only keeps
+ * the address; sign-in, role and subscription guards still apply on arrival.
+ */
+export function isReturnableDestination(path: string): boolean {
+  const [pathname, query = ""] = path.split("#")[0].split("?");
+  if (pathname === "/dashboard") return new URLSearchParams(query).get("open") === "messages";
+  return isBusinessIntentPath(path) || NOTIFICATION_PATHS.includes(pathname);
+}
+
 export function sanitizeReturnTo(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -92,9 +108,22 @@ export function isBusinessIntentPath(path: string): boolean {
   );
 }
 
+// Only the dedicated chef invitation route may use this handoff.
+export function isChefKitchenJoinPath(path: string): boolean {
+  const safe = sanitizeReturnTo(path);
+  if (!safe) return false;
+
+  const pathname = safe.split(/[?#]/, 1)[0];
+
+  return /^\/join\/kitchen\/[a-z0-9_-]{2,80}$/.test(pathname);
+}
+
 export function savePostOnboardingReturnTo(path: string | null | undefined): void {
   const safe = sanitizeReturnTo(path);
-  if (!safe || !isBusinessIntentPath(safe)) return;
+  if (!safe || (
+      !isBusinessIntentPath(safe) &&
+      !isChefKitchenJoinPath(safe)
+  )) return;
   try {
     sessionStorage.setItem(POST_ONBOARDING_RETURN_KEY, safe);
   } catch {

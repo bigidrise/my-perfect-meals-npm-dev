@@ -87,7 +87,7 @@ router.post("/recommend", async (req, res) => {
       return res.status(503).json({ error: "Food guidance is temporarily unavailable. Please try again.", retryable: true });
     }
 
-    const finalServingCount = Math.max(1, Math.min(12, Number(servingCount) || 1));
+    const finalServingCount = Math.max(1, Math.min(12, Math.round(Number(servingCount) || 1)));
 
     const detectedMealType = detectMealType(message);
 
@@ -311,6 +311,17 @@ ${savedGroceriesBlock ? `\n\n${savedGroceriesBlock}` : ""}${varietyBlock}
 
 SERVING SIZE: All ingredient quantities must be scaled for ${finalServingCount} ${finalServingCount === 1 ? "person" : "people"}.
 
+PHYSICAL PORTION AUTHORITY:
+- Use realistic food-specific reference portions for each person.
+- For lean poultry and similar protein foods, begin around 4 oz of physical food weight per serving.
+- Adjust portions to individual macro needs, explicit requests, activity, and applicable clinical requirements. Larger portions such as 6 or 8 oz may be appropriate depending on that context.
+- Respect food-specific portions; do not assign the same weight to every protein ingredient.
+- Physical ingredient weight is not grams of protein.
+- Scale full recipe ingredient quantities to the requested serving count.
+- Reconcile nutrition with those quantities before presenting the meal.
+- Clinical restrictions and professional instructions take precedence.
+
+
 COACHING RULES:
 - MOST IMPORTANT: If the user mentions ingredients they already bought or have at home, BUILD THE MEAL AROUND THOSE INGREDIENTS. They are the anchor. Only add to the shopping list what is genuinely missing to complete the dish. Never suggest a meal that ignores or sidelines what the user says they already have. Exception: if using a stated ingredient would violate a safety, allergy, clinical, dietary, or protocol constraint, explain the conflict clearly and offer the closest safe alternative — do not silently swap it out.
 - Recommend ONE specific, confident meal (may have 2-3 components, e.g., protein + starch + vegetable).
@@ -397,7 +408,9 @@ Respond ONLY with valid JSON matching this exact schema (no markdown, no extra t
       if (typeof r.meal.name !== "string" || !r.meal.name.trim()) return "missing meal.name";
       if (typeof r.meal.description !== "string")         return "missing meal.description";
       if (typeof r.meal.prepTime !== "string")            return "missing meal.prepTime";
-      if (typeof r.meal.servings !== "number")            return "missing meal.servings";
+      if (!Number.isInteger(r.meal.servings) || r.meal.servings !== finalServingCount) {
+        return "meal.servings does not match requested recipe yield";
+      }
       if (!Array.isArray(r.reasoning) || r.reasoning.length === 0) return "missing reasoning array";
       if (!r.reasoning.every((x: any) => typeof x === "string"))   return "reasoning contains non-string";
       if (!r.macros || typeof r.macros !== "object")      return "missing macros object";

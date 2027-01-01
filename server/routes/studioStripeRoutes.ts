@@ -345,7 +345,7 @@ router.post("/checkout", requireAuth, async (req, res) => {
       customer: customerId,
       line_items: [{ price: trustedPlan.priceId, quantity: 1 }],
       success_url: `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appUrl}/settings?studio_checkout=cancelled`,
+      cancel_url: `${appUrl}/more?studio_checkout=cancelled`,
       metadata: {
         userId,
         studioId: studio.id,

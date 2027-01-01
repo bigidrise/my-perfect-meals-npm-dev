@@ -1,5 +1,6 @@
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import { ArrowLeft, Sparkles, Wine, Beer } from "lucide-react";
@@ -53,6 +54,8 @@ function clearPersistedResults() {
 }
 
 export default function PairingsAI() {
+  const { t } = useTranslation();
+  const localizedPageTitle = t("pairingTools.pairingsTitle");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const isDesktop = useIsDesktop();
@@ -96,7 +99,10 @@ export default function PairingsAI() {
   };
 
   useEffect(() => {
-    document.title = "Drink Pairings | My Perfect Meals";
+    document.title = `${localizedPageTitle} | My Perfect Meals`;
+  }, [localizedPageTitle]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
@@ -129,7 +135,7 @@ export default function PairingsAI() {
 
   async function handleGenerate(overrideSafety = false, overrideToken?: string) {
     if (!input.trim()) {
-      toast({ title: "Please enter something", variant: "destructive" });
+      toast({ title: t("pairingTools.enterSomething"), variant: "destructive" });
       return;
     }
 
@@ -163,14 +169,14 @@ export default function PairingsAI() {
           toast({
             title: isAllergyRelatedError(err)
               ? formatAllergyAlertDescription(err)
-              : err.safety.message || "Safety check failed",
+              : err.safety.message || t("pairingTools.safetyFailed"),
             variant: "destructive",
             duration: 10000,
           });
           setIsGenerating(false);
           return;
         }
-        throw new Error(err.error || "Generation failed");
+        throw new Error(err.error || t("pairingTools.generationFailed"));
       }
 
       const data = await res.json();
@@ -178,7 +184,7 @@ export default function PairingsAI() {
       setResults(data);
       persistResults(data, input.trim(), mode, category);
     } catch (err: any) {
-      toast({ title: err.message || "Something went wrong", variant: "destructive" });
+      toast({ title: err.message || t("pairingTools.somethingWentWrong"), variant: "destructive" });
     } finally {
       setIsGenerating(false);
     }
@@ -192,27 +198,27 @@ export default function PairingsAI() {
   }
 
   const modePills: { value: Mode; label: string }[] = [
-    { value: "pairing", label: "Pair food with drinks" },
-    { value: "discovery", label: "Find similar drinks" },
+    { value: "pairing", label: t("pairingTools.pairFood") },
+    { value: "discovery", label: t("pairingTools.similarDrinks") },
   ];
 
   const categoryPills: { value: Category; label: string; icon: any }[] =
     mode === "discovery"
       ? [
-          { value: "wine", label: "Wine", icon: Wine },
-          { value: "beer", label: "Beer", icon: Beer },
+          { value: "wine", label: t("pairingTools.wine"), icon: Wine },
+          { value: "beer", label: t("pairingTools.beer"), icon: Beer },
         ]
       : [
-          { value: "wine", label: "Wine", icon: Wine },
-          { value: "beer", label: "Beer", icon: Beer },
-          { value: "both", label: "Both", icon: Sparkles },
+          { value: "wine", label: t("pairingTools.wine"), icon: Wine },
+          { value: "beer", label: t("pairingTools.beer"), icon: Beer },
+          { value: "both", label: t("pairingTools.both"), icon: Sparkles },
         ];
 
-  const inputLabel = mode === "pairing" ? "What are you eating?" : "Enter a drink you like";
+  const inputLabel = mode === "pairing" ? t("pairingTools.whatEating") : t("pairingTools.enterDrink");
   const inputPlaceholder =
     mode === "pairing"
-      ? "e.g., ribeye steak, salmon, pizza, tacos..."
-      : "e.g., Guinness, Pinot Noir, Bourbon...";
+      ? t("pairingTools.foodExample")
+      : t("pairingTools.drinkExample");
 
   return (
     <PhaseGate phase="PHASE_1_CORE" feature="pairings-hub">
@@ -240,7 +246,7 @@ export default function PairingsAI() {
                 <ArrowLeft className="h-5 w-5" />
                 <span className="text-sm font-medium"><BackNavigationLabel /></span>
               </button>
-              <h1 className="text-lg font-bold text-white truncate">Drink Pairings</h1>
+              <h1 className="text-lg font-bold text-white truncate">{localizedPageTitle}</h1>
             </div>
           </div>
         )}
@@ -263,11 +269,11 @@ export default function PairingsAI() {
               <CardHeader className="pb-3">
                 <CardTitle className="flex flex-wrap items-center gap-2 text-lg text-white">
                   <Sparkles className="h-5 w-5 text-orange-400" />
-                  What would you like to do?
+                  {t("pairingTools.chooseAction")}
                   <div className="flex-grow" />
                   <HowThisWorksLink
                     featureKey="spiritsBeerWinePairings"
-                    label="How It Works"
+                    labelKey="tutorialControl.howItWorks"
                   />
                 </CardTitle>
               </CardHeader>
@@ -288,7 +294,7 @@ export default function PairingsAI() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-white/80 mb-2">Category</label>
+                  <label className="block text-sm font-medium text-white/80 mb-2">{t("pairingTools.category")}</label>
                   <div className="flex flex-wrap gap-2">
                     {categoryPills.map((pill) => (
                       <PillButton
@@ -343,7 +349,7 @@ export default function PairingsAI() {
                 />
 
                 <div className="py-2 px-3 bg-black/30 rounded-lg border border-white/10 space-y-2">
-                  <span className="text-xs text-white/60 block mb-2">Safety</span>
+                  <span className="text-xs text-white/60 block mb-2">{t("pairingTools.safety")}</span>
                   <SafetyGuardToggle
                     safetyEnabled={safetyEnabled}
                     onSafetyChange={handleSafetyOverride}
@@ -362,14 +368,14 @@ export default function PairingsAI() {
                   </div>
                 ) : safetyChecking ? (
                   <div className="max-w-md mx-auto mb-4 flex justify-center">
-                    <CometBar label="Checking safety…" />
+                    <CometBar label={t("pairingTools.checkingSafety")} />
                   </div>
                 ) : (
                   <GlassButton
                     onClick={() => handleGenerate()}
                     className="w-full bg-orange-600 flex items-center justify-center"
                   >
-                    Generate Pairings
+                    {t("pairingTools.generatePairings")}
                   </GlassButton>
                 )}
               </CardContent>
@@ -379,8 +385,8 @@ export default function PairingsAI() {
               <div className="space-y-6">
                 <h2 className="text-xl font-bold text-white">
                   {mode === "pairing"
-                    ? `Pairings for ${input}`
-                    : `Drinks similar to ${input}`}
+                    ? t("pairingTools.pairingsFor", { food: input })
+                    : t("pairingTools.drinksLike", { drink: input })}
                 </h2>
                 {results.compositionNote && (
                   <p className="text-sm text-amber-200" role="note">
@@ -401,7 +407,7 @@ export default function PairingsAI() {
                     onClick={handleStartOver}
                     className="bg-white/10 border border-white/20"
                   >
-                    Start Over
+                    {t("pairingTools.startOver")}
                   </GlassButton>
                 </div>
               </div>

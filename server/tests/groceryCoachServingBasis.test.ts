@@ -36,21 +36,34 @@ it("allows single-serving ordinary calorie, fat, and total-carb overages for eve
     } as HumanFoodContext)).toEqual({ valid: true, violations: [] });
   }
 });
-it("continues to reject actual starch overages and exhausted starch", () => {
+it("treats ordinary starch budgets as tracking guidance rather than clinical safety limits", () => {
   const starchContext = {
     ...context,
-    nutrition: { ...context.nutrition!, starch: { consumed: { remainingGrams: 15 } } },
+    nutrition: {
+      ...context.nutrition!,
+      starch: { consumed: { remainingGrams: 15 } },
+    },
   } as HumanFoodContext;
-  expect(validateHumanFoodResult({ ingredients, nutrition: { ...recipe, starchyCarbs: 16 } }, starchContext).violations)
-    .toContain("starchy_carb_budget_exceeded");
-  expect(validateHumanFoodResult({ ingredients, nutrition: { ...recipe, starchyCarbs: 15 } }, starchContext).valid)
-    .toBe(true);
-  expect(validateHumanFoodResult({ ingredients, nutrition: { ...recipe, starchyCarbs: null } }, starchContext).violations)
-    .toContain("verified_starchy_carbs_missing");
+
+  for (const starchyCarbs of [15, 16]) {
+    const nutrition = { ...recipe, starchyCarbs };
+
+    expect(
+      validateHumanFoodResult({ ingredients, nutrition }, starchContext)
+    ).toEqual({ valid: true, violations: [] });
+
+    expect(nutrition.starchyCarbs).toBe(starchyCarbs);
+  }
+
   expect(validateHumanFoodResult({ ingredients, nutrition: recipe }, {
-    ...context, nutrition: { ...context.nutrition!, activeConstraints: { consumedStarchExhausted: true } },
-  } as HumanFoodContext).violations).toContain("consumed_starch_budget_exhausted");
+    ...context,
+    nutrition: {
+      ...context.nutrition!,
+      activeConstraints: { consumedStarchExhausted: true },
+    },
+  } as HumanFoodContext)).toEqual({ valid: true, violations: [] });
 });
+
 it("still rejects allergy conflicts and missing nutrition evidence", () => {
   expect(validateHumanFoodResult({ ingredients, nutrition: recipe }, {
     ...context, safety: { ...context.safety, allergies: ["chicken"] },

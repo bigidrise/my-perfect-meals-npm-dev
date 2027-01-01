@@ -524,21 +524,12 @@ export function validateMealForDiet(
       }
 
       case 'heart-failure': {
-        if (repairEnabled) {
-          return mergeWithPrecision(validateCardiacSnackIngredients(meal.ingredients, heartFailureBlockedIngredients));
-        }
-        const blocked = heartFailureBlockedIngredients;
-        const violations: string[] = [];
-        for (const ing of meal.ingredients) {
-          const name = (ing.name || '').toLowerCase();
-          const match = blocked.find(b => name.includes(b.toLowerCase()));
-          if (match) violations.push(`Ingredient "${ing.name}" is not safe for heart failure diet (high sodium/saturated fat/alcohol)`);
-        }
-        if (violations.length > 0) {
-          console.log(`🩺 Heart Failure Validation: ${violations.length} violation(s) found`);
-          violations.forEach(v => console.log(`  ⚠️ ${v}`));
-        }
-        return mergeWithPrecision({ isValid: violations.length === 0, violations, blockedIngredients: violations.map(v => v.split('"')[1] || v) });
+        return mergeWithPrecision(
+          validateCardiacSnackIngredients(
+            meal.ingredients,
+            heartFailureBlockedIngredients,
+          )
+        );
       }
 
       case 'liver-disease': {

@@ -1,3 +1,11 @@
+import { checkPersonalAffiliateCommercialEligibility } from "../services/personalAffiliateEligibility";
+import { getChefStudioCapacity } from "@shared/chefStudioCapacity";
+import { createHash as chefRecipeHash } from "node:crypto";
+import { chefSignatureItems } from "@shared/schema";
+import { buildChefRecipeSource } from "@shared/chefRecipeSource";
+import { or } from "drizzle-orm";
+import { chefLaunchAudienceSchema } from "@shared/chefLaunchEligibility";
+import { creatorOnboardingSubmissions } from "../db/schema/creatorOnboardingSubmissions";
 // server/routes/creator.ts
 // Self-serve creator onboarding + studio endpoints
 //
@@ -7,12 +15,15 @@
 import type { Express } from "express";
 import { db } from "../db";
 import { users, creators, creatorSystemConfigs, creatorMeals } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
+import { savedMeals } from "../db/schema/savedMeals";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
 import { mapQuestionnaireToSystemConfig, type OnboardingAnswers } from "../services/creatorSystems/mapQuestionnaireToSystemConfig";
 import { z } from "zod";
 
 const onboardSchema = z.object({
+  requestedProgram: z.enum(["launch", "custom-build"]).default("custom-build"),
+  launchAudience: chefLaunchAudienceSchema.optional(),
   name: z.string().min(2).max(80),
   slug: z.string().min(2).max(80).regex(/^[a-z0-9_-]+$/, "Slug must be lowercase letters, numbers, hyphens, or underscores"),
   type: z.enum(["chef", "baker", "nutrition_coach", "performance_coach", "physician"]),
@@ -42,6 +53,14 @@ export function registerCreatorRoutes(app: Express) {
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid intake form", details: parsed.error.flatten() });
       }
+      if (parsed.data.requestedProgram === "launch" &&
+          !parsed.data.launchAudience) {
+        return res.status(400).json({
+          error: "Launch applicants must provide qualifying audience information.",
+          code: "CHEF_LAUNCH_AUDIENCE_REQUIRED",
+        });
+      }
+
       const answers = parsed.data as OnboardingAnswers;
 
       // Check if user already has a creator record
@@ -69,26 +88,36 @@ export function registerCreatorRoutes(app: Express) {
       // Build config from answers (deterministic — no AI)
       const config = mapQuestionnaireToSystemConfig(answers);
 
-      // Create creator row — intake_submitted, not auto-activated
-      // A human reviews every application before activation
-      const [creator] = await db
-        .insert(creators)
-        .values({
+
+      // Record the application atomically. Founder approval remains mandatory.
+      const creator = await db.transaction(async (tx) => {
+        const [created] = await tx.insert(creators).values({
           userId,
           slug: answers.slug,
           displayName: answers.name,
           type: answers.type,
+          creatorCategory:
+            answers.type === "chef" || answers.type === "baker"
+              ? "chef_kitchen"
+              : "standard_creator",
           status: "intake_submitted",
           tier: "self_serve",
           isActive: false,
-        })
-        .returning();
+        }).returning();
 
-      // Save config to DB (unpublished until reviewed and activated)
-      await db.insert(creatorSystemConfigs).values({
-        creatorId: creator.id,
-        configJson: config as any,
-        version: 1,
+        await tx.insert(creatorSystemConfigs).values({
+          creatorId: created.id,
+          configJson: config as any,
+          version: 1,
+        });
+
+        await tx.insert(creatorOnboardingSubmissions).values({
+          creatorId: created.id,
+          answersJson: parsed.data,
+          source: "in_app",
+        });
+
+        return created;
       });
 
       console.log(`[Creator] New application received: "${answers.name}" (slug: ${answers.slug}) for userId: ${userId}`);
@@ -106,6 +135,307 @@ export function registerCreatorRoutes(app: Express) {
       return res.status(500).json({ error: "Failed to create studio" });
     }
   });
+
+
+  // Resolve Dashboard access using existing server-side account associations.
+  app.get("/api/creator/studio-access", requireAuth, async (req: any, res) => {
+    const userId = (req as AuthenticatedRequest).authUser.id;
+
+    try {
+      const [account] = await db
+        .select({ activeSystem: users.activeSystem })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      const [own] = await db.select()
+        .from(creators)
+        .where(eq(creators.userId, userId))
+        .limit(1);
+
+      const culinary = (c: {
+        type: string;
+        creatorCategory: string;
+      }) =>
+        c.creatorCategory === "chef_kitchen" ||
+        c.type === "chef" ||
+        c.type === "baker";
+
+      const owner = own?.isActive && culinary(own)
+        ? { slug: own.slug, name: own.displayName }
+        : null;
+
+      let kitchen: { slug: string; name: string } | null = null;
+
+      if (account?.activeSystem && account.activeSystem !== "default") {
+        const [linked] = await db
+          .select()
+          .from(creators)
+          .where(and(
+            eq(creators.slug, account.activeSystem),
+            eq(creators.isActive, true),
+            eq(creators.isVisible, true)
+          ))
+          .limit(1);
+
+        if (linked && culinary(linked)) {
+          kitchen = { slug: linked.slug, name: linked.displayName };
+        }
+      }
+
+      if (!kitchen && own?.isActive && own.isVisible && culinary(own)) {
+        kitchen = { slug: own.slug, name: own.displayName };
+      }
+
+      return res.json({ owner, kitchen });
+    } catch (err) {
+      console.error("[Creator] Studio access error:", err);
+      return res.status(500).json({ error: "Unable to check studio access" });
+    }
+  });
+
+
+  // Public marketing identity for an approved, visible culinary studio.
+  // Never return owner account information or private catalog content.
+  app.get("/api/creator/kitchen-invite/:slug", async (req, res) => {
+    const slug = z.string().min(2).max(80)
+      .regex(/^[a-z0-9_-]+$/).safeParse(req.params.slug);
+
+    if (!slug.success) {
+      return res.status(404).json({ error: "Kitchen not found" });
+    }
+
+    try {
+      const [kitchen] = await db
+        .select({
+          slug: creators.slug,
+          displayName: creators.displayName,
+          bio: creators.bio,
+        })
+        .from(creators)
+        .innerJoin(
+          creatorSystemConfigs,
+          eq(creatorSystemConfigs.creatorId, creators.id)
+        )
+        .where(and(
+          eq(creators.slug, slug.data),
+          eq(creators.isActive, true),
+          eq(creators.isVisible, true),
+          or(
+            eq(creators.creatorCategory, "chef_kitchen"),
+            eq(creators.type, "chef"),
+            eq(creators.type, "baker")
+          )
+        ))
+        .limit(1);
+
+      if (!kitchen) {
+        return res.status(404).json({ error: "Kitchen not found" });
+      }
+
+      res.set("Cache-Control", "no-store");
+      return res.json({ kitchen });
+    } catch (error) {
+      console.error("[ChefInvite] Preview failed", error);
+      return res.status(500).json({ error: "Unable to load kitchen" });
+    }
+  });
+
+  // Explicitly join an approved kitchen using the existing account association.
+  app.post(
+    "/api/creator/kitchen-invite/:slug/join",
+    requireAuth,
+    async (req: any, res) => {
+      const userId = (req as AuthenticatedRequest).authUser.id;
+
+      const slug = z.string().min(2).max(80)
+        .regex(/^[a-z0-9_-]+$/).safeParse(req.params.slug);
+
+      const body = z.object({
+        confirm: z.literal(true),
+      }).strict().safeParse(req.body);
+
+      if (!slug.success || !body.success) {
+        return res.status(400).json({
+          error: "Invalid kitchen confirmation"
+        });
+      }
+
+      try {
+        const result = await db.transaction(async tx => {
+          const [kitchen] = await tx
+            .select({
+              id: creators.id,
+              slug: creators.slug,
+              displayName: creators.displayName,
+            })
+            .from(creators)
+            .where(and(
+              eq(creators.slug, slug.data),
+              eq(creators.isActive, true),
+              eq(creators.isVisible, true),
+              or(
+                eq(creators.creatorCategory, "chef_kitchen"),
+                eq(creators.type, "chef"),
+                eq(creators.type, "baker")
+              )
+            ))
+            .limit(1)
+            .for("update");
+
+          if (!kitchen) {
+            return { status: 404, code: "KITCHEN_UNAVAILABLE" };
+          }
+
+          const [config] = await tx
+            .select({
+              creatorId: creatorSystemConfigs.creatorId,
+            })
+            .from(creatorSystemConfigs)
+            .where(eq(
+              creatorSystemConfigs.creatorId,
+              kitchen.id
+            ))
+            .limit(1);
+
+          if (!config) {
+            return { status: 404, code: "KITCHEN_UNAVAILABLE" };
+          }
+
+          const [account] = await tx
+            .select({
+              activeSystem: users.activeSystem,
+              onboardingCompletedAt: users.onboardingCompletedAt,
+            })
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1)
+            .for("update");
+
+          if (!account) {
+            return { status: 404, code: "ACCOUNT_NOT_FOUND" };
+          }
+
+          if (!account.onboardingCompletedAt) {
+            return {
+              status: 409,
+              code: "NUTRITION_ONBOARDING_REQUIRED"
+            };
+          }
+
+          if (account.activeSystem &&
+              account.activeSystem !== "default" &&
+              account.activeSystem !== kitchen.slug) {
+            return {
+              status: 409,
+              code: "EXISTING_SYSTEM_ASSOCIATION"
+            };
+          }
+
+          if (account.activeSystem !== kitchen.slug) {
+            await tx.update(users)
+              .set({ activeSystem: kitchen.slug })
+              .where(eq(users.id, userId));
+          }
+
+          return {
+            status: 200,
+            kitchen: {
+              slug: kitchen.slug,
+              displayName: kitchen.displayName,
+            }
+          };
+        });
+
+        return res.status(result.status).json(result);
+      } catch (error) {
+        console.error("[ChefInvite] Join failed", error);
+        return res.status(500).json({
+          code: "KITCHEN_JOIN_FAILED"
+        });
+      }
+    }
+  );
+
+
+  // Read-only Chef Studio commercial setup status.
+  // This is not affiliate activation authorization.
+  // No Stripe or Rewardful requests occur here.
+
+  app.get(
+    "/api/creator/rewardful/status",
+    requireAuth,
+    async (req: any, res) => {
+      const userId =
+        (req as AuthenticatedRequest).authUser.id;
+
+      try {
+        const [chef] = await db
+          .select()
+          .from(creators)
+          .where(eq(creators.userId, userId))
+          .limit(1);
+
+        if (!chef?.isActive || !(
+          chef.creatorCategory === "chef_kitchen" ||
+          chef.type === "chef" ||
+          chef.type === "baker"
+        )) {
+          return res.status(403).json({
+            status: "approvalRequired"
+          });
+        }
+
+        const eligibility =
+          await checkPersonalAffiliateCommercialEligibility(
+            userId,
+            {
+              includeAcademy: false,
+              verifyLiveStripe: false
+            }
+          );
+
+        const subscription = eligibility.subscription;
+
+        if (
+          !subscription.eligible ||
+          subscription.tier !== "clinical"
+        ) {
+          return res.json({
+            status: "membershipRequired"
+          });
+        }
+
+        const campaign =
+          process.env.REWARDFUL_CHEF_CAMPAIGN_ID?.trim();
+
+        const standardCampaign =
+          process.env.REWARDFUL_CAMPAIGN_ID?.trim();
+
+        if (
+          !campaign ||
+          campaign === standardCampaign
+        ) {
+          return res.json({
+            status: "campaignPending"
+          });
+        }
+
+        return res.json({
+          status: "verificationPending"
+        });
+
+      } catch (error) {
+        console.error(
+          "[ChefRewardful] Setup status unavailable"
+        );
+
+        return res.status(500).json({
+          status: "unavailable"
+        });
+      }
+    }
+  );
 
   // GET /api/creator/me
   // Returns the current user's creator profile + catalog summary
@@ -142,9 +472,13 @@ export function registerCreatorRoutes(app: Express) {
         userId: creator.userId,
         slug: creator.slug,
         displayName: creator.displayName,
+        bio: creator.bio,
         type: creator.type,
+        creatorCategory: creator.creatorCategory,
+        isVisible: creator.isVisible,
         status: creator.status,
         tier: creator.tier,
+        studioLevel: creator.studioLevel,
         isActive: creator.isActive,
         activatedAt: creator.activatedAt,
         catalogMeals: meals,
@@ -155,6 +489,372 @@ export function registerCreatorRoutes(app: Express) {
       return res.status(500).json({ error: "Failed to fetch creator profile" });
     }
   });
+
+
+  // Create a private catalog draft referencing an existing favorite.
+  app.post("/api/creator/catalog/draft-from-saved", requireAuth, async (req: any, res) => {
+    const userId = (req as AuthenticatedRequest).authUser.id;
+
+    const parsed = z.object({
+      savedMealId: z.string().uuid(),
+    }).strict().safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Invalid saved meal" });
+    }
+
+    const { savedMealId } = parsed.data;
+
+    try {
+      const result = await db.transaction(async (tx) => {
+        const [creator] = await tx
+          .select({
+            id: creators.id,
+            slug: creators.slug,
+            isActive: creators.isActive,
+          })
+          .from(creators)
+          .where(eq(creators.userId, userId))
+          .for("update");
+
+        if (!creator?.isActive) {
+          return { status: 403, body: { error: "Active creator required" } };
+        }
+
+        const [meal] = await tx
+          .select({ id: savedMeals.id, title: savedMeals.title })
+          .from(savedMeals)
+          .where(and(
+            eq(savedMeals.id, savedMealId),
+            eq(savedMeals.userId, userId),
+          ))
+          .limit(1);
+
+        if (!meal) {
+          return { status: 404, body: { error: "Saved meal not found" } };
+        }
+
+        const [existing] = await tx
+          .select({ id: creatorMeals.id })
+          .from(creatorMeals)
+          .where(and(
+            eq(creatorMeals.creatorId, creator.id),
+            eq(creatorMeals.isPublished, false),
+            sql`${creatorMeals.mealJson}->>'savedMealId' = ${savedMealId}`,
+          ))
+          .limit(1);
+
+        if (existing) {
+          return {
+            status: 200,
+            body: { success: true, catalogMealId: existing.id },
+          };
+        }
+
+        const [draft] = await tx.insert(creatorMeals).values({
+          creatorId: creator.id,
+          creatorSystemId: creator.slug,
+          title: meal.title,
+          description: null,
+          mealJson: {
+            kind: "saved-meal-reference",
+            savedMealId,
+          },
+          isPublished: false,
+        }).returning({ id: creatorMeals.id });
+
+        return {
+          status: 201,
+          body: { success: true, catalogMealId: draft.id },
+        };
+      });
+
+      return res.status(result.status).json(result.body);
+
+    } catch (err) {
+      console.error("[Creator] Private draft error:", err);
+      return res.status(500).json({ error: "Unable to create draft" });
+    }
+  });
+
+
+  // Update only the authenticated creator's permitted branding fields.
+  app.patch("/api/creator/profile", requireAuth, async (req: any, res) => {
+    const userId = (req as AuthenticatedRequest).authUser.id;
+
+    const parsed = z.object({
+      displayName: z.string().trim().min(2).max(80),
+      bio: z.string().trim().max(600),
+    }).strict().safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Invalid branding fields" });
+    }
+
+    try {
+      const [updated] = await db.update(creators)
+        .set({
+          displayName: parsed.data.displayName,
+          bio: parsed.data.bio || null,
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(creators.userId, userId),
+          eq(creators.isActive, true)
+        ))
+        .returning({
+          displayName: creators.displayName,
+          bio: creators.bio,
+        });
+
+      if (!updated) {
+        return res.status(403).json({ error: "Active creator required" });
+      }
+
+      return res.json(updated);
+    } catch (err) {
+      console.error("[Creator] Branding update error:", err);
+      return res.status(500).json({ error: "Unable to update branding" });
+    }
+  });
+
+
+  // Review and publish an existing, owner-controlled Favorite draft.
+  app.post(
+    "/api/creator/catalog/:draftId/review",
+    requireAuth,
+    async (req: any, res) => {
+      const userId = (req as AuthenticatedRequest).authUser.id;
+
+      const draftId = z.string().uuid()
+        .safeParse(req.params.draftId);
+
+      const request = z.discriminatedUnion("action", [
+        z.object({
+          action: z.literal("preview"),
+        }).strict(),
+        z.object({
+          action: z.literal("publish"),
+          fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+          confirmOwnership: z.literal(true),
+        }).strict(),
+      ]).safeParse(req.body);
+
+      if (!draftId.success || !request.success) {
+        return res.status(400).json({
+          code: "INVALID_RECIPE_REVIEW"
+        });
+      }
+
+      const action = request.data;
+
+      try {
+        const result = await db.transaction(async tx => {
+          const [creator] = await tx.select()
+            .from(creators)
+            .where(and(
+              eq(creators.userId, userId),
+              eq(creators.isActive, true),
+              or(
+                eq(creators.creatorCategory, "chef_kitchen"),
+                eq(creators.type, "chef"),
+                eq(creators.type, "baker")
+              )
+            ))
+            .limit(1)
+            .for("update");
+
+          if (!creator) {
+            return {
+              status: 403,
+              code: "ACTIVE_CHEF_REQUIRED"
+            };
+          }
+
+          const [draft] = await tx.select()
+            .from(creatorMeals)
+            .where(and(
+              eq(creatorMeals.id, draftId.data),
+              eq(creatorMeals.creatorId, creator.id)
+            ))
+            .limit(1)
+            .for("update");
+
+          if (!draft || draft.isPublished) {
+            return {
+              status: 404,
+              code: "PRIVATE_DRAFT_NOT_FOUND"
+            };
+          }
+
+          const reference = z.object({
+            kind: z.literal("saved-meal-reference"),
+            savedMealId: z.string().uuid(),
+          }).safeParse(draft.mealJson);
+
+          if (!reference.success) {
+            return {
+              status: 422,
+              code: "RECIPE_REVIEW_REQUIRED"
+            };
+          }
+
+          const [favorite] = await tx
+            .select({
+              title: savedMeals.title,
+              mealData: savedMeals.mealData,
+            })
+            .from(savedMeals)
+            .where(and(
+              eq(savedMeals.id, reference.data.savedMealId),
+              eq(savedMeals.userId, userId)
+            ))
+            .limit(1)
+            .for("update");
+
+          if (!favorite) {
+            return {
+              status: 404,
+              code: "SOURCE_FAVORITE_NOT_FOUND"
+            };
+          }
+
+          let source;
+
+          try {
+            source = buildChefRecipeSource(
+              favorite.title,
+              favorite.mealData
+            );
+          } catch {
+            return {
+              status: 422,
+              code: "RECIPE_REVIEW_REQUIRED"
+            };
+          }
+
+          const fingerprint = chefRecipeHash("sha256")
+            .update(JSON.stringify(source))
+            .digest("hex");
+
+          if (action.action === "preview") {
+            return {
+              status: 200,
+              source,
+              fingerprint,
+            };
+          }
+
+          if (!creator.isVisible) {
+            return {
+              status: 403,
+              code: "KITCHEN_NOT_VISIBLE"
+            };
+          }
+
+          if (action.fingerprint !== fingerprint) {
+            return {
+              status: 409,
+              code: "RECIPE_CHANGED_REVIEW_AGAIN"
+            };
+          }
+
+          // Initial launch catalog capacity. Existing custom-build
+          // and admin-created kitchens retain their current behavior.
+          const [application] = await tx
+            .select({
+              answers: creatorOnboardingSubmissions.answersJson,
+            })
+            .from(creatorOnboardingSubmissions)
+            .where(eq(
+              creatorOnboardingSubmissions.creatorId,
+              creator.id
+            ))
+            .orderBy(desc(
+              creatorOnboardingSubmissions.submittedAt
+            ))
+            .limit(1);
+
+          const launch = (
+            application?.answers as {
+              requestedProgram?: string
+            } | undefined
+          )?.requestedProgram === "launch";
+
+          if (launch) {
+            const [count] = await tx
+              .select({ total: sql<number>`count(*)::int` })
+              .from(chefSignatureItems)
+              .where(and(
+                eq(chefSignatureItems.creatorId, creator.id),
+                eq(chefSignatureItems.isPublished, true)
+              ));
+
+            if (Number(count?.total ?? 0) >=
+                getChefStudioCapacity(creator.studioLevel).publishedEntries) {
+              return {
+                status: 409,
+                code: "CHEF_CATALOG_CAPACITY_REACHED"
+              };
+            }
+          }
+
+          const now = new Date();
+
+          // Publish only the approved culinary snapshot.
+          // Do not copy personal data, clinical fields or private IDs.
+          const [published] = await tx
+            .insert(chefSignatureItems)
+            .values({
+              creatorId: creator.id,
+              kind: "recipe",
+              title: source.title,
+              recipeJson: source,
+              ingredients: Array.from(new Set(
+                source.recipes.flatMap(recipe =>
+                  recipe.ingredients.map(ingredient =>
+                    typeof ingredient === "string"
+                      ? ingredient
+                      : ingredient.item
+                  )
+                )
+              )),
+              isPublished: true,
+              publishedAt: now,
+            })
+            .returning({ id: chefSignatureItems.id });
+
+          await tx.update(creatorMeals)
+            .set({
+              isPublished: true,
+              mealJson: {
+                ...reference.data,
+                publishedItemId: published.id,
+              },
+            })
+            .where(and(
+              eq(creatorMeals.id, draft.id),
+              eq(creatorMeals.creatorId, creator.id)
+            ));
+
+          return {
+            status: 201,
+            publishedItemId: published.id,
+          };
+        });
+
+        res.set("Cache-Control", "no-store");
+        return res.status(result.status).json(result);
+
+      } catch (error) {
+        console.error("[ChefCatalog] Publication failed", error);
+
+        return res.status(500).json({
+          code: "RECIPE_PUBLICATION_FAILED"
+        });
+      }
+    }
+  );
 
   // POST /api/creator/catalog/save
   // Saves a generated meal to the creator's signature catalog

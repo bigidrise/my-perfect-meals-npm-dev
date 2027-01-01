@@ -157,11 +157,12 @@ it("the advisor route and glass hub entry are Production-visible while existing 
   expect(publicRoutes).toContain('"/lifestyle/ai-pairing-advisor"');
   const appRouter = fs.readFileSync("client/src/components/AppRouter.tsx", "utf8");
   expect(appRouter).toContain('path === "/lifestyle/ai-pairing-advisor"');
-  expect(appRouter).toContain('location !== "/lifestyle/ai-pairing-advisor"');
+  // The welcome interstitial the advisor once had to bypass no longer exists.
+  expect(appRouter).not.toContain("<WelcomeGate");
   expect(appRouter).not.toContain("developmentComingSoonEnabled");
   const auth = fs.readFileSync("client/src/contexts/AuthContext.tsx", "utf8");
   expect(auth).toContain('window.location.pathname !== "/lifestyle/ai-pairing-advisor"');
-  expect(auth).toContain('"/lifestyle/ai-pairing-advisor",\n          ...DEVELOPMENT_AUTH_PUBLIC_PATHS');
+  expect(auth).toMatch(/const publicPaths = \[[^\]]*"\/lifestyle\/ai-pairing-advisor",[^\]]*\.\.\.DEVELOPMENT_AUTH_PUBLIC_PATHS/);
 });
 
 

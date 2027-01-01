@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { IS_DEVELOPMENT } from "@/lib/developmentAuthRoutes";
 import { isGuestMode, isGuestAllowedRoute } from "@/lib/guestMode";
 import { hasActivePaidSubscription, isProOrAbove } from "@/lib/subscriptionCheck";
-import { isExactPublicMarketingRoute } from "@/lib/publicRoutePolicy";
+import { isPublicMarketingRoute } from "@/lib/publicRoutePolicy";
 import AppLayout from "@/layout/AppLayout";
 import BusinessWorkspaceLayout from "@/layout/BusinessWorkspaceLayout";
 import { isInAuthenticatedBusinessWorkspace } from "@/lib/businessWorkspaceRouting";
@@ -15,6 +15,7 @@ import { isBusinessPilotOrganizationEntry } from "@/lib/businessPilotEntrance";
 import {
   buildAuthUrl,
   isBusinessIntentPath,
+  isReturnableDestination,
   savePostOnboardingReturnTo,
 } from "@/lib/safeReturnTo";
 
@@ -39,7 +40,7 @@ function isPublicAppRoute(path: string): boolean {
     path === "/lifestyle/ai-pairing-advisor" ||
     (IS_DEVELOPMENT && path === "/activate/business-pilot") ||
     path === "/login" ||
-    isExactPublicMarketingRoute(path) ||
+    isPublicMarketingRoute(path) ||
     [...PUBLIC_ROUTES, ...devRoutes].some(
       route => path === route || path.startsWith(route + "/"),
     )
@@ -177,8 +178,8 @@ export default function AppRouter({ children }: AppRouterProps) {
     const guestCanAccess = guestModeActive && isGuestAllowedRoute(location);
     
     if (!isAuthenticated && !isPublicRoute && !guestCanAccess) {
-      if (isBusinessIntentPath(location)) {
-        const fullTarget = `${location}${window.location.search || ""}`;
+      const fullTarget = `${location}${window.location.search || ""}`;
+      if (isReturnableDestination(fullTarget)) {
         setLocation(buildAuthUrl({ mode: "login", returnTo: fullTarget }));
       } else if (guestModeActive && isGuestAllowedRoute(window.location.pathname)) {
         setLocation("/guest-builder");
@@ -214,7 +215,9 @@ export default function AppRouter({ children }: AppRouterProps) {
     return null;
   }
 
-  if (location.startsWith("/join/clinic")) {
+  if (location.startsWith("/join/clinic") ||
+      (location.startsWith("/join/kitchen/") &&
+       isPublicMarketingRoute(location))) {
     return <>{children}</>;
   }
   if (

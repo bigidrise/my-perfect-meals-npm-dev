@@ -4459,10 +4459,14 @@ export async function generateFromDescriptionUnified(
     // Build the protocol block from the EFFECTIVE diet identity — not the raw profile envelope.
     // Without this, a vegan-profile + keto-override request emits a "vegan diet" instruction
     // block into the LLM prompt even though post-gen validation uses keto.
-    // Only dietaryIdentity is substituted; allergies, medical, avoidances, and procedural
-    // rules are preserved unchanged from the original chefEnvelope.
+    // Rebuild dietary procedures from the effective identity.
+    // Preserve allergies, medical restrictions and avoidances.
     const _effectiveChefEnvelope = (dietaryRestrictionsOverride && dietaryRestrictionsOverride.length > 0)
-      ? { ...chefEnvelope, dietaryIdentity: dietaryRestrictionsOverride }
+      ? {
+          ...chefEnvelope,
+          dietaryIdentity: dietaryRestrictionsOverride,
+          procedural: deriveProcedureRules(dietaryRestrictionsOverride),
+        }
       : chefEnvelope;
     // PIN allergen override — remove the explicitly authorized allergen(s) from
     // the PROMPT envelope only, so the LLM is not instructed to exclude the
@@ -4585,6 +4589,17 @@ export async function generateFromDescriptionUnified(
     let basePrompt = `You are a professional chef creating a personalized meal recipe.
 ${chefProtocolBlock ? `\n${chefProtocolBlock}\n` : ""}${oncologyPromptSection ? `\n${oncologyPromptSection}\n` : ""}${oncologyTransformationRule}${behavioralMemorySection ? `\n${behavioralMemorySection}\n` : ""}
 TASK: Create a complete ${validMealType} recipe for ${requestedServings} serving(s) based on this request: "${description}"
+
+PHYSICAL PORTION AUTHORITY:
+- Use realistic food-specific reference portions for each person.
+- For lean poultry and similar protein foods, begin around 4 oz of physical food weight per serving.
+- Adjust portions to individual macro needs, explicit requests, activity, and applicable clinical requirements. Larger portions such as 6 or 8 oz may be appropriate depending on that context.
+- Respect food-specific portions; do not assign the same weight to every protein ingredient.
+- Physical ingredient weight is not grams of protein.
+- Scale full recipe ingredient quantities to the requested serving count.
+- Reconcile nutrition with those quantities before presenting the meal.
+- Clinical restrictions and professional instructions take precedence.
+
 
 REQUIREMENTS:
 - Create a delicious, well-balanced meal that matches the user's description
@@ -5174,6 +5189,48 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         totalCarbs = carbs;
       }
 
+      // Enforce the existing Cardiac Health ingredient restrictions
+      // independently of multi-hub coupling. Advisory diet warnings
+      // must not weaken a mandatory clinical restriction.
+      if (dietType === "heart-failure") {
+        const cardiacValidation = validateMealForDiet(
+          {
+            ...tempMeal,
+            macros: {
+              calories: tempMeal.calories,
+              protein: tempMeal.protein,
+              fat: tempMeal.fat,
+              carbs: tempMeal.carbs ?? undefined,
+            },
+          },
+          dietType,
+          undefined,
+          false,
+          undefined,
+        );
+
+        const blocked = cardiacValidation.blockedIngredients ?? [];
+
+        if (!cardiacValidation.isValid && blocked.length > 0) {
+          if (attemptCount < MAX_REGENERATION_ATTEMPTS) {
+            lastFixHint =
+              "MANDATORY CARDIAC INGREDIENT VIOLATION: " +
+              cardiacValidation.violations.join("; ") +
+              ". Preserve the requested dish using compatible ingredients. " +
+              "Do not weaken any active clinical or allergy restrictions.";
+            continue;
+          }
+
+          return {
+            success: false,
+            source: "error",
+            error: specLang === "es"
+              ? "No pudimos adaptar esta receta a tus restricciones cardíacas activas."
+              : "We couldn't adapt this recipe to your active cardiac restrictions.",
+          };
+        }
+      }
+
       if (multiHubCoupling.couplings.length > 0) {
         const multiValidation = validateMealForActiveHubs(tempMeal, multiHubCoupling.couplings);
         if (!multiValidation.isValid) {
@@ -5188,7 +5245,7 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
         } else if (multiValidation.violations.length > 0) {
           console.warn(`⚠️ Multi-hub validation soft warnings: ${multiValidation.violations.map(v => `[${v.hubType}] ${v.message}`).join(', ')}`);
         }
-      } else if (dietType && dietType !== 'glp1') {
+      } else if (dietType && dietType !== 'glp1' && dietType !== 'heart-failure') {
         // Run primary non-GLP-1 diet validation here; GLP-1 macro ceilings are
         // enforced once by the dedicated authoritative GLP-1 block directly below.
         const mealForDietValidation = {
@@ -5701,6 +5758,10 @@ Do NOT generate a generic meal. Composition, portions, and ingredients must alig
       dietaryComplianceVerified,
       nutritionVerification: finalMealData.nutritionVerification,
       ...nutritionEvidenceFields(finalMealData),
+      ...{
+        servings: requestedServings,
+        nutritionBasis: "per-serving" as const,
+      },
       ...(finalMealData.nutritionVerification === "unavailable" ? { recipePreview: true } : {}),
     };
     

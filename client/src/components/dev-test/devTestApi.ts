@@ -8,6 +8,7 @@ import { storeLanguagePreference } from "@/i18n/languagePreference";
 export type DevJourneyType =
   | "new_customer"
   | "affiliate_creator"
+  | "chef_studio"
   | "business_organization"
   | "trainer_studio"
   | "physician_clinic";

@@ -30,6 +30,21 @@ export function validateCardiacSnackIngredients(
   const issues: DietValidationIssue[] = [];
   for (const ingredient of ingredients) {
     const name = normalizeIngredient(ingredient.name);
+
+    const addedSalt =
+      /^(?:(?:table|sea|kosher|iodized|fine|coarse|pink|himalayan|rock)\s+)*salt(?:\s+to taste)?$/.test(name) ||
+      /^(?:sal|sal de mesa|sal marina|sal kosher|sal yodada|sal rosa|sal al gusto)$/.test(name);
+
+    if (addedSalt) {
+      issues.push({
+        source: "heart-failure",
+        ruleId: "cardiac:added_salt",
+        ingredient: ingredient.name,
+        message: `Cardiac protocol restricts added salt ("${ingredient.name}"); preserve flavor using compatible seasonings.`,
+      });
+      continue;
+    }
+
     const qualifiedDairy = matchesIngredientPhrase(name, "cream cheese") &&
       /\b(low fat|reduced fat|fat free|nonfat)\b/.test(name);
     const unsaltedButter = matchesIngredientPhrase(name, "unsalted butter");

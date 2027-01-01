@@ -9,7 +9,8 @@ if [ ! -d "$HOOKS_DIR" ]; then
   exit 0
 fi
 
-cat > "$HOOKS_DIR/pre-push" << 'EOF'
+{
+cat << 'EOF'
 #!/bin/bash
 # MPM pre-push hook — installed by scripts/install-hooks.sh
 # Preserve Replit checkpoint backup, including older isolated worktrees.
@@ -18,8 +19,28 @@ if [[ "${1:-}" == "gitsafe-backup" && "${2:-}" =~ ^git://gitsafe(:[0-9]+)?/backu
   exit 0
 fi
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-exec node "$REPO_ROOT/scripts/deployment/pre-push.cjs" "$@"
 EOF
+
+printf 'NODE_AT_INSTALL=%q\n' "$(command -v node || true)"
+
+cat << 'EOF'
+# Replit's Git interface may not inherit the interactive Shell PATH.
+NODE_BIN="$(command -v node || true)"
+
+if [[ -z "$NODE_BIN" ]]; then
+    NODE_BIN="$NODE_AT_INSTALL"
+fi
+
+if [[ ! -x "$NODE_BIN" ]]; then
+    echo "MPM pre-push: Node.js is unavailable. Push stopped safely." >&2
+    exit 1
+fi
+
+export PATH="$(dirname "$NODE_BIN"):$PATH"
+
+exec "$NODE_BIN" "$REPO_ROOT/scripts/deployment/pre-push.cjs" "$@"
+EOF
+} > "$HOOKS_DIR/pre-push"
 
 chmod +x "$HOOKS_DIR/pre-push"
 echo "  [hooks] pre-push hook installed ✅"

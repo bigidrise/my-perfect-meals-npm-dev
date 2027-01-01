@@ -5,13 +5,13 @@ import { Calculator } from "lucide-react";
 export function PartnerEarningsCalculator({
   program = "standard",
 }: {
-  program?: "standard" | "founding";
+  program?: "standard" | "founding" | "chef";
 }) {
-  const commissionRate = program === "founding" ? 0.50 : 0.30;
-  const commissionMonths = program === "founding" ? 48 : 24;
+  const commissionRate = program === "standard" ? 0.30 : 0.50;
+  const commissionMonths = program === "standard" ? 24 : 48;
   const { t, i18n } = useTranslation();
-  const [referrals, setReferrals] = useState(50);
-  const [subValue, setSubValue] = useState(29.99);
+  const [referrals, setReferrals] = useState(program === "chef" ? 5 : 50);
+  const [subValue, setSubValue] = useState(program === "chef" ? 19.99 : 29.99);
 
   const monthly = referrals * subValue * commissionRate;
 
@@ -82,7 +82,7 @@ export function PartnerEarningsCalculator({
           { label: "monthly", value: monthly },
           { label: "annual", value: monthly * 12 },
           {
-            label: program === "founding" ? "foundingFullTerm" : "fullTerm",
+            label: program === "standard" ? "fullTerm" : "foundingFullTerm",
             value: monthly * commissionMonths,
           },
         ].map((item, index) => (
@@ -99,6 +99,33 @@ export function PartnerEarningsCalculator({
           </div>
         ))}
       </div>
+
+
+      {program === "chef" && (
+        <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-white">
+              {t("chefLaunchOffer.membership")}
+            </span>
+            <span className="font-bold text-white">{money(44.99)}</span>
+          </div>
+
+          <div>
+            <p className="text-sm text-white">
+              {t("chefLaunchOffer.afterMembership")}
+            </p>
+            <p className={`text-2xl font-bold tabular-nums ${
+              monthly >= 44.99 ? "text-emerald-300" : "text-orange-300"
+            }`}>
+              {money(monthly - 44.99)}
+            </p>
+          </div>
+
+          <p className="text-xs text-white/90 leading-relaxed">
+            {t("chefLaunchOffer.fiveExample")}
+          </p>
+        </div>
+      )}
 
       <p className="text-sm text-white leading-relaxed">
         {t("affiliateOverview.estimateNote")}

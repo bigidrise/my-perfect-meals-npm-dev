@@ -726,6 +726,38 @@ export const PAGE_EXPLANATIONS: Record<string, PageExplanation> = {
     autoClose: true,
   },
 
+  "/business-center/creator-studio": {
+  "pageId": "creator-brand-studio",
+  "title": "Creator & Brand Studio",
+  "description": "Explore custom culinary systems and branded beverage integrations.",
+  "spokenText": "Creator & Brand Studio is our custom development service. Choose Chef Studio to apply for a customized culinary system, or Brand Beverage Studio to inquire about branded product integration. Our team reviews applications before activation. This is separate from the Affiliate & Creator Program and its referral commissions. Return to Partner Programs to explore other business opportunities.",
+  "autoClose": true
+},
+
+  "/business-center/creator-studio/start": {
+  "pageId": "chef-studio-application",
+  "title": "Chef Studio Application",
+  "description": "Review the Chef Studio service before starting your application.",
+  "spokenText": "This page explains the custom Chef Studio service. Review the offering, pricing and application process. Select Start Your Application when you are ready. Applications are reviewed before payment collection and activation.",
+  "autoClose": true
+},
+
+  "/business-center/creator-studio/setup": {
+  "pageId": "chef-studio-setup",
+  "title": "Chef Studio Setup",
+  "description": "Provide information about your culinary identity and proposed studio.",
+  "spokenText": "Complete the application questions about your proposed culinary system. Use the back control to review earlier steps. Submitting the application does not automatically activate a creator workspace. Our team reviews it first.",
+  "autoClose": true
+},
+
+  "/business-center/creator-studio/workspace": {
+  "pageId": "creator-studio-workspace",
+  "title": "Creator Studio Workspace",
+  "description": "Work with your approved creator profile and saved meal catalog.",
+  "spokenText": "Welcome to your Chef Studio. Personalize your studio, create or import recipes using Recipe Maker, save recipes to Favorites, and review your private kitchen drafts before publishing. Your audience can personalize your published recipes using My Perfect Meals. Open How to Use Your Chef Studio for optional training. Academy certification is not required for Chef Studio training.",
+  "autoClose": true
+},
+
   "/kitchens": {
     pageId: "kitchen-network-hub",
     title: "The Kitchen Network",

@@ -168,3 +168,5 @@
 - [Dietary ingredient naming](dietary-ingredient-naming.md) — composition decides compatibility; unnamed meats stay blocked; cultural rules also run in the browser
 - [Clinical board namespace](clinical-board-namespace.md) — Builder key is not the board; meals "disappear" when a path skips protocol resolution.
 - [Unknown nutrition and requested dishes](unknown-nutrition-and-substitution.md) — unknown is never zero; failed requested dishes get no stock substitute.
+- [Legal pages have two copies](legal-pages-two-copies.md) — full reloads show standalone HTML; app and public English differ; Spanish Terms deferred pending legal review.
+- [Provider webhooks and origin check](provider-webhooks-and-origin-check.md) — callbacks need signature verification plus exact-path exemption; the marker header is not authentication.

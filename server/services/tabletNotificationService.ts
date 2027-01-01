@@ -4,7 +4,7 @@ export function notifyClientOfMessage(clientUserId: string): void {
   pushToUser(clientUserId, {
     title: "New message from your coach",
     body: "You have a new message in your coaching tablet.",
-    url: "/client-tablet",
+    url: "/dashboard?open=messages",
   }).catch((err) =>
     console.error("Tablet notification to client failed:", err)
   );
@@ -22,4 +22,3 @@ export function notifyProfessionalOfMessage(
     console.error("Tablet notification to professional failed:", err)
   );
 }
-

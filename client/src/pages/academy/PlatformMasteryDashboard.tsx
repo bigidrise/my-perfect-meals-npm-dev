@@ -1,10 +1,9 @@
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
-import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { Award, CheckCircle2, ChevronRight, Circle, Clock, Loader2, GraduationCap, RefreshCw, Building2 } from "lucide-react";
+import { Award, CheckCircle2, ChevronRight, Circle, Clock, Loader2, GraduationCap, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { BC_GRADIENT, BC_HEADER } from "@/components/BusinessCenterShell";
+import { BC_GRADIENT } from "@/components/BusinessCenterShell";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
 import { AcademyBackButton } from "@/components/AcademyBackButton";
@@ -120,20 +119,18 @@ export default function PlatformMasteryDashboard() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
-      <div
-        className="sticky top-0 z-10 bg-black/55 backdrop-blur-md border-b border-white/10"
-        style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-      >
-        <div className="px-4 py-3 flex items-center gap-3 max-w-2xl mx-auto">
-          <AcademyBackButton onClick={() => setLocation("/academy")} label="Academy" />
-          <div className="flex-1 min-w-0">
-            <h1 className="text-base font-bold text-white truncate">
-              {translateHeading("Platform Mastery")}
-            </h1>
-            <p className="text-xs text-white/45">
-              {isCertTrack ? "Certification Mode" : "Learning Mode"}
-            </p>
-          </div>
+      <div className="px-4 max-w-2xl mx-auto space-y-4" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}>
+        <div>
+          <AcademyBackButton plain onClick={() => setLocation("/academy")} label="Academy" />
+          <div className="flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <h1 className="text-2xl font-bold text-white">
+                {translateHeading("Platform Mastery")}
+              </h1>
+              <p className="text-xs text-white/60">
+                {isCertTrack ? "Certification Mode" : "Learning Mode"}
+              </p>
+            </div>
           {isCertTrack && (
             <div className="px-2.5 py-1 rounded-full bg-orange-500/20 border border-orange-500/30 flex-shrink-0">
               <span className="text-orange-300 text-[10px] font-bold uppercase tracking-wide">
@@ -141,17 +138,9 @@ export default function PlatformMasteryDashboard() {
               </span>
             </div>
           )}
-          <button
-            onClick={() => setLocation("/business-center")}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-medium active:scale-[0.95] transition-transform"
-          >
-            <Building2 className="h-4 w-4" />
-            <BackNavigationLabel label="Business Suite" />
-          </button>
+          </div>
         </div>
-      </div>
 
-      <div className="px-4 max-w-2xl mx-auto space-y-4 pt-5">
         {/* Certified banner */}
         {isCertified && (
           <motion.div

@@ -70,7 +70,7 @@ export class PushNotificationService {
       icon: payload.icon || '/icons/ChefMPMLogo-v2.png',
       badge: payload.badge || '/icons/ChefMPMLogo-v2.png',
       tag: payload.tag || 'mpm-notification',
-      url: payload.url || '/hub',
+      url: payload.url || '/dashboard',
       actions: payload.actions || [],
     });
 
@@ -106,7 +106,7 @@ export class PushNotificationService {
       title: `🍽️ ${label}`,
       body: `Time for ${label} at ${time}. Tap to open My Perfect Meals.`,
       tag: `meal-reminder-${label.toLowerCase().replace(/\s+/g, '-')}`,
-      url: '/hub',
+      url: '/dashboard',
     });
   }
 }
