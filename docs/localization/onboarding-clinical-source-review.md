@@ -57,3 +57,17 @@ rich-text bindings (`onboarding:thyroidGuidanceRich`, `onboarding:hormoneGuidanc
 `onboarding:oncologyGuidanceRich`) and all six EN/ES resource SHA-256 fingerprints
 remain unchanged. Only `sourceSha256` is renewed; no new clinical wording approval
 is granted.
+
+
+## PR #531 — Founder-approved cuisine validation source renewal
+
+- Source: `client/src/pages/OnboardingV3.tsx`
+- Reviewed commit: `00b22fd11`
+- Previous SHA-256: `0ea5aa43d71c2f9a712c8b3a099878d6652ced284b227413032daf8c41502471`
+- Reviewed SHA-256: `1476bea8c393d7e5efe1b665c9ad2edac77581f046bfe3c352c406dab904eed0`
+- Existing dispositions retained: 9
+- Review: Cuisine input validation and normalization only.
+  Existing clinical wording, resource fingerprints, registry
+  identities and safeguards remain unchanged.
+
+Source ownership review only; not clinical certification.

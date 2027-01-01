@@ -284,3 +284,17 @@ Source review only, with English and Spanish wording unchanged from Production. 
 - Reviewed SHA-256: `95a56e66d4532c784e527ece9793a91a34bc8ac358e117791eddc9994fef4bfa`
 - Dispositions renewed: diabetichub.lowgi_meals_built_for
 - Change reviewed: changed one profile link destination.
+
+
+## PR #531 — Founder-approved cuisine validation source renewal
+
+- Source: `client/src/pages/profile/EditProfilePage.tsx`
+- Reviewed commit: `00b22fd11`
+- Previous SHA-256: `1b2649a36e617f1dfee97b458c43c90b08f4cb7473e37486bb37545e059823b0`
+- Reviewed SHA-256: `8b5784b829ca92d2c7e82645a43bb2f7b942cbda2a7087f1666a0b24cc523dd2`
+- Existing dispositions retained: 3
+- Review: Cuisine input validation and normalization only.
+  Existing clinical wording, resource fingerprints, registry
+  identities and safeguards remain unchanged.
+
+Source ownership review only; not clinical certification.
