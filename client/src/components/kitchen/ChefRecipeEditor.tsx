@@ -1,3 +1,4 @@
+import type { ChefRecipeDraft } from "@shared/chefAuthoredRecipe";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -15,16 +16,20 @@ const emptyRow = (): Row => ({ quantity: "", unit: "", name: "", notes: "" });
 const field = "bg-black/60 border-white/20 text-white placeholder:text-gray-400";
 
 /** Saves the chef's recipe as written. It never calls a recipe generator. */
-export function ChefRecipeEditor({ open, onOpenChange, onOpenFavorites }: {
+export function ChefRecipeEditor({
+  open, onOpenChange, onOpenFavorites, initialDraft, onAnother,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenFavorites: () => void;
+  initialDraft: ChefRecipeDraft;
+  onAnother: () => void;
 }) {
   const { t } = useTranslation();
-  const [title, setTitle] = useState("");
-  const [servings, setServings] = useState("");
-  const [rows, setRows] = useState<Row[]>([emptyRow(), emptyRow(), emptyRow()]);
-  const [steps, setSteps] = useState("");
+  const [title, setTitle] = useState(initialDraft.title);
+  const [servings, setServings] = useState(initialDraft.servings == null ? "" : String(initialDraft.servings));
+  const [rows, setRows] = useState<Row[]>(initialDraft.ingredients.length ? initialDraft.ingredients : [emptyRow()]);
+  const [steps, setSteps] = useState(initialDraft.instructions.join("\n"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -93,14 +98,14 @@ export function ChefRecipeEditor({ open, onOpenChange, onOpenFavorites }: {
               className="w-full rounded-lg bg-rose-700 px-3 py-3 text-sm font-semibold">
               {t("chefWorkspace.openFavorites")}
             </button>
-            <button type="button" onClick={startNew}
+            <button type="button" onClick={onAnother}
               className="w-full rounded-lg bg-white/10 px-3 py-3 text-sm font-semibold">
               {t("chefRecipeEditor.another")}
             </button>
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-sm text-gray-200">{t("chefRecipeEditor.asWritten")}</p>
+            <p className="text-sm text-gray-200">{t("chefRecipeEditor.reviewExtracted")}</p>
 
             <label className="block space-y-1 text-sm font-semibold">
               <span>{t("chefRecipeEditor.name")}</span>

@@ -3,8 +3,15 @@ import { getChefStudioCapacity } from "@shared/chefStudioCapacity";
 import { createHash as chefRecipeHash } from "node:crypto";
 import { chefSignatureItems } from "@shared/schema";
 import { buildChefRecipeSource } from "@shared/chefRecipeSource";
-import { chefAuthoredRecipeSchema } from "@shared/chefAuthoredRecipe";
-import { buildChefAuthoredMeal } from "../services/chefAuthoredRecipe";
+import {
+  chefAuthoredRecipeSchema,
+  chefRecipeExtractionInputSchema,
+} from "@shared/chefAuthoredRecipe";
+import { extractChefRecipe } from "../services/chefRecipeExtraction";
+import OpenAI from "openai";
+import { buildChefAuthoredMealWithEvidence } from "../services/chefAuthoredRecipe";
+import { generateMealImageUnified } from "../services/mealImageGenerator";
+import { processMealImageForSave } from "../services/imageLifecycle";
 import { requireEssentialAccess } from "../middleware/requireEssentialAccess";
 import { or } from "drizzle-orm";
 import { chefLaunchAudienceSchema } from "@shared/chefLaunchEligibility";
@@ -501,6 +508,39 @@ export function registerCreatorRoutes(app: Express) {
   });
 
 
+
+  // Extract a private culinary draft without consumer personalization.
+  app.post("/api/creator/recipes/extract",
+    requireAuth, requireEssentialAccess, async (req: any, res) => {
+      const userId = (req as AuthenticatedRequest).authUser.id;
+
+      const parsed = chefRecipeExtractionInputSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ code: "INVALID_RECIPE_INPUT" });
+      }
+
+      try {
+        const [creator] = await db.select().from(creators)
+          .where(eq(creators.userId, userId)).limit(1);
+
+        if (!creator?.isActive || !(creator.creatorCategory === "chef_kitchen" ||
+            creator.type === "chef" || creator.type === "baker")) {
+          return res.status(403).json({ code: "ACTIVE_CHEF_REQUIRED" });
+        }
+
+        if (!process.env.OPENAI_API_KEY) {
+          return res.status(503).json({ code: "RECIPE_EXTRACTION_UNAVAILABLE" });
+        }
+
+        const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+        const draft = await extractChefRecipe(openai, parsed.data);
+
+        return res.json({ draft });
+      } catch {
+        return res.status(502).json({ code: "RECIPE_EXTRACTION_FAILED" });
+      }
+    });
+
   // Save a chef's own recipe to Favorites exactly as written.
   app.post("/api/creator/recipes", requireAuth, requireEssentialAccess, async (req: any, res) => {
     const userId = (req as AuthenticatedRequest).authUser.id;
@@ -518,7 +558,7 @@ export function registerCreatorRoutes(app: Express) {
         return res.status(403).json({ code: "ACTIVE_CHEF_REQUIRED" });
       }
 
-      const { meal, perServing, unmatched } = buildChefAuthoredMeal(parsed.data);
+      const { meal, perServing, unmatched } = await buildChefAuthoredMealWithEvidence(parsed.data);
       // The same recipe saved twice stays one favorite.
       const signatureHash = chefRecipeHash("sha256")
         .update(JSON.stringify(parsed.data))
@@ -526,12 +566,38 @@ export function registerCreatorRoutes(app: Express) {
       const [existing] = await db.select({ id: savedMeals.id }).from(savedMeals)
         .where(and(eq(savedMeals.userId, userId), eq(savedMeals.signatureHash, signatureHash)))
         .limit(1);
+      let imageUrl: string | null = null;
+      let mediaAssetId: string | null = null;
+
+      if (!existing) {
+        try {
+          let imageFailed = false;
+          const generated = await generateMealImageUnified(
+            parsed.data.title,
+            parsed.data.ingredients.map(row => row.name),
+            "meal", undefined, undefined,
+            { onFailure: () => { imageFailed = true; } }
+          );
+
+          if (!imageFailed && generated && !generated.startsWith("data:")) {
+            const processed = await processMealImageForSave(
+              generated, parsed.data.title
+            );
+            imageUrl = processed.imageUrl;
+            mediaAssetId = processed.mediaAssetId;
+          }
+        } catch {
+          // A failed image must not lose a chef's recipe.
+        }
+      }
+
       const [row] = existing ? [existing] : await db.insert(savedMeals).values({
         userId,
         title: parsed.data.title,
         sourceType: "recipe-maker",
         signatureHash,
-        mealData: meal,
+        mealData: { ...meal, imageUrl },
+        mediaAssetId,
       }).returning({ id: savedMeals.id });
 
       return res.status(existing ? 200 : 201).json({ savedMealId: row.id, perServing, unmatched });

@@ -39,3 +39,30 @@ export function perServingIngredientLine(
   if (amount === undefined || !read.name) return `${ingredient} (amount for the whole recipe)`;
   return join([amountText(amount / servings), read.unit, read.name]);
 }
+
+// An extracted draft may be incomplete. The chef must review it before saving.
+export const chefRecipeDraftSchema = z.object({
+  title: z.string().max(200),
+  servings: z.number().int().min(1).max(100).nullable(),
+  ingredients: z.array(z.object({
+    quantity: z.string().max(40),
+    unit: z.string().max(40),
+    name: z.string().max(200),
+    notes: z.string().max(200),
+  }).strict()).max(100),
+  instructions: z.array(z.string().max(2000)).max(100),
+}).strict();
+
+export type ChefRecipeDraft = z.infer<typeof chefRecipeDraftSchema>;
+
+export const chefRecipeExtractionInputSchema = z.object({
+  inputType: z.enum(["text", "voice", "camera", "upload"]),
+  content: z.string().max(30000).optional(),
+  imageBase64: z.string().max(4000000)
+    .regex(new RegExp("^data:image/jpeg;base64,[A-Za-z0-9+/=]+$"))
+    .optional(),
+}).strict().refine(value =>
+  value.inputType === "camera" || value.inputType === "upload"
+    ? Boolean(value.imageBase64)
+    : Boolean(value.content?.trim())
+);

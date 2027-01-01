@@ -1,5 +1,10 @@
 {
   "chefRecipeEditor": {
+    "reviewSource": "Extract your original recipe for review. No ingredients or quantities will be intentionally changed.",
+    "extract": "Extract My Recipe",
+    "extracting": "Reading your original recipe…",
+    "extractionFailed": "We could not read the recipe. Please try again.",
+    "reviewExtracted": "Review the extracted recipe. Correct any missing or inaccurate details before saving.",
     "ingredient": "Ingredient",
     "title": "Cook from Scratch",
     "asWritten": "Your recipe is saved exactly as you write it. No substitutions and no personal nutrition settings.",

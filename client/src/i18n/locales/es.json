@@ -1,5 +1,10 @@
 {
   "chefRecipeEditor": {
+    "reviewSource": "Extrae tu receta original para revisarla, sin cambiar intencionalmente los ingredientes ni las cantidades.",
+    "extract": "Extraer mi receta",
+    "extracting": "Leyendo tu receta original…",
+    "extractionFailed": "No pudimos leer la receta. Inténtalo de nuevo.",
+    "reviewExtracted": "Revisa la receta extraída. Corrige los datos que falten o sean incorrectos antes de guardarla.",
     "ingredient": "Ingrediente",
     "title": "Cocinar desde cero",
     "asWritten": "Tu receta se guarda exactamente como la escribes. Sin sustituciones ni ajustes nutricionales personales.",

@@ -1,3 +1,7 @@
+import {
+  chefRecipeDraftSchema,
+  type ChefRecipeDraft,
+} from "@shared/chefAuthoredRecipe";
 import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { recipeMakerCustomization } from "@shared/recipeMakerCustomization";
@@ -62,6 +66,7 @@ interface RecipeMakerAdvisoryState {
 }
 
 interface InspirationCaptureModalProps {
+  onChefDraft?: (draft: ChefRecipeDraft) => void;
   initialRecipeText?: string;
   /** The supplied recipe's own yield, used instead of the usual default. */
   initialServings?: number;
@@ -222,10 +227,17 @@ export default function InspirationCaptureModal({
   onScanResult,
   initialRecipeText,
   initialServings,
+  onChefDraft,
 }: InspirationCaptureModalProps) {
   const { t, i18n } = useTranslation();
   const { t: foodCopy } = useConsumerCopy();
   const isSmartScan = destination === "smart-scan";
+  const chefMode = Boolean(onChefDraft) && !isSmartScan;
+  const chefExtractionAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    chefExtractionAbort.current?.abort();
+  }, []);
   const hasRecipePrefill =
     destination === "recipe" && Boolean(initialRecipeText);
   const isCompanionScan = isSmartScan && profileType === "companion" && !!profileName;
@@ -234,7 +246,7 @@ export default function InspirationCaptureModal({
 
   // Restore last recipe scan when modal opens (recipe destination only)
   useEffect(() => {
-    if (!open || destination !== "recipe" || hasRecipePrefill) return;
+    if (!open || destination !== "recipe" || hasRecipePrefill || chefMode) return;
     try {
       const saved = localStorage.getItem("mpm.recipe.lastScan");
       if (saved) {
@@ -271,7 +283,7 @@ export default function InspirationCaptureModal({
 
   // ── Capture state ──
   const [mode, setMode] = useState<InputMode>(
-    hasRecipePrefill ? "text" : "upload"
+    hasRecipePrefill || chefMode ? "text" : "upload"
   );
   const [capturedBase64, setCapturedBase64] = useState<string | null>(null);
   const [capturedText, setCapturedText] = useState("");
@@ -283,7 +295,7 @@ export default function InspirationCaptureModal({
 
   const recipeTour = useModalWalkthrough(
     recipeMakerModalWalkthrough,
-    open && !isSmartScan && profileType === "human",
+    open && !chefMode && !isSmartScan && profileType === "human",
     !isListening && (phase === "capture" || phase === "error"),
   );
 
@@ -367,6 +379,7 @@ export default function InspirationCaptureModal({
   const speechRef = useRef<any>(null);
 
   const reset = useCallback(() => {
+    chefExtractionAbort.current?.abort();
     setPhase("capture");
     setMode("upload");
     setCapturedBase64(null);
@@ -613,6 +626,46 @@ export default function InspirationCaptureModal({
     }),
     [],
   );
+
+  const extractOriginal = async () => {
+    if (!onChefDraft || !chefMode) return;
+    chefExtractionAbort.current?.abort();
+    const controller = new AbortController();
+    chefExtractionAbort.current = controller;
+    setPhase("processing");
+    setErrorMsg("");
+
+    try {
+      const body = capturedBase64
+        ? {
+            inputType: mode === "camera" ? "camera" : "upload",
+            imageBase64: capturedBase64,
+          }
+        : { inputType: "text", content: capturedText };
+
+      const response = await fetch(
+        apiUrl("/api/creator/recipes/extract"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...getAuthHeaders(),
+          },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        }
+      );
+
+      const data = await response.json();
+      if (!response.ok) throw new Error("EXTRACTION_FAILED");
+      const draft = chefRecipeDraftSchema.parse(data.draft);
+      if (!controller.signal.aborted) onChefDraft(draft);
+    } catch {
+      if (controller.signal.aborted) return;
+      setErrorMsg(t("chefRecipeEditor.extractionFailed"));
+      setPhase("options");
+    }
+  };
 
   const generate = useCallback(async (retry?: RecipeMakerGovernanceRetry) => {
     setPhase("processing");
@@ -1004,7 +1057,7 @@ export default function InspirationCaptureModal({
           }}
         >
 
-          {!isSmartScan && profileType === "human" && (
+          {!chefMode && !isSmartScan && profileType === "human" && (
             <div className="flex items-center justify-between gap-2 mb-4" data-testid="recipe-maker-top-help">
               {recipeTour.button}
               <div
@@ -1037,13 +1090,13 @@ export default function InspirationCaptureModal({
                 />
               )}
               <DialogTitle className="px-16 text-center text-xl font-bold text-white">
-                {isSmartScan
+                {chefMode ? t("chefWorkspace.recipeMaker") : isSmartScan
                   ? (isCompanionScan ? t("inspiration.scanFoodFor", { name: profileName }) : t("inspiration.productScan"))
                   : (phase === "options" ? t("inspiration.customizeMeal") : foodCopy("Recipe Maker"))}
               </DialogTitle>
             </div>
             <p className="text-white/60 text-sm text-center mt-1">
-              {isSmartScan
+              {chefMode ? t("chefRecipeEditor.asWritten") : isSmartScan
                 ? (isCompanionScan ? t("inspiration.analyzeForCompanion", { name: profileName }) : t("inspiration.analyzeBeforeBuy"))
                 : (phase === "options"
                   ? t("inspiration.optionsSubtitle")
@@ -1286,7 +1339,9 @@ export default function InspirationCaptureModal({
                     className="w-full rounded-xl border border-white/25 bg-white/10 p-3 text-base leading-relaxed text-white placeholder:text-white/60 focus:outline-none focus:border-orange-500/70"
                   />
                   <p className="text-sm leading-relaxed text-white">
-                    {foodCopy("We will preserve the character of your dish while adapting ingredients and portions to your nutrition profile and applicable safety requirements.")}
+                    {chefMode
+                      ? t("chefRecipeEditor.asWritten")
+                      : foodCopy("We will preserve the character of your dish while adapting ingredients and portions to your nutrition profile and applicable safety requirements.")}
                   </p>
                   <button
                     type="button"
@@ -1339,7 +1394,22 @@ export default function InspirationCaptureModal({
           </div>
 
           {/* ── OPTIONS ── */}
-          {phase === "options" && (
+          {chefMode && phase === "options" && (
+            <div className="space-y-4">
+              <p className="text-sm text-white">
+                {t("chefRecipeEditor.reviewSource")}
+              </p>
+              {errorMsg && (
+                <p role="alert" className="text-sm text-red-300">{errorMsg}</p>
+              )}
+              <button type="button" onClick={extractOriginal}
+                className="w-full min-h-12 rounded-xl bg-orange-600 px-4 py-3 font-semibold text-white">
+                {t("chefRecipeEditor.extract")}
+              </button>
+            </div>
+          )}
+
+          {!chefMode && phase === "options" && (
             <div className="space-y-5">
 
               {errorMsg && (
@@ -1490,7 +1560,14 @@ export default function InspirationCaptureModal({
           )}
 
           {/* ── PROCESSING ── */}
-          {phase === "processing" && (
+          {chefMode && phase === "processing" && (
+            <div role="status" className="flex flex-col items-center gap-3 py-8">
+              <Loader2 className="h-8 w-8 animate-spin text-orange-400" />
+              <p>{t("chefRecipeEditor.extracting")}</p>
+            </div>
+          )}
+
+          {!chefMode && phase === "processing" && (
             <div className="flex flex-col items-center gap-4 py-10">
               <div className="w-16 h-16 rounded-full bg-orange-500/10 border border-orange-500/30 flex items-center justify-center">
                 <Loader2 className="h-7 w-7 text-orange-400 animate-spin" />

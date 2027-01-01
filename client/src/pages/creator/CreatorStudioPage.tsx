@@ -1,3 +1,4 @@
+import type { ChefRecipeDraft } from "@shared/chefAuthoredRecipe";
 import StudioMarketingCenter from "@/components/business/StudioMarketingCenter";
 import ChefRewardfulSetup from "@/components/kitchen/ChefRewardfulSetup";
 import { makeChefKitchenCode, chefKitchenInvitationPath } from "@shared/chefKitchenCode";
@@ -62,6 +63,7 @@ export default function CreatorStudioPage() {
   const { requestUpgrade } = useUpgradeModal();
   const [recipeMakerOpen, setRecipeMakerOpen] = useState(false);
   const [recipeEditorOpen, setRecipeEditorOpen] = useState(false);
+  const [chefDraft, setChefDraft] = useState<ChefRecipeDraft | null>(null);
 
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -160,32 +162,12 @@ export default function CreatorStudioPage() {
                 });
                 return;
               }
-              setRecipeEditorOpen(true);
+              setRecipeMakerOpen(true);
             }}
             className="w-full rounded-lg bg-slate-600 px-3 py-3 text-white font-semibold text-sm"
           >
             {t("chefWorkspace.startCookFromScratch")}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!hasActivePaidSubscription(user)) {
-                requestUpgrade({
-                  requiredTier: "essential",
-                  featureName: "Recipe Maker",
-                });
-                return;
-              }
-              leaveStudio();
-              setRecipeMakerOpen(true);
-            }}
-            className="w-full rounded-lg bg-white/10 px-3 py-3 text-white font-semibold text-sm"
-          >
-            {t("chefWorkspace.importRecipe")}
-          </button>
-          <p className="text-xs text-gray-200">
-            {t("chefWorkspace.importRecipeNote")}
-          </p>
         </section>
         </div>
 
@@ -238,18 +220,28 @@ export default function CreatorStudioPage() {
         </div>
         )}
 
-        <ChefRecipeEditor
+        {chefDraft && recipeEditorOpen && <ChefRecipeEditor
           open={recipeEditorOpen}
+          initialDraft={chefDraft}
+          onAnother={() => {
+            setRecipeEditorOpen(false);
+            setRecipeMakerOpen(true);
+          }}
           onOpenChange={setRecipeEditorOpen}
           onOpenFavorites={() => { setRecipeEditorOpen(false); leaveStudio(); setLocation(
             "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
           ); }}
-        />
+        />}
 
-        <InspirationCaptureModal
+        {recipeMakerOpen && <InspirationCaptureModal
           open={recipeMakerOpen}
           onOpenChange={setRecipeMakerOpen}
-        />
+          onChefDraft={draft => {
+            setChefDraft(draft);
+            setRecipeMakerOpen(false);
+            setRecipeEditorOpen(true);
+          }}
+        />}
 
 
 
