@@ -37,6 +37,18 @@ interface CreatorProfile {
   catalogMeals: CatalogMeal[];
 }
 
+// Colors copied from each feature's own card (Lifestyle hub and Dashboard).
+const featureGlow = {
+  dish: "radial-gradient(120% 120% at 50% 0%, rgba(251,146,60,0.75), rgba(239,68,68,0.35), rgba(0,0,0,0))",
+  favorites: "radial-gradient(120% 120% at 50% 0%, rgba(244,63,94,0.5), rgba(244,63,94,0.25), rgba(0,0,0,0))",
+  recipe: "radial-gradient(120% 120% at 50% 0%, rgba(203,213,225,0.5), rgba(203,213,225,0.25), rgba(0,0,0,0))",
+  craving: "radial-gradient(120% 120% at 50% 0%, rgba(168,85,247,0.6), rgba(236,72,153,0.35), rgba(0,0,0,0))",
+};
+
+function FeatureGlow({ color }: { color: string }) {
+  return <div aria-hidden className="pointer-events-none absolute -inset-1 rounded-xl blur-md opacity-70" style={{ background: color }} />;
+}
+
 export default function CreatorStudioPage() {
   const { t } = useTranslation();
   const [location, setLocation] = useLocation();
@@ -117,7 +129,9 @@ export default function CreatorStudioPage() {
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-          <div className="rounded-xl border border-orange-500/30 bg-black/60 p-4 space-y-3">
+          <div className="relative">
+          <FeatureGlow color={featureGlow.dish} />
+          <div className="relative h-full rounded-xl border border-orange-400/30 bg-gradient-to-r from-black via-orange-950/40 to-black p-4 space-y-3">
             <ChefHat className="h-6 w-6 text-orange-400" />
             <h2 className="font-semibold text-white">
               {t("chefWorkspace.createDish")}
@@ -136,9 +150,12 @@ export default function CreatorStudioPage() {
               {t("chefWorkspace.startCreating")}
             </button>
           </div>
+          </div>
 
-          <div className="rounded-xl border border-white/15 bg-black/60 p-4 space-y-3">
-            <BookOpen className="h-6 w-6 text-orange-400" />
+          <div className="relative">
+          <FeatureGlow color={featureGlow.favorites} />
+          <div className="relative h-full rounded-xl border border-rose-500/30 bg-gradient-to-r from-black via-rose-950/30 to-black p-4 space-y-3">
+            <BookOpen className="h-6 w-6 text-rose-400" />
             <h2 className="font-semibold text-white">
               {t("chefWorkspace.favorites")}
             </h2>
@@ -150,16 +167,19 @@ export default function CreatorStudioPage() {
               onClick={() => { leaveStudio(); setLocation(
                 "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
               ); }}
-              className="w-full rounded-lg bg-white/10 px-3 py-3 text-white font-semibold text-sm"
+              className="w-full rounded-lg bg-rose-700 px-3 py-3 text-white font-semibold text-sm"
             >
               {t("chefWorkspace.openFavorites")}
             </button>
           </div>
+          </div>
         </div>
 
 
-        <section className="rounded-xl border border-orange-500/30 bg-black/60 p-4 mb-4 space-y-3">
-          <BookOpen className="h-6 w-6 text-orange-400" />
+        <div className="relative mb-4">
+        <FeatureGlow color={featureGlow.recipe} />
+        <section className="relative rounded-xl border border-[#CBD5E1]/30 bg-gradient-to-r from-black via-[#1d1f22] to-black p-4 space-y-3">
+          <BookOpen className="h-6 w-6 text-[#CBD5E1]" />
           <h2 className="font-semibold text-white">
             {t("chefWorkspace.recipeMaker")}
           </h2>
@@ -180,11 +200,12 @@ export default function CreatorStudioPage() {
               leaveStudio();
               setRecipeMakerOpen(true);
             }}
-            className="w-full rounded-lg bg-orange-600 px-3 py-3 text-white font-semibold text-sm"
+            className="w-full rounded-lg bg-slate-600 px-3 py-3 text-white font-semibold text-sm"
           >
             {t("chefWorkspace.openRecipeMaker")}
           </button>
         </section>
+        </div>
 
         <InspirationCaptureModal
           open={recipeMakerOpen}
@@ -296,7 +317,9 @@ export default function CreatorStudioPage() {
         ) && <StudioMarketingCenter />}
 
         {/* Section 1 — Create in your style */}
-        <div className="bg-gradient-to-r from-black via-orange-950/40 to-black border border-orange-500/30 rounded-xl p-5 mb-4">
+        <div className="relative mb-4">
+        <FeatureGlow color={featureGlow.craving} />
+        <div className="relative bg-gradient-to-r from-black via-purple-950/30 to-black border border-pink-400/30 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-1">
             <Sparkles className="h-4 w-4 text-orange-400" />
             <h2 className="text-sm font-semibold text-white">Create in Your Style</h2>
@@ -306,11 +329,12 @@ export default function CreatorStudioPage() {
           </p>
           <button
             onClick={() => { leaveStudio(); setLocation("/craving-creator-landing"); }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white text-sm font-semibold transition-colors"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-purple-700 active:bg-purple-800 text-white text-sm font-semibold transition-colors"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Open Craving Creator
           </button>
+        </div>
         </div>
 
         {/* Section 2 — Saved Meals */}
