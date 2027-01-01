@@ -7716,6 +7716,9 @@
     "stay": "Stay Here"
   },
   "chefWorkspace": {
+    "cookFromScratch": "Cook from Scratch",
+    "recipeMakerLabel": "Recipe Maker",
+    "startCookFromScratch": "Start Cooking from Scratch",
     "addedToKitchen": "Added to My Kitchen",
     "addingToKitchen": "Adding…",
     "createDish": "Create a Dish",

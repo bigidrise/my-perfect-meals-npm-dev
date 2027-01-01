@@ -63,6 +63,8 @@ interface RecipeMakerAdvisoryState {
 
 interface InspirationCaptureModalProps {
   initialRecipeText?: string;
+  /** Open on Cook from Scratch instead of the photo tab. */
+  startFromScratch?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   destination?: "recipe" | "smart-scan";
@@ -219,6 +221,7 @@ export default function InspirationCaptureModal({
   profileName,
   onScanResult,
   initialRecipeText,
+  startFromScratch = false,
 }: InspirationCaptureModalProps) {
   const { t, i18n } = useTranslation();
   const { t: foodCopy } = useConsumerCopy();
@@ -354,6 +357,10 @@ export default function InspirationCaptureModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const speechRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (open && startFromScratch) setMode("text");
+  }, [open, startFromScratch]);
 
   const reset = useCallback(() => {
     setPhase("capture");

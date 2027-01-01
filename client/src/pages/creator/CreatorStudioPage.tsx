@@ -49,6 +49,10 @@ function FeatureGlow({ color }: { color: string }) {
   return <div aria-hidden className="pointer-events-none absolute -inset-1 rounded-xl blur-md opacity-70" style={{ background: color }} />;
 }
 
+// Chef Studio leads with Cook from Scratch. The generator cards stay wired up
+// but hidden; set to true to show them again.
+const SHOW_GENERATOR_CARDS = false;
+
 export default function CreatorStudioPage() {
   const { t } = useTranslation();
   const [location, setLocation] = useLocation();
@@ -128,7 +132,66 @@ export default function CreatorStudioPage() {
           />
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <div className="relative mb-4">
+        <FeatureGlow color={featureGlow.recipe} />
+        <section className="relative rounded-xl border border-[#CBD5E1]/30 bg-gradient-to-r from-black via-[#1d1f22] to-black p-4 space-y-3">
+          <BookOpen className="h-6 w-6 text-[#CBD5E1]" />
+          <div>
+            <h2 className="text-2xl font-bold leading-tight text-white">
+              {t("chefWorkspace.cookFromScratch")}
+            </h2>
+            <p className="mt-1 text-xs font-medium uppercase tracking-wider text-[#CBD5E1]">
+              {t("chefWorkspace.recipeMakerLabel")}
+            </p>
+          </div>
+          <p className="text-sm text-gray-200">
+            {t("chefWorkspace.recipeMakerDescription")}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!hasActivePaidSubscription(user)) {
+                requestUpgrade({
+                  requiredTier: "essential",
+                  featureName: "Recipe Maker",
+                });
+                return;
+              }
+              leaveStudio();
+              setRecipeMakerOpen(true);
+            }}
+            className="w-full rounded-lg bg-slate-600 px-3 py-3 text-white font-semibold text-sm"
+          >
+            {t("chefWorkspace.startCookFromScratch")}
+          </button>
+        </section>
+        </div>
+
+          <div className="relative mb-4">
+          <FeatureGlow color={featureGlow.favorites} />
+          <div className="relative h-full rounded-xl border border-rose-500/30 bg-gradient-to-r from-black via-rose-950/30 to-black p-4 space-y-3">
+            <BookOpen className="h-6 w-6 text-rose-400" />
+            <h2 className="font-semibold text-white">
+              {t("chefWorkspace.favorites")}
+            </h2>
+            <p className="text-sm text-gray-200">
+              {t("chefWorkspace.favoritesDescription")}
+            </p>
+            <button
+              type="button"
+              onClick={() => { leaveStudio(); setLocation(
+                "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
+              ); }}
+              className="w-full rounded-lg bg-rose-700 px-3 py-3 text-white font-semibold text-sm"
+            >
+              {t("chefWorkspace.openFavorites")}
+            </button>
+          </div>
+          </div>
+
+        {SHOW_GENERATOR_CARDS && (
+        <div className="mb-4">
           <div className="relative">
           <FeatureGlow color={featureGlow.dish} />
           <div className="relative h-full rounded-xl border border-orange-400/30 bg-gradient-to-r from-black via-orange-950/40 to-black p-4 space-y-3">
@@ -151,64 +214,12 @@ export default function CreatorStudioPage() {
             </button>
           </div>
           </div>
-
-          <div className="relative">
-          <FeatureGlow color={featureGlow.favorites} />
-          <div className="relative h-full rounded-xl border border-rose-500/30 bg-gradient-to-r from-black via-rose-950/30 to-black p-4 space-y-3">
-            <BookOpen className="h-6 w-6 text-rose-400" />
-            <h2 className="font-semibold text-white">
-              {t("chefWorkspace.favorites")}
-            </h2>
-            <p className="text-sm text-gray-200">
-              {t("chefWorkspace.favoritesDescription")}
-            </p>
-            <button
-              type="button"
-              onClick={() => { leaveStudio(); setLocation(
-                "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
-              ); }}
-              className="w-full rounded-lg bg-rose-700 px-3 py-3 text-white font-semibold text-sm"
-            >
-              {t("chefWorkspace.openFavorites")}
-            </button>
-          </div>
-          </div>
         </div>
-
-
-        <div className="relative mb-4">
-        <FeatureGlow color={featureGlow.recipe} />
-        <section className="relative rounded-xl border border-[#CBD5E1]/30 bg-gradient-to-r from-black via-[#1d1f22] to-black p-4 space-y-3">
-          <BookOpen className="h-6 w-6 text-[#CBD5E1]" />
-          <h2 className="font-semibold text-white">
-            {t("chefWorkspace.recipeMaker")}
-          </h2>
-          <p className="text-sm text-gray-200">
-            {t("chefWorkspace.recipeMakerDescription")}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!hasActivePaidSubscription(user)) {
-                requestUpgrade({
-                  requiredTier: "essential",
-                  featureName: "Recipe Maker",
-                });
-                return;
-              }
-              leaveStudio();
-              setRecipeMakerOpen(true);
-            }}
-            className="w-full rounded-lg bg-slate-600 px-3 py-3 text-white font-semibold text-sm"
-          >
-            {t("chefWorkspace.openRecipeMaker")}
-          </button>
-        </section>
-        </div>
+        )}
 
         <InspirationCaptureModal
           open={recipeMakerOpen}
+          startFromScratch
           onOpenChange={setRecipeMakerOpen}
         />
 
@@ -317,6 +328,7 @@ export default function CreatorStudioPage() {
         ) && <StudioMarketingCenter />}
 
         {/* Section 1 — Create in your style */}
+        {SHOW_GENERATOR_CARDS && (
         <div className="relative mb-4">
         <FeatureGlow color={featureGlow.craving} />
         <div className="relative bg-gradient-to-r from-black via-purple-950/30 to-black border border-pink-400/30 rounded-xl p-5">
@@ -336,6 +348,7 @@ export default function CreatorStudioPage() {
           </button>
         </div>
         </div>
+        )}
 
         {/* Section 2 — Saved Meals */}
         <div className="bg-white/5 border border-white/10 rounded-xl p-5">

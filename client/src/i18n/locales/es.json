@@ -7993,6 +7993,9 @@
     "stay": "Quedarse aquí"
   },
   "chefWorkspace": {
+    "cookFromScratch": "Cocinar desde cero",
+    "recipeMakerLabel": "Creador de recetas",
+    "startCookFromScratch": "Empezar a cocinar desde cero",
     "addedToKitchen": "Agregada a Mi Cocina",
     "addingToKitchen": "Agregando…",
     "createDish": "Crea un plato",
