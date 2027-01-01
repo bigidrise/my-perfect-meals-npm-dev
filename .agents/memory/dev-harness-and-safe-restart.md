@@ -8,3 +8,4 @@ description: Why Dev Navigator journeys and newly added schema can fail in Devel
 - Other harness journeys, and resetting a journey (account deletion), are not covered by that exception.
 
 **How to apply:** Do not widen the exception without approval. To exercise harness flows without an operator login, mount the real routes against a throwaway copy of the Development schema.
+- Test accounts also need a saved age, height and weight, or the browser route guard sends them to the Macro Calculator. Server responses alone do not show this; check harness flows by real browser navigation.

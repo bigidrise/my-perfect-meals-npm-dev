@@ -273,6 +273,9 @@ async function createDisposableUser(params: {
       dailyProteinTarget: params.onboardingComplete ? 150 : null,
       dailyCarbsTarget: params.onboardingComplete ? 200 : null,
       dailyFatTarget: params.onboardingComplete ? 65 : null,
+      // Chef Studio test accounts also need the saved body profile the app
+      // requires before leaving the Macro Calculator (cm / kg).
+      ...(params.simulatedBilling ? { age: 35, height: 178, weight: 80 } : {}),
     })
     .returning();
   const [created] = params.simulatedBilling
