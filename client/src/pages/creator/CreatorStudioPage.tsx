@@ -5,6 +5,7 @@ import { ChefRecipeReview } from "@/components/kitchen/ChefRecipeReview";
 import InspirationCaptureModal from "@/components/InspirationCaptureModal";
 import { hasActivePaidSubscription } from "@/lib/subscriptionCheck";
 import { useUpgradeModal } from "@/contexts/UpgradeModalContext";
+import { ChefStudioMarquee } from "@/components/kitchen/ChefStudioMarquee";
 import ChefStudioBranding from "@/components/dashboard/ChefStudioBranding";
 import { useTranslation } from "react-i18next";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
@@ -81,27 +82,22 @@ export default function CreatorStudioPage() {
     >
       <div className="px-4 pt-12 max-w-lg mx-auto">
 
-        <div
-          className="flex items-end gap-3 mb-6 rounded-2xl min-h-[180px] bg-cover bg-center p-5 border border-orange-500/20"
-          style={{
-            backgroundImage: "linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0.18)), url('/images/kitchen-marquee-hero.jpg')"
-          }}
-        >
-          <button onClick={() => setLocation(businessEntry ? "/business-center/partners" : "/lifestyle")} className="p-2 rounded-lg bg-white/5 text-white/60 hover:text-white transition-colors">
+        <div className="relative mb-3 overflow-hidden rounded-2xl border border-orange-500/20">
+          <ChefStudioMarquee displayName={displayName} />
+          <button onClick={() => setLocation(businessEntry ? "/business-center/partners" : "/lifestyle")} className="absolute left-2 top-2 p-2 rounded-lg bg-black/60 text-white">
             <ArrowLeft className="h-4 w-4" /><span className="sr-only"><BackNavigationLabel /></span>
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <ChefHat className="h-4 w-4 text-orange-400" />
-              <span className="text-xs text-orange-300 font-medium uppercase tracking-wider">Creator Studio</span>
-            </div>
-            <h1 className="text-2xl font-bold text-white leading-tight break-words">{displayName}</h1>
-            {profile?.bio && (
-              <p className="mt-2 text-sm text-white/90 whitespace-pre-wrap break-words">
-                {profile.bio}
-              </p>
-            )}
+        </div>
+        <div className="mb-6">
+          <div className="flex items-center gap-2">
+            <ChefHat className="h-4 w-4 text-orange-400" />
+            <span className="text-xs text-orange-300 font-medium uppercase tracking-wider">Creator Studio</span>
           </div>
+          {profile?.bio && (
+            <p className="mt-2 text-sm text-white/90 whitespace-pre-wrap break-words">
+              {profile.bio}
+            </p>
+          )}
         </div>
 
 
