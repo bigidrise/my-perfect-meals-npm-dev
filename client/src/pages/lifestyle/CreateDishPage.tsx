@@ -1,4 +1,5 @@
 import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { announceChefStudioCompletion } from "@/lib/chefStudioTrip";
 import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useState, useEffect, useRef } from "react";
@@ -526,6 +527,7 @@ export default function CreateDishPage() {
   }, [mealOptions]);
 
   const handleSelectMeal = (mealId: string) => {
+    announceChefStudioCompletion();
     const meal = selectCreateDishById(mealOptions, mealId);
     if (!meal) return;
     // Do NOT clear mealOptions here — the other choices should stay visible
@@ -682,6 +684,7 @@ export default function CreateDishPage() {
       setSelectedDishId(meal.id);
       setSelectedConceptId(conceptId);
       setGeneratedMeals([]);
+      announceChefStudioCompletion();
       setMealCardScrollTick((tick) => tick + 1);
       addRecentMeal(meal.name);
       saveDishCache({ generatedMeal: meal, servings, generatedAtISO: new Date().toISOString() });
@@ -1228,6 +1231,7 @@ export default function CreateDishPage() {
 
       stopProgressTicker();
       setGeneratedMeals([{ ...meal, servings: meal.servings ?? servings }]);
+      announceChefStudioCompletion();
 
       saveDishCache({
         generatedMeal: meal,

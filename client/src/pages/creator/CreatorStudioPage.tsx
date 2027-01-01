@@ -15,6 +15,7 @@ import { ChefHat, Sparkles, BookOpen, Plus, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiUrl } from "@/lib/resolveApiBase";
 import { getAuthHeaders } from "@/lib/auth";
+import { startChefStudioTrip } from "@/lib/chefStudioTrip";
 
 interface CatalogMeal {
   id: string;
@@ -45,6 +46,7 @@ export default function CreatorStudioPage() {
 
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const leaveStudio = () => startChefStudioTrip(user?.id, location);
 
   useEffect(() => {
     document.title = "Creator Studio — My Perfect Meals";
@@ -130,9 +132,9 @@ export default function CreatorStudioPage() {
             <button
               type="button"
               disabled={!profile?.slug}
-              onClick={() => profile?.slug && setLocation(
+              onClick={() => { if (!profile?.slug) return; leaveStudio(); setLocation(
                 `/lifestyle/create-a-dish?kitchen=${encodeURIComponent(profile.slug)}`
-              )}
+              ); }}
               className="w-full rounded-lg bg-orange-600 px-3 py-3 text-white font-semibold text-sm disabled:opacity-50"
             >
               {t("chefWorkspace.startCreating")}
@@ -149,9 +151,9 @@ export default function CreatorStudioPage() {
             </p>
             <button
               type="button"
-              onClick={() => setLocation(
+              onClick={() => { leaveStudio(); setLocation(
                 "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
-              )}
+              ); }}
               className="w-full rounded-lg bg-white/10 px-3 py-3 text-white font-semibold text-sm"
             >
               {t("chefWorkspace.openFavorites")}
@@ -179,6 +181,7 @@ export default function CreatorStudioPage() {
                 });
                 return;
               }
+              leaveStudio();
               setRecipeMakerOpen(true);
             }}
             className="w-full rounded-lg bg-orange-600 px-3 py-3 text-white font-semibold text-sm"
@@ -306,7 +309,7 @@ export default function CreatorStudioPage() {
             Generate meals through the Craving Creator — every result is styled to your system's techniques, flavors, and voice.
           </p>
           <button
-            onClick={() => setLocation("/craving-creator-landing")}
+            onClick={() => { leaveStudio(); setLocation("/craving-creator-landing"); }}
             className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white text-sm font-semibold transition-colors"
           >
             <Sparkles className="h-3.5 w-3.5" />

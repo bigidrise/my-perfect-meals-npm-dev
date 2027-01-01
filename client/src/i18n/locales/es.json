@@ -7987,6 +7987,11 @@
     "approval": "Este programa independiente requiere la aprobación del fundador. Las condiciones del programa de afiliados estándar no cambian.",
     "cta": "Explorar Chef Studio"
   },
+  "chefStudioReturn": {
+    "title": "¿Volver a tu Chef Studio?",
+    "return": "Volver a Chef Studio",
+    "stay": "Quedarse aquí"
+  },
   "chefWorkspace": {
     "createDish": "Crea un plato",
     "createDishDescription": "Crea comidas con la identidad culinaria de tu cocina.",

@@ -7710,6 +7710,11 @@
     "approval": "This separate partner program requires founder approval. Standard affiliate terms remain unchanged.",
     "cta": "Explore Chef Studio"
   },
+  "chefStudioReturn": {
+    "title": "Back to your Chef Studio?",
+    "return": "Return to Chef Studio",
+    "stay": "Stay Here"
+  },
   "chefWorkspace": {
     "createDish": "Create a Dish",
     "createDishDescription": "Create meals using your kitchen's culinary identity.",

@@ -1,4 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { announceChefStudioCompletion } from "@/lib/chefStudioTrip";
 import { post } from "@/lib/api";
 import { canLogNutrition } from "@shared/knownNutrition";
 import { WalkthroughPageButton } from "@/components/walkthrough/WalkthroughControls";
@@ -39,6 +40,7 @@ export default function SavedMeals() {
         title: t("chefWorkspace.draftAdded"),
         description: t("chefWorkspace.draftDescription"),
       });
+      announceChefStudioCompletion();
     } catch {
       toast({
         title: t("chefWorkspace.draftFailed"),

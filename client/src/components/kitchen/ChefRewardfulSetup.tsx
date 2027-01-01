@@ -1,3 +1,4 @@
+import { startChefStudioTrip } from "@/lib/chefStudioTrip";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
@@ -15,7 +16,7 @@ type SetupStatus =
 export default function ChefRewardfulSetup() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
 
   const { data, isLoading, isError } = useQuery<{
     status: SetupStatus
@@ -73,7 +74,7 @@ export default function ChefRewardfulSetup() {
       {!isLoading && status === "membershipRequired" && (
         <button
           type="button"
-          onClick={() => setLocation("/pricing?plan=mpm_ultimate")}
+          onClick={() => { startChefStudioTrip(user?.id, location); setLocation("/pricing?plan=mpm_ultimate"); }}
           className="w-full rounded-lg bg-orange-600 p-3 text-white font-semibold"
         >
           {t("chefRewardful.membership")}

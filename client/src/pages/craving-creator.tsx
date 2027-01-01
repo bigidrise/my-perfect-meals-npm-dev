@@ -1,4 +1,5 @@
 import { isIncompleteNutrition } from "@shared/knownNutrition";
+import { announceChefStudioCompletion } from "@/lib/chefStudioTrip";
 import { caloriesText, gramsText } from "@/lib/macroDisplay";
 import { MealSafetyHeading } from "@/components/MealSafetyHeading";
 import { useConsumerCopy as useHeadingCopy } from "@/i18n/useConsumerCopy";
@@ -473,6 +474,7 @@ export default function CravingCreator() {
   }, [selectedMealId, mealOptions, generatedMeals, cravingInput, servings]);
 
   const handleSelectMeal = (mealId: string) => {
+    announceChefStudioCompletion();
     const meal = selectCreateDishById(mealOptions, mealId);
     if (!meal) return;
     // Do NOT clear mealOptions here — the other choices stay visible
@@ -702,6 +704,7 @@ export default function CravingCreator() {
       setSelectedMealId(null);
       setGeneratedMeals([completedMeal]);
       setSelectedConceptId(conceptId);
+      announceChefStudioCompletion();
       setMealCardScrollTick((tick) => tick + 1);
       addRecentMeal(meal.name);
       saveCravingCache({
@@ -1011,6 +1014,7 @@ export default function CravingCreator() {
 
       stopProgressTicker();
       setGeneratedMeals([{ ...meal, servings: meal.servings ?? servings }]);
+      announceChefStudioCompletion();
       hydrateImages([meal], { initialGeneration: true });
 
       // Immediately cache the new meal so it survives navigation/refresh
