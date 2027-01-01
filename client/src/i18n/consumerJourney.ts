@@ -14,6 +14,7 @@ import { consumerDailyDisplaySpanish } from "./consumerDailyDisplayCopy";
 import { approvedTrainingExplanationSpanish } from "./approvedTrainingExplanations";
 
 export const consumerSpanish: Record<string, string> = {
+  "Enter a cuisine name, not an email address.": "Introduce el nombre de una cocina, no una dirección de correo electrónico.",
   // GlucoseGuard educational explainer.
   "Elevated Glucose": "Glucosa elevada",
   "In-Range Glucose": "Glucosa dentro del rango",

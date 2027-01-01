@@ -1,3 +1,7 @@
+import {
+  isInvalidCuisinePreference,
+  normalizeCuisinePreference,
+} from "@shared/cuisinePreference";
 import { createVoiceTranscription } from "./routes/voiceTranscription";
 import { developmentTestOnly } from "./middleware/developmentTestOnly";
 import { phoneState } from "./services/phoneVerification";
@@ -5249,6 +5253,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timezoneChangeConfirmed,
       } = req.body;
       
+      if (isInvalidCuisinePreference(cuisinePreference)) {
+        return res.status(400).json({
+          error: "Enter a cuisine name, not an email address.",
+          code: "INVALID_CUISINE_PREFERENCE",
+        });
+      }
+
       // Build update object with only provided fields
       const updateData: any = {};
       if (firstName !== undefined) updateData.firstName = firstName;
@@ -5333,7 +5344,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (goalTarget !== undefined) updateData.goalTarget = goalTarget;
       if (goalTimelineWeeks !== undefined) updateData.goalTimelineWeeks = goalTimelineWeeks;
       if (goalStartDate !== undefined) updateData.goalStartDate = goalStartDate ? new Date(goalStartDate) : null;
-      if (cuisinePreference !== undefined) updateData.cuisinePreference = cuisinePreference;
+      if (cuisinePreference !== undefined) updateData.cuisinePreference = normalizeCuisinePreference(cuisinePreference);
       if (cuisineIntensity !== undefined) updateData.cuisineIntensity = cuisineIntensity;
       if (performanceOverlay !== undefined) updateData.performanceOverlay = performanceOverlay;
       if (performanceControlMode !== undefined) updateData.performanceControlMode = performanceControlMode;

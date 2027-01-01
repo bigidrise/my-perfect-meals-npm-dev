@@ -1,3 +1,7 @@
+import {
+  isInvalidCuisinePreference,
+  normalizeCuisinePreference,
+} from "@shared/cuisinePreference";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
 import { PREGNANCY_PAGE_VISIBLE } from "@shared/familyFeatureVisibility";
@@ -267,7 +271,7 @@ function AccountEditProfilePage() {
       sweetenerPreferences: Array.isArray(u?.sweetenerPreferences)
         ? u.sweetenerPreferences
         : [],
-      cuisinePreference: (u as any)?.cuisinePreference || null,
+      cuisinePreference: normalizeCuisinePreference((u as any)?.cuisinePreference),
       cuisineIntensity: ((u as any)?.cuisineIntensity as "light" | "balanced" | "authentic" | null) || null,
     };
   }, [user]);
@@ -546,6 +550,10 @@ function AccountEditProfilePage() {
   const canContinueStep3 = true;
 
   const handleSave = async () => {
+    if (isInvalidCuisinePreference(customCuisineInput)) {
+      toast({ title: t("Enter a cuisine name, not an email address."), variant: "destructive" });
+      return;
+    }
     const savingAccountId = user?.id;
     const assertSavingAccount = () => {
       if (!savingAccountId || getCurrentUser()?.id !== savingAccountId) {
@@ -1793,12 +1801,15 @@ function AccountEditProfilePage() {
 
                   <input
                     type="text"
+                    name="mpm-profile-cuisine"
+                    autoComplete="off"
+                    aria-invalid={isInvalidCuisinePreference(customCuisineInput)}
                     placeholder={t("e.g. Armenian, Ethiopian, Caribbean, Filipino…")}
                     value={customCuisineInput}
                     onChange={(e) => {
                       const nextVal = e.target.value;
                       setCustomCuisineInput(nextVal);
-                      const trimmed = nextVal.toLowerCase().trim() || null;
+                      const trimmed = normalizeCuisinePreference(nextVal)?.toLowerCase() ?? null;
                       setForm((p) => ({
                         ...p,
                         cuisinePreference: trimmed,

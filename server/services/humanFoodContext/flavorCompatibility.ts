@@ -1,3 +1,4 @@
+import { normalizeCuisinePreference } from "@shared/cuisinePreference";
 import type {
   HumanFoodFlavorContext,
   ResolvedFoodPreference,
@@ -119,8 +120,8 @@ export function resolveFlavorCompatibility(
     preference(null, profile.palateFlavorStyle, "classic"),
   );
   const cuisine = requestFirst(
-    request.cuisine,
-    preference(profile.cuisinePreference, null),
+    normalizeCuisinePreference(request.cuisine),
+    preference(normalizeCuisinePreference(profile.cuisinePreference), null),
   );
   const cuisineIntensity = requestFirst(
     request.cuisineIntensity,

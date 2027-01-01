@@ -1,3 +1,4 @@
+import { normalizeCuisinePreference } from "@shared/cuisinePreference";
 import { validateCardiacSnackIngredients } from "./snackCompatibilityRepair";
 import { heartFailureBlockedIngredients } from "./guardrails/prompt/heartFailurePromptBuilder";
 import { ADAPTABLE_DISH_NAME_TERMS, hasPreparedDishComponent } from "./allergyGuardrails";
@@ -1693,7 +1694,7 @@ export async function loadUserProtocolEnvelope(
       avoidances,
       preferences,
       procedural,
-      cuisinePreference: user.cuisinePreference ?? null,
+      cuisinePreference: normalizeCuisinePreference(user.cuisinePreference),
       cuisineIntensity: (user.cuisineIntensity as "light" | "balanced" | "authentic" | null) ?? null,
       diabeticGuidance,
       hasDiabetes,
@@ -2270,7 +2271,7 @@ When possible, incorporate: ${prefList}.`;
   }
 
   // ── CUISINE CULTURAL GROUNDING (culture-first generation — below all safety/diet tiers) ───
-  if (envelope.cuisinePreference) {
+  if (normalizeCuisinePreference(envelope.cuisinePreference)) {
     const intensity = envelope.cuisineIntensity ?? "balanced";
 
     // Determine whether this user has active health-directive constraints.

@@ -1,3 +1,4 @@
+import { isInvalidCuisinePreference } from "@shared/cuisinePreference";
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, AuthenticatedRequest } from "../middleware/requireAuth";
@@ -22,7 +23,10 @@ const ProfileCreateSchema = z.object({
   avoidedFoods: z.array(z.string()).optional(),
   likedFoods: z.array(z.string()).optional(),
   preferredSweeteners: z.array(z.string()).optional(),
-  cuisinePreference: z.string().nullable().optional(),
+  cuisinePreference: z.string().nullable().optional().refine(
+    value => !isInvalidCuisinePreference(value),
+    { message: "Enter a cuisine name, not an email address." },
+  ),
   cuisineIntensity: z.enum(["light", "balanced", "authentic"]).nullable().optional(),
   palateSpiceTolerance: z.enum(["none", "mild", "medium", "hot"]).optional(),
   palateSeasoningIntensity: z.enum(["light", "balanced", "bold"]).optional(),
