@@ -1,3 +1,4 @@
+import { requireClinicalAccess } from "../middleware/requireClinicalAccess";
 import { checkPersonalAffiliateCommercialEligibility } from "../services/personalAffiliateEligibility";
 import { getChefStudioCapacity } from "@shared/chefStudioCapacity";
 import { createHash as chefRecipeHash } from "node:crypto";
@@ -255,6 +256,7 @@ export function registerCreatorRoutes(app: Express) {
   app.post(
     "/api/creator/kitchen-invite/:slug/join",
     requireAuth,
+    requireClinicalAccess,
     async (req: any, res) => {
       const userId = (req as AuthenticatedRequest).authUser.id;
 

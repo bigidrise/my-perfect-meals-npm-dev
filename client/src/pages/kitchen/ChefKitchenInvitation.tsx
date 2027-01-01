@@ -5,7 +5,7 @@ import { ChefHat } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { getAuthHeaders } from "@/lib/auth";
 import { apiUrl } from "@/lib/resolveApiBase";
-import { hasActivePaidSubscription } from "@/lib/subscriptionCheck";
+import { isClinicalOrAbove } from "@/lib/subscriptionCheck";
 import {
   buildAuthUrl,
   savePostOnboardingReturnTo,
@@ -63,15 +63,15 @@ export default function ChefKitchenInvitation() {
   async function joinKitchen() {
     if (!kitchen || !signedIn || joining) return;
 
+    if (!isClinicalOrAbove(user)) {
+      savePostOnboardingReturnTo(invitation);
+      setLocation("/pricing?plan=mpm_ultimate");
+      return;
+    }
+
     if (!user?.onboardingCompletedAt) {
       savePostOnboardingReturnTo(invitation);
-
-      // Use current membership and onboarding policies.
-      setLocation(
-        hasActivePaidSubscription(user)
-          ? "/onboarding"
-          : "/pricing?plan=mpm_premium"
-      );
+      setLocation("/onboarding");
       return;
     }
 
@@ -95,6 +95,12 @@ export default function ChefKitchenInvitation() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (data.code === "CLINICAL_REQUIRED") {
+          savePostOnboardingReturnTo(invitation);
+          setLocation("/pricing?plan=mpm_ultimate");
+          return;
+        }
+
         if (data.code === "NUTRITION_ONBOARDING_REQUIRED") {
           savePostOnboardingReturnTo(invitation);
           setLocation("/onboarding");
@@ -210,11 +216,11 @@ export default function ChefKitchenInvitation() {
               >
                 {joining
                   ? t("common.loading")
-                  : !user?.onboardingCompletedAt
-                    ? hasActivePaidSubscription(user)
+                  : !isClinicalOrAbove(user)
+                    ? t("chefInvitation.viewPlans")
+                    : !user?.onboardingCompletedAt
                       ? t("chefInvitation.completeProfile")
-                      : t("chefInvitation.viewPlans")
-                    : t("chefInvitation.join")}
+                      : t("chefInvitation.join")}
               </button>
             )}
           </>

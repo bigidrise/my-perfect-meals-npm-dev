@@ -1,5 +1,7 @@
 {
   "chefRecipeEditor": {
+    "equipment": "Utensilios necesarios (opcional)",
+    "equipmentHint": "Un artículo por línea. Déjalo vacío para recibir sugerencias automáticas.",
     "reviewSource": "Extrae tu receta original para revisarla, sin cambiar intencionalmente los ingredientes ni las cantidades.",
     "extract": "Extraer mi receta",
     "extracting": "Leyendo tu receta original…",
@@ -8137,7 +8139,7 @@
     "personalize": "Adapta las comidas a tu perfil nutricional y preferencias.",
     "favorites": "Guarda tus comidas favoritas.",
     "dashboard": "Regresa a la cocina de tu chef desde tu panel.",
-    "plan": "Explora My Perfect Meals Pro — $29.99 al mes. Debes configurar tu perfil nutricional antes de unirte.",
+    "plan": "Membresía Signature Kitchen — $44.99 al mes. Incluye acceso completo a My Perfect Meals Clinical. Completa tu perfil nutricional antes de unirte.",
     "createAccount": "Crea tu cuenta",
     "signIn": "¿Ya tienes una cuenta? Inicia sesión",
     "completeProfile": "Completar mi perfil nutricional",
@@ -8148,6 +8150,7 @@
     "joinFailed": "No se pudo acceder a esta cocina. Inténtalo de nuevo."
   },
   "chefCatalog": {
+    "equipment": "Equipo necesario",
     "wholeRecipeAmounts": "Las cantidades son para la receta completa ({{count}} porciones).",
     "nutritionPerServing": "Nutrición por porción",
     "calories": "Calorías",
@@ -8285,11 +8288,14 @@
     "patients": "pacientes"
   },
   "pricingChef": {
+    "followerBenefit6": "Membresía Clinical completa de My Perfect Meals",
+    "followerBenefit5": "Guarda tus comidas favoritas",
+    "joinKitchen": "Únete a la cocina de tu chef",
     "raceHeading": "Estudio de chefs — Carrera hacia los 100",
     "membershipTitle": "Membresía del chef",
     "perMonth": " / mes",
     "apply": "Explorar y solicitar acceso",
-    "followersTitle": "Seguidores del chef — Pro",
+    "followersTitle": "Membresía Signature Kitchen",
     "viewPro": "Ver membresía Pro",
     "approvedCreators": "Para creadores culinarios aprobados. Sin costo de desarrollo personalizado para participar.",
     "memberBenefit1": "Estudio de chef personalizado",
@@ -8298,10 +8304,10 @@
     "memberBenefit4": "Recursos de marketing y herramientas de referidos",
     "memberBenefit5": "50% de comisión sobre pagos elegibles durante 48 meses",
     "memberBenefit6": "Mínimo de 5.000 seguidores y aprobación",
-    "followerBenefit1": "Explora la colección publicada de tu chef",
-    "followerBenefit2": "Personaliza las recetas con tu perfil nutricional",
-    "followerBenefit3": "Guarda tus comidas favoritas",
-    "followerBenefit4": "Todas las funciones existentes de Pro"
+    "followerBenefit1": "Accede a la cocina exclusiva de tu chef",
+    "followerBenefit2": "Explora su colección de recetas",
+    "followerBenefit3": "Personaliza las recetas según tu perfil nutricional",
+    "followerBenefit4": "Cocina guiada y compras personalizadas"
   },
   "chefAdmin": {
     "application": "Solicitud Carrera hacia los 100",

@@ -6,7 +6,9 @@ import {
   chefKitchenInvitationPath
 } from "@shared/chefKitchenCode";
 
-export default function ChefKitchenCodeEntry() {
+export default function ChefKitchenCodeEntry({
+  summaryLabel,
+}: { summaryLabel?: string } = {}) {
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
   const [code, setCode] = useState("");
@@ -18,7 +20,7 @@ export default function ChefKitchenCodeEntry() {
       className="rounded-xl border border-orange-500/30 bg-black/60 p-4 mb-4"
     >
       <summary className="cursor-pointer font-semibold text-white">
-        {t("chefKitchenSharing.haveCode")}
+        {summaryLabel || t("chefKitchenSharing.haveCode")}
       </summary>
 
       <form

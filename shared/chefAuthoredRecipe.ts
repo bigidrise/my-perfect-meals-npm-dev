@@ -2,7 +2,12 @@ import { z } from "zod";
 import { readShoppingQuantity, prepareShoppingRecipeIngredient } from "./shoppingRecipeIngredient";
 
 /** A recipe exactly as a chef wrote it. Nothing here is generated or adapted. */
+export const chefRecipeEquipmentSchema = z.array(
+  z.string().trim().min(1).max(200)
+).max(40);
+
 export const chefAuthoredRecipeSchema = z.object({
+  equipment: chefRecipeEquipmentSchema.optional(),
   title: z.string().trim().min(1).max(200),
   servings: z.number().int().min(1).max(100),
   ingredients: z.array(z.object({
@@ -42,6 +47,7 @@ export function perServingIngredientLine(
 
 // An extracted draft may be incomplete. The chef must review it before saving.
 export const chefRecipeDraftSchema = z.object({
+  equipment: chefRecipeEquipmentSchema.optional(),
   title: z.string().max(200),
   servings: z.number().int().min(1).max(100).nullable(),
   ingredients: z.array(z.object({

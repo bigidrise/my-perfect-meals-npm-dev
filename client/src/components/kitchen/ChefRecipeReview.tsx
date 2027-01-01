@@ -82,6 +82,19 @@ function RecipeBody({
             ))}
           </ul>
 
+          {!!recipe.equipment?.length && (
+            <div className="space-y-2">
+              <h5 className="font-semibold text-orange-300">
+                {t("chefCatalog.equipment")}
+              </h5>
+              <ul className="list-disc pl-5 space-y-1 text-sm">
+                {recipe.equipment.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <h5 className="font-semibold text-orange-300">
             {t("chefCatalog.instructions")}
           </h5>

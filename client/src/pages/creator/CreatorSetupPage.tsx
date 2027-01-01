@@ -257,7 +257,7 @@ export default function CreatorSetupPage() {
   }
 
   if (user?.isCreator) {
-    setLocation(businessEntry ? "/business-center/creator-studio/workspace" : "/creator/studio");
+    setLocation("/creator/studio");
     return null;
   }
 

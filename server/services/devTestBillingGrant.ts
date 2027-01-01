@@ -1,14 +1,15 @@
 /**
- * Lets the Development Test Harness insert its own simulated paid accounts
- * without switching off the billing write guard.
+ * Lets the Development Test Harness insert, and on reset delete, its own
+ * simulated accounts without switching off the billing write guard.
  *
  * A write is allowed only when all of these hold:
  *   - the request passed the harness's operator check (founder/admin/sandbox);
  *   - the harness registered the exact disposable email it is creating;
  *   - the statement is a plain single-row INSERT into users for that email,
  *     with no Stripe identifier.
- * An email suffix alone grants nothing. Updates, deletes, upserts and every
- * billing table remain blocked.
+ * An email suffix alone grants nothing. Deletion is separate: only the exact
+ * account IDs a journey reset verified, by user ID or business owner ID.
+ * Updates, upserts and every billing table remain blocked.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isDevTestHarnessEnabled, isDisposableDevTestEmail } from "./devTestGuard";
@@ -43,4 +44,28 @@ export function harnessBillingInsertAllowed(text: string, values: readonly unkno
   };
   return columns.includes("email") && value(columns.indexOf("email")) === email &&
     columns.every((column, index) => !/stripe/.test(column) || value(index) === null);
+}
+
+const doomed = new AsyncLocalStorage<ReadonlySet<string>>();
+
+/** For a journey reset, after the caller loaded each account from the database. */
+export function withHarnessDeletionGrant<T>(
+  accounts: ReadonlyArray<{ id: string; email: string }>,
+  remove: () => Promise<T>,
+): Promise<T> {
+  if (!operator.getStore() || !isDevTestHarnessEnabled() || !accounts.length ||
+      !accounts.every(row => isDisposableDevTestEmail(row.email))) {
+    return remove(); // no grant: the guard decides as usual
+  }
+  return doomed.run(new Set(accounts.map(row => row.id)), remove);
+}
+
+export function harnessBillingDeleteAllowed(text: string, values: readonly unknown[]): boolean {
+  const ids = doomed.getStore();
+  if (!ids || !operator.getStore() || !isDevTestHarnessEnabled()) return false;
+  const parameters = "(?:= \\$\\d+|in \\(\\$\\d+(?:, \\$\\d+)*\\))";
+  const statement = new RegExp(
+    `^delete from (?:"users" where "users"\\."id"|"businesses" where "businesses"\\."owner_user_id") ${parameters}$`);
+  return statement.test(text) && values.length > 0 &&
+    values.every(value => typeof value === "string" && ids.has(value));
 }

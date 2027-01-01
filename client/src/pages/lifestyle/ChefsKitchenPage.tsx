@@ -67,7 +67,7 @@ import {
   KITCHEN_TIMER_DONE,
   KITCHEN_PLATING,
   KITCHEN_COOK_SETUP,
-  extractEquipmentFromInstructions,
+  resolveCookingEquipment,
 } from "@/components/copilot/scripts/kitchenStudioScripts";
 import AddToMealPlanButton from "@/components/AddToMealPlanButton";
 import FavoriteButton from "@/components/FavoriteButton";
@@ -106,6 +106,7 @@ interface GeneratedMeal {
     notes?: string;
   }>;
   instructions: string[] | string;
+  equipment?: string[];
   imageUrl?: string | null;
   calories?: number;
   protein?: number;
@@ -1169,7 +1170,10 @@ export default function ChefsKitchenPage() {
                     <div className="rounded-xl border border-amber-500/30 bg-amber-900/20 p-3">
                       <p className="text-sm font-semibold text-amber-300 mb-2">Equipment You'll Need</p>
                       <ul className="space-y-1">
-                        {extractEquipmentFromInstructions(generatedMeal.instructions).map((item, i) => (
+                        {resolveCookingEquipment(
+                          generatedMeal.instructions,
+                          generatedMeal.equipment
+                        ).map((item, i) => (
                           <li key={i} className="text-sm text-white/70 flex items-center gap-2">
                             <span className="text-amber-400">•</span>
                             {item}

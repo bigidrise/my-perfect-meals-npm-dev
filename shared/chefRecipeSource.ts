@@ -1,3 +1,4 @@
+import { chefRecipeEquipmentSchema } from "./chefAuthoredRecipe";
 import { z } from "zod";
 import { readRecipePackage } from "./recipePackage";
 import { resolveRecipeYield, resolveNutritionDivisor } from "./recipeServingContract";
@@ -24,6 +25,7 @@ const recipeSchema = z.object({
     z.array(text).min(1).max(300),
   ]),
   imageUrl: z.string().max(2000).optional(),
+  equipment: chefRecipeEquipmentSchema.optional(),
   nutritionPerServing: z.object({
     calories: z.number().finite().nonnegative(),
     protein: z.number().finite().nonnegative(),
@@ -94,10 +96,12 @@ function projectRecipe(
   fallbackYield?: number,
 ) {
   const servings = resolveRecipeYield(meal, fallbackYield);
+  const equipment = chefRecipeEquipmentSchema.safeParse(meal.equipment);
   return recipeSchema.parse({
     name: meal.name || meal.title || fallbackTitle,
     servings,
     imageUrl: projectImage(meal.imageUrl),
+    equipment: equipment.success ? equipment.data : undefined,
     nutritionPerServing: projectNutrition(meal, servings),
     ingredients: Array.isArray(meal.ingredients)
       ? meal.ingredients.map(projectIngredient)

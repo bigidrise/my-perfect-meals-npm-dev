@@ -78,7 +78,7 @@ const EQUIPMENT_KEYWORD_MAP: Array<{ keywords: string[]; equipment: string[] }> 
   { keywords: ["mash", "mashing", "smash"], equipment: ["Potato masher or fork"] },
   { keywords: ["roll out", "rolling pin", "dough"], equipment: ["Rolling pin"] },
   { keywords: ["zest", "zesting"], equipment: ["Microplane or zester"] },
-  { keywords: ["squeeze", "citrus", "lemon juice", "lime juice"], equipment: ["Citrus juicer"] },
+  { keywords: ["squeeze the lemon", "squeeze a lemon", "squeeze lemon", "squeeze the lime", "squeeze a lime", "squeeze lime", "freshly squeezed", "citrus juicer"], equipment: ["Citrus juicer"] },
   { keywords: ["dutch oven", "braise", "braising", "braised"], equipment: ["Dutch oven or heavy pot", "Oven mitts"] },
   { keywords: ["cast iron"], equipment: ["Cast iron skillet"] },
   { keywords: ["parchment", "parchment paper", "line the pan"], equipment: ["Parchment paper", "Baking sheet"] },
@@ -147,3 +147,25 @@ export const KITCHEN_PLATING =
 
 // Kitchen Finished, spoken when meal is complete
 export const KITCHEN_FINISHED = "And we're done! Enjoy your meal.";
+
+
+/** Prefer explicitly supplied equipment over automatic suggestions. */
+export function resolveCookingEquipment(
+  instructions: string | string[],
+  equipment?: unknown,
+): string[] {
+  if (
+    Array.isArray(equipment) &&
+    equipment.length > 0 &&
+    equipment.length <= 40 &&
+    equipment.every(item =>
+      typeof item === "string" &&
+      item.trim().length > 0 &&
+      item.length <= 200
+    )
+  ) {
+    return equipment;
+  }
+
+  return extractEquipmentFromInstructions(instructions);
+}

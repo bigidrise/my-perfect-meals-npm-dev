@@ -106,7 +106,7 @@ export default function ChefStudioEntry() {
           {data?.owner && (
             <button
               type="button"
-              onClick={() => setLocation("/business-center/creator-studio/workspace")}
+              onClick={() => setLocation("/creator/studio")}
               className="w-full rounded-lg bg-orange-600 p-3 text-left text-white"
             >
               <span className="block font-semibold">

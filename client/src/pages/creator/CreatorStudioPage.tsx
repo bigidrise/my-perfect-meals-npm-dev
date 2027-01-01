@@ -104,7 +104,7 @@ export default function CreatorStudioPage() {
 
         <div className="relative mb-3 overflow-hidden rounded-2xl border border-orange-500/20">
           <ChefStudioMarquee displayName={displayName} />
-          <button onClick={() => setLocation(businessEntry ? "/business-center/partners" : "/lifestyle")} className="absolute left-2 top-2 p-2 rounded-lg bg-black/60 text-white">
+          <button onClick={() => setLocation("/welcome")} className="absolute left-2 top-2 p-2 rounded-lg bg-black/60 text-white">
             <ArrowLeft className="h-4 w-4" /><span className="sr-only"><BackNavigationLabel /></span>
           </button>
         </div>
@@ -184,7 +184,7 @@ export default function CreatorStudioPage() {
             <button
               type="button"
               onClick={() => { leaveStudio(); setLocation(
-                "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
+                `/saved-meals?from=${encodeURIComponent(location)}`
               ); }}
               className="w-full rounded-lg bg-rose-700 px-3 py-3 text-white font-semibold text-sm"
             >
@@ -229,7 +229,7 @@ export default function CreatorStudioPage() {
           }}
           onOpenChange={setRecipeEditorOpen}
           onOpenFavorites={() => { setRecipeEditorOpen(false); leaveStudio(); setLocation(
-            "/saved-meals?from=%2Fbusiness-center%2Fcreator-studio%2Fworkspace"
+            `/saved-meals?from=${encodeURIComponent(location)}`
           ); }}
         />}
 

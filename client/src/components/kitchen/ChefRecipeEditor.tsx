@@ -30,6 +30,9 @@ export function ChefRecipeEditor({
   const [servings, setServings] = useState(initialDraft.servings == null ? "" : String(initialDraft.servings));
   const [rows, setRows] = useState<Row[]>(initialDraft.ingredients.length ? initialDraft.ingredients : [emptyRow()]);
   const [steps, setSteps] = useState(initialDraft.instructions.join("\n"));
+  const [equipmentText, setEquipmentText] = useState(
+    (initialDraft.equipment ?? []).join("\n")
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -40,6 +43,7 @@ export function ChefRecipeEditor({
   function startNew() {
     setTitle(""); setServings(""); setSteps(""); setError(""); setSaved(null);
     setRows([emptyRow(), emptyRow(), emptyRow()]);
+    setEquipmentText("");
   }
 
   async function save() {
@@ -48,6 +52,9 @@ export function ChefRecipeEditor({
       .filter(row => Object.values(row).some(value => value.trim()))
       .map(({ notes, ...row }) => notes.trim() ? { ...row, notes } : row);
     const instructions = steps.split("\n").map(step => step.trim()).filter(Boolean);
+    const equipment = equipmentText.split("\n")
+      .map(item => item.trim()).filter(Boolean);
+
     const count = Number(servings);
     if (!title.trim() || !Number.isInteger(count) || count < 1 || count > 100 ||
         !ingredients.length || ingredients.some(row => !row.name.trim()) || !instructions.length) {
@@ -59,6 +66,7 @@ export function ChefRecipeEditor({
     try {
       setSaved(await post<Saved>("/api/creator/recipes", {
         title, servings: count, ingredients, instructions,
+        ...(equipment.length ? { equipment } : {}),
       }));
     } catch {
       setError(t("chefRecipeEditor.failed"));
@@ -142,6 +150,13 @@ export function ChefRecipeEditor({
                 {t("chefRecipeEditor.add")}
               </button>
             </fieldset>
+
+            <label className="block space-y-1 text-sm font-semibold">
+              <span>{t("chefRecipeEditor.equipment")}</span>
+              <Textarea className={field} value={equipmentText}
+                placeholder={t("chefRecipeEditor.equipmentHint")}
+                onChange={e => setEquipmentText(e.target.value)} />
+            </label>
 
             <label className="block space-y-1 text-sm font-semibold">
               <span>{t("chefRecipeEditor.instructions")}</span>

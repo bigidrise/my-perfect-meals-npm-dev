@@ -1,3 +1,4 @@
+import ChefKitchenCodeEntry from "@/components/kitchen/ChefKitchenCodeEntry";
 import { BackNavigationLabel } from "@/components/navigation/BackNavigationLabel";
 import { useLocation } from "wouter";
 import PlannedFeaturesNotice from "@/components/coming-soon/PlannedFeaturesNotice";
@@ -1586,7 +1587,7 @@ export default function PricingPage() {
                 </h3>
 
                 <p className="text-3xl font-bold">
-                  $29.99
+                  $44.99
                   <span className="text-sm font-normal">
                     {t("pricingChef.perMonth")}
                   </span>
@@ -1598,7 +1599,9 @@ export default function PricingPage() {
                   t("pricingChef.followerBenefit1"),
                   t("pricingChef.followerBenefit2"),
                   t("pricingChef.followerBenefit3"),
-                  t("pricingChef.followerBenefit4")
+                  t("pricingChef.followerBenefit4"),
+                  t("pricingChef.followerBenefit5"),
+                  t("pricingChef.followerBenefit6")
                 ].map(label => (
                   <div key={label} className="flex gap-2 items-start">
                     <Check className="h-4 w-4 text-green-400 shrink-0 mt-1" />
@@ -1608,18 +1611,9 @@ export default function PricingPage() {
               </CardContent>
 
               <div className="p-5">
-                <Button
-                  onClick={() => document
-                    .getElementById("pricing-plan-mpm_premium")
-                    ?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "center"
-                    })
-                  }
-                  className="w-full h-auto min-h-11 py-3 whitespace-normal"
-                >
-                  {t("pricingChef.viewPro")}
-                </Button>
+                <ChefKitchenCodeEntry
+                  summaryLabel={t("pricingChef.joinKitchen")}
+                />
               </div>
             </Card>
           </div>

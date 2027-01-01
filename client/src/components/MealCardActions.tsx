@@ -45,6 +45,7 @@ interface MealData {
   description?: string;
   mealType?: string;
   instructions?: string[] | string;
+  equipment?: string[];
   notes?: string;
   ingredients?: Array<
     { name: string; amount?: string | number; unit?: string } | string
@@ -136,6 +137,7 @@ export default function MealCardActions({
       mealType: meal.mealType,
       ingredients: normalizedIngredients,
       instructions: meal.instructions,
+      equipment: meal.equipment ?? shoppingRecipe?.equipment,
       imageUrl: safeImageUrl,
       calories: meal.nutrition?.calories || meal.calories,
       protein: meal.nutrition?.protein || meal.protein,

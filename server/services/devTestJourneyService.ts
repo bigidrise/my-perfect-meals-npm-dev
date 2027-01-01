@@ -1,4 +1,4 @@
-import { or } from "drizzle-orm";
+import { or, like } from "drizzle-orm";
 import { creators } from "../db/schema/creators";
 import { creatorMeals } from "../db/schema/creatorMeals";
 import { creatorSystemConfigs } from "../db/schema/creatorSystemConfigs";
@@ -17,7 +17,7 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
-import { withHarnessBillingGrant } from "./devTestBillingGrant";
+import { withHarnessBillingGrant, withHarnessDeletionGrant } from "./devTestBillingGrant";
 import { users } from "@shared/schema";
 import {
   getEntitlementsForTier,
@@ -509,7 +509,7 @@ export async function startDevTestJourney(params: {
       lastName: "Kitchen Customer",
       language: params.language,
       onboardingComplete: true,
-      planLookupKey: "mpm_premium",
+      planLookupKey: "mpm_ultimate",
       billingState: "active",
       simulatedBilling: true,
     });
@@ -1054,17 +1054,19 @@ export async function resetDevTestJourney(journeyId: string): Promise<{
   const prefixPattern = `devtest.${journeyId.toLowerCase()}.`;
   const allPersonaIds = new Set<string>(journey?.personas.map((p) => p.userId) ?? []);
 
-  // Load candidate users from DB and strictly filter to disposable domain + matching journeyId
-  const candidates = allPersonaIds.size > 0
-    ? await db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.id, Array.from(allPersonaIds)))
+  // Load candidate users from DB and strictly filter to disposable domain + matching journeyId.
+  // Journeys are held in memory, so also find them by email after a server restart.
+  const matches = [
+    ...(allPersonaIds.size > 0 ? [inArray(users.id, Array.from(allPersonaIds))] : []),
+    ...(/^[a-z0-9-]+$/i.test(journeyId) ? [like(users.email, `${prefixPattern}%`)] : []),
+  ];
+  const candidates = matches.length
+    ? await db.select({ id: users.id, email: users.email }).from(users).where(or(...matches))
     : [];
 
-  const verifiedDisposableIds: string[] = [];
-  for (const row of candidates) {
-    if (isDisposableDevTestEmail(row.email) && row.email.toLowerCase().startsWith(prefixPattern)) {
-      verifiedDisposableIds.push(row.id);
-    }
-  }
+  const verified = candidates.filter(row =>
+    isDisposableDevTestEmail(row.email) && row.email.toLowerCase().startsWith(prefixPattern));
+  const verifiedDisposableIds: string[] = verified.map(row => row.id);
 
 
   // Creator cleanup is restricted to previously verified
@@ -1165,25 +1167,27 @@ export async function resetDevTestJourney(journeyId: string): Promise<{
     });
   }
 
-  // Clean up dependent disposable studios & businesses owned by these test accounts first
-  if (verifiedDisposableIds.length > 0) {
-    await db.delete(studioMemberships).where(inArray(studioMemberships.clientUserId, verifiedDisposableIds));
-    await db.delete(studios).where(inArray(studios.ownerUserId, verifiedDisposableIds));
-    await db.delete(businessMembers).where(inArray(businessMembers.userId, verifiedDisposableIds));
-    await db.delete(businesses).where(inArray(businesses.ownerUserId, verifiedDisposableIds));
-  }
-
   const deletedUserIds: string[] = [];
-  for (const uid of verifiedDisposableIds) {
-    try {
-      await eraseAccount(uid);
-      deletedUserIds.push(uid);
-    } catch {
-      // Fallback direct delete ONLY after strict disposable email verification above
-      await db.delete(users).where(eq(users.id, uid));
-      deletedUserIds.push(uid);
+  await withHarnessDeletionGrant(verified, async () => {
+    // Clean up dependent disposable studios & businesses owned by these test accounts first
+    if (verifiedDisposableIds.length > 0) {
+      await db.delete(studioMemberships).where(inArray(studioMemberships.clientUserId, verifiedDisposableIds));
+      await db.delete(studios).where(inArray(studios.ownerUserId, verifiedDisposableIds));
+      await db.delete(businessMembers).where(inArray(businessMembers.userId, verifiedDisposableIds));
+      await db.delete(businesses).where(inArray(businesses.ownerUserId, verifiedDisposableIds));
     }
-  }
+
+    for (const uid of verifiedDisposableIds) {
+      try {
+        await eraseAccount(uid);
+        deletedUserIds.push(uid);
+      } catch {
+        // Fallback direct delete ONLY after strict disposable email verification above
+        await db.delete(users).where(eq(users.id, uid));
+        deletedUserIds.push(uid);
+      }
+    }
+  });
 
   const clearedEmails = clearDevEmails(journeyId);
   const clearedRewardful = clearSimulatedRewardfulForJourney(journeyId);

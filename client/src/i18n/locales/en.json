@@ -1,5 +1,7 @@
 {
   "chefRecipeEditor": {
+    "equipment": "Equipment needed (optional)",
+    "equipmentHint": "One item per line. Leave blank for automatic suggestions.",
     "reviewSource": "Extract your original recipe for review. No ingredients or quantities will be intentionally changed.",
     "extract": "Extract My Recipe",
     "extracting": "Reading your original recipe…",
@@ -7860,7 +7862,7 @@
     "personalize": "Adapt meals around your personal nutrition profile and preferences.",
     "favorites": "Save your favorite meals.",
     "dashboard": "Return to your chef's kitchen from your dashboard.",
-    "plan": "Explore My Perfect Meals Pro — $29.99/month. Personal nutrition setup is required before joining.",
+    "plan": "Signature Kitchen Membership — $44.99/month. Includes full Clinical-level My Perfect Meals access. Complete your personal nutrition profile before joining.",
     "createAccount": "Create Your Account",
     "signIn": "Already a Member? Sign In",
     "completeProfile": "Complete My Nutrition Profile",
@@ -7871,6 +7873,7 @@
     "joinFailed": "Unable to join this kitchen. Please try again."
   },
   "chefCatalog": {
+    "equipment": "Equipment needed",
     "wholeRecipeAmounts": "Amounts are for the whole recipe ({{count}} servings).",
     "nutritionPerServing": "Nutrition per serving",
     "calories": "Calories",
@@ -8008,11 +8011,14 @@
     "patients": "patients"
   },
   "pricingChef": {
+    "followerBenefit6": "Full My Perfect Meals Clinical membership",
+    "followerBenefit5": "Save your favorite meals",
+    "joinKitchen": "Join Your Chef's Kitchen",
     "raceHeading": "Chef Studio — Race to 100",
     "membershipTitle": "Chef Studio Membership",
     "perMonth": " / month",
     "apply": "Explore Chef Studio & Apply",
-    "followersTitle": "Chef's Followers — Pro",
+    "followersTitle": "Signature Kitchen Membership",
     "viewPro": "View Pro Membership",
     "approvedCreators": "For approved culinary creators. No custom-build fee to participate.",
     "memberBenefit1": "Your personalized Chef Studio",
@@ -8021,10 +8027,10 @@
     "memberBenefit4": "Marketing and referral resources",
     "memberBenefit5": "50% commission on qualifying payments for 48 months",
     "memberBenefit6": "Minimum 5,000 followers and approval",
-    "followerBenefit1": "Explore your chef's published recipe library",
-    "followerBenefit2": "Personalize recipes to your nutrition profile",
-    "followerBenefit3": "Save your favorite meals",
-    "followerBenefit4": "All existing Pro features"
+    "followerBenefit1": "Access your chef's Signature Kitchen",
+    "followerBenefit2": "Explore your chef's signature recipe collection",
+    "followerBenefit3": "Personalize recipes to your nutrition profile",
+    "followerBenefit4": "Guided Cooking and personalized shopping"
   },
   "chefAdmin": {
     "application": "Race to 100 Application",

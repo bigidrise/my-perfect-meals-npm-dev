@@ -50,3 +50,24 @@ it("grants nothing outside local Development", () => {
   return expect(m.runAsHarnessOperator("founder", () => m.withHarnessBillingGrant(email,
     async () => m.assertNoDevelopmentBillingWrite(insert, [email, "mpm_ultimate"])))).rejects.toThrow();
 });
+
+const owned = [{ id: "u1", email }];
+const removeUser = 'delete from "users" where "users"."id" = $1';
+const removeBusinesses = 'delete from "businesses" where "businesses"."owner_user_id" in ($1, $2)';
+
+it("allows reset to delete only the verified disposable accounts", async () => {
+  const m = load();
+  const run = (sql: string, values: unknown[], accounts = owned) =>
+    m.runAsHarnessOperator("founder", () => m.withHarnessDeletionGrant(accounts,
+      async () => m.assertNoDevelopmentBillingWrite(sql, values)));
+  await expect(run(removeUser, ["u1"])).resolves.toBeUndefined();
+  await expect(run(removeBusinesses, ["u1", "u1"])).resolves.toBeUndefined();
+  await expect(run(removeUser, ["someone-else"])).rejects.toThrow();
+  await expect(run(removeBusinesses, ["u1", "someone-else"])).rejects.toThrow();
+  await expect(run('delete from "users"', [])).rejects.toThrow();
+  await expect(run(removeUser + " or true", ["u1"])).rejects.toThrow();
+  await expect(run('delete from "subscriptions" where "user_id" = $1', ["u1"])).rejects.toThrow();
+  await expect(run(removeUser, ["u1"], [{ id: "u1", email: "customer@example.com" }])).rejects.toThrow();
+  await expect(m.withHarnessDeletionGrant(owned,
+    async () => m.assertNoDevelopmentBillingWrite(removeUser, ["u1"]))).rejects.toThrow();
+});

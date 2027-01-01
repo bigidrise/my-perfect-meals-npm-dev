@@ -490,7 +490,7 @@ export default function DevNavigator() {
         { path: "/business-center/creator-studio", label: t("devToolsCopy.chefStep3") },
         { path: "/business-center/creator-studio/start", label: t("devToolsCopy.chefStep4") },
         { path: "/business-center/creator-studio/setup", label: t("devToolsCopy.chefStep5") },
-        { path: "/business-center/creator-studio/workspace", label: t("devToolsCopy.chefStep6") },
+        { path: "/creator/studio", label: t("devToolsCopy.chefStep6") },
       ] }, section]
       : [section]);
   const [open, setOpen] = useState(false);

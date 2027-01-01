@@ -31,6 +31,9 @@ export function buildChefAuthoredMeal(
     title: recipe.title,
     ingredients,
     instructions: recipe.instructions,
+    ...(recipe.equipment?.length
+      ? { equipment: recipe.equipment }
+      : {}),
     servings: recipe.servings,
     recipeYield: recipe.servings,
     shoppingRecipeYield: recipe.servings,

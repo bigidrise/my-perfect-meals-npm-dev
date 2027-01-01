@@ -187,7 +187,8 @@ export default function SavedMeals() {
           <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
             <button
               onClick={() => setLocation(
-                returnPath === "/business-center/creator-studio/workspace"
+                (returnPath === "/creator/studio" ||
+                  returnPath === "/business-center/creator-studio/workspace")
                   ? returnPath
                   : "/dashboard"
               )}
@@ -214,15 +215,6 @@ export default function SavedMeals() {
           <HowThisWorksLink featureKey="savedMeals" labelKey="tutorialControl.howItWorks" />
           <WalkthroughPageButton />
         </div>
-        {returnPath === "/business-center/creator-studio/workspace" && user?.isCreator && (
-          <button
-            type="button"
-            onClick={() => setLocation("/business-center/creator-studio/workspace")}
-            className="w-full rounded-lg border border-orange-500/30 bg-orange-500/10 p-3 text-orange-300 font-semibold text-sm"
-          >
-            {t("chefWorkspace.backToStudio")}
-          </button>
-        )}
         {isLoading && (
           <div className="flex justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-white/50" />
