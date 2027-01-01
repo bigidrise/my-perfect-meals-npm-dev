@@ -329,7 +329,7 @@ export default function CreatorStudioPage() {
           </p>
           <button
             onClick={() => { leaveStudio(); setLocation("/craving-creator-landing"); }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-purple-700 active:bg-purple-800 text-white text-sm font-semibold transition-colors"
+            className="flex w-full items-center justify-center gap-2 px-3 py-3 rounded-lg bg-purple-700 active:bg-purple-800 text-white text-sm font-semibold transition-colors"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Open Craving Creator
