@@ -5,6 +5,6 @@
 # Architecture: docs/responsive-ui-regression-guard.md Gate 1
 #
 # pre-publish-validate.sh section 7a reads this file.
-timestamp=2026-12-17T22:19:40Z
+timestamp=2027-01-01T02:52:19Z
 universal_modal_sha256=b21e28ed44b0b54de438f52f8990781adb15aae91a8fddc9a257461455b3b837
-dialog_sha256=2ac90c6d1b87c62f977d0d6027ffe1255dccc157bde5aacaa5ab3d8062b7f932
+dialog_sha256=d16035c665ff499c4e645efd7e64b20c7f611832a741670d4b261d56ffbdbc66

@@ -974,7 +974,11 @@ export default function InspirationCaptureModal({
       onOpenChange={handleClose}
       rawLayout
       showCloseButton={false}
-      className="bg-black/95 border-white/10 text-white max-w-lg w-full max-h-[90vh] overflow-y-auto rounded-2xl p-0"
+      className={`bg-black/95 border-white/10 text-white max-w-lg w-full max-h-[90vh] overflow-y-auto rounded-2xl p-0 ${
+        recipeTour.panel
+          ? "[@media(max-height:450px)_and_(min-width:640px)]:max-w-3xl [@media(max-height:450px)_and_(min-width:640px)]:w-[calc(100vw-2rem)]"
+          : ""
+      }`}
     >
         {/* Safe-area-aware container — top/bottom padding uses env() so iPhone notch/home-indicator
             never overlaps the title or action buttons. Horizontal padding stays fixed at 1.5 rem.
@@ -1036,7 +1040,15 @@ export default function InspirationCaptureModal({
             </p>
           </DialogHeader>
 
-          {recipeTour.panel}
+          {/* Keep the walkthrough and capture controls side by side on short landscape screens. */}
+          <div className={recipeTour.panel
+            ? "contents [@media(max-height:450px)_and_(min-width:640px)]:grid [@media(max-height:450px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:450px)_and_(min-width:640px)]:items-start [@media(max-height:450px)_and_(min-width:640px)]:gap-4"
+            : "contents"}>
+          {recipeTour.panel && (
+            <div className="contents [@media(max-width:639px)_and_(max-height:740px)]:block [@media(max-width:639px)_and_(max-height:740px)]:max-h-[min(180px,28dvh)] [@media(max-width:639px)_and_(max-height:740px)]:overflow-y-auto">
+              {recipeTour.panel}
+            </div>
+          )}
 
           {isSmartScan && profileType === "human" && (
             <div className="flex justify-end mb-5">
@@ -1046,7 +1058,7 @@ export default function InspirationCaptureModal({
 
           {/* ── CAPTURE ── */}
           {(phase === "capture" || phase === "error") && (
-            <div className="space-y-5 [@media(max-height:450px)]:space-y-2">
+            <div className="min-w-0 space-y-5 [@media(max-height:450px)]:space-y-2">
               <div className={!isSmartScan && profileType === "human"
                 ? "grid grid-cols-3 gap-2 [&_button]:w-full [&_button]:h-8 [&_button]:px-1 [&_button]:whitespace-normal [&_button]:leading-tight [&_button]:text-[9px]"
                 : "flex gap-2 justify-center flex-wrap"}>
@@ -1312,6 +1324,8 @@ export default function InspirationCaptureModal({
               )}
             </div>
           )}
+
+          </div>
 
           {/* ── OPTIONS ── */}
           {phase === "options" && (

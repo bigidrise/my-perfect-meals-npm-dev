@@ -255,7 +255,13 @@ async function mockAuth(page: Page): Promise<void> {
 // ── Navigate to /dashboard and open InspirationCaptureModal ───────────────
 // Returns the [role="dialog"] locator once it is visible on screen.
 async function openModal(page: Page) {
+  // Cold test-server compilation can outlast the card lookup.
+  test.setTimeout(60_000);
   await page.goto("/dashboard");
+  await expect(
+    page.getByRole("status", { name: "My Perfect Meals startup" }),
+    "Application startup must finish before checking dashboard controls",
+  ).toBeHidden({ timeout: 30_000 });
 
   // The Recipe Maker card has data-testid="card-recipe-scan" on /dashboard.
   // Clicking it calls setShowInspirationModal(true) when the user has
