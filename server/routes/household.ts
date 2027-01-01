@@ -25,7 +25,6 @@ const ProfileCreateSchema = z.object({
   preferredSweeteners: z.array(z.string()).optional(),
   cuisinePreference: z.string().nullable().optional().refine(
     value => !isInvalidCuisinePreference(value),
-    { message: "Enter a cuisine name, not an email address." },
   ),
   cuisineIntensity: z.enum(["light", "balanced", "authentic"]).nullable().optional(),
   palateSpiceTolerance: z.enum(["none", "mild", "medium", "hot"]).optional(),
@@ -120,7 +119,13 @@ router.post("/profiles", requireAuth, async (req, res) => {
 
     const parsed = ProfileCreateSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: "Invalid profile data", details: parsed.error.flatten() });
+      return res.status(400).json({
+        error: "Invalid profile data",
+        ...(isInvalidCuisinePreference(req.body?.cuisinePreference)
+          ? { code: "INVALID_CUISINE_PREFERENCE" }
+          : {}),
+        details: parsed.error.flatten(),
+      });
     }
 
     const [profile] = await db
@@ -160,7 +165,13 @@ router.put("/profiles/:id", requireAuth, async (req, res) => {
 
     const parsed = ProfileUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: "Invalid profile data", details: parsed.error.flatten() });
+      return res.status(400).json({
+        error: "Invalid profile data",
+        ...(isInvalidCuisinePreference(req.body?.cuisinePreference)
+          ? { code: "INVALID_CUISINE_PREFERENCE" }
+          : {}),
+        details: parsed.error.flatten(),
+      });
     }
 
     const [profile] = await db
