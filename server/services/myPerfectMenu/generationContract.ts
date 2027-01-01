@@ -20,6 +20,8 @@ const dessertSourceSchema = generatedMenuConceptSchema.extend({
   description: z.string().trim().min(3).max(4000),
 });
 
+export const NO_COMPATIBLE_OPTION = "no_compatible_option:response";
+
 const generatedMenuEnvelopeSchema = z.object({
   concepts: z.array(z.unknown()).min(1).max(8),
 });
@@ -154,6 +156,15 @@ export function parseGeneratedMenuCandidates(
     options?.recoverMealMetadata === true;
   const diagnostic = dessertRepair && developmentSnackRepairEnabled()
     ? options?.onDiagnostic : undefined;
+  // An explicit empty list is the contract's "no compatible idea" answer, not a
+  // formatting error. It must not be fed back as a field the model has to fill.
+  if (isRecord(value) && Array.isArray(value.concepts) && value.concepts.length === 0) {
+    diagnostic?.({
+      stage: "schema", attempt: options!.attempt, candidateId: `a${options!.attempt}:envelope`,
+      outcome: "valid", repairAttempted: false, repairSucceeded: false,
+    });
+    return { candidates: [], rejectionCodes: [NO_COMPATIBLE_OPTION], metadataRepairCount: 0, repairInstructions: [] };
+  }
   const normalized = normalizeGeneratedMenuResponse(value, ideaType,
     dessertRepair ? { preserveValidFoodIdentityFields: true } : undefined);
   const envelope = generatedMenuEnvelopeSchema.safeParse(normalized);
@@ -295,6 +306,7 @@ export function cuisineLabelsCompatible(actual: string, required: string): boole
 }
 
 export function rejectionCategory(reason: string): string {
+  if (reason === NO_COMPATIBLE_OPTION) return "no_compatible_option";
   if (reason.startsWith("dietary:")) return "dietary_violation";
   if (reason.startsWith("forbidden_ingredient:")) return "allergen_or_avoidance_violation";
   if (reason.startsWith("cuisine_mismatch:")) return "cuisine_mismatch";

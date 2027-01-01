@@ -2,14 +2,15 @@ import { z } from "zod";
 import type { MyPerfectMenuCategory } from "@shared/myPerfectMenuCategory";
 import { chatJson } from "../../utils/openaiSafe";
 
-/** This repair is approved for the unpublished Development runtime only. */
+/**
+ * Gates only the extra AI second-opinion review (a paid call). Generation
+ * guidance and response recovery are the same in every runtime.
+ */
 export function developmentMenuOccasionEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return env.NODE_ENV === "development" && !env.REPLIT_DEPLOYMENT;
 }
-
-export const MENU_OCCASION_POLICY = "meal-occasion-v1";
 
 export const MENU_OCCASION_GUIDANCE: Record<MyPerfectMenuCategory, string> = {
   breakfast: "Create recognizable breakfast preparations: American breakfasts, international or traditional morning meals, savory breakfasts, and high-protein breakfasts are all welcome. Eggs, hashes, breakfast sandwiches, pancakes, porridge, congee, chilaquiles, and a coherent Japanese breakfast are examples, not a closed list. Salmon, chicken, rice, potatoes, and vegetables are allowed when their actual preparation and accompaniments make sense as breakfast. Do not relabel an ordinary dinner entrée with side vegetables as breakfast. Explain the actual preparation, not just the occasion label.",

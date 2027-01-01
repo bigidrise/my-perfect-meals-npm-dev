@@ -577,8 +577,12 @@ router.post("/validate-selection", requireAuth, async (req, res) => {
   }
    const developmentReview = developmentMenuOccasionEnabled();
    const completedRecipe = parsed.data.completedMeal ?? parsed.data.completedSnack;
-   if (parsed.data.completedSnack && !completedSnackMatchesConcept(concept, parsed.data.completedSnack) &&
-       !(developmentReview && canIndependentlyReviewSnack(concept, parsed.data.completedSnack))) {
+   // Snacks now arrive as completedMeal because the occasion is preserved; older
+   // pages send completedSnack. The identity check applies to both.
+   const completedSnack = parsed.data.completedSnack ??
+     (concept.ideaType === "snack" ? parsed.data.completedMeal : undefined);
+   if (completedSnack && !completedSnackMatchesConcept(concept, completedSnack) &&
+       !(developmentReview && canIndependentlyReviewSnack(concept, completedSnack))) {
     return res.status(422).json({
       code: "MY_PERFECT_MENU_SNACK_IDENTITY_CHANGED",
       error: "The finished recipe doesn't match your selected snack idea. Please choose it again.",
@@ -644,18 +648,17 @@ router.post("/validate-selection", requireAuth, async (req, res) => {
           description: concept.validationDescription ?? concept.description,
           signature: concept.signature,
           primaryIngredients: concept.primaryIngredients,
-          ...(developmentReview ? {
-            snackType: concept.snackType,
-            foodIdentity: concept.foodIdentity,
-            culinaryIdentity: concept.culinaryIdentity,
-          } : {}),
+          snackType: concept.snackType,
+          foodIdentity: concept.foodIdentity,
+          culinaryIdentity: concept.culinaryIdentity,
         },
         authority: performance,
       })
     : null;
   return res.json({
     valid: true, concept, builder, performance, performanceAuthorityToken,
-    ...(developmentMenuOccasionEnabled() ? { occasionSuitabilityRequired: true } : {}),
+    // The finished recipe keeps the selected dish and occasion in every runtime.
+    occasionSuitabilityRequired: true,
   });
 });
 
@@ -811,8 +814,8 @@ async function handleConceptGeneration(
     const generated = await generateCulinaryConcepts({
       occasion,
       developmentPartialChoices: menuPartialChoicesEnabled(occasion),
+      extraInstructions: [MENU_OCCASION_GUIDANCE[occasion]],
       ...(developmentMenuOccasionEnabled() ? {
-        extraInstructions: [MENU_OCCASION_GUIDANCE[occasion]],
         validateBatch: (concepts) => validateMenuOccasionBatch(occasion, concepts.map(concept => ({
           ...concept,
           description: concept.validationDescription ?? concept.description,

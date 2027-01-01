@@ -136,18 +136,20 @@ describe("Verified partial My Perfect Menu choices with Production snack support
     expect(result.providerFailureCount).toBe(4);
   });
 
-  it.each(["production", "test"])("does not activate partial success in %s", async mode => {
-    process.env.NODE_ENV = mode;
-    await expect(generateCulinaryConcepts({
-      ...base, occasion: "dinner", generate: async () => ({ concepts: [a, blocked] }),
-    })).rejects.toMatchObject({ code: "CONCEPT_REPAIR_EXHAUSTED" });
+  it.each(["breakfast", "lunch", "dinner"] as const)("keeps verified %s ideas in a published Production runtime", async occasion => {
+    process.env.NODE_ENV = "production";
+    process.env.REPLIT_DEPLOYMENT = "1";
+    const result = await generateCulinaryConcepts({
+      ...base, occasion, generate: async () => ({ concepts: [a, blocked] }),
+    });
+    expect(result.concepts.map(item => item.title)).toEqual([a.title]);
   });
 
   it.each(["food", "dessert"] as const)("retains two verified %s snacks in a published Production runtime", async cravingCategory => {
     process.env.NODE_ENV = "production";
     process.env.REPLIT_DEPLOYMENT = "1";
     expect(menuPartialChoicesEnabled("snack")).toBe(true);
-    expect(menuPartialChoicesEnabled("dinner")).toBe(false);
+    expect(menuPartialChoicesEnabled("dinner")).toBe(true);
     expect(developmentMenuOccasionEnabled()).toBe(false);
     expect(developmentSnackRepairEnabled()).toBe(false);
     const generate = jest.fn(async () => ({ concepts: [a, b, blocked] }));
@@ -173,7 +175,7 @@ describe("Verified partial My Perfect Menu choices with Production snack support
     })).rejects.toMatchObject({ code: "CONCEPT_REPAIR_EXHAUSTED" });
   });
 
-  it.each([1, 2, 3])("round-trips %s saved snacks in Production without relaxing other meals", count => {
+  it.each([1, 2, 3])("round-trips %s saved snacks in Production with the same contract for every meal", count => {
     process.env.NODE_ENV = "production";
     process.env.REPLIT_DEPLOYMENT = "1";
     const preferences = {
@@ -190,17 +192,12 @@ describe("Verified partial My Perfect Menu choices with Production snack support
     expect(schema.safeParse({ ...preferences, categories: { snack: [preferences.categories.snack[0], b, c, a] } }).success).toBe(false);
     expect(schema.safeParse({
       ...preferences, categories: { dinner: preferences.categories.snack.map(item => ({ ...item, ideaType: "dinner" })) },
-    }).success).toBe(count === 3);
+    }).success).toBe(true);
     expect(schema.safeParse({
       ...preferences, categories: { snack: [{ ...preferences.categories.snack[0], primaryIngredients: [] }] },
     }).success).toBe(false);
   });
-  it("does not activate partial success in a deployment or another Creator caller", async () => {
-    process.env.REPLIT_DEPLOYMENT = "1";
-    await expect(generateCulinaryConcepts({
-      ...base, occasion: "dinner", generate: async () => ({ concepts: [a, blocked] }),
-    })).rejects.toMatchObject({ code: "CONCEPT_REPAIR_EXHAUSTED" });
-    delete process.env.REPLIT_DEPLOYMENT;
+  it("does not let another Creator caller opt in implicitly", async () => {
     await expect(generateCulinaryConcepts({
       ...base, developmentPartialChoices: false, occasion: "dinner",
       generate: async () => ({ concepts: [a, blocked] }),

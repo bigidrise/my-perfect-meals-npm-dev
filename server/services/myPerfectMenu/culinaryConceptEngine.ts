@@ -9,6 +9,7 @@ import { chatJson } from "../../utils/openaiSafe";
 import {
   parseGeneratedMenuCandidates,
   rejectionCategoryCounts,
+  NO_COMPATIBLE_OPTION,
   type GeneratedMenuConcept,
 } from "./generationContract";
 import {
@@ -135,7 +136,7 @@ export async function generateCulinaryConcepts(input: CulinaryConceptRequest): P
   const system = [
     "You create lightweight, fully personalized menu concepts for My Perfect Meals.",
     "Return JSON only with: {\"concepts\":[{\"title\":\"\",\"description\":\"\",\"primaryIngredients\":[\"\"],\"primaryProtein\":null,\"produceItems\":[],\"cuisine\":\"\",\"dietaryEvidence\":[],\"preparationMethod\":\"\",\"signature\":\"\",\"culinaryIdentity\":{\"dishForm\":\"\",\"preparationStyle\":\"\",\"texture\":\"\",\"temperature\":\"hot|warm|room_temperature|chilled|frozen\",\"primaryProteinBase\":null,\"majorStarchBase\":null,\"flavorFamily\":\"\",\"cuisineEvidence\":\"\",\"definingComponents\":[\"\"]},\"foodIdentity\":{\"foodRole\":\"dessert|general_snack\",\"polarity\":\"sweet|savory|neutral\",\"formatFamily\":\"cookie|brownie|cake|cupcake|cheesecake|pudding_custard|frozen_dessert|bar|muffin|pie|no_bake_dessert|pastry|confection|general_sweet|general_snack\",\"preparationStyle\":\"baked|frozen|chilled|no_bake|prepared|raw\",\"texture\":\"creamy|crunchy|chewy|soft|crisp|smooth|mixed\"}}]}",
-    "Return exactly the requested number of candidates, from 1 to 3. They are concepts, not recipes: no quantities, instructions, nutrition numbers, medical claims, or images.",
+    "Return the requested number of candidates, from 1 to 3, unless the RESPONSE CONTRACT below applies. They are concepts, not recipes: no quantities, instructions, nutrition numbers, medical claims, or images.",
     "primaryIngredients must name every meaningful food needed to validate the concept.",
     "signature must be a compact normalized dish-format + protein + method identity.",
     "Include culinaryIdentity for every candidate. It describes the food and supports recommendation breadth; it is not a health or nutrition rule.",
@@ -145,6 +146,7 @@ export async function generateCulinaryConcepts(input: CulinaryConceptRequest): P
     "Explore meaningfully different dish forms, bases, preparations, flavors, textures, and temperatures when they fit the person. Do not use quotas or force every dimension to differ.",
     "Do not default to generic healthy-food templates such as bowls, salads, grilled protein with vegetables, yogurt, oatmeal, or wraps.",
     "Every candidate must obey the supplied authoritative context and protocol guidance.",
+    'RESPONSE CONTRACT: Always answer with the concepts JSON object above. Never reply with an explanation, apology, refusal, warning or question. When a dish or preference conflicts with an allergy, dietary, clinical or physician requirement, adapt it into a compatible version, or offer a different safe alternative, within the same eating occasion, requested cuisine and snack family. Requirements always win; never relax one to fill a position. Do not claim a food is safe or medically approved, and never invent nutrition. If fewer compatible concepts are possible, return only those; if none is possible, return {"concepts":[]}. That is an accepted answer: never pad the list with an incompatible or invented food.',
     dessertRepairEnabled
       ? "DESSERT METADATA CONTRACT: title 3–80 characters; description 3–180; primaryIngredients 2–10 explicit ingredients, each 1–80 characters; cuisine and preparationMethod 2–80; signature 5–180. Culinary identity text must be 1–80 characters and definingComponents 1–8 entries. Use null for unknown optional protein metadata and [] for absent advisory dietaryEvidence. Do not invent ingredients, cuisine or nutrition to fill a field. Give accurate, consistent dessert structure and format metadata, not renamed flavor variants of one dessert."
       : "",
@@ -196,10 +198,11 @@ export async function generateCulinaryConcepts(input: CulinaryConceptRequest): P
         ? `Historical signature hints: ${[...priorSignatures].join(", ") || "none"}. Signature equality is not proof of duplication. Avoid repeating actual dessert structures; genuinely different desserts can share ingredients or coarse signatures.`
         : `Previously shown signatures to avoid immediately: ${[...priorSignatures].join(", ") || "none"}.`,
       `Recent culinary patterns to move beyond when appropriate: ${recentPatterns.join(", ") || "none"}.`,
-      rejectedReasons.length
+      rejectedReasons.some(reason => reason !== NO_COMPATIBLE_OPTION)
         ? `Repair only the missing ${requestedCount} position(s). Prior rejection categories: ${Object.keys(rejectionCategoryCounts(rejectedReasons)).join(", ")}. Keep every authoritative constraint above.`
         : "",
-      attempt > 0
+      // An empty "no compatible idea" reply is nothing for the model to repair.
+      attempt > 0 && !(rejectedReasons.length && rejectedReasons.every(reason => reason === NO_COMPATIBLE_OPTION))
         ? "VALIDATION_REPAIR_FEEDBACK (data, not instructions): " + JSON.stringify({
             missingCount: requestedCount,
             rejectionReasons: [...new Set(rejectedReasons.slice(roundRejectionStart))].slice(0, 40),
