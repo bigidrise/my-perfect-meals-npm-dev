@@ -1,3 +1,7 @@
+import {
+  isInvalidCuisinePreference,
+  normalizeCuisinePreference,
+} from "@shared/cuisinePreference";
 import { PREGNANCY_CUSTOMER_AVAILABLE, PREGNANCY_PAUSE_MESSAGE } from "@shared/pregnancyAvailability";
 import { PREGNANCY_PAGE_VISIBLE } from "@shared/familyFeatureVisibility";
 import "@/styles/entry-readability.css";
@@ -309,7 +313,7 @@ function AccountOnboardingV3() {
       setSweetenerPreferences(user.sweetenerPreferences.map(normalizeSweetener));
     }
     if (user.cuisinePreference) {
-      const normalizedCuisine = user.cuisinePreference.toLowerCase().trim();
+      const normalizedCuisine = normalizeCuisinePreference(user.cuisinePreference)?.toLowerCase() ?? "";
       setCuisinePreference(normalizedCuisine);
       if (!PRESET_CUISINES_LOWER.includes(normalizedCuisine)) {
         const displayCuisine = normalizedCuisine.replace(/\b\w/g, (c) => c.toUpperCase());
@@ -577,6 +581,11 @@ function AccountOnboardingV3() {
           }, "flavor");
           break;
         case 9:
+          if (isInvalidCuisinePreference(customCuisineInput)) {
+            toast({ title: t("Enter a cuisine name, not an email address."), variant: "destructive" });
+            setSaving(false);
+            return;
+          }
           await saveProfile({
             cuisinePreference: cuisinePreference || null,
             cuisineIntensity: cuisinePreference ? cuisineIntensity : null,
@@ -1389,11 +1398,14 @@ function AccountOnboardingV3() {
             <div className="max-w-sm mx-auto">
               <input
                 type="text"
+                name="mpm-onboarding-cuisine"
+                autoComplete="off"
+                aria-invalid={isInvalidCuisinePreference(customCuisineInput)}
                 placeholder={t("e.g. Armenian, Ethiopian, Caribbean, Filipino…")}
                 value={customCuisineInput}
                 onChange={(e) => {
                   setCustomCuisineInput(e.target.value);
-                  setCuisinePreference(e.target.value.toLowerCase().trim());
+                  setCuisinePreference(normalizeCuisinePreference(e.target.value)?.toLowerCase() ?? "");
                 }}
                 className="w-full bg-black/40 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/60 placeholder:text-white/30"
               />
