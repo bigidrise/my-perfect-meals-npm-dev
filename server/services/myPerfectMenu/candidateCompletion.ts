@@ -23,8 +23,19 @@ export function conceptCompletionFailure(
   const historyFailures = rejectionCounts.history_evidence_required ?? 0;
   const authorityFailures = Object.entries(rejectionCounts)
     .filter(([category]) => category !== "schema_metadata_failure" && category !== "repetition_rejection" &&
-      category !== "history_evidence_required" && category !== "occasion_suitability")
+      category !== "history_evidence_required" && category !== "occasion_suitability" &&
+      category !== "no_compatible_option")
     .reduce((total, [, count]) => total + count, 0);
+  // Only when every reply was an explicit empty list. This reports what happened;
+  // it does not assert that no safe food exists.
+  if ((rejectionCounts.no_compatible_option ?? 0) > 0 && providerFailureCount === 0 &&
+    Object.keys(rejectionCounts).length === 1) {
+    return {
+      status: 422,
+      code: "CONCEPT_NO_COMPATIBLE_OPTION",
+      error: "We couldn't find an idea that fits your food requirements for this choice. Your settings were not changed.",
+    };
+  }
   if ((rejectionCounts.occasion_suitability ?? 0) > 0 && authorityFailures === 0) {
     return {
       status: 422,

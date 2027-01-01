@@ -12,6 +12,7 @@ const notices = [
 const errorKeys = [
   ...notices,
   "We couldn't complete three compatible ideas this time. Your settings were not changed.",
+  "We couldn't find an idea that fits your food requirements for this choice. Your settings were not changed.",
   "We couldn't create three compatible ideas this time. Your settings were not changed.",
   "We couldn't restore your menu ideas.",
   "We couldn't verify your saved menu ideas. Please reload.",

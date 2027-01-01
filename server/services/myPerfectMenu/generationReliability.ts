@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { myPerfectMenuConceptSchema, myPerfectMenuPreferencesSchema } from "@shared/myPerfectMenu";
 import type { MyPerfectMenuCategory } from "@shared/myPerfectMenuCategory";
-import { developmentMenuOccasionEnabled } from "./occasionSuitability";
 
-// Other meal occasions retain their Development-only partial-choice rollout.
+// One to three verified choices are kept for every meal occasion, in every runtime.
 export const developmentMenuPreferencesSchema = myPerfectMenuPreferencesSchema.extend({
   categories: z.object({
     breakfast: z.array(myPerfectMenuConceptSchema).min(1).max(3).optional(),
@@ -14,22 +13,12 @@ export const developmentMenuPreferencesSchema = myPerfectMenuPreferencesSchema.e
 });
 
 /** Only My Perfect Menu may opt in; delegated Creators remain all-or-error. */
-export function menuPartialChoicesEnabled(occasion: MyPerfectMenuCategory): boolean {
-  return occasion === "snack" || developmentMenuOccasionEnabled();
+export function menuPartialChoicesEnabled(_occasion: MyPerfectMenuCategory): boolean {
+  return true;
 }
 
-// Accept partial snacks on reads as well as writes, without relaxing other
-// Production meal categories or the shared Creator storage contract.
-export const productionSnackPreferencesSchema = myPerfectMenuPreferencesSchema.extend({
-  categories: myPerfectMenuPreferencesSchema.shape.categories.extend({
-    snack: z.array(myPerfectMenuConceptSchema).min(1).max(3).optional(),
-  }),
-});
-
 export function menuPreferencesSchema() {
-  return developmentMenuOccasionEnabled()
-    ? developmentMenuPreferencesSchema
-    : productionSnackPreferencesSchema;
+  return developmentMenuPreferencesSchema;
 }
 
 /** Never emit the suffix: it may contain ingredients or private clinical text. */
