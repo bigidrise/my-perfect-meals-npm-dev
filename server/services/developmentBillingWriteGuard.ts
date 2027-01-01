@@ -1,6 +1,7 @@
 import {
   developmentStripeIsolated, DevelopmentStripeIsolationError,
 } from "./developmentStripeIsolation";
+import { harnessBillingInsertAllowed } from "./devTestBillingGrant";
 
 const financialTable = /(?:^stripe_|billing|checkout|subscription|payment|invoice)|^(?:partner_promotions|promotion_redemptions)$/;
 const userBillingColumn = /\b(?:(?:studio_|personal_)?(?:stripe_\w+|subscription_\w+|plan_lookup_key|entitlements))\b/;
@@ -46,6 +47,8 @@ function inertBillingDefaults(text: string, values: readonly unknown[], pattern:
 
 export function assertNoDevelopmentBillingWrite(text: string, values: readonly unknown[] = []): void {
   if (!developmentStripeIsolated()) return;
+  // One narrow case: the Development Test Harness creating its own simulated account.
+  if (harnessBillingInsertAllowed(text, values)) return;
   const code = codeOnly(text);
   const reject = () => { throw new DevelopmentStripeIsolationError(); };
   // Opaque procedural/dynamic SQL cannot be classified safely.

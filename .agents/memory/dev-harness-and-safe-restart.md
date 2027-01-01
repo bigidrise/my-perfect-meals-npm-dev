@@ -4,6 +4,7 @@ description: Why Dev Navigator journeys and newly added schema can fail in Devel
 ---
 
 - The Development app starts with safe restart, which skips startup migrations. New columns can be missing from the Development database after a merge.
-- The Development billing write guard rejects inserts that carry paid subscription state, which includes the test harness's simulated paid accounts. The harness reports only a generic message because the guard's error code is not a SQL state.
+- The billing write guard rejects paid subscription state. The founder approved one exception only: Chef Studio harness accounts, requiring both an authorized harness request and the exact account being created. An email suffix alone must never authorize a write.
+- Other harness journeys, and resetting a journey (account deletion), are not covered by that exception.
 
-**How to apply:** Check both before treating a Development-only failure as a product bug. Changing the guard or running a migration needs the founder's approval.
+**How to apply:** Do not widen the exception without approval. To exercise harness flows without an operator login, mount the real routes against a throwaway copy of the Development schema.

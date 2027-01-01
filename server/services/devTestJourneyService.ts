@@ -17,6 +17,7 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../db";
+import { withHarnessBillingGrant } from "./devTestBillingGrant";
 import { users } from "@shared/schema";
 import {
   getEntitlementsForTier,
@@ -169,7 +170,7 @@ function resolveLandingRoute(journeyType: DevJourneyType, startingPoint: DevStar
     if (startingPoint === "start_at_academy") {
       return "/business-center/creator-studio/start?program=launch";
     }
-    return "/dashboard";
+    return "/business-center/creator-studio/workspace";
   }
   if (startingPoint === "start_from_registration") return "/auth";
   if (startingPoint === "start_at_academy") return "/academy";
@@ -202,6 +203,8 @@ async function createDisposableUser(params: {
   credentialType?: string | null;
   credentialBody?: string | null;
   credentialNumber?: string | null;
+  /** Chef Studio journeys only: permit this one account to hold simulated paid state. */
+  simulatedBilling?: boolean;
 }): Promise<typeof users.$inferSelect> {
   assertDevHarnessEnabled();
   const email = buildDisposableDevTestEmail(params.journeyId, params.roleTag);
@@ -235,7 +238,7 @@ async function createDisposableUser(params: {
       ? "mpm_free"
       : params.planLookupKey;
 
-  const [created] = await db
+  const insert = async () => await db
     .insert(users)
     .values({
       email,
@@ -272,6 +275,9 @@ async function createDisposableUser(params: {
       dailyFatTarget: params.onboardingComplete ? 65 : null,
     })
     .returning();
+  const [created] = params.simulatedBilling
+    ? await withHarnessBillingGrant(email, insert)
+    : await insert();
 
   return created;
 }
@@ -407,6 +413,7 @@ export async function startDevTestJourney(params: {
     onboardingComplete: true,
     planLookupKey,
     billingState,
+    simulatedBilling: params.journeyType === "chef_studio",
     professionalRole,
     professionalCategory,
     isProCare,
@@ -501,6 +508,7 @@ export async function startDevTestJourney(params: {
       onboardingComplete: true,
       planLookupKey: "mpm_premium",
       billingState: "active",
+      simulatedBilling: true,
     });
 
     journey.personas.push({

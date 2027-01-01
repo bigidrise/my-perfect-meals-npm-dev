@@ -13,6 +13,7 @@ import {
   readDevTestOriginFromRequest,
   setDevTestOriginCookie,
 } from "../services/devTestGuard";
+import { runAsHarnessOperator } from "../services/devTestBillingGrant";
 import {
   clearDevEmails,
   getDevEmailById,
@@ -114,7 +115,7 @@ async function requireDevTestAuthorized(req: Request, res: Response, next: NextF
     devReq.devFounderUser = founderUser;
     devReq.devCurrentUser = currentUser;
     devReq.devActiveJourneyId = origin?.activeJourneyId ?? null;
-    return next();
+    return runAsHarnessOperator(founderUser.id, () => next());
   } catch (err: any) {
     console.error("[DevTestHarness] Auth check error:", err?.message || err);
     return res.status(500).json({ error: "Development Test Harness authorization failed" });
