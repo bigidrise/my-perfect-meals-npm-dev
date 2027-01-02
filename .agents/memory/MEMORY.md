@@ -171,3 +171,21 @@
 - [Legal pages have two copies](legal-pages-two-copies.md) — full reloads show standalone HTML; app and public English differ; Spanish Terms deferred pending legal review.
 - [Provider webhooks and origin check](provider-webhooks-and-origin-check.md) — callbacks need signature verification plus exact-path exemption; the marker header is not authentication.
 - [Dev harness and safe restart](dev-harness-and-safe-restart.md) — safe restart skips migrations; billing guard blocks simulated paid test accounts.
+
+
+## Mandatory Mobile Safe-Area and Layout Review
+
+Every customer-facing page, component, modal, wizard, header,
+and navigation change must include mobile safe-area verification,
+alongside localization and existing release requirements.
+
+- Respect top and bottom device safe-area insets.
+- Reuse established safe-area layout components and CSS variables.
+- Prevent overlap with status bars, Dynamic Islands, home indicators,
+  sticky navigation, and mobile keyboards.
+- Preserve desktop layout and avoid duplicated inset padding.
+- Verify long English and Spanish labels wrap without horizontal overflow.
+- Verify modal scrolling and accessibility of Close, Save, and primary actions.
+- Test the published Development build on a physical mobile device
+  before Production promotion.
+- Confirm the device is receiving the intended release version.

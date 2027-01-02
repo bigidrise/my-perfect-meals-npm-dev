@@ -220,7 +220,7 @@ export default function CreatorSetupPage() {
         transition={{ duration: 0.5 }}
         className="min-h-screen bg-gradient-to-br from-black via-orange-950/20 to-black pb-24"
       >
-        <div className="px-6 pt-16 max-w-lg mx-auto text-center">
+        <div className="px-6 max-w-lg mx-auto text-center" style={{ paddingTop: "max(4rem, calc(env(safe-area-inset-top, 0px) + 12px))" }}>
           <div className="flex items-center justify-center mb-6">
             <div className="p-4 rounded-2xl bg-orange-500/20 border border-orange-500/30">
               <Check className="h-10 w-10 text-orange-400" />
@@ -567,7 +567,7 @@ export default function CreatorSetupPage() {
       animate={{ opacity: 1 }}
       className="min-h-screen bg-gradient-to-br from-black via-orange-950/20 to-black pb-24"
     >
-      <div className="px-6 pt-12 max-w-lg mx-auto">
+      <div className="px-6 max-w-lg mx-auto" style={{ paddingTop: "max(3rem, calc(env(safe-area-inset-top, 0px) + 12px))" }}>
 
         <div className="flex items-center gap-3 mb-8">
           <button

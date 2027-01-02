@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { X, Lightbulb } from "lucide-react";
+import { Lightbulb } from "lucide-react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 
 const DISMISS_KEY = "mpm.dismiss.tipsBanner";
 
@@ -19,7 +20,7 @@ export function TipsBanner() {
   }
 
   return (
-    <div className="rounded-xl border border-orange-500/25 bg-orange-950/30 px-4 py-3.5 flex gap-3 items-start">
+    <div className="rounded-xl border border-orange-500/25 bg-orange-950/30 px-4 py-3.5 flex flex-nowrap gap-3 items-start">
       <div className="mt-0.5 flex-shrink-0">
         <Lightbulb className="w-4 h-4 text-orange-400" />
       </div>
@@ -37,9 +38,7 @@ export function TipsBanner() {
           {t("Read the guide")}
         </button>
       </div>
-      <button onClick={dismiss} aria-label={t("Close")} className="p-1 text-white/30 active:text-white/60 flex-shrink-0">
-        <X className="w-4 h-4" />
-      </button>
+      <ModalCloseButton onClick={dismiss} className="self-start" />
     </div>
   );
 }

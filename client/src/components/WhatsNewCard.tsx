@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Sparkles, X } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import { WHATS_NEW_RELEASES, DISMISS_KEY } from "@/config/whatsNew";
 import { useConsumerCopy } from "@/i18n/useConsumerCopy";
 
@@ -26,11 +27,11 @@ export function WhatsNewCard() {
 
   return (
     <div className="rounded-2xl bg-black/60 border border-orange-500/30 overflow-hidden">
-      <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="px-4 pt-4 pb-3 flex flex-nowrap items-start justify-between gap-3">
+        <div className="flex flex-1 min-w-0 items-start gap-2">
           <Sparkles className="w-4 h-4 text-orange-400 flex-shrink-0" />
           <div>
-            <p className="text-sm font-bold text-white leading-tight">
+            <p className="text-sm font-bold text-white leading-tight break-words">
               {release.headline}
             </p>
             <p className="text-[10px] text-orange-400/70 mt-0.5">
@@ -38,20 +39,14 @@ export function WhatsNewCard() {
             </p>
           </div>
         </div>
-        <button
-          onClick={dismiss}
-          className="flex-shrink-0 p-1 rounded-full bg-white/5 active:bg-white/10 transition-colors"
-          aria-label="Dismiss"
-        >
-          <X className="w-3.5 h-3.5 text-white/40" />
-        </button>
+        <ModalCloseButton onClick={dismiss} className="self-start" />
       </div>
 
       <div className="px-4 pb-4 space-y-2">
         {release.bullets.map((b, i) => (
-          <div key={i} className="flex items-start gap-2">
+          <div key={i} className="flex flex-nowrap items-start gap-2">
             <div className="w-1.5 h-1.5 rounded-full bg-orange-400 flex-shrink-0 mt-1.5" />
-            <p className="text-xs text-white/75 leading-snug">{b}</p>
+            <p className="flex-1 min-w-0 text-xs text-white/75 leading-snug break-words">{b}</p>
           </div>
         ))}
       </div>

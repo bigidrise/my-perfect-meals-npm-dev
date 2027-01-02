@@ -100,7 +100,7 @@ export default function CreatorStudioPage() {
       transition={{ duration: 0.5 }}
       className="min-h-screen bg-gradient-to-br from-black via-orange-950/20 to-black pb-24"
     >
-      <div className="px-4 pt-12 max-w-lg mx-auto">
+      <div className="px-4 max-w-lg mx-auto" style={{ paddingTop: "max(3rem, calc(env(safe-area-inset-top, 0px) + 12px))" }}>
 
         <div className="relative mb-3 overflow-hidden rounded-2xl border border-orange-500/20">
           <ChefStudioMarquee displayName={displayName} />

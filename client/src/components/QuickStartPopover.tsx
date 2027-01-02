@@ -37,16 +37,8 @@ export function QuickStartPopover({ compact = false }: QuickStartPopoverProps) {
           type="button"
           className={
             compact
-              ? `flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                  hasCompletedPhaseOne
-                    ? "border-white/15 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
-                    : "border-amber-400/30 bg-amber-400/10 text-amber-300 hover:bg-amber-400/15 hover:text-amber-200"
-                }`
-              : `flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                  hasCompletedPhaseOne
-                    ? "border-white/15 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
-                    : "border-amber-400/30 bg-amber-400/10 text-amber-300 hover:bg-amber-400/15 hover:text-amber-200"
-                }`
+              ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-amber-400/50 bg-amber-400/15 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.25)] transition-colors hover:bg-amber-400/20 hover:text-amber-200"
+              : "flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-400/15 px-2.5 py-1.5 text-xs font-semibold text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.25)] transition-colors hover:bg-amber-400/20 hover:text-amber-200"
           }
           aria-label={t("Open Quick Start")}
           title={compact ? t("Quick Start") : undefined}
@@ -132,11 +124,7 @@ export function QuickStartPopover({ compact = false }: QuickStartPopoverProps) {
             {t("Explore App Library")}
           </button>
 
-          {!hasCompletedPhaseOne && (
-            <p className="text-center text-xs leading-relaxed text-white/50">
-              {t("Complete Platform Mastery Phase 1 and Quick Start will shift to a quieter refresher.")}
-            </p>
-          )}
+
         </div>
       </PopoverContent>
     </Popover>
